@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SchemeEntry } from '@molstar/seqx-core/extension';
+import type { SchemeEntry } from '@molstar/seq-core/extension';
 
 // `rondo:hues` (_spec/README.md, Colour): n hues evenly round the Oklch wheel at the categorical tokens' lightness and
 // chroma (L 0.68, C 0.13), the dark variant mapped into the dark band; **not colour-blind safe** (24 hues: adjacent

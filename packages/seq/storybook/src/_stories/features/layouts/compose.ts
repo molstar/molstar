@@ -9,8 +9,8 @@
 // `height` of 200.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** The section's address. */
 export const Genes = '/views/v/genes';

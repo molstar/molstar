@@ -1142,7 +1142,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.data.mvs-dropped`                | issue     | Opened {name} only: {count} more MolViewSpec files not opened           | `data.load-files` with several MolViewSpec files and `config.files.mvsMultiple: first`                                                                          |
 | `struct.mvs.names-missing`               | issue     | Drawn with the defaults: this viewer has no {names}                     | a MolViewSpec names a theme the plugin cannot register                                                                                                          |
 | `struct.mvs.invalid`                     | failed    | Not a MolViewSpec: {message}                                            | `data.load-mvs` of a text or file that does not parse as a MolViewSpec (EC-58)                                                                                  |
-| `struct.svs.invalid`                     | failed    | Not a SeqViewSpec: {message}                                            | `data.load-svs` of data neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)                                                                    |
+| `struct.svs.invalid`                     | failed    | Not a SeqViewSpec: {message}                                            | `data.load-svs` of data neither a SeqViewSpec tree nor a readable `.seq` archive (F-LOAD-8)                                                                     |
 | `struct.svs.issue`                       | issue     | {code}: {message}                                                       | a loaded SeqViewSpec's own issue, Seq\*'s code in the message: an issue of the load (F-LOAD-8)                                                                  |
 | `struct.sequence.unlinked`               | issue     | No loaded structure matches {names}: linked when one loads              | a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)                                                                          |
 | `struct.sequence.track-failed`           | issue     | The track "{track}" is left out: {message}                              | an extension's sequence track whose layer threw, or a band naming a track no part provides (a warning; EC-123)                                                  |
@@ -2744,7 +2744,7 @@ its first use (`plugin.models.sequence.viewer()`) from a chunk of its own (`runt
 sequence loads none of Seq\*; a UI mounts this viewer. Why headless and in the plugin: the link, the sequence commands
 and SeqViewSpec loading work with no UI (a host, a test).
 
-- **Viewer**: the plugin imports `@molstar/seqx-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
+- **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
   default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
   types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its assets read as
@@ -2785,7 +2785,7 @@ and SeqViewSpec loading work with no UI (a host, a test).
   `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).
 - **Loading** (F-LOAD-8): `data.load-svs` (`url`, `data`, `file`; exactly one, EC-244), formats `svsj` (a SeqViewSpec
-  tree as JSON, its root `spec`) and `seqx` (Seq\*'s archive, read by its `readArchive` with its bounds). One step (a
+  tree as JSON, its root `spec`) and `seq` (Seq\*'s archive, read by its `readArchive` with its bounds). One step (a
   spec loaded is a change even when no scene node is made): the structures an archive carries open as files
   (`data.load-files` in the load's group), then the spec, then the link. A complex links to a loaded structure that has
   every polymer chain it names and, when it has a name, that entry id; one matching nothing loads anyway, is said

@@ -8,8 +8,8 @@
 // The hover card over data read by region (_spec/README.md "Hover card", By region): a matrix cell as its item, its
 // state and its value, by the core's words; the card and the live region alike.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Hit as RenderHit } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Hit as RenderHit } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';

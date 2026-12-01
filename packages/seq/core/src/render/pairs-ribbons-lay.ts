@@ -7,10 +7,10 @@
 // The ribbons' laid-out form (_spec/README.md "Render", Bridges): a bridge's context, the lay a layer keeps, and what
 // the layout, the draw and the hit share. Part of the bridge chunk.
 
-import type { Want } from '@molstar/seqx-core/data';
-import type { Location } from '@molstar/seqx-core/query';
-import type { PairsData } from '@molstar/seqx-core/resolve';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { Want } from '@molstar/seq-core/data';
+import type { Location } from '@molstar/seq-core/query';
+import type { PairsData } from '@molstar/seq-core/resolve';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import type { RenderConfig } from './config.js';
 import type { Box, LayoutContext } from './layer-type.js';
 import type { BridgePlacement } from './layout/bridge.js';

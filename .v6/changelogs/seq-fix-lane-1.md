@@ -1,4 +1,4 @@
-## Seq* (next): fixes from use
+## Seq*: fixes from use
 
 - The vertical overview is back in the Globins alignments, with stories of the rows rail and the overview.
 - A filling rows band no longer grows when its frame is resized.

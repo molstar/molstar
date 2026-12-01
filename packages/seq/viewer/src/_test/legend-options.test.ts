@@ -8,7 +8,7 @@
 // The Legend part's options (_spec/README.md "Legends"): `of` as a list, `omit`, `orient`, the compact form's entries,
 // keys and accessible names, and the layer's `legend: none` read by the rows and the part.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

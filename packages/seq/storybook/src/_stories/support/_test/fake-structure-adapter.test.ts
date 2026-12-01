@@ -6,10 +6,10 @@
 
 import { readFileSync } from 'node:fs';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import { DefaultOpenLimits, type FormatRuntime, type OpenedSource, type SourceEntry } from '@molstar/seqx-core/data';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { readChainTable } from '@molstar/seqx-examples/p53/structure-record';
-import { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';
+import { DefaultOpenLimits, type FormatRuntime, type OpenedSource, type SourceEntry } from '@molstar/seq-core/data';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { readChainTable } from '@molstar/seq-examples/p53/structure-record';
+import { MmcifRuntime } from '@molstar/seq-core/runtimes/mmcif';
 import { describe, expect, it } from 'vitest';
 import type { ChainTable } from '../fake-structure/chain-table.js';
 import { FakeStructureViewer } from '../fake-structure/fake-viewer.js';

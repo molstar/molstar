@@ -11,9 +11,9 @@
 // `height` of 200; the wheel's chain (a lanes band, then the section, then the page); an export shows every track.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Rail, SectionLayout } from '@molstar/seqx-core/render';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Rail, SectionLayout } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scrollerOf, type ScrollerKind } from '../behaviors/scrollers.js';
 import { viewerItem } from '../config.js';

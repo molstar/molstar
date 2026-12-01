@@ -8,7 +8,7 @@
 // chromosomes and of a draft with 2,976 contigs in runs, at several widths, no two drawn labels' boxes intersect, in
 // the canvas's draw lists and the SVG alike; a label dropped for room keeps its block's name in the hit.
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RingPlacement } from '../layout/rings.js';
 import { renderSvg } from '../render-svg.js';

@@ -1,4 +1,4 @@
-## Seq* (next): legends' library surface
+## Seq*: legends' library surface
 
 - Seq*: a layer's `legend` param (`auto`, `none`) keeps its key out of the legends and the export; a legend two layers
   share stays while one of them keys it.

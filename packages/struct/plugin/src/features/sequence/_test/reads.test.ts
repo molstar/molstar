@@ -12,7 +12,7 @@ import { printJson } from '@molstar/core/repr/codecs/json';
 import type { Node } from '@molstar/core/repr/tree';
 import { zip } from '@molstar/core/util/zip/zip';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import { createSeqSpec } from '@molstar/seqx-viewer/headless';
+import { createSeqSpec } from '@molstar/seq-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StructPluginConfigPatch } from '../../../config.js';
 import type { StructPlugin } from '../../../plugin.js';
@@ -52,14 +52,14 @@ function sourced(uri: string): Node {
 
 const enc = new TextEncoder();
 const svsj = (root: Node) => ({ name: 'dropped.svsj', bytes: enc.encode(printJson(root)) });
-async function seqx(root: Node, files: Record<string, Uint8Array> = {}) {
-  const index = { archive: 'seqx', version: 1, spec: 'spec.json', files: Object.keys(files) };
+async function seq(root: Node, files: Record<string, Uint8Array> = {}) {
+  const index = { archive: 'seq', version: 1, spec: 'spec.json', files: Object.keys(files) };
   const bytes = await zip(SyncRuntimeContext, {
     'index.json': enc.encode(JSON.stringify(index)),
     'spec.json': enc.encode(printJson(root)),
     ...files,
   } as Record<string, Uint8Array<ArrayBuffer>>);
-  return { name: 'p.seqx', bytes: new Uint8Array(bytes) };
+  return { name: 'p.seq', bytes: new Uint8Array(bytes) };
 }
 
 const refused = (q: StructPlugin, host: string) =>
@@ -88,9 +88,9 @@ describe('a SeqViewSpec’s reads', () => {
     expect(refused(q, 'files.test')).toBe(false);
   });
 
-  it('a `.seqx` naming a location that is no entry reads nothing outside the archive', async () => {
+  it('a `.seq` naming a location that is no entry reads nothing outside the archive', async () => {
     const q = await make(hosts(false));
-    const r = await q.commands.run('data.load-files', { files: [await seqx(sourced('http://192.168.1.1/x.seq'))] });
+    const r = await q.commands.run('data.load-files', { files: [await seq(sourced('http://192.168.1.1/x.seq'))] });
     expect(r.ok).toBe(true);
     await q.settle();
     // no read reached the policy (it would refuse the private address): the archive's reader failed it alone
@@ -103,7 +103,7 @@ describe('where a document reads is in the checkpoint', () => {
   it('an undo brings back the archive the spec before read', async () => {
     const q = await make();
     await q.commands.run('data.load-files', {
-      files: [await seqx(sourced('x.seq'), { 'x.seq': enc.encode('>x\nMEEP\n') })],
+      files: [await seq(sourced('x.seq'), { 'x.seq': enc.encode('>x\nMEEP\n') })],
     });
     const archive = runtimeOf(q).document.archive;
     expect(archive).toBeDefined();
@@ -117,7 +117,7 @@ describe('where a document reads is in the checkpoint', () => {
   it('a load failing after it set its reads restores the previous archive', async () => {
     const q = await make();
     await q.commands.run('data.load-files', {
-      files: [await seqx(sourced('x.seq'), { 'x.seq': enc.encode('>x\nMEEP\n') })],
+      files: [await seq(sourced('x.seq'), { 'x.seq': enc.encode('>x\nMEEP\n') })],
     });
     const runtime = runtimeOf(q);
     const archive = runtime.document.archive;

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { keySet, type Location, location } from '@molstar/seqx-core/query';
+import { keySet, type Location, location } from '@molstar/seq-core/query';
 import type { Emphasized } from './selection.js';
 
 // What a host's update removed, taken out of session state (_spec/README.md "StoreModel", Host updates): the parts of

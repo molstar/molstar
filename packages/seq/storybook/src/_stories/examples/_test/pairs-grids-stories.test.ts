@@ -10,9 +10,9 @@
 // adds, Alt+drag subtracts), the crosshair hover, a grid's zoom moving its leaders, the arcs the canvas and the export
 // draw (equal lists).
 
-import { type GridLay, type GridPlacement, type PairsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { ComplexViews, TrnaViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type GridLay, type GridPlacement, type PairsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { ComplexViews, TrnaViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

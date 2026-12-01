@@ -8,7 +8,7 @@
 // reader of a section's tracks takes, so a track in a group is read as the section's in spec order.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqLanguage } from '@molstar/seqx-core/lang';
+import { SeqLanguage } from '@molstar/seq-core/lang';
 
 /** A track of a section in the spec, with the group holding it (its node and address) when it sits in one. */
 export interface SpecTrack {

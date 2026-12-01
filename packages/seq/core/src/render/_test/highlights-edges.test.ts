@@ -9,7 +9,7 @@
 // channel on another system, an outline whole over another channel's boundary, stripe edges on device pixels, and the
 // grid's rows striped as the tracks' bands.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   DrawLists,

@@ -11,10 +11,10 @@
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { type Node, printAddress } from '@molstar/core/repr/tree';
 import { standardLetter } from '@molstar/core/util/sequence-constants';
-import { type NodeEntry, nodeKey } from '@molstar/seqx-core/data';
-import { structureNodes } from '@molstar/seqx-core/io/structure';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { evaluateQuery, partOf } from '@molstar/seqx-core/query';
+import { type NodeEntry, nodeKey } from '@molstar/seq-core/data';
+import { structureNodes } from '@molstar/seq-core/io/structure';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { evaluateQuery, partOf } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { Source, zincFinger } from '../../io/_test/fixtures.js';
 import { resolveSpec } from '../model.js';

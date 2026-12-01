@@ -5,7 +5,7 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
+import type { Want } from '@molstar/seq-core/data';
 import {
   expandTemplate,
   type ResolvedLayer,
@@ -14,7 +14,7 @@ import {
   sameBlocks,
   templateNodes,
   type MemberAxis,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import { DefaultRenderConfig, fontSize, type RenderConfig } from './config.js';
 import { RenderIssues } from './issues.js';

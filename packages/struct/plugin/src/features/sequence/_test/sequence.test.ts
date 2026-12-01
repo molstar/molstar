@@ -6,7 +6,7 @@
 
 // The sequence feature (plugin › Sequence) in Node, no DOM: the lazy viewer, the structure described and linked both
 // ways on a multi-chain fixture (1TUP: three protein chains, two DNA strands), the table built once per structure and
-// rebound by a trajectory's frames, SeqViewSpec loading (JSON and `.seqx` with its structure), and Seq*'s edits on the
+// rebound by a trajectory's frames, SeqViewSpec loading (JSON and `.seq` with its structure), and Seq*'s edits on the
 // plugin's one stack.
 
 import { readFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import {
   location,
   type SeqViewer,
   structureFacts,
-} from '@molstar/seqx-viewer/headless';
+} from '@molstar/seq-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
@@ -459,9 +459,9 @@ describe('data.load-svs', () => {
     expect(q.models.sequence.structure.value).toBe(ref);
   });
 
-  it('a `.seqx` archive opens the structures it carries as files, in the same step, and links them', async () => {
+  it('a `.seq` archive opens the structures it carries as files, in the same step, and links them', async () => {
     const q = await make();
-    const index = { archive: 'seqx', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
+    const index = { archive: 'seq', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
     const enc = new TextEncoder();
     const bytes = new Uint8Array(
       await zip(SyncRuntimeContext, {
@@ -470,7 +470,7 @@ describe('data.load-svs', () => {
         '1tup.bcif': bytesOf('1tup.bcif'),
       }),
     );
-    const r = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'p53.seqx', bytes }] }));
+    const r = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'p53.seq', bytes }] }));
     await q.settle();
     expect(r.structures).toHaveLength(1);
     expect(q.models.sequence.source.value).toBe('svs');
@@ -478,6 +478,30 @@ describe('data.load-svs', () => {
     // one step: one undo leaves nothing
     await ok(q.commands.run('history.undo', {}));
     expect(q.models.scene.resolveStructures().refs).toEqual([]);
+  });
+
+  it('`.seq` is a zip archive or a text spec, told apart by content (garbage fails `struct.svs.invalid`)', async () => {
+    const enc = new TextEncoder();
+    const index = { archive: 'seq', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
+    const zipped = new Uint8Array(
+      await zip(SyncRuntimeContext, {
+        'index.json': enc.encode(JSON.stringify(index)),
+        'spec.json': enc.encode(svsOf1tup()),
+        '1tup.bcif': bytesOf('1tup.bcif'),
+      }),
+    );
+    const q = await make();
+    const a = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'a.seq', bytes: zipped }] }));
+    expect(a.structures).toHaveLength(1);
+    expect(q.models.sequence.source.value).toBe('svs');
+    const q2 = await make();
+    await load1tup(q2);
+    const t = await q2.commands.run('data.load-files', { files: [{ name: 't.seq', bytes: enc.encode(svsOf1tup()) }] });
+    expect(t.ok).toBe(true);
+    expect(q2.models.sequence.source.value).toBe('svs');
+    const g = await q2.commands.run('data.load-files', { files: [{ name: 'g.seq', bytes: enc.encode('garbage') }] });
+    expect(g.ok).toBe(false);
+    expect((g as { detail?: { code?: string } }).detail?.code).toBe('struct.svs.invalid');
   });
 
   it('the spec’s own issues are the load’s issues (`struct.svs.issue`), and it still loads', async () => {

@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type NodeEntry, nodeKey, SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { type NodeEntry, nodeKey, SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { resolveSpec } from '../model.js';
 import { buildOverlay, itemAddress, nodeAddress, OverlayBuilder } from '../overlay.js';

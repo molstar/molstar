@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, type SeqSpecBuilder, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, type SeqSpecBuilder, theme } from '@molstar/seq-core/lang';
 import type { Derived } from './derived.js';
 import { complexPae, constructOffset, contactRows, Data, prediction } from './data.js';
 

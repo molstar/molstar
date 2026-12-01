@@ -5,7 +5,7 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import { matchLeaves, readNewick } from '@molstar/seqx-core/data/alignment-readers';
+import { matchLeaves, readNewick } from '@molstar/seq-core/data/alignment-readers';
 import { describe, expect, it } from 'vitest';
 import {
   allClades,

@@ -7,9 +7,9 @@
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
-import type { Coverage, DataEntry, Want } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { Coverage, DataEntry, Want } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { Viewport } from './axis.js';
 import type { ThemeContext } from './channels.js';
 import { type LayerColors, layerColors, viewTheme } from './layer-color.js';
@@ -319,7 +319,7 @@ export class Renderer {
   /**
    * Its view's layers' color channels as its frames compile them (_spec/README.md "Render", Layer colors): its schemes
    * and measures, the reader's substitution of its last frame, its held domains (another renderer's when it reads
-   * those). What a host colors a structure by a track with (`@molstar/seqx-core/structure`'s `colorRuns`).
+   * those). What a host colors a structure by a track with (`@molstar/seq-core/structure`'s `colorRuns`).
    */
   layerColors(): LayerColors {
     const d = this.options.domains;

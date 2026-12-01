@@ -9,7 +9,7 @@
 // model waits on; a failed load said once, never retried by a resolve.
 
 import { exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
-import type { Coverage } from '@molstar/seqx-core/data';
+import type { Coverage } from '@molstar/seq-core/data';
 import { type AssemblyEntry, genomeLoaded, genomeLoadFailure, loadGenome, pendingAssembly } from './genome.js';
 import { ResolveIssues } from './issues.js';
 import type { Cached, Placed } from './model-molecules.js';

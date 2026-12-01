@@ -9,7 +9,7 @@
 // tints; a line and an area show a dot a value from 6 px a value; `points` is dots only, a thin mark a device column
 // below a pixel a value; a missing value has neither; the export draws the canvas's dots.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, PlainDatum, type ValuesLay } from '../index.js';
 import { renderSvg } from '../render-svg.js';

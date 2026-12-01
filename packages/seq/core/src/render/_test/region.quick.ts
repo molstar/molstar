@@ -9,7 +9,7 @@
 // ring of matrix states as runs, allocates nothing; a hit on a region grid's cell or a matrix cell allocates no hit
 // object. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
+import { SeqRuntime } from '@molstar/seq-core/data';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { drawView, type FrameInput, GridType, MatrixType, type PairsLay } from '../index.js';

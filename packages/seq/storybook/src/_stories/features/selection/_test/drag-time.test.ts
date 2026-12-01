@@ -12,7 +12,7 @@
 
 // @module-tag heavy
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, beforeAll, describe, expect, vi } from 'vitest';
 import { DragKinds, openDragView } from './drag-kinds.js';

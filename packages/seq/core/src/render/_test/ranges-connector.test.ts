@@ -10,7 +10,7 @@
 // preset gives its width, ink and alpha; a hit on it is the item's and the hover outlines it.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay } from '../index.js';
 import { settle } from './helpers.js';

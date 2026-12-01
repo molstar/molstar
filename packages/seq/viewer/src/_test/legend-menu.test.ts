@@ -10,7 +10,7 @@
 // style the rows) and never on `document.body`; both menus end with a separator, "Show all" and "Hide all", each one
 // patch, one undo step, disabled with its reason when it would change nothing.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type HeaderMenuItem, headerMenu } from '../header-entries.js';

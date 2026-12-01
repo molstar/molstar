@@ -5,15 +5,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { rondo, rondoRing } from '@molstar/seqx-ext-rondo';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { type UiHistory, uiHistory } from '@molstar/seqx-viewer/ui-history';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { rondo, rondoRing } from '@molstar/seq-ext-rondo';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { type UiHistory, uiHistory } from '@molstar/seq-viewer/ui-history';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
-import { loadLegendEyes } from '@molstar/seqx-viewer/mount-legend';
+import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The square's hint beside the ring as the default UI places it (Features/Genome Ring, The Square Beside): one muted
@@ -141,7 +141,7 @@ afterAll(() => loadLegendEyes());
 describe('the square beside the ring', () => {
   it('the default placement draws the square with its hint under it', async () => {
     await mounted();
-    const hints = [...target!.querySelectorAll<HTMLElement>('.seqx-navigator-hint')];
+    const hints = [...target!.querySelectorAll<HTMLElement>('.seq-navigator-hint')];
     expect(target!.querySelectorAll('[data-navigator]').length).toBe(1);
     expect(hints.length).toBe(1);
     expect(hints[0].textContent).toContain('double-click for the whole genome');

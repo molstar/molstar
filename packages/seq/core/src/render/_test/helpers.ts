@@ -10,9 +10,9 @@
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
 import { MoleculeLettersType } from '../letters-molecule.js';
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore, type FormatRuntime, type StoreSettings } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import { DataStore, type FormatRuntime, type StoreSettings } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import {
   bundledTextMetrics,
   type DrawLists,

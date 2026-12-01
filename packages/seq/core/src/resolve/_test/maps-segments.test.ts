@@ -11,8 +11,8 @@
 // EC-5).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { partOf, rangesLocation, resolveAddressIn } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { partOf, rangesLocation, resolveAddressIn } from '@molstar/seq-core/query';
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { describe, expect, it, vi } from 'vitest';
 import { linearsEqual } from '../linear.js';

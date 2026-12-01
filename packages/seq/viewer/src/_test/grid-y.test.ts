@@ -7,7 +7,7 @@
 // A grid's y in the viewer (_spec/README.md "ViewModel", Grids): with a window of its own (`follow_y: none`) the view
 // keeps it apart from x's, a vertical drag and a zoom move it, a fit shows all of it, and the frame draws it.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';

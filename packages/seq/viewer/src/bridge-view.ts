@@ -10,9 +10,9 @@
 // ribbon's card; the bands' ARIA words. Lazy: `models/bridge-hooks.ts` loads it when a spec holds a bridge.
 
 import { batch } from '@molstar/core/reactive';
-import { type Location, location } from '@molstar/seqx-core/query';
-import type { BridgeRibbon, ViewLayout } from '@molstar/seqx-core/render';
-import { placesOf, type ResolvedBridge, type ResolvedSection, type ResolvedView } from '@molstar/seqx-core/view';
+import { type Location, location } from '@molstar/seq-core/query';
+import type { BridgeRibbon, ViewLayout } from '@molstar/seq-core/render';
+import { placesOf, type ResolvedBridge, type ResolvedSection, type ResolvedView } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { HoverCard } from './hover-card.js';
 import type { Place } from './describe.js';

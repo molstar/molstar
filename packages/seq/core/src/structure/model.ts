@@ -8,7 +8,7 @@
 // complexes are a source's, its overlay, read as one: units, complexes, molecules and atoms systems by address, paths
 // with `via`, a unit's numberings. Kept per model and overlay, so a hover a frame finds its indices made.
 
-import type { QuerySystem } from '@molstar/seqx-core/query';
+import type { QuerySystem } from '@molstar/seq-core/query';
 import {
   type AtomsEntry,
   type ComplexEntry,
@@ -20,7 +20,7 @@ import {
   type SystemEntry,
   type UnitEntry,
   pendingMaps,
-} from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/resolve';
 
 /** A model the translation reads: the static model, or it with the overlay a source's complexes are in. */
 export type StructureModel = StaticModel | { readonly model: StaticModel; readonly overlay: Overlay };

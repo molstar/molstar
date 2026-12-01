@@ -8,7 +8,7 @@
 // every size (the axis's ends and a wrapped window's second end too), a ring in the well's ground under each; hovered
 // they grow about their centre by at least 4 px, dragged more.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type DrawLists, type FrameInput, hitView } from '../index.js';
 import { P53 } from './fixtures.js';

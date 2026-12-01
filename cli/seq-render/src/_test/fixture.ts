@@ -11,7 +11,7 @@ import { inflateSync } from 'node:zlib';
 import { printJson } from '@molstar/core/repr/codecs/json';
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // The render CLI's test inputs: p53 as tracks (its letters, domains and conservation, all inline), a spec of its own
 // folder with a file source, and a PNG's pixels decoded without a dependency.
@@ -71,7 +71,7 @@ export const SexprText = (n: Node) => printSexpr(n);
 
 /** A scratch folder, removed by `dispose`. */
 export function scratch() {
-  const dir = mkdtempSync(join(tmpdir(), 'seqx-render-'));
+  const dir = mkdtempSync(join(tmpdir(), 'seq-render-'));
   return {
     dir,
     file: (name: string, content: string | Uint8Array) => {

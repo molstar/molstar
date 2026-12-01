@@ -12,7 +12,7 @@
 // and its first unit, so a pan keeps them. A one-position block is a chip: a fixed slot its label's width, never a
 // position's share (zoom does not scale it), where it stands in a row, in a stack on one row the chips share.
 
-import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seqx-core/view';
+import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, grown, NoColor, type PassName, type PassWriter } from '../draw-lists.js';

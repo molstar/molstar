@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Coverage, GridDense, GridSparse, SeqData, SeqPair, ShapeInfo } from '@molstar/seqx-core/data';
+import type { Coverage, GridDense, GridSparse, SeqData, SeqPair, ShapeInfo } from '@molstar/seq-core/data';
 import type { ToyAssembly } from './assemblies.js';
 import type { PCG } from '@molstar/core/data/util/hash-functions';
 import { Concern, stream } from './streams.js';

@@ -12,8 +12,8 @@ import {
   BrowserAssetPolicy,
   policyAssets,
 } from '@molstar/core/util/assets-policy';
-import type { ReaderAssetsPort } from '@molstar/seqx-core/context';
-import { Recorded, serviceOf, ServiceHosts } from '@molstar/seqx-examples/services/endpoints';
+import type { ReaderAssetsPort } from '@molstar/seq-core/context';
+import { Recorded, serviceOf, ServiceHosts } from '@molstar/seq-examples/services/endpoints';
 
 // The assets port of an application composing services: a spec names each service's own location
 // and this port answers it, in one of two modes the application switches at run time. `fixtures`: the recorded file of that

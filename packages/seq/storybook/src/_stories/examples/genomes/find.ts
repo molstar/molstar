@@ -5,8 +5,8 @@
  */
 
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import { findGene, GenomeSection, geneRange } from '@molstar/seqx-examples/genomes/tracks';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { findGene, GenomeSection, geneRange } from '@molstar/seq-examples/genomes/tracks';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { PageReader } from '../../features/genome-formats/names.js';
 
 // The Genomes dataset's find box (EC-228): a name looked up in the GFF3's name index, the first hit's extent focused,

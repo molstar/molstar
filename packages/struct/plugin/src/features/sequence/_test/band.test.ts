@@ -10,7 +10,7 @@
 
 import { readFileSync } from 'node:fs';
 import type { Node } from '@molstar/core/repr/tree';
-import { location, type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
+import { location, type SeqViewer, structureFacts } from '@molstar/seq-viewer/headless';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';

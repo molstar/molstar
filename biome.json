@@ -252,8 +252,8 @@
                     "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["@molstar/seqx-viewer", "@molstar/seqx-viewer/**", "!@molstar/seqx-viewer/headless"],
-                    "message": "Only seqx-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
+                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]
               }
@@ -292,8 +292,8 @@
                     "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["@molstar/seqx-viewer", "@molstar/seqx-viewer/**", "!@molstar/seqx-viewer/headless"],
-                    "message": "Only seqx-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
+                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]
               }
@@ -402,14 +402,14 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@molstar/seqx-core", "@molstar/seqx-core/**", "!@molstar/seqx-core/extension"],
-                    "message": "The ring extension imports the core through @molstar/seqx-core/extension only (ring-extension.md, The package: a gap is the contract's, never a reach into src)."
+                    "group": ["@molstar/seq-core", "@molstar/seq-core/**", "!@molstar/seq-core/extension"],
+                    "message": "The ring extension imports the core through @molstar/seq-core/extension only (ring-extension.md, The package: a gap is the contract's, never a reach into src)."
                   },
                   {
                     "group": [
-                      "@molstar/seqx-viewer/**",
-                      "@molstar/seqx-examples",
-                      "@molstar/seqx-examples/**",
+                      "@molstar/seq-viewer/**",
+                      "@molstar/seq-examples",
+                      "@molstar/seq-examples/**",
                       "@molstar/core",
                       "@molstar/core/**",
                       "@molstar/io",
@@ -417,7 +417,7 @@
                       "zod",
                       "zod/**"
                     ],
-                    "message": "The ring extension imports only @molstar/seqx-core/extension and @molstar/seqx-viewer's extension types (ring-extension.md, The package)."
+                    "message": "The ring extension imports only @molstar/seq-core/extension and @molstar/seq-viewer's extension types (ring-extension.md, The package)."
                   }
                 ]
               }
@@ -436,8 +436,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@molstar/seqx-core", "@molstar/seqx-core/**", "!@molstar/seqx-core/extension"],
-                    "message": "An extension imports the core through @molstar/seqx-core/extension only."
+                    "group": ["@molstar/seq-core", "@molstar/seq-core/**", "!@molstar/seq-core/extension"],
+                    "message": "An extension imports the core through @molstar/seq-core/extension only."
                   }
                 ]
               }

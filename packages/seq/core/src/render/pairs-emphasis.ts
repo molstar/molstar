@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Location } from '@molstar/seqx-core/query';
-import type { PairsData } from '@molstar/seqx-core/resolve';
+import { type Location } from '@molstar/seq-core/query';
+import type { PairsData } from '@molstar/seq-core/resolve';
 import { NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import { aOf, bOf, Caret, clipTo, LitOf, type PairsLay, type PairsPrep } from './pairs-lay.js';
 import { type Emphasis, type EmphasisHighlight, type ItemDescription } from './layer-type.js';

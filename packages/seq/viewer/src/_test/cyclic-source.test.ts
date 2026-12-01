@@ -8,8 +8,8 @@
 // open the model is resolved again with the length its coverage gave, so a row wrapping the origin is an item and the
 // ring is placed; a focus on an item across the origin takes its shortest arc, never the hull of its runs (EC-12).
 
-import { inlineSeq, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { inlineSeq, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';

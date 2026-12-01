@@ -6,7 +6,7 @@
  */
 
 import { uiHistory } from '../ui-history.js';
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { cssColorToHex, readCssTokens, themeOf } from '../canvas/css-tokens.js';

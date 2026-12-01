@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { inlineSeq, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { inlineSeq, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type PairsLay, recordDrawLists, viewLegends } from '../index.js';
 import { renderSvg } from '../render-svg.js';

@@ -9,9 +9,9 @@
 // from their caches, the renderer's emphasis redraw) makes no object. A change of what is selected or hovered projects
 // once (bounded, not here). By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { P53Views } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { GeneFile } from '@molstar/seqx-examples/p53/data';
+import { P53Views } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { GeneFile } from '@molstar/seq-examples/p53/data';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { cellPoint, clickAt, composeViewer } from '../compose.js';

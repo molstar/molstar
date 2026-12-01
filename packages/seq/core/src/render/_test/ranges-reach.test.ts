@@ -7,9 +7,9 @@
 // A source's track is as tall as its reachable region needs from the first settled frame (_spec/README.md "Render",
 // Track heights): viewing a stretch of few lanes first, then panning to one of many, never grows or shrinks the track.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import { DefaultOpenLimits } from '@molstar/seqx-core/data';
+import { DefaultOpenLimits } from '@molstar/seq-core/data';
 import { GffRuntime } from '../../runtimes/gff.js';
 import { memoryAssets } from '../../runtimes/_test/bed-fixtures.js';
 import { settle } from './helpers.js';

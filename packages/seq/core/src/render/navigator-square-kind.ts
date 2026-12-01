@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ResolvedNavigator, ResolvedView } from '@molstar/seqx-core/view';
+import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
 
 // Which navigators are squares (_spec/README.md "Render", Navigators, The square): asked without the square's chunk
 // (`navigator-square-load.ts`), so a module that asks never reaches it (a dynamic import is a chunk of every bundle

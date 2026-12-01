@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decodeSeq } from '@molstar/seqx-core/data';
+import { decodeSeq } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { PackageFolder } from '../node-assets.js';
 import { P53 } from '../p53/data.js';

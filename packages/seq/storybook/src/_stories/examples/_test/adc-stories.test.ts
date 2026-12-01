@@ -8,11 +8,11 @@
 // `links.hover` and its SVG export): the occupancies summing to the DAR, every conjugation link an arc colored by its
 // occupancy (a number of the links' rows, on a continuous scale), the payload lighting every site.
 
-import { type PairsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { AntibodyViews } from '@molstar/seqx-examples';
-import { AdcChains, conjugationSites, Dar, PayloadComponents } from '@molstar/seqx-examples/antibody/adc';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type PairsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { AntibodyViews } from '@molstar/seq-examples';
+import { AdcChains, conjugationSites, Dar, PayloadComponents } from '@molstar/seq-examples/antibody/adc';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

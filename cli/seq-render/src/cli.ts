@@ -13,15 +13,15 @@ import { parseJson } from '@molstar/core/repr/codecs/json';
 import { parseSexpr } from '@molstar/core/repr/codecs/sexpr';
 import { hasErrors, type Issue, type Node } from '@molstar/core/repr/tree';
 import { setFSModule } from '@molstar/core/util/data-source';
-import { AlignmentRuntime, FastaRuntime, type FormatRuntime, SeqRuntime } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { type Rasterizer, renderPng } from '@molstar/seqx-core/render/export-png';
-import { renderSvg } from '@molstar/seqx-core/render/render-svg';
+import { AlignmentRuntime, FastaRuntime, type FormatRuntime, SeqRuntime } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { type Rasterizer, renderPng } from '@molstar/seq-core/render/export-png';
+import { renderSvg } from '@molstar/seq-core/render/render-svg';
 import { cliAssets } from './assets.js';
 import { resvgRasterizer } from './rasterize.js';
 
-// seqx-render: a SeqViewSpec file to an SVG or a PNG, headless (README.md). The spec's assets are read under the
+// seq-render: a SeqViewSpec file to an SVG or a PNG, headless (README.md). The spec's assets are read under the
 // headless policy (_spec: the spec's folder only; `https:` hosts only when named by `--allow-host`).
 
 /** The exit codes. */
@@ -39,7 +39,7 @@ export const ExitCode = {
   Internal: 5,
 } as const;
 
-export const Usage = `Usage: seqx-render <spec.json|spec.seq> -o <out.svg|out.png> [options]
+export const Usage = `Usage: seq-render <spec.json|spec.seq> -o <out.svg|out.png> [options]
 
 Renders a SeqViewSpec (JSON, S-expression or MessagePack, told by its content) to an SVG or a PNG, told by the output's
 extension. Data the spec names is read from files under the spec's folder only; nothing is read from the network unless
@@ -157,7 +157,7 @@ export async function run(
   try {
     return await execute(argv, io, rasterize);
   } catch (e) {
-    io.err(`seqx-render: internal error: ${e instanceof Error ? e.message : String(e)}\n`);
+    io.err(`seq-render: internal error: ${e instanceof Error ? e.message : String(e)}\n`);
     return ExitCode.Internal;
   }
 }
@@ -167,7 +167,7 @@ async function execute(argv: readonly string[], io: CliIo, rasterize: Rasterizer
   try {
     parsed = parse(argv);
   } catch (e) {
-    io.err(`seqx-render: ${(e as Error).message}\n\n${Usage}`);
+    io.err(`seq-render: ${(e as Error).message}\n\n${Usage}`);
     return ExitCode.Usage;
   }
   const { values, positionals } = parsed;
@@ -176,7 +176,7 @@ async function execute(argv: readonly string[], io: CliIo, rasterize: Rasterizer
     return ExitCode.Ok;
   }
   const usage = (m: string) => {
-    io.err(`seqx-render: ${m}\n\n${Usage}`);
+    io.err(`seq-render: ${m}\n\n${Usage}`);
     return ExitCode.Usage;
   };
   if (positionals.length !== 1) return usage('give one spec file');
@@ -198,15 +198,14 @@ async function execute(argv: readonly string[], io: CliIo, rasterize: Rasterizer
   const factor = (dpr as number) * (scale as number);
   if ((width as number) * factor > MaxPixelsSide || (typeof height === 'number' && height * factor > MaxPixelsSide))
     return usage(`width and height × dpr × scale are at most ${MaxPixelsSide} pixels`);
-  if (ext === '.svg' && values.scale !== undefined)
-    io.err('seqx-render: warning: --scale applies to PNG output only\n');
+  if (ext === '.svg' && values.scale !== undefined) io.err('seq-render: warning: --scale applies to PNG output only\n');
 
   const specPath = resolve(positionals[0]);
   let bytes: Uint8Array;
   try {
     bytes = await readFile(specPath);
   } catch (e) {
-    io.err(`seqx-render: cannot read ${positionals[0]}: ${(e as NodeJS.ErrnoException).code ?? 'error'}\n`);
+    io.err(`seq-render: cannot read ${positionals[0]}: ${(e as NodeJS.ErrnoException).code ?? 'error'}\n`);
     return ExitCode.Io;
   }
   const decoded = await readSpec(bytes);
@@ -251,13 +250,13 @@ async function execute(argv: readonly string[], io: CliIo, rasterize: Rasterizer
   }
   for (const i of issues) io.err(`${formatIssue(i)}\n`);
   // the policy's reasons: the source's issue says it was not read, never which location or why
-  for (const r of assets.refusals) io.err(`error seqx-render.asset.refused: ${r}\n`);
+  for (const r of assets.refusals) io.err(`error seq-render.asset.refused: ${r}\n`);
   if (hasErrors(issues)) return ExitCode.Spec;
   if (!settled) return ExitCode.Unsettled;
   try {
     await writeAtomic(values.output, output);
   } catch (e) {
-    io.err(`seqx-render: cannot write ${values.output}: ${(e as NodeJS.ErrnoException).code ?? 'error'}\n`);
+    io.err(`seq-render: cannot write ${values.output}: ${(e as NodeJS.ErrnoException).code ?? 'error'}\n`);
     return ExitCode.Io;
   }
   return ExitCode.Ok;

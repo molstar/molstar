@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import * as antibodyAdc from './antibody/adc.js';
 import * as antibodyAgainst from './antibody/against.js';
 import * as antibodyFc from './antibody/fc-glycan.js';
@@ -47,8 +47,8 @@ import * as p53Headers from './p53/headers.js';
 import * as themes from './p53/themes.js';
 import * as text from './p53/text.js';
 import * as tracks from './p53/tracks.js';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import { type DomainFile, PlasmidGffFile } from './files/data.js';
 import * as p53Entry from './files/p53-entry.js';
 import * as plasmidGff from './files/plasmid-gff.js';

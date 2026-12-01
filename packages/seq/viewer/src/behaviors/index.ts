@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-viewer/behaviors: input behaviors over the models (_spec/README.md).
+// @molstar/seq-viewer/behaviors: input behaviors over the models (_spec/README.md).
 
 export * from './addressing.js';
 export * from './copy.js';

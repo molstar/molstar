@@ -10,7 +10,7 @@
 
 import { type Node, parseAddress } from '@molstar/core/repr/tree';
 import { standardComponent } from '@molstar/core/util/sequence-constants';
-import type { Numbering, QueryAtoms, QueryComponents, QueryMolecule, QueryUnit } from '@molstar/seqx-core/query';
+import type { Numbering, QueryAtoms, QueryComponents, QueryMolecule, QueryUnit } from '@molstar/seq-core/query';
 import type { SystemEntry } from './model.js';
 import {
   type AtomsEntry,

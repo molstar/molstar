@@ -16,7 +16,7 @@ import {
   type PassVisitor,
   squirclePath,
   walkPass,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { FontCache } from './font.js';
 
 // The Canvas2D backend (_spec/README.md "Canvas2D backend"): draw lists on three stacked canvases, DPR-aware. The

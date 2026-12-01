@@ -5,13 +5,13 @@
  */
 
 import { CategoryColumn, type Column, type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { Coverage, DataEntry, RangesList, Want } from '@molstar/seqx-core/data';
-import { labelsNumbering, type Numbering, type QueryModel, type QuerySystem } from '@molstar/seqx-core/query';
-import type { NumberingEntry, StaticModel } from '@molstar/seqx-core/resolve';
+import type { Coverage, DataEntry, RangesList, Want } from '@molstar/seq-core/data';
+import { labelsNumbering, type Numbering, type QueryModel, type QuerySystem } from '@molstar/seq-core/query';
+import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
 import { DefaultRenderConfig } from './config.js';
 import { RenderIssues } from './issues.js';
 import type { StoreReader } from './layer-type.js';
-import { coverageSystemOf } from '@molstar/seqx-core/data/system-names';
+import { coverageSystemOf } from '@molstar/seq-core/data/system-names';
 
 // A source's numbering (_spec/README.md "Render", Numberings from a source): its labels are its rows' (a row a
 // position: its `position` or its `start`; the label its `field`), read whole on the system at level 1, held once

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { go, openEmpty, ReadableWindow } from '../openings.js';
 import { advance, exported, openRegion, textsOf } from './region-twin.js';

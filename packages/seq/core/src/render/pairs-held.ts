@@ -11,7 +11,7 @@ import {
   DefaultSummarySettings,
   type PairsBins,
   type PairsList,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { boundedLevel } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';

@@ -9,13 +9,13 @@
 // ligand's score box lighting its arcs (Complex › As a complex), the strands' density bands on a ring and a strip
 // (Plasmid › Ring at scale); and a legend's hover both ways (Genome formats › VCF › TP53 ClinVar).
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { type Frame, type RangesLay, walkPass } from '@molstar/seqx-core/render';
-import { ComplexViews, ExampleViews, FilesViews, PlasmidViews } from '@molstar/seqx-examples';
-import { LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { legendRows } from '@molstar/seqx-viewer/legends';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { type Frame, type RangesLay, walkPass } from '@molstar/seq-core/render';
+import { ComplexViews, ExampleViews, FilesViews, PlasmidViews } from '@molstar/seq-examples';
+import { LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { legendRows } from '@molstar/seq-viewer/legends';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HoverOwner, openExample } from './draw-checks.js';
 import { passBoxes, probesOf } from './hover-probes.js';

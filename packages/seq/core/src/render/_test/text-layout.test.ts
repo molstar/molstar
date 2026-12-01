@@ -9,8 +9,8 @@
 // the data across a line break, a reflow holding the anchor's line, an export drawing every line, the navigation's
 // arithmetic, the Canvas2D and SVG lists the same lists, too many lines said.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   Cut,

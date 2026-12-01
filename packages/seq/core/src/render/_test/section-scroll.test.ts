@@ -9,9 +9,9 @@
 // the one rail at its right edge; a hidden band is no hit; an export shows every track.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { hitView, recordDrawLists, SectionRail, TracksNav } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';

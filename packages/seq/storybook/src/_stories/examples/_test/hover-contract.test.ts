@@ -16,11 +16,11 @@
 
 import { appendFileSync } from 'node:fs';
 import { hashString } from '@molstar/core/data/util/hash-functions';
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { AcrossViews, type ExampleView, ExampleViews, RegionReadsViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { AcrossViews, type ExampleView, ExampleViews, RegionReadsViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GenomeViews } from '../../features/genome/views.js';
 import { CardDigests } from './card-digests.js';
@@ -50,7 +50,7 @@ const cardsDigest = (cards: string) => (hashString(cards) >>> 0).toString(16).pa
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

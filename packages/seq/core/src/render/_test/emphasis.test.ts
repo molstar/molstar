@@ -9,9 +9,9 @@
 // config item); and an export projecting the selection it draws as the viewer does.
 
 import { describe, expect, it } from 'vitest';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { keySet, type Location, rangesLocation } from '@molstar/seqx-core/query';
-import { projectOntoView } from '@molstar/seqx-core/view';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { keySet, type Location, rangesLocation } from '@molstar/seq-core/query';
+import { projectOntoView } from '@molstar/seq-core/view';
 import { type DrawLists, type Frame, type PassName, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { p53GeneSpec, p53TracksSpec } from './fixtures.js';

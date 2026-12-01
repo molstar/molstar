@@ -10,9 +10,9 @@
 // lists the active channels with their colors and clears each by name.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { EmptyKeys, location } from '@molstar/seqx-core/query';
-import { DarkTokens, recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { EmptyKeys, location } from '@molstar/seq-core/query';
+import { DarkTokens, recordDrawLists } from '@molstar/seq-core/render';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

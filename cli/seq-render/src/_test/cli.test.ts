@@ -23,7 +23,7 @@ async function cli(...args: string[]) {
   return { code, out, err };
 }
 
-describe('seqx-render', () => {
+describe('seq-render', () => {
   const spec = dir.file('p53.json', JsonText(p53Tracks()));
 
   it('writes an SVG', async () => {
@@ -72,7 +72,7 @@ describe('seqx-render', () => {
     for (const args of [[], [spec], [spec, '-o', 'x.jpg'], [spec, '-o', 'x.svg', '--theme', 'blue'], ['--nope']]) {
       const r = await cli(...args);
       expect([args, r.code]).toEqual([args, ExitCode.Usage]);
-      expect(r.err).toContain('Usage: seqx-render');
+      expect(r.err).toContain('Usage: seq-render');
     }
     for (const bad of [
       ['--width', '0'],
@@ -143,7 +143,7 @@ describe('seqx-render', () => {
         const o = join(dir.dir, 'inner', 'refused.svg');
         const r = await cli(s, '-o', o, '--timeout', '2000', ...hosts.flatMap((h) => ['--allow-host', h]));
         expect([uri, r.code]).toEqual([uri, ExitCode.Spec]);
-        expect(r.err, uri).toContain(`seqx-render.asset.refused: The location is not read: ${uri} (${cause}`);
+        expect(r.err, uri).toContain(`seq-render.asset.refused: The location is not read: ${uri} (${cause}`);
         expect(() => readFileSync(o)).toThrow();
       }
     });

@@ -5,10 +5,10 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { cellsSource, delayedSource, type FormatRuntime } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime, readStockholm } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { cellsSource, delayedSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime, readStockholm } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 
 // The Globins dataset: the Pfam PF00042 seed as published (Stockholm, cut to 60 rows by the
 // record script), its tree computed by neighbor joining (`tree.ts`) and written inline, UniProt's organisms of its rows

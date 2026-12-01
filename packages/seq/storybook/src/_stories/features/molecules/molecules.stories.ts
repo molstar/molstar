@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { MoleculeViews } from '@molstar/seqx-examples';
-import { LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
+import { MoleculeViews } from '@molstar/seq-examples';
+import { LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../../examples/example-root.js';
 

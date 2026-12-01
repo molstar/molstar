@@ -8,7 +8,7 @@
 // an index links a story by its title and export, and a test checks the link against the stories that exist.
 
 /** The prefix of every title the repository's Storybook gives this package's stories (`storybook/packages.ts`). */
-export const TitlePrefix = 'Seq* (next)';
+export const TitlePrefix = 'Seq*';
 
 /** Storybook's `sanitize`: lower case, every run of punctuation and spaces one `-`, none at the ends. */
 export function sanitize(s: string): string {

@@ -6,8 +6,8 @@
 
 import type { Fields } from '@molstar/core/repr/schema';
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import type { SchemeRegistry } from '@molstar/seqx-core/theme';
-import type { LayerKinds } from '@molstar/seqx-core/view';
+import type { SchemeRegistry } from '@molstar/seq-core/theme';
+import type { LayerKinds } from '@molstar/seq-core/view';
 import type { SeqConfigItem, SeqRegistryEntry } from './context.js';
 
 // Extensions (_spec/README.md "Context", Extensions): a descriptor, data plus providers, given at composition beside
@@ -34,7 +34,7 @@ export interface SeqExtension {
   /**
    * The params it reads, by the type that reads them: its own types' and pictures' plain params
    * (`'rondo:ribbons': { bundle }`), and under a built-in kind the namespaced keys it reads on others' nodes
-   * (`section: { 'rondo:bundle' }`); checked by `check` (`defineExtension` of `@molstar/seqx-core/extension` writes it from these).
+   * (`section: { 'rondo:bundle' }`); checked by `check` (`defineExtension` of `@molstar/seq-core/extension` writes it from these).
    */
   readonly params?: Readonly<Record<string, Fields>>;
   /** Its params' issues on a spec: what the context's `check` adds where the extension is composed. */
@@ -42,7 +42,7 @@ export interface SeqExtension {
   /** Its settings, keys under its namespace (`rondo.maxRibbons`). */
   readonly config?: readonly SeqConfigItem<any>[];
   /**
-   * Written by `defineExtension` (`@molstar/seqx-core/extension`), which checked the descriptor: what it adds to the
+   * Written by `defineExtension` (`@molstar/seq-core/extension`), which checked the descriptor: what it adds to the
    * context's tables past its registry entries, so a composition with no extension bundles none of it.
    */
   readonly defined?: {

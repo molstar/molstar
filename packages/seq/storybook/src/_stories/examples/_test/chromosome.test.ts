@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type RangesLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { DefaultChromosome, Tp53 } from '@molstar/seqx-examples/p53/chromosome-data';
-import { HoverCardProvider } from '@molstar/seqx-viewer/behaviors';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type RangesLay, recordDrawLists } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { DefaultChromosome, Tp53 } from '@molstar/seq-examples/p53/chromosome-data';
+import { HoverCardProvider } from '@molstar/seq-viewer/behaviors';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clickAt } from '../../features/selection/compose.js';

@@ -10,9 +10,9 @@
 // colors read the system colors into the tokens; the rows' order is reachable from the keyboard.
 
 import { uiHistory } from '../ui-history.js';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { builtInTokens, colorHex } from '@molstar/seqx-core/render';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { builtInTokens, colorHex } from '@molstar/seq-core/render';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';

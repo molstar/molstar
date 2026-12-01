@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type Frame, type LogoLay, MinLogoGlyphPx, recordDrawLists } from '../index.js';
 import { settle } from './helpers.js';

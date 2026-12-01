@@ -6,13 +6,13 @@
 
 import type { Patch } from '@molstar/core/repr/patch';
 import { resolveAddress } from '@molstar/core/repr/tree';
-import { cdrAddress, wildType } from '@molstar/seqx-examples/antibody/data';
-import { glycanFormPatch } from '@molstar/seqx-examples/antibody/fc-glycan';
-import type { Chain } from '@molstar/seqx-examples/antibody/numbering';
-import { RulerLayer, rulerLabel } from '@molstar/seqx-examples/antibody/schemes';
-import { findNumbering } from '@molstar/seqx-core/query';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors/editing';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { cdrAddress, wildType } from '@molstar/seq-examples/antibody/data';
+import { glycanFormPatch } from '@molstar/seq-examples/antibody/fc-glycan';
+import type { Chain } from '@molstar/seq-examples/antibody/numbering';
+import { RulerLayer, rulerLabel } from '@molstar/seq-examples/antibody/schemes';
+import { findNumbering } from '@molstar/seq-core/query';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors/editing';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { EditingSession } from '../../features/editing/compose.js';
 
 // The Antibody's host panel and editing views, DOM-free (the stories and their headless twins call these): a position's

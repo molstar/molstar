@@ -9,10 +9,10 @@
 
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { DataStore, type OpenedSource, type RegionAnswer, type RegionRequest } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { DataStore, type OpenedSource, type RegionAnswer, type RegionRequest } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { flush } from '../../data/_test/synthetic.js';
 import { bundledTextMetrics, LightTokens, type RangesLay, Renderer, StickyLanes } from '../index.js';

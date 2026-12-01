@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { Cdk2PaeDigits, Cdk2PaeSize } from './cdk2-pae-data.js';
 import { prediction } from './data.js';
 import { PaeColor } from './pae.js';

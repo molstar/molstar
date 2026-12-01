@@ -9,8 +9,8 @@
 // the rule over every direction combination; the closed hit the drawn cover's topmost polygon (sampled); held and
 // region pairs the same stems.
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { describe, expect, it } from 'vitest';
 import { crossed, ribbonCorners, segmentsCross } from '../geometry.js';
 import { rondo } from '../index.js';

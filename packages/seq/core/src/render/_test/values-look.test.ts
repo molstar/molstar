@@ -8,7 +8,7 @@
 // 4 px a value, a profile below, 10% headroom, a hairline baseline, a missing value a gap; at the edges of the window, on
 // both sides of zero, with a per-value color, and in the line encodings.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { LightTokens, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

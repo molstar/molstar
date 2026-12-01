@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers, modified, type SeqSpecBuilder } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers, modified, type SeqSpecBuilder } from '@molstar/seq-core/lang';
 
 // Molecules drawn (the design's Molecules: On an axis, A section of a complex): a small generated glycoprotein complex,
 // written inline: an Fc-like chain in copies with modified residues (MSE on M1, SEP on S21, a three-letter CRO over

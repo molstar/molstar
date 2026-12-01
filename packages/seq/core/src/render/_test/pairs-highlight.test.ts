@@ -8,7 +8,7 @@
 // pairs a channel lists drawn over in its color in the `highlight` pass, the others not; arcs over a track, chords on a
 // ring, dots on a grid, and the SVG export alike; the last channel listing a pair wins.
 
-import { EmptyLocation, keySet } from '@molstar/seqx-core/query';
+import { EmptyLocation, keySet } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { type EmphasisHighlight, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

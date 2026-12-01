@@ -5,8 +5,8 @@
  */
 
 import { sortArrayRange } from '@molstar/core/data/util/sort';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { type AxisTransform, Cut } from './axis.js';
 import { drawPass, grown, NoColor, type PassName, type PassWriter, passDraws, Round } from './draw-lists.js';
 import {
@@ -33,7 +33,7 @@ import type { Emphasis, Hit, LayerType, LayoutContext, Overlay, StoreReader } fr
 import { ArrowBody, arrowArgs, drawFailed, drawSpans } from './marks.js';
 import { squircleRadius } from './squircle.js';
 import type { SeqTokenName } from './tokens.js';
-import type { Channel, ThemeNode } from '@molstar/seqx-core/theme/index';
+import type { Channel, ThemeNode } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
 
 // The `secondary` layer type (_spec/README.md "Render", Layer types): helices and strands as blocks in one band, a turn

@@ -24,7 +24,7 @@ import {
   type VcfSource,
 } from './vcf-read.js';
 
-// VCF sites (_spec/README.md "Data", VCF), the opt-in runtime `@molstar/seqx-core/runtimes/vcf`: a row an ALT allele
+// VCF sites (_spec/README.md "Data", VCF), the opt-in runtime `@molstar/seq-core/runtimes/vcf`: a row an ALT allele
 // (EC-196), every allele of a line with the line's extent by the index's rule, the anchor base kept; the fixed fields
 // and the header's INFO keys typed by it. Read whole (plain, gzip or BGZF by its magic, within `limits`), or by region
 // at the levels its index's bytes allow through a tabix `index` (`vcf-indexed.ts`, loaded then; EC-186), by one line

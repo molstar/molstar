@@ -67,8 +67,8 @@
       "private": false
     },
     {
-      "name": "@molstar/seqx-render-cli",
-      "path": "cli/seqx-render",
+      "name": "@molstar/seq-render-cli",
+      "path": "cli/seq-render",
       "kind": "cli",
       "private": true
     },
@@ -487,7 +487,7 @@
       "private": false
     },
     {
-      "name": "@molstar/seqx-core",
+      "name": "@molstar/seq-core",
       "path": "packages/seq/core",
       "kind": "library",
       "private": true
@@ -505,25 +505,25 @@
       "private": true
     },
     {
-      "name": "@molstar/seqx-viewer",
+      "name": "@molstar/seq-viewer",
       "path": "packages/seq/viewer",
       "kind": "library",
       "private": true
     },
     {
-      "name": "@molstar/seqx-examples",
+      "name": "@molstar/seq-examples",
       "path": "packages/seq/examples",
       "kind": "library",
       "private": true
     },
     {
-      "name": "@molstar/seqx-ext-rondo",
+      "name": "@molstar/seq-ext-rondo",
       "path": "packages/seq/ext-rondo",
       "kind": "library",
       "private": true
     },
     {
-      "name": "@molstar/seqx-storybook",
+      "name": "@molstar/seq-storybook",
       "path": "packages/seq/storybook",
       "kind": "storybook",
       "private": true

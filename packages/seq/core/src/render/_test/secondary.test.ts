@@ -9,7 +9,7 @@
 // origin or the path, cut ends square, the copies of a chain drawn once (EC-130, EC-67), the fallback to ranges.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
 import { BigRuntime, GENE_EXONS, geneLetters, P53, SecondaryRows } from './fixtures.js';

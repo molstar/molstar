@@ -7,7 +7,7 @@
 // The rows rail's gesture on a band whose rows or lanes change under a press (the rail is the frames' live object): the
 // press starts again where the pointer is, within what there is now, and a cancel puts back what the band held.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { RowsRailGesture, type RowsRailWindow } from '../behaviors/rows-rail.js';
 import { viewerConfig } from '../config.js';

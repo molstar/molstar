@@ -13,7 +13,7 @@ import {
   type ResolvedNavigator,
   type ResolvedSection,
   type ResolvedView,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type { AxisTransform, Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import { Round } from './draw-lists.js';

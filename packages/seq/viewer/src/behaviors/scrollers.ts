@@ -10,9 +10,9 @@
 // clamped to its ends (the same floor and ceiling whatever moved it), a page, and what Esc puts back. Internal: not in
 // the behaviors' entry.
 
-import type { RangesLay, RowsLay, SectionLayout, ViewLayout } from '@molstar/seqx-core/render';
-import { sectionTop, setSectionTop } from '@molstar/seqx-viewer/section-scroll';
-import type { ViewModel } from '@molstar/seqx-viewer/models';
+import type { RangesLay, RowsLay, SectionLayout, ViewLayout } from '@molstar/seq-core/render';
+import { sectionTop, setSectionTop } from '@molstar/seq-viewer/section-scroll';
+import type { ViewModel } from '@molstar/seq-viewer/models';
 import { lanesBand, pageLanes, pageRows } from './rows-band.js';
 import { trackOfLayer } from './two-axes.js';
 

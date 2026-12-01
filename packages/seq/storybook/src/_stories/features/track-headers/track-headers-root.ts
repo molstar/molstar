@@ -4,16 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
-import type { HeaderTarget } from '@molstar/seqx-viewer/header-entries';
+import type { ExampleView } from '@molstar/seq-examples';
+import type { HeaderTarget } from '@molstar/seq-viewer/header-entries';
 import { toolbarWithHiddenTracks } from '../../support/toolbar.js';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { type HeadersComposition, headerLabel, headersOf, headersSpec, undoKey, widgetPlaces } from './compose.js';
 
-// The track headers' stories (seqx-core _spec "Render", Track headers): a Seq* view composed by `headersSpec`, a hint,
+// The track headers' stories (seq-core _spec "Render", Track headers): a Seq* view composed by `headersSpec`, a hint,
 // buttons that open a header's menu (the only way to a ring track's), and a host's own widgets placed from
 // `viewer.headers`. The element is a UI root, so the theme's tokens apply; the viewer ends when Storybook removes the
 // story.
@@ -30,7 +30,7 @@ export interface TrackHeadersStory extends HeadersComposition {
 const Muted = 'margin: 0; color: var(--msui-text-muted); max-width: 72ch;';
 
 class TrackHeadersRoot extends UiElement<TrackHeadersStory> {
-  static readonly tag = 'seqx-track-headers-root';
+  static readonly tag = 'seq-track-headers-root';
 
   protected render(story: TrackHeadersStory): HTMLElement {
     const root = document.createElement('div');

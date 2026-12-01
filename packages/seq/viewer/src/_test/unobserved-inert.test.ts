@@ -7,8 +7,8 @@
 // A unit's unobserved positions kept inert (_spec/README.md "Configuration", `selection.unobserved`): `live` (the
 // default) hovers them as any; `inert` hovers none of them (no box, no card) and a drag across them never selects them.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { partOf } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { partOf } from '@molstar/seq-core/query';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeCanvas } from '../canvas/_test/recording.js';
 import { CanvasBackend } from '../canvas/backend.js';

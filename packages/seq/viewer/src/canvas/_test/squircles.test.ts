@@ -7,10 +7,10 @@
 // The wells and every emphasis as squircles in the canvas as in the SVG (the core's _spec/README.md "Render", Shapes):
 // a frame's lists drawn by both backends, each squircle the core's curve (a cubic a round corner), each clip a well's.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { drawListsToSvg, type Emphasis, type PassName, recordDrawLists } from '@molstar/seqx-core/render';
-import { renderSvg } from '@molstar/seqx-core/render/render-svg';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { drawListsToSvg, type Emphasis, type PassName, recordDrawLists } from '@molstar/seq-core/render';
+import { renderSvg } from '@molstar/seq-core/render/render-svg';
 import { describe, expect, it } from 'vitest';
 import { CanvasBackend } from '../backend.js';
 import { FakeCanvas } from './recording.js';

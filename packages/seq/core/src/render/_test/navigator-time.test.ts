@@ -10,7 +10,7 @@
 // heavy lane's (`itWithin`, the median of a run, best of three); the quick lane runs them unbounded, the 10,000
 // rows the medium lane.
 
-import { overviewNavigator, stripNavigator } from '@molstar/seqx-core/lang';
+import { overviewNavigator, stripNavigator } from '@molstar/seq-core/lang';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import type { ViewLayout } from '../index.js';

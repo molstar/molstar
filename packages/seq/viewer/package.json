@@ -1,10 +1,10 @@
 {
-  "name": "@molstar/seqx-viewer",
+  "name": "@molstar/seq-viewer",
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "description": "Seq* (next): the sequence viewer: DOM-free models, the Canvas2D and SVG backends, the default UI on @molstar/ui",
+  "description": "Seq*: the sequence viewer: DOM-free models, the Canvas2D and SVG backends, the default UI on @molstar/ui",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
@@ -56,7 +56,7 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:*",
-    "@molstar/seqx-core": "workspace:*",
+    "@molstar/seq-core": "workspace:*",
     "@molstar/ui": "workspace:*",
     "tslib": "catalog:"
   },

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { rangesLocation } from '@molstar/seqx-core/extension';
-import type { HeaderElementAt, HeaderFacts, HeaderSubEntry, SeqViewer } from '@molstar/seqx-viewer';
+import { rangesLocation } from '@molstar/seq-core/extension';
+import type { HeaderElementAt, HeaderFacts, HeaderSubEntry, SeqViewer } from '@molstar/seq-viewer';
 import { Kind, type RondoLay } from './lay.js';
 import { laysOf, type Partner, type PartnerChromosome, partnerChromosomes, partnersOf } from './partners.js';
 import { links, spanText } from './words.js';

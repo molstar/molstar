@@ -9,7 +9,7 @@
 // and a hit on the chip names the layer; a query form not read row by row filters nothing and says so.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay, type TrackLayout, type VariantsLay } from '../index.js';
 import { P53 } from './fixtures.js';

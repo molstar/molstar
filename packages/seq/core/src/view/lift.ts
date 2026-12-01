@@ -11,7 +11,7 @@
 // chunk (`view.ts`): a liftover is over assemblies.
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { AccessPlan, StaticModel } from '@molstar/seqx-core/resolve';
+import type { AccessPlan, StaticModel } from '@molstar/seq-core/resolve';
 import type { LayerData } from './view.js';
 
 /** What a lifted layer reads: the map, the end of its runs on the section's system, and the map's plan there. */

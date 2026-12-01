@@ -10,9 +10,9 @@
 // hand: a split, then a merge, each to drawn with its microtasks; the twin lands a task after the next frame, once. Heavy: the split
 // to drawn under 16 ms with its microtasks (it was 25 to 50 ms while the twin exported at once: a second layout).
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { copiesScale } from '@molstar/seqx-examples/complex/blocks';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
+import { ComplexViews } from '@molstar/seq-examples';
+import { copiesScale } from '@molstar/seq-examples/complex/blocks';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
 import { DomHost } from '@molstar/ui/dom';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, describe, expect, vi } from 'vitest';

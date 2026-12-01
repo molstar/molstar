@@ -5,7 +5,7 @@
  */
 
 import { MsgPackCodec } from '@molstar/core/repr/codecs/msgpack';
-import { encodeSeq, type SeqData, seqToNode } from '@molstar/seqx-core/data';
+import { encodeSeq, type SeqData, seqToNode } from '@molstar/seq-core/data';
 import { generatedGenesBed, generatedGenotypesVcf } from '../files.js';
 import {
   aliasTable,

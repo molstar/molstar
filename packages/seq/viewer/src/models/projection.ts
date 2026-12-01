@@ -8,8 +8,8 @@
 // channels projected as the core's `projectOntoView` does it, computed once per Location (by identity) and kept while
 // the view and the model hold, so a frame that redraws the emphasis projects nothing again.
 
-import type { Location } from '@molstar/seqx-core/query';
-import { type ProjectOptions, projectOntoView, type RegionProjector } from '@molstar/seqx-core/view';
+import type { Location } from '@molstar/seq-core/query';
+import { type ProjectOptions, projectOntoView, type RegionProjector } from '@molstar/seq-core/view';
 import type { SpecModel } from './spec.js';
 import type { ViewModel } from './view.js';
 

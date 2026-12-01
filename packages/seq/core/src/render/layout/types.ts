@@ -10,8 +10,8 @@
 // the viewer's navigation is the layout's arithmetic (`SectionNav`). Internal: no application implements one yet.
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedSection, ResolvedTrack } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedSection, ResolvedTrack } from '@molstar/seq-core/view';
 import type { AxisMembers, AxisTransform, Viewport } from '../axis.js';
 import type { RenderConfig } from '../config.js';
 import type { PassName, PassWriter } from '../draw-lists.js';

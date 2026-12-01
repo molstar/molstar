@@ -7,13 +7,13 @@
 // The `sequence` feature (plugin › Sequence): one headless Seq* viewer per plugin, made at its first use from a chunk
 // of its own (`runtime.ts`: Seq*'s headless entry, the structure adapter, the link); the band's structure
 // (`sequence.show`, followed by `sequence.behavior.follow`), SeqViewSpec loading (`data.load-svs`, `.svsj` and the
-// `.seqx` archive as formats), and Seq*'s edits as steps of the plugin's one stack (`sequence.edit`, the `sequences`
+// `.seq` archive as formats), and Seq*'s edits as steps of the plugin's one stack (`sequence.edit`, the `sequences`
 // checkpoint level). In the default spec only: the minimal one carries none of it. Nothing here runs at module load,
 // so a bundle that never composes the feature drops it.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Archive, SeqViewer, SpecCommit } from '@molstar/seqx-viewer/headless';
+import type { Archive, SeqViewer, SpecCommit } from '@molstar/seq-viewer/headless';
 import type { RunScope } from '../../commands/types.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
@@ -137,25 +137,29 @@ export interface SequenceState {
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
 
-/** SeqViewSpec as JSON (`.svsj`, a tree whose root is `spec`) and Seq*'s archive (`.seqx`: a zip with `index.json`). */
+/**
+ * SeqViewSpec as JSON (`.svsj`, or `.seq`: a tree whose root is `spec`) and Seq*'s archive (`.seq`: a zip with
+ * `index.json`). `.seq` is either, told apart by content: the zip magic is the archive, any other `.seq` file is read as a
+ * spec (and refused by `data.load-svs` when it is none).
+ */
 export const SvsFormats: readonly StructFormat[] = [
   {
     id: 'svsj',
     label: 'SeqViewSpec',
     category: 'svs',
-    extensions: ['svsj'],
+    extensions: ['svsj', 'seq'],
     binary: false,
     command: 'data.load-svs',
     sniff: (h) => /^\s*\{\s*"kind"\s*:\s*"spec"/.test(ascii(h, 256)),
   },
   {
-    id: 'seqx',
+    id: 'seq',
     label: 'SeqViewSpec archive',
     category: 'svs',
-    extensions: ['seqx'],
+    extensions: ['seq'],
     binary: true,
     command: 'data.load-svs',
-    sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004' && ascii(h, 4096).includes('index.json'),
+    sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004',
   },
 ];
 

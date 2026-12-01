@@ -9,7 +9,7 @@
 // nothing; a layout a bounded size a pan frame, the same at 100,000 and 1,000,000 lazy rows. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import {

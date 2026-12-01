@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { createSeqSpec, ideogramNavigator } from '@molstar/seqx-core/lang';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { createSeqSpec, ideogramNavigator } from '@molstar/seq-core/lang';
 import { chr17BandsSource } from '../navigators.js';
 import {
   ChromosomeFormat,

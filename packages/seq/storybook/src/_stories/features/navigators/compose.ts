@@ -5,12 +5,12 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { NavigatorPicture } from '@molstar/seqx-core/extension';
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { addDomains, conservation, Domains, P53 } from '@molstar/seqx-examples/p53/data';
-import type { NavigatorModel } from '@molstar/seqx-viewer/navigator';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { NavigatorPicture } from '@molstar/seq-core/extension';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
+import type { ExampleView } from '@molstar/seq-examples';
+import { addDomains, conservation, Domains, P53 } from '@molstar/seq-examples/p53/data';
+import type { NavigatorModel } from '@molstar/seq-viewer/navigator';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The navigators' stories' composition, DOM-free: the Strip story and its headless twin call these; the coverage strip
 // (a host's picture, core's "Render", Navigators, Pictures) and the host-drawn navigator (the viewer's NavigatorModel as

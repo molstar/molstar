@@ -8,7 +8,7 @@
 // category's fill (ties by the legend's order, never the neutral colour), and the hover over it lists its categories.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay } from '../index.js';
 import { settle } from './helpers.js';

@@ -14,7 +14,7 @@ built so far: BGZF and tabix in io, language 0.9.0 with assemblies, inline data 
 loaded when used, sections over a source's complex, the genome axis and layouts, values as points, tooltips), on
 extension kinds.
 
-- **The headless entry's view graph** (SEQ, Struct*'s slice 1): `@molstar/seqx-viewer/headless` bundles `viewer.ts`'s
+- **The headless entry's view graph** (SEQ, Struct*'s slice 1): `@molstar/seq-viewer/headless` bundles `viewer.ts`'s
   graph, its canvas mount included, and the structure link and the frame clock read `@molstar/ui/dom`'s `DomHost` and
   `dom/frame` (DOM-free: a 16 ms timer without a page). A host that bans `@molstar/ui/dom` (Struct*'s plugin) reaches
   them through this entry. Next slice: the view graph out of the headless entry (the models and the link into the core),
@@ -107,7 +107,7 @@ extension kinds.
   spec (immutable's unused barrel members, DOM watch and work). Not now (the author, 2026-11-20): a repository-wide
   change, after an audit of both packages for import-time effects (CSS, registrations) and a build of every app.
 
-## `@molstar/seqx-core`
+## `@molstar/seq-core`
 
 - **Assets: a bound on the bytes of all reads in flight** (security): the store caps their count (`maxInFlight`, 6); a
   total in bytes across reads is not built.
@@ -307,7 +307,7 @@ extension kinds.
   store (read by region waits for the Genomes milestone); `split` with the letters between its two sides (one band: the
   split arcs stand on its middle).
 
-## `@molstar/seqx-viewer`
+## `@molstar/seq-viewer`
 
 - **Canvas and SVG laid out apart** (fifth slice, tRNA › Views › Seed and chain): a twin sweep (medium) over every
   story's spec, laying it out for the canvas and the SVG at one frame size, each section's, track's and band's box and
@@ -372,7 +372,7 @@ extension kinds.
 - Browser measurements: canvas frame times (draw included) and first paint; the Gene by region story rechecked in a
   visible browser (frames do not run in a hidden pane).
 
-## `@molstar/seqx-examples`, `@molstar/seqx-storybook`
+## `@molstar/seq-examples`, `@molstar/seq-storybook`
 
 - **Watched at the gates' runs**: `@molstar/ui`'s `playback.test.tsx:112` failed once in a combined run (FX1's; 12 runs
   green alone); the VCF ClinVar story test (`vcf-stories.test.ts`) failed once under load during GB's run (2026-11-22),

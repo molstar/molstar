@@ -9,12 +9,12 @@
 // chain form is what an export of the same spec resolves and draws, and the export draws the unit's letters.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { locationOfResult, locationsEqual, resolveAddressIn } from '@molstar/seqx-core/query';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { locationOfResult, locationsEqual, resolveAddressIn } from '@molstar/seq-core/query';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerConfig, viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

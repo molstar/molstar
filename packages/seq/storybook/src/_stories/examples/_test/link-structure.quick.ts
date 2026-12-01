@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The structure link on the hover's path (seqx-viewer _spec "Structure link"): on p53 and PDB 2OCJ, a hover moving
+// The structure link on the hover's path (seq-viewer _spec "Structure link"): on p53 and PDB 2OCJ, a hover moving
 // along P04637 (a new image a move) carried onto the four chains and told to a side, against the same hover with no
 // link. Not zero: the target is a new Location a move (the side keeps it). Measured 11.3 kB a move with the link (from
 // 31.8 kB before the translation's cheap cuts): `toUnits` onto four units about 9.2 kB of it, the hover's Location
 // about 2 kB; the bound holds it. By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { linkStructure } from '@molstar/seqx-viewer/link-structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { linkStructure } from '@molstar/seq-viewer/link-structure';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, it } from 'vitest';
 import { countingSide, hoverAt, open2ocj } from './link-structure-support.js';

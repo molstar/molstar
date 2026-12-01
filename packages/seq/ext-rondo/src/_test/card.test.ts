@@ -8,7 +8,7 @@
 // ends' strands, `q`, gene names where the data has them), through the `describe` hook; a bin's and a stem's card their
 // count on each kind's layer of the section.
 
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { install, legendRondo } from '../card.js';
 import { rondo } from '../index.js';

@@ -5,17 +5,17 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { delayedRuntime, type FormatRuntime, type StoreClock } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { BedFormats, BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { type RondoKind, rondo, rondoRing } from '@molstar/seqx-ext-rondo';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { delayedRuntime, type FormatRuntime, type StoreClock } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { BedFormats, BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { type RondoKind, rondo, rondoRing } from '@molstar/seq-ext-rondo';
 import { withRecordedPages } from '../../recorded-pages.js';
 import type { ExampleView } from '../../views.js';
 import { CytobandsFile, RecordedFiles } from '../files.js';
 import { Grch38Chromosomes, RingInclude, ringBedpe, ringLinks, ringRows, syntheticBands } from './data.js';
 
-// The genome ring's views (the showcase of `@molstar/seqx-ext-rondo`, Features/Genome ring): GRCh38's 23 chromosomes,
+// The genome ring's views (the showcase of `@molstar/seq-ext-rondo`, Features/Genome ring): GRCh38's 23 chromosomes,
 // 12,000 generated links between them as BEDPE (or held), UCSC's recorded cytobands (or synthetic ones) and the hue
 // ring, written by `rondoRing`; one chromosome and a pair by the section's `include`, the square beside.
 

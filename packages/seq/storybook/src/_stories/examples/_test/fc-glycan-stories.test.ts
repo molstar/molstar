@@ -11,8 +11,8 @@
 
 import { readFileSync } from 'node:fs';
 import { DomHost } from '@molstar/ui/dom';
-import { type BlockPlacement, DarkTokens, type PairsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { AntibodyViews } from '@molstar/seqx-examples';
+import { type BlockPlacement, DarkTokens, type PairsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { AntibodyViews } from '@molstar/seq-examples';
 import {
   Asn297,
   Disulfides,
@@ -22,10 +22,10 @@ import {
   FcLength,
   GlycanResidues,
   ZincHistidines,
-} from '@molstar/seqx-examples/antibody/fc-glycan';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples/antibody/fc-glycan';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession } from '../../features/editing/compose.js';
 import { glycanForm, toggleGlycanForm } from '../antibody/compose.js';

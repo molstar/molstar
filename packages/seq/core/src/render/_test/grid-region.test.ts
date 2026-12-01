@@ -9,8 +9,8 @@
 // pending rect with nothing held under it and the coarser held tile once one is (EC-169, EC-223); a cell hit with its
 // bin (Default 4).
 
-import { type GridDense, SeqRuntime, type SeqData, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { type GridDense, SeqRuntime, type SeqData, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import type { GridLay } from '../grid.js';
 import { baseSpanText, gridCellHover, hitView } from '../index.js';

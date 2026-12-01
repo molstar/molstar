@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Hit, rangesLocation } from '@molstar/seqx-core/extension';
+import { type Hit, rangesLocation } from '@molstar/seq-core/extension';
 import {
   type BehaviorProvider,
   defineViewerExtension,
@@ -12,7 +12,7 @@ import {
   type SeqViewer,
   type SeqViewerExtension,
   type ViewerCommand,
-} from '@molstar/seqx-viewer';
+} from '@molstar/seq-viewer';
 import { rondo, RondoParams, RondoVersion } from './index.js';
 import { HoleIssue } from './hole.js';
 import { Kind, type RondoLay } from './lay.js';

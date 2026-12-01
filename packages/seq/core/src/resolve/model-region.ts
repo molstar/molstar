@@ -5,8 +5,8 @@
  */
 
 import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
-import type { Coverage, MatrixItems } from '@molstar/seqx-core/data';
-import { channelAddress } from '@molstar/seqx-core/data/channels';
+import type { Coverage, MatrixItems } from '@molstar/seq-core/data';
+import { channelAddress } from '@molstar/seq-core/data/channels';
 import { inlinePlan, sourcePlan } from './model-entries.js';
 import type { Placed } from './model-molecules.js';
 import type { AnnotationEntry, SystemEntry } from './model.js';

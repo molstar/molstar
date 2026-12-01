@@ -6,11 +6,11 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import type { Derived } from './derived.js';
 import { Data } from './data.js';
 
-// The ADC construct (seqx-core _spec "Language", Molecules and complexes;
+// The ADC construct (seq-core _spec "Language", Molecules and complexes;
 // stochastic conjugation): trastuzumab emtansine (T-DM1), generated, not recorded. Its antibody stands as trastuzumab's
 // Fab chains (PDB 1N8Z's light and heavy chains, the Fc not held), two of each; its payload, emtansine (DM1 through an
 // SMCC linker), a molecule named by its components. Lysine conjugation is stochastic: the payload linked to every

@@ -9,11 +9,11 @@
 // allocate what they do without the behavior (its query cached by the element's key, the channel's value kept). By
 // hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { LinkedPairsChannel, LinkedPairsProvider } from '@molstar/seqx-viewer/behaviors';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ComplexViews } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { LinkedPairsChannel, LinkedPairsProvider } from '@molstar/seq-viewer/behaviors';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

@@ -10,9 +10,9 @@
 // false` keeps the rail a pan-only bar (no grips, the keys inert, the scroll kept).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { cellsSource, type FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { type Rail, type RowsLay } from '@molstar/seqx-core/render';
+import { cellsSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { type Rail, type RowsLay } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

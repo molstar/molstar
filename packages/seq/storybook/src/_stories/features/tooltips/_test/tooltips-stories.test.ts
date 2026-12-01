@@ -9,11 +9,11 @@
 // inline and from a source, over an assembly, Markdown with an in-view link); the SVG story's export titles its items by
 // their cards; a canvas's card and the SVG's title say the same.
 
-import { loadGenome, loadTooltips } from '@molstar/seqx-core/resolve';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { DefaultRenderConfig, type RangesLay } from '@molstar/seqx-core/render';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { loadGenome, loadTooltips } from '@molstar/seq-core/resolve';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { DefaultRenderConfig, type RangesLay } from '@molstar/seq-core/render';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { TooltipViews } from '../tooltip-views.js';

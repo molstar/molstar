@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { encodeSeq, type SeqData, inlineSeq } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { encodeSeq, type SeqData, inlineSeq } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // The p53 dataset: human TP53 (UniProt P04637), 393 residues, its domains and a conservation signal per residue, and a
 // toy gene it is placed on (minus strand, three coding exons). The protein is the real one; the domains' bounds are

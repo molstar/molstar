@@ -22,7 +22,7 @@ import {
 } from '../data/protocol.js';
 import { SourceOpenError } from '../data/seq-runtime.js';
 
-// bigWig (_spec/README.md "Data", bigWig), the opt-in runtime `@molstar/seqx-core/runtimes/bigwig`: a source of values
+// bigWig (_spec/README.md "Data", bigWig), the opt-in runtime `@molstar/seq-core/runtimes/bigwig`: a source of values
 // read by region and zoom level through range reads of its asset (core's `openRanges`, `util/_spec/assets.md` §10).
 // Opening reads the header, the zoom headers and the chromosome tree; a region reads the R-tree index of its level
 // (the full data at level 1, a zoom level's summaries at its reduction), then the data blocks it points to, inflated

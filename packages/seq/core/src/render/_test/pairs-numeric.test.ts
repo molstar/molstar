@@ -7,8 +7,8 @@
 // A pairs node's numeric extra columns (_spec/README.md "Resolve", Pairs and grids; "Render", the pairs layer): kept as
 // numbers beside the text ones, read by the layer's color channel as numbers (a continuous scale over an occupancy).
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { readPairs } from '@molstar/seqx-core/resolve/held';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { readPairs } from '@molstar/seq-core/resolve/held';
 import { describe, expect, it } from 'vitest';
 import { recordDrawLists } from '../index.js';
 import { settle } from './helpers.js';

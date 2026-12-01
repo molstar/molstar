@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, addSecondary, P53 } from './data.js';
 
 // The p53 text figure, three ways: the sequence as text (groups of ten, a number a line and a group, its secondary

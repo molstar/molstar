@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ThemingBehavior } from '@molstar/seqx-viewer/behaviors';
+import type { ThemingBehavior } from '@molstar/seq-viewer/behaviors';
 import type { EditingSession } from '../editing/compose.js';
 
 // The themes editing story's composition, DOM-free: the story and its headless twin call these. A scheme is previewed

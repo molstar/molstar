@@ -6,9 +6,9 @@
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import { type DataStore, isAbortError, nodeKey, type OpenedSource, SourceOpenError } from '@molstar/seqx-core/data';
-import type { Overlay, OverlayNode } from '@molstar/seqx-core/resolve';
-import { type ResolvedView, templateNeeds } from '@molstar/seqx-core/view';
+import { type DataStore, isAbortError, nodeKey, type OpenedSource, SourceOpenError } from '@molstar/seq-core/data';
+import type { Overlay, OverlayNode } from '@molstar/seq-core/resolve';
+import { type ResolvedView, templateNeeds } from '@molstar/seq-core/view';
 import { RenderIssues } from './issues.js';
 
 // The overlay's sources (_spec/README.md "Render", The overlay's sources): what the overlay needs read goes through the

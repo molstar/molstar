@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { StructureProperties } from '@molstar/model/model/structure/structure/properties';
-import { type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
+import { type SeqViewer, structureFacts } from '@molstar/seq-viewer/headless';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';

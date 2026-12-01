@@ -11,7 +11,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { describe, expect, it } from 'vitest';
-import { blockUnitOf } from '@molstar/seqx-core/view';
+import { blockUnitOf } from '@molstar/seq-core/view';
 import { hitView } from '../index.js';
 import { BlockPlacement } from '../layout/blocks.js';
 import type { RibbonsLay } from '../pairs-ribbons.js';

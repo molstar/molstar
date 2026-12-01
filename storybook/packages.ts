@@ -49,11 +49,11 @@ export const StoryPackages: StoryPackage[] = [
     group: 'Struct*',
     preview: 'src/_stories/preview.ts',
   },
-  // Seq* (next), the new implementation in packages/seq: its docs pages and examples, on @molstar/ui (the same theme
+  // Seq*, the new implementation in packages/seq: its docs pages and examples, on @molstar/ui (the same theme
   // decorator as the UI group). Temporary group name until it replaces Seq*.
   {
     dir: 'packages/seq/storybook',
-    group: 'Seq* (next)',
+    group: 'Seq*',
     // Serves packages/seq/examples/fixtures at /fixtures/, as the views' specs name them.
     plugins: () => [seqExampleFixtures()],
     preview: 'src/_stories/preview.ts',

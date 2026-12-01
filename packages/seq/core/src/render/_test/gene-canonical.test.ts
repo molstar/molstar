@@ -8,7 +8,7 @@
 // `canonical` field has a value (GFF3's `Ensembl_canonical` and `MANE_Select` tags) is packed first, so it takes its
 // gene's first lane, and its label is bold; with no tag the order and the labels are as they were.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import type { RangesLay } from '../index.js';

@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { copiesScale } from '@molstar/seqx-examples/complex/blocks';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ComplexViews } from '@molstar/seq-examples';
+import { copiesScale } from '@molstar/seq-examples/complex/blocks';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, describe, expect, vi } from 'vitest';
 import { openExample } from './draw-checks.js';

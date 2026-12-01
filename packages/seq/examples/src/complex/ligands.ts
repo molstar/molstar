@@ -6,7 +6,7 @@
 
 import { printAddress } from '@molstar/core/repr/tree';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Derived } from './derived.js';
 import { crystal, Data, entryLigands, ligand, ligandContactRows } from './data.js';
 

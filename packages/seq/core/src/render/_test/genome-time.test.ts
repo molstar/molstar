@@ -10,7 +10,7 @@
 // of three); the quick lane runs them unbounded.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { itWithin } from '@molstar/test-harness/timing';
 import { beforeAll, describe, expect } from 'vitest';
 import type { BlockPlacement, RingPlacement } from '../index.js';

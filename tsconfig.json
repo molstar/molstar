@@ -32,7 +32,7 @@
       "path": "./cli/particle-pack"
     },
     {
-      "path": "./cli/seqx-render"
+      "path": "./cli/seq-render"
     },
     {
       "path": "./packages/mvs/builder"

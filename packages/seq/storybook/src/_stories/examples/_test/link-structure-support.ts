@@ -7,12 +7,12 @@
 // The 2OCJ view and a counting side for the structure link's performance cases (its time and its allocation).
 
 import { readFileSync } from 'node:fs';
-import { P53Views } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { EntityStart, Observed } from '@molstar/seqx-examples/p53/structure';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { StructureTarget } from '@molstar/seqx-viewer/link-structure';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { EntityStart, Observed } from '@molstar/seq-examples/p53/structure';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { StructureTarget } from '@molstar/seq-viewer/link-structure';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 
 /** The 2OCJ view, its entity's file read from the examples' fixtures. */
 export async function open2ocj(): Promise<SeqViewer> {

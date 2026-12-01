@@ -8,7 +8,7 @@
 // rail, and the mark follows the pointer at every move along it (each move a change of the window's hover, drawn),
 // gone when the pointer leaves.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeCanvas } from '../canvas/_test/recording.js';
 import { CanvasBackend } from '../canvas/backend.js';

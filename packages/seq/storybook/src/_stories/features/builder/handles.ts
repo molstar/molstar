@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type Address, createSeqSpec, type SectionBuilder, type TrackBuilder } from '@molstar/seqx-core/lang';
+import { type Address, createSeqSpec, type SectionBuilder, type TrackBuilder } from '@molstar/seq-core/lang';
 
 // Every call returns the address of what it adds, typed by its kind: pass it where a reference is wanted.
 

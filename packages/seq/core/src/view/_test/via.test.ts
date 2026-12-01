@@ -10,8 +10,8 @@
 // data and the links onto it take its `via`.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { projectRanges, resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { projectRanges, resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { resolveView } from '../view.js';
 

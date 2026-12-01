@@ -1,4 +1,4 @@
-## Seq* (next): rails, narrow frames and labels
+## Seq*: rails, narrow frames and labels
 
 - An alignment's rows rail beside its vertical overview (`navigator.rowsRail`); a narrow frame narrows and hides the
   overview before the labels and the tree (folded to a toggle glyph, Shift+T), then scrolls.

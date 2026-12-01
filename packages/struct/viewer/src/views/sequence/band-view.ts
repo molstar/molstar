@@ -13,11 +13,11 @@
 
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
-import { readCssTokens } from '@molstar/seqx-viewer/canvas';
-import { NavigatorProvider } from '@molstar/seqx-viewer/behaviors';
-import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
-import { mountCanvas } from '@molstar/seqx-viewer/mount';
-import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
+import { readCssTokens } from '@molstar/seq-viewer/canvas';
+import { NavigatorProvider } from '@molstar/seq-viewer/behaviors';
+import { defineViewerExtension } from '@molstar/seq-viewer/extension';
+import { mountCanvas } from '@molstar/seq-viewer/mount';
+import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { hoverRelay } from '../../stage.js';
 import { bandContentHeight } from './sequence-band.js';

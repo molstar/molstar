@@ -12,7 +12,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { type Atom, type Node, parseAddress, printAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import {
   evaluateQuery,
   location,
@@ -20,8 +20,8 @@ import {
   type QueryModel,
   type QueryUnit,
   unionLocations,
-} from '@molstar/seqx-core/query';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/query';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { itWithin, type Within } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { elementsForm, type Items, itemsEqual, itemsOf, itemsPredicate, readItems } from '../items.js';

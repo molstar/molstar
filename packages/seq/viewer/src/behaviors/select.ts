@@ -14,10 +14,10 @@
 // cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one. With
 // `clicks: 'pick'` a click on an element is a host's to decide (_spec/README.md "Behaviors", A host's clicks).
 
-import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seqx-core/query';
-import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seqx-core/view';
+import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seq-core/query';
+import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { BindingTable, ModifierState } from '@molstar/seqx-viewer/bindings';
+import type { BindingTable, ModifierState } from '@molstar/seq-viewer/bindings';
 import {
   type AddressModel,
   axisTotal,
@@ -33,7 +33,7 @@ import {
   positionAt,
   type SelectionModel,
   type ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 import { type BlocksCell, blocksRect, type RectBlock } from './blocks-rect.js';
 
 /** Positions `[start, end)` on a system: what `selection.add` and `selection.subtract` take besides an address. */

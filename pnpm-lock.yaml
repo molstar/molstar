@@ -1066,12 +1066,12 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  cli/seqx-render:
+  cli/seq-render:
     dependencies:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@molstar/seqx-core':
+      '@molstar/seq-core':
         specifier: workspace:*
         version: link:../../packages/seq/core
       '@resvg/resvg-js':
@@ -3117,10 +3117,10 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
-      '@molstar/seqx-core':
+      '@molstar/seq-core':
         specifier: workspace:*
         version: link:../core
-      '@molstar/seqx-ext-rondo':
+      '@molstar/seq-ext-rondo':
         specifier: workspace:*
         version: link:../ext-rondo
       tslib:
@@ -3142,10 +3142,10 @@ importers:
 
   packages/seq/ext-rondo:
     dependencies:
-      '@molstar/seqx-core':
+      '@molstar/seq-core':
         specifier: workspace:*
         version: link:../core
-      '@molstar/seqx-viewer':
+      '@molstar/seq-viewer':
         specifier: workspace:*
         version: link:../viewer
       tslib:
@@ -3170,16 +3170,16 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
-      '@molstar/seqx-core':
+      '@molstar/seq-core':
         specifier: workspace:*
         version: link:../core
-      '@molstar/seqx-examples':
+      '@molstar/seq-examples':
         specifier: workspace:*
         version: link:../examples
-      '@molstar/seqx-ext-rondo':
+      '@molstar/seq-ext-rondo':
         specifier: workspace:*
         version: link:../ext-rondo
-      '@molstar/seqx-viewer':
+      '@molstar/seq-viewer':
         specifier: workspace:*
         version: link:../viewer
       '@molstar/ui':
@@ -3222,7 +3222,7 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
-      '@molstar/seqx-core':
+      '@molstar/seq-core':
         specifier: workspace:*
         version: link:../core
       '@molstar/ui':
@@ -3265,7 +3265,7 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
-      '@molstar/seqx-viewer':
+      '@molstar/seq-viewer':
         specifier: workspace:*
         version: link:../../seq/viewer
       '@molstar/ui':
@@ -3354,7 +3354,7 @@ importers:
       '@molstar/graphics':
         specifier: workspace:*
         version: link:../../graphics
-      '@molstar/seqx-viewer':
+      '@molstar/seq-viewer':
         specifier: workspace:*
         version: link:../../seq/viewer
       '@molstar/struct-plugin':

@@ -13,7 +13,7 @@ import {
   type OpenedSource,
   type RegionAnswer,
   type RegionRequest,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { storeLetters } from '../search-targets.js';
 

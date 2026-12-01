@@ -6,8 +6,8 @@
 
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import { SeqLanguage } from '@molstar/seqx-core/lang';
-import type { ExampleView } from '@molstar/seqx-examples';
+import { SeqLanguage } from '@molstar/seq-core/lang';
+import type { ExampleView } from '@molstar/seq-examples';
 import * as asData from './as-data.js';
 import asDataSource from './as-data.ts?raw';
 import * as check from './check.js';

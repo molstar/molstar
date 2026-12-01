@@ -1,4 +1,4 @@
-## Seq* (next): custom navigators
+## Seq*: custom navigators
 
 - Seq*: navigator pictures are registry entries: a host or an extension draws its own navigator picture
   (`content: '<id>:<name>'`, its params plain), the built-ins written to the same contract; a reader without it draws

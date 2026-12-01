@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { MoleculeLettersType } from '@molstar/seqx-core/render/letters-molecule';
-import { NavigatorSvgExport } from '@molstar/seqx-core/render/navigator-export';
-import { BuiltInNavigatorPictures } from '@molstar/seqx-core/render/navigator-picture';
-import { BuiltInSearchRegistry } from '@molstar/seqx-core/search/entries';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { MoleculeLettersType } from '@molstar/seq-core/render/letters-molecule';
+import { NavigatorSvgExport } from '@molstar/seq-core/render/navigator-export';
+import { BuiltInNavigatorPictures } from '@molstar/seq-core/render/navigator-picture';
+import { BuiltInSearchRegistry } from '@molstar/seq-core/search/entries';
 import { composeSeqContext, type SeqContext, type SeqContextSpec, type SeqRegistryEntry } from './context.js';
 
 // The default headless composition (_spec/README.md "Context"): the core's layer types and layouts listed before the

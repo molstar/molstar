@@ -15,16 +15,16 @@ import {
   type RowsLay,
   recordDrawLists,
   SlimRailPx,
-} from '@molstar/seqx-core/render';
-import { FeatureViews, GlobinsViews } from '@molstar/seqx-examples';
+} from '@molstar/seq-core/render';
+import { FeatureViews, GlobinsViews } from '@molstar/seq-examples';
 import { readFileSync } from 'node:fs';
-import { readStockholm } from '@molstar/seqx-core/data/alignment-readers';
-import { ColumnsFile, ReferenceRow, SeedFile } from '@molstar/seqx-examples/globins/data';
-import { HemeHistidines, HemeUnitContacts } from '@molstar/seqx-examples/globins/hemes';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { readStockholm } from '@molstar/seq-core/data/alignment-readers';
+import { ColumnsFile, ReferenceRow, SeedFile } from '@molstar/seq-examples/globins/data';
+import { HemeHistidines, HemeUnitContacts } from '@molstar/seq-examples/globins/hemes';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

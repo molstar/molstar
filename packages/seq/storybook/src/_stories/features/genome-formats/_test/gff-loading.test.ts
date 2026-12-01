@@ -5,12 +5,12 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { GenomeFormatsViews } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GenomeFormatsViews } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../../../examples/view-registry.js';

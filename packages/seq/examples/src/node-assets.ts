@@ -8,7 +8,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AssetRefused, checkLocation } from '@molstar/core/util/assets-policy';
-import type { ReaderAssetsPort } from '@molstar/seqx-core/context';
+import type { ReaderAssetsPort } from '@molstar/seq-core/context';
 
 // The assets port's Node adapter for the examples (and a second adapter of the port, for its suite): a location is read
 // relative to the package folder (`fixtures/p53/tp53-gene.seq`, the way a spec names it) and only when it is a file

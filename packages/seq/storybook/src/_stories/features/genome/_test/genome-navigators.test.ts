@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { blockSpan, placeOfUnit } from '@molstar/seqx-core/view';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { blockSpan, placeOfUnit } from '@molstar/seq-core/view';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { GenomeViews, OneAtATime, openSquare } from '../views.js';
@@ -343,7 +343,7 @@ describe('The story as composed: one chromosome at a time (navigate.acrossBlocks
 });
 
 /** Every text a navigator's frame draws whose box leaves the navigator (its baseline less the font's size, its ends). */
-function textsOutside(f: { lists: import('@molstar/seqx-core/render').DrawLists }, width: number, height: number) {
+function textsOutside(f: { lists: import('@molstar/seq-core/render').DrawLists }, width: number, height: number) {
   const out: string[] = [];
   for (const pass of Object.values(f.lists.passes)) {
     const t = pass.texts;

@@ -11,9 +11,9 @@
 // (a drag on its window, a press beside it centring there, Esc puts back the top the press found; pan only, session
 // state: no history step).
 
-import type { SectionLayout, ViewLayout, WindowPart } from '@molstar/seqx-core/render';
+import type { SectionLayout, ViewLayout, WindowPart } from '@molstar/seq-core/render';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
-import type { ViewModel } from '@molstar/seqx-viewer/models';
+import type { ViewModel } from '@molstar/seq-viewer/models';
 
 /** The section of the last frame by its address that scrolls past its cap (its `sectionRail`), else undefined. */
 export function scrolledSection(layout: ViewLayout | undefined, section: string): SectionLayout | undefined {

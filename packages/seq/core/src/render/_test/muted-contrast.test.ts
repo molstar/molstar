@@ -7,8 +7,8 @@
 // Muted text holds 4.5:1 (_spec/README.md "Themes", Colors): the ruler's tick labels and its "not numbered" note, as the
 // ruler draws them, against the ruler's well and the page, in both themes, from the theme tokens.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { contrastRgba } from '@molstar/seqx-core/theme/index';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { contrastRgba } from '@molstar/seq-core/theme/index';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, LightTokens, type RulerLay } from '../index.js';
 import { MutedTextContrast, mutedInk } from '../tokens.js';

@@ -10,9 +10,9 @@
 // `layers`); a viewer composed without it lights none; the hover's query made once an element.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { EmptyLocation, keySet, type Location } from '@molstar/seqx-core/query';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { EmptyLocation, keySet, type Location } from '@molstar/seq-core/query';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LinkedPairsChannel, type LinkedPairsParams, LinkedPairsProvider } from '../behaviors/linked-pairs.js';
 import { viewerItem } from '../config.js';

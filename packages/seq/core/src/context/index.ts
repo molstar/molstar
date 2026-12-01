@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/context: the headless composition (_spec/README.md "Context"): the registry, the configuration and
+// @molstar/seq-core/context: the headless composition (_spec/README.md "Context"): the registry, the configuration and
 // the ports a render needs and `createSeqContext`. Named re-exports only.
 
 export { withAdapter } from './adapters.js';

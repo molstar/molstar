@@ -9,7 +9,7 @@
 // is over shown, an emphasis redraw), allocates nothing and lays nothing out. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { type Emphasis, type HeaderPartsOf, hitView } from '../index.js';

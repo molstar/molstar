@@ -5,11 +5,11 @@
  */
 
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import type { NameHit } from '@molstar/seqx-core/data';
-import { findTp53, hitAddress, hitRange, Tp53Section } from '@molstar/seqx-examples/genomes/gff';
-import { Tp53Region } from '@molstar/seqx-examples/genomes/files';
-import type { ExampleView } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { NameHit } from '@molstar/seq-core/data';
+import { findTp53, hitAddress, hitRange, Tp53Section } from '@molstar/seq-examples/genomes/gff';
+import { Tp53Region } from '@molstar/seq-examples/genomes/files';
+import type { ExampleView } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { withParams } from '../../with-params.js';
 

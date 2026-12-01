@@ -10,7 +10,7 @@
 
 import { measureBytesPerStep } from '@molstar/test-harness/alloc';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { location, structureFacts } from '@molstar/seqx-viewer/headless';
+import { location, structureFacts } from '@molstar/seq-viewer/headless';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { colorHex } from '@molstar/seqx-core/theme/index';
+import { colorHex } from '@molstar/seq-core/theme/index';
 import {
   type LegendChannels,
   LegendChannelsModes,
@@ -87,7 +87,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   const doc = element.ownerDocument;
   // the part's root holds the legends' listbox and, outside it (a listbox holds options, not buttons), the channels row
   const root = doc.createElement('div');
-  root.className = 'seqx-legend';
+  root.className = 'seq-legend';
   root.style.cssText =
     'font: 12px var(--msui-font-sans, sans-serif); color: var(--msui-text, inherit); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px 0 0;';
   const host = doc.createElement('div');
@@ -172,7 +172,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   let focus = 0;
   // the focused entry's name, said to a screen reader through `aria-activedescendant` and, in the compact form (where
   // the labels are not text), shown beside the groups while the part has the focus
-  const idBase = `seqx-legend-${++mounts}`;
+  const idBase = `seq-legend-${++mounts}`;
   const nameEl = doc.createElement('div');
   nameEl.setAttribute('aria-hidden', 'true');
   nameEl.dataset.focusName = '';

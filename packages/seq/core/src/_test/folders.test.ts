@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const Src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const Self = '@molstar/seqx-core';
+const Self = '@molstar/seq-core';
 /** Folders whose files are the entries (no index). */
 const FileEntries: ReadonlySet<string> = new Set(['io', 'runtimes']);
 

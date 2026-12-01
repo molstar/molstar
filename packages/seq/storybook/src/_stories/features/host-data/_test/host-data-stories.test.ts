@@ -5,15 +5,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { keySet, location } from '@molstar/seqx-core/query';
-import { type Frame, recordDrawLists } from '@molstar/seqx-core/render';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqViewerRegistryEntry } from '@molstar/seqx-viewer/header-entries';
-import { openedModel } from '@molstar/seqx-core/resolve';
-import { HoverCardProvider } from '@molstar/seqx-viewer/behaviors';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { keySet, location } from '@molstar/seq-core/query';
+import { type Frame, recordDrawLists } from '@molstar/seq-core/render';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqViewerRegistryEntry } from '@molstar/seq-viewer/header-entries';
+import { openedModel } from '@molstar/seq-core/resolve';
+import { HoverCardProvider } from '@molstar/seq-viewer/behaviors';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeStructureViewer } from '../../../support/fake-structure/fake-viewer.js';

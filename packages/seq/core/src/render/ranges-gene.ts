@@ -5,7 +5,7 @@
  */
 
 import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { RangesList } from '@molstar/seqx-core/data';
+import type { RangesList } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { grown } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';

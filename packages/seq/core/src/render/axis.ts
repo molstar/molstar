@@ -12,7 +12,7 @@
 // pans with no scan of them). Groups (_spec/README.md "Render", Section layouts: text) put a gap after every `size`
 // display units, counted from the axis's first: a cell skips the gaps, a span bridges them.
 
-import { axisBreaks, monotonic, pieceAtOffset, pieceOffsets, pieceOfPosition } from '@molstar/seqx-core/view';
+import { axisBreaks, monotonic, pieceAtOffset, pieceOffsets, pieceOfPosition } from '@molstar/seq-core/view';
 
 /**
  * A section's viewport (_spec/README.md "Render", Section layouts): `start` and `end` in display units (fractional),

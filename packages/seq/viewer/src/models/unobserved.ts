@@ -7,7 +7,7 @@
 // A unit's unobserved positions (_spec/README.md "Configuration", `selection.unobserved`): what its `observed` runs
 // leave out of its positions, read from the static model.
 
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 
 /** A unit's unobserved positions as ranges `[start, end, …]` on its own positions; undefined: none, or no unit. */
 export function unobservedRanges(model: StaticModel, system: string): readonly number[] | undefined {

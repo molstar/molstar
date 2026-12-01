@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqViewer } from '@molstar/seqx-viewer/headless';
+import type { SeqViewer } from '@molstar/seq-viewer/headless';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { inkForColor } from '@molstar/ui/stage/canvas-ink';

@@ -5,11 +5,11 @@
  */
 
 import { type Node, printAddress } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import { DefaultOpenLimits, delayedRuntime, type StoreClock } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { GenbankFormats, GenbankRuntime, type GenbankSource } from '@molstar/seqx-core/runtimes/genbank';
+import { DefaultOpenLimits, delayedRuntime, type StoreClock } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { GenbankFormats, GenbankRuntime, type GenbankSource } from '@molstar/seq-core/runtimes/genbank';
 import { GffTracks } from '../files/plasmid-gff.js';
 import { PlasmidFiles, PlasmidName } from '../plasmid/derive.js';
 import { MisreadGenbankFile, MisreadGenbankSystem } from './files.js';

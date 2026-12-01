@@ -19,7 +19,7 @@ import {
 } from '@molstar/core/data/archive';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
-import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seqx-core/lang';
+import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seq-core/lang';
 import { ArchiveIssues } from './issues.js';
 
 // Archives over the assets port (_spec/README.md "Data", Archives): a spec with its data files and an index as one zip,
@@ -33,7 +33,7 @@ export const ArchiveIndexName = 'index.json';
 /** The spec's entry, unless the index names another. */
 export const ArchiveSpecName = 'spec.json';
 /** The index's `archive` member. */
-export const ArchiveKind = 'seqx';
+export const ArchiveKind = 'seq';
 export const ArchiveVersion = 1;
 
 /** An opened archive: the spec (as written, not yet checked against the language) and the files its index lists. */

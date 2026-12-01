@@ -17,7 +17,7 @@ import { SecondaryStructureType } from '@molstar/model/model/structure/model/typ
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
-import { type Location, location, type SeqViewer } from '@molstar/seqx-viewer/headless';
+import { type Location, location, type SeqViewer } from '@molstar/seq-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';

@@ -17,7 +17,7 @@ import {
   type StaticModel,
   type StoreReader,
   type TakenOwner,
-} from '@molstar/seqx-core/extension';
+} from '@molstar/seq-core/extension';
 import { ColorMode, classOf, clearClasses, colorsOf, peersOf, rowWeights, weightsOf } from './colour.js';
 import { composedConfig, DefaultRondoConfig, type RondoConfig } from './config.js';
 import { grow, Polygons, RibbonFrame } from './geometry.js';

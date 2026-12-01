@@ -16,9 +16,9 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { applyPatch } from '@molstar/core/repr/patch';
 import { printAddress } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { encodeSeq, inlineSeq, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { encodeSeq, inlineSeq, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   DarkTokens,
   type FrameInput,
@@ -27,7 +27,7 @@ import {
   type RangesLay,
   type RingPlacement,
   recordDrawLists,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { BoundedTries, itWithin, type Within } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
@@ -138,7 +138,7 @@ describe('the Plasmid fixtures', () => {
     expect(real.licence).toEqual(['LicenseRef-NCBI-public-data']);
     expect(real.bytesDownloaded).toBe(real.bytesFixture);
     for (const g of [rotated, gff, gb]) {
-      expect(g.licence).toEqual(['LicenseRef-seqx-generated']);
+      expect(g.licence).toEqual(['LicenseRef-seq-generated']);
       expect(g.derived).toContain('derive.ts');
     }
     let total = 0;

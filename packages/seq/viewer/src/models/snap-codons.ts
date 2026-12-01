@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { partOf, rangesLocation } from '@molstar/seqx-core/query';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import { partOf, rangesLocation } from '@molstar/seq-core/query';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { Snap } from './selection.js';
 import type { ViewModel } from './view.js';
 

@@ -11,17 +11,17 @@
 // lane, as the export's. The quick lane holds TP53's GFF3 transcripts, read a page at a time (its canonical transcript
 // first in its gene's stack in both). Each story answers after its own delays (`'staggered'`).
 
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import {
   AcrossViews,
   type ExampleView,
   ExampleViews,
   GenomeFormatsViews,
   RegionReadsViews,
-} from '@molstar/seqx-examples';
-import type { RangesLay } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples';
+import type { RangesLay } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GenomeViews } from '../../features/genome/views.js';
 import { everyLane } from '../../features/genome-formats/names.js';
@@ -49,7 +49,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

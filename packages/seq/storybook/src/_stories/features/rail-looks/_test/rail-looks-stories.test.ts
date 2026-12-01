@@ -10,12 +10,12 @@
 // rails take the same look.
 
 import { readFileSync } from 'node:fs';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import type { RailTint } from '@molstar/seqx-core/render';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import type { RailTint } from '@molstar/seq-core/render';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../../../examples/view-registry.js';
 import { openExample } from '../../../examples/_test/draw-checks.js';

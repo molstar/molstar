@@ -9,10 +9,10 @@
 // held domain over two layers), light and dark; unobserved positions cut (EC-118), uncolored ones in no run, every copy
 // colored (EC-65), data the store does not hold or refuses past its bound pending, never an empty run (EC-169).
 
-import { DataStore } from '@molstar/seqx-core/data';
-import { partOf, positionCount } from '@molstar/seqx-core/query';
-import { DarkTokens, LightTokens, layerColors, openModel, viewTheme } from '@molstar/seqx-core/render';
-import type { Channel, ThemeDatum } from '@molstar/seqx-core/theme';
+import { DataStore } from '@molstar/seq-core/data';
+import { partOf, positionCount } from '@molstar/seq-core/query';
+import { DarkTokens, LightTokens, layerColors, openModel, viewTheme } from '@molstar/seq-core/render';
+import type { Channel, ThemeDatum } from '@molstar/seq-core/theme';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../../render/_test/helpers.js';
 import { colorRuns } from '../colors.js';

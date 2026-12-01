@@ -4,16 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { location, locationsEqual } from '@molstar/seqx-core/query';
-import { LightTokens, recordDrawLists } from '@molstar/seqx-core/render';
-import { colorRuns } from '@molstar/seqx-core/structure';
-import { P53 } from '@molstar/seqx-examples/p53/data';
-import { P53Views } from '@molstar/seqx-examples';
-import { ChainTableFile, EntityStart, EntityLength, StructureAddresses } from '@molstar/seqx-examples/p53/structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { location, locationsEqual } from '@molstar/seq-core/query';
+import { LightTokens, recordDrawLists } from '@molstar/seq-core/render';
+import { colorRuns } from '@molstar/seq-core/structure';
+import { P53 } from '@molstar/seq-examples/p53/data';
+import { P53Views } from '@molstar/seq-examples';
+import { ChainTableFile, EntityStart, EntityLength, StructureAddresses } from '@molstar/seq-examples/p53/structure';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Cell, ChainTable, Span } from '../../../support/fake-structure/chain-table.js';
-import { type HeadersBehavior, HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
+import { type HeadersBehavior, HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
 import { BaseColor } from '../../../support/fake-structure/mvs-state.js';
 import { ColorByEntry, colorByBehavior, viewerModel } from '../../../support/host-adapter.js';
 import { colorRunner, type FakeLink, linkFake, litLine } from '../compose.js';
@@ -289,7 +289,7 @@ describe('Color by this track', () => {
   beforeAll(async () => {
     // the header icons' lazy chunk loaded first: its first import is I/O, which the fake clock never advances (a test
     // run first, shuffled, would draw the slot's letter, not its icon)
-    await import('@molstar/seqx-viewer/header-icons');
+    await import('@molstar/seq-viewer/header-icons');
     colored = await openView(view('structure'), {
       registry: [ColorByEntry],
       behaviors: [

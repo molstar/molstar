@@ -10,8 +10,8 @@
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { DomHost } from '@molstar/ui/dom/host';
-import { addRefPatch, RefsId } from '@molstar/seqx-core/lang';
-import { AddressIssues, addressFor, EmptyKeys, type Location, location } from '@molstar/seqx-core/query';
+import { addRefPatch, RefsId } from '@molstar/seq-core/lang';
+import { AddressIssues, addressFor, EmptyKeys, type Location, location } from '@molstar/seq-core/query';
 import {
   compileFailed,
   HitList,
@@ -21,9 +21,9 @@ import {
   SearchIssues,
   type SearchStrands,
   searchBounds,
-} from '@molstar/seqx-core/search';
-import { positionAt } from '@molstar/seqx-core/view';
-import type { Emphasized } from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-core/search';
+import { positionAt } from '@molstar/seq-core/view';
+import type { Emphasized } from '@molstar/seq-viewer/models';
 import { HiddenMessage, HiddenTrackMessage } from './models/address.js';
 import type { SearchModel, SearchOutcome, SearchQuery, SearchResult } from './search.js';
 import { searchTargets } from './search-targets.js';

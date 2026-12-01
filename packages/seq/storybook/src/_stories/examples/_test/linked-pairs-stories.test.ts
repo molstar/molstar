@@ -9,12 +9,12 @@
 // merged), a selected one lights them on the channel and the SVG export of the selection draws them; on the tRNA's dot
 // plot a modified residue hovered lights its pairs on the arcs and on the dots alike.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { recordDrawLists, type SectionLayout } from '@molstar/seqx-core/render';
-import { ComplexViews, TrnaViews } from '@molstar/seqx-examples';
-import { constructOffset, CyclinFeatures, Data } from '@molstar/seqx-examples/complex/data';
-import { LinkedPairsChannel } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { recordDrawLists, type SectionLayout } from '@molstar/seq-core/render';
+import { ComplexViews, TrnaViews } from '@molstar/seq-examples';
+import { constructOffset, CyclinFeatures, Data } from '@molstar/seq-examples/complex/data';
+import { LinkedPairsChannel } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

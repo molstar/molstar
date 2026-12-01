@@ -5,11 +5,11 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type SeqData, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { keySet, rangesLocation } from '@molstar/seqx-core/query';
-import { type PassName, recordDrawLists } from '@molstar/seqx-core/render';
-import { nodeAddress } from '@molstar/seqx-core/resolve';
+import { type SeqData, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { keySet, rangesLocation } from '@molstar/seq-core/query';
+import { type PassName, recordDrawLists } from '@molstar/seq-core/render';
+import { nodeAddress } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditingBehavior } from '../behaviors/editing.js';
 import { viewerItem } from '../config.js';
@@ -746,7 +746,7 @@ describe('drawn, projected onto linked sections', () => {
   });
 
   it('the tint under the data (a config item): drawn in the background pass, the base redrawn on a change', async () => {
-    const { SeqCoreConfig } = await import('@molstar/seqx-core/context');
+    const { SeqCoreConfig } = await import('@molstar/seq-core/context');
     const v = await make(spec(), [[SeqCoreConfig.render, { emphasis: { selectionPlace: 'under' } }]]);
     click(v, at(v, 0, 0, 2));
     frames!.flush();
@@ -783,7 +783,7 @@ describe('on the Canvas2D backend', () => {
   });
 
   it('with the tint under the data, a selection redraws the base too', async () => {
-    const { SeqCoreConfig } = await import('@molstar/seqx-core/context');
+    const { SeqCoreConfig } = await import('@molstar/seq-core/context');
     const { v, base } = await mounted([[SeqCoreConfig.render, { emphasis: { selectionPlace: 'under' } }]]);
     click(v, at(v, 0, 0, 2));
     frames!.flush();

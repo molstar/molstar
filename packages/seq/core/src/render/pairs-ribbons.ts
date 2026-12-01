@@ -20,9 +20,9 @@
 // the hit (`pairs-ribbons-draw.ts`).
 
 import { defineIssues, issueOf } from '@molstar/core/repr/tree';
-import { theme as themeForm } from '@molstar/seqx-core/lang';
-import type { PairsData } from '@molstar/seqx-core/resolve';
-import type { ChannelName, ThemeDatum } from '@molstar/seqx-core/theme/index';
+import { theme as themeForm } from '@molstar/seq-core/lang';
+import type { PairsData } from '@molstar/seq-core/resolve';
+import type { ChannelName, ThemeDatum } from '@molstar/seq-core/theme/index';
 import { channelLegends } from './channels.js';
 import type { RenderConfig } from './config.js';
 import { grown } from './draw-lists.js';

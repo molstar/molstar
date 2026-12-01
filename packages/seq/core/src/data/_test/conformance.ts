@@ -6,7 +6,7 @@
 
 import { validateAndNormalize } from '@molstar/core/repr/schema';
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seqx-core/lang';
+import { SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seq-core/lang';
 import { expect } from 'vitest';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {

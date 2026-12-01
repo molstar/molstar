@@ -10,7 +10,7 @@
 // needed to place a protein on its gene. The lengths add up to 1,182 nucleotides, 3 × 393 + a stop.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** The coding exons, genomic order (exon 11 first, exon 2 last). */
 export const TP53_EXONS = {

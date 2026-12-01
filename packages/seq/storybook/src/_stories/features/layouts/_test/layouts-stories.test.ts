@@ -8,9 +8,9 @@
 // (`compose.ts`: each cap's spec and config, a viewer and its SVG export), light and dark: the box at the cap, the ruler
 // fixed while the wheel, the rail and the keys scroll the tracks below it, and the SVG showing every track.
 
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CapEntry, Caps, capConfig, capSpec, Genes } from '../compose.js';
 

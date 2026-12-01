@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { structureFacts, type SeqViewer } from '@molstar/seqx-viewer/headless';
+import { structureFacts, type SeqViewer } from '@molstar/seq-viewer/headless';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { afterEach, expect } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';

@@ -13,8 +13,8 @@
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
-import { projectOntoView } from '@molstar/seqx-core/view';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
+import { projectOntoView } from '@molstar/seq-core/view';
 import { drawView } from '../index.js';
 import { hoverInput, hovers, prepare, reusedHover, Scenarios, STEPS, walk } from './scenarios.js';
 

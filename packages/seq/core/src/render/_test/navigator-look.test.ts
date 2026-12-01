@@ -9,7 +9,7 @@
 // grips on the bottom row only; a window at the fit one quiet frame with no grips, its row a sweep; one stroke weight
 // for every line of the part, the window lit by its fill and grips alone.
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DefaultRenderConfig, LightTokens, type ViewLayout } from '../index.js';
 import type { NavigatorFrame, NavigatorFrameInput } from '../navigator.js';

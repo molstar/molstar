@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import { readFileSync } from 'node:fs';
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   type Frame,
   type FrameInput,
@@ -16,7 +16,7 @@ import {
   LightTokens,
   openModel,
   Renderer,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
 import { PlasmidFiles } from '../plasmid/derive.js';
 

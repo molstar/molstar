@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PassWriter } from '@molstar/seqx-core/extension';
-import { DarkTokens, DrawLists, LightTokens, viewLegends } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import type { PassWriter } from '@molstar/seq-core/extension';
+import { DarkTokens, DrawLists, LightTokens, viewLegends } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import type { Node } from '@molstar/core/repr/tree';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import { layerAria } from '@molstar/seqx-viewer/layer-aria';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { ExampleView } from '@molstar/seq-examples';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import { layerAria } from '@molstar/seq-viewer/layer-aria';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { basesText, emphasisHeld, Kind, RibbonsType, type RondoLay } from '@molstar/seqx-ext-rondo';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { basesText, emphasisHeld, Kind, RibbonsType, type RondoLay } from '@molstar/seq-ext-rondo';
 import { squareOf } from '../square-gestures.js';
 import { hoverStrongestStem, ribbonsOf, ringStoryView, strongestStem } from '../views.js';
 import { bandsLanded } from './ring-helpers.js';

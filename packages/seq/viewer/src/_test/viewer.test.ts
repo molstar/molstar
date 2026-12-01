@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { SeqRuntime } from '@molstar/seqx-core/data';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { SeqRuntime } from '@molstar/seq-core/data';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasBackend } from '../canvas/backend.js';

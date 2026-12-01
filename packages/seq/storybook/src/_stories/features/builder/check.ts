@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // A mistake the types cannot catch: an address written out as a string that names nothing. `check()` lists the issues
 // of the spec so far.

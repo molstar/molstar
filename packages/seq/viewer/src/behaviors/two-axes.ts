@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { GridLay, LayerLayout, RowsLay, SectionLayout, ViewLayout } from '@molstar/seqx-core/render';
+import type { GridLay, LayerLayout, RowsLay, SectionLayout, ViewLayout } from '@molstar/seq-core/render';
 
 /** A layer's track: its address less its last step. */
 export function trackOfLayer(layer: string): string {

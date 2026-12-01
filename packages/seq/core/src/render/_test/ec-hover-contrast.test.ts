@@ -8,7 +8,7 @@
 // what it outlines, in both themes: the surfaces the outline is drawn on (the page, the track, the sequence's cells,
 // the missing and pending fills), the residue and nucleotide class fills a letter cell has, and a range's fill.
 
-import { contrastRgba } from '@molstar/seqx-core/theme/index';
+import { contrastRgba } from '@molstar/seq-core/theme/index';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, LightTokens, type SeqTokenName, SeqTokenNames } from '../index.js';
 

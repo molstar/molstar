@@ -1,4 +1,4 @@
-# @molstar/seqx-core
+# @molstar/seq-core
 
 The SeqViewSpec language and everything that runs on it without a DOM: the language description and builder, the
 coordinate model and maps, the source protocol and the data store, queries, the resolve passes, draw lists, and the SVG
@@ -209,7 +209,7 @@ checks it cannot express.
   `SeqValidateOptions` (`seqLanguages`: the stored patches' `seq.patch`), which validation, the builder and `applyPatch`
   take.
 - **Checks of a change** (`check-changes.ts`, `checkSeqChanges`, `SeqPatchValidator`; their own entry,
-  `@molstar/seqx-core/lang/changes`, so reading a spec carries no editing and its persistent maps): the `seq.lang.*`
+  `@molstar/seq-core/lang/changes`, so reading a spec carries no editing and its persistent maps): the `seq.lang.*`
   checks as `repr/patch`'s validator, on what a patch's `Changes` reach: the nodes it made, set or moved; what names
   them, or named any node of a subtree it removed or moved away (walked in the old root); on through the user refs that
   name those, and through a ref with segments after it (`/refs/p/x` where `/refs/p` names a prefix of the node, at most
@@ -648,7 +648,7 @@ and a misuse for each code is in `_test/lang.test.ts`. The namespaces are `repr.
 
 ## Queries
 
-`src/query/` (`@molstar/seqx-core/query`): locations, keys, the three result types, and the query forms as `repr` form
+`src/query/` (`@molstar/seq-core/query`): locations, keys, the three result types, and the query forms as `repr` form
 resolvers over a model of systems, numberings, annotations and structures; property access apart from the language
 (Queries, Language; Properties). Forms and addresses are one language: a form is a segment of an address,
 `/data/p53/(range :from 94 :to 292)`.
@@ -936,7 +936,7 @@ form of the design not built yet (`search`, `onto`) has no story.
 
 ## Addressing
 
-`query/address.ts`, `query/links.ts` (`@molstar/seqx-core/query`): an address resolved to what it names and back, and
+`query/address.ts`, `query/links.ts` (`@molstar/seq-core/query`): an address resolved to what it names and back, and
 links that carry addresses. Forms and addresses are one language, so this sits with the queries.
 
 ### Resolving
@@ -1026,7 +1026,7 @@ over 20 runs; the heavy lane bounds one sample at 40 ms (`resolve/_test/addressi
 
 ## Data
 
-`src/data/` (`@molstar/seqx-core/data`): the source protocol, the `seq` format and its runtime, the data store.
+`src/data/` (`@molstar/seq-core/data`): the source protocol, the `seq` format and its runtime, the data store.
 
 ### Protocol
 
@@ -1259,7 +1259,7 @@ over 20 runs; the heavy lane bounds one sample at 40 ms (`resolve/_test/addressi
 
 ### Alignment readers
 
-`data/alignment-readers.ts`, an entry of its own (`@molstar/seqx-core/data/alignment-readers`: a reader of a spec never
+`data/alignment-readers.ts`, an entry of its own (`@molstar/seq-core/data/alignment-readers`: a reader of a spec never
 pays for them). Each reads text into plain data and reports what it cannot read, by line, never throwing (EC-40); held
 by fuzz tests (mutated text read without a throw).
 
@@ -1281,7 +1281,7 @@ by fuzz tests (mutated text read without a throw).
 
 ### Records
 
-`data/records.ts`, an entry of its own (`@molstar/seqx-core/data/records`: a reader of a spec never pays for it):
+`data/records.ts`, an entry of its own (`@molstar/seq-core/data/records`: a reader of a spec never pays for it):
 `RecordsRuntime` (formats `tsv`, `csv`, `json`, `msgpack`, `gff3`), registered by the viewer's default spec;
 `readRecords` the reading without the runtime (tests, a preset).
 
@@ -1385,7 +1385,7 @@ by fuzz tests (mutated text read without a throw).
 
 ### bigWig
 
-`runtimes/bigwig.ts` (`@molstar/seqx-core/runtimes/bigwig`, opt in: `BigWigRuntime`, `openBigWig`): a format runtime
+`runtimes/bigwig.ts` (`@molstar/seq-core/runtimes/bigwig`, opt in: `BigWigRuntime`, `openBigWig`): a format runtime
 (`bigwig`) of `values` by region and zoom level, read by range through the assets port.
 
 - **Reading**: opening reads the header (little- or big-endian, by its magic), the zoom headers and the chromosome B+
@@ -1489,7 +1489,7 @@ runtimes only).
 
 ### BED family
 
-`runtimes/bed.ts` (`@molstar/seqx-core/runtimes/bed`, opt in: `BedRuntime`, `bedRuntime(over)`, `BedOptions`,
+`runtimes/bed.ts` (`@molstar/seq-core/runtimes/bed`, opt in: `BedRuntime`, `bedRuntime(over)`, `BedOptions`,
 `DefaultBedOptions`, `BedpeSource`, `PairsAnswer`, `BedIssues`, `BedFormats`): a format runtime of `bed`, `bedgraph`,
 `bedpe` and `chrom-sizes` over the internals above; `bed-parse.ts` (the one line parser), `bed-pairs.ts` (BEDPE's
 index), `bed-read.ts` (what whole and region reads share), and two chunks loaded on first use: `bed-indexed.ts` (by
@@ -1575,7 +1575,7 @@ neither io's tabix nor the pairs index.
 
 ### GFF3 and GTF
 
-`runtimes/gff.ts` (`@molstar/seqx-core/runtimes/gff`, opt in: `GffRuntime`, `gffRuntime(over)`, `GffOptions`,
+`runtimes/gff.ts` (`@molstar/seq-core/runtimes/gff`, opt in: `GffRuntime`, `gffRuntime(over)`, `GffOptions`,
 `DefaultGffOptions`, `GffFeatures`, `GffFormats`, `assembleTranscripts`, `Assembly`, `GffItem`, `AssembleOptions`,
 `DefaultTranscriptTypes`, `PieceTypes`, `parseGff`, `GffRow`, `GffFormat`, `GffIssues`, `GtfIssues`): `gff3` and `gtf`
 read whole, or by region with a tabix `index`; `gff-parse.ts` (the one line parser), `gff-assemble.ts` (the hierarchy),
@@ -1674,7 +1674,7 @@ format). Why opt in: the default viewer is at its size bound.
 
 ### VCF
 
-`runtimes/vcf.ts` (`@molstar/seqx-core/runtimes/vcf`, opt in: `VcfRuntime`, `vcfRuntime(over)`, `VcfOptions`,
+`runtimes/vcf.ts` (`@molstar/seq-core/runtimes/vcf`, opt in: `VcfRuntime`, `vcfRuntime(over)`, `VcfOptions`,
 `DefaultVcfOptions`, `VcfFormats`, `readVcfHeader`, `VcfHeader`, `VcfHeaderLimits`, `DefaultVcfHeaderLimits`,
 `VcfHeaderResult`, `VcfDeclaration`, `VcfContig`, `VcfType`, `VcfIssues`, `MissingInt`, `VcfCategories` (the `category`
 field's values, a palette's), `VcfSource`: an opened source with its `header`, what a host shows of the file): **sites
@@ -1787,7 +1787,7 @@ share), and two chunks loaded on first use: `vcf-indexed.ts` (the first indexed 
 
 ### GenBank
 
-`runtimes/genbank.ts` (`@molstar/seqx-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
+`runtimes/genbank.ts` (`@molstar/seq-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
 `GenbankOptions`, `DefaultGenbankOptions`, `GenbankFormats`, `GenbankSource` (an opened source with its `records`: name,
 accession, DEFINITION, organism, molecule, length, topology, features; what a host shows of the file),
 `GenbankRecordInfo`, `GenbankItem`, `parseGenbank`, `GenbankRecord`, `GenbankFeature`, `GenbankFile`, `GenbankLimits`,
@@ -1868,7 +1868,7 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
 
 ### mmCIF
 
-`runtimes/mmcif.ts` (`@molstar/seqx-core/runtimes/mmcif`, opt in: `MmcifRuntime`, `mmcifRuntime`, `openMmcif`,
+`runtimes/mmcif.ts` (`@molstar/seq-core/runtimes/mmcif`, opt in: `MmcifRuntime`, `mmcifRuntime`, `openMmcif`,
 `MmcifIssues`): a format runtime (`mmcif`) of a structure's nodes and its units' values.
 
 - **One converter**: the file is read whole (gzipped or not, by its magic; `DecompressionStream`, bounded by
@@ -1923,7 +1923,7 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
 over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a port of its own: functions over
 `AssetReader`.
 
-- **Layout**: `index.json` (`{ archive: 'seqx', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
+- **Layout**: `index.json` (`{ archive: 'seq', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
   codec's text) and the files the index lists, by the path the spec's sources name them under. An entry the index does
   not list is never inflated. Why: the index is what the writer meant, so a reader never trusts the archive's own
   listing for what is data.
@@ -2049,7 +2049,7 @@ over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a
 
 ## Seq io
 
-`src/io/` (`@molstar/seqx-core/io/structure`, `@molstar/core` only): a structure's host-neutral description and the one
+`src/io/` (`@molstar/seq-core/io/structure`, `@molstar/core` only): a structure's host-neutral description and the one
 converter from it to the nodes molecules are read as (Language, Molecules and complexes), shared by every adapter of a
 structure (a file's runtime, a host holding its model). Neither imports `@molstar/model` or `@molstar/io`. Its public
 names: `StructureDescription` and its table types, `structureNodes` (with `StructureNodes`, its options and
@@ -2100,11 +2100,11 @@ names: `StructureDescription` and its table types, `structureNodes` (with `Struc
 
 ## Structures
 
-`src/structure/` (`@molstar/seqx-core/structure`): the translation between Seq\*'s Locations and a structure's units,
-for a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is
-composed, no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data
-in and out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a
-path between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
+`src/structure/` (`@molstar/seq-core/structure`): the translation between Seq\*'s Locations and a structure's units, for
+a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is composed,
+no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data in and
+out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a path
+between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
 Node-tested. Its public names: `structureFacts`, `toUnits`, `fromUnits`, `unitRows`, `colorRuns`, `DefaultSyncLimits`
 and `StructureSyncIssues`, with their types. Why a library: the viewer's events are the surface every host already uses;
 a port would duplicate them for one consumer, and a headless host (a server coloring a structure) needs the translation
@@ -2188,7 +2188,7 @@ alone.
 
 ## Resolve
 
-`src/resolve/` (`@molstar/seqx-core/resolve`): the static model, tier 1: pure, over a checked spec, nothing from the
+`src/resolve/` (`@molstar/seq-core/resolve`): the static model, tier 1: pure, over a checked spec, nothing from the
 store (one exception: a source's opened complexes, read by the opened model, Overlay).
 `resolveSpec(spec, { runtimes, config })`, or `createResolver` to keep entries and paths between specs. `model.ts`
 builds and holds the model; `model-entries.ts` makes each node's entry (a source's binding, a sequence's and an
@@ -2527,7 +2527,7 @@ the catalog against the sources.
 
 ## Overlay
 
-`resolve/overlay.ts` (`@molstar/seqx-core/resolve`): tier 2, the store's dynamic nodes over the static model, never part
+`resolve/overlay.ts` (`@molstar/seq-core/resolve`): tier 2, the store's dynamic nodes over the static model, never part
 of it (`buildOverlay(model, reader)`; `OverlayBuilder` keeps one a node version and model; `EmptyOverlay`).
 
 - **A node** is `(source, key)`, addressed `<source>/(node :key <key>)` (`nodeAddress`); its depth is 0 under a spec
@@ -2586,7 +2586,7 @@ of it (`buildOverlay(model, reader)`; `OverlayBuilder` keeps one a node version 
 
 ## Resolved view
 
-`src/view/` (`@molstar/seqx-core/view`): the public, renderer-independent form (`resolveView(model, address)`,
+`src/view/` (`@molstar/seq-core/view`): the public, renderer-independent form (`resolveView(model, address)`,
 `resolveViews(model)`), built over the static model alone (or the opened model, for a section of a source's complex:
 Overlay, Opened sources), kept per model and view. No data, no dynamic node, no pixels, no target.
 
@@ -2864,7 +2864,7 @@ Overlay, Opened sources), kept per model and view. No data, no dynamic node, no 
 
 ## Render
 
-`src/render/` (`@molstar/seqx-core/render`): tier 3, the resolved view laid out for a size, a viewport, a target and the
+`src/render/` (`@molstar/seq-core/render`): tier 3, the resolved view laid out for a size, a viewport, a target and the
 store's entries, as draw lists; hit-testing on the same layout; the recording and SVG backends; `renderSvg`.
 
 ### Configuration
@@ -5221,14 +5221,14 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
   "reference line at 7.3 (genome-wide)" a drawn line, Layer types, `values`).
 - **PNG** (`renderPng`, `export-png.ts`): the SVG export rasterized, so a PNG is the SVG's picture (the same options,
   the same figure); the rasterizer is a port (`Rasterizer`: the SVG string and its size and `scale` × `dpr` to PNG
-  bytes) so the core carries no native code, and the application composes one (the render CLI's, `cli/seqx-render`, over
+  bytes) so the core carries no native code, and the application composes one (the render CLI's, `cli/seq-render`, over
   resvg). The SVG paints its own background, so the pixels are opaque. A rasterizer loads no system fonts: the text is
   drawn with fonts bundled for the metrics the layouts measure with (Liberation Sans and Mono for the bundled table's
   Arial and 600-advance mono), so the same SVG draws the same on every machine. Why rasterize the SVG and not draw the
   lists again: one picture, one set of tests; a second renderer would drift. Held by the render CLI's probe pixels per
-  track in both themes (`cli/seqx-render/src/_test/png.test.ts`).
-- **The render CLI** (`seqx-render`, `cli/seqx-render`): a spec file (JSON, S-expression or MessagePack, by content) to
-  an SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
+  track in both themes (`cli/seq-render/src/_test/png.test.ts`).
+- **The render CLI** (`seq-render`, `cli/seq-render`): a spec file (JSON, S-expression or MessagePack, by content) to an
+  SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
   `--allow-host`; a spec's `uri` is untrusted), its issues printed one a line to stderr, exit codes 0 done, 1 spec, 2
   usage, 3 unsettled, 4 file, 5 internal. Cold start, process start to a written file for p53's tracks, under 1 s (about
   0.12 s), held in the heavy lane.
@@ -5333,7 +5333,7 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
 
 ## Stories
 
-`@molstar/seqx-core/story`: a story's states, a transition planned from the diff of two states, sampled at any time.
+`@molstar/seq-core/story`: a story's states, a transition planned from the diff of two states, sampled at any time.
 DOM-free; Seq* runs no clock (the viewer's animation port is the application's).
 
 - **A step's state** (`stateOf(spec, id, { cache, apply, config })`): a full state is its own tree; a patch applies over
@@ -5379,7 +5379,7 @@ DOM-free; Seq* runs no clock (the viewer's animation port is the application's).
 
 ## Search matchers
 
-`@molstar/seqx-core/search`: matchers over a system's stored letters, bounded, giving hits; the viewer's search model
+`@molstar/seq-core/search`: matchers over a system's stored letters, bounded, giving hits; the viewer's search model
 runs them (its _spec, Search). The library ships exact, IUPAC and regex matchers and a registry entry; approximate
 search, a server's BLAST and translated search are an application's matchers. The matchers are a lazy chunk: the
 registry's built-in entries load it on first use.
@@ -5503,8 +5503,8 @@ viewer's `search.*` items set them), each with its code (`SearchIssues`):
 
 ## Context
 
-`@molstar/seqx-core/context`: the headless composition. One place lists what a render needs; the viewer composes the
-same pieces. Nothing registers on import and there is no global registry.
+`@molstar/seq-core/context`: the headless composition. One place lists what a render needs; the viewer composes the same
+pieces. Nothing registers on import and there is no global registry.
 
 - `composeSeqContext({ registry?, config?, ports? })`: the registry's runtimes, layer types and layouts as listed, the
   configuration and the ports, and through them `check`, `resolve`, `view` (the resolve passes) and `renderSvg`
@@ -5535,40 +5535,40 @@ same pieces. Nothing registers on import and there is no global registry.
   the SVG export draw the same registry's layer types: a layer of a type not listed is said (`seq.render.layer.type`)
   and not drawn, a section of a layout not listed is said (`seq.render.layout`) and laid out as tracks. Run-time, atomic
   and undoable registration is the viewer's (`SeqViewer.extend`).
-- **Extensions** (`SeqExtension`, `@molstar/seqx-core/context`; `SeqContextSpec.extensions`): a descriptor (`id`, its
+- **Extensions** (`SeqExtension`, `@molstar/seq-core/context`; `SeqContextSpec.extensions`): a descriptor (`id`, its
   namespace; `version`; `requires`, the language versions it targets, 0.x: the minor is the major; `registry`; `params`
-  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension`
-  (`@molstar/seqx-core/extension`), which refuses an entry or setting outside its namespace or the id `seq`
-  (`seq.context.extension.namespace`, every offender in one error) and a `requires` that does not cover the language
-  (`seq.context.extension.version`), and writes `defined.compose` (its layer kinds and version reading, its schemes) and
-  `check` (from `params`). Why there: a composition with no extension bundles none of it. A composition takes defined
-  descriptors only, a descriptor given twice once, another under one id refused; then its entries' conflicts across them
-  all, one error, nothing registered. An extension may ship layer types (with a `shape`, one of the six: Render, Layer
-  types), layouts, sizings, navigator pictures (their plain params checked on a navigator naming them, as a layer type's
-  on its layer), schemes (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these),
-  format runtimes and query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message
-  naming it; the context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps
-  them whole and moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an
-  extension imports is one entry**, `@molstar/seqx-core/extension` (the descriptor, `defineExtension`, `LayerType` and
-  what it is given, `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the
-  window's `floorExtent`, `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`,
-  `FormatRuntime`, `SchemeEntry`, `Legend` and `channelLegends` (a layer's legend from its compiled channels), the
-  resolved layer and section; the pairs reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`,
-  the bins' types, `pairsLevels`, `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an
-  extension's helper writes with); the rest may change in a 0.x minor. Why a descriptor: the namespace check, the
-  version check and the undo need the extension as one thing. **Settings** (`settingOf`, the entry's): the composition's
-  `config` pairs under a composed extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in
-  `config` or not) are kept as `RenderConfig.settings`, by key, so its layer types read them from the render config they
-  are given (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config
-  composed again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every
-  layout, section, picture and export already, and a layer type reads nothing of its context.
+  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension` (`@molstar/seq-core/extension`),
+  which refuses an entry or setting outside its namespace or the id `seq` (`seq.context.extension.namespace`, every
+  offender in one error) and a `requires` that does not cover the language (`seq.context.extension.version`), and writes
+  `defined.compose` (its layer kinds and version reading, its schemes) and `check` (from `params`). Why there: a
+  composition with no extension bundles none of it. A composition takes defined descriptors only, a descriptor given
+  twice once, another under one id refused; then its entries' conflicts across them all, one error, nothing registered.
+  An extension may ship layer types (with a `shape`, one of the six: Render, Layer types), layouts, sizings, navigator
+  pictures (their plain params checked on a navigator naming them, as a layer type's on its layer), schemes
+  (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these), format runtimes and
+  query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message naming it; the
+  context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps them whole and
+  moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an extension imports is
+  one entry**, `@molstar/seq-core/extension` (the descriptor, `defineExtension`, `LayerType` and what it is given,
+  `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the window's `floorExtent`,
+  `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`, `FormatRuntime`, `SchemeEntry`,
+  `Legend` and `channelLegends` (a layer's legend from its compiled channels), the resolved layer and section; the pairs
+  reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`, the bins' types, `pairsLevels`,
+  `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an extension's helper writes with); the
+  rest may change in a 0.x minor. Why a descriptor: the namespace check, the version check and the undo need the
+  extension as one thing. **Settings** (`settingOf`, the entry's): the composition's `config` pairs under a composed
+  extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in `config` or not) are kept as
+  `RenderConfig.settings`, by key, so its layer types read them from the render config they are given
+  (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config composed
+  again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every layout,
+  section, picture and export already, and a layer type reads nothing of its context.
 - **The tracks layout is the one fixed fallback**: a section whose layout is not listed (or every section, with no
   layouts given) is laid out as tracks, and the viewer's navigation reads tracks likewise; tracks needs no entry. Why:
   the tracks layout is the frame's own (the label column, the rails, the bands), a section must be placed somehow, and
   the issue says it was not the one asked for.
 - **No built-in table a renderer falls back to**: `Renderer` and `NavigatorRenderer` take `types` and `layouts`
   (`NavigatorRenderer` its `pictures` too: one it lacks is the axis, the fixed fallback); `layoutView` and `exportSvg`
-  given none draw none. `BuiltInLayerTypes`, `BuiltInLayouts` (`@molstar/seqx-core/render/built-ins`; the pictures'
+  given none draw none. `BuiltInLayerTypes`, `BuiltInLayouts` (`@molstar/seq-core/render/built-ins`; the pictures'
   `BuiltInNavigatorPictures` in `render/navigator-picture`), and `BuiltInRender` to spread into a renderer's options)
   are the default compositions' lists, imported by them alone: `createSeqContext`, `renderSvg` and the viewer's default
   spec.

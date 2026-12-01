@@ -7,7 +7,7 @@
 // A polymer's atoms read by its residues' standard components (the author, 2026-11-20: "Residues, as a structure
 // viewer reads them"): the table's codes (PYL among them), the element sets made once a code.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { standardAtoms, standardElements } from '../residue-atoms.js';
 import { loc, specRun } from './structures.js';
