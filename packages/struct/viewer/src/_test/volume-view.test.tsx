@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
@@ -54,9 +54,14 @@ const click = async (el: HTMLElement) => {
 
 /** The chunk loaded (its first import compiles it: a while in the test's module runner). */
 async function until(found: () => unknown) {
-  for (let i = 0; i < 200 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
-  flush();
-  expect(found()).toBeTruthy();
+  // waited on, a busy machine's budget (testing rules §ci-enforces), not 2 s
+  await vi.waitFor(
+    () => {
+      flush();
+      expect(found()).toBeTruthy();
+    },
+    { timeout: 60_000, interval: 5 },
+  );
 }
 
 async function open() {

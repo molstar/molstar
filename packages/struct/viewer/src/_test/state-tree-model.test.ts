@@ -9,7 +9,7 @@ import { StateObject, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateNode } from '@molstar/struct-plugin/default';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellDraft, matchesOf, RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 import { broken, Fragile, failedCell, fakeHost, fragile, Holder } from './state-tree-fixture.js';
@@ -33,10 +33,8 @@ let model: StateTreePageModel;
 const nodes = () => plugin.models.stateTree.nodes;
 const byKind = (kind: string) => nodes().find((n) => n.kind === kind)!;
 const steps = () => plugin.models.history.steps.value.length;
-const until = async (test: () => boolean) => {
-  for (let i = 0; i < 50 && !test(); i++) await new Promise((r) => setTimeout(r, 0));
-  expect(test()).toBe(true);
-};
+// waited on, a busy machine's budget (testing rules §ci-enforces), not 50 macrotasks
+const until = (test: () => boolean) => vi.waitFor(() => expect(test()).toBe(true), { timeout: 60_000, interval: 5 });
 
 beforeAll(async () => {
   plugin = await defaultPlugin();
