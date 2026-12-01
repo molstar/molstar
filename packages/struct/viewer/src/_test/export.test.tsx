@@ -8,7 +8,8 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { flush } from '@molstar/ui/dom';
+import { State } from '@molstar/core/reactive';
+import { flush, render } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructCommand, StructExtension, StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -24,7 +25,7 @@ import {
   ExportImageModel,
   type ExportPorts,
 } from '../views/export/export-model.js';
-import { imageFormats } from '../views/export/export-panel.js';
+import { imageFormats, Preview } from '../views/export/export-panel.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -452,18 +453,38 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     flush();
   });
 
-  it('no “selected” tint: a press takes no selection (its default prevented, the preview unselectable), the frame focused', async () => {
+  it('no “selected” tint: a press takes no selection (its default prevented, the preview unselectable)', async () => {
     const { surface, drag, handle } = await preview();
     const down = drag(surface, [20, 20], [50, 50]);
     expect(down.defaultPrevented).toBe(true);
     expect(drag(handle('se'), [50, 50], [60, 60]).defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(surface);
     expect(document.getSelection()?.toString() ?? '').toBe('');
     const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/user-select: none/);
     expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
     surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flush();
+  });
+});
+
+describe('the preview’s focus (viewer › Export › Image)', () => {
+  it('no stop in the tab order before its first picture (0 × 0); once it has one, focusable and a press focuses it', () => {
+    const m = new ExportImageModel(plugin, ports);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <Preview model={m} image={new State<string | undefined>(undefined)} />, host);
+    const surface = host.querySelector<HTMLElement>('[data-export-preview]')!;
+    expect(surface.hasAttribute('tabindex')).toBe(false);
+    m.previewImage.set({ data: new Uint8Array(16), width: 2, height: 2, transparent: false });
+    flush();
+    expect(surface.getAttribute('tabindex')).toBe('0');
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    surface.dispatchEvent(new MouseEvent('pointerdown', { clientX: 10, clientY: 10, bubbles: true, cancelable: true }));
+    surface.dispatchEvent(new MouseEvent('pointerup', { clientX: 10, clientY: 10, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(surface);
+    dispose();
+    host.remove();
+    m.dispose();
   });
 });
 

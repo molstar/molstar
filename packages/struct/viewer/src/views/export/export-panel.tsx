@@ -195,7 +195,7 @@ const PreviewMostHeight = 'calc(80 * var(--msui-unit))';
  * draws a new one (a manual crop: Auto-crop off); the pointer's down takes no selection (the page's selection over the
  * picture was the "selected" tint).
  */
-function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
+export function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
   let surface!: HTMLElement;
   // Auto-crop's box once claimed (a settled preview's), else the manual one
@@ -262,7 +262,8 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     <div
       data-export-preview=""
       style={size}
-      tabIndex={0}
+      // focusable once it has a picture (a size): before, a 0 × 0 stop in the tab order
+      tabIndex={derive(model.previewImage, (img) => (img ? 0 : undefined))}
       aria-label="The frame: drag to crop, drag the crop's edges and corners to resize it, arrows move it, Delete clears it"
       onPointerDown={down}
       onKeyDown={key}
