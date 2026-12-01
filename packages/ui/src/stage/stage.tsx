@@ -22,6 +22,7 @@ import {
 import { Button } from '../components/button/button.js';
 import { Segmented } from '../components/segmented/segmented.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
+import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
@@ -32,6 +33,18 @@ export interface StageProps {
   model: StageModel;
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
   canvas: Child;
+  /**
+   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: 1CBS"), given, the canvas's
+   * box is a focusable group in the tab order, with `canvasScope` (the keymap's scope of its keys) and `canvasKeys`
+   * (`aria-keyshortcuts`). None: the box is not focusable (an app whose canvas takes no keys, or names itself).
+   */
+  canvasLabel?: MaybeReactive<string>;
+  /** The keymap's scope of the canvas's keys (`data-msui-scope`): what its keys run when the focus is on it. */
+  canvasScope?: string;
+  /** The canvas's keys as `aria-keyshortcuts` ("R F B Control+A"). */
+  canvasKeys?: MaybeReactive<string>;
+  /** What the canvas is called as a kind (`aria-roledescription`; default "3D view"). */
+  canvasRole?: string;
   /** A band over the canvas's top (the sequences): its backdrop the canvas's color, fading out below it. */
   top?: Child;
   /** The top left, below the band (a playback deck). */
@@ -233,6 +246,16 @@ export function Stage(props: StageProps) {
     if (resolving) resolve();
   });
   bind(model.quiet, (q) => setAttr(canvasBox, 'data-quiet', q));
+  // the canvas's keyboard path (stage §2): a named, focusable group in the tab order, its keys in its scope
+  if (props.canvasLabel !== undefined) {
+    canvasBox.tabIndex = 0;
+    canvasBox.setAttribute('role', 'group');
+    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? '3D view');
+    if (props.canvasScope) canvasBox.setAttribute(ScopeAttribute, props.canvasScope);
+    bind(props.canvasLabel, (l) => setAttr(canvasBox, 'aria-label', l));
+    if (props.canvasKeys !== undefined)
+      bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
+  }
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
   bind(props.insets ?? { bottomLeft: 0, bottomRight: 0 }, (i) => {
     setStyle(root, '--msui-stage-inset-left', `${i.bottomLeft}px`);

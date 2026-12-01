@@ -73,6 +73,9 @@ function mount(
     topRight?: Child;
     toolbarShown?: boolean | State<boolean>;
     emptyMark?: EmptyMark;
+    canvasLabel?: string | State<string>;
+    canvasScope?: string;
+    canvasKeys?: string;
   } = () => ({}),
   scope = new ViewScope(),
 ) {
@@ -232,6 +235,26 @@ describe('Stage', () => {
     expect(ink.querySelector(`.${classes.status}`)?.textContent).toBe('status');
     expect(ink.querySelector(`.${classes.chips}`)?.textContent).toBe('chips');
     expect(ink.querySelector(`.${classes.corner}`)?.textContent).toContain('corner');
+  });
+
+  it('names the canvas the app labels: a focusable group in its keys’ scope; unlabelled, not focusable', () => {
+    const label = new State('1CBS');
+    const { canvas } = mount(new StageModel({ empty: false }), () => ({
+      canvasLabel: label,
+      canvasScope: 'canvas',
+      canvasKeys: 'R F',
+    }));
+    expect(canvas.tabIndex).toBe(0);
+    expect(canvas.getAttribute('role')).toBe('group');
+    expect(canvas.getAttribute('aria-roledescription')).toBe('3D view');
+    expect(canvas.getAttribute('data-msui-scope')).toBe('canvas');
+    expect(canvas.getAttribute('aria-keyshortcuts')).toBe('R F');
+    label.set('Nothing loaded');
+    flush();
+    expect(canvas.getAttribute('aria-label')).toBe('Nothing loaded');
+    current?.dispose();
+    const plain = mount(new StageModel({ empty: false })).canvas;
+    expect(plain.hasAttribute('tabindex') || plain.hasAttribute('role')).toBe(false);
   });
 
   it('shows its toolbar as the app says (a value or a state: a pane’s status), hidden faded out', () => {

@@ -1780,6 +1780,22 @@ tag, keeps the first; it returns whether it defined it); the app's `defineElemen
 - **Example**: the app's `embedded.html` (`build/embedded.html`): two viewers by `createViewer`, one disposed by a
   button, and the element whose `pdb` a field sets.
 
+### Accessibility
+
+A pass over the shell (axe in jsdom over its main states: Home at start, Scene with a structure, Settings, History,
+Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as `@molstar/ui` patterns:
+
+- **Landmarks**: the shell is `@molstar/ui`'s (`application` "Workspace"); its main area a named region ("Main area"),
+  never a `main` (the page that embeds it has its own); the rail a `nav` ("Views and tools") of named tab lists, its
+  tabs roving (one in the tab order); the panes' titles headings; the status line `role="status"`, polite.
+- **The canvas** (`StructStage`: ui's stage `canvasLabel`, stage §2): a `group` in the tab order, "3D view" its role's
+  description, named by what is loaded (`models.session.summary`'s line, "Nothing loaded" when empty), its keys the
+  keymap's `canvas` scope (`data-msui-scope`), listed as `aria-keyshortcuts`. The keyboard path: Tab to the canvas, then
+  its keys (R reset, F frame, B back, mod+A all, the story's arrows) as the pointer over it gives them; the engine reads
+  no key off the canvas's box (only its own `<canvas>`'s), so a key runs once.
+- **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
+  the focus where it was (Command menu).
+
 ### Parameters
 
 `readHostParams(source)` (`host-params.ts`): v5's viewer URL parameters by name (`apps/viewer/src/index.html`) into
