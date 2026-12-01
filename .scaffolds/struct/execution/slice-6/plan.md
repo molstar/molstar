@@ -13,7 +13,7 @@ fold-back merged into the method and the principles (2026-12-01).
 | Work | Milestone | In one line |
 |---|---|---|
 | slice-1 … slice-5 | the plugin, the views, the first extensions, two fix rounds | built |
-| **slice-6** (this) | the review fixed, the extensions complete | the review's entries in bundled lanes; v5's remaining extensions on Struct*; hosts; `models.session.summary`; the TODOs' v5 gaps; the sequence loci (designed first) |
+| **slice-6** (this) | the review fixed, the extensions complete | the review's entries in bundled lanes; v5's remaining extensions on Struct*; hosts; `models.session.summary`; the TODOs' v5 gaps |
 | slice-7 | Prism and its packages removed | `packages/ai`, `packages/sequences`, `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, and the Prism parts of the extensions (`prism-panel`, `prism-viewer-ui`, their `@molstar/prism-*` dependencies); the inventory, the docs, Storybook's registrations; Prism out of the deploy (`scripts/deploy.js`'s `prism/`) |
 
 `packages/ai` and the old Seq* (`packages/sequences`) are used only by Prism (checked 2026-12-01), so slice-7 removes
@@ -57,7 +57,6 @@ part untouched until slice-7.
 
 | Lane | Model | What |
 |---|---|---|
-| **SEQ-LOCI** | strong | the sequence loci: a design in the model's `_spec` for the author first (entity, chain, operator, sequence positions; Seq*'s translation), then the band's hover and selection of unobserved residues |
 | **HOSTS** | strong | the hosts: embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home |
 | **V5-GAPS** | Sonnet | `packages/struct/TODO.md`'s v5 gaps: the state actions without a command, Snapshots' gaps (a thumbnail on Add, play on load), Sequence's gaps, Animation's (Unwind assembly, Spin, state interpolation) |
 
@@ -68,7 +67,7 @@ Then the measurements at full size with the edge cases' outcome column (carried 
 
 1. The lanes and stages as listed (TESTS alone first; two lanes at a time after).
 2. The extensions' lanes: which of v5's 12 missing ones are in, and which wait (some may never come to Struct*).
-3. SEQ-LOCI's design before its lane (recommended), or with it.
+3. ~~SEQ-LOCI~~: out of slice-6, a separate PR with its own review (the author, 2026-12-01: "let's wait for this. will make this as a fully separate PR. this is a big change and need careful review.").
 4. ~~The fold-back merged~~: done at slice-5's close ("merge the fold-back as recommended").
 
 ## Done when
@@ -78,3 +77,9 @@ Then the measurements at full size with the edge cases' outcome column (carried 
 - The quick lane under its budget at every merge; the merges' checks scoped; the wide run green at the close.
 - Every extension the author keeps works in the composed app, lazily, with its stub.
 - Slice-7 can delete Prism without touching a Struct* file.
+
+## Not in this slice
+
+- **The sequence loci** (`review.md` › unobserved residues' hover): a model change, its own PR with a careful review (the
+  author, 2026-12-01: "let's wait for this. will make this as a fully separate PR. this is a big change and need careful
+  review."). The band's other items (SEQUENCE-2) don't wait on it.

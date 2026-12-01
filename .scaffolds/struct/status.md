@@ -21,8 +21,9 @@ high-level shape is frozen (slice-0's GATE 1).
 
 - `foundations`, `slice-0` … `slice-5` closed (their records in `records/`).
 - Slice-6 (`execution/slice-6/plan.md`, at its Gate 0): the author's second review fixed (`execution/slice-5/review.md`),
-  the tests reconciled, v5's 12 missing extensions, the sequence loci, the hosts, `models.session.summary`, the TODOs'
+  the tests reconciled, v5's 12 missing extensions, the hosts, `models.session.summary`, the TODOs'
   v5 gaps, the measurements at full size.
+- The sequence loci: a separate PR with its own careful review, outside the slices.
 - Slice-7: Prism removed with `packages/ai` and `packages/sequences` (the old Seq*), the extensions' Prism parts.
 
 ## Next

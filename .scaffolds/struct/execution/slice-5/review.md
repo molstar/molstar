@@ -125,7 +125,7 @@ Entries as `feedback.md` › How to add an entry:
   light), and the model's loci are atoms, so an unobserved residue has no loci to hover. A design (model's `_spec`): a
   sequence loci (entity, chain, operator, sequence positions; the label from the entity's sequence), made by the band
   and by Seq*'s translation, read by the hover label and the selection (an unobserved residue selectable as a position,
-  lighting nothing in 3D). A model change: the design first, for the author, then a lane — likely slice-6.
+  lighting nothing in 3D). Decided: a separate PR, not slice-6 (the author, 2026-12-01: "let's wait for this. will make this as a fully separate PR. this is a big change and need careful review.").
 
 - The sequence band, clicking a selected range (1TQN ~115–125) — saw: it takes two clicks to deselect it — expected: one
   click toggles it, as a click on the structure does — major — shots/review-band-click-toggle.png — decision: open
