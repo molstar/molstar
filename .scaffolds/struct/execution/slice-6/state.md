@@ -4,8 +4,8 @@ Branch: `struct-viewer`   Head: slice-6's plan, loop and checklist.
 
 ## Where it stands
 
-Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0: all 12
-extensions in ("Yes, all 12"); the lanes and stages as listed still to confirm.
+Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
+the lanes and stages as listed, all 12 extensions in. TESTS is next, alone, once slice-5's close run is done.
 
 ## In progress
 

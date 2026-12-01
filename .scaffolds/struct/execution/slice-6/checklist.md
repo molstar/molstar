@@ -4,7 +4,7 @@
 
 - [x] `plan.md` written (at slice-5's close, 2026-12-01)
 - [x] `loop.md` and `checklist.md` written (the author, 2026-12-01: "ok you can write the loop and checklist for slice 6")
-- [ ] GATE 0: the author answers the plan's Gate 0 (the lanes and stages; which of v5's 12 missing extensions are in)
+- [x] GATE 0: the lanes and stages as listed ("Yes, as listed"); all 12 extensions in ("Yes, all 12") (2026-12-01)
 
 <!-- Stage 1: the tests, alone -->
 
