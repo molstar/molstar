@@ -192,7 +192,7 @@ describe("Scene's other rows", () => {
     key(row, 'Enter');
     await settle();
     expect(pings()).toEqual(['open', 'open']);
-    await click(row);
+    // Enter is the keyboard's pick too (Space is the eye, ui's tree §1): picked as it opens
     expect(row.getAttribute('aria-selected')).toBe('true');
     const i = inspector();
     expect(i.textContent).toContain('Stand-in row');
