@@ -63,8 +63,16 @@ declare module '../../commands/table.js' {
       { ref: Ref }
     >;
     /** `types`: only the representations of these types (v5's "representations"); none: every one. */
+    /** `role: 'hide'`: hide's and show's own layers (`StoredLayer.role`). */
     'representation.add-layer': Cmd<
-      { target: TargetInput; kind: StyleLayerKind; value: unknown; scope?: Ref; types?: readonly string[] },
+      {
+        target: TargetInput;
+        kind: StyleLayerKind;
+        value: unknown;
+        scope?: Ref;
+        types?: readonly string[];
+        role?: 'hide';
+      },
       { ref: Ref }
     >;
     'representation.update-layer': Cmd<{ ref: Ref; value?: unknown; target?: TargetInput }>;
@@ -504,6 +512,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     value: unknown;
     scope?: Ref;
     types?: readonly string[];
+    role?: 'hide';
   }) => {
     if (args.scope !== undefined && scene().get(args.scope)?.kind !== 'component') {
       throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
@@ -523,14 +532,17 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         value,
         ...(scope ? { scope } : {}),
         ...(types ? { types } : {}),
+        ...(args.role ? { role: args.role } : {}),
       };
       const place = placeOf(engine, layer);
       const same =
         ctx.config.themes.layers.samePlace === 'replace' ? layers.findIndex((l) => placeOf(engine, l) === place) : -1;
       if (same >= 0) {
         refs.push(layerRef(structure, layers[same].id));
-        if (sameValue(layers[same].value, value)) continue;
-        layers[same] = { ...layers[same], value };
+        if (sameValue(layers[same].value, value) && layers[same].role === layer.role) continue;
+        // the value and whose it is (a person's transparency over a hide's place is the person's)
+        const { role: _role, ...kept } = layers[same];
+        layers[same] = { ...kept, value, ...(layer.role ? { role: layer.role } : {}) };
       } else {
         const id = `l${layers.reduce((m, l) => Math.max(m, Number(l.id.slice(1)) || 0), 0) + 1}`;
         layers.push({ id, ...layer });
@@ -610,6 +622,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       value: PD.Value<unknown>(undefined),
       scope: optional(PD.Text('')),
       types: optional(PD.Value<readonly string[]>([])),
+      role: optional(PD.Value<'hide' | undefined>(undefined)),
     }),
     run: (args) => add(args),
   };

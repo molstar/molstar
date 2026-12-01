@@ -27,6 +27,11 @@ export interface StoredLayer {
   readonly scope?: Ref;
   /** The representation types it is on (v5's "representations"); none: every type. */
   readonly types?: readonly string[];
+  /**
+   * `hide`: a layer `representation.hide` or `.show` wrote (a full transparency, or its `clear`), never a person's
+   * transparency of the same value, which hide and show leave alone (plugin › Scene › Commands, Hide and show).
+   */
+  readonly role?: 'hide';
 }
 
 /** A layer as the model shows it: its ref (`<structure>/looks/<id>`) and whether its target matches anything. */

@@ -9,7 +9,7 @@
 // takes back the hide layers at the target's place (so hide then show restores the same look), else clears a part of a
 // wider hide that covers the target with a `clear` layer. One step each: the layer commands joined to the run. A hide's
 // layer is a place of its own (the target as a one-part union), so it never replaces a layer of the person's; only
-// layers of the hide's value count as hides. The representation feature's lazy chunk (its stubs in `index.ts`).
+// layers marked as hide's (`role: 'hide'`) count as hides, never a person's transparency of the same value. The representation feature's lazy chunk (its stubs in `index.ts`).
 
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { CommandRuns } from '../../commands/lazy.js';
@@ -74,7 +74,9 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     // the engine's layers: a hide decides on what is there, never on a value being dragged
     ctx.models.looks
       .committedLayers(structure)
-      .value.filter((l) => l.kind === 'transparency' && (l.value === Hidden || l.value === 'clear'))
+      .value.filter(
+        (l) => l.kind === 'transparency' && l.role === 'hide' && (l.value === Hidden || l.value === 'clear'),
+      )
       .map((l) => {
         const type = compile(l.target.select);
         return { ref: l.ref, clear: l.value === 'clear', key: componentKey(type), type };
@@ -128,7 +130,10 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     return inGroup(
       `Hide ${what}`,
       options.signal ?? signal,
-      byPlace(parts).map((target) => ['representation.add-layer', { target, kind: 'transparency', value: Hidden }]),
+      byPlace(parts).map((target) => [
+        'representation.add-layer',
+        { target, kind: 'transparency', value: Hidden, role: 'hide' },
+      ]),
       // a hide is a transparency layer at 100 %: said so, with Undo (the status toast's)
       `Hidden: ${what}, transparency 100 %`,
     );
@@ -154,7 +159,7 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     if (own.length === 0 && wider.length === 0) return Unchanged('Nothing hides it');
     const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
     for (const target of byPlace(wider))
-      runs.push(['representation.add-layer', { target, kind: 'transparency', value: 'clear' }]);
+      runs.push(['representation.add-layer', { target, kind: 'transparency', value: 'clear', role: 'hide' }]);
     const what = words(args.target);
     return inGroup(`Show ${what}`, options.signal ?? signal, runs, `Shown: ${what}`);
   };

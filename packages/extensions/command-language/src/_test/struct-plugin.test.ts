@@ -208,6 +208,26 @@ describe('the command language on Struct*: a submission', () => {
     expect(await said('set sphere_transparency, 0, resn REA')).toMatch(/atoms 0% transparent/);
   });
 
+  it("PyMOL's transparency 1 is the person's look, not a hide: Show keeps it, Hide hides on top", async () => {
+    const p = await with1cbs();
+    expect((await run(p, 'pymol', 'set transparency, 1, resn REA')).ok).toBe(true);
+    const structure = p.models.scene.current.value[0];
+    const layers = () => p.models.looks.committedLayers(structure).value.filter((l) => l.kind === 'transparency');
+    expect(layers().map((l) => [l.value, l.role])).toEqual([[1, undefined]]);
+    // the selection bar's Show finds no hide there: the transparency stays
+    await p.commands.run('representation.show', { target: 'ligand' });
+    expect(layers().map((l) => l.value)).toEqual([1]);
+    // and Hide is not "hidden already": it adds its own layer
+    const hide = await p.commands.run('representation.hide', { target: 'ligand' });
+    expect(hide.ok && (hide as { changed?: boolean }).changed !== false, hide.message).toBe(true);
+    expect(layers().map((l) => [l.value, l.role])).toEqual([
+      [1, undefined],
+      [1, 'hide'],
+    ]);
+    await p.commands.run('representation.show', { target: 'ligand' });
+    expect(layers().map((l) => [l.value, l.role])).toEqual([[1, undefined]]);
+  });
+
   it('a typed line that does not read stays at the field (reporting › Language: a check before a run), unlogged', async () => {
     const p = await with1cbs();
     const console = commandLanguageModels((await loaded(p)).models)!.console;
