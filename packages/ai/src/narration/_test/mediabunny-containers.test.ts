@@ -100,7 +100,9 @@ describe('mediabunnyEncoder: the containers (stand-in encoders)', () => {
 
   it('the order is an option: Opus first when both can be', async () => {
     wanted(['aac', 'opus']);
-    const audio = await mediabunnyEncoder({ prefer: ['opus', 'aac'] }).encode({
+    // a bitrate no other test checks at this rate: Mediabunny keeps a support check's answer per codec and config, and
+    // `neither` (the same rate, the default bitrate) said no to both (the tests in any order: `--sequence.shuffle`)
+    const audio = await mediabunnyEncoder({ prefer: ['opus', 'aac'], bitrate: 48_000 }).encode({
       kind: 'pcm',
       pcm: tone(24000, 0.5),
       sampleRate: 24000,
@@ -110,7 +112,8 @@ describe('mediabunnyEncoder: the containers (stand-in encoders)', () => {
 
   it('neither: WAV', async () => {
     wanted([]);
-    const audio = await mediabunnyEncoder().encode({ kind: 'pcm', pcm: tone(24000, 0.5), sampleRate: 24000 });
+    // a rate no other test checks: its no to both is kept (see the order's test)
+    const audio = await mediabunnyEncoder().encode({ kind: 'pcm', pcm: tone(22050, 0.5), sampleRate: 22050 });
     expect(audio.mimeType).toBe('audio/wav');
     expect(seen).toEqual([]);
   });
