@@ -68,6 +68,17 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   disabled meanwhile, `aria-busy`; one `@molstar/ui` row pattern used by every tree row and list that runs async work
   (Scene's rows, the extensions' rows, the State tree) — major — source: author (the screenshot) — decision: open
 
+### Selection
+
+- Selection › Cut › Cuts, a cut's row (`views/selection/clipping-view.tsx:196-224`) — saw: the trailing controls
+  (Options, "Draw it in the scene", Remove) shown on hover only (Options stays while open); the draw toggle an
+  unlabelled icon (`scan`) whose meaning shows only in its tooltip — expected: (1) the controls always visible (the
+  author: "should the controls be always visible?"): a list's rows (Cuts, Measurements, Snapshots, …) show their
+  actions; a dense tree (Scene) may keep hover — one `@molstar/ui` row rule, decided once; (2) "Draw it in the scene" a
+  labelled option in the cut's Options (a switch "Show the plane"), not a row icon (the author: "the "draw it in the
+  scene" control to be option in the options instead so it's more obvious?") — minor — source: author (two screenshots)
+  — decision: open
+
 ### Code and comments
 
 - `storybook/packages.ts` 45, 52 — saw: Struct*'s entry called "its design mocks", Seq*'s "the new implementation" —
