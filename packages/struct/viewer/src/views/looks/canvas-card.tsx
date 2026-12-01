@@ -74,7 +74,8 @@ export function CanvasSections(props: {
     derive([...searches.values()], (...all) => all.every((s) => !s) || all.some((s) => s?.any));
   return (
     <>
-      <For each={model.sections.filter((s) => !s.device)} by={(s) => s.id}>
+      {/* by the section itself: the background's is made again when the offered styles change */}
+      <For each={derive(model.sectionList, (l) => l.filter((s) => !s.device))}>
         {(section) => {
           const own = new State(section.open || opened.value === section.id);
           const sub = opened.subscribe((id) => id === section.id && own.set(true));

@@ -13,7 +13,7 @@
 // The background's style carries the offered background styles as its presets (plugin › Canvas › Background styles: an
 // extension's registry entries), v5's Presets menu over the style: a flat group around the style, unwrapped for the look.
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
 import { deviceEdit, deviceValues, through, topName } from '../edit-through.js';
@@ -142,37 +142,24 @@ export function readLookFocus(focus: string): { section: string; words?: string 
 }
 
 export class CanvasCardModel {
-  readonly sections: readonly CanvasCardSection[];
   readonly #look: ReadonlyState<CanvasLook>;
   readonly #forms = new Map<CanvasLookSection, ParamsFormModel>();
   readonly #device = new Map<DeviceGroup, ParamsFormModel>();
   readonly #subs: { unsubscribe(): void }[] = [];
-  /** The background's style is inside its presets' group (styles were offered when the card was made). */
-  readonly #wrapped: boolean;
+  /** The background's style is inside its presets' group (styles are offered: the current background form's). */
+  #wrapped = false;
+  readonly #sections: State<readonly CanvasCardSection[]>;
+  readonly #view: string;
 
   constructor(
     private readonly plugin: StructPlugin,
     view = 'main',
   ) {
+    this.#view = view;
     this.#look = plugin.models.canvas.look(view);
-    const lookParams = canvasLookParams();
-    const styles = plugin.models.canvas.backgroundStyles?.value ?? [];
-    this.#wrapped = styles.length > 0;
-    const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
-    const look = this.#look.value;
-    const sections: CanvasCardSection[] = CanvasCardLayout.map((s) => ({
-      id: s.id,
-      title: s.title,
-      open: s.open,
-      device: false,
-      forms: s.parts.map(([id, title]) => {
-        const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, this.#wrapped) as never, {
-          transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
-        });
-        this.#forms.set(id, form);
-        return { id, title, form };
-      }),
-    }));
+    const styles = plugin.models.canvas.backgroundStyles;
+    this.#wrapped = (styles?.value.length ?? 0) > 0;
+    const sections: CanvasCardSection[] = CanvasCardLayout.map((s) => this.#section(s, styles?.value ?? []));
     const device = plugin.models.settings.device;
     const all = DeviceParams as unknown as PD.Params;
     const forms: CanvasCardForm[] = DeviceGroups.map(([id, title, keys]) => {
@@ -185,7 +172,19 @@ export class CanvasCardModel {
       return { id, title, form };
     });
     sections.push({ id: 'device', title: 'This device', open: false, device: true, forms });
-    this.sections = sections;
+    this.#sections = new State<readonly CanvasCardSection[]>(sections);
+    // the offered background styles followed: the background's section made again with its presets (a style offered
+    // or taken while the card is open), the other sections kept
+    if (styles)
+      this.#subs.push(
+        styles.subscribe((list) => {
+          this.#wrapped = list.length > 0;
+          const layout = CanvasCardLayout.find((l) => l.id === 'background')!;
+          this.#sections.set(
+            this.#sections.value.map((s) => (s.id === 'background' ? this.#section(layout, list) : s)),
+          );
+        }),
+      );
     this.#subs.push(
       this.#look.subscribe(() => this.#follow()),
       device.subscribe(() => {
@@ -194,6 +193,38 @@ export class CanvasCardModel {
           this.#device.get(id)!.load(Object.fromEntries(keys.map((k) => [k, values[k]])) as never);
       }),
     );
+  }
+
+  /** The card's sections in the design's order, the device's last (the background's made again as styles change). */
+  get sections(): readonly CanvasCardSection[] {
+    return this.#sections.value;
+  }
+
+  /** `sections`, followed: what a view draws. */
+  get sectionList(): ReadonlyState<readonly CanvasCardSection[]> {
+    return this.#sections.asReadonly;
+  }
+
+  /** A look section of the layout, its forms over the look (the background's with the offered styles as presets). */
+  #section(s: (typeof CanvasCardLayout)[number], styles: readonly BackgroundStyle[]): CanvasCardSection {
+    const lookParams = canvasLookParams();
+    const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
+    const look = this.#look.value;
+    const wrapped = this.#wrapped;
+    const view = this.#view;
+    return {
+      id: s.id,
+      title: s.title,
+      open: s.open,
+      device: false,
+      forms: s.parts.map(([id, title]) => {
+        const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, wrapped) as never, {
+          transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
+        });
+        this.#forms.set(id, form);
+        return { id, title, form };
+      }),
+    };
   }
 
   /** A look section's form (a test's handle). */
