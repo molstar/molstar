@@ -34,4 +34,20 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   page's width (a docs-page pattern for code in prose, shared by every docs page) — minor — source: author (the
   screenshot) — decision: open
 
+### Home
+
+- Home (1TQN loaded), the load sections — saw: the built-in sections (Download structure, Open files, Download density,
+  Download file, Load trajectory, Download, Paste data) with their chevron right after the label; the extensions'
+  sections (Zenodo Import: `packages/extensions/zenodo/src/struct-viewer.tsx`; Tunnels: `packages/extensions/sb-ncbr/
+  src/struct-viewer.tsx`) with it at the row's right edge — expected: one section row for both, the chevron at the right
+  edge (the author: "the top level ones should get the arrow all the way to the right"); one shared `@molstar/ui` row
+  that the host renders for every section, built-in or an extension's, so they can't differ — minor — source: author
+  (the screenshot) — decision: open
+
+### Code and comments
+
+- `storybook/packages.ts` 45, 52 — saw: Struct*'s entry called "its design mocks", Seq*'s "the new implementation" —
+  expected: what each package is now (Struct*'s docs, viewer and design stories; Seq*) — polish — source: orchestrator
+  (the deploy's check) — decision: open
+
 ## The strong review
