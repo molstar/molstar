@@ -314,6 +314,16 @@ describe('highlight channels and marks', () => {
     expect(p.models.highlight.marks.value.has('pae')).toBe(false);
   });
 
+  it('a repeated mark changes nothing, an empty name being none', async () => {
+    const a = { structures: [p.structureRef], select: { address: 'A:1-10' } };
+    const m = p.models.highlight as unknown as { version: number };
+    expect((await p.run('highlight.mark', { owner: 'pae', target: a })).changed).toBe(true);
+    const v = m.version;
+    expect((await p.run('highlight.mark', { owner: 'pae', target: a, name: '' })).changed).toBe(false);
+    expect(m.version).toBe(v);
+    await p.run('highlight.unmark', { owner: 'pae' });
+  });
+
   it("a mark's tones in 3D: bits of their own, drawn while their owner has them, a hover over and off them; cleared with the owner", async () => {
     const h = lociHighlights();
     const actions: { action: MarkerAction; residues: number }[] = [];

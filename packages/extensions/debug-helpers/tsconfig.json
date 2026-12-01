@@ -16,6 +16,15 @@
     },
     {
       "path": "../../../packages/plugin/core"
+    },
+    {
+      "path": "../../../packages/struct/plugin"
+    },
+    {
+      "path": "../../../packages/struct/viewer"
+    },
+    {
+      "path": "../../../packages/ui"
     }
   ]
 }

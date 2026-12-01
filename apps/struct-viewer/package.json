@@ -34,6 +34,7 @@
     "@molstar/backgrounds-extension": "workspace:*",
     "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
+    "@molstar/debug-helpers-extension": "workspace:*",
     "@molstar/dnatco-extension": "workspace:*",
     "@molstar/g3d-extension": "workspace:*",
     "@molstar/geo-export-extension": "workspace:*",
@@ -64,8 +65,8 @@
       "filename": "struct-viewer.js"
     },
     "budgets": {
-      "index.js": 5010000,
-      "struct-viewer.js": 8960000
+      "index.js": 5030000,
+      "struct-viewer.js": 8980000
     }
   }
 }

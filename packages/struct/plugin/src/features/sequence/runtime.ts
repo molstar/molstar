@@ -766,6 +766,11 @@ export class SequenceRuntime {
                 const map = marks.value;
                 const colors = tones?.value ?? defaults!;
                 const by: { primary?: StructureElement.Loci; secondary?: StructureElement.Loci } = {};
+                // a tone's names: the owners' (a mark's `name`); one name, shared by all its marks, labels it, else the generic
+                const names: { primary: Set<string | undefined>; secondary: Set<string | undefined> } = {
+                  primary: new Set(),
+                  secondary: new Set(),
+                };
                 for (const list of map.values())
                   for (const m of list) {
                     let l: StructureElement.Loci | undefined;
@@ -775,6 +780,7 @@ export class SequenceRuntime {
                       continue;
                     }
                     if (!l || StructureElement.Loci.isEmpty(l)) continue;
+                    names[m.tone].add(m.name);
                     const had = by[m.tone];
                     by[m.tone] = had ? StructureElement.Loci.union(had, l) : l;
                   }
@@ -782,7 +788,10 @@ export class SequenceRuntime {
                 for (const tone of ['primary', 'secondary'] as const) {
                   const l = by[tone];
                   const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
-                  fn(MarkChannels[tone], t, { color: Color.toHexStyle(Color(colors[tone])), label: MarkLabels[tone] });
+                  fn(MarkChannels[tone], t, {
+                    color: Color.toHexStyle(Color(colors[tone])),
+                    label: soleName(names[tone]) ?? MarkLabels[tone],
+                  });
                 }
               };
               send();
@@ -822,7 +831,9 @@ export class SequenceRuntime {
   }
 }
 
-/** The marks' channels' names in the band's legend, by tone (any owner's: a mark carries no name of its own). */
+/** The one name every mark of a tone carries (none when marks differ or one has none). */
+const soleName = (names: ReadonlySet<string | undefined>) => (names.size === 1 ? [...names][0] : undefined);
+/** The marks' channels' names in the band's legend, by tone (when no single name labels the tone). */
 const MarkLabels = { primary: 'Marked (primary)', secondary: 'Marked (secondary)' } as const;
 
 /** Seq*'s highlight channels the marks are lit on, by tone (in the look's tones, `CanvasModel.markTones`). */

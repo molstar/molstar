@@ -51,7 +51,13 @@ declare module '../../commands/table.js' {
     /** A channel, or every commanded channel. */
     'highlight.clear': Cmd<{ channel?: string }>;
     /** A plot's box: one owner, two tones. */
-    'highlight.mark': Cmd<{ owner: string; target: TargetInput; tone?: 'primary' | 'secondary'; dim?: boolean }>;
+    'highlight.mark': Cmd<{
+      owner: string;
+      target: TargetInput;
+      tone?: 'primary' | 'secondary';
+      dim?: boolean;
+      name?: string;
+    }>;
     /** Closing a pane clears its owner's marks. */
     'highlight.unmark': Cmd<{ owner: string; target?: TargetInput }>;
   }
@@ -127,10 +133,17 @@ function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
         target: target(),
         tone: optional(PD.Select<'primary' | 'secondary'>('primary', PD.arrayToOptions(['primary', 'secondary']))),
         dim: optional(PD.Boolean(false)),
+        name: optional(PD.Text('')),
       }),
-      run: async (a: { owner: string; target: TargetInput; tone?: 'primary' | 'secondary'; dim?: boolean }) =>
+      run: async (a: {
+        owner: string;
+        target: TargetInput;
+        tone?: 'primary' | 'secondary';
+        dim?: boolean;
+        name?: string;
+      }) =>
         changed(
-          m().highlight.mark(a.owner, read(ctx.targets as StructTargetReader, a.target), a.tone, a.dim),
+          m().highlight.mark(a.owner, read(ctx.targets as StructTargetReader, a.target), a.tone, a.dim, a.name),
           'Marked',
         ),
     },

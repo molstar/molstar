@@ -1762,6 +1762,43 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "packages/extensions/debug-helpers/src/struct-plugin.ts",
+        "packages/extensions/debug-helpers/src/struct-viewer.tsx",
+        "packages/extensions/debug-helpers/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Debug helpers' Struct* entries import only core, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-headless, plugin-ui or Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

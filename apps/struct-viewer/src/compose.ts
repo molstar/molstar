@@ -22,6 +22,8 @@ import { AssemblySymmetryViews } from '@molstar/assembly-symmetry-extension/stru
 import { Backgrounds } from '@molstar/backgrounds-extension/struct-plugin';
 import { CommandLanguage } from '@molstar/command-language-extension/struct-plugin';
 import { CommandLanguageViews } from '@molstar/command-language-extension/struct-viewer';
+import { DebugHelpers } from '@molstar/debug-helpers-extension/struct-plugin';
+import { DebugHelpersViews } from '@molstar/debug-helpers-extension/struct-viewer';
 import { Dnatco } from '@molstar/dnatco-extension/struct-plugin';
 import { G3d } from '@molstar/g3d-extension/struct-plugin';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
@@ -51,11 +53,15 @@ import {
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
+/** The look's secondary mark tone in the app (red; the engine's default is a brown). */
+const MarkSecondaryColor = 0xe5001a;
+
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
  * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export), the
  * backgrounds (v5's styles: names and addresses), and the assembly symmetry, the command language, Model Archive, video
- * export, PDBe, RCSB, wwPDB, Zenodo, G3D, ANVIL, DNATCO, SB NCBR and Kinemage (lazy: their stubs only until first use).
+ * export, the debug helpers, PDBe, RCSB, wwPDB, Zenodo, G3D, ANVIL, DNATCO, SB NCBR and Kinemage (lazy: their stubs only
+ * until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
@@ -69,6 +75,7 @@ export function appPluginSpec(): StructPluginSpec {
       ModelArchive,
       VideoExport,
       Backgrounds,
+      DebugHelpers,
       PDBe,
       Rcsb,
       Wwpdb,
@@ -79,7 +86,12 @@ export function appPluginSpec(): StructPluginSpec {
       SbNcbr,
       Kinemage,
     ],
-    config: { security: { host: 'app' } },
+    config: {
+      security: { host: 'app' },
+      // the box's two tones apart from the select's green, the highlight's pink and pLDDT's bands (the engine's brown
+      // read olive where it was mixed in over them)
+      canvas: { lookDefaults: { marking: { markSecondaryColor: MarkSecondaryColor } } },
+    },
   };
 }
 
@@ -98,6 +110,7 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     ...(base.extensions ?? []),
     AssemblySymmetryViews,
     CommandLanguageViews,
+    DebugHelpersViews,
     ModelArchiveViews,
     VideoExportViews,
     ZenodoViews,

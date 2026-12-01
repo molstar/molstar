@@ -405,6 +405,11 @@ describe("the plot's gestures", () => {
     await key('ArrowRight');
     await key('ArrowRight', true);
     expect(marks().length).toBe(2);
+    // the ranges named for the band's legend
+    expect(marks().map((m) => [m.tone, m.name])).toEqual([
+      ['primary', 'Aligned range'],
+      ['secondary', 'Scored range'],
+    ]);
     expect((await viewer!.run('pae.show', { structure: structures()[1] })).ok).toBe(true);
     await settle();
     expect(marks()).toEqual([]);

@@ -70,7 +70,7 @@ describe('the app', () => {
     try {
       await plugin.settle();
       expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
-      expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
+      expect(standIn.props.renderer.markSecondaryColor).toBe(0xe5001a);
     } finally {
       await viewer.dispose();
       await plugin.dispose();
@@ -510,7 +510,7 @@ describe("the app's Model Archive (lazy)", () => {
       await settle();
       const rgb = (c: number) => `rgb(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255})`;
       const bar = (k: string) => el.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
-      expect(bar('scored')).toBe(rgb(0x8d6e63));
+      expect(bar('scored')).toBe(rgb(0xe5001a));
       expect(bar('aligned')).toBe(rgb(0xc026d3));
       // a tone changed in the look (the settings' Marking): the plot follows, its bars and its diagonal segments
       await plugin.commands.run('canvas.set', {
@@ -522,13 +522,37 @@ describe("the app's Model Archive (lazy)", () => {
       const seg = (r: string) => el.querySelector(`[data-pae-diagonal-range="${r}"]`)!.getAttribute('stroke');
       expect([seg('aligned'), seg('scored')]).toEqual(['#22aa44', '#3366ff']);
       await plugin.commands.run('canvas.set', {
-        look: { marking: { markPrimaryColor: 0xc026d3, markSecondaryColor: 0x8d6e63 } },
+        look: { marking: { markPrimaryColor: 0xc026d3, markSecondaryColor: 0xe5001a } },
       });
       await settle();
       expect(plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.map((m) => m.tone)).toEqual([
         'primary',
         'secondary',
       ]);
+      // Settings opened over the docked pane: open on the rail, its box and marks kept, covered, so the toolbar's
+      // button is not pressed (a press brings the pane back instead of closing it)
+      const marks = () => plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.length;
+      const boxShown = () => el.querySelector('[data-pae-box]')?.getAttribute('visibility');
+      expect(boxShown()).toBe('visible');
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      expect((await viewer.run('view.open', { view: 'core.tab.settings', section: 'canvas' })).ok).toBe(true);
+      await settle();
+      expect(viewer.panes.value).toContain('model-archive.pane.pae');
+      expect(marks()).toBe(2);
+      expect(tool()?.getAttribute('aria-pressed')).toBe('false');
+      // `pae.show` itself raises a covered pane (the button runs it)
+      expect((await viewer.run('pae.show', { structure: af })).ok).toBe(true);
+      await settle();
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      await viewer.run('view.open', { view: 'core.tab.settings' });
+      await settle();
+      expect(tool()?.getAttribute('aria-pressed')).toBe('false');
+      tool()!.click();
+      await settle();
+      expect(viewer.panes.value).toContain('model-archive.pane.pae');
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      expect(boxShown()).toBe('visible');
+      expect(marks()).toBe(2);
     } finally {
       await viewer.dispose();
       await plugin.dispose();

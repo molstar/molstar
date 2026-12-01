@@ -2157,34 +2157,35 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 
 `plugin.models.highlight`: `channels` (a map by channel; `hover` read live from the hover model, the others set by
 `highlight.set { channel, target }`, cleared by `highlight.clear { channel? }`) and `marks` (by owner:
-`highlight.mark { owner, target, tone?, dim? }`, one mark per tone, a new one of a tone replacing it;
-`highlight.unmark { owner, target? }`). A channel is written only when its target changes (`changed: false` otherwise).
-2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's).
-**Marks are their own channel in 3D**, drawn always while their owner has them, under the one highlight: each tone a
-marker bit of its own (the engine's bits 8 primary and 4 secondary, `MarkerAction.MarkPrimary`, `MarkSecondary`;
-`LociHighlightManager.markTone`, cleared by `clearMarkTones` and `Clear`), so a hover (bit 1) comes and goes over them
-and a selection (bit 2) is drawn as today; precedence hover > select > primary > secondary, and where both tones share a
-residue the primary wins (one color a residue, as the plot's outline is the primary's). Why: the author kept the box's
-ranges visible while pointing at the plot or a residue ("Yes, keep them"). The tones are one source, the look's (Canvas
-› Look and device: `marking.markPrimaryColor` and `markSecondaryColor`, beside the highlight and select colors, in the
-same settings form, saved with the look and undone with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown,
-a host's through `config.canvas.lookDefaults`; a look saved before them reads the defaults, `markTonesOf`; why the look:
-the author asked for the colors to be configurable as the highlight's are; defaults: apart from what they are drawn over
-and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat map's greens, by at least 47
-ΔE76, each 3.5:1 or more against both themes' backgrounds; why: a yellow and an orange read as pLDDT's low and very low
-bands on an AlphaFold model; in 3D a tone is mixed in at the highlight's strength, 0.3, so over pLDDT's blues the
-secondary reads a muted grey-green, the primary a violet): the canvas feature writes them to the renderer
-(`markPrimaryColor`, `markSecondaryColor`, look props) with the rest of the look; the PAE plot (its outline, diagonal
-segments, bars and swatches) and the band (its marks' channels, Sequence › Link) read `CanvasModel.markTones(view?)`,
-told only when a tone changes, so they follow a look change. **In 3D one highlight**: the channel of the highest
-priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search 30) draws
-it, written to the engine's highlight manager (drawn on the attached canvas through the bridge's mark provider, plugin ›
-Engine bridge; on a view attached again every highlight on the canvas is cleared and what wins written, as a hover
-cleared while detached reached no canvas) once a microtask (however many changes came; a settle source while pending)
-and only when what wins changed: its kind, name and version, or the scene (an engine update redraws, an undo and a redo
-too); the marks likewise when they or the scene changed. The comparison reads numbers and names; a hover's pick goes to
-the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's atoms).
-Selection is not a channel (plugin › Selection).
+`highlight.mark { owner, target, tone?, dim?, name? }` (`name`: what the owner calls the range, "Aligned range"), one
+mark per tone, a new one of a tone replacing it; `highlight.unmark { owner, target? }`). A channel is written only when
+its target changes (`changed: false` otherwise). 2D surfaces light rows from both, each channel's color
+`config.interaction.channels.<name>.color` (unset: the theme's). **Marks are their own channel in 3D**, drawn always
+while their owner has them, under the one highlight: each tone a marker bit of its own (the engine's bits 8 primary and
+4 secondary, `MarkerAction.MarkPrimary`, `MarkSecondary`; `LociHighlightManager.markTone`, cleared by `clearMarkTones`
+and `Clear`), so a hover (bit 1) comes and goes over them and a selection (bit 2) is drawn as today; precedence hover >
+select > primary > secondary, and where both tones share a residue the primary wins (one color a residue, as the plot's
+outline is the primary's). Why: the author kept the box's ranges visible while pointing at the plot or a residue ("Yes,
+keep them"). The tones are one source, the look's (Canvas › Look and device: `marking.markPrimaryColor` and
+`markSecondaryColor`, beside the highlight and select colors, in the same settings form, saved with the look and undone
+with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown (the app's secondary `#e5001a`: the brown read
+olive over pLDDT's bands), a host's through `config.canvas.lookDefaults`; a look saved before them reads the defaults,
+`markTonesOf`; why the look: the author asked for the colors to be configurable as the highlight's are; defaults: apart
+from what they are drawn over and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat
+map's greens, by at least 47 ΔE76, each 3.5:1 or more against both themes' backgrounds; why: a yellow and an orange read
+as pLDDT's low and very low bands on an AlphaFold model; in 3D a tone is mixed in at the highlight's strength, 0.3, so
+over pLDDT's blues the secondary reads a muted grey-green, the primary a violet): the canvas feature writes them to the
+renderer (`markPrimaryColor`, `markSecondaryColor`, look props) with the rest of the look; the PAE plot (its outline,
+diagonal segments, bars and swatches) and the band (its marks' channels, Sequence › Link) read
+`CanvasModel.markTones(view?)`, told only when a tone changes, so they follow a look change. **In 3D one highlight**:
+the channel of the highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40,
+measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on the attached canvas through the
+bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the canvas is cleared and
+what wins written, as a hover cleared while detached reached no canvas) once a microtask (however many changes came; a
+settle source while pending) and only when what wins changed: its kind, name and version, or the scene (an engine update
+redraws, an undo and a redo too); the marks likewise when they or the scene changed. The comparison reads numbers and
+names; a hover's pick goes to the engine as it gave it, with the hover level as the highlight's granularity (the engine
+makes the level's atoms). Selection is not a channel (plugin › Selection).
 
 ### Granularity
 
@@ -2729,8 +2730,9 @@ and SeqViewSpec loading work with no UI (a host, a test).
   value, Seq\*'s `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band.
   The marks (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks
   of a tone in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary`
-  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named "Marked (primary)" and "Marked
-  (secondary)" in its legend (any owner's: a mark carries no name), each in its tone (`CanvasModel.markTones`, the
+  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the marks' `name` ("Aligned
+  range") in its legend when every mark of the tone carries the same one (owners that differ, or a mark with none: the
+  loci are all theirs), else "Marked (primary)" and "Marked (secondary)", each in its tone (`CanvasModel.markTones`, the
   engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
   structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
   chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).

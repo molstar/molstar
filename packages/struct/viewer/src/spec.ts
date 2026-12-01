@@ -131,6 +131,12 @@ export interface ToolbarPart extends PartBase {
   run?(viewer: StructViewer, anchor: HTMLElement): void;
   menu?(viewer: StructViewer): readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
   pressed?(viewer: StructViewer): ReadonlyState<boolean>;
+  /**
+   * The stage pane it toggles (the pane's id): pressed while the pane is open and on screen (a docked pane covered by
+   * another panel of its group is open on the rail, not shown: the button is not pressed), a press shows the pane
+   * (`command` when given, else `view.open`) or, shown, closes it. `run` and `pressed` override.
+   */
+  readonly pane?: string;
   /** Its words by state, for a row under More that says what it does now (Show controls, Hide controls), not a check. */
   labelOf?(viewer: StructViewer): ReadonlyState<string>;
   /** Shown while this holds (default: while its command is composed, `command`). */

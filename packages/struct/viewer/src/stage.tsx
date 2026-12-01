@@ -15,6 +15,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, Show } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
 import { GlassEmptyMark } from '@molstar/ui/stage/glass-empty-mark';
 import { Stage } from '@molstar/ui/stage/stage';
@@ -64,15 +65,27 @@ const visibleOf = (v: StructViewer, part: ToolbarPart): boolean | ReadonlyState<
   return part.visible ? part.visible(v) : true;
 };
 
+/** A pane toolbar button's pressed: its pane is open and on screen (viewer › Layout › Stage panes). */
+function paneShown(v: StructViewer, id: string): ReadonlyState<boolean> {
+  return derive([v.panes, v.shell.layout], (open, layout) => open.includes(id) && viewOpen(layout, id));
+}
+
 function itemOf(v: StructViewer, part: ToolbarPart): ToolbarItem {
+  const shown = part.pane && !part.pressed ? paneShown(v, part.pane) : undefined;
+  const toggle = (id: string) => () =>
+    void (shown!.value
+      ? v.run('view.close', { pane: id })
+      : part.command
+        ? v.run(part.command)
+        : v.run('view.open', { view: id }));
   return {
     id: part.id,
     icon: part.icon,
     title: part.label,
     visible: visibleOf(v, part),
-    ...(part.run ? { run: (anchor: HTMLElement) => part.run!(v, anchor) } : {}),
+    ...(part.run ? { run: (anchor: HTMLElement) => part.run!(v, anchor) } : shown ? { run: toggle(part.pane!) } : {}),
     ...(part.menu ? { menu: part.menu(v) } : {}),
-    ...(part.pressed ? { pressed: part.pressed(v) } : {}),
+    ...(part.pressed ? { pressed: part.pressed(v) } : shown ? { pressed: shown } : {}),
     ...(part.disabled ? { disabled: part.disabled(v) } : {}),
     ...(part.badge ? { badge: part.badge(v) } : {}),
   };

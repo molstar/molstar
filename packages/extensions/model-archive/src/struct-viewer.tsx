@@ -11,7 +11,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { LazyStructViewerExtension, StructViewer } from '@molstar/struct-viewer';
+import type { LazyStructViewerExtension } from '@molstar/struct-viewer';
 import { chunkView } from '@molstar/struct-viewer/places';
 import { PaeGlyph } from './struct/glyph.js';
 import { ModelArchiveId, PaeCommandIds, PaePlaceIds } from './struct/types.js';
@@ -56,7 +56,6 @@ export const paeWhen = (on: { plugin: StructPlugin; structure: string }) =>
 /** Some structure in the scene may have a PAE: the pane is available, its toolbar button shown (before a fetch). */
 export const anyPae = (p: StructPlugin) =>
   kept(p, '', () => derive(p.models.scene.roots, (r) => r.some((n) => n.kind === 'structure' && mayHavePae(p, n.id))));
-const pressed = (v: StructViewer) => kept(v, '', () => derive(v.panes, (l) => l.includes(PaePlaceIds.pane)));
 const label = 'Predicted aligned error';
 const icon = PaeGlyph;
 
@@ -87,10 +86,8 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         icon,
         group: ModelArchiveId,
         command: PaeCommandIds.show,
-        // opens the pane, pressed while it is open, and closes it
-        run: (v) =>
-          void (pressed(v).value ? v.run('view.close', { pane: PaePlaceIds.pane }) : v.run(PaeCommandIds.show)),
-        pressed,
+        // opens the pane (`pae.show`), pressed while it is shown, and closes it (viewer › Stage, the toolbar)
+        pane: PaePlaceIds.pane,
         visible: (v) => anyPae(v.plugin),
       },
       {
