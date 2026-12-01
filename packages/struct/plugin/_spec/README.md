@@ -3014,8 +3014,10 @@ brings `session.save` (output), `session.open` and `session.clear` (commit: one 
 - **The language is built at the first save or open** (`languageOf`), from the transformers the composition lists (the
   built-in features' in `session/transformers.ts`; a feature's `session.transformers` and `session.kinds`), never from
   the engine's process-wide registry. A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params
-  are the definition's names (values `any`: the engine checks and completes them on build). Checked by repr's
-  `defineLanguage`; no repr change.
+  are the definition's names (values `any`: the engine checks and completes them on build). A kind whose params are its
+  input's is open (`SessionKind.open`: the names a saved cell has are not checked, as a kind no transformer makes): the
+  engine's shape representation, the shape feature's (`shape-representation-3d`), its params its shape's, so a session's
+  shapes (a kinemage's, the tunnels') draw again. Checked by repr's `defineLanguage`; no repr change.
 - **Each cell is one node**, in the cells' order: kind, `id` the ref through the ref ↔ id map, params in the
   definitions' JSON spelling. The cell's state is the `cell:` namespace (`cell:hidden`, `collapsed`, `locked`, `ghost`,
   `hidden-parts`: the contents an eye hid, by their items, `tags`, `depends-on`). repr declares no param with a `:` and

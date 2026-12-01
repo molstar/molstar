@@ -69,7 +69,7 @@ describe('Kinemage (Struct*)', () => {
     expect(plugin.models.scene.roots.value).toEqual([]);
   });
 
-  it('a session holding a kinemage opens in a fresh plugin: its kinds load the part, its nodes made', async () => {
+  it('a session holding a kinemage opens in a fresh plugin: its kinds load the part, its shapes drawn again', async () => {
     const spec = () => ({ features: DefaultStructPluginSpec().features, replace: true, extensions: [Kinemage] });
     plugin = await testStructPlugin(spec());
     expect(
@@ -89,10 +89,14 @@ describe('Kinemage (Struct*)', () => {
     expect(opened.ok, opened.ok ? '' : opened.message).toBe(true);
     await plugin.settle();
     expect(state(plugin)).toBe('loaded');
-    // the kinemage's own nodes made (its kinds load the part); the shapes' representations, the engine's
-    // `shape-representation-3d`, are in no composition yet (Struct*'s TODO): kept as placeholders, the only issue
+    // the kinemage's own nodes made (its kinds load the part), its shapes drawn again through the engine's shape
+    // representation (the shape feature's kind): no placeholder, no issue
     const issues = (opened as { value: { issues: { message: string }[] } }).value.issues.map((i) => i.message);
-    expect(issues).toEqual(['"shape-representation-3d" is not in this composition: kept as a placeholder']);
-    expect(issues.some((m) => m.includes('sb-kinemage'))).toBe(false);
+    expect(issues).toEqual([]);
+    expect(plugin.models.scene.roots.value.map((n) => [n.kind, n.label])).toEqual([
+      ['shape', 'Dots'],
+      ['shape', 'Lines'],
+      ['shape', 'Spheres'],
+    ]);
   });
 });

@@ -13,6 +13,7 @@ import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
 import { TransformShapeProvider } from '@molstar/plugin/state/transforms/shape/transform';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -219,4 +220,10 @@ export const Shape: StructFeature = {
   title: 'Shapes',
   depends: ['scene'],
   commands: shapeCommands,
+  // the engine's shape representation, what every shape draws through (a mesh, MolViewSpec's, an extension's: a
+  // kinemage's, the tunnels'): a kind of the sessions, its params its shape's, so open (plugin › Session › Data)
+  session: {
+    transformers: [ShapeRepresentation3D as never],
+    kinds: [{ kind: 'shape-representation-3d', open: true }],
+  },
 };

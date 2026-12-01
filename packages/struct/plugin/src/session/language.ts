@@ -105,7 +105,8 @@ export function buildSessionLanguage(
     if (!kind || byKind.has(kind)) continue;
     byKind.set(kind, t);
   }
-  for (const k of kinds) if (KindPattern.test(k.kind) && !byKind.has(k.kind)) openKinds.add(k.kind);
+  // a kind no transformer makes is open, and so is one whose params are its input's (`SessionKind.open`)
+  for (const k of kinds) if (KindPattern.test(k.kind) && (!byKind.has(k.kind) || k.open)) openKinds.add(k.kind);
   const cellParents = ['data', ...byKind.keys(), ...openKinds];
   for (const [kind, t] of byKind) {
     let params: Fields | undefined;

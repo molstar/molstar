@@ -13,7 +13,7 @@ This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code
   any text and its reader succeeds with nothing; the part's reader counts the lists and fails without one.
 - **Sessions**: its transformers (`sb-kinemage.*`) are its session kinds (`sb-kinemage:*`), declared by the stub: a
   session holding a kinemage loads the part first (EC-140). The shapes' representation is the engine's
-  `shape-representation-3d`, which no composition lists yet: kept as placeholders in a fresh plugin (Struct\*'s TODO).
+  `shape-representation-3d`, the shape feature's open kind: a fresh plugin draws them again.
 - **The engine hook** registers v5's reader (`KINFormatProvider`: the parse, a visibility controller per kinemage, a
   shape per list kind: dots, vectors, ribbons, balls), undone with the part. Each shape is a root of the scene, with its
   eye.
