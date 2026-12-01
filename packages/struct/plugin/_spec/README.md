@@ -2736,10 +2736,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the letters'
   scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a chain
   (`copies: 'each'`, never Seq\*'s merged `×N` block, whose hover is every copy's) on one row under one ruler. A chain
-  of `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is its first unit alone, with
-  its operator, labelled with that chain's count (`A ×60 · copy 1`): hover and selection act on that copy; distinct
-  chains of one entity stay blocks of their own. Why: sixty blocks of one chain read wrong, and one copy lit is what a
-  residue hovered means. The secondary structure is `ranges` rows (positions `label_seq_id - 1`, `category` helix,
+  of `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is one block for them all, its
+  first copy's row naming no operator, labelled with the count (`A ×60`): the link joins it to every copy, so its hover
+  and its selection (the one click model) mark every copy it stands for; Every chain apart keeps a block a copy (each
+  with its operator, marking its own); distinct chains of one entity stay blocks of their own. Why: sixty blocks of one
+  chain read wrong together, and a row that stands for sixty copies marks them all (the author, 2026-12-01: "selection
+  too, mark all copies"). The secondary structure is `ranges` rows (positions `label_seq_id - 1`, `category` helix,
   strand or turn), an element of Mol\*'s computed assignment where the structure has it, else the model's own
   (`struct_conf`, `struct_sheet_range`; a file's bends are turns, a computed one's are not), described only while its
   track is shown. Rows are computed once a chain's copies (its entity and invariant id), a node a unit on it

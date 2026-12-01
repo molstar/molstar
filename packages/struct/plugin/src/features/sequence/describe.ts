@@ -55,17 +55,19 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 }
 
 /**
- * The copies of one polymer chain (its units under an assembly's operators) from which the band shows its first copy
- * alone (plugin › Sequence, Band): one block, labelled with the chain's count (`A ×60 · copy 1`), its hover and
- * selection on that copy. Distinct chains of one entity stay blocks of their own.
+ * The copies of one polymer chain (its units under an assembly's operators) the band shows as one block when shown
+ * together (plugin › Sequence, Band): its first copy's row standing for every copy, labelled with the count
+ * (`A ×60`), naming no operator, so the link joins it to every copy and its hover and selection mark them all. Every
+ * chain apart keeps a block a copy (each its own). Distinct chains of one entity stay blocks of their own.
  */
 export const CollapsedCopies = 10;
 
 /**
  * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
- * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. A chain
- * of `CollapsedCopies` copies or more is its first unit alone, named with its copies and its operator.
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. Shown
+ * together, a chain of `CollapsedCopies` copies or more is one unit for them all (its first copy's row, its count, no
+ * operator: the link joins every copy).
  */
 export function describeStructure(
   structure: Structure,
@@ -83,7 +85,7 @@ export function describeStructure(
   const collapsed = new Set<string>();
   const units = all.filter((u) => {
     const c = chainOf(u);
-    if (copies.get(c)! < CollapsedCopies) return true;
+    if (band.apart || copies.get(c)! < CollapsedCopies) return true;
     if (collapsed.has(c)) return false;
     collapsed.add(c);
     return true;
@@ -112,8 +114,9 @@ export function describeStructure(
         of: entities.get(entityOf(u))!,
         chain,
         auth_chain: authChainOf(u),
-        label: n ? `${chain} ×${n} · copy 1` : chain,
-        ...(n || (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        label: n ? `${chain} ×${n}` : chain,
+        // a collapsed chain names no operator: the link joins it to every copy (`buildLinkTable`)
+        ...(!n && (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
         observed: { start: observed.start, end: observed.end },
       });
     });
