@@ -412,24 +412,31 @@ describe('the scene inspector', () => {
   it('bug 2: the quick section follows the type: Cartoon → Ball & Stick → Cartoon, made again (Size only with a size factor; the default plugin registers no surface type)', async () => {
     const m = make();
     await inspectCartoon();
-    // the inspector read each time: a look that loads on the way (the type's chunk, alone or first in a shuffled file)
-    // is a new definition, so a new inspector (`#read`: a new form shape is a new `NodeInspector`)
-    const i = () => m.current.value!;
-    const hasSize = () => 'sizeFactor' in (i().inspection.params as any).type.params;
-    const first = i().quick.value!;
-    expect(Object.keys(first.params)).toEqual(['opacity', 'size']);
-    i().setType('ball-and-stick');
+    // the types' chunks loaded first: a look that loads on the way is a new definition, so a new inspector (`#read`: a
+    // new form shape is a new `NodeInspector`); after it, one inspector is held across the switches below
+    m.current.value!.setType('ball-and-stick');
     await read();
-    expect(i().type.value).toBe('ball-and-stick');
-    const surface = i().quick.value!;
-    // made again for the new type, Size where it has a size factor
+    m.current.value!.setType('cartoon');
+    await read();
+    const i = m.current.value!;
+    expect(i.type.value).toBe('cartoon');
+    const hasSize = () => 'sizeFactor' in (i.inspection.params as any).type.params;
+    const first = i.quick.value!;
+    expect(Object.keys(first.params)).toEqual(['opacity', 'size']);
+    i.setType('ball-and-stick');
+    await read();
+    // the same inspector, its quick section made again for the new type, Size where it has a size factor
+    expect(m.current.value).toBe(i);
+    expect(i.type.value).toBe('ball-and-stick');
+    const surface = i.quick.value!;
     expect(surface).not.toBe(first);
     expect('size' in surface.params).toBe(hasSize());
-    i().setType('cartoon');
+    i.setType('cartoon');
     await read();
-    expect(i().type.value).toBe('cartoon');
-    expect(i().quick.value).not.toBe(surface);
-    expect(Object.keys(i().quick.value!.params)).toEqual(['opacity', 'size']);
+    expect(m.current.value).toBe(i);
+    expect(i.type.value).toBe('cartoon');
+    expect(i.quick.value).not.toBe(surface);
+    expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
   });
 
   it('the picker dragged from another theme: one press, one transaction, one step; a pointercancel puts it back', async () => {
