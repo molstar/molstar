@@ -218,6 +218,10 @@ describe('copies', () => {
     const apart = nodes(apartRoot, 'unit');
     expect(apart.map((n) => [n.params?.label, n.params?.operator])).toEqual([['A ×60', undefined]]);
     expect(nodes(apartRoot, 'section').map((n) => n.id)).toEqual(['u0']);
+    // its chain a block of its section: named on its ruler's line, as together (a unit's section alone is unnamed)
+    const blocks = nodes(apartRoot, 'block');
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].params?.of).toBe(nodes(apartRoot, 'section')[0].params?.of);
     expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(60);
     expect(await clickedUnits(q, ref, unit, 5)).toBe(60);
   });

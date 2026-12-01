@@ -2742,48 +2742,49 @@ and SeqViewSpec loading work with no UI (a host, a test).
   with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
   `agent` origin, so an agent's edit runs as the person's.
 - **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
-  (`label_asym_id`), apart (a section a chain) or together, the tracks in order (the built-in ones `ruler`, `letters`
-  and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the letters'
-  scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a chain
-  (`copies: 'each'`, never Seq\*'s merged `×N` block, whose hover is every copy's) on one row under one ruler. A chain
-  of `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is one block for them all, its
-  first copy's row naming no operator, labelled with the count (`A ×60`): the link joins it to every copy, so its hover
-  and its selection (the one click model) mark every copy it stands for; Every chain apart is a section a chain, its
-  copies collapsed as together (a section a copy would be 18,000 on a 60 × 300 assembly); distinct chains of one entity
-  stay blocks of their own. Why: sixty blocks of one chain read wrong together, and a row that stands for sixty copies
-  marks them all (the author, 2026-12-01: "selection too, mark all copies"). The secondary structure is `ranges` rows
-  (positions `label_seq_id - 1`, `category` helix, strand or turn), an element of Mol\*'s computed assignment where the
-  structure has it, else the model's own (`struct_conf`, `struct_sheet_range`; a file's bends are turns, a computed
-  one's are not), described only while its track is shown. Rows are computed once a chain's copies (its entity and
-  invariant id), a node a unit on it (`ss-u<i>`), the copies sharing their rows. Why on the unit: a node on the molecule
-  is every unit's of it, so an element hovered would light every copy (a residue lights one); the collapsed copies above
-  keep the nodes few (an assembly of 60 copies is one unit). A structure with no computed assignment yet gets one
-  attached (the cartoon's own computation, made once; DSSP where the file has none) and is described again with it when
-  it still shows (a settle waits). Why: the band shows what the cartoon draws, and a file without helices and sheets is
-  not left blank. Why the complex on one row: Seq\*'s complex layout is the band's point (the author: chains on one
-  track as a complex, not a line each). The text view (the `text` and `compact` styles) is one section of the complex,
-  its column centred (`align: center`), its lines whole groups of 10 (Seq\*'s default `group`) across the width, one
-  numbering (each line's first and each group's end; the band's ruler track left out of it, its ticks would crowd them);
-  it has no `height`: the host's room fills it (Seq\*'s `setFillHeight`), and `compact` shows it in Seq\*'s compact
-  density (`setTextDensity`), the view's choice as the style is. `plugin.models.sequence.chains(structure)`: its polymer
-  chains (`label_asym_id`, author id, entity description), each once in its order, what `set-chains` takes (a
-  checklist's rows; cached by the structure's data); `chainsOf(structure)` the same as a state, read again at each write
-  of the engine's data (one asked before its data waits for it; a structure gone leaves none held), and `shownChains`
-  the shown structure's. The band's commands are the command menu's Sequence group (`sequence`).
-  `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
-  `sequence.add-track`, `sequence.remove-track`, `sequence.set-tracks { structure?, tracks }` (the tracks in order, one
-  step: Show all; an unknown track: `invalid`), `sequence.set-colors { structure?, theme, params? }`: each a `commit`
-  (`plugin.models.sequence.bands`, the `sequence-bands` checkpoint level, restored before `sequences` so a description
-  made again reads its band), the structure the band shows described again; `structure` defaults to it (none shown and
-  none named: `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style`
-  (`none`, `text`, `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe;
-  `plugin.models.sequence.style`, `legend`, never saved; the legend off by default): the UI that mounts the viewer draws
-  them. A described structure has two views of one description, tracks first and `text` (lines of letters) second, the
-  text view one section of the complex whatever `apart` says (one more section, never every chain's again); the style
-  shows one (`viewer.view.show`), so a style is never a change of the spec. Why: the spec is the document (the
-  `sequences` level); a view's run must not move it. `sequence.follow { on }` is `behavior.set-enabled` of
-  `sequence.behavior.follow`. The scheme's name is not checked (Seq\*'s registry is not in the headless entry): an
-  unknown one is drawn as Seq\* draws it.
+  (`label_asym_id`), apart (a section a chain, the chain a block of it: named on its ruler's line, as together; a
+  section of a unit alone is a strip with no name) or together, the tracks in order (the built-in ones `ruler`,
+  `letters` and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the
+  letters' scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a
+  chain (`copies: 'each'`, never Seq\*'s merged `×N` block, whose hover is every copy's) on one row under one ruler. A
+  chain of `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is one block for them
+  all, its first copy's row naming no operator, labelled with the count (`A ×60`): the link joins it to every copy, so
+  its hover and its selection (the one click model) mark every copy it stands for; Every chain apart is a section a
+  chain, its copies collapsed as together (a section a copy would be 18,000 on a 60 × 300 assembly); distinct chains of
+  one entity stay blocks of their own. Why: sixty blocks of one chain read wrong together, and a row that stands for
+  sixty copies marks them all (the author, 2026-12-01: "selection too, mark all copies"). The secondary structure is
+  `ranges` rows (positions `label_seq_id - 1`, `category` helix, strand or turn), an element of Mol\*'s computed
+  assignment where the structure has it, else the model's own (`struct_conf`, `struct_sheet_range`; a file's bends are
+  turns, a computed one's are not), described only while its track is shown. Rows are computed once a chain's copies
+  (its entity and invariant id), a node a unit on it (`ss-u<i>`), the copies sharing their rows. Why on the unit: a node
+  on the molecule is every unit's of it, so an element hovered would light every copy (a residue lights one); the
+  collapsed copies above keep the nodes few (an assembly of 60 copies is one unit). A structure with no computed
+  assignment yet gets one attached (the cartoon's own computation, made once; DSSP where the file has none) and is
+  described again with it when it still shows (a settle waits). Why: the band shows what the cartoon draws, and a file
+  without helices and sheets is not left blank. Why the complex on one row: Seq\*'s complex layout is the band's point
+  (the author: chains on one track as a complex, not a line each). The text view (the `text` and `compact` styles) is
+  one section of the complex, its column centred (`align: center`), its lines whole groups of 10 (Seq\*'s default
+  `group`) across the width, one numbering (each line's first and each group's end; the band's ruler track left out of
+  it, its ticks would crowd them); it has no `height`: the host's room fills it (Seq\*'s `setFillHeight`), and `compact`
+  shows it in Seq\*'s compact density (`setTextDensity`), the view's choice as the style is.
+  `plugin.models.sequence.chains(structure)`: its polymer chains (`label_asym_id`, author id, entity description), each
+  once in its order, what `set-chains` takes (a checklist's rows; cached by the structure's data); `chainsOf(structure)`
+  the same as a state, read again at each write of the engine's data (one asked before its data waits for it; a
+  structure gone leaves none held), and `shownChains` the shown structure's. The band's commands are the command menu's
+  Sequence group (`sequence`). `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the
+  structure's polymers lack: `invalid`), `sequence.add-track`, `sequence.remove-track`,
+  `sequence.set-tracks { structure?, tracks }` (the tracks in order, one step: Show all; an unknown track: `invalid`),
+  `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
+  `sequence-bands` checkpoint level, restored before `sequences` so a description made again reads its band), the
+  structure the band shows described again; `structure` defaults to it (none shown and none named:
+  `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
+  `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
+  `legend`, never saved; the legend off by default): the UI that mounts the viewer draws them. A described structure has
+  two views of one description, tracks first and `text` (lines of letters) second, the text view one section of the
+  complex whatever `apart` says (one more section, never every chain's again); the style shows one (`viewer.view.show`),
+  so a style is never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not
+  move it. `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not
+  checked (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
 - **Tracks** (`sequenceTracks` on a feature or an eager extension, read once at creation, as `labels`; `bandTracks`):
   the band can show the built-ins (`ruler`, `letters`, `secondary`), then each composed part's tracks in the composed
   order (`plugin.models.sequence.tracks`: id and label; `sequence.add-track` and `set-tracks` accept them). A track's id

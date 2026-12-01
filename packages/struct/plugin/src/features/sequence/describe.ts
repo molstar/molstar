@@ -188,8 +188,15 @@ export function describeStructure(
     // the complex on one row (plugin › Sequence, Band): a block a chain, named by its chain id (copies of a molecule
     // each their own, never one `×N` block), the ruler over them all
     if (!band.apart) v.section('structure', { of: complex, copies: 'each' }, tracks);
-    // every chain apart: a section each
-    else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
+    // every chain apart: a section each, its chain a block of it so its name is on its ruler's line as together (a
+    // section of a unit alone is a strip, unnamed)
+    else
+      addresses.forEach((a, i) =>
+        v.section(`u${i}`, { of: a }, (s) => {
+          s.block('chain', { of: a });
+          tracks(s);
+        }),
+      );
   };
   // the band's two styles are two views of one description (plugin › Sequence, Band): tracks, and lines of letters;
   // the style shows one (`TextView`), the view's choice, so a style is never a change of the document. The text view
