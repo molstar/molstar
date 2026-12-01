@@ -14,6 +14,11 @@ import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 
 const C = Canvas3DParams as Record<string, PD.Any>;
 const group = (p: PD.Any) => (p as PD.Group<PD.Params>).params as Record<string, PD.Any>;
+const omit = (ps: Record<string, PD.Any>, keys: readonly string[]) =>
+  Object.fromEntries(Object.entries(ps).filter(([k]) => !keys.includes(k)));
+const pickOf = (ps: Record<string, PD.Any>, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, ps[k]]));
+/** A mapped engine param's `on` params. */
+const onParams = (p: PD.Any) => ((p as PD.Mapped<any>).map('on') as PD.Group<PD.Params>).params;
 
 export const DeviceParams = {
   pixelScale: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }),
@@ -50,6 +55,50 @@ export const DeviceParams = {
   stereo: PD.Boolean(false),
   /** Camera moves are cuts (the person's setting; the platform's is the viewer's to pass). */
   reducedMotion: PD.Boolean(false),
+  // v5's Viewport, the rest of its device items (plugin › Canvas › Look and device): each the engine's param, its default
+  /** Postprocessing on, and its antialiasing (FXAA, SMAA, off). */
+  postprocessing: PD.Group({
+    enabled: group(C.postprocessing).enabled,
+    antialiasing: group(C.postprocessing).antialiasing,
+  }),
+  checkeredTransparentBackground: C.checkeredTransparentBackground,
+  dpoitIterations: C.dpoitIterations,
+  volumeResolutionScale: C.volumeResolutionScale,
+  pickPadding: C.pickPadding,
+  pickingAlphaThreshold: group(C.renderer).pickingAlphaThreshold,
+  userInteractionReleaseMs: C.userInteractionReleaseMs,
+  /**
+   * The engine's own camera reset (`cameraResetDurationMs`, `…Easing`, `…Trajectory`: a reset Canvas3D asks for without
+   * a duration); the plugin's moves ease by `config.camera.transition` (plugin › Canvas › Camera).
+   */
+  cameraReset: PD.Group({
+    durationMs: C.cameraResetDurationMs,
+    easing: C.cameraResetEasing,
+    trajectory: C.cameraResetTrajectory,
+  }),
+  manualReset: group(C.camera).manualReset,
+  /** The trackball's other params (pan and move speeds, fly mode, damping, distances). */
+  trackball: PD.Group(omit(group(C.trackball), ['rotateSpeed', 'zoomSpeed', 'animate'])),
+  /** Stereo's eyes (separation, focus), used while `stereo` is on. */
+  stereoCamera: PD.Group(onParams(group(C.camera).stereo)),
+  /** Hover and click handling: their rate, atoms over bonds, a pick by ray. */
+  interaction: C.interaction as PD.Group<PD.Params>,
+  /** The renderer's device items: time-based animations, draw lists, the sphere raster. */
+  rendering: PD.Group(
+    pickOf(group(C.renderer), [
+      'enableAnimation',
+      'drawLists',
+      'sphereRaster',
+      'sphereRasterRadius',
+      'sphereRasterObjects',
+    ]),
+  ),
+  /** Where in the canvas the scene is drawn. */
+  viewport: C.viewport as PD.Mapped<PD.NamedParams>,
+  /** The XR pointer. */
+  pointer: C.pointer as PD.Group<PD.Params>,
+  /** XR's scene: target distance, postprocessing, resolution, the scene's radius in meters. */
+  xrView: C.xr as PD.Group<PD.Params>,
 };
 
 export type DeviceSettings = PD.Values<typeof DeviceParams>;

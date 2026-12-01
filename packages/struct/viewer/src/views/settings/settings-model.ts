@@ -32,7 +32,11 @@ export interface SettingsFormGroup {
 
 /** The device's settings by intent (viewer › Settings): which keys each group holds. */
 export const DeviceSettingsGroups: readonly (readonly [id: string, title: string, keys: readonly string[]])[] = [
-  ['camera', 'Camera controls', ['animate', 'rotateSpeed', 'zoomSpeed', 'cameraHelper', 'reducedMotion']],
+  [
+    'camera',
+    'Camera controls',
+    ['animate', 'rotateSpeed', 'zoomSpeed', 'trackball', 'cameraHelper', 'cameraReset', 'manualReset', 'reducedMotion'],
+  ],
   [
     'performance',
     'Performance',
@@ -46,11 +50,33 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
       'hiZ',
       'illuminationBudget',
       'illuminationPace',
+      'postprocessing',
+      'dpoitIterations',
+      'volumeResolutionScale',
+      'rendering',
       'frameRateCap',
       'renderWhileHidden',
     ],
   ],
-  ['advanced', 'Advanced', ['backend', 'powerPreference', 'xr', 'stereo']],
+  [
+    'advanced',
+    'Advanced',
+    [
+      'backend',
+      'powerPreference',
+      'checkeredTransparentBackground',
+      'pickPadding',
+      'pickingAlphaThreshold',
+      'userInteractionReleaseMs',
+      'interaction',
+      'viewport',
+      'xr',
+      'xrView',
+      'pointer',
+      'stereo',
+      'stereoCamera',
+    ],
+  ],
 ];
 
 /** Appearance: the viewer's own preferences, kept in `layout` (its theme, its legends, how long a message stays). */

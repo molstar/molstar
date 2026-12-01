@@ -9,7 +9,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
@@ -62,6 +62,18 @@ describe('the picking level', () => {
       expect(badge.value).toBe(rows.find((r) => r.id === level)!.icon);
     }
     expect(badge.value).toBe('pick-chain-instances');
+  });
+});
+
+describe('Reset camera', () => {
+  it("its menu: Reset, Orient, Reset axes (v5's viewport camera controls), each its command", async () => {
+    const rows = menuOf('core.toolbar.camera');
+    expect(rows.map((r) => r.id)).toEqual(['reset', 'orient', 'reset-axes']);
+    const run = vi.spyOn(viewer, 'run');
+    rows[2].run!();
+    await plugin.settle();
+    expect(run).toHaveBeenCalledWith('camera.reset-axes');
+    run.mockRestore();
   });
 });
 

@@ -15,6 +15,7 @@
 // (`snapshots-tab.ts`).
 
 import { derive, State } from '@molstar/core/reactive';
+import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
@@ -377,10 +378,15 @@ const editorParams = {
       hideIf: (p: { hasCamera?: boolean }) => !p.hasCamera,
     },
   ),
+  cameraEasing: {
+    ...EasingParamDefinition('linear'),
+    label: 'Easing',
+    hideIf: (p: { hasCamera?: boolean }) => !p.hasCamera,
+  } as PD.Select<string>,
   description: PD.Text('', { label: 'Description', multiline: true, description: 'Markdown, with links' }),
 };
 
-/** The picked step's editor: name, key (checked as typed, EC-181), show for, the camera's ease, the description. */
+/** The picked step's editor: name, key (checked as typed, EC-181), show for, the camera's ease and easing, the description. */
 function Editor(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   const values = (v = model.editor.value) => ({
@@ -389,13 +395,14 @@ function Editor(props: { model: SnapshotsPanelModel }) {
     showFor: v?.showFor ?? 1.5,
     hasCamera: v?.camera !== undefined,
     camera: v?.camera ?? 0.25,
+    cameraEasing: v?.cameraEasing ?? 'linear',
     description: v?.description ?? '',
   });
   const form = new ParamsFormModel(editorParams, values(), {
     onChange(v, changed) {
       if (changed === 'name') void model.rename(v.name);
       else if (changed === 'showFor') void model.setShowFor(v.showFor);
-      else if (changed === 'camera') void model.setCamera(v.camera);
+      else if (changed === 'camera' || changed === 'cameraEasing') void model.setCamera(v.camera, v.cameraEasing);
       else if (changed === 'description') void model.setDescription(v.description);
       else if (changed === 'key') {
         const problem = model.keyProblem(v.key);

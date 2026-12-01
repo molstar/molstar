@@ -9,11 +9,15 @@
 // flight, the latest wins, EC-111). What the frame row in Scene, the chip and the canvas bar share.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { TimelineModel } from '@molstar/ui/components/playback/timeline-model';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {
   Periodic,
+  PlaybackDirection,
   PlaybackMode,
+  PlaybackOptions,
+  PlaybackTiming,
   TrajectoryFrame,
   TrajectoryFrames,
   TrajectoryState,
@@ -38,6 +42,57 @@ export const ModeOptions: [PlaybackMode, string][] = [
   ['palindrome', 'Palindrome'],
   ['once', 'Once'],
 ];
+const DirectionOptions: [PlaybackDirection, string][] = [
+  ['forward', 'Forward'],
+  ['backward', 'Backward'],
+];
+const TimingOptions: [PlaybackTiming, string][] = [
+  ['fixed', 'Fixed'],
+  ['computed', 'Computed'],
+  ['sequential', 'Sequential'],
+];
+
+/** The playback options' keys, in the form's order (`trajectory.set-options`). */
+export const PlaybackKeys = ['mode', 'direction', 'timing', 'secondsPerPass', 'targetFps', 'maxFps'] as const;
+
+/**
+ * The playback's form (`trajectory.set-options`, v5's trajectory animation's params): the mode, its direction (not a
+ * palindrome's), the timing and its own rate (a pass's seconds, a target or a most frames a second), as v5 shows them.
+ */
+export function playbackParams(t: PlaybackOptions, passLabel = 'Seconds per pass') {
+  return {
+    mode: PD.Select<PlaybackMode>(t.mode, ModeOptions, { label: 'Mode' }),
+    direction: PD.Select<PlaybackDirection>(t.direction, DirectionOptions, {
+      label: 'Direction',
+      hideIf: (p: Partial<PlaybackOptions>) => p.mode === 'palindrome',
+    }),
+    timing: PD.Select<PlaybackTiming>(t.timing, TimingOptions, {
+      label: 'Timing',
+      description: 'A pass in fixed seconds, at a target frame rate, or every frame at most a frame rate',
+    }),
+    secondsPerPass: PD.Numeric(
+      t.secondsPerPass,
+      { min: 1, max: 120, step: 0.1 },
+      { label: passLabel, hideIf: (p: Partial<PlaybackOptions>) => p.timing !== 'fixed' },
+    ),
+    targetFps: PD.Numeric(
+      t.targetFps,
+      { min: 5, max: 250, step: 1 },
+      { label: 'Target FPS', hideIf: (p: Partial<PlaybackOptions>) => p.timing !== 'computed' },
+    ),
+    maxFps: PD.Numeric(
+      t.maxFps,
+      { min: 5, max: 60, step: 1 },
+      { label: 'Max FPS', hideIf: (p: Partial<PlaybackOptions>) => p.timing !== 'sequential' },
+    ),
+  };
+}
+
+/** The playback's options of the trajectory's state (the form's values). */
+export function playbackValues(t: PlaybackOptions): PlaybackOptions {
+  return Object.fromEntries(PlaybackKeys.map((k) => [k, t[k]])) as unknown as PlaybackOptions;
+}
+
 export const PeriodicOptions: [Periodic, string][] = [
   ['whole', 'Molecules whole'],
   ['box', 'Into the box'],

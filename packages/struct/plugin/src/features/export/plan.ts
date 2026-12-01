@@ -29,7 +29,7 @@ export interface ImageRequest {
   overlays?: { axes?: boolean; scale?: boolean; legend?: boolean };
   /** 'rgba': raw pixels, for an encoder of the host's (video). */
   format?: 'png' | 'jpeg' | 'webp' | 'rgba';
-  /** JPEG, WebP. */
+  /** JPEG, WebP; default `DefaultImageQuality` (v5's 0.9). */
   quality?: number;
   /**
    * The path tracer, when the look's illumination is on (v5's screenshot options): `extraIterations` doubles its
@@ -200,3 +200,6 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
 export function isRefusal(v: ExportPlan | CommandRefusal): v is CommandRefusal {
   return 'code' in v;
 }
+
+/** A JPEG's or WebP's quality when a request gives none: v5's screenshot default (`ViewportScreenshotHelper`). */
+export const DefaultImageQuality = 0.9;

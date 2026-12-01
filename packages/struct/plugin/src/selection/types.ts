@@ -8,6 +8,8 @@
 // registries' entries, a resolution's shape. Plain JSON: what a command takes, an event carries, a component holds and
 // a session stores.
 
+import type { CustomProperty } from '@molstar/model/props/common/custom-property';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
 
 /** A scene node's id: the engine cell's ref. */
@@ -81,6 +83,16 @@ export interface TargetKeyword {
   readonly name: string;
   readonly description: string;
   readonly expression: ScriptExpression;
+  /**
+   * Its expression reads the selection (`MS.internal.generator.current()`, v5's `referencesCurrent`): a live form, the
+   * selection read when resolved (each structure's as v5's current) or stored (`snapshot`).
+   */
+  readonly ofSelection?: boolean;
+  /**
+   * What its expression reads that a structure attaches first (v5's `ensureCustomProperties`: `helix`, `sheet` the
+   * computed secondary structure): run by `prepare` on a command's async path, before it resolves.
+   */
+  readonly ensure?: (ctx: CustomProperty.Context, structure: Structure) => Promise<void>;
 }
 
 /** What a language's `compile` is told: names its text may use besides its words (named selections). */

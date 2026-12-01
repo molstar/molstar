@@ -68,10 +68,17 @@ export async function probes(plugin: StructPlugin) {
   await plugin.commands.run('scene.set-visibility', { node: 'x' });
   // @ts-expect-error: `component.add` needs its target
   await plugin.api.component.add({ label: 'x' });
+  await plugin.api.component.add({ target: 'ligand', checkExisting: true });
+  // @ts-expect-error: v5's `checkExisting` is a boolean
+  await plugin.api.component.add({ target: 'ligand', checkExisting: 'yes' });
   // @ts-expect-error: a model is an index
   await plugin.api.structure.setModel({ structure: 's', model: '1' });
   // @ts-expect-error: a projection is perspective or orthographic
   await plugin.api.camera.setProjection({ projection: 'fisheye' });
+  // v5's Reset Axes
+  await plugin.api.camera.resetAxes({ durationMs: 0 });
+  // @ts-expect-error: reset axes takes no target
+  await plugin.api.camera.resetAxes({ target: 'ligand' });
   // @ts-expect-error: `representation.update` needs its path
   await plugin.api.representation.update({ ref: 'r', value: 1 });
   const added = await plugin.api.component.add({ target: 'ligand' });
@@ -125,6 +132,10 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.snapshot.setImage({ key: 'a', image: 'data:image/png;base64,AAAA' });
   // @ts-expect-error: the picture is text
   await plugin.api.snapshot.setImage({ key: 'a', image: 1 });
+  // the camera's ease into a step, with v5's easing
+  await plugin.api.snapshot.setCameraTransition({ key: 'a', ms: 500, easing: 'cubic-in-out' });
+  // @ts-expect-error: an easing is the engine's kind
+  await plugin.api.snapshot.setCameraTransition({ key: 'a', ms: 500, easing: 'bouncy' });
   await plugin.api.session.save({ playOnLoad: true });
   // v5's Everything in the sequence band
   await plugin.api.sequence.setEverything({ on: true });
@@ -405,6 +416,9 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.trajectory.setFrame({ structure: 'x' });
   // @ts-expect-error: a playback mode is loop, palindrome or once
   await plugin.api.trajectory.setOptions({ mode: 'bounce' });
+  await plugin.api.trajectory.setOptions({ direction: 'backward', timing: 'computed', targetFps: 60 });
+  // @ts-expect-error: v5's timings are fixed, computed or sequential
+  await plugin.api.trajectory.setOptions({ timing: 'fast' });
   // The `loaded` behaviors' params.
   await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'every-load' });
   // @ts-expect-error: frame-on-load's `when` is first-load or every-load

@@ -32,6 +32,7 @@ import type { DensityRows } from './density-rows.js';
 import type { VolumeRows } from './volume-rows.js';
 import { hexOf, VolumeTypeWords } from './volume-words.js';
 import { clamp } from '@molstar/core/math/interpolate';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 
 type Values = Record<string, unknown>;
 type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
@@ -458,13 +459,46 @@ export class DensityModel {
           hideIf: (p: Values) => p.view !== 'auto' && p.view !== 'selection',
         },
       ),
+      // v5's radius around the camera: a fraction of the field of view
+      cameraRadius: PD.Numeric(
+        0.5,
+        { min: 0, max: 1, step: 0.05 },
+        {
+          label: 'Radius',
+          description: 'Of the field of view, around the camera’s target.',
+          hideIf: (p: Values) => p.view !== 'camera-target',
+        },
+      ),
       detail: PD.Select<number>(
         s.detail ?? 0,
         s.details.map((d, i): [number, string] => [i, d]),
         { label: 'Detail' },
       ),
+      // v5's view params: the least detail inside the region around the camera, auto's detail around a selection
+      dynamicDetail: PD.Select<number>(
+        s.dynamicDetail ?? 0,
+        s.details.map((d, i): [number, string] => [i, d]),
+        { label: 'Dynamic detail', hideIf: (p: Values) => p.view !== 'camera-target' },
+      ),
+      selectionDetail: PD.Select<number>(
+        s.selectionDetail ?? 0,
+        s.details.map((d, i): [number, string] => [i, d]),
+        { label: 'Selection detail', hideIf: (p: Values) => p.view !== 'auto' },
+      ),
+      // v5's static box by its corners
+      bottomLeft: PD.Vec3(Vec3.create(0, 0, 0), {}, { label: 'Bottom left', hideIf: (p: Values) => p.view !== 'box' }),
+      topRight: PD.Vec3(Vec3.create(0, 0, 0), {}, { label: 'Top right', hideIf: (p: Values) => p.view !== 'box' }),
     };
-    const values = { view: s.view ?? 'auto', radius: s.radius ?? 5, detail: s.detail ?? 0 };
+    const values = {
+      view: s.view ?? 'auto',
+      radius: s.view === 'camera-target' ? 5 : (s.radius ?? 5),
+      cameraRadius: s.view === 'camera-target' ? (s.radius ?? 0.5) : 0.5,
+      detail: s.detail ?? 0,
+      dynamicDetail: s.dynamicDetail ?? 0,
+      selectionDetail: s.selectionDetail ?? 0,
+      bottomLeft: Vec3.create(...((s.box?.min ?? [0, 0, 0]) as [number, number, number])),
+      topRight: Vec3.create(...((s.box?.max ?? [0, 0, 0]) as [number, number, number])),
+    };
     return new ParamsFormModel(params, values as never, {
       onChange: (next, changed) => {
         const value = (next as Values)[changed];
@@ -472,6 +506,13 @@ export class DensityModel {
         if (changed === 'view' && value === 'box') {
           if (this.state.value?.view !== 'box') void this.boxify();
           return;
+        }
+        const v = next as Values;
+        if (changed === 'cameraRadius')
+          return void this.rows.setStreaming({ structure: this.structure, radius: value });
+        if (changed === 'bottomLeft' || changed === 'topRight') {
+          const box = { min: [...(v.bottomLeft as number[])], max: [...(v.topRight as number[])] };
+          return void this.rows.setStreaming({ structure: this.structure, box } as never);
         }
         void this.rows.setStreaming({ structure: this.structure, [changed]: value });
       },

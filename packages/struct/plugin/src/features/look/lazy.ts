@@ -23,11 +23,16 @@ export interface LazyRepresentation {
 const repr = (label: string, load: Load): LazyRepresentation => ({ label, load });
 
 /**
- * Representation types a preset or a form may name, loaded on first use: v5's registry beyond the three the
- * representation feature brings (cartoon, ball and stick, spacefill) and the extensions' own.
+ * Representation types a preset or a form may name, loaded on first use: v5's registry
+ * (`DefaultStructureRepresentations`) beyond the three the representation feature brings (cartoon, ball and stick,
+ * spacefill), each with v5's entry (its default themes); the extensions' own are theirs. A test holds it to v5's.
  */
 export const LazyRepresentations: Readonly<Record<string, LazyRepresentation>> = {
   backbone: repr('Backbone', async () => (await import('@molstar/plugin/registry/structure/backbone')).Backbone),
+  'blob-surface': repr(
+    'Blob Surface',
+    async () => (await import('@molstar/plugin/registry/structure/blob-surface')).BlobSurface,
+  ),
   carbohydrate: repr(
     'Carbohydrate',
     async () => (await import('@molstar/plugin/registry/structure/carbohydrate')).Carbohydrate,
@@ -53,6 +58,10 @@ export const LazyRepresentations: Readonly<Record<string, LazyRepresentation>> =
   ),
   plane: repr('Plane', async () => (await import('@molstar/plugin/registry/structure/plane')).Plane),
   point: repr('Point', async () => (await import('@molstar/plugin/registry/structure/point')).Point),
+  polyhedron: repr(
+    'Polyhedron',
+    async () => (await import('@molstar/plugin/registry/structure/polyhedron')).Polyhedron,
+  ),
   putty: repr('Putty', async () => (await import('@molstar/plugin/registry/structure/putty')).Putty),
 };
 

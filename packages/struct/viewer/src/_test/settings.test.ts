@@ -105,6 +105,13 @@ const V5Settings: Record<string, readonly [group: string, key: string, value: un
   'Canvas3DParams.trackball.rotateSpeed': ['camera', 'rotateSpeed', 3],
   'Canvas3DParams.trackball.zoomSpeed': ['camera', 'zoomSpeed', 9],
   'Canvas3DParams.renderer (backend)': ['advanced', 'backend', 'webgl2'],
+  'Canvas3DParams.postprocessing.antialiasing': ['performance', 'postprocessing', { enabled: false }],
+  'Canvas3DParams.dpoitIterations': ['performance', 'dpoitIterations', 4],
+  'Canvas3DParams.cameraResetDurationMs': ['camera', 'cameraReset', { durationMs: 500 }],
+  'Canvas3DParams.trackball.panSpeed': ['camera', 'trackball', { panSpeed: 2 }],
+  'Canvas3DParams.checkeredTransparentBackground': ['advanced', 'checkeredTransparentBackground', true],
+  'Canvas3DParams.renderer.pickingAlphaThreshold': ['advanced', 'pickingAlphaThreshold', 0.2],
+  'Canvas3DParams.camera.stereo (eyes)': ['advanced', 'stereoCamera', { eyeSeparation: 0.05 }],
 };
 
 describe("v5's settings → the Settings view's groups (each run)", () => {

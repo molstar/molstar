@@ -72,8 +72,8 @@ import {
 } from './index.js';
 import { setPath } from '../representation/index.js';
 import { ChannelLabels, StreamingTransformers } from './kinds.js';
-import { Color } from '@molstar/core/util/color';
 import { decoratedParent } from '../../engine/decorators.js';
+import { engineViewDefaults, type StreamingView, streamingParams, ViewNames, viewState } from './streaming-view.js';
 
 type Return<R = unknown> = Promise<StructCommandReturn<R>>;
 type ReprParams = {
@@ -440,13 +440,6 @@ export async function transform(ctx: StructFeatureContext, args: { ref: Ref; mat
 const InfoTransformer = StreamingTransformers.info;
 const BehaviorTransformer = StreamingTransformers.behavior;
 
-const ViewNames: Readonly<Record<NonNullable<SetStreamingArgs['view']>, VolumeStreaming.ViewTypes>> = {
-  auto: 'auto',
-  selection: 'selection-box',
-  'camera-target': 'camera-target',
-  cell: 'cell',
-};
-
 function childOf(engine: PluginContext, ref: Ref, transformer: string): StateObjectCell | undefined {
   const { tree, cells } = engine.state.data;
   let out: StateObjectCell | undefined;
@@ -455,47 +448,6 @@ function childOf(engine: PluginContext, ref: Ref, transformer: string): StateObj
     if (!out && cell?.transform.transformer.id === transformer) out = cell;
   });
   return out;
-}
-
-/** The streaming behavior's params with what the command asks over them. */
-function streamingParams(
-  ctx: StructFeatureContext,
-  current: VolumeStreaming.Params,
-  args: SetStreamingArgs,
-): VolumeStreaming.Params {
-  const s = ctx.config.volume.streaming;
-  const p = VolumeStreaming.copyParams(current);
-  const entry = p.entry.params;
-  if (args.view !== undefined) {
-    const name = ViewNames[args.view];
-    if (entry.view.name !== name) entry.view = { name, params: { ...defaultsOfView(ctx, name) } } as never;
-  }
-  const view = entry.view as { name: string; params: { radius?: number } };
-  if ((view.name === 'auto' || view.name === 'selection-box') && 'radius' in view.params)
-    view.params.radius = args.radius ?? view.params.radius ?? s.radius;
-  if (args.detail !== undefined) entry.detailLevel = args.detail;
-  if (args.channels) {
-    const channels = { ...entry.channels } as Record<string, VolumeStreaming.ChannelParams>;
-    for (const [name, c] of Object.entries(args.channels)) {
-      if (!channels[name]) continue;
-      // a level in σ, and v5's channel params (plugin › Volumes › Streaming)
-      channels[name] = {
-        ...channels[name],
-        ...(c.level !== undefined ? { isoValue: EngineVolume.IsoValue.relative(c.level) } : {}),
-        ...(c.color !== undefined ? { color: Color(c.color) } : {}),
-        ...(c.opacity !== undefined ? { opacity: c.opacity } : {}),
-        ...(c.wireframe !== undefined ? { wireframe: c.wireframe } : {}),
-      };
-    }
-    entry.channels = channels as never;
-  }
-  return p;
-}
-
-/** A view's params at their defaults (a view switched to). */
-function defaultsOfView(ctx: StructFeatureContext, name: string): object {
-  const radius = ctx.config.volume.streaming.radius;
-  return name === 'auto' || name === 'selection-box' ? { radius, bottomLeft: [0, 0, 0], topRight: [0, 0, 0] } : {};
 }
 
 export async function setStreaming(
@@ -619,16 +571,20 @@ async function setStreamingNow(
     );
   }
   const current = behavior.transform.params as VolumeStreaming.Params;
+  const infoData = info.obj?.data as { entries?: unknown[] } | undefined;
+  const engineView = engineViewDefaults(ctx, infoData?.entries?.[0], cellOf(engine, structure.id).obj?.data);
   const next = streamingParams(
     ctx,
     current,
     made
       ? {
           ...args,
-          radius: args.radius ?? config.volume.streaming.radius,
+          // the selection's radius (Å) by default; around the camera v5's own (relative to the field of view)
+          radius: args.radius ?? (args.view === 'camera-target' ? undefined : config.volume.streaming.radius),
           detail: args.detail ?? config.volume.streaming.detail,
         }
       : args,
+    engineView,
   );
   const updated = await updateCellParams(engine, behavior.transform.ref, next);
   // a channel's eye: its visual cell's
@@ -670,16 +626,6 @@ export async function boxifyStreaming(ctx: StructFeatureContext, args: { structu
   await updateCellParams(engine, behavior.transform.ref, next);
   return Changed(`${label}: the density box is permanent`);
 }
-
-/** The engine's view names in the command's words (`selection-box` is `selection`). */
-const ViewWords: Readonly<Record<string, StreamingState['view']>> = {
-  auto: 'auto',
-  'selection-box': 'selection',
-  'camera-target': 'camera-target',
-  cell: 'cell',
-  off: 'off',
-  box: 'box',
-};
 
 type InfoData = {
   serverUrl: string;
@@ -773,7 +719,7 @@ function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
   const behavior = childOf(engine, info.transform.ref, BehaviorTransformer);
   const params = behavior?.transform.params as VolumeStreaming.Params | undefined;
   const e = params?.entry.params;
-  const view = e?.view as { name: string; params: { radius?: number } } | undefined;
+  const view = e?.view as StreamingView | undefined;
   const sampling = entry?.header.sampling[0];
   const visuals = new Map<string, Ref>();
   if (behavior)
@@ -814,12 +760,7 @@ function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
     state: arrived ? 'on' : 'waiting',
     ...(entry ? { kind: entry.kind, entry: entry.dataId } : {}),
     ...(data ? { server: data.serverUrl } : server ? { server } : {}),
-    ...(view
-      ? {
-          view: ViewWords[view.name] ?? 'auto',
-          ...(view.params.radius !== undefined ? { radius: view.params.radius } : {}),
-        }
-      : {}),
+    ...(view ? viewState(view) : {}),
     ...(e ? { detail: e.detailLevel } : {}),
     details: (entry?.header.availablePrecisions ?? []).map(
       (p, i) => `${i + 1} [ ${Math.cbrt(p.maxVoxels) | 0}³ cells ]`,

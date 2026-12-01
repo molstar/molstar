@@ -40,6 +40,8 @@ class StreamingAssets extends DefaultAssetManager {
   #open: () => void = () => {};
   gate = Promise.resolve();
   header = true;
+  /** The header's detail levels. */
+  levels = 1;
 
   constructor(readonly server = 'fixture:ds') {
     super();
@@ -69,7 +71,7 @@ class StreamingAssets extends DefaultAssetManager {
         return Task.create(`Read ${url}`, async () => {
           throw new Error('404: no such entry');
         });
-      return super.resolve(file('header.json', JSON.stringify(densityHeader())), type, options);
+      return super.resolve(file('header.json', JSON.stringify(densityHeader(9, this.levels))), type, options);
     }
     if (url.startsWith(`${this.server}/x-ray/1cbs/`)) {
       // the data: held until released (not a density-server file: its parse fails and is logged); as a network read,
@@ -260,6 +262,63 @@ describe('volume.set-streaming', () => {
     expect(JSON.stringify((behavior.transform.params as VolumeStreaming.Params).entry.params.view)).toBe(box);
     // boxed already: refused (it is no longer a selection's box)
     expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({ ok: false });
+  });
+
+  it("v5's views' params: a static box by its corners, around the camera its radius and detail, auto's selection detail", async () => {
+    const { q, assets } = await make();
+    // a server of eight detail levels: v5's selection detail (6) is in range
+    assets.levels = 8;
+    const structure = await load1cbs(q);
+    const engine = q.host.engine;
+    const view = () => {
+      const behavior = [...engine.state.data.cells.values()].find((c) =>
+        c.transform.transformer.id.includes('streaming-behavior'),
+      )!;
+      return (behavior.transform.params as VolumeStreaming.Params).entry.params.view as {
+        name: string;
+        params: Record<string, unknown>;
+      };
+    };
+    const read = async () => {
+      const r = await q.api.volume.getStreaming({ structure });
+      return r.ok ? r.value! : undefined;
+    };
+    // auto: v5's selection detail (6, the server's highest at most)
+    await q.api.volume.setStreaming({ structure });
+    expect(view()).toMatchObject({ name: 'auto', params: { selectionDetailLevel: 6 } });
+    await q.api.volume.setStreaming({ structure, selectionDetail: 2, radius: 7 });
+    expect(await read()).toMatchObject({ view: 'auto', radius: 7, selectionDetail: 2 });
+    // around the camera: v5's radius (0.5 of the field of view) and dynamic detail (0) when switched to, then set
+    await q.api.volume.setStreaming({ structure, view: 'camera-target' });
+    expect(view()).toMatchObject({ name: 'camera-target', params: { radius: 0.5, dynamicDetailLevel: 0 } });
+    await q.api.volume.setStreaming({ structure, radius: 0.25, dynamicDetail: 1 });
+    expect(view()).toMatchObject({ name: 'camera-target', params: { radius: 0.25, dynamicDetailLevel: 1 } });
+    expect(await read()).toMatchObject({ view: 'camera-target', radius: 0.25, dynamicDetail: 1 });
+    // the static box: the structure's bounds by default (v5's), or the corners given
+    await q.api.volume.setStreaming({ structure, view: 'box' });
+    const { min, max } = (engine.state.data.cells.get(structure)!.obj!.data as Structure).boundary.box;
+    expect(await read()).toMatchObject({ view: 'box', box: { min: [...min], max: [...max] } });
+    expect(await q.api.volume.setStreaming({ structure, box: { min: [1, 2, 3], max: [10, 20, 30] } })).toMatchObject({
+      ok: true,
+    });
+    expect(await read()).toMatchObject({ view: 'box', box: { min: [1, 2, 3], max: [10, 20, 30] } });
+    // corners that are not: refused before the engine sees them
+    for (const box of [
+      { min: [1, 2], max: [3, 4, 5] },
+      { min: [10, 0, 0], max: [1, 1, 1] },
+      { min: [0, 0, Number.NaN], max: [1, 1, 1] },
+      // a zero-size box, no box
+      { min: [1, 2, 3], max: [1, 2, 3] },
+      null,
+    ])
+      expect(await q.api.volume.setStreaming({ structure, box: box as never })).toMatchObject({
+        ok: false,
+        detail: { code: 'struct.volume.bad-box' },
+      });
+    // corners with another view: said, never dropped
+    expect(
+      await q.api.volume.setStreaming({ structure, view: 'cell', box: { min: [1, 2, 3], max: [10, 20, 30] } }),
+    ).toMatchObject({ ok: false, detail: { code: 'struct.volume.box-view' } });
   });
 
   it('a header that fails is the run’s failure with Retry; no server is refused; no entry id streams nothing', async () => {

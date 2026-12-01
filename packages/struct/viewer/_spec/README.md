@@ -234,19 +234,19 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
   (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
   shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
-  Reset camera (Orient), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30), then More. Why
-  Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar shows only with a
-  selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask (2026-11-27). **More**
-  is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the button names it; a
-  divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its kinds: Distance,
-  Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools; Illumination, checked
-  while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an immersive session for the
-  canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it), checked while presenting,
-  `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence row picked, its inspector
-  below), then the layout (Layout modes, below). A More row keeps its toggle's check and its menu as a submenu; the rows
-  follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row appears, greys or ungreys as its
-  state changes, so nothing is decided before the shell is mounted (Fullscreen was greyed for good by the reason the
-  shell held before it knew). A row's run closes the menu.
+  Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30),
+  then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar
+  shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask
+  (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the
+  button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its
+  kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools;
+  Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an
+  immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
+  checked while presenting, `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence
+  row picked, its inspector below), then the layout (Layout modes, below). A More row keeps its toggle's check and its
+  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row
+  appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
+  greyed for good by the reason the shell held before it knew). A row's run closes the menu.
 - **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
   in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
   on, the canvas alone: v5's `expandToFullscreen`), Show controls or Hide controls (the rail and the panel,
@@ -772,6 +772,8 @@ person's.
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
+  v5's view params under View, each shown for its view: Auto's Selection detail, Around the camera's Radius (of the
+  field of view, 0 to 1) and Dynamic detail, a Fixed box's corners (Bottom left, Top right: `set-streaming { box }`).
 - **Every channel edit is a transaction** on `plugin.models.density` (`edit`, plugin › Volumes › Streaming): a marker's
   drag, a typed level, a color, each form row (a slider's press to release, ui params §2), one step each; the view reads
   the model, committed ⊕ pending, so the form, the markers and Scene's channel row ("2.10 σ") follow a drag in the same
@@ -931,8 +933,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   `plugin.models.frames`, play while `models.trajectory.playing` is it; a seek `trajectory.set-frame`, one request in
   flight, the latest wins, EC-111; play and pause `trajectory.play`, `stop`), its frames called "Model". A pick shows
   its inspector: the header ("Frames of 1CBS", "Model 3 of 10" muted), the row, then one form: Mode (Loop, Palindrome,
-  Once: `trajectory.set-options { mode }`), Seconds per pass (`secondsPerPass`), and with a box, Periodic box (Molecules
-  whole, Into the box, No jumps, As in the file: `trajectory.set-periodic`, a step).
+  Once: `trajectory.set-options { mode }`), v5's Direction (not a palindrome's), Timing (Fixed, Computed, Sequential)
+  and its rate (Seconds per pass, Target FPS or Max FPS; `playbackParams`, `views/trajectory/frames.ts`, the one form
+  the Animation panel draws too), and with a box, Periodic box (Molecules whole, Into the box, No jumps, As in the file:
+  `trajectory.set-periodic`, a step).
 - **Over the canvas** (F-TRAJ-3, `framesChrome`): what plays (`framesPlayer`: a structure's frames, else a particle
   list's: one player at a time) while its row is on screen (Scene the open, unfolded panel, no card), a chip in the
   bottom row (`trajectory`: "Model 3 of 10" or "Frame 3 of 40", which opens Scene, and Pause); otherwise the full bar in
@@ -1485,11 +1489,11 @@ run as the person's.
 (`animation-model.ts`). Every action a command run as the person's; a refusal said on the status line.
 
 - **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
-  with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with the mode
-  and seconds a pass, `trajectory.set-options` then `trajectory.play`, with the trajectory feature; Snapshots,
-  `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop stops everything that plays,
-  the camera's and the frames alike, started here or elsewhere; Play stops the others first); the footer says what
-  plays.
+  with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
+  trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
+  trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
+  stops everything that plays, the camera's and the frames alike, started here or elsewhere; Play stops the others
+  first); the footer says what plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the

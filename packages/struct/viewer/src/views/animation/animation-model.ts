@@ -16,7 +16,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import type { TrajectoryState } from '@molstar/struct-plugin/default';
-import { ModeOptions } from '../trajectory/frames.js';
+import { playbackParams, playbackValues } from '../trajectory/frames.js';
 
 /** What Play plays: the camera's spin and rock, a structure's frames, the snapshots. */
 export type AnimationId =
@@ -168,17 +168,7 @@ export class AnimationModel {
       choices.push({
         id: 'frames',
         title: 'Model frames',
-        form: new ParamsFormModel(
-          {
-            mode: PD.Select(t.mode, ModeOptions, { label: 'Mode' }),
-            secondsPerPass: PD.Numeric(
-              t.secondsPerPass,
-              { min: 0.1, max: 120, step: 0.1 },
-              { label: 'Seconds a pass' },
-            ),
-          },
-          { mode: t.mode, secondsPerPass: t.secondsPerPass } as never,
-        ),
+        form: new ParamsFormModel(playbackParams(t, 'Seconds a pass'), playbackValues(t) as never),
       });
     }
     if ('snapshots' in plugin.models && plugin.commands.get('snapshot.play'))

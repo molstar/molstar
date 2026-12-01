@@ -12,6 +12,12 @@ import type { LoadResult } from '../../../load/types.js';
 import type { StructPlugin } from '../../../plugin.js';
 import { type ManualClock, manualClock, testStructPlugin } from '../../../testing.js';
 import { nextFrame, Trajectory } from '../index.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { TrajectoryAnimationParams } from '@molstar/plugin/state/animation/trajectory';
+
+/** A case of v5's `duration` (its params). */
+const durationCase = (name: string) =>
+  ((TrajectoryAnimationParams.duration as PD.Mapped<any>).map(name) as PD.Group<PD.Params>).params;
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 const file = (name: string) => ({
@@ -218,6 +224,97 @@ describe('frames and playback', () => {
     expect(nextFrame(4, 5, 'palindrome', 1)).toEqual([3, -1]);
     expect(nextFrame(0, 5, 'palindrome', -1)).toEqual([1, 1]);
     expect(nextFrame(4, 5, 'once', 1)).toBeUndefined();
+  });
+});
+
+describe("v5's playback options: direction and timing (trajectory.set-options)", () => {
+  const frameOf = async (q: StructPlugin, s: string) =>
+    (await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame;
+  const step = async (q: StructPlugin, ms: number) => {
+    clock.step(ms);
+    await q.settle({ frames: false });
+  };
+
+  it("the defaults are v5's trajectory animation's: loop forward, a fixed 5 s pass, 30 fps computed and sequential", async () => {
+    const q = await make();
+    const v5 = PD.getDefaultValues(TrajectoryAnimationParams);
+    const t = q.models.trajectory.value;
+    expect(t).toMatchObject({ mode: v5.mode.name, direction: 'forward', timing: v5.duration.name });
+    expect(t.secondsPerPass).toBe((PD.getDefaultValues(durationCase('fixed')) as { durationInS: number }).durationInS);
+    expect(t.targetFps).toBe((PD.getDefaultValues(durationCase('computed')) as { targetFps: number }).targetFps);
+    expect(t.maxFps).toBe((PD.getDefaultValues(durationCase('sequential')) as { maxFps: number }).maxFps);
+    expect((v5.mode.params as { direction: string }).direction).toBe('forward');
+  });
+
+  it('backward: a loop runs from the last frame down and wraps; a single pass from frame 0 runs from the last down', async () => {
+    const q = await make();
+    const [s] = (await loadProtein(q)).structures;
+    const { frames } = await value<{ frames: number }>(q.api.trajectory.get({ structure: s }));
+    await value(q.api.trajectory.setOptions({ direction: 'backward', secondsPerPass: frames / 10 }));
+    await value(q.api.trajectory.play({ structure: s }));
+    await step(q, 100);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 1);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 2);
+    await value(q.api.trajectory.stop());
+    // where a load leaves it: frame 0
+    await value(q.api.trajectory.setFrame({ structure: s, frame: 0 }));
+    await value(q.api.trajectory.setOptions({ mode: 'once' }));
+    await value(q.api.trajectory.play({ structure: s }));
+    await step(q, 0);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 1);
+    expect(q.models.trajectory.value.playing).toBe(s);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 2);
+    for (let i = 0; i < frames; i++) await step(q, 100);
+    expect(await frameOf(q, s)).toBe(0);
+    expect(q.models.trajectory.value.playing).toBeUndefined();
+  });
+
+  it('computed: a frame each 1/targetFps whatever the pass, the frames a late tick missed skipped', async () => {
+    const q = await make();
+    const [s] = (await loadProtein(q)).structures;
+    await value(q.api.trajectory.setOptions({ timing: 'computed', targetFps: 10, secondsPerPass: 120 }));
+    await value(q.api.trajectory.play({ structure: s }));
+    await step(q, 0);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(1);
+    await step(q, 300);
+    expect(await frameOf(q, s)).toBe(4);
+  });
+
+  it('sequential: every frame shown, at most maxFps', async () => {
+    const q = await make();
+    const [s] = (await loadProtein(q)).structures;
+    await value(q.api.trajectory.setOptions({ timing: 'sequential', maxFps: 10 }));
+    await value(q.api.trajectory.play({ structure: s }));
+    await step(q, 0);
+    await step(q, 50);
+    expect(await frameOf(q, s)).toBe(0);
+    await step(q, 50);
+    expect(await frameOf(q, s)).toBe(1);
+    await step(q, 300);
+    expect(await frameOf(q, s)).toBe(2);
+  });
+
+  it("the options are the command's params, each where v5 shows it; a change is one result, the same nothing", async () => {
+    const q = await make();
+    await loadProtein(q);
+    const params = q.commands.get('trajectory.set-options')!.params!() as Record<string, PD.Any>;
+    expect(Object.keys(params)).toEqual(['mode', 'direction', 'timing', 'secondsPerPass', 'targetFps', 'maxFps']);
+    const shown = (values: object) =>
+      Object.entries(params)
+        .filter(([, p]) => !p.hideIf?.(values))
+        .map(([k]) => k);
+    expect(shown({ mode: 'palindrome', timing: 'computed' })).toEqual(['mode', 'timing', 'targetFps']);
+    expect(shown({ mode: 'loop', timing: 'sequential' })).toEqual(['mode', 'direction', 'timing', 'maxFps']);
+    // a pass's seconds as v5's: 1 to 120
+    expect(params.secondsPerPass).toMatchObject({ min: 1, max: 120 });
+    expect((await q.api.trajectory.setOptions({ secondsPerPass: 600 })).ok).toBe(false);
+    expect((await q.api.trajectory.setOptions({ maxFps: 30 })).message).toBe('The playback is set so already');
+    expect((await q.api.trajectory.setOptions({ maxFps: 20 })).message).toBe('Playback options set');
   });
 });
 

@@ -17,6 +17,7 @@ import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
 import type { Asset } from '@molstar/core/util/assets';
 import { UUID } from '@molstar/core/util/uuid';
+import type { EasingKind } from '@molstar/core/math/easing';
 import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
 import type { StructClock } from '../../engine/ports.js';
 import { codeMessage } from '../../reporting/codes.js';
@@ -65,6 +66,8 @@ export interface SnapshotStep {
   readonly loop?: boolean;
   /** The camera's ease into it (ms; 0: it jumps); none: the step keeps no camera (v5's camera transition). */
   readonly cameraMs?: number;
+  /** How the camera eases into it (v5's camera transition's easing, `linear` by default); with `cameraMs`. */
+  readonly cameraEasing?: EasingKind;
 }
 
 type Entry = PluginStateSnapshotManager.Entry;
@@ -195,6 +198,7 @@ export class SnapshotsModel {
               (e.snapshot.camera.transitionStyle === 'animate'
                 ? e.snapshot.camera.transitionDurationInMs
                 : undefined) ?? DefaultCameraMs,
+            cameraEasing: e.snapshot.camera.transitionEasing ?? 'linear',
           }
         : {}),
     };
@@ -428,17 +432,18 @@ export class SnapshotsModel {
    * engine's `instant` passes no duration and falls back to its camera reset's, 250 ms); a step without a camera has
    * none to ease. Saved, not undone, as the other edits.
    */
-  setCameraTransition(key: string, ms: number) {
+  setCameraTransition(key: string, ms: number, easing?: EasingKind) {
     const e = this.entry(key);
     const camera = e.snapshot.camera;
     if (!camera) return false;
-    // a new snapshot object, as `setTransition`
+    // a new snapshot object, as `setTransition`; the easing kept unless given (v5's, the engine applies it)
     e.snapshot = {
       ...e.snapshot,
       camera: {
         ...camera,
         transitionStyle: 'animate',
         transitionDurationInMs: ms,
+        ...(easing ? { transitionEasing: easing } : {}),
       },
     };
     this.sync();

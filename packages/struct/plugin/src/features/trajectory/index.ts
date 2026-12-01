@@ -27,14 +27,59 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 
 export type PlaybackMode = 'loop' | 'palindrome' | 'once';
+/** v5's direction of a loop or a single pass. */
+export type PlaybackDirection = 'forward' | 'backward';
+/** v5's duration: a pass in `secondsPerPass` (`fixed`), at `targetFps` (`computed`), every frame at most `maxFps`. */
+export type PlaybackTiming = 'fixed' | 'computed' | 'sequential';
+
+/** How playback runs (`trajectory.set-options`, v5's trajectory animation's params). */
+export interface PlaybackOptions {
+  readonly mode: PlaybackMode;
+  readonly direction: PlaybackDirection;
+  readonly timing: PlaybackTiming;
+  readonly secondsPerPass: number;
+  readonly targetFps: number;
+  readonly maxFps: number;
+}
+
+const OptionKeys = ['mode', 'direction', 'timing', 'secondsPerPass', 'targetFps', 'maxFps'] as const;
+
+/**
+ * `trajectory.set-options`' params (v5's `TrajectoryAnimationParams`, flat): what a view's playback form draws, each
+ * shown where v5 shows it (the direction but for a palindrome, a timing's own rate).
+ */
+export function playbackOptionParams(now: PlaybackOptions) {
+  return {
+    mode: PD.Select<PlaybackMode>(now.mode, PD.arrayToOptions(['loop', 'palindrome', 'once'] as const)),
+    direction: PD.Select<PlaybackDirection>(now.direction, PD.arrayToOptions(['forward', 'backward'] as const), {
+      hideIf: (p: { mode?: PlaybackMode }) => p.mode === 'palindrome',
+    }),
+    timing: PD.Select<PlaybackTiming>(now.timing, PD.arrayToOptions(['fixed', 'computed', 'sequential'] as const), {
+      description: 'A pass in fixed seconds, at a target frame rate, or every frame at most a frame rate',
+    }),
+    secondsPerPass: PD.Numeric(
+      now.secondsPerPass,
+      { min: 1, max: 120, step: 0.1 },
+      { hideIf: (p: { timing?: PlaybackTiming }) => p.timing !== undefined && p.timing !== 'fixed' },
+    ),
+    targetFps: PD.Numeric(
+      now.targetFps,
+      { min: 5, max: 250, step: 1 },
+      { label: 'Target FPS', hideIf: (p: { timing?: PlaybackTiming }) => p.timing !== 'computed' },
+    ),
+    maxFps: PD.Numeric(
+      now.maxFps,
+      { min: 5, max: 60, step: 1 },
+      { label: 'Max FPS', hideIf: (p: { timing?: PlaybackTiming }) => p.timing !== 'sequential' },
+    ),
+  };
+}
 export type Periodic = 'whole' | 'box' | 'nojump' | 'off';
 
 /** `plugin.models.trajectory`: what plays, and how playback runs. */
-export interface TrajectoryState {
+export interface TrajectoryState extends PlaybackOptions {
   /** The structure whose frames play, if any. */
   readonly playing?: Ref;
-  readonly mode: PlaybackMode;
-  readonly secondsPerPass: number;
 }
 
 /** A structure's frame (0-based) of its frames: one frame for a structure without any. */
@@ -64,7 +109,7 @@ declare module '../../commands/table.js' {
     'trajectory.set-frame': Cmd<{ structure?: Ref; frame: number }>;
     'trajectory.play': Cmd<{ structure?: Ref }>;
     'trajectory.stop': Cmd<Record<never, never>>;
-    'trajectory.set-options': Cmd<{ mode?: PlaybackMode; secondsPerPass?: number }>;
+    'trajectory.set-options': Cmd<Partial<PlaybackOptions>>;
     'trajectory.get': Cmd<{ structure?: Ref }, { frame: number; frames: number; playing: boolean }>;
     'trajectory.set-periodic': Cmd<{ structure: Ref; on: boolean; periodic?: Periodic }>;
   }
@@ -112,13 +157,15 @@ export class TrajectoryPlayback {
   #cancel: (() => void) | undefined;
   #shownAt: number | undefined;
   #dir: 1 | -1 = 1;
+  /** No frame stepped since `play`: a single pass at its end starts over from its own first frame. */
+  #fresh = false;
   #inFlight: Promise<void> | undefined;
   #wanted = new Map<Ref, number>();
 
   constructor(
     private readonly engine: PluginContext,
     private readonly clock: StructClock,
-    defaults: { mode: PlaybackMode; secondsPerPass: number },
+    defaults: PlaybackOptions,
     /** A lane run or group is open: a frame written now would join its transaction and its undo step. */
     private readonly laneOpen: () => boolean = () => false,
   ) {
@@ -129,8 +176,27 @@ export class TrajectoryPlayback {
     return this.#state.asReadonly;
   }
 
-  setOptions(o: { mode?: PlaybackMode; secondsPerPass?: number }) {
-    this.#state.set({ ...this.#state.value, ...o });
+  setOptions(o: Partial<PlaybackOptions>) {
+    const now = this.#state.value;
+    const next = { ...now };
+    for (const k of OptionKeys) if (o[k] !== undefined) (next as Record<string, unknown>)[k] = o[k];
+    this.#state.set(next);
+    // another mode or direction steps its own way from the next frame (a palindrome's turn kept otherwise)
+    if (next.mode !== now.mode || next.direction !== now.direction) this.#dir = this.#start();
+  }
+
+  /** The first step's direction: backward for a backward loop or pass, a palindrome's forward. */
+  #start(): 1 | -1 {
+    const { mode, direction } = this.#state.value;
+    return mode !== 'palindrome' && direction === 'backward' ? -1 : 1;
+  }
+
+  /** Between two frames shown (ms), by the timing: a pass's share, a target rate, a rate's floor. */
+  #interval(frames: number) {
+    const { timing, secondsPerPass, targetFps, maxFps } = this.#state.value;
+    if (timing === 'computed') return 1000 / targetFps;
+    if (timing === 'sequential') return 1000 / maxFps;
+    return (secondsPerPass * 1000) / frames;
   }
 
   /** The model cell shows `frame`: the latest asked wins while one update is in flight. */
@@ -157,8 +223,9 @@ export class TrajectoryPlayback {
   play(structure: Ref) {
     this.stop();
     this.#state.set({ ...this.#state.value, playing: structure });
-    this.#dir = 1;
+    this.#dir = this.#start();
     this.#shownAt = undefined;
+    this.#fresh = true;
     this.#cancel = this.clock.requestFrame((t) => this.tick(t));
   }
 
@@ -174,18 +241,36 @@ export class TrajectoryPlayback {
   /** The playback's reaction: one clock frame. */
   tick(time: number) {
     this.#cancel = undefined;
-    const { playing, mode, secondsPerPass } = this.#state.value;
+    const { playing, mode, timing } = this.#state.value;
     if (playing === undefined) return;
     const f = framesOf(this.engine, playing);
     if (!f) return this.stop();
     this.#shownAt ??= time;
+    const interval = this.#interval(f.frames);
     // never inside a lane run's transaction (a load, an edit): the frame waits for the next tick
-    if (!this.#inFlight && !this.laneOpen() && time - this.#shownAt >= (secondsPerPass * 1000) / f.frames) {
-      const next = nextFrame(f.frame, f.frames, mode, this.#dir);
-      if (!next) return this.stop();
-      this.#dir = next[1];
+    if (!this.#inFlight && !this.laneOpen() && time - this.#shownAt >= interval) {
+      // a timed pass keeps its time, skipping the frames a slow update missed (v5's phase); `sequential` shows each
+      const steps = timing === 'sequential' ? 1 : Math.max(1, Math.floor((time - this.#shownAt) / interval));
+      let frame = f.frame;
+      for (let i = 0; i < steps; i++) {
+        const next = nextFrame(frame, f.frames, mode, this.#dir);
+        if (!next) {
+          // a single pass started at its end (a backward one at frame 0, where a load leaves it): from its first frame,
+          // the last for a backward one (plugin › Loading › Trajectories)
+          if (this.#fresh && frame === f.frame) {
+            frame = this.#dir < 0 ? f.frames - 1 : 0;
+            this.#fresh = false;
+            continue;
+          }
+          if (frame === f.frame) return this.stop();
+          break;
+        }
+        this.#dir = next[1];
+        frame = next[0];
+        this.#fresh = false;
+      }
       this.#shownAt = time;
-      void this.setFrame(f.model, next[0]);
+      void this.setFrame(f.model, frame);
     }
     this.#cancel = this.clock.requestFrame((t) => this.tick(t));
   }
@@ -332,19 +417,18 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
     },
   };
 
-  const setOptions: StructCommand<{ mode?: PlaybackMode; secondsPerPass?: number }> = {
+  const setOptions: StructCommand<Partial<PlaybackOptions>> = {
     ...view,
     id: 'trajectory.set-options',
     needs: ['loaded-structure'],
     title: 'Playback options',
-    params: () => ({
-      mode: optional(PD.Select<PlaybackMode>('loop', PD.arrayToOptions(['loop', 'palindrome', 'once'] as const))),
-      secondsPerPass: optional(PD.Numeric(5, { min: 0.1 })),
-    }),
+    params: () => {
+      const all = playbackOptionParams(playback.state.value) as Record<string, PD.Any>;
+      return Object.fromEntries(OptionKeys.map((k) => [k, optional(all[k])]));
+    },
     async run(args) {
       const now = playback.state.value;
-      if ((args.mode ?? now.mode) === now.mode && (args.secondsPerPass ?? now.secondsPerPass) === now.secondsPerPass)
-        return Unchanged('The playback is set so already');
+      if (OptionKeys.every((k) => (args[k] ?? now[k]) === now[k])) return Unchanged('The playback is set so already');
       playback.setOptions(args);
       return { changed: true, message: 'Playback options set' };
     },
@@ -400,7 +484,7 @@ export const Trajectory: StructFeature = {
     const playback = new TrajectoryPlayback(
       ctx.engine,
       ctx.clock,
-      { mode: ctx.config.trajectory.mode, secondsPerPass: ctx.config.trajectory.secondsPerPass },
+      { ...ctx.config.trajectory },
       () => ctx.runs.scope() !== undefined,
     );
     Parts.set(ctx.config, playback);

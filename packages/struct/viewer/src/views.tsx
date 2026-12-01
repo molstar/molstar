@@ -400,6 +400,17 @@ export function DefaultParts(): PlaceContribution[] {
         ...(has(v, 'camera.orient')
           ? [{ id: 'orient', label: 'Orient', icon: 'rotate-3d' as const, run: () => void v.run('camera.orient') }]
           : []),
+        // v5's Reset Axes beside Orient Axes (its viewport's camera controls)
+        ...(has(v, 'camera.reset-axes')
+          ? [
+              {
+                id: 'reset-axes',
+                label: 'Reset axes',
+                icon: 'axis-3d' as const,
+                run: () => void v.run('camera.reset-axes'),
+              },
+            ]
+          : []),
       ],
     },
     {

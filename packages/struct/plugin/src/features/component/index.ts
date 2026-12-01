@@ -66,8 +66,14 @@ export interface StructureContents {
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    /** A duplicate (the same structure and normalized target) returns the existing one, `changed: false`. */
-    'component.add': Cmd<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }>;
+    /**
+     * A new component each time (v5's `checkExisting`, default false); with `checkExisting`, a duplicate (the same
+     * structure and normalized target) returns the existing one, `changed: false`. `@<component>` is that component.
+     */
+    'component.add': Cmd<
+      { target: TargetInput; label?: string; structures?: readonly Ref[]; checkExisting?: boolean },
+      { ref: Ref }
+    >;
     'component.modify': Cmd<{ ref: Ref; by: 'union' | 'subtract' | 'intersect'; target?: TargetInput }>;
     'component.rename': Cmd<{ ref: Ref; label: string }>;
     'component.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
@@ -145,26 +151,51 @@ const hiddenIn = (engine: PluginContext, structure: Ref) => hiddenContentsOf(eng
 export async function ensureComponents(
   ctx: StructFeatureContext,
   input: TargetInput,
-  options: { label?: string; structures?: readonly Ref[]; tags?: readonly string[] } = {},
+  options: {
+    label?: string;
+    structures?: readonly Ref[];
+    tags?: readonly string[];
+    /** Reuse a component of the same target (F-COMP-1, the default); false: always a new one (v5's `checkExisting`). */
+    reuse?: boolean;
+  } = {},
 ): Promise<{ refs: Ref[]; added: Ref[] }> {
   const { engine } = ctx;
   const scene = ctx.models.scene;
-  const target = readHeldTarget(ctx, input);
-  if ('node' in target.select) {
-    const node = scene.get(target.select.node);
+  // what its keywords read attached first (`helix`, `sheet`), as the engine re-resolves the component from it
+  await ctx.targets.prepare(input);
+  // a component named is that component, whatever `reuse` (read before the snapshot makes it its target); another node
+  // (a structure, an Entities row) is its target
+  const named = readTarget(input, (text) => ctx.targets.read(text));
+  if ('node' in named.select) {
+    const node = scene.get(named.select.node);
     if (node?.kind === 'component') return { refs: [node.id], added: [] };
-    if (node?.kind === 'structure')
-      return ensureComponents(ctx, { select: { all: true } }, { ...options, structures: [node.id] });
-    throw codedError('struct.scene.not-found', `No component or structure '${target.select.node}'`);
   }
+  // a keyword of the selection over several structures: each structure's component over its own selection
+  const each = ctx.targets.snapshotPer(named);
+  if (each) {
+    const out = { refs: [] as Ref[], added: [] as Ref[] };
+    for (const [structure, t] of each) {
+      if (options.structures && !options.structures.includes(structure)) continue;
+      const r = await ensureComponents(ctx, t, { ...options, structures: [structure] });
+      out.refs.push(...r.refs);
+      out.added.push(...r.added);
+    }
+    return out;
+  }
+  const target = ctx.targets.snapshot(named);
   const other = readerCompile(ctx);
   const key = componentKey(compileTarget(engine, target.select, other));
   const refs: Ref[] = [];
   const added: Ref[] = [];
   for (const structure of targetStructures(scene, target, options.structures)) {
-    const existing = scene
-      .children(structure, 'components')
-      .value.find((c) => componentKey(compileTarget(engine, componentTarget(engine, c.id)!.select, other)) === key);
+    const existing =
+      options.reuse === false
+        ? undefined
+        : scene
+            .children(structure, 'components')
+            .value.find(
+              (c) => componentKey(compileTarget(engine, componentTarget(engine, c.id)!.select, other)) === key,
+            );
     if (existing) {
       refs.push(existing.id);
       continue;
@@ -193,7 +224,10 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
 
-  const add: StructCommand<{ target: TargetInput; label?: string; structures?: readonly Ref[] }, { ref: Ref }> = {
+  const add: StructCommand<
+    { target: TargetInput; label?: string; structures?: readonly Ref[]; checkExisting?: boolean },
+    { ref: Ref }
+  > = {
     id: 'component.add',
     needs: ['loaded-structure'],
     title: 'Add component',
@@ -204,11 +238,16 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       target: PD.Value<TargetInput>(''),
       label: optional(PD.Text('')),
       structures: optional(PD.Value<readonly Ref[]>([])),
+      // v5's option, its default: a component is made each time unless asked to reuse one of the same target
+      checkExisting: optional(
+        PD.Boolean(false, { description: 'Reuse a component of the same target instead of adding another' }),
+      ),
     }),
     async run(args) {
       const { refs, added } = await ensureComponents(ctx, args.target, {
         label: args.label,
         structures: args.structures,
+        reuse: args.checkExisting === true,
       });
       const data = { ref: refs[0] };
       if (added.length === 0) return { ...Unchanged('The component already exists'), data };

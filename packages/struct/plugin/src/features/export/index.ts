@@ -15,7 +15,15 @@ import type { StructCommand, StructModels } from '../../commands/types.js';
 import { optional } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { type ExportPlan, type ImageRequest, type ImageResult, isRefusal, type PlanEnv, resolvePlan } from './plan.js';
+import {
+  DefaultImageQuality,
+  type ExportPlan,
+  type ImageRequest,
+  type ImageResult,
+  isRefusal,
+  type PlanEnv,
+  resolvePlan,
+} from './plan.js';
 import type { FrameRenderer, FrameRequest } from './render.js';
 import type { ImageLegend } from './legend-overlay.js';
 import type { Legend } from '../look/themes.js';
@@ -179,7 +187,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       transparent: optional(PD.Boolean(false)),
       overlays: optional(PD.Value<NonNullable<ImageRequest['overlays']>>({})),
       format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba'] as const))),
-      quality: optional(PD.Numeric(0.92, { min: 0, max: 1 })),
+      quality: optional(PD.Numeric(DefaultImageQuality, { min: 0, max: 1 })),
       illumination: optional(PD.Value<NonNullable<ImageRequest['illumination']>>({})),
     }),
     // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
