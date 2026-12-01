@@ -1,7 +1,7 @@
 # Struct\*: status
 
-`@molstar/struct-plugin` is built headless (slice-1); `@molstar/struct-viewer`, every view's first version on the real
-plugin, and `apps/struct-viewer` are built (slice-2). The designs are agreed (Gate 0, 2026-11-25) and the public API's
+`@molstar/struct-plugin` is built headless (slice-1); `@molstar/struct-viewer`, every view on the real plugin, and
+`apps/struct-viewer` are built (slice-2), with the first extensions (slice-3) and two fix rounds (slice-4, slice-5). The designs are agreed (Gate 0, 2026-11-25) and the public API's
 high-level shape is frozen (slice-0's GATE 1).
 
 ## Built
@@ -19,12 +19,12 @@ high-level shape is frozen (slice-0's GATE 1).
 
 ## Open
 
-- `foundations`, `slice-0`, `slice-1`, `slice-2` closed (their records in `records/`).
-- Slice-3's extensions (Scene's other rows, Assembly symmetry, the command language, Model Archive, video export).
-- Slice-4's list: slice-2's `fixes.md` Open, CLIPPING-3, HIST-LOG-2, GATE 2, the novice pass, the measurements (with the
-  edge cases' outcomes), GATE 3 (the author uses the app); `packages/sequences` deleted with Prism; CLIPPING-2's section
-  into the designs; `models.session.summary`. `packages/struct/TODO.md` for the rest.
+- `foundations`, `slice-0` … `slice-5` closed (their records in `records/`).
+- Slice-6 (`execution/slice-6/plan.md`, at its Gate 0): the author's second review fixed (`execution/slice-5/review.md`),
+  the tests reconciled, v5's 12 missing extensions, the sequence loci, the hosts, `models.session.summary`, the TODOs'
+  v5 gaps, the measurements at full size.
+- Slice-7: Prism removed with `packages/ai` and `packages/sequences` (the old Seq*), the extensions' Prism parts.
 
 ## Next
 
-`slice-3`, the first extensions: its plan, loop and checklist in `execution/slice-3/`; Gate 0 passed.
+`slice-6`: its Gate 0 (the plan's four questions), then TESTS alone, then the review's lanes two at a time.

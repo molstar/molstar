@@ -40,11 +40,14 @@
 
 <!-- Last: measure, finalize -->
 
-- [ ] **the measurements**: the transaction step, the hover, sizes
-- [ ] GATE: the author looks at the fixed entries in the app
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` (started: B1 tests stay fast) with the
+- [x] **the measurements**: the transaction step, the hover, sizes (at the close; full size with the edge cases carried
+      to slice-6)
+- [x] GATE: the author looks at the fixed entries in the app (the second review, `review.md`, 2026-12-01: carried whole
+      to slice-6)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` (started: B1 tests stay fast) with the
       author's decision; the record; `state.md`'s closing line; slice-6's plan
-- [ ] Screenshots out of git (the author, 2026-12-01: "we don't want temp development screenshots to be permanent record
-      for anyone who clones this"): `slice-5/shots` (126 files) and `foundations/references` (7) removed before the
-      branch's squash merge; `struct-viewer` has no remote yet, so the squash leaves no trace on master; never pushed
-      before they are gone (a pushed PR's head ref keeps its commits)
+- [x] Screenshots out of git (done 2026-12-01: ignored, purged from the history, the old refs deleted) (the author,
+      2026-12-01: "we don't want temp development screenshots to be permanent record for anyone who clones this"):
+      `slice-5/shots` (126 files) and `foundations/references` (7) removed before the branch's squash merge;
+      `struct-viewer` has no remote yet, so the squash leaves no trace on master; never pushed before they are gone (a
+      pushed PR's head ref keeps its commits)

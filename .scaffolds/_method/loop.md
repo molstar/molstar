@@ -84,7 +84,8 @@ two heavy test runs at once.
      later finds), walks the product's core tasks in the app with live data, beside the lane's stories, and reads every
      new person-facing string. Look items
      are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
-     jsdom alone.
+     jsdom alone. A look item names its controls, and the look uses each in a fresh tab of the built app; reading the
+     code or the tests never proves one (two "done" items were broken, Struct* slice-5).
    - **review**: a separate reviewer **in a worktree of its own**, given the diff, the designs and the screenshots,
      never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
      touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
@@ -99,6 +100,7 @@ two heavy test runs at once.
      - a test over lazy parts awaits them before the gesture it measures (a flake under fake timers suspects a late
        part or a real clock first);
      - a changed test expectation explained against the design;
+     - a configured value never replaced at runtime: an adaptation is an option (§settings-as-set);
      - each fix's test failing on the fix's parent (a fix of an unreachable state says so instead);
      - a lane that rewrites text across many files (citations, ids, links): the identifiers it touched (`EC-<n>`, rule
        ids, spec sections), the set before and the set after, from its report, compared; one gone with no reason is a
@@ -110,7 +112,8 @@ two heavy test runs at once.
      The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
      changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
      delete the design's mock when this merge lands the built view; install, run the checks (the scaffold's too) on the
-     merged tree over every package that imports a changed one, remove the lane's worktree and branch. The orchestrator
+     merged tree, scoped to what the merge changed (the changed packages, the product's packages that import them, the
+     touched views' layout; the wide run at gates and the close, §tests-replace), remove the lane's worktree and branch. The orchestrator
      stages by path, never `commit -a` or `.`, and
      keeps its own scripts in its scratchpad. The merge checks include the layout and fidelity sweeps where the work
      has them (a replaced action run with the old defaults, its request compared with the old builder's) and the
@@ -179,6 +182,9 @@ At every `GATE` in `checklist.md`:
   the sizes, the decisions needed. The gate's row goes into `findings.md` and its line of `checklist.md` is ticked. The
   loop continues unless a decision is needed.
 
+**A review gate** keeps a file: the author's remarks filed as they come (where, saw, expected, the screenshot), diagnosed
+where cheap, never fixed on the way; the next plan is written from it.
+
 **A design gate** (the gate that agrees drafts into `design/`) adds, before the author is asked:
 
 - **the code mocks compile**: the public API as types and every draft's code examples compiled against them, so a
@@ -241,7 +247,7 @@ run, cut by the author's word or carried to the next plan, and ticked so ("cut (
 1. **Reconcile**: designs and their pages; `drift/` emptied (each note resolved and deleted, or turned into a
    followup); `followups.md` filed (each an issue or a line in <the TODO>) and cleared; the `_spec`s and
    their Configuration tables; `status.md`, the features rows, the edge cases' outcomes; `fixes.md`'s open items fixed
-   or placed.
+   or placed; the tests pruned (§tests-replace).
 2. **Fold back**: `foldback.md` ([foldback.md](foldback.md)). The author decides on its own line; what was decided is
    applied and committed before the record.
 3. Run the gate once more.
@@ -249,5 +255,6 @@ run, cut by the author's word or carried to the next plan, and ticked so ("cut (
    with "Closed <date>: <record file>" in the same commit, and edit nothing in this folder after that. The closed-work
    check fails a closed folder with an unticked line.
 5. Write the next plan with what this work taught.
-6. **Clean up**: every merged lane's worktree and branch removed; a parked lane's kept and named in the record;
+6. **Clean up**: every merged lane's worktree and branch removed; screenshots only in ignored `shots/` folders, never
+   committed (a branch's history checked before its first push); a parked lane's kept and named in the record;
    nothing unmerged deleted without the author's word.
