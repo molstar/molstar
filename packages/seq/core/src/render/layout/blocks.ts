@@ -561,6 +561,8 @@ export class BlockPlacement extends StripPlacement {
    */
   rulerLabelY = Number.NaN;
   rulerLabelH = 0;
+  /** The px a name on the ruler's line keeps from its block's start: clear of the ruler well's corner (`rulerInset`). */
+  rulerInset = 0;
   /** The label font's size as the layout read it (a draw parses no font). */
   labelSize = 0;
   rulerLabels = new Float64Array(8);
@@ -742,8 +744,18 @@ function drawsRuler(layers: ResolvedSection['tracks'][number]['layers']): boolea
   return false;
 }
 
-/** The px a label on the ruler's line keeps from its block's start. */
+/** The least px a label on the ruler's line keeps from its block's start (a square well). */
 const RulerLabelInset = 2;
+
+/**
+ * The px a name on the ruler's line keeps from its block's start: clear of the ruler well's rounded corner (the squircle
+ * rule over the well's height), as a letter sits inside its cell; at least `RulerLabelInset`. One value from the well's
+ * shape, so the name never sits on the well's edge (the author, 2026-12-01: "why is the A so close to the edge").
+ */
+export function rulerInset(config: RenderConfig, wellHeight: number): number {
+  if (config.trackShape !== 'squircle' || wellHeight < config.squircleMin) return RulerLabelInset;
+  return Math.max(RulerLabelInset, Math.min(wellHeight * config.squircleRatio, config.squircleMax, wellHeight / 2));
+}
 /**
  * A block's name on the ruler's line: the ruler's figures' size, bold (the author, 2026-12-01: "smaller and bold"), so
  * the name and the numbers read as one line, the name the stronger.
@@ -762,7 +774,7 @@ function rulerLabelSpans(p: BlockPlacement, text: TextMetrics): void {
     const label = p.shown[i];
     // a chip's label is in its pill, never on the line
     if (!label || strips.chip[i]) continue;
-    const x = strips.axes[i].x0 + RulerLabelInset;
+    const x = strips.axes[i].x0 + p.rulerInset;
     p.rulerLabels[2 * n] = x;
     p.rulerLabels[2 * n + 1] = x + text.measure(RulerNameFont, label);
     n++;
@@ -797,6 +809,9 @@ export function placeBlocks(
   // the ruler band's top and height (its row's first band, below no label row): where the labels and the runs' are
   p.rulerLabelY = onRuler ? top + (ctx.pads ? ctx.pads[0] : 0) : Number.NaN;
   p.rulerLabelH = onRuler ? ctx.heights[0] : 0;
+  p.rulerInset = onRuler
+    ? rulerInset(config, ctx.heights[0] + (ctx.pads ? ctx.pads[0] + ctx.pads[1] : 0))
+    : RulerLabelInset;
   const u0 = axis.u0;
   const u1 = axis.u1;
   const x0 = axis.x0;
@@ -929,7 +944,7 @@ export function placeBlocks(
         : inRun
           ? ''
           : onRuler
-            ? fitBlockLabel(ctx.text, config, block, a.width - RulerLabelInset, prefix, RulerNameFont)
+            ? fitBlockLabel(ctx.text, config, block, a.width - p.rulerInset, prefix, RulerNameFont)
             : fitBlockLabel(ctx.text, config, block, a.width, prefix);
       p.labelRoom[i] = a.width;
       p.strideable[i] = chip || inRun || p.stacked ? 0 : 1;
@@ -961,7 +976,7 @@ export function placeBlocks(
       ctx.text,
       config,
       prefix,
-      onRuler ? RulerLabelInset : 0,
+      onRuler ? p.rulerInset : 0,
       onRuler ? RulerNameFont : config.labelFont,
     );
   if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
@@ -1111,12 +1126,12 @@ export function blockChrome(
     if (!label) continue;
     const a = strips.axes[i];
     // on the ruler's line: at the numbers' baseline, in the text's ink (a name, the numbers muted beside it)
-    g[0] = onRuler ? a.x0 + RulerLabelInset : a.x0;
+    g[0] = onRuler ? a.x0 + p.rulerInset : a.x0;
     g[1] = onRuler
       ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
       : strips.top[i] + size;
     g[2] = 0;
-    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? RulerLabelInset : 0));
+    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? p.rulerInset : 0));
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
     out.textArgs(label, AnchorStart, onRuler && !strips.chip[i] ? RulerNameFont : s.config.labelFont);
   }

@@ -4011,13 +4011,15 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   however many: EC-102); `stack` a block a row of the section's tracks, aligned at their first position, one zoom
   (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with
   `blocks.labels: ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at
-  its block's start, on the numbers' baseline in their size, bold (`RulerNameFont`, `bold 10px sans`: one line of names
-  and numbers, the name the stronger; the label font's larger caps stood above the numbers), in the text's ink, and the
-  ruler's numbers clear it (`Placement.rulerLabels`, seeded into the ruler's fit; a chip's label, in its pill, is not),
-  each fitted to the room it is drawn in, the stride's rule unchanged; the runs' labels go on that line too, the groups'
-  brackets and the closing run stay in the foot. Why an option: a band (a structure's chains over a canvas) wants one
-  compact row; a figure of blocks keeps names and numbers apart. Lays are kept by the block and its first unit, so a pan
-  keeps them (by the block too: a stack's blocks all start at 0).
+  its block's start clear of the ruler well's rounded corner (`rulerInset`: the squircle rule over the well's height, at
+  least 2 px; as a letter sits in its cell, never on the well's edge), on the numbers' baseline in their size, bold
+  (`RulerNameFont`, `bold 10px sans`: one line of names and numbers, the name the stronger; the label font's larger caps
+  stood above the numbers), in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into
+  the ruler's fit; a chip's label, in its pill, is not), each fitted to the room it is drawn in, the stride's rule
+  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
+  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
+  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
+  start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it
