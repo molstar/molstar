@@ -9,7 +9,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
       findings in `review.md`
 - [x] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: "ok, let's do a loop for overnight run for this"
 - [ ] **Stage A**
-  - [ ] **UI-3** (strong) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
+  - [x] **UI-3** (strong, `927cfdf1a`) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
         actions (the cut's draw an option), docs' code wrap, `rovingFocus`; the viewer spec's Inspector
   - [x] **V5-3** (strong, `a00fcafc8`) R2, R3, R4, R5, R9: v5's canvas params, trajectory options, selection queries, BlobSurface and
         Polyhedron, streaming params, the camera's easing, Reset Axes, `checkExisting`, image quality
