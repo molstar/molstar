@@ -20,6 +20,55 @@ const reportRoots = !!process.env.MOLSTAR_REPORT_ROOTS;
   delete: (scope: { dispose(): void }) => rootScopes.delete(scope),
 };
 
+// The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
+// the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the
+// worker's files share it and this module runs again for each.
+type DomBaseline = {
+  root: Map<string, string>;
+  body: Map<string, string>;
+  head: Set<Node>;
+  matchMedia: PropertyDescriptor | undefined;
+};
+const DomBaselineKey = Symbol.for('molstar.test.domBaseline');
+const attributes = (el: Element) => new Map([...el.attributes].map((a) => [a.name, a.value]));
+const domBaseline = (): DomBaseline | undefined => {
+  if (typeof document === 'undefined' || !document.body) return undefined;
+  const g = globalThis as Record<symbol, DomBaseline | undefined>;
+  g[DomBaselineKey] ??= {
+    root: attributes(document.documentElement),
+    body: attributes(document.body),
+    head: new Set(document.head.childNodes),
+    matchMedia: Object.getOwnPropertyDescriptor(window, 'matchMedia'),
+  };
+  return g[DomBaselineKey];
+};
+domBaseline();
+
+function restoreAttributes(el: Element, base: Map<string, string>) {
+  for (const a of [...el.attributes]) if (!base.has(a.name)) el.removeAttribute(a.name);
+  for (const [name, value] of base) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+/**
+ * The shared document as the worker's first file found it: the root's and the body's attributes (a theme, a class, an
+ * inline style and its custom properties, color-scheme), the body emptied, the head's nodes a file added (a `<style>`,
+ * a `<link>`), the focus, a `matchMedia` set by hand. Not the UI's styles: `@molstar/ui`'s registry counts who adopted
+ * them (`adoptStyles`, `releaseStyles`; its `<style data-msui-styles>` and its adopted sheet), and a view disposed above
+ * releases its own; taken away here, the registry would think them still there.
+ */
+function resetDocument() {
+  const base = domBaseline();
+  if (!base) return;
+  document.body.replaceChildren();
+  restoreAttributes(document.documentElement, base.root);
+  restoreAttributes(document.body, base.body);
+  for (const node of [...document.head.childNodes])
+    if (!base.head.has(node) && !(node instanceof Element && node.hasAttribute('data-msui-styles'))) node.remove();
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  if (base.matchMedia) Object.defineProperty(window, 'matchMedia', base.matchMedia);
+  else delete (window as { matchMedia?: unknown }).matchMedia;
+}
+
 // Files share their worker's module registry (vitest.config.ts): what a file changed of it is put back when the file
 // ends, so the next file in the worker starts as it would alone. Mocked modules are not undone here: a file that mocks
 // or resets modules runs in a registry of its own.
@@ -45,9 +94,9 @@ afterAll(() => {
     }
     rootScopes.clear();
   }
-  if (typeof document !== 'undefined') document.body?.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  resetDocument();
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
