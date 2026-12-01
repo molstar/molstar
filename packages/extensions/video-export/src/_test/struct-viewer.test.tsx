@@ -89,7 +89,9 @@ afterAll(async () => {
 
 const image = () => el.querySelector<HTMLElement>('[data-section="image"]')!;
 
-describe('Export › Animation (Struct* viewer part)', () => {
+// One story in order: the stub first, then the side shown loads the extension the later tests use (kept in order under
+// `--sequence.shuffle`)
+describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () => {
   it('the stub adds the output only: the extension stays a stub until the Animation side is shown', () => {
     expect(plugin.extensions.list.value.find((e) => e.id === 'video-export')?.state).toBe('stub');
     expect(viewer.shell.sections('export-output').value.map((s) => [s.id, s.title])).toEqual([
