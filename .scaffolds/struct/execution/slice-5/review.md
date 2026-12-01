@@ -180,6 +180,17 @@ Entries as `feedback.md` › How to add an entry:
   card and Share; whether the plugin's command goes too (or stays, unused, for another app) is to settle at sorting. A
   v5-fidelity exception, by the author's decision: recorded in the viewer's `_spec`.
 
+### The command menu: Preset
+
+- Command menu › Preset, the live preview (moving through the list previews the preset on the canvas, the menu dimmed
+  over it) — the author: "i still think this is a very confusing UX. i think we should disable the preview mode for now
+  and just keep the command bar normal." — **decided: preview off** (the menu stays a plain command bar: pick and run,
+  no canvas preview); revisits COMMANDS' item 6 ("Preset's preview only after a move") — major —
+  shots/review-preset-preview.png. Whether the preview code stays behind a flag or goes is to settle at sorting.
+- Command menu › Preset, the items' icons — saw: small colored thumbnails of each preset, which tell nothing at this
+  size — expected: "standard" icons, monochrome glyphs as the other commands use (the author: "these colored ones don't
+  give any info at this size anyway") — **decided** — minor — shots/review-preset-menu.png
+
 ### Settings
 
 - Settings › Search settings — saw: the search field scrolls away with the content — expected: sticky at the top of the
