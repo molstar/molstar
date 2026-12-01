@@ -313,7 +313,7 @@ async function buildPackage(rawPkg, variant) {
       }
     }
   }
-  // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes, `molstar.budgets`). An
+  // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes, the app's `budgets.json` or `molstar.budgets`). An
   // ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
   if (!dev) {
     // stale maps of a dev build removed, the build's own kept with `--sourcemap`
@@ -324,7 +324,11 @@ async function buildPackage(rawPkg, variant) {
       startMeta && file === filename
         ? startBytes(startMeta, path.relative(root, path.join(outdir, file)))
         : fs.statSync(path.join(outdir, file)).size;
-    const over = Object.entries(cfg.budgets ?? {})
+    // `budgets.json` beside the manifest (one key per output file; a lane raises its entry in its own commit, so merges
+    // do not conflict on the manifest), else `molstar.budgets`
+    const budgetsFile = path.join(dir, 'budgets.json');
+    const budgets = fs.existsSync(budgetsFile) ? JSON.parse(fs.readFileSync(budgetsFile, 'utf8')) : (cfg.budgets ?? {});
+    const over = Object.entries(budgets)
       .map(([file, budget]) => [file, budget, sizeOf(file)])
       .filter(([, budget, size]) => size > budget);
     if (over.length) {
