@@ -30,14 +30,20 @@
   },
   "dependencies": {
     "@molstar/assembly-symmetry-extension": "workspace:*",
+    "@molstar/backgrounds-extension": "workspace:*",
     "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
+    "@molstar/g3d-extension": "workspace:*",
     "@molstar/geo-export-extension": "workspace:*",
     "@molstar/model-archive-extension": "workspace:*",
+    "@molstar/pdbe-extension": "workspace:*",
+    "@molstar/rcsb-extension": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
     "@molstar/ui": "workspace:*",
     "@molstar/video-export-extension": "workspace:*",
+    "@molstar/wwpdb-extension": "workspace:*",
+    "@molstar/zenodo-extension": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {
@@ -54,8 +60,8 @@
       "filename": "struct-viewer.js"
     },
     "budgets": {
-      "index.js": 4990000,
-      "struct-viewer.js": 8745000
+      "index.js": 5000000,
+      "struct-viewer.js": 8825000
     }
   }
 }

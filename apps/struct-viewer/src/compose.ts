@@ -17,13 +17,20 @@ import {
 } from '@molstar/struct-plugin';
 import { AssemblySymmetry } from '@molstar/assembly-symmetry-extension/struct-plugin';
 import { AssemblySymmetryViews } from '@molstar/assembly-symmetry-extension/struct-viewer';
+import { Backgrounds } from '@molstar/backgrounds-extension/struct-plugin';
 import { CommandLanguage } from '@molstar/command-language-extension/struct-plugin';
 import { CommandLanguageViews } from '@molstar/command-language-extension/struct-viewer';
+import { G3d } from '@molstar/g3d-extension/struct-plugin';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { ModelArchive } from '@molstar/model-archive-extension/struct-plugin';
 import { ModelArchiveViews } from '@molstar/model-archive-extension/struct-viewer';
+import { PDBe } from '@molstar/pdbe-extension/struct-plugin';
+import { Rcsb } from '@molstar/rcsb-extension/struct-plugin';
 import { VideoExport } from '@molstar/video-export-extension/struct-plugin';
 import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer';
+import { Wwpdb } from '@molstar/wwpdb-extension/struct-plugin';
+import { Zenodo } from '@molstar/zenodo-extension/struct-plugin';
+import { ZenodoViews } from '@molstar/zenodo-extension/struct-viewer';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import {
   createStructViewer,
@@ -40,8 +47,9 @@ import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
- * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export) and the
- * assembly symmetry, the command language, Model Archive and video export (lazy: their stubs only until first use).
+ * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export), the
+ * backgrounds (v5's styles: names and addresses), and the assembly symmetry, the command language, Model Archive, video
+ * export, PDBe, RCSB, wwPDB, Zenodo and G3D (lazy: their stubs only until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
@@ -54,6 +62,12 @@ export function appPluginSpec(): StructPluginSpec {
       CommandLanguage,
       ModelArchive,
       VideoExport,
+      Backgrounds,
+      PDBe,
+      Rcsb,
+      Wwpdb,
+      Zenodo,
+      G3d,
     ],
     config: { security: { host: 'app' } },
   };
@@ -76,6 +90,7 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     CommandLanguageViews,
     ModelArchiveViews,
     VideoExportViews,
+    ZenodoViews,
   ];
   // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
   const theme = url.embedded ? undefined : readStoredTheme(themeStorage);

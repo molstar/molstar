@@ -247,6 +247,55 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
     await plugin.settle();
   });
 
+  it('offered background styles are the style’s Presets: picked, one canvas.set step to that style; none offered, no group', async () => {
+    expect(card.form('background').params).not.toHaveProperty('styles');
+    const style = { name: 'radialGradient', params: { centerColor: 0xffffff, edgeColor: 0x808080, ratio: 0.2 } };
+    const remove = plugin.models.canvas.addBackgroundStyles([{ id: 'test.radial', label: 'Radial', style }]);
+    expect(() => plugin.models.canvas.addBackgroundStyles([{ id: 'test.radial', label: 'Again', style }])).toThrow();
+    const styled = new CanvasCardModel(plugin);
+    try {
+      const form = styled.form('background');
+      const group = (form.params as Record<string, PD.Any>).styles as PD.Group<any>;
+      expect(group.isFlat).toBe(true);
+      expect(group.presets?.map(([, l]) => l)).toEqual(['Radial']);
+      const steps = plugin.models.history.steps.value.length;
+      form.setAt('styles', group.presets![0][0]);
+      await plugin.commands.transactions.idle();
+      await plugin.settle();
+      expect(plugin.models.canvas.committedLook().value.background.style).toMatchObject(style);
+      expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+      expect((form.values.value as any).styles.style.name).toBe('radialGradient');
+      await plugin.commands.run('history.undo');
+      await plugin.settle();
+      expect((form.values.value as any).styles.style.name).not.toBe('radialGradient');
+    } finally {
+      styled.dispose();
+      remove();
+    }
+    expect(plugin.models.canvas.backgroundStyles.value).toEqual([]);
+  });
+
+  it('follows the offered styles: a style offered or taken while the card is open is its Presets at once', async () => {
+    const open = new CanvasCardModel(plugin);
+    try {
+      const sections = open.sectionList;
+      const before = sections.value.find((s) => s.id === 'background');
+      expect(open.form('background').params).not.toHaveProperty('styles');
+      const style = { name: 'radialGradient', params: { centerColor: 0xffffff, edgeColor: 0x808080, ratio: 0.2 } };
+      const remove = plugin.models.canvas.addBackgroundStyles([{ id: 'test.follow', label: 'Followed', style }]);
+      const group = (open.form('background').params as Record<string, PD.Any>).styles as PD.Group<any>;
+      expect(group.presets?.map(([, l]) => l)).toEqual(['Followed']);
+      // the background's section made again (a view keyed by it draws the new form), the others kept
+      const after = sections.value.find((s) => s.id === 'background');
+      expect(after).not.toBe(before);
+      expect(sections.value.find((s) => s.id === 'lighting')).toBe(open.sections.find((s) => s.id === 'lighting'));
+      remove();
+      expect(open.form('background').params).not.toHaveProperty('styles');
+    } finally {
+      open.dispose();
+    }
+  });
+
   it("opens from the toolbar as Settings at the canvas's part: its sections drawn, the device's rows Settings' own", async () => {
     await loadSettingsPanel();
     const canvas = viewer.places.toolbar.find((p) => p.id === 'core.toolbar.canvas') as ToolbarPart;

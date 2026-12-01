@@ -1410,6 +1410,184 @@
     },
     {
       "includes": [
+        "packages/extensions/backgrounds/src/struct-plugin.ts",
+        "packages/extensions/backgrounds/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@molstar/*", "@molstar/*/**", "!@molstar/struct-plugin", "!@molstar/struct-plugin/**"],
+                    "message": "Backgrounds's Struct* entries import only the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/g3d/src/struct-plugin.ts", "packages/extensions/g3d/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "G3D's Struct* entries import only core, model and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/pdbe/src/struct-plugin.ts", "packages/extensions/pdbe/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "PDBe's Struct* entries import only core, io, model and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/rcsb/src/struct-plugin.ts", "packages/extensions/rcsb/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "RCSB's Struct* entries import only core, model, query-language and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/wwpdb/src/struct-plugin.ts", "packages/extensions/wwpdb/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "wwPDB's Struct* entries import only core, model and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/zenodo/src/struct-plugin.ts",
+        "packages/extensions/zenodo/src/struct-viewer.tsx",
+        "packages/extensions/zenodo/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "Zenodo's Struct* entries import only core, ui, the Struct* viewer and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
         "packages/extensions/video-export/src/struct-plugin.ts",
         "packages/extensions/video-export/src/struct-viewer.tsx",
         "packages/extensions/video-export/src/struct/**"

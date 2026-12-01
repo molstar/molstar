@@ -31,6 +31,7 @@ import { redactLocation, redactText } from '../security/text.js';
 import { cellRefs, madeSince } from './made.js';
 import type { FormatRegistry } from './registry.js';
 import type { ExtensionsPort } from '../extensions/types.js';
+import type { StructPreset } from '../features/look/presets.js';
 import { HierarchyPresets } from './types.js';
 import type {
   LoadFile,
@@ -58,6 +59,8 @@ export interface LoadContext {
   readonly announced: Set<Ref>;
   /** The extension host: a file of a lazy owner's format loads that owner first (EC-54). */
   readonly extensions?: Pick<ExtensionsPort, 'load'>;
+  /** The preset catalog (the look's): an extension's hierarchy preset a load names (plugin › Loading › Hierarchy). */
+  readonly presets?: { get(id: string): StructPreset | undefined };
 }
 
 /** A source, one of three (EC-244). */
@@ -396,6 +399,45 @@ async function buildHierarchy(
   return out;
 }
 
+/**
+ * A trajectory's structures and their look by an extension's hierarchy preset (plugin › Loading › Hierarchy): a
+ * hierarchy-kind preset of the catalog with a `command`, run in the load's group with the trajectory, the preset's
+ * params and whether to draw (`visuals`); its structures' look is its own. None: not an extension's (a built-in id,
+ * or unknown: `buildHierarchy` says so).
+ */
+async function extensionHierarchy(
+  ctx: LoadContext,
+  scope: StructGroupScope,
+  trajectory: StateObjectSelector<SO.Molecule.Trajectory>,
+  options: StructureLoadOptions,
+): Promise<Ref[] | undefined> {
+  const choice = presetId(options.hierarchy);
+  if (!choice || (HierarchyPresets as readonly string[]).includes(choice.id)) return undefined;
+  const preset = ctx.presets?.get(choice.id);
+  if (preset?.kind !== 'hierarchy' || !preset.command) return undefined;
+  const r = await scope.run(preset.command, {
+    trajectory: trajectory.ref,
+    ...(choice.params ? { params: choice.params } : {}),
+    visuals: options.visuals !== false,
+  });
+  if (!r.ok) throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message);
+  return ((r.value as { structures?: readonly Ref[] } | undefined)?.structures ?? []).slice();
+}
+
+/** A trajectory's structures and their look: an extension's hierarchy (its own look), else the built-in one and the preset. */
+async function structuresOf(
+  ctx: LoadContext,
+  scope: StructGroupScope,
+  trajectory: StateObjectSelector<SO.Molecule.Trajectory>,
+  options: StructureLoadOptions,
+): Promise<Ref[]> {
+  const own = await extensionHierarchy(ctx, scope, trajectory, options);
+  if (own) return own;
+  const structures = await buildHierarchy(ctx, trajectory, options);
+  if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
+  return structures;
+}
+
 /** The representation preset on what a load made, through `structure.apply-preset` when the look is composed. */
 async function applyPreset(
   ctx: LoadContext,
@@ -450,8 +492,7 @@ export async function loadSource(
     const parsed = (await reader.parse(ctx.engine, data)) as {
       trajectory: StateObjectSelector<SO.Molecule.Trajectory>;
     };
-    const structures = await buildHierarchy(ctx, parsed.trajectory, options);
-    if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
+    await structuresOf(ctx, scope, parsed.trajectory, options);
   } else {
     const parsed = await reader.parse(ctx.engine, data);
     // a particle list's read params (its source form, plugin › Particles): on the list before anything draws it
@@ -567,8 +608,7 @@ export async function loadAsTrajectory(
   const trajectory = await engine.builders.structure.parseTrajectory(blob, {
     formats: files.map((_, i) => ({ id: `${i}`, format: 'cif' as const })),
   });
-  const structures = await buildHierarchy(ctx, trajectory, options);
-  if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
+  await structuresOf(ctx, scope, trajectory, options);
   return { ...madeSince(engine, before), skipped: [], issues: [] };
 }
 

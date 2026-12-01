@@ -28,6 +28,8 @@ export interface PresetInfo {
   readonly thumbnail?: string;
   readonly wrapped: boolean;
   readonly adds: boolean;
+  /** An extension's hierarchy preset's command (plugin › Loading › Hierarchy): the loads' Hierarchy choice lists it. */
+  readonly command?: string;
   /** A saved preset: the person's (storage) or the app's. */
   readonly saved?: 'person' | 'app';
 }
@@ -90,6 +92,7 @@ function infoOf(p: StructPreset & { saved?: 'person' | 'app' }): PresetInfo {
     ...(p.thumbnail ? { thumbnail: p.thumbnail } : {}),
     wrapped: !!p.wrapped,
     adds: !!p.adds,
+    ...(p.command ? { command: p.command } : {}),
     ...(p.saved ? { saved: p.saved } : {}),
   };
 }

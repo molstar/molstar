@@ -2370,6 +2370,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
   shows again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer:
   the picture is of the background shown (open: the look's needs the pass to honour `renderer.backgroundColor`).
+- **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
+  it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
+  by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why
+  a registry on the model: the look's params stay the engine's, the styles are data an extension adds; their files are
+  read by the engine only when drawn.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
@@ -2544,10 +2549,12 @@ host and a link load by one path, with one undo step and one result.
   already, EC-50: said, nothing loads, no step, unless `copy: true`), `issues` (a partial success says the count and the
   first). `data.load-files` adds `opened` (what each file became).
 - **Structures**: the hierarchy the loads build (`default`: the first assembly, else the model; `model`; `all-models`,
-  or `models: 'structures'`, a structure per model, F-TRAJ-5); another is `struct.data.no-hierarchy`. Then
-  `structure.apply-preset` (when the look is composed) with `preset`, else `config.presets.defaultRepresentation`. A
-  load's engine updates reach the scene at its transaction's end, so the load derives its structures first
-  (`StructSceneModel.deriveNow`).
+  or `models: 'structures'`, a structure per model, F-TRAJ-5), or an extension's hierarchy preset (**Hierarchy**: a
+  catalog preset of `kind: 'hierarchy'` with a `command`, run in the load's group with `{ trajectory, params, visuals }`
+  and answering `{ structures }`, their look its own; listed in the loads' Hierarchy choice by its title: wwPDB's
+  Chemical Component); another is `struct.data.no-hierarchy`. Then `structure.apply-preset` (when the look is composed)
+  with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its
+  transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
   `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
   and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB
@@ -3123,13 +3130,14 @@ The `look` feature (`src/features/look/`): `plugin.models.presets`, the registry
 `build(facts, values)` returns `repr` nodes (components written as queries, with their representations), so it previews,
 diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts.ts`): counts, polymer gaps, entity
 kinds, carbohydrates, polymer units, whether it is one model of a PDB entry (its id a PDB id), a confidence score
-(ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the space group, the size class
-by the configured thresholds; computed once per version of the structure's node. The catalog: `auto`, then the ported
-presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a
-`Look.with({ presets })` host's and the composed features' `presets`; `config.presets.omit` leaves ids out. The minimal
-spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`,
-`unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
-`struct.preset.not-applicable`.
+(ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the first model's experiment
+(X-ray, NMR, a density map: the engine's reads of its methods) and source format (`sourceData.kind`: `CCD` a chemical
+component), the space group, the size class by the configured thresholds; computed once per version of the structure's
+node. The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`),
+then the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
+`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
+The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
+load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
 
 ### Apply
 
@@ -3274,10 +3282,10 @@ load on first use (`lazy.ts`), listed before by name, label and category (applyi
 loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded
 (§late-parts-read-now, ui dom §7): see Catalog.
 
-- **Applies** per structure, by the provider's `isApplicable`: `all`, `{ some: n }` or `none`. `choices(target)` is a
-  form's list (a choice's own `when`): every-structure themes first, then some-structure ones (hidden when
-  `config.themes.someApplicable` is `hidden`), none-structure ones absent. ui's params form has no per-choice `when`
-  yet: the list is the model's.
+- **Applies** per structure, by the provider's `isApplicable` (a lazy extension's theme before it loads: its stub's
+  `applies`, so the pickers offer it): `all`, `{ some: n }` or `none`. `choices(target)` is a form's list (a choice's
+  own `when`): every-structure themes first, then some-structure ones (hidden when `config.themes.someApplicable` is
+  `hidden`), none-structure ones absent. ui's params form has no per-choice `when` yet: the list is the model's.
 - `representation.color-by({ target, theme, params? })`: the target's representations (a node's, the components of the
   same normalized target, or every one for `all`) recolored in one edit, where the theme applies; what it skipped is in
   the message (EC-310); none applying is `struct.theme.not-applicable` (`data.field: 'theme'`).
