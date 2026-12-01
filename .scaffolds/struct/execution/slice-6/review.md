@@ -35,6 +35,14 @@ Entries as `feedback.md` › How to add an entry:
   all copies"), through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
   should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: open
 
+- Sequence band › the feature tracks (secondary structure, and the like) — saw: helices fill the track's full height,
+  flush with its top and bottom edges (the strands' arrows and the coil line centred), in Tracks and when zoomed in —
+  expected: a vertical inset in every feature track, one value shared by the tracks (Seq*'s track layout, a token), so a
+  block sits inside its track as the letters sit in theirs — minor — decision: open
+- Sequence band › the ruler, the hover mark (the blue tick on the ruler's rail) — saw: it appears where the pointer first
+  enters the band and stays there while the pointer moves along; it moves only after the pointer leaves and comes back
+  in — expected: the mark follows the hovered position at every move, and goes when the pointer leaves — major —
+  decision: open
 ### Export
 
 - Export › Image & animation › Image, the preview's crop controls — saw: Auto-crop, Crop and Reset crop float over the
