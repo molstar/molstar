@@ -205,6 +205,16 @@ describe("assembly symmetry's Scene other row", () => {
     expect(symmetryRow()).toBeTruthy();
   });
 
+  it('a PDB entry loaded as its model (the file lists no assemblies) is never offered the row either', async () => {
+    const asModel = heterodimerCif()
+      .split('\n')
+      .filter((l) => !l.startsWith('_pdbx_struct_'))
+      .join('\n');
+    await open(asModel, AsymmetricSymmetry);
+    for (let i = 0; i < 3; i++) await settle();
+    expect(symmetryRow()).toBeUndefined();
+  });
+
   it('a Model Archive entry is never offered the row (cheaply known: no PDB id), and no click makes a row vanish', async () => {
     await open(heterodimerCif().replaceAll('1HET', 'ma-bak-cepc-0003'), AsymmetricSymmetry);
     for (let i = 0; i < 3; i++) await settle();

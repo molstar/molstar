@@ -20,6 +20,7 @@ import {
   isSaccharideShapeDivided,
   UnknownSaccharideComponent,
 } from '@molstar/model/model/structure/structure/carbohydrates/constants';
+import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
@@ -185,10 +186,19 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       ligands: [...ligands].map(([name, count]) => ({ name, label: name, count })),
       ...crystal(structure),
       ...(structure.models.length === 1 && Model.hasPdbId(structure.models[0]) ? { pdbEntry: true as const } : {}),
+      ...(listsAssemblies(structure) ? { assemblies: true as const } : {}),
     },
     chains: chainList.map((c) => ({ ...c, entityLabel: entityLabels.get(c.entity) ?? c.entity })),
     leaves: [...leaves.values()],
   };
+}
+
+/** The file lists assemblies, or the model is integrative (cheap: the table's presence, not its rows' meaning). */
+function listsAssemblies(structure: Structure): boolean {
+  const model = structure.models[0];
+  if (!model) return false;
+  if (Model.isIntegrative(model)) return true;
+  return MmcifFormat.is(model.sourceData) && model.sourceData.data.db.pdbx_struct_assembly.details.isDefined;
 }
 
 /** The structure's crystal cell, when it has one (`spaceGroup`: its name). */

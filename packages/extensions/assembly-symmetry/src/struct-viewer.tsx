@@ -27,7 +27,8 @@ const Coarse = new WeakMap<object, Map<string, ReadonlyState<boolean>>>();
 
 /**
  * The stub's `when`, coarse (no extension code): a PDB entry (the service annotates no other source: a Model Archive
- * entry has no RCSB symmetry) of two polymer chain instances or more. One state a plugin and structure, so a view
+ * entry has no RCSB symmetry) that lists assemblies or is integrative (v5's `isApplicable`), of two polymer chain
+ * instances or more. One state a plugin and structure, so a view
  * asking again follows the same state.
  */
 export function coarseWhen(on: SceneOtherRowOn): ReadonlyState<boolean> {
@@ -37,7 +38,7 @@ export function coarseWhen(on: SceneOtherRowOn): ReadonlyState<boolean> {
   if (!s) {
     s = derive(
       on.plugin.models.scene.facts(on.structure),
-      (f) => f !== 'pending' && !!f.pdbEntry && polymerInstances(f) >= 2,
+      (f) => f !== 'pending' && !!f.pdbEntry && !!f.assemblies && polymerInstances(f) >= 2,
     );
     byRef.set(on.structure, s);
   }
