@@ -23,4 +23,4 @@
 <!-- Last: measure, finalize -->
 - [ ] **the measurements**: the transaction step, the hover, sizes
 - [ ] GATE: the author looks at the fixed entries in the app
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line; slice-6's plan
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` (started: B1 tests stay fast) with the author's decision; the record; `state.md`'s closing line; slice-6's plan
