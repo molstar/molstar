@@ -155,3 +155,21 @@ export function fakeFont(): () => void {
     clearFontAtlasCache();
   };
 }
+
+/** Timers a test steps: the status's fade, the tasks' wait, the layout's write. */
+export function manualTimers() {
+  let seq = 0;
+  const due = new Map<number, () => void>();
+  return {
+    setTimeout: (fn: () => void) => {
+      due.set(++seq, fn);
+      return seq;
+    },
+    clearTimeout: (id: unknown) => void due.delete(id as number),
+    runAll() {
+      const fns = [...due.values()];
+      due.clear();
+      for (const f of fns) f();
+    },
+  };
+}

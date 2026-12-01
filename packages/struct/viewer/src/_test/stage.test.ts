@@ -15,7 +15,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, ligandsCif, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
@@ -40,24 +40,6 @@ afterEach(async () => {
   await plugin.commands.run('storage.clear', { confirm: true });
   await plugin.settle();
 });
-
-/** Timers a test steps: the status's fade, the tasks' wait, the layout's write. */
-function manualTimers() {
-  let seq = 0;
-  const due = new Map<number, () => void>();
-  return {
-    setTimeout: (fn: () => void) => {
-      due.set(++seq, fn);
-      return seq;
-    },
-    clearTimeout: (id: unknown) => void due.delete(id as number),
-    runAll() {
-      const fns = [...due.values()];
-      due.clear();
-      for (const f of fns) f();
-    },
-  };
-}
 
 const run = (id: string, args: object = {}) =>
   (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean }> }).run(id, args);

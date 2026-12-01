@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
-import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, manualTimers, mountViewer } from './fixture.js';
 
 // The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
 // with the level beside it, Reset camera, Expand, then View options; the picking level's menu with its All instances
@@ -23,7 +23,9 @@ let viewer: StructViewer;
 let close: () => Promise<void>;
 beforeAll(async () => {
   plugin = await defaultPlugin();
-  ({ viewer, close } = await mountViewer(plugin));
+  // the status line's fade on timers the test steps (never run here): a message read twice is the same message, not
+  // one that faded between the reads on a busy machine
+  ({ viewer, close } = await mountViewer(plugin, undefined, { timers: manualTimers() }));
 });
 afterAll(async () => {
   await close();
