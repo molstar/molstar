@@ -23,10 +23,10 @@ declare module '../behaviors/types.js' {
 
 /**
  * The interaction matrix: Interact keeps a plain click for focus; in Select a click toggles (adds, or removes what is
- * all selected: v5's selection mode); Shift+click extends and Cmd/Ctrl+click toggles on
- * every surface in both modes; a click on the sequence band toggles in both (its clicks are always a selection's); a click on nothing resets the camera in Interact and clears the selection in
- * Select (Cmd/Ctrl+click on nothing resets there), as v5's; a double click focuses, on nothing it resets the camera in
- * both modes. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
+ * all selected: v5's selection mode); Shift+click extends and Cmd/Ctrl+click toggles on every surface in both modes; a
+ * click on the sequence band toggles in both (its clicks are always a selection's); a click on nothing resets the
+ * camera in Interact and clears the selection in Select (Cmd/Ctrl+click on nothing resets there), as v5's; a double
+ * click focuses, on nothing it resets the camera in both modes. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
  * `dblclick`, `click-empty` and `dblclick-empty` (on nothing), `drag`.
  */
 export const DefaultBindings: Bindings = {
