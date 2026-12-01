@@ -189,6 +189,11 @@ describe('the Docs pages', () => {
   });
 });
 
+/** `run` by an id the typed table does not know (an extension's). */
+interface UntypedRun {
+  run(id: string, args: object): Promise<unknown>;
+}
+
 // The quick lane's representative: the Extending page's extension, eager and lazy, composed headless (no viewer).
 describe("the Extending page's extension", () => {
   it.each([
@@ -197,7 +202,7 @@ describe("the Extending page's extension", () => {
   ] as const)('%s: composes, and its command says what is loaded', async (_, extension) => {
     const plugin = await testStructPlugin({ extensions: [extension] });
     try {
-      expect(await plugin.commands.run('hello.count' as never, {} as never)).toMatchObject({
+      expect(await (plugin.commands as unknown as UntypedRun).run('hello.count', {})).toMatchObject({
         ok: true,
         message: 'Nothing is loaded',
       });
