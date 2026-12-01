@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@molstar/test-harness": "workspace:*",
+    "axe-core": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
