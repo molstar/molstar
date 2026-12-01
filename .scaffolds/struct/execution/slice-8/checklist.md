@@ -7,7 +7,20 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [ ] **REVIEW-AUTHOR**: the author's look at the whole viewer (the built app), collected in `review.md`
 - [x] **REVIEW-STRONG** (strong, a fresh agent, read-only): Struct* against its specs and v5, `briefs/review.md`;
       findings in `review.md`
-- [ ] **SORT**: every finding and open item (`plan.md` › Open items) → fix, TODO or drop; the author's word at Gate 1
-- [ ] **FIX lanes** (by area, two at most at a time), each with a fresh review and the orchestrator's look
+- [x] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: the author's word
+- [ ] **Stage A**
+  - [ ] **UI-3** (strong) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
+        actions (the cut's draw an option), docs' code wrap, `rovingFocus`; the viewer spec's Inspector
+  - [ ] **V5-3** (strong) R2, R3, R4, R5, R9: v5's canvas params, trajectory options, selection queries, BlobSurface and
+        Polyhedron, streaming params, the camera's easing, Reset Axes, `checkExisting`, image quality
+- [ ] **Stage B**
+  - [ ] **PLUGIN-FIXES** (strong) R1, R6, R8, O1: the second press, the events, the leaks, `group()` after dispose,
+        `framePadding`, the suspected three, config read or dropped
+  - [ ] **EXT-STORIES** (Sonnet) A3: an entry for each extension with a Struct* part
+- [ ] **Stage C**
+  - [ ] **DOCS-2** (Sonnet) A1, A2, A6, A10, R7, R11, O2: "aims to replace", beta, Download data, specs, citations, dead
+        code, the edge cases' rows
+  - [ ] **TESTS-3** (Sonnet) O3, O4, O5, O6: the recurring failure, the counted waits, `typecheck:storybook` into CI,
+        the untested edge cases
 - [ ] **CLOSE**: the wide run on a quiet machine; MEASURE's numbers again; the record; the PR to `master` (the author's
       word for the push)
