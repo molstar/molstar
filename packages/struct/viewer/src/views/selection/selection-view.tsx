@@ -289,11 +289,12 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       {() => (
         <>
           {/* the kind a strip of icons, its name in the heading and each tooltip (ui styles §5: four names, one long,
-              wrap as a strip; four icons fit), as Scene's Type */}
+              wrap as a strip; four icons fit), as Scene's Type: the one icon-strip size (ui styles §10) */}
           <Segmented
             label="Kind"
             options={LayerKinds.map(([value, label]) => ({ value, label, icon: LayerKindIcons[value] }))}
             iconOnly
+            size="lg"
             value={model.layerKind}
             valueLabel={derive(model.layerKind, (k) => LayerKinds.find(([v]) => v === k)?.[1] ?? '')}
             onChange={(k) => model.layerKind.set(k)}

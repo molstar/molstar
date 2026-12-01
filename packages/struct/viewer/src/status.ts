@@ -30,7 +30,7 @@ export const BusyAfterMs = 1000;
 const Recorded = new Set(['commit', 'output']);
 
 /** The steps costly to redo (a load, a removal): their messages stay longer (ui's status §1, `costly`). */
-const Costly = /^data\.load|\.(remove|clear|delete)\b/;
+const Costly = /^data\.load|\.remove\b/;
 
 type ListedTask = StructPlugin['models']['tasks']['list']['value'][number];
 

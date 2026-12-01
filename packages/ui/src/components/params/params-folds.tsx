@@ -29,6 +29,8 @@ export function SelectRow(props: {
   label: string;
   /** The row label's id: the field is named by it and its value (`<labelId> <labelId>-value`, as a color's). */
   labelId?: string;
+  /** A long list's search field's placeholder (the form's `labels.search`). */
+  search?: string;
   head: Child;
   options: readonly PD.SelectOption<any>[];
   /** Whether a choice applies, asked as the list opens: those that do not are left out of it. */
@@ -77,6 +79,7 @@ export function SelectRow(props: {
               onClose={() => open.set(false)}
               floating
               aria-label={props.label}
+              {...(props.search ? { search: props.search } : {})}
             />
           </Floating>
         )}

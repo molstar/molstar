@@ -286,6 +286,7 @@ function ParamRow(props: {
         <SelectRow
           label={label}
           labelId={labelId}
+          search={place.labels.search}
           head={head}
           options={param.options}
           available={availableAt(place)}
@@ -597,6 +598,7 @@ function MappedControl(props: {
       <SelectRow
         label={props.label}
         labelId={props.labelId}
+        search={place.labels.search}
         head={props.head}
         options={param.select.options}
         available={availableAt(place)}
@@ -703,6 +705,7 @@ function ConditionedControl(props: {
       <SelectRow
         label={props.label}
         labelId={props.labelId}
+        search={place.labels.search}
         head={props.head}
         options={param.select.options}
         available={availableAt(place)}

@@ -58,6 +58,8 @@ export interface SelectProps {
    * while the select is its second control (the command menu's input, commands §5.3). Default: the button.
    */
   refocus?: () => HTMLElement | null | undefined;
+  /** A long list's search field's placeholder (the app's words; default `DefaultSelectLabels.search`). */
+  search?: string;
 }
 
 /**
@@ -108,6 +110,7 @@ export function Select(props: SelectProps) {
               onClose={() => open.set(false)}
               anchor={button}
               {...(props.refocus ? { refocus: props.refocus } : {})}
+              {...(props.search ? { search: props.search } : {})}
               floating={over}
               aria-label={props['aria-label'] ?? props.title}
             />
@@ -181,6 +184,8 @@ export function OptionList(props: {
   anchor?: HTMLElement;
   /** Where the focus goes on closing, in place of its button (`SelectProps.refocus`). */
   refocus?: () => HTMLElement | null | undefined;
+  /** A long list's search field's placeholder (`SelectProps.search`); its name adds the list's. */
+  search?: string;
 }) {
   // The current value when opened: its group starts open, its option takes the focus.
   const current = props.value.value;
@@ -336,8 +341,8 @@ export function OptionList(props: {
               .find((b) => b.getAttribute('role') === 'option')
               ?.click()
           }
-          placeholder="Search"
-          aria-label={props['aria-label'] ? `Search ${props['aria-label']}` : 'Search'}
+          placeholder={props.search ?? DefaultSelectLabels.search}
+          aria-label={[props.search ?? DefaultSelectLabels.search, props['aria-label']].filter(Boolean).join(' ')}
         />
       ) as HTMLInputElement)
     : undefined;
@@ -411,6 +416,9 @@ export function OptionList(props: {
   });
   return list;
 }
+
+/** The select's words (the app's): a long list's search field (`SelectProps.search` takes another). */
+export const DefaultSelectLabels = { search: 'Search' } as const;
 
 /** A list this long or longer has a search field on top (a long list searchable). */
 export const SearchFrom = 12;

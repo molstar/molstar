@@ -117,7 +117,10 @@ describe('a grouped select, in a Select and in a form', () => {
     const opts = themes.map(([v, l, g]) => (g ? [v, l, g] : [v, l]) as [string, string] | [string, string, string]);
     render(
       () => (
-        <ParamsForm form={new ParamsFormModel({ colorTheme: PD.Select('chain-id', opts, { label: 'Color theme' }) })} />
+        <ParamsForm
+          form={new ParamsFormModel({ colorTheme: PD.Select('chain-id', opts, { label: 'Color theme' }) })}
+          labels={{ search: 'Find' }}
+        />
       ),
       b,
     );
@@ -144,11 +147,14 @@ describe('a grouped select, in a Select and in a form', () => {
 
   it('searches a long list: a field above the listbox, the matches with their groups open, Enter picks the first', async () => {
     expect(themes.length).toBeGreaterThanOrEqual(SearchFrom);
-    for (const box of consumers()) {
+    const boxes = consumers();
+    for (const box of boxes) {
       const field = box.querySelector<HTMLInputElement>('input')!;
       expect(field, 'a search field').toBeTruthy();
       field.focus();
       expect(field.closest('[role="listbox"]'), 'outside the listbox').toBeNull();
+      // its words the app's: the default, or the form's labels
+      expect(field.placeholder).toBe(box === boxes[0] ? 'Search' : 'Find');
       const type = (q: string) => {
         field.value = q;
         field.dispatchEvent(new Event('input', { bubbles: true }));
