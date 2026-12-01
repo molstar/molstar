@@ -765,8 +765,8 @@ person's.
   detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
   σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
-  the focus; the box the focus made becomes the view, shown as "Fixed box" (the form's own choice only while it is the
-  view; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
+  the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
+  permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
 - **Every channel edit is a transaction** on `plugin.models.density` (`edit`, plugin › Volumes › Streaming): a marker's
   drag, a typed level, a color, each form row (a slider's press to release, ui params §2), one step each; the view reads
   the model, committed ⊕ pending, so the form, the markers and Scene's channel row ("2.10 σ") follow a drag in the same

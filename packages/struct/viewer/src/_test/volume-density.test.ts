@@ -150,12 +150,10 @@ describe('Density streaming', () => {
     expect(m.canBoxify.value).toBe(true);
     expect(await m.boxify()).toMatchObject({ ok: false, detail: { code: 'struct.volume.not-boxable' } });
     // (the box made permanent is the plugin's test: a focus's loci are the engine's)
-    // the form offers the fixed box while it is the view, to leave
-    const boxed = m.formFor({ ...m.state.value!, view: 'box' }).params.view as { options?: [string, string][] };
-    expect(boxed.options).toContainEqual(['box', 'Fixed box']);
-    expect(m.formFor(m.state.value!).params.view).not.toMatchObject({
-      options: expect.arrayContaining([['box', 'Fixed box']]),
-    });
+    // Fixed box is a choice of the form: with nothing focused it is refused (said), nothing else changes
+    expect(
+      (m.formFor({ ...m.state.value!, view: 'box' }).params.view as { options?: [string, string][] }).options,
+    ).toContainEqual(['box', 'Fixed box']);
     form.set('view', 'auto');
     await settled();
     expect(m.state.value).toMatchObject({ view: 'auto' });

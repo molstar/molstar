@@ -68,7 +68,7 @@ function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
     <Show when={has} fallback={placeholder}>
       {() => {
         const blob = model.picture(key);
-        return blob ? <img src={urlOf(blob)} alt="" draggable={false} data-grip="" /> : placeholder();
+        return blob ? <img src={urlOf(blob)} alt="" draggable={false} /> : placeholder();
       }}
     </Show>
   );

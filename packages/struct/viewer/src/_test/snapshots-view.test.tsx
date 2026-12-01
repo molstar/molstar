@@ -104,6 +104,22 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     button(panel(), 'Compact: one line a snapshot')!.click();
     await settle();
     expect(before.getAttribute('data-size')).not.toBe('lg');
+    button(panel(), 'Expanded: the pictures')!.click();
+    await settle();
+    // a picture that arrives replaces the tile, and is no grip (a grip is drawn only on the row's hover: the picture
+    // would be invisible at rest); the whole row is the drag handle
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await plugin.commands.run('snapshot.set-image', { key: 'snapshot-1', image: png });
+    await settle();
+    expect(rows()[0].querySelector('[data-media-placeholder]')).toBeNull();
+    expect(rows()[0].querySelector('img')).not.toBeNull();
+    expect(rows()[0].querySelector('img[data-grip]')).toBeNull();
+    await plugin.commands.run('snapshot.set-image', { key: 'snapshot-1', image: '' });
+    await settle();
+    expect(rows()[0].querySelector('[data-media-placeholder]')?.textContent).toBe('1');
+    button(panel(), 'Compact: one line a snapshot')!.click();
+    await settle();
   });
 
   it('Alt+↑ moves a row up and keeps its focus; ↑/↓ move the focus; "…" and a right-click offer Retake, Move up, Move down, Remove', async () => {
