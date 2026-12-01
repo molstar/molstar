@@ -2394,7 +2394,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   move at its next frame's commit (where the scene's bounds are known), so a move the command cannot see settled is
   remembered at that commit, if it moved the camera, and reports `changed` (its "already there" is known only then; a
   canvas idle after the request applied it at once); two moves before a frame keep the first one's camera, per view; a
-  move waiting on a canvas that ends or is replaced is dropped, so the next view's moves are remembered.
+  move waiting on a canvas that ends or is replaced is dropped, so the next view's moves are remembered. A reset says
+  "already there" before the commit where the visible scene's focus is the camera now, and goes nowhere with nothing
+  visible (Canvas3D's reset does neither); nothing is remembered for either.
 - **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
   radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.

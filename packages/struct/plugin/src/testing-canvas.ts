@@ -9,6 +9,7 @@
 // position. The native GL tests draw for real.
 
 import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -47,7 +48,13 @@ export function standInCanvasHost(
     camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) }, durationMs, {
       easing: o.easing as never,
     });
-
+  // deferred, as Canvas3D's: the visible scene's focus under the request's snapshot; an empty scene, nothing
+  const visible = Sphere3D.create(Vec3.create(0, 0, 0), 50);
+  const resolveReset = (o: Reset) => {
+    if (visible.radius <= 0) return;
+    const focus = camera.getFocus(visible.center, visible.radius);
+    camera.setState({ ...focus, ...o.snapshot }, o.durationMs ?? 0, { easing: o.easing as never });
+  };
   let pendingReset: Reset | undefined;
   const wake = new Subject<void>();
   const commited = new BehaviorSubject(0);
@@ -62,6 +69,9 @@ export function standInCanvasHost(
     wake,
     didDraw: new BehaviorSubject(0),
     commited,
+    get boundingSphereVisible() {
+      return visible;
+    },
     get isIdle() {
       return idle;
     },
@@ -93,7 +103,7 @@ export function standInCanvasHost(
       if (pendingReset) {
         const o = pendingReset;
         pendingReset = undefined;
-        resetTo(o, o.durationMs);
+        resolveReset(o);
       }
       commited.next(t);
       camera.transition.tick(t);
@@ -132,6 +142,8 @@ export function standInCanvasHost(
     contextProps,
     moves,
     input,
+    /** The visible scene's bounds a deferred reset frames (a radius of 0: an empty scene). */
+    visible,
   };
 }
 

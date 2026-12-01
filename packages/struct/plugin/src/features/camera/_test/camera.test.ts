@@ -245,6 +245,33 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
     expect(Vec3.distance(at(), start)).toBeLessThan(1e-3);
   });
 
+  it('a reset where the camera already is: "already there", nothing remembered; on an empty scene, nothing at all', async () => {
+    const { standIn, at, drain } = await onLoop();
+    const history = () => p.models.camera.history().value.length;
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    expect((await p.run('camera.reset')).changed).toBe(true);
+    await drain();
+    const n = history();
+    const reset = at();
+    const again = await p.run('camera.reset');
+    expect(again.changed).toBe(false);
+    expect(again.message).toBe('The camera is already there');
+    await drain();
+    expect(history()).toBe(n);
+    expect(Vec3.distance(at(), reset)).toBeLessThan(1e-6);
+    // nothing visible: Canvas3D's reset goes nowhere
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await drain();
+    standIn.visible.radius = 0;
+    const away = at();
+    const m = history();
+    expect((await p.run('camera.reset')).changed).toBe(false);
+    await drain();
+    expect(history()).toBe(m);
+    expect(Vec3.distance(at(), away)).toBeLessThan(1e-6);
+  });
+
   it('a view detached before its move resolved: a move on the next view attached is remembered', async () => {
     await onLoop();
     await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
