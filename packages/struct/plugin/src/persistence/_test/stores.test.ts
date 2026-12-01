@@ -91,6 +91,21 @@ describe('keys and nothing kept by default', () => {
   });
 });
 
+describe('after dispose', () => {
+  it('a preference written after dispose is never kept: no timer, nothing written after the key is free', async () => {
+    const storage = memoryStorage();
+    const timer = heldTimer();
+    const s = new StructStores({ storage, persistKey: 'after-dispose', schedule: timer.schedule });
+    s.claim();
+    await s.dispose();
+    s.writePreference('settings', { viewer: { theme: 'dark' } });
+    expect(timer.due.size).toBe(0);
+    for (const fn of [...timer.due]) fn();
+    await s.flush();
+    expect(await storage.keys('after-dispose/')).toEqual([]);
+  });
+});
+
 describe('each store round-trips', () => {
   it('F-STORE-1: settings and layout are kept, differences from the defaults only, debounced', async () => {
     const area = new MemoryStorageArea();

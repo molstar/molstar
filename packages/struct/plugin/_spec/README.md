@@ -3776,7 +3776,9 @@ opening a session never changes a preference.
 - A value carries its version and time. A reader migrates a known older version (`migrations[store][from]`), items too,
   and drops a newer or unknown one, or one whose migration throws, with one info line (`struct.storage.dropped`), the
   defaults used; a read never rejects for it.
-- Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults.
+- Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults. Dispose
+  writes what is pending, then frees the key; a preference written after it is dropped. Why: its timer would write after
+  the key was free, over the plugin made again under it.
 - **A save holds no value half dragged**: `session.save`, `session.keep-light` and `snapshot.add` `awaitsEdits` (ui
   commands §4.8): they wait for the open transactions to end before they queue, then read the engine's tree. Why before
   the lane: a transaction's last send queued behind the save would wait for it.
