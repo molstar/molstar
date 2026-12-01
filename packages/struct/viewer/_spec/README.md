@@ -1373,18 +1373,19 @@ tested in Node.
   new export (why: an image without the empty frame around it). The controls are v5's model (`CropControls`, the
   screenshot helper; the author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch,
   "Auto-crop On" / "Auto-crop Off" (pressed while on): on, every render crops to its content and the box follows; turned
-  off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once and **Reset crop**
-  (shown only while a box is not the whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that
-  is the whole frame is none. Each change is one write of the request (one step), so the switch, the buttons, the box
-  shown and the image exported always agree; the controls a row under the preview's well (v5's place: never over the
-  picture or the box's handles), the switch at its start, Crop and Reset crop at its end; the picture centred in its
-  well, the frame's aspect, at most 80 units high; Auto-crop's box shown only once the preview settled (the content box
-  of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000),
-  then the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's
-  minimum, 128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded
-  only where shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and
-  quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer
-  rows, Extra iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
+  off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels
+  not the background drawn, the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown
+  only while a box is not the whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the
+  whole frame is none. Each change is one write of the request (one step), so the switch, the buttons, the box shown and
+  the image exported always agree; the controls a row under the preview's well (v5's place: never over the picture or
+  the box's handles), the switch at its start, Crop and Reset crop at its end; the picture centred in its well, the
+  frame's aspect, at most 80 units high; Auto-crop's box shown only once the preview settled (the content box of its
+  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
+  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
+  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
+  shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality,
+  v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra
+  iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
   `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with `export.image`'s refusal
   or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write
   only there); without a clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192)

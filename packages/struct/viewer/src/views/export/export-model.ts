@@ -428,10 +428,18 @@ export class ExportImageModel {
 
   /** The content box of a preview as a crop (fractions), grown by `padding` of its size a side inside the frame. */
   #contentCrop(img: PreviewImage, padding: number): CropBox {
-    const look = (this.plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
-      'main',
-    ).value;
-    const box = contentBox(img.data, img.width, img.height, look?.background.color ?? 0, img.transparent);
+    // the background the picture is drawn on: the canvas's, the shown one over the look's (a light theme's white), as
+    // v5 crops against the canvas's renderer's (plugin › Canvas › Image: the image pass draws with the canvas's)
+    const canvas = (
+      this.plugin.models as {
+        canvas?: {
+          look(v: string): ReadonlyState<CanvasLook>;
+          shownBackground(v: string): ReadonlyState<number | undefined>;
+        };
+      }
+    ).canvas;
+    const background = canvas?.shownBackground('main').value ?? canvas?.look('main').value.background.color ?? 0;
+    const box = contentBox(img.data, img.width, img.height, background, img.transparent);
     const r = withMargin(box, img.width, img.height, padding);
     return { x: r.x / img.width, y: r.y / img.height, width: r.width / img.width, height: r.height / img.height };
   }

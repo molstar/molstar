@@ -2368,7 +2368,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
   (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
   by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
-  shows again. An image is always of the look's background.
+  shows again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer:
+  the picture is of the background shown (open: the look's needs the pass to honour `renderer.backgroundColor`).
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
@@ -2446,21 +2447,22 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the
   request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
-  canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
-  transparency and overlays (axes, scale drawn into the pixels; the Legend, the themes in use as the canvas corner has
-  them, `lookMenu.legends`, drawn over the top-right corner after a crop and into every frame of a video, the top-left
-  mirrored when the document reads right to left: `legend-overlay.ts`, its swatches and a gradient's ramp (its first and
-  last labels at its ends) into the RGBA, its words through a 2D canvas where the platform has one), illumination at
-  `config.illumination.exportIterations`, or, a person's choice on the request, v5's
-  `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many times, an
-  iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are untouched;
-  the export is never a step (`output`).
+  canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
+  shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,
+  the themes in use as the canvas corner has them, `lookMenu.legends`, drawn over the top-right corner after a crop and
+  into every frame of a video, the top-left mirrored when the document reads right to left: `legend-overlay.ts`, its
+  swatches and a gradient's ramp (its first and last labels at its ends) into the RGBA, its words through a 2D canvas
+  where the platform has one), illumination at `config.illumination.exportIterations`, or, a person's choice on the
+  request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many
+  times, an iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are
+  untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
-  rendered); `auto` is the render's content box (pixels not the background's, or not transparent) with a margin of
-  `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame (`withMargin`), at least `minPx`
-  a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at the picture's border). PNG by
-  core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder
-  (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+  rendered); `auto` is the render's content box (pixels not the background drawn, the canvas's renderer's as v5's
+  `canvasProps.renderer.backgroundColor`, or not transparent: a light theme's white read as content made the whole
+  frame) with a margin of `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame
+  (`withMargin`), at least `minPx` a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at
+  the picture's border). PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by
+  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.

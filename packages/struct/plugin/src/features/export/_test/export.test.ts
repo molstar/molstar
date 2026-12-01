@@ -225,6 +225,24 @@ describe('one image path: export.image and StructView.image', () => {
     expect([...auto.subarray(27 * 55 * 4 + 27 * 4, 27 * 55 * 4 + 27 * 4 + 4)]).toEqual([...pixelAt(100, 50)]);
   });
 
+  it('auto compares against the background drawn, the canvas’s (a shown white over the look’s black), as v5', async () => {
+    const fake = fakeImagePass();
+    const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    await p.plugin.commands.run('canvas.set-shown-background', { color: 0xffffff });
+    try {
+      await p.plugin.settle();
+      const auto = (await view.image({
+        size: { width: 200, height: 100 },
+        crop: 'auto',
+        format: 'rgba',
+      })) as Uint8Array;
+      // the disc and its margin (55 px a side), never the whole frame read as content against the look's black
+      expect(auto.length).toBe(55 * 55 * 4);
+    } finally {
+      await p.plugin.commands.run('canvas.set-shown-background', { color: null });
+    }
+  });
+
   it("Auto-crop's margin is kept inside the frame: a box at the edge grows inward only", () => {
     expect(withMargin({ x: 10, y: 10, width: 100, height: 50 }, 200, 100, 0.05)).toEqual({
       x: 5,

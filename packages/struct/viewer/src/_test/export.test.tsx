@@ -540,6 +540,31 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
     m.dispose();
   });
 
+  it('Crop and Auto-crop compare against the background drawn (a light theme’s shown white), never the look’s', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.setAutoCrop(false);
+    // a dark square in the middle of a white frame: the canvas shows white over the look's black
+    await plugin.commands.run('canvas.set-shown-background', { color: 0xffffff });
+    const w = 40;
+    const data = new Uint8Array(w * w * 4).fill(255);
+    for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) data.set([20, 60, 40, 255], (y * w + x) * 4);
+    m.previewImage.set({ data, width: w, height: w, transparent: false });
+    plugin.models.export.setPreview('settled');
+    try {
+      expect(await m.cropToContent()).toBe(true);
+      const box = m.crop.value!;
+      // the square and v5's tenth around it, not the whole frame
+      expect(box.width).toBeLessThan(0.7);
+      expect(box.x).toBeGreaterThan(0.15);
+      m.setAutoCrop(true);
+      plugin.models.export.setPreview('settled');
+      expect(m.autoBox.value!.width).toBeLessThan(0.7);
+    } finally {
+      await plugin.commands.run('canvas.set-shown-background', { color: null });
+      m.dispose();
+    }
+  });
+
   it('Crop: once, the settled preview’s content with v5’s tenth around it; Auto-crop off, the box the one exported', async () => {
     const m = new ExportImageModel(plugin, ports);
     m.setAutoCrop(false);

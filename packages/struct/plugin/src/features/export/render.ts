@@ -69,12 +69,21 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
       maxIterations: iterations,
       ...(ill?.targetIterationTimeMs ? { targetFps: 1000 / ill.targetIterationTimeMs } : {}),
     },
-    // the look's background, never the one shown over it
+    // the look's background asked for; the engine's image pass draws with the canvas's own renderer, so the picture's
+    // background is the canvas's (`drawnBackground`), what Auto-crop compares against
     renderer: {
       ...p.renderer,
       backgroundColor: env.look.background.color as ImageProps['renderer']['backgroundColor'],
     },
   };
+}
+
+/**
+ * The background the picture is drawn on: the canvas's renderer's (v5's `canvasProps.renderer.backgroundColor`), the
+ * shown one over the look's (a light theme's white). Auto-crop and Crop compare against it, never the look's color.
+ */
+export function drawnBackground(c: Pick<Canvas3D, 'props'>): number {
+  return c.props.renderer.backgroundColor as number;
 }
 
 /** The box of what is drawn: pixels not transparent, or not the background's color; the whole frame when empty. */
@@ -211,7 +220,7 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     const transparent = req.transparent ?? env.look.background.transparent;
     const r = atLeast(
       withMargin(
-        contentBox(data, width, height, env.look.background.color, transparent),
+        contentBox(data, width, height, drawnBackground(c), transparent),
         width,
         height,
         env.config.export.crop.autoMargin,
