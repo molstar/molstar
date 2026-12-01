@@ -1,0 +1,188 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Viewer/Docs/Features" />
+
+# Features
+
+What is built, area by area. Each area names its stories (the viewer with the real plugin, each with its design notes
+and a strip of the commands it ran) and the spec section that holds its rules. Every action below is a command, so a
+host or an agent can do what the person does.
+
+The viewer's frame is a **rail** of panels beside the **stage** (the 3D canvas and the chrome over it). The rail's head
+is Home; its strip the work (Scene, Selection, Snapshots, Export, and an extension's tabs); its foot History, Settings,
+Help and the theme. Under 720 px of its own width the viewer goes compact: the panels become a bottom sheet
+([Viewer › Compact](?path=/story/struct-viewer-viewer--compact)).
+
+## Home
+
+Where a session starts. v5's load actions are its wells, each with v5's fields where they were: Download structure (PDB,
+PDB-IHM, AlphaFold DB, Model Archive and more, with their servers and encodings), Download density, Download file, Load
+trajectory, Download, Paste data, and Open files (choose or drop files). Under them, an extension's import section
+(Zenodo's); above them, once something is loaded, the session line with Clear.
+
+[Empty](?path=/story/struct-viewer-home--empty) · [Loaded](?path=/story/struct-viewer-home--loaded) ·
+[Open files](?path=/story/struct-viewer-home--open-files) ·
+[A failed load](?path=/story/struct-viewer-home--a-failed-load)
+
+Spec: `packages/struct/viewer/_spec/README.md › Home`, `packages/struct/plugin/_spec/README.md › Loading › Formats`.
+
+## Scene
+
+What is loaded, as a tree: each structure with its components and their representations, its entities, its frames and
+its Other group (an extension's rows: a symmetry, a PAE plot); volumes with their isosurfaces, slices and streamed
+density; particle lists. A row's eye shows or hides it, a pick opens its inspector (a representation's whole form, a
+component's look), a double-click focuses it. The toolbar opens Preset and Styles.
+
+[One structure](?path=/story/struct-viewer-scene--one-structure) · [Focused](?path=/story/struct-viewer-scene--focused)
+· [Entities](?path=/story/struct-viewer-scene--entities) · [Same names](?path=/story/struct-viewer-scene--same-names) ·
+[Other row](?path=/story/struct-viewer-scene--other-row)
+
+Volumes: [a map with a slice](?path=/story/struct-viewer-volume--map-with-slice),
+[a direct volume](?path=/story/struct-viewer-volume--direct-volume),
+[streamed X-ray density](?path=/story/struct-viewer-volume--streamed-xray),
+[an EM map](?path=/story/struct-viewer-volume--em-map). Particles:
+[a list with its targets](?path=/story/struct-viewer-particles--list-with-targets),
+[a list read by tiles](?path=/story/struct-viewer-particles--tiled-list).
+
+Spec: `packages/struct/viewer/_spec/README.md › Scene`, `packages/struct/viewer/_spec/README.md › Volume`,
+`packages/struct/viewer/_spec/README.md › Particles`.
+
+## Selection
+
+One selection, shared by the canvas, the band, the scene and every command that takes it. The Selection panel says what
+is selected and what to do with it: show it as, color it, hide it, measure, label, focus, save it under a name. The
+selection bar over the canvas carries the common actions while something is selected; clearing it offers Restore. The
+tools take the canvas while on: **Measure** (distances, angles, dihedrals, labels), **Clipping** (cut through a
+structure, keep a part whole), **Move** (move a copy by hand), **Superpose** (pick atoms in two structures, or align
+them).
+
+[Selected](?path=/story/struct-viewer-selection--selected) ·
+[Hide the solvent](?path=/story/struct-viewer-selection--hide-the-solvent) ·
+[Measure](?path=/story/struct-viewer-selection--measure) · [Clipping](?path=/story/struct-viewer-selection--clipping) ·
+[Move](?path=/story/struct-viewer-selection--move) · [Superpose](?path=/story/struct-viewer-selection--superpose)
+
+Spec: `packages/struct/viewer/_spec/README.md › Selection`, `packages/struct/plugin/_spec/README.md › Tools`.
+
+## The sequence band
+
+The loaded complex as one row over the canvas, drawn by Seq\*: a block a chain, the ruler on top, the residues as boxes.
+Hover and selection are the canvas's: a click adds to the selection, a double-click focuses. Its node in Scene lists the
+chains and the tracks; an extension adds tracks (PAE's). Trajectories and NMR models play as frames, with their row in
+Scene and their chip in the stage.
+
+[Band](?path=/story/struct-viewer-sequence--band) · [Tracks](?path=/story/struct-viewer-sequence--tracks) ·
+[1,000 chains](?path=/story/struct-viewer-sequence--big-structure) ·
+[A trajectory](?path=/story/struct-viewer-sequence--trajectory) ·
+[NMR models](?path=/story/struct-viewer-sequence--nmr-models)
+
+Spec: `packages/struct/viewer/_spec/README.md › Sequence`, `packages/struct/viewer/_spec/README.md › Trajectory`.
+
+## Looks
+
+Presets (whole looks for a structure: Polymer and ligand, Atomic detail, …, and your own saved ones), quick styles,
+color themes as painted tiles, a palette, style layers (transparency, emissive, a color over a part), the legends of the
+themes in use, and the canvas's own look (lighting, outline, background) in Canvas settings.
+
+[Preset](?path=/story/struct-viewer-looks--preset) · [Styles](?path=/story/struct-viewer-looks--styles) ·
+[Style layers](?path=/story/struct-viewer-looks--style-layers) · [Color by](?path=/story/struct-viewer-looks--color-by)
+· [Palette](?path=/story/struct-viewer-looks--palette) · [Legends](?path=/story/struct-viewer-looks--legends) ·
+[Canvas settings](?path=/story/struct-viewer-looks--canvas-settings)
+
+Spec: `packages/struct/viewer/_spec/README.md › Looks`, `packages/struct/plugin/_spec/README.md › Presets`,
+`packages/struct/plugin/_spec/README.md › Themes`.
+
+## Snapshots and Story
+
+Snapshots are steps of a story: each keeps the scene, the camera and a description in Markdown, with links that show a
+step, light a part or run a safe command. The Snapshots tab lists them with their thumbnails, and its editor changes a
+step's title, description, what it keeps and how it moves to the next. The Story panel plays them, the playback bar
+steps through them, and a session or a MolViewSpec file with a story opens on it.
+
+[Eight snapshots](?path=/story/struct-viewer-snapshots--eight-snapshots) ·
+[Editor](?path=/story/struct-viewer-snapshots--editor) ·
+[Story with links](?path=/story/struct-viewer-snapshots--story-with-links) · MolViewSpec stories:
+[Kinase](?path=/story/struct-viewer-molviewspec-stories--kinase),
+[Animation](?path=/story/struct-viewer-molviewspec-stories--animation)
+
+Spec: `packages/struct/viewer/_spec/README.md › Snapshots`, `packages/struct/viewer/_spec/README.md › Story`,
+`packages/struct/plugin/_spec/README.md › Session › Snapshots`.
+
+## Animation
+
+The Animation tab plays what this plugin can play: the camera spinning or rocking, a trajectory's frames, the snapshots,
+and v5's state animations (unwind an assembly, spin a structure, explode its units, interpolate snapshots); and it
+applies a wiggle to the representations. Video export (an extension) records an animation or a story.
+
+[Video export › Spin](?path=/story/struct-viewer-extensions-video-export--spin) ·
+[Story](?path=/story/struct-viewer-extensions-video-export--story)
+
+Spec: `packages/struct/viewer/_spec/README.md › Animation`,
+`packages/struct/plugin/_spec/README.md › Canvas › Animation`.
+
+## Export
+
+One tab for everything that leaves the viewer: an image (its preview and crop, size, transparency, the axes, scale and
+legend drawn in), the camera's facts, the session and the state, the models, geometry (an extension), a video (an
+extension).
+
+[Image](?path=/story/struct-viewer-export--image) · [Camera](?path=/story/struct-viewer-export--camera) ·
+[Files](?path=/story/struct-viewer-export--files)
+
+Spec: `packages/struct/viewer/_spec/README.md › Export`, `packages/struct/plugin/_spec/README.md › Canvas › Image`.
+
+## The consoles
+
+The places to see and drive everything directly:
+
+- **The command menu** (Cmd/Ctrl+K): every command, as a sentence with its params inline, its key, and why it cannot run
+  now. Prefixes switch it to another language: the command language's PyMOL and VMD commands, a query.
+  [Browsing](?path=/story/struct-viewer-command-menu--browsing) ·
+  [A sentence](?path=/story/struct-viewer-command-menu--sentence) ·
+  [Two structures](?path=/story/struct-viewer-command-menu--two-structures)
+- **The console** (the command language extension): PyMOL and VMD commands and scripts, each line a run.
+  [After runs](?path=/story/struct-viewer-extensions-console--after-runs)
+- **The state tree**: the engine's cells for experts, each cell's whole form.
+  [The page](?path=/story/struct-viewer-statetree--the-page) ·
+  [A failed cell](?path=/story/struct-viewer-statetree--failed-cell)
+- **History and Log**: the steps (undo to any of them) over the log of what was said.
+  [After work](?path=/story/struct-viewer-history--after-work) ·
+  [A running task](?path=/story/struct-viewer-history--running-task)
+- **Help**: the basics, the clicks by mode, and every key, searchable and remappable.
+  [Keys](?path=/story/struct-viewer-help--keys) · [Remap](?path=/story/struct-viewer-help--remap)
+
+Spec: `packages/struct/viewer/_spec/README.md › Command menu`, `packages/struct/viewer/_spec/README.md › State tree`,
+`packages/struct/viewer/_spec/README.md › History and Log`, `packages/struct/viewer/_spec/README.md › Help`,
+`packages/extensions/command-language/_spec/README.md › 11.2 The Console`.
+
+## Settings
+
+One tab with two parts: the canvas (part of the scene: undone step by step, kept in snapshots and sessions), then your
+preferences (kept between visits, never in a session): appearance, camera controls, performance, behaviors (what the
+viewer does on its own, each with an off switch), storage. One search covers both; an extension adds its section.
+
+[Settings](?path=/story/struct-viewer-settings--settings) ·
+[An extension's section](?path=/story/struct-viewer-settings--extension-section) ·
+[Search](?path=/story/struct-viewer-settings--search) ·
+[Storage full](?path=/story/struct-viewer-settings--storage-full)
+
+Spec: `packages/struct/viewer/_spec/README.md › Settings`, `packages/struct/plugin/_spec/README.md › Persistence`.
+
+## The extensions
+
+The app composes Mol\*'s extensions, each a plugin part (commands, formats, themes, presets) and, where it shows
+something, a viewer part (a Scene row, a pane, a section). Most are lazy: a stub until first used.
+
+| Extension         | What it adds                                                     | Stories                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Assembly symmetry | RCSB PDB's symmetry of an assembly, its axes and a coloring      | [Shown](?path=/story/struct-viewer-extensions-assembly-symmetry--shown), [Failed](?path=/story/struct-viewer-extensions-assembly-symmetry--failed) |
+| Model Archive     | the PAE plot of a predicted model, docked or floating, its track | [Docked](?path=/story/struct-viewer-extensions-pae--docked), [Band track](?path=/story/struct-viewer-extensions-pae--band-track)                   |
+| Video export      | a video of an animation or a story                               | [Spin](?path=/story/struct-viewer-extensions-video-export--spin), [Rendering](?path=/story/struct-viewer-extensions-video-export--rendering)       |
+| Command language  | PyMOL and VMD commands: the console and the menu's prefixes      | [Empty](?path=/story/struct-viewer-extensions-console--empty), [A script given](?path=/story/struct-viewer-extensions-console--chip)               |
+| Backgrounds       | v5's background styles (a gradient, an image, a skybox)          | the app's Canvas settings › Background                                                                                                             |
+| Geometry export   | the scene as glTF, STL, OBJ, USDZ                                | the app's Export › Geometry ([without it](?path=/story/struct-viewer-export--files), the section says whose it is)                                 |
+| Zenodo            | a record's files on Home                                         | the app's Home                                                                                                                                     |
+| and more          | PDBe, RCSB, wwPDB, G3D, ANVIL, DNATCO, SB NCBR, Kinemage, debug  | each with its spec in `packages/extensions/<name>/_spec/`                                                                                          |
+
+Specs: `packages/extensions/assembly-symmetry/_spec/README.md › Two entries, both lazy`,
+`packages/extensions/model-archive/_spec/README.md › Viewer part`,
+`packages/extensions/video-export/_spec/README.md › Viewer part`.
