@@ -24,8 +24,7 @@ was checked at this plan (2026-12-01, below). The loop is slice-6's with its fol
   `packages/sequences` and Prism. `@molstar/prism-*` — nine extensions (anvil, assembly-symmetry, command-language,
   geo-export, kinemage, model-archive, model-export, video-export, zenodo: their `prism-*` exports, ten in all),
   `apps/prism-viewer`, `examples/minimal-prism-viewer`, and **two examples that are not Prism's: `examples/bond-providers`
-  and `examples/mvs-stories`** (their Prism dependency: ported to the struct viewer, or the dependency dropped — the
-  author's call, Gate 0).
+  and `examples/mvs-stories`** (ported to the struct viewer: Gate 0).
 - **Elsewhere**: `scripts/deploy.js` (`prism/`), `storybook/packages.ts` (Prism's registrations), `.github/workflows/
   node.yml`, `scripts/workspace/inventory.json` (12 entries), the root `tsconfig.json` references, `vitest.config.ts`
   (the excludes and `packages/prism/**` filters every run uses), the docs site (`apps/docs`: 6 pages mention Prism),
@@ -40,7 +39,7 @@ the lockfile, `storybook/packages.ts`, `vitest.config.ts`).
 
 | Lane | Model | What |
 |---|---|---|
-| **REMOVE** | strong | Delete `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, `packages/ai`, `packages/sequences`; the extensions' Prism parts (their `prism-*` files and exports, `@molstar/prism-*` dependencies, their tests and stories); `examples/bond-providers` and `examples/mvs-stories` as Gate 0 decides; Prism out of `scripts/deploy.js`, `storybook/packages.ts`, CI, the inventory, the references, `vitest.config.ts` (the `packages/prism/**` filter and anything only Prism used), Biome's blocks; the docs site's Prism pages and `AGENTS.md`'s rows; `.v6/` plans that describe Prism marked historical, not rewritten; a `.v6/plans/breaking-v6-changes.md` entry (the packages gone). Checks: the whole quick and medium lanes, `check:workspace`, `npx tsc -b`, `pnpm build`, `pnpm deploy:local` (the deploy without `prism/`) |
+| **REMOVE** | strong | Delete `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, `packages/ai`, `packages/sequences`; the extensions' Prism parts (their `prism-*` files and exports, `@molstar/prism-*` dependencies, their tests and stories); `examples/bond-providers` and `examples/mvs-stories` ported to the struct viewer first (Gate 0: what each shows, kept, on `@molstar/struct-viewer`; their look in the built example), then Prism deleted; Prism out of `scripts/deploy.js`, `storybook/packages.ts`, CI, the inventory, the references, `vitest.config.ts` (the `packages/prism/**` filter and anything only Prism used), Biome's blocks; the docs site's Prism pages and `AGENTS.md`'s rows; `.v6/` plans that describe Prism marked historical, not rewritten; a `.v6/plans/breaking-v6-changes.md` entry (the packages gone). Checks: the whole quick and medium lanes, `check:workspace`, `npx tsc -b`, `pnpm build`, `pnpm deploy:local` (the deploy without `prism/`) |
 | **RENAME** | Sonnet | `@molstar/seqx-*` → `@molstar/seq-*` in each package (core, viewer, ext-rondo, examples, storybook: the x dropped), every import, export map, inventory entry and reference; Storybook's `Seq* (next)` group → `Seq*` (`storybook/packages.ts`, `preview.ts`'s sort, the docs pages' titles and links, the docs test's story ids); `packages/seq`'s AGENTS.md and specs' names; the test command's excludes that named the old Seq*. Checks: as REMOVE's |
 
 Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time, the record.
@@ -48,8 +47,8 @@ Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time,
 ## Gate 0 (the author)
 
 1. The lanes as listed: REMOVE, then RENAME.
-2. `examples/bond-providers` and `examples/mvs-stories`: port to the struct viewer, or drop their Prism dependency
-   (show their content another way), or remove them?
+2. ~~`examples/bond-providers` and `examples/mvs-stories`~~: ported to the struct viewer (the author, 2026-12-01: "Port
+   to struct viewer").
 3. The `.v6/` designs and plans that describe Prism and the AI harness: keep as history (marked) or delete?
 4. Slice-6's fold-back merged into the method (B1–B9) before REMOVE starts.
 
