@@ -520,3 +520,6 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
   last row (tree §1).
 - **A resize bar's double-click** fits its pane to its content (the sequence panel, the side panel): shell §3.3.
+- **Sticky search**: a view toolbar leading with a field, first in a scrolling view body (Settings' search), stays at
+  the top while the content scrolls under it, on the view's surface. Scene's search and the State tree's filter sit
+  above their own scrolling trees and stay already.

@@ -552,3 +552,14 @@
   justify-content: center;
   min-width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
 }
+
+/* A search or filter field leading a view's scrolling body (Settings' search; any view's toolbar that starts with a
+   field): it stays at the top while the content scrolls under it (styles §10), on the view's surface, over the body's
+   top padding. */
+.bodyContent .toolbar:first-child:has(> input) {
+  position: sticky;
+  top: calc(-1 * var(--msui-space-1));
+  z-index: 1;
+  box-shadow: 0 calc(-1 * var(--msui-space-1)) 0 var(--msui-surface);
+  background: var(--msui-surface);
+}

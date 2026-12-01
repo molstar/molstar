@@ -493,5 +493,13 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   justify-content: center;
   display: inline-flex;
 }
+
+.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {
+  top: calc(-1 * var(--msui-space-1));
+  z-index: 1;
+  box-shadow: 0 calc(-1 * var(--msui-space-1)) 0 var(--msui-surface);
+  background: var(--msui-surface);
+  position: sticky;
+}
 }
 `);
