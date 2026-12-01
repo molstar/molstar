@@ -9,7 +9,11 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ChargeLabel } from '../struct/charges.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Task } from '@molstar/core/task';
+import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
+import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
+import { ChargeLabel, Engines } from '../struct/charges.js';
 import { type ChargeSet, ChargeThemeName, SbNcbr } from '../struct-plugin.js';
 import { chargesCif } from './struct-fixtures.js';
 
@@ -103,5 +107,35 @@ describe('SB NCBR partial charges (Struct*)', () => {
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
     expect(line(p, structure, 0)).toBe('Atom charge: -0.4000');
+  });
+
+  it('setting the set leaves every other model property as it is (the node is written with the set only)', async () => {
+    const { p, structure } = await setup();
+    await p.extensions.load('sb-ncbr');
+    const engine = Engines.get(p.models)!;
+    const Other = CustomModelProperty.createProvider({
+      label: 'Other',
+      descriptor: CustomPropertyDescriptor({ name: 'test-other-model-property' }),
+      type: 'static',
+      defaultParams: { source: PD.Numeric(1) },
+      getParams: () => ({ source: PD.Numeric(1) }),
+      isApplicable: () => true,
+      obtain: async (_ctx, _data, props) => ({ value: `read from ${props.source}` }),
+    });
+    engine.customModelProperties.register(Other, false);
+    try {
+      const model = p.models.scene.structureData(structure)!.model;
+      await engine.runTask(
+        Task.create('Other', (runtime) =>
+          Other.attach({ runtime, assetManager: engine.managers.asset }, model, { source: 5 }),
+        ),
+      );
+      expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).ok).toBe(true);
+      await p.settle();
+      expect(Other.props(model).source).toBe(5);
+      expect(Other.get(model).value).toBe('read from 5');
+    } finally {
+      engine.customModelProperties.unregister('test-other-model-property');
+    }
   });
 });

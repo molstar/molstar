@@ -213,13 +213,10 @@ export function chargeCommands(ctx: StructExtensionContext): StructCommand[] {
           properties: { ...p.properties, [PropName]: values },
         } as never);
       } else {
-        const defaults = PD.getDefaultValues(engine.customModelProperties.getParams(model)) as PropertiesParams;
+        // the set only: every other property is left as it is (its params never written here)
         b.to(modelRef.ref).apply(
           StateTransformer.get(ModelPropertiesTransformer) as never,
-          {
-            autoAttach: defaults.autoAttach.filter((n) => n !== PropName),
-            properties: { ...defaults.properties, [PropName]: values },
-          } as never,
+          { autoAttach: [], properties: { [PropName]: values } } as never,
         );
       }
       let changed = Changed.get(engine);

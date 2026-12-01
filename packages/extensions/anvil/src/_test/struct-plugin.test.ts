@@ -7,7 +7,12 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { Task } from '@molstar/core/task';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
+import { CustomStructureProperty } from '@molstar/model/props/common/custom-structure-property';
+import { Engines } from '../struct/engine.js';
 import { Anvil, type MembraneInfo, MembraneKind, type MembraneModel, type MembraneRow } from '../struct-plugin.js';
 
 // ANVIL's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: crambin (1CRN, one
@@ -123,6 +128,37 @@ describe('ANVIL (Struct* plugin part)', () => {
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
     expect(row(p, structure).settings.minThickness).toBe(20);
+  });
+
+  it("fitting leaves every other structure property as it is (the node is written with ANVIL's settings only)", async () => {
+    const { plugin: p, structure } = await setup();
+    await p.extensions.load('anvil');
+    const engine = Engines.get(p.models)!.engine;
+    // another property, read with params not its defaults (a report read for a given source)
+    const Other = CustomStructureProperty.createProvider({
+      label: 'Other',
+      descriptor: CustomPropertyDescriptor({ name: 'test-other-property' }),
+      type: 'root',
+      defaultParams: { source: PD.Numeric(1) },
+      getParams: () => ({ source: PD.Numeric(1) }),
+      isApplicable: () => true,
+      obtain: async (_ctx, _data, props) => ({ value: `read from ${props.source}` }),
+    });
+    engine.customStructureProperties.register(Other, false);
+    try {
+      const s = p.models.scene.structureData(structure)!;
+      await engine.runTask(
+        Task.create('Other', (runtime) =>
+          Other.attach({ runtime, assetManager: engine.managers.asset }, s, { source: 5 }),
+        ),
+      );
+      expect((await run(p, 'anvil.fit', { structure, adjust: 0 })).ok).toBe(true);
+      await p.settle();
+      expect(Other.props(s.root).source).toBe(5);
+      expect(Other.get(s.root).value).toBe('read from 5');
+    } finally {
+      engine.customStructureProperties.unregister('test-other-property');
+    }
   });
 
   it("is refused where ANVIL does not apply (a ligand only), naming why; the preset greyed with v5's reason", async () => {

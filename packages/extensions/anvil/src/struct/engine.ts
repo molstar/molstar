@@ -169,14 +169,13 @@ export async function place(engine: Engine, ref: string, s: Structure, settings:
     } as never);
     holder = b.to(node.ref);
   } else if (settings) {
-    const defaults = PD.getDefaultValues(engine.customStructureProperties.getParams(s)) as PropertiesParams;
-    holder = b.to(ref).apply(
-      StateTransformer.get(PropertiesTransformer) as never,
-      {
-        autoAttach: defaults.autoAttach.filter((n) => n !== PropName),
-        properties: { ...defaults.properties, [PropName]: settings },
-      } as never,
-    ) as never;
+    // ANVIL's own params only: every other property is left as it is (its params never written here)
+    holder = b
+      .to(ref)
+      .apply(
+        StateTransformer.get(PropertiesTransformer) as never,
+        { autoAttach: [], properties: { [PropName]: settings } } as never,
+      ) as never;
   } else holder = b.to(node?.ref ?? ref);
   const shown = membraneRef(engine, ref);
   const parent = shown ? engine.state.data.tree.transforms.get(shown)?.parent : undefined;
