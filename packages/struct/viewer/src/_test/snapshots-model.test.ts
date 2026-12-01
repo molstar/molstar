@@ -119,8 +119,17 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     await m.setKey('start');
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['start', 'site']);
     expect(plugin.models.snapshots.steps.value[1].description).toBe('Back to [the start](#start).');
-    // the step keeps its pick under its new key
+    // the step keeps its pick under its new key, never unpicked between (no flicker, the focus kept)
     expect(m.picked.value).toBe('start');
+    const seen: (string | undefined)[] = [];
+    const sub = m.picked.subscribe((v) => seen.push(v));
+    // renamed from elsewhere (the command menu, a host): the pick follows too
+    await plugin.commands.run('snapshot.set-key', { key: 'start', to: 'intro' });
+    expect(m.picked.value).toBe('intro');
+    await m.setKey('first');
+    expect(m.picked.value).toBe('first');
+    expect(seen).not.toContain(undefined);
+    sub.unsubscribe();
     m.dispose();
   });
 

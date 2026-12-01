@@ -162,10 +162,17 @@ export class SnapshotsPanelModel {
     this.listView = derive(kept, (k) => (k.view === 'expanded' ? 'expanded' : 'compact'));
     const fallback = host.plugin.config.snapshot.include;
     this.include = derive(kept, (k) => k.include ?? fallback);
-    // the picked step gone (removed, the list replaced): nothing picked
+    // the picked step renamed (`snapshot.set-key`, here or elsewhere: the same place, the only key new to the list)
+    // keeps its pick under its new key; gone (removed, the list replaced), nothing is picked
+    let keys = snaps.steps.value.map((x) => x.key);
     const sub = snaps.steps.subscribe((steps) => {
+      const before = keys;
+      keys = steps.map((x) => x.key);
       const p = this.picked.value;
-      if (p !== undefined && !steps.some((x) => x.key === p)) this.picked.set(undefined);
+      if (p === undefined || keys.includes(p)) return;
+      const at = before.indexOf(p);
+      const renamed = at >= 0 && keys.length === before.length && !before.includes(keys[at]) ? keys[at] : undefined;
+      this.picked.set(renamed);
     });
     this.#stopPicked = () => sub.unsubscribe();
     const delay = host.plugin.config.snapshot.playDelayMs;
@@ -336,10 +343,8 @@ export class SnapshotsPanelModel {
   async setKey(to: string) {
     const key = this.picked.value;
     if (key === undefined || this.keyProblem(to) || to.trim() === key) return undefined;
-    const r = await this.#run('snapshot.set-key', { key, to: to.trim() });
-    // the step keeps its pick under its new key (the old key's going unpicked it)
-    if (r.ok) this.picked.set(to.trim());
-    return r;
+    // the pick follows the rename (the list's subscription above)
+    return this.#run('snapshot.set-key', { key, to: to.trim() });
   }
 
   setDescription(description: string) {

@@ -1217,9 +1217,10 @@ edits are saved, never undone (plugin › Session › Snapshots).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
   in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
   none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
-  unpicks (the scene stays), as Scene's rows; the picked step gone, nothing is picked; Retake and "…" on hover ("…":
-  Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or
-  Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row. The view switches in place: no row is made again.
+  unpicks (the scene stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone,
+  nothing is picked; Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
+  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row. The view
+  switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
