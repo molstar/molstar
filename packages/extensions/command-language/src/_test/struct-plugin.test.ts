@@ -195,6 +195,19 @@ describe('the command language on Struct*: a submission', () => {
       expect(s).not.toMatch(/the query|#ff0000|Show sticks as/);
   });
 
+  it("PyMOL's transparency is how transparent (1 fully, 0.5 half), for every *_transparency", async () => {
+    const p = await with1cbs();
+    const said = async (line: string) => {
+      const r = await run(p, 'pymol', line);
+      expect(r.ok, r.message).toBe(true);
+      return r.message;
+    };
+    expect(await said('set transparency, 1, resn REA')).toMatch(/atoms 100% transparent/);
+    expect(await said('set cartoon_transparency, 1, chain A')).toMatch(/atoms 100% transparent/);
+    expect(await said('set stick_transparency, 0.5, resn REA')).toMatch(/atoms 50% transparent/);
+    expect(await said('set sphere_transparency, 0, resn REA')).toMatch(/atoms 0% transparent/);
+  });
+
   it('a typed line that does not read stays at the field (reporting › Language: a check before a run), unlogged', async () => {
     const p = await with1cbs();
     const console = commandLanguageModels((await loaded(p)).models)!.console;

@@ -31,7 +31,7 @@ function number(value: string, at: Span, min = -Infinity, max = Infinity): numbe
 const transparency =
   (reps: readonly RepType[] | undefined, what: string): PymolSetting['set'] =>
   (value, at, a, c) => {
-    const alpha = number(value, at, 0, 1);
+    const transparency = number(value, at, 0, 1);
     if (reps) {
       c.report(
         warning(
@@ -41,7 +41,7 @@ const transparency =
         ),
       );
     }
-    return [{ kind: 'transparency', sel: a.sel('selection'), alpha, ...(reps ? { reps } : {}) }];
+    return [{ kind: 'transparency', sel: a.sel('selection'), transparency, ...(reps ? { reps } : {}) }];
   };
 
 const size =

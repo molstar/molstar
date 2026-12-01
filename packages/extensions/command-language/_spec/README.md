@@ -86,7 +86,10 @@ runtime alike, name the file's line. A script that runs itself stops (8 deep at 
 
 `ir.ts`: what to do in Mol\* terms, whoever typed it. JSON-safe (selections are MolQL), each command with its place and
 text. One person's command may be several IR commands (`as` hides and shows; `util.cbag` colors per element), never the
-reverse. Representations are the people's words (`sticks`, `mesh`, `tube`); the host maps them (`reps.ts`).
+reverse. Representations are the people's words (`sticks`, `mesh`, `tube`); the host maps them (`reps.ts`). Values are
+the people's too: a `transparency` is how transparent (PyMOL's: 0 opaque, 1 fully), never an alpha; Struct\*'s host
+gives it to the transparency layer as is. Why: the field once named `alpha` was read as an opacity by one host and as a
+transparency by another (`set transparency, 1` made atoms 0% transparent).
 
 ### 4.3 Selections: objects and names
 
