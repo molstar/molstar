@@ -198,8 +198,8 @@ export interface ShellViewDef {
   readonly persistent?: boolean;
   /**
    * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
-   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip only while
-   * shown; its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
+   * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
    */
   readonly onDemand?: boolean;
   /**
