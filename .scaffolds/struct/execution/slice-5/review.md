@@ -147,6 +147,19 @@ Entries as `feedback.md` › How to add an entry:
   also allow "double click" on the resize bar to auto-size?"); one shared pattern for every resize bar (the side panel's
   too) — minor — decision: open
 
+### The camera's transitions
+
+- The camera, Reset and Orient (1TQN) — saw: right after the load, Reset then Orient snaps; after a few more moves,
+  alternating Reset and Orient, it starts animating (the author: "sometimes the camera should animate, but just snaps";
+  "quite common") — expected: every command's move animates (`config.camera.transition`), from the first — **major** —
+  decision: open. Repro: load 1TQN; Reset the camera; Orient (snaps); move the camera, alternate Reset and Orient a few
+  times (it animates). Likely the same cause as Snapshots' Play ("the camera's transition only sometimes", above): one
+  investigation for both. What the command path does (`features/camera/index.ts`): every move goes through `duration()`
+  (the config's, 0 only under the device's reduced motion) into the engine's camera manager; so the snap is decided
+  below, in the engine (`Canvas3D`'s transitions, `requestCameraReset`), or by a state after the load (a first view
+  attached, `takePending` at 0 ms; the scene's bounds settling). Not reproduced yet; first a failing test that runs
+  Reset then Orient on a fresh load and checks a transition ran.
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
