@@ -5,14 +5,14 @@
  */
 
 // The app's URL (F-URL-1, F-URL-3; viewer › The app): what it loads after ready, in a fixed order, as origin
-// `url`, and the UI options. So far `?snapshot-url=` (a saved state: the Snapshots tab's share link, v5's), `?pdb=`
+// `url`, and the UI options. So far `?snapshot-url=` (a saved state, v5's; this viewer makes no share link), `?pdb=`
 // (database ids, comma or space separated) and `?embedded=1`; the other parameters land with their lanes, each in its
 // place in the order.
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 
 export interface UrlOptions {
-  /** A saved state to open first (`?snapshot-url=`, v5's; a share link's): `session.open { url }`. */
+  /** A saved state to open first (`?snapshot-url=`, v5's): `session.open { url }`. */
   readonly snapshotUrl?: string;
   /** Database ids to load (`?pdb=1cbs,4hhb`). */
   readonly pdb: readonly string[];
