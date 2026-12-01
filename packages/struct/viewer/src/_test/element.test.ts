@@ -74,7 +74,15 @@ describe('<struct-viewer>', () => {
     // ids no fixture holds: a load fails at once (the status line's), what it was asked is the point
     const { el, host } = await element({ 'hide-controls': '', theme: 'dark', 'pixel-scale': '1.5', pdb: '9zzz' });
     expect(el.querySelector('[data-struct-viewer]')).toBe(host.viewer.root);
-    expect(el.style.display).toBe('block');
+    // its defaults a stylesheet of no specificity, never inline: the page's rules win
+    expect(el.getAttribute('style')).toBeNull();
+    expect(getComputedStyle(el).display).toBe('block');
+    const page = document.createElement('style');
+    page.textContent = `${tag} { display: flex; position: absolute; }`;
+    document.head.append(page);
+    expect(getComputedStyle(el).display).toBe('flex');
+    expect(getComputedStyle(el).position).toBe('absolute');
+    page.remove();
     expect(made[0].options).toEqual({ panel: 'hidden', theme: 'dark', pixelScale: 1.5 });
     expect(host.viewer.shell.railShown.value).toBe(false);
     expect(host.viewer.theme.value).toBe('dark');

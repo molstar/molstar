@@ -78,6 +78,20 @@ function attributesOf(el: HTMLElement) {
 
 const loadKey = (l: StructHostLoad) => JSON.stringify(l);
 
+/**
+ * The element's defaults (a block that holds the viewer, `position: relative`, 320 px high), once a document and tag,
+ * as a stylesheet of no specificity (`:where`): any rule of the page wins, never an inline style.
+ */
+function elementDefaults(el: HTMLElement) {
+  const doc = el.ownerDocument;
+  const tag = el.localName;
+  if (doc.head.querySelector(`style[data-struct-viewer-element="${tag}"]`)) return;
+  const style = doc.createElement('style');
+  style.dataset.structViewerElement = tag;
+  style.textContent = `:where(${tag}) { display: block; position: relative; min-height: 320px; }`;
+  doc.head.prepend(style);
+}
+
 /** The element's class, over `options` (made when called, so the module imports without a DOM). */
 export function createStructViewerElementClass(
   options: StructViewerElementOptions = {},
@@ -129,10 +143,7 @@ export function createStructViewerElementClass(
     }
 
     connectedCallback(): void {
-      // the viewer fills the element: a block that holds it, sized by the page (a height if it gave none)
-      if (!this.style.display) this.style.display = 'block';
-      if (!this.style.position) this.style.position = 'relative';
-      if (!this.style.height && !this.style.minHeight) this.style.minHeight = '320px';
+      elementDefaults(this);
       this.#sync();
     }
 

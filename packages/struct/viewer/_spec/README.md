@@ -1764,7 +1764,8 @@ or a load does the same from each.
 tag, keeps the first; it returns whether it defined it); the app's `defineElement()` over its composition.
 
 - **Itself the target**, no shadow root: the viewer's styles are adopted where its root is connected and its menus mount
-  on the page's body, both the page's. It is a block, `position: relative`, 320 px high unless the page sizes it.
+  on the page's body, both the page's. Its defaults (a block, `position: relative`, 320 px high) are a stylesheet of no
+  specificity (`:where(struct-viewer)`, once a document): any rule of the page wins, never an inline style.
 - **The attributes are the parameters** (Parameters: one reader, the same names as the app's URL): the options read when
   the viewer is made; the loads run after it, as `host`. A load's attribute changed (`pdb`, `afdb`, `emdb`, `url` and
   its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that this viewer has not run (one set
