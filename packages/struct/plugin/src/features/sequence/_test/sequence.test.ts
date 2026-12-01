@@ -116,6 +116,33 @@ describe('the sequence feature', () => {
     expect(q.models.sequence.wholeChains.value).toBe(false);
   });
 
+  it('an earlier show that ends after a later one never takes the band back (a show’s generation)', async () => {
+    const q = await make();
+    const a = await load1tup(q);
+    const b = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await q.settle();
+    const runtime = (q.models.sequence as unknown as { runtime: { show(ref: string): Promise<void> } }).runtime;
+    const viewer = viewerOf(q);
+    // the first show's sources open late: its load set the root at once, its await ends after the second show's
+    let release!: () => void;
+    const late = new Promise<void>((r) => (release = r));
+    const load = viewer.load.bind(viewer);
+    const spy = vi.spyOn(viewer, 'load').mockImplementationOnce((...args: Parameters<SeqViewer['load']>) => {
+      const opened = load(...args);
+      return late.then(() => opened);
+    });
+    const first = runtime.show(a);
+    await runtime.show(b);
+    expect(q.models.sequence.structure.value).toBe(b);
+    release();
+    await first;
+    await q.settle();
+    spy.mockRestore();
+    // the band shows what was shown last: the second's structure
+    expect(q.models.sequence.structure.value).toBe(b);
+    expect(complexesIn(viewer)).toHaveLength(1);
+  });
+
   it('links hover both ways: the band lights 3D through `hover.set`, a 3D hover lights the band', async () => {
     const q = await make();
     const ref = await load1tup(q);

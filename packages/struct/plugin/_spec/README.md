@@ -2801,7 +2801,10 @@ and SeqViewSpec loading work with no UI (a host, a test).
   polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has
   copies, observed runs), a view of its letters. `sequence.behavior.follow` (on) runs it for the focused structure and a
   load's first structure. A description is the view's: no step. A structure removed clears the band (`structure` none,
-  the description gone); `sequence.show` of a structure not there is refused (`struct.scene.not-found`).
+  the description gone); `sequence.show` of a structure not there is refused (`struct.scene.not-found`). The last root
+  given wins: a show (or clear) whose sources open after a later root was given (a show, a clear, a SeqViewSpec, a
+  restore) sets nothing more. Why: a re-show out of band (a track's extension loaded, the secondary structure computed)
+  ended after a later show and took the band back.
 - **Link** (`describe.ts`): a `StructureSide` per linked structure over Seq\*'s `linkStructure`. A table from Seq\*'s
   units and positions to the engine's units and elements is joined once per structure (by `label_asym_id`, and the
   operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;

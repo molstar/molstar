@@ -274,6 +274,7 @@ export class SequenceRuntime {
     const shown = this.#state.source.value === 'structure' ? this.#state.structure.value : undefined;
     // the document comes back: a SeqViewSpec, or the description of the structure shown now (its edits)
     if (saved !== 'none' && (saved.source === 'svs' || (saved.structure && saved.structure === still(shown)))) {
+      ++this.#shown;
       this.#setDocument(saved.document);
       await this.viewer.spec.restore(saved.commit);
       this.#state.structure.set(saved.structure);
@@ -289,9 +290,11 @@ export class SequenceRuntime {
 
   /** Nothing shown (a restore to before the viewer showed anything). */
   async clear() {
+    const shown = ++this.#shown;
     this.#unlink();
     this.#setDocument(NoDocument);
     await this.#quietly(() => this.viewer.load(createSeqSpec().build()));
+    if (shown !== this.#shown || this.#disposed) return;
     this.#state.structure.set(undefined);
     this.#state.source.set(undefined);
     this.#state.unlinked.set([]);
@@ -384,12 +387,20 @@ export class SequenceRuntime {
     this.#trackOwners.set(owner, done);
   }
 
+  /**
+   * Counts the roots the band was given (a show, a clear): what one sets after its sources opened is set only while it
+   * is still the last given. Why: a show re-run out of band (a track's extension loaded, the secondary structure
+   * computed) can end after a later one, and took the band back to its structure.
+   */
+  #shown = 0;
+
   /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
   async show(ref: Ref | undefined) {
     if (!ref) return this.clear();
     const structure = this.#ctx.models.scene.structureData(ref);
     if (!structure) return;
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
+    const shown = ++this.#shown;
     this.#unlink();
     this.#setDocument(NoDocument);
     await this.#quietly(() =>
@@ -403,6 +414,7 @@ export class SequenceRuntime {
         this.#viewOptions(),
       ),
     );
+    if (shown !== this.#shown || this.#disposed) return;
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
@@ -505,6 +517,8 @@ export class SequenceRuntime {
       }
       // set before the root, whose sources open with it; a failure after restores the checkpoint's (the level's)
       this.#setDocument(archive ? { archive, scope: reads } : { scope: reads });
+      // a show in flight sets nothing after this root (`#shown`)
+      ++this.#shown;
       this.#unlink();
       // in the load's run: the root a commit of this step, never a change outside the history
       await this.#quietly(() => this.viewer.load(root));
