@@ -193,15 +193,26 @@ export function PaePlot(props: PaePlotProps) {
   // the box's two ranges on the diagonal, each a segment in its tone ((i0, i0)–(i1, i1), (j0, j0)–(j1, j1)): the aligned
   // wide under the scored narrow, so both read where they overlap; over the heat map, under the crosshair, the
   // keyboard's cursor, the box and its handles
-  const seg = (range: string, width: number) =>
-    line({
-      'stroke-width': width,
-      'stroke-linecap': 'butt',
-      visibility: 'hidden',
-      'data-pae-diagonal-range': range,
-    });
+  // a segment is cased in two outlines, a dark one outside a light one, so it reads on a dark cell and on a light one
+  const segCasings: Element[] = [];
+  const seg = (range: string, width: number) => {
+    const draw = (w: number, stroke: string | undefined, extra: Record<string, string | number> = {}) =>
+      line({
+        'stroke-width': w,
+        'stroke-linecap': 'butt',
+        visibility: 'hidden',
+        ...(stroke ? { stroke } : {}),
+        ...extra,
+      });
+    segCasings.push(
+      draw(width + 3, 'rgba(0, 0, 0, 0.7)', { 'data-pae-diagonal-casing': range }),
+      draw(width + 1.5, 'rgba(255, 255, 255, 0.95)', { 'data-pae-diagonal-casing': range }),
+    );
+    return draw(width, undefined, { 'data-pae-diagonal-range': range });
+  };
   const alignedSeg = seg('aligned', 6);
   const scoredSeg = seg('scored', 2.5);
+  const casingOf = (range: string) => segCasings.filter((c) => c.getAttribute('data-pae-diagonal-casing') === range);
   const hair = { stroke: 'rgba(255, 255, 255, 0.75)', 'stroke-width': 1, visibility: 'hidden' };
   const across = line({ ...hair });
   const down = line({ ...hair });
@@ -292,13 +303,15 @@ export function PaePlot(props: PaePlotProps) {
     close.style.top = `calc(${pct(k[spot[1]])} + ${spot[3]}px)`;
   };
   const drawBox = (b: PaeBox | undefined) => {
-    for (const el of [boxRect, alignedSeg, scoredSeg]) shown(el, !!b);
+    for (const el of [boxRect, alignedSeg, scoredSeg, ...segCasings]) shown(el, !!b);
     for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
     close.style.display = b ? '' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
-    setAttrs(alignedSeg, { x1: b.i0, y1: b.i0, x2: b.i1 + 1, y2: b.i1 + 1 });
-    setAttrs(scoredSeg, { x1: b.j0, y1: b.j0, x2: b.j1 + 1, y2: b.j1 + 1 });
+    const aligned = { x1: b.i0, y1: b.i0, x2: b.i1 + 1, y2: b.i1 + 1 };
+    const scored = { x1: b.j0, y1: b.j0, x2: b.j1 + 1, y2: b.j1 + 1 };
+    for (const el of [alignedSeg, ...casingOf('aligned')]) setAttrs(el, aligned);
+    for (const el of [scoredSeg, ...casingOf('scored')]) setAttrs(el, scored);
     placeClose(b);
     Object.assign(ranges[0].style, { top: pct(b.i0), height: pct(b.i1 + 1 - b.i0) });
     Object.assign(ranges[1].style, { left: pct(b.j0), width: pct(b.j1 + 1 - b.j0) });

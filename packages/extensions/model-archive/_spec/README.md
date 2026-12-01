@@ -94,7 +94,7 @@ comments cite its sections.
   and corners, its handles with resize cursors) marks its aligned range `primary` (its outline, a bar on the left axis)
   and its scored range `secondary` (a bar on the top axis), each range also a segment of the diagonal ((i0, i0)–(i1, i1)
   and (j0, j0)–(j1, j1), the scored one outside the box by design: a range against itself), the aligned wide under the
-  scored narrow so both read where they overlap, over the heat map and under the box and its handles; in the 3D view's
+  scored narrow so both read where they overlap, each cased in a dark and a light outline so it reads on any cell, over the heat map and under the box and its handles; in the 3D view's
   tones (`paeTones`: the look's `marking.markPrimaryColor` and `markSecondaryColor`, fuchsia and, in the app, red (the engine's brown), apart
   from pLDDT's bands; following a look change; none fixed in the plot) by `highlight.mark` owned by the pane's id, so
   the viewer clears them when the pane closes (EC-226), and the plot unmarks them when it goes (another structure, its
