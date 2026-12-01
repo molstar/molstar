@@ -273,6 +273,26 @@ four picks"). Each one shared pattern in `@molstar/ui`, used by every view (`ui-
 
 - (done) A hidden residue's outline — configurable: `marking.markInvisible` (`b816a70b6`), Settings › Marking.
 
+### The test suites
+
+- The struct viewer's and Seq*'s tests (unit and layout) — the author, 2026-12-01: "we should reconcile the test suite …
+  a lot of the tests are temporary dev scaffold … we should really be able to test everything under a minute (or even
+  faster) on the quick lane … perf and memory … should be "dev time" tests when we touch the code related to the
+  viewer." — major, process — decision: open.
+  - **Measured (2026-12-01, this laptop, 8 workers)**: Struct* quick lane 2,243 tests in 238 files, 29 s wall (126 s of
+    file time: viewer 80 s, plugin 45 s); the slowest files are the viewer's DOM tests (`scene-view` 11 s, `home-view`,
+    `selection-view`, `sequence-view` 5 s each); 61 tests over 300 ms, 10 over 1 s. Seq* quick lane 8.6k tests, 36 s
+    wall; but `packages/seq` as a filter also matches the old Seq* (`packages/sequences`, ~3.7k tests, ~78 s of file
+    time), which the struct viewer doesn't use (it depends on `@molstar/seqx-viewer` only). The layout check, not a
+    lane: 915 pages, ~21 min a full run. The merge checks ran all of it at every lane.
+  - **Proposed**: (1) the quick lane's budget: Struct* and Seq* (next) under 30 s wall together, one package's own under
+    10 s; (2) every test file classified: a contract (cites its spec section; kept), a fixed bug's regression (folded
+    into its contract test, or deleted where covered), a lane's scaffold (deleted, with `dbg.tmp.mjs`), slow by waste
+    (fixed: a fixture once per file, no remount per test), slow by nature (medium, a quick representative kept); (3) the
+    layout check as a quick smoke (a few pages per view, under a minute) on the quick lane, the full sweep a dev-time
+    tool run at a slice's close; (4) perf and heap stay opt-in dev-time tiers (`test:perf`, `test:heap`), run when the
+    hot paths are touched; (5) the merge checks filter `packages/seq/` exactly, the old Seq* only when it is touched.
+
 ## How the review checks a fix
 
 The failed fixes above were checked by reading or by a scripted look; a look in the app now clicks every control the
