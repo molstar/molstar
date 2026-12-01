@@ -18,11 +18,6 @@
       "types": "./lib/ui.d.ts",
       "import": "./lib/ui.js"
     },
-    "./prism-panel": {
-      "molstar-src": "./src/prism-panel.tsx",
-      "types": "./lib/prism-panel.d.ts",
-      "import": "./lib/prism-panel.js"
-    },
     "./struct-plugin": {
       "molstar-src": "./src/struct-plugin.ts",
       "types": "./lib/struct-plugin.d.ts",
@@ -49,8 +44,6 @@
     "@molstar/graphics": "workspace:*",
     "@molstar/io": "workspace:*",
     "@molstar/plugin-ui": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*",
     "@molstar/struct-plugin": "workspace:*"
   },
   "devDependencies": {

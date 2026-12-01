@@ -17,7 +17,6 @@
     "test:unit": "vitest run",
     "test:medium": "vitest run --mode medium",
     "test:heavy": "vitest run --mode heavy",
-    "test:live": "vitest run --config vitest.live.config.ts",
     "test:watch": "vitest",
     "test": "pnpm lint && pnpm test:unit",
     "build:lib": "node scripts/workspace/version.mjs --write && tsc -b && node scripts/workspace/assets.mjs",

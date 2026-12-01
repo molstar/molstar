@@ -34,7 +34,7 @@ const Files = [
   'data/examples/867861-core.cif',
   'data/examples/ihm-coarse-8zzh.cif',
   'data/examples/7qpd.fw2.cif',
-  'packages/prism/viewer/src/sequence/molstar/_test/fixtures/structures/ins1.cif',
+  'data/examples/ins1.cif',
   'smoke/fixtures/tiny.dic',
 ];
 

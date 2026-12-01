@@ -43,7 +43,7 @@ const Levels: readonly (readonly [Granularity, string, IconName])[] = [
   ['model', 'Model', 'pick-model'],
   ['operator', 'Operator', 'copy'],
   ['structure', 'Structure', 'box'],
-  // the level in every instance (v5's, Prism's), under the heading "All instances", each with its own badge
+  // the level in every instance (v5's), under the heading "All instances", each with its own badge
   ['element-instances', 'Atom', 'pick-atom-instances'],
   ['residue-instances', 'Residue', 'pick-residue-instances'],
   ['chain-instances', 'Chain', 'pick-chain-instances'],

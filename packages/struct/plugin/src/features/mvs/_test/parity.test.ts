@@ -10,8 +10,8 @@ import type { StructPluginInternals } from '../../../plugin.js';
 import { lookOf } from '../../canvas/look.js';
 import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './stories.js';
 
-// A MolViewSpec story draws in Struct* as in Mol* and Prism (plugin › Loading › MolViewSpec): each step of each example
-// story, on Struct*'s default spec through `data.load-mvs` and on a reference engine composed as Prism is, compared by
+// A MolViewSpec story draws in Struct* as in Mol* (plugin › Loading › MolViewSpec): each step of each example
+// story, on Struct*'s default spec through `data.load-mvs` and on a reference engine (the default one), compared by
 // what draws it: each representation's type, its params and its color and size themes with theirs (by ref: the
 // runtime's refs are the document's), and the canvas's look (background, postprocessing, renderer), both the view's and
 // the look model's. A step with a transition is compared at its first and its last frame. Every difference fails but

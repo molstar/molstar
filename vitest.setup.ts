@@ -7,7 +7,7 @@
 
 import { afterAll, vi } from 'vitest';
 
-// The root scopes of the DOM runtimes (Prism's `dom/scope.ts`, `@molstar/ui/dom`) a file leaves are disposed when it
+// The root scopes of the DOM runtime (`@molstar/ui/dom`) a file leaves are disposed when it
 // ends, and the document emptied: the worker's next files share the document, and a view left listening on it wakes up
 // on their events (it renders, attaches listeners, sets state). After the file, not each test: a file keeps views across
 // its tests (a viewer made in `beforeAll`), and makes root scopes inside them. `MOLSTAR_REPORT_ROOTS=1` lists where the

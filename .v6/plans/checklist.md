@@ -71,13 +71,11 @@ Source: [PR #1951 review](https://github.com/molstar/molstar/pull/1951#pullreque
 - [x] Compare clean and incremental builds after tooling changes and rerun the install, lint, test, build, workspace,
       version, tarball, and local smoke checks.
 - [x] Move the repository's tests to Vitest, ESM throughout (this replaces "Move Jest to ESM"): one run for every
-      package (`pnpm test:unit`, `vitest.config.ts`), including the AI packages (`pnpm jest:ai` and its config are gone)
-      and the workspace tooling tests (`scripts/workspace/_test`, formerly `node --test`); `molstar-src` through
+      package (`pnpm test:unit`, `vitest.config.ts`), and the workspace tooling tests (`scripts/workspace/_test`, formerly `node --test`); `molstar-src` through
       `resolve.conditions` and `ssr.resolve.conditions`, so a new package needs no mapping; explicit `vitest` imports
       (no globals); `jest.*` to `vi.*`; `@jest-environment` docblocks to `@vitest-environment`. Four io tests that
-      imported `@molstar/model` moved to the model package, which the Jest mapper had hidden. The sequence packages
-      (`packages/sequences/_spec`) have joined this run (the `sequences` projects, the quick lane only; their other tiers are each
-      package's own scripts).
+      imported `@molstar/model` moved to the model package, which the Jest mapper had hidden. Seq\* (`packages/seq`)
+      has joined this run (its other tiers are each package's own scripts).
 
 Tooling verification (2026-10-05): native TypeScript 7.0.2 forced compilation of all 67 projects took 7.28 s, compared
 with 22.01 s for TypeScript 6.0.3 using the same `skipLibCheck: true` settings. Incremental compiler runs took 0.45 s
@@ -111,9 +109,10 @@ allow the caller to choose timestamps that are reproducible across time zones.
 
 ## Remaining architecture and release work
 
-- [ ] Seq\*, the sequence viewer, ported from Stories Untold into `packages/sequences` ([spec](../../packages/sequences/_spec/README.md)):
-  workspace packages, the fast tier in the root Vitest run, Mol\*'s msgpack and zip, the Mol\* adapter on v6 (folded into the Prism viewer, `sequence/molstar/`), its Storybook
-  and lint rules; then Prism over it ([spec](../../packages/prism/viewer/_spec/sequence.md)).
+- [ ] Seq\*, the sequence viewer, in `packages/seq` ([AGENTS.md](../../packages/seq/AGENTS.md)): its packages renamed
+  `@molstar/seq-*`; Struct\*'s Sequence band over it.
+- [x] Prism, its AI assistant (`packages/ai`) and the first Seq\* (`packages/sequences`) removed (slice-7): the Struct\*
+  viewer (`packages/struct`, `apps/struct-viewer`) replaces Prism.
 - [ ] Rendering-backend extraction and GL resource/pass/readback redesign (owner: Alex; separate workstream).
 - [x] Plugin composition per the [design](../designs/plugin-composition.md) and [plan](plugin-composition.md): empty
       registries, `spec.registry` entries, explicit base specs, presets that import what they run, transformer/catalog

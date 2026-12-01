@@ -6,13 +6,14 @@ does not state them, as a bond provider ([bond providers plan](../../../.v6/plan
 ```ts
 import { BondOrders } from '@molstar/bond-orders-extension';
 
-// add the entry to a plugin spec's registry, e.g. the default Prism viewer's
-const spec = DefaultPrismViewerSpec();
-const withBondOrders = { ...spec, plugin: { ...spec.plugin, registry: [...(spec.plugin?.registry ?? []), BondOrders] } };
+// the entry in an engine part's registry, e.g. an extension of the default Struct* plugin
+const BondOrdersPart: StructExtension = { id: 'bond-orders', title: 'Bond orders', engine: { registry: [BondOrders] } };
+const spec = DefaultStructPluginSpec();
+const withBondOrders = { ...spec, extensions: [...(spec.extensions ?? []), BondOrdersPart] };
 ```
 
-A structure then offers "Bond order perception" in its `bonds` param (Prism: the structure's Bonds field, or the
-`structure.bonds` operation), with two modes:
+A structure then offers "Bond order perception" in its `bonds` param (Struct\*: the `structure.set-bonds` command), with
+two modes:
 
 - `auto` (default): the single bonds whose order the file does not give, in residues other than the canonical ones (a
   file with a bond table, such as SDF or MOL2, is left as it is);

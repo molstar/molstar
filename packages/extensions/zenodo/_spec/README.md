@@ -1,8 +1,8 @@
 # Zenodo: the Struct\* entries
 
 `@molstar/zenodo-extension`'s Struct\* entries: v5's Zenodo Import, a record's files loaded through the plugin's own
-loads. The v5 (`index.ts`, `ui.tsx`) and Prism (`prism-viewer*.ts*`) entries stay as they are. This spec is for the
-Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+loads. The v5 entries (`index.ts`, `ui.tsx`) stay as they are. This spec is for the Struct\* code
+(`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
 
 ## Plugin part
 

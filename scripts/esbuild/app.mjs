@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -204,7 +210,7 @@ async function buildPackage(rawPkg, variant) {
   await fs.promises.mkdir(outdir, { recursive: true });
   const filename = cfg.filename ?? (pkg.kind === 'example' ? 'index.js' : 'molstar.js');
   const outfile = path.join(outdir, filename);
-  // `format: "esm"` (the Prism viewer, app.md §2): an ES module entry with lazy chunks beside it, loaded by
+  // `format: "esm"` (the Struct* viewer, viewer › The app): an ES module entry with lazy chunks beside it, loaded by
   // `<script type="module">`; the default is one IIFE file with a global.
   const esm = cfg.format === 'esm';
   if (esm && cfg.themes?.length) throw new Error(`${pkg.name}: themes are built as IIFE files; an esm app takes none`);
@@ -276,7 +282,7 @@ async function buildPackage(rawPkg, variant) {
       );
     if (esm) startMeta = result.metafile;
   }
-  // `single` (the single-file Prism viewer, app.md §2): one more entry built as one ES module, its lazy parts inlined
+  // `single` (the single-file Struct* viewer, viewer › The app): one more entry built as one ES module, its lazy parts inlined
   // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request.
   if (cfg.single) {
     const singleOptions = {

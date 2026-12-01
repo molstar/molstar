@@ -3,10 +3,9 @@
 `@molstar/model-archive-extension`'s Struct\* entries: a model's quality (pLDDT, QMEAN: ModelCIF's `ma_qa_metric`) as
 color themes, the automatic quality preset and a confidence sequence track, and the predicted aligned error (PAE): read
 from a ModelCIF's pairwise metric, Model Archive's associated file, or fetched from AlphaFold DB, drawn in a stage pane.
-The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is shared; the v5 (`behavior.ts`,
-`pairwise/`) and Prism (`prism-viewer.ts`, `pae/ui.tsx`, `pae/plot.tsx`, `pae/fetch.ts`, `pae/afdb.ts`) entries stay as
-they are. This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code
-comments cite its sections.
+The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is shared; the v5 entries (`behavior.ts`,
+`pairwise/`) stay as they are. This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`,
+`src/struct/`); code comments cite its sections.
 
 ## Two entries, both lazy
 
@@ -27,8 +26,8 @@ comments cite its sections.
   once offered): the model's exact `applies` is its `unavailable` (muted, "Not available: This model has no PAE…", Open
   disabled, ⋯ › Hide; ui tree §4).
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, query-language, the Struct\* plugin and
-  viewer and ui (no `@molstar/plugin`, no Prism): the engine is reached through the hook and the package's own engine
-  modules (relative imports). `src/struct/afdb.ts` is the Prism reader's logic without its Seq\* import.
+  viewer and ui (no `@molstar/plugin`): the engine is reached through the hook and the package's own engine modules
+  (relative imports). `src/struct/afdb.ts` reads AlphaFold DB's PAE (its JSON and its API's entry).
 
 ## Plugin part
 

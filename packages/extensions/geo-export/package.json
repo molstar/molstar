@@ -28,8 +28,7 @@
       "types": "./lib/ui.d.ts",
       "import": "./lib/ui.js"
     },
-    "./_test/*": null,
-    "./prism-viewer-ui": null
+    "./_test/*": null
   },
   "files": [
     "lib",
@@ -49,8 +48,6 @@
     "@molstar/io": "workspace:*",
     "@molstar/graphics": "workspace:*",
     "@molstar/plugin-ui": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*",
     "@molstar/struct-plugin": "workspace:*"
   },
   "devDependencies": {

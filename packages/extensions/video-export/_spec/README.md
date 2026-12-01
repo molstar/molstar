@@ -2,9 +2,9 @@
 
 `@molstar/video-export-extension`'s Struct\* entries: an animation rendered frame by frame and encoded as a video file,
 Export's Animation output. The encoders (`backend.ts`, `backends/`: the WebCodecs one over Mediabunny, the H.264 WASM
-one) are the package's own; the v5 (`index.ts`, `ui.tsx`, `controls.ts`, `encoder.ts`, `headless.ts`) and Prism
-(`prism-viewer*.ts`) entries stay as they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
-`src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+one) are the package's own; the v5 entries (`index.ts`, `ui.tsx`, `controls.ts`, `encoder.ts`, `headless.ts`) stay as
+they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`,
+`src/struct/`); code comments cite its sections.
 
 ## Lazy
 

@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Export view (viewer › Export): Prism's Export tab, its sections as expandable wells: Image & animation (the
+// The Export view (viewer › Export): the Export tab, its sections as expandable wells: Image & animation (the
 // strip, the preview with the dashed crop box and Auto-crop, the options' one form, the footer's output line, Copy and
 // Download), Camera (v5's facts, copy as MolViewSpec), Session & state, Upload to the state
 // server, Geometry, Models; extensions' `export` sections after. Each action a command; what it did in the status line.

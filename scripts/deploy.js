@@ -26,7 +26,6 @@ const localPath = path.join(deployDir, 'data');
 const repositoryPath = path.join(deployDir, 'molstar.github.io');
 const buildPaths = {
   viewer: path.join(root, 'distributions/molstar/build/viewer'),
-  prismViewer: path.join(root, 'distributions/molstar/build/prism-viewer'),
   structViewer: path.join(root, 'apps/struct-viewer/build'),
   stories: path.join(root, 'distributions/molstar/build/mvs-stories'),
   mesoscale: path.join(root, 'apps/mesoscale-explorer/build'),
@@ -36,11 +35,10 @@ const buildPaths = {
 
 /**
  * Where each app goes in the deploy (under deploy/data, and so on molstar.org): `--<app>-prefix <folder>` moves one
- * (`--prism-prefix prism-preview`). An app's pages and chunks address each other relatively, so any folder serves it.
+ * (`--struct-prefix struct-preview`). An app's pages and chunks address each other relatively, so any folder serves it.
  */
 const prefixes = {
   viewer: 'viewer',
-  prism: 'prism',
   struct: 'struct',
   storybook: 'ui-storybook',
   mesoscale: 'me/viewer',
@@ -75,14 +73,6 @@ function copyViewer() {
   fsExtra.copySync(path.join(dataDir, 'pwa'), viewerDeployPath, { overwrite: true });
   addVersion(path.join(viewerDeployPath, 'sw.js'));
 }
-/** The Prism viewer (v6), beside the classic one: its page at `prism/` (`--prism-prefix`). */
-function copyPrismViewer() {
-  console.log(`\n### copy Prism viewer files (${prefixes.prism}/)`);
-  const target = path.join(localPath, prefixes.prism);
-  fsExtra.copySync(buildPaths.prismViewer, target, { overwrite: true });
-  addAnalytics(path.join(target, 'index.html'));
-}
-
 /** The Struct* viewer (v6): its page at `struct/` (`--struct-prefix`); the app and its single-file build. */
 function copyStructViewer() {
   console.log(`\n### copy Struct* viewer files (${prefixes.struct}/)`);
@@ -122,7 +112,6 @@ function copyDemo(name) {
 function copyFiles() {
   console.log('\n### copy apps and demos');
   copyViewer();
-  copyPrismViewer();
   copyStructViewer();
   copyMesoscale();
   copyMVSStories();
@@ -174,7 +163,7 @@ const usage = [
     Object.entries(prefixes)
       .map(([app, folder]) => `${app} (${folder})`)
       .join(', '),
-  '             e.g. pnpm deploy:local -- --prism-prefix prism-preview',
+  '             e.g. pnpm deploy:local -- --struct-prefix struct-preview',
 ].join('\n');
 
 const flags = new Set();

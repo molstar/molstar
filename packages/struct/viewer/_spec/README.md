@@ -852,13 +852,13 @@ code: `@molstar/struct-plugin/testing-picks`).
   on; Stage, Bands). Only the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a
   block a chain named by its chain id on the ruler's line with the residue numbers (one compact row: Seq\*'s
   `blocks.labels: ruler`, the plugin's viewer's config), the ruler on top, then the residues, a box each with its letter
-  where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues and
-  Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence node's
+  where it fits, then the secondary structure; no label column: the tracks are named Ruler, Residues and Secondary
+  structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence node's
   inspector. Hover, selection (the canvas's click model: a click adds, one on a selected residue removes it, Shift
   extends; plugin › Events › Bindings) and focus are linked by the plugin's adapter. Its code is a chunk
   (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays
-  clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one
-  (the author), kept in a section of its own above the canvas rather than over it.
+  clean (the author: the sequence's settings belong in Scene). Why these tracks: the band is the agreed one (the
+  author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
   (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and `@molstar/ui`'s well on content's own color as
   `--seq-track` (`--msui-surface-well`: that color under the theme's text at its `--msui-well-mix`, light 8 %, dark 14
@@ -1002,9 +1002,9 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
     (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
-    action; Prism's section the bar): **Points**, its header saying how many and that the last ones are measured, and
-    the measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is
-    on: `tool.set { tool: 'measure' }` at its last kind, a press again `tool.clear`; the toolbar's More › Measure is the
+    action; the section the bar): **Points**, its header saying how many and that the last ones are measured, and the
+    measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is on:
+    `tool.set { tool: 'measure' }` at its last kind, a press again `tool.clear`; the toolbar's More › Measure is the
     same tool). Each point is a selection's addition, in the order picked (F-SEL-12), its number in the icon slot, its
     name (the selection model's `nameOf`: "CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]", v5's form: the label
     numbering first, the author's where they differ) and its structure; its grip (drag, or the arrows on it:
@@ -1087,10 +1087,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     and twist; `rotation` by command) and scale here, the variant in Settings, the camera's near, far and radius in the
     canvas's Clipping (Settings), an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
-    its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
-    moved (`move.list`: the structures and their components, the shapes and volumes loaded on their own, the particle
-    lists; when several, one compact picker, ui's `Select` grouped by kind, so many loaded stay one control), the one
-    shown: the person's pick, else the move tool's, else the closest holding the selection (`move.closest`: a ligand's
+    its numbers and handles are its actions; the bar, v5's transform reachable): the models that can be moved
+    (`move.list`: the structures and their components, the shapes and volumes loaded on their own, the particle lists;
+    when several, one compact picker, ui's `Select` grouped by kind, so many loaded stay one control), the one shown:
+    the person's pick, else the move tool's, else the closest holding the selection (`move.closest`: a ligand's
     component, not its structure; read again as the selection changes, which drops the pick), else the first. Its row:
     its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on the
     canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as `move.list`
@@ -1351,9 +1351,8 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
 `view.export { section?, output? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s
-place in the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop
-at the panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`),
-tested in Node.
+place in the menu). Why a tab, not a card of its own width: one place for every export, and a crop at the panel's width
+is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
   state, Geometry, Models; extensions' `export-section` parts after.
@@ -1363,7 +1362,7 @@ tested in Node.
   (`ExportImageModel.mode`: `image` or the part's id); a picked part that goes takes the switch back to the image
   (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
   that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
-  brings its own options and footer (Prism's Image & animation).
+  brings its own options and footer (Image & animation).
 - **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
   are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
   in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
@@ -1425,9 +1424,9 @@ tested in Node.
   Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with `export.geometry` composed (the
   geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
   `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
-  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
-  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
-  field reads as what it sets, and the form is the other sections' pattern.
+  the extension's. **Models**: `export.models`, one form (`ModelsParams`): a Format select (mmCIF, BinaryCIF) and a
+  Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled field
+  reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
@@ -1785,7 +1784,7 @@ or a load does the same from each.
 
 ### The custom element
 
-`<struct-viewer>` (`element.ts`, its own entry; F-API-6, EC-245; Prism's `<prism-viewer>` the precedent):
+`<struct-viewer>` (`element.ts`, its own entry; F-API-6, EC-245):
 `defineStructViewerElement({ tag?, defaultSpec?, create? })` defines it once (a second call, or a page that defined the
 tag, keeps the first; it returns whether it defined it); the app's `defineElement()` over its composition.
 

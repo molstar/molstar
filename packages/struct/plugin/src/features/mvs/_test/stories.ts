@@ -6,7 +6,7 @@
 
 // The MolViewSpec example stories (`examples/mvs-stories`) offline, for the parity and click tests: each story's own
 // `buildStory`, every structure it downloads read from one fixture (1CBS: a selector that names another entry's chain
-// selects nothing, the same on both sides), on Struct*'s default spec and on a reference engine composed as Prism is
+// selects nothing, the same on both sides), on Struct*'s default spec and on a reference engine
 // (`DefaultPluginSpec` and the `MolViewSpec` behavior), each with the canvas tests' stand-in canvas, whose props the
 // runtime and the look read and write (no GL).
 
@@ -64,7 +64,7 @@ export async function structOn(id: StoryId): Promise<StructPluginInternals> {
   return q;
 }
 
-/** The reference: an engine composed as Prism is, a stand-in canvas, the story loaded by the runtime (camera kept). */
+/** The reference: the default engine with the MolViewSpec behavior, a stand-in canvas, the story loaded by the runtime (camera kept). */
 export async function referenceOn(id: StoryId): Promise<PluginContext> {
   const spec = DefaultPluginSpec();
   const ref = new PluginContext({

@@ -22,8 +22,7 @@ import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/bui
 import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
 
 // The state parts of assembly symmetry (its 3D transform, the action, the preset, the config), without the classic
-// UI: the behavior (`behavior.ts`) adds its React controls, and the Prism viewer (`prism-viewer.ts`) imports these
-// headless.
+// UI: the behavior (`behavior.ts`) adds its React controls.
 
 const Tag = AssemblySymmetryData.Tag;
 

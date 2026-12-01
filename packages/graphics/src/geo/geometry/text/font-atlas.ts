@@ -61,7 +61,7 @@ export function getFontAtlas(props: Partial<FontAtlasProps>) {
 }
 
 /**
- * The fonts each generic family draws with: a CSS font-family list, tried in order, the generic family last (Prism's
+ * The fonts each generic family draws with: a CSS font-family list, tried in order, the generic family last (the UI's
  * theme stacks for sans-serif and monospace; labels.md §2). An entry
  * may name a web font (CSS `@font-face`, a Google Fonts stylesheet, a `FontFace` added to `document.fonts`): it is
  * downloaded only when an atlas needs it (`loadFontAtlasFonts`). Change entries with `setFontFamilyFonts`.

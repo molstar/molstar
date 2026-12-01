@@ -30,12 +30,6 @@
       "path": "../../../packages/io"
     },
     {
-      "path": "../../../packages/prism/viewer"
-    },
-    {
-      "path": "../../../packages/prism/ui"
-    },
-    {
       "path": "../../../packages/struct/plugin"
     },
     {

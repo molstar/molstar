@@ -62,8 +62,7 @@ here.
 - Direct volumes offset each pixel's samples by a fraction of a step (varied per multi-sample sample), and take 2
   samples per cell by default (was 3): the same look, a quarter faster
 - `volumeResolutionScale` Canvas3D and image param: direct volumes at that resolution relative to the drawing buffer,
-  composited with depth-aware upsampling; 0.5 by default (frames with a volume filling the view 2.5x faster); in Prism,
-  the Canvas card's Advanced section (Volume resolution)
+  composited with depth-aware upsampling; 0.5 by default (frames with a volume filling the view 2.5x faster)
 - Lit direct volumes render up to a quarter faster on WebGL (the normal matrix computed per instance, not per pixel)
 - Direct volumes are created faster: their 3d texture is built 2-3x faster (256³ map: 0.9 → 0.4 s)
 - Direct volumes look the same at any `stepsPerCell` also for dense transfer functions: the opacity per step is

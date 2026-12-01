@@ -60,7 +60,7 @@ export const LegendRowPx = 24;
 
 /**
  * The legend under the tracks while the Sequence node's Legend is on (`sequence.set-legend`): Seq*'s legend of the
- * band's colors, compact and in a row (Prism's legend card, in the band). Tells its height (0 while off) to `height`;
+ * band's colors, compact and in a row (a legend card, in the band). Tells its height (0 while off) to `height`;
  * returns its disposer.
  */
 function legendRow(

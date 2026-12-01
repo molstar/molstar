@@ -14,8 +14,7 @@ const preview: Preview = {
     layout: 'fullscreen',
     docs: { container: ThemedDocsContainer },
     options: {
-      // One group per registered package group (packages.ts). Prism: Overview first, then the real viewer from the
-      // whole to its parts and data, then prism-ui's components over stand-in models, the runtime last.
+      // One group per registered package group (packages.ts).
       storySort: {
         order: [
           'UI',
@@ -30,67 +29,6 @@ const preview: Preview = {
             'Shell',
             'Stage',
             ['Stage', 'Split', 'Status', 'Toolbar', 'Hover label'],
-          ],
-          'Prism',
-          [
-            'Overview',
-            ['Introduction', 'Foundations'],
-            'Viewer',
-            [
-              'Shell',
-              'Home',
-              'Structure panel',
-              'Volumes',
-              'Playback',
-              'Assistant',
-              'Data',
-              'MVS stories',
-              'With extensions',
-            ],
-            'Components',
-            [
-              'Button',
-              'Icon',
-              'Logo',
-              'Text input',
-              'Select',
-              'Choices',
-              'Params form',
-              'Legend',
-              'Markdown',
-              'Tooltip',
-              'Scroll area',
-              'Drag to reorder',
-              'Action footer',
-              'Playback',
-            ],
-            'Internals',
-            ['Runtime', 'Runtime performance', 'State tree performance', 'React and Preact'],
-          ],
-          // Seq*: the docs pages first (in reading order), then the cases, then the topics.
-          'Seq*',
-          [
-            'Docs',
-            [
-              'Introduction',
-              'Concepts',
-              'Principles',
-              'Features',
-              'Format',
-              'Query language',
-              'Streaming',
-              'Color schemes',
-              'Extending',
-            ],
-            'Cases',
-            ['Viewer', 'Format', 'Mol*', 'Nightingale', 'Genome browser', 'Default UIs'],
-            'Views and layouts',
-            'Themes',
-            'Interaction',
-            'Query and search',
-            'Streaming',
-            'File formats',
-            'Performance',
           ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
@@ -127,7 +65,7 @@ const preview: Preview = {
   },
   globalTypes: {
     theme: {
-      description: 'UI theme (sets `data-msp-theme` on the document root)',
+      description: "UI theme (the packages' preview decorators set it on the document root, `data-msui-theme`)",
       toolbar: {
         title: 'Theme',
         icon: 'paintbrush',
@@ -142,16 +80,8 @@ const preview: Preview = {
       },
     },
   },
-  decorators: [
-    // First, so innermost: a package's decorator may render the story itself (React) instead of calling it, which would
-    // skip the decorators inside it, so the theme sits outside.
-    ...packageDecorators,
-    (story, context) => {
-      document.documentElement.dataset.mspTheme = context.globals.theme ?? 'light';
-      document.body.style.background = 'var(--msp-color-bg)';
-      return story();
-    },
-  ],
+  // the registered packages' own (each sets the toolbar's theme for its stories)
+  decorators: [...packageDecorators],
 };
 
 export default preview;

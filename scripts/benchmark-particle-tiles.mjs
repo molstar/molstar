@@ -2,9 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The CPU of a particle tiles view following the camera, in the Prism viewer (Chrome, WebGPU, Playwright): a pack from
+// The CPU of a particle tiles view following the camera, in the struct viewer (Chrome, WebGPU, Playwright): a pack from
 // `.benchmark/` opened as a dropped file is (a file input's, read by range), the camera along a path (still outside, an
 // orbit outside, a dolly into the cell through the levels, an orbit inside, still inside), per segment the frames, the
 // long tasks, the stages the code measures in timing mode (`UserTiming.span`: the pick, the step, the store, the cull)
@@ -12,8 +13,8 @@
 // file's bytes read, the GPU's buffers and textures (live and peak), the load's time where the camera rests (outside
 // and inside: until no read and no upload past 16 KiB for a second). A nested pack read by range (its template's
 // pages on demand: `yeast_cell_atoms_nested-1x1.mspk`, `scripts/particle-grid-pack.mjs --nx 1 --ny 1`) along the same
-// path: the tile view against a template of one copy. Needs the Prism viewer built (`pnpm build`, or
-// `pnpm dev:apps -- prism-viewer` running: its build folder is served). Run on demand on an otherwise idle machine.
+// path: the tile view against a template of one copy. Needs the struct viewer built (`pnpm build`, or
+// `pnpm dev:apps -- struct-viewer` running: its build folder is served). Run on demand on an otherwise idle machine.
 //
 // usage: node scripts/benchmark-particle-tiles.mjs [--pack yeast_cell_atoms.tiles16.levels.mspk] [--segment-ms 4000]
 //                                                   [--channel chrome] [--headed] [--out <file.json>]
@@ -312,7 +313,7 @@ function countUploads() {
  * `Canvas3D.render` and its passes, not printed (the animation loop prints them every frame: its own cost)
  */
 function collectGpuTimes() {
-  const timer = globalThis.molstar.viewer.plugin.canvas3d.graphics.timer;
+  const timer = globalThis.molstar.plugin.host.engine.canvas3d.graphics.timer;
   const gpu = { frames: 0, ms: 0, max: 0, byPass: {}, byRoot: {}, byLeaf: {} };
   globalThis.__gpu = gpu;
   const resolve = timer.resolve.bind(timer);
@@ -347,7 +348,7 @@ function collectGpuTimes() {
 
 /** in the page: the camera along a segment (`kind`), its frames, long tasks, measures, uploads and GPU times */
 async function runSegment({ kind, ms }) {
-  const plugin = globalThis.molstar.viewer.plugin;
+  const plugin = globalThis.molstar.plugin.host.engine;
   const canvas = plugin.canvas3d;
   const { center, radius } = canvas.boundingSphere;
   const c = [center[0], center[1], center[2]];
@@ -485,7 +486,7 @@ async function runSegment({ kind, ms }) {
  * traced) until none for a second, at most `limitMs` (`--load-ms`, 30 s); the bytes read meanwhile
  */
 async function waitForLoad({ t0, limitMs }) {
-  const canvas = globalThis.molstar.viewer.plugin.canvas3d;
+  const canvas = globalThis.molstar.plugin.host.engine.canvas3d;
   const reads0 = globalThis.__reads.bytes;
   const lastStep = () => {
     const steps = performance.getEntriesByName('tiles: step', 'measure');
@@ -612,8 +613,8 @@ function report(segments) {
 
 async function main() {
   if (!fs.existsSync(pack)) throw new Error(`no pack ${pack}`);
-  if (!fs.existsSync(path.join(root, 'apps/prism-viewer/build/index.html'))) {
-    throw new Error('the Prism viewer is not built (pnpm build, or pnpm dev:apps -- prism-viewer)');
+  if (!fs.existsSync(path.join(root, 'apps/struct-viewer/build/index.html'))) {
+    throw new Error('the struct viewer is not built (pnpm build, or pnpm dev:apps -- struct-viewer)');
   }
   const server = await serve();
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -643,9 +644,9 @@ async function main() {
       if (m.type() === 'error') console.log(`  [page] ${m.text()}`);
     });
     await page.addInitScript(countUploads);
-    const q = new URLSearchParams({ 'timing-mode': '1', 'graphics-backend': 'webgpu', splash: 'off' });
-    await page.goto(`${origin}/apps/prism-viewer/build/index.html?${q}`);
-    await page.waitForFunction(() => globalThis.molstar?.viewer?.plugin?.canvas3d, null, { timeout: 120_000 });
+    const q = new URLSearchParams({ 'timing-mode': '1', 'graphics-backend': 'webgpu' });
+    await page.goto(`${origin}/apps/struct-viewer/build/index.html?${q}`);
+    await page.waitForFunction(() => globalThis.molstar?.plugin?.host?.engine?.canvas3d, null, { timeout: 120_000 });
 
     // the pack as a dropped file is: a file input's (backed by the disk, read by range), opened as the drop opens it
     await page.evaluate(() => {
@@ -659,9 +660,11 @@ async function main() {
     const t = Date.now();
     await page.evaluate(async () => {
       const file = document.getElementById('benchmark-pack').files[0];
-      await globalThis.molstar.api.load.files({ files: [file] });
+      // the plugin's open of files (a pack read by range, as a drop reads it)
+      const r = await globalThis.molstar.plugin.commands.run('data.load-files', { files: [file] });
+      if (!r.ok) throw new Error(r.message);
     });
-    await page.waitForFunction(() => globalThis.molstar.viewer.plugin.canvas3d.boundingSphere.radius > 0, null, {
+    await page.waitForFunction(() => globalThis.molstar.plugin.host.engine.canvas3d.boundingSphere.radius > 0, null, {
       timeout: 600_000,
     });
     const opened = await page.evaluate(() => ({ reads: globalThis.__reads, memory: globalThis.__gpuMemory }));
@@ -683,7 +686,7 @@ async function main() {
       };
       await page
         .evaluate(async (set) => {
-          const plugin = globalThis.molstar.viewer.plugin;
+          const plugin = globalThis.molstar.plugin.host.engine;
           const state = plugin.state.data;
           const update = state.build();
           const updated = [];
@@ -787,7 +790,7 @@ ${kind}: CPU profile in ${profileOut}, by self time:`);
       if (kind === 'still-outside' || kind === 'still-inside') {
         segment.particles = await page.evaluate(() => {
           let n = 0;
-          for (const cell of globalThis.molstar.viewer.plugin.state.data.cells.values()) {
+          for (const cell of globalThis.molstar.plugin.host.engine.state.data.cells.values()) {
             if (cell.transform.transformer.definition.name !== 'particle-tiles-view') continue;
             const list = cell.obj?.data;
             if (list) n += list.pages ? list.pages.liveCount : list.count;
@@ -809,7 +812,7 @@ ${kind}: CPU profile in ${profileOut}, by self time:`);
     const held = await page.evaluate(() => {
       const buffers = new Set();
       let views = 0;
-      for (const cell of globalThis.molstar.viewer.plugin.state.data.cells.values()) {
+      for (const cell of globalThis.molstar.plugin.host.engine.state.data.cells.values()) {
         const loader = cell.obj?.data?.loader;
         if (!loader?.getReady) continue;
         for (const { id } of loader.getReady(0)) {
@@ -825,7 +828,7 @@ ${kind}: CPU profile in ${profileOut}, by self time:`);
       for (const b of buffers) kept += b.byteLength;
       // the loaded targets (their sites' bytes the catalog's estimates) and those no ready or loading tile uses
       let targets = { count: 0, bytes: 0, unused: 0, catalog: 0, targetBytes: 0, unusedBytes: 0 };
-      for (const cell of globalThis.molstar.viewer.plugin.state.data.cells.values()) {
+      for (const cell of globalThis.molstar.plugin.host.engine.state.data.cells.values()) {
         const loader = cell.obj?.data?.loader;
         if (!loader?.getLoaded) continue;
         const loaded = loader.getLoaded();

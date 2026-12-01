@@ -376,8 +376,8 @@ extension kinds.
 
 - **Watched at the gates' runs**: `@molstar/ui`'s `playback.test.tsx:112` failed once in a combined run (FX1's; 12 runs
   green alone); the VCF ClinVar story test (`vcf-stories.test.ts`) failed once under load during GB's run (2026-11-22),
-  then passed alone. The services story test (fixed by FX8) and Prism's `commands.test.ts` and `collapse.test.tsx` (6 of
-  6 green, FX1) are off the list. A second failure is a fix lane's item, with the load it ran at.
+  then passed alone. The services story test (fixed by FX8) is off the list. A second failure is a fix lane's item, with
+  the load it ran at.
 
 - The Plasmid and the Complex are stand-ins (generated letters at the entries' lengths, features at the published
   layout's places, named as such): pUC19c and 1FIN recorded with their dataset lanes replace them, the ring's record
@@ -465,8 +465,7 @@ extension kinds.
     flaked once under load: watch it.
   - A collapsed gene draws only its canonical transcript: a new display mode, not in version 1 (the close-out's answer
     F10, the author, 2026-11-23).
-  - `vitest.config.ts`'s `seq` constant names `packages/sequences/` (the previous implementation), so `packages/seq`'s
-    tests run in the generic projects, not the `sequences*` ones. Decide whether `packages/seq` gets projects of its
+  - `packages/seq`'s tests run in the generic projects of `vitest.config.ts`. Decide whether it gets projects of its
     own.
   - Cmd/Ctrl+wheel over the ring at the fit is taken but changes nothing.
 

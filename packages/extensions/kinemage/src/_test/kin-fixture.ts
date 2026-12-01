@@ -6,11 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A small kinemage for the Prism tests: two masters, a group of dots, an animate group with two subgroups (dominant),
+// A small kinemage for the tests: two masters, a group of dots, an animate group with two subgroups (dominant),
 // a second animate group and one view.
 
 export const Kin = `@kinemage 1
-@caption Test kinemage for the Prism extension
+@caption Test kinemage for the extension
 @viewid {Overview}
 @1viewid {Overview}
 @1span 20

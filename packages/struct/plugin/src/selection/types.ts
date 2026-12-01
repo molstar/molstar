@@ -109,7 +109,7 @@ export type Granularity =
   | 'model'
   | 'structure'
   | 'operator'
-  /** All instances (v5's, Prism's): the level in every instance (symmetry operator) of the structure. */
+  /** All instances (v5's): the level in every instance (symmetry operator) of the structure. */
   | 'element-instances'
   | 'residue-instances'
   | 'chain-instances';

@@ -7,7 +7,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-// The quick tier's case (`test:perf`; packages/sequences/AGENTS.md, Tests), for every package: a step measured in bytes a
+// The quick tier's case (`test:perf`; packages/seq/AGENTS.md), for every package: a step measured in bytes a
 // step (`measureBytesPerStep`, alloc.ts) against the package's baseline (`_test/perf-baseline.json`), then its positive
 // control, `leaking(step)`, on the same state. A case over its baseline by more than the threshold fails (`PERF_THRESHOLD`,
 // 4 bytes a step, or a tenth of a baseline above 40: `allowance`); a smaller move is listed by the report (perf-reporter.ts), which also rewrites the

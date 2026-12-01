@@ -433,7 +433,7 @@ describe('the band', () => {
 });
 
 describe('the Sequence node in Scene', () => {
-  it("its inspector: the facts, Style, Letters, Chains, the checklist, Follow, Legend, the tracks by Prism's names", async () => {
+  it('its inspector: the facts, Style, Letters, Chains, the checklist, Follow, Legend, the tracks by their names', async () => {
     stubCanvas();
     await load1cbs(plugin);
     m = await mountViewer(plugin);

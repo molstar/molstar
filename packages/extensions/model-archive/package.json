@@ -28,16 +28,6 @@
       "types": "./lib/quality-assessment/pairwise/ui.d.ts",
       "import": "./lib/quality-assessment/pairwise/ui.js"
     },
-    "./pae/ui": {
-      "molstar-src": "./src/pae/ui.tsx",
-      "types": "./lib/pae/ui.d.ts",
-      "import": "./lib/pae/ui.js"
-    },
-    "./pae/plot": {
-      "molstar-src": "./src/pae/plot.tsx",
-      "types": "./lib/pae/plot.d.ts",
-      "import": "./lib/pae/plot.js"
-    },
     "./struct/pane": null,
     "./struct/plot": null,
     "./struct/viewer": null,
@@ -64,8 +54,6 @@
     "@molstar/graphics": "workspace:*",
     "@molstar/plugin-ui": "workspace:*",
     "@molstar/io": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
     "@molstar/ui": "workspace:*"

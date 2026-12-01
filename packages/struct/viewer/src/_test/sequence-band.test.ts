@@ -114,7 +114,7 @@ describe('the Sequence node', () => {
     await run('sequence.follow', { on: true });
   });
 
-  it('its inspector: style, letters, chains, follow, legend, tracks (Prism\'s names, "1 hidden"); each a command, undone', async () => {
+  it('its inspector: style, letters, chains, follow, legend, tracks (their names, "1 hidden"); each a command, undone', async () => {
     await load1cbs(plugin);
     const s = structureOf();
     const i = new SequenceInspectorModel({ plugin, run }, s);

@@ -9,8 +9,7 @@ import { ElementSymbolColors } from '@molstar/graphics/theme/color/element-symbo
 import { VmdNameColors } from '../language/colors.js';
 import type { ColorSpec, RepType } from '../language/ir.js';
 
-// The IR's representations and colors as Mol*'s (pymol.md §2, vmd.md §2–3; a copy of the Prism host's, which goes
-// with Prism): a representation type and the params that make it look like the program's (PyMOL's sticks are licorice:
+// The IR's representations and colors as Mol*'s (pymol.md §2, vmd.md §2–3): a representation type and the params that make it look like the program's (PyMOL's sticks are licorice:
 // bonds as thick as atoms), and color themes with the params the language asks for.
 
 export interface MolstarRep {

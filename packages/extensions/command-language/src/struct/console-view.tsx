@@ -30,7 +30,7 @@ import {
 import { commandLanguageModels } from './plugin.js';
 import { CommandLanguageId } from './stub.js';
 
-// The Console (_spec §11.2; the viewer's conditional rail tab place, always shown): Prism's console on
+// The Console (_spec §11.2; the viewer's conditional rail tab place, always shown): the PyMOL / VMD console on
 // `@molstar/ui/dom` over the plugin part's `ConsoleModel`. The transcript (each run's status, dialect, command, time,
 // what it said, Edit), the empty state's examples, the composer (`ViewToolbar` with a field of two to eight lines, the
 // files given with it as chips, Run), its live line (what Enter will do; the keys while empty), the completion card over

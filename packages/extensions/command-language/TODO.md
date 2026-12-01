@@ -7,7 +7,8 @@ then). The spec: [\_spec](_spec/README.md).
 
 - **Readable targets**: an atom set written back as an address list (`A`, `B:12-14`) instead of source-index ranges
   (`compactExpression`), so the inspector reads it and MVS takes it as schema selectors.
-- **A key for the console** (\` was proposed): Prism's keybindings name commands; `script.console` could take one.
+- **A key for the console** (\` was proposed): the plugin's keys name commands (plugin › Keys); opening the Console's
+  tab could take one.
 
 - **Struct\***: the console's history and default dialect kept with the preferences (a settings area declared by the
   stub); the drop overlay's words ".pml, .tcl, .vmd open in the Console" (the viewer's load option place); a
