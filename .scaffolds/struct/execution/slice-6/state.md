@@ -5,12 +5,11 @@ Branch: `struct-viewer`   Head: `a57d67688`.
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; TESTS-2's DOM reset merged (`4de3deab8`). Gate 1's look collected in `review.md` (8 entries, all here); FIX-1 and EXT-DATA merged; EXT-ANALYSIS and EXT-PAE run together (the author: "start EXT-ANALYSIS after these merge, maybe run PAE in parallel since its just small sonnet lane?"; briefed).
+the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; TESTS-2's DOM reset merged (`4de3deab8`). Gate 1's look collected in `review.md` (8 entries, all here); FIX-1 and EXT-DATA merged; EXT-PAE merged (`954982a83`); EXT-ANALYSIS runs (the author: "start EXT-ANALYSIS after these merge, maybe run PAE in parallel since its just small sonnet lane?"; briefed).
 
 ## In progress
 
 - 2026-12-01: EXT-ANALYSIS, strong (a fresh agent), `briefs/ext-analysis.md`, worktree `.claude/worktrees/ext-analysis`, base `710305cb8`.
-- 2026-12-01: EXT-PAE, Sonnet (a fresh agent), `briefs/ext-pae.md`, worktree `.claude/worktrees/ext-pae`, base `710305cb8`.
 
 ## Owners
 
