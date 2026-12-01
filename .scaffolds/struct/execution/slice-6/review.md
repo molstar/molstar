@@ -34,3 +34,15 @@ Entries as `feedback.md` › How to add an entry:
   band collapses the copies into one row, its hover and its selection mark every copy it stands for (decided, the author: "selection too, mark
   all copies"), through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
   should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: open
+
+### Export
+
+- Export › Image & animation › Image, the preview's crop controls — saw: Auto-crop, Crop and Reset crop float over the
+  preview's top-left, over the picture and the crop box's handles; the preview sits to the right of its well with a
+  blank strip on its left — expected: the crop buttons outside the preview (a toolbar row above or below it, never over
+  the selection), the preview centred in its well — minor — decision: open
+- Export › Image, cropping's state — saw: "clicking reset etc ... there are some issues with the state management" (the
+  author; the message cut off: which sequence of Crop, Auto-crop, Reset crop does what wrong to be asked) — expected:
+  Crop toggles the crop box on and off, Auto-crop sets it to the content's bounds, Reset crop restores the full frame,
+  each as one step, the buttons' pressed states and the box always agreeing, the exported image the box shown —
+  major — decision: open
