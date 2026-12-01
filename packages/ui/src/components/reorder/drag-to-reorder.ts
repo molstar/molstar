@@ -134,10 +134,11 @@ export function dragToReorder(
 interface Reorder {
   readonly rows: Rows;
   readonly self: HTMLElement;
-  /** The press: where, and on what (a release within the slop clicks it). */
+  /** Where the press was (a release within the slop is a click). */
   readonly x: number;
   readonly y: number;
-  readonly pressed: Element;
+  /** The whole row is the handle: a click on it is the row's (a grip's press is no click on its row). */
+  readonly rowHandle: boolean;
   /** Past the slop: a drag, no longer a click. */
   moved: boolean;
 }
@@ -145,14 +146,20 @@ interface Reorder {
 /** How far a press moves before it is a drag, not a click (CSS pixels). */
 const ClickSlopPx = 4;
 
+/** What in a handle keeps its own press and click (a row's buttons, links, fields): never a drag's start. */
+const Interactive =
+  'button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="slider"], [tabindex]';
+
 /**
  * `dragToReorder`'s gesture attached once (`drag`, dom §6), in a component: a press
  * on an element matching `handle` in one of `list`'s rows (its children with `data-id`) drags that row, with the same
  * marks; a release moves it (`moveTo` with its id and the index it goes to). Its listeners are on the list, with the
  * current scope; the pointer is captured, and every way the drag ends (a release lost, the capture lost, the scope
- * paused or ended) clears the marks; only a release moves the row. A press released without moving past a slop (4 px)
- * is a click on what was pressed (a row a click picks, a button in it): the capture would send the browser's click to
- * the list, so the row's own click is given, and the focus. A grip handle carries `data-grip` (pass
+ * paused or ended) clears the marks; only a release moves the row. A press on an interactive element inside the handle
+ * (a row's button, link or field) starts no drag: it keeps its own press and click. Where the whole row is the handle,
+ * a press released without moving past a slop (4 px) is the row's click (the capture sends the browser's click to the
+ * list), with the release's modifiers, and the row takes the focus; a grip's press is never a click on its row. A grip
+ * handle carries `data-grip` (pass
  * `'[data-grip]'`): the foundations show it as a row's action, on the row's hover or focus and while it is dragged
  * (styles §8.5); a handle that is the row's picture has no mark and always shows.
  */
@@ -163,14 +170,18 @@ export function reorderRows(list: HTMLElement, handle: string, moveTo: (id: stri
   drag<Reorder>(list, {
     start(e) {
       if (e.button !== 0) return undefined;
-      const self = (e.target as Element).closest?.(handle)?.closest<HTMLElement>('[data-id]');
-      if (!self || self.parentElement !== list) return undefined;
+      const h = (e.target as Element).closest?.(handle);
+      const self = h?.closest<HTMLElement>('[data-id]');
+      if (!h || !self || self.parentElement !== list) return undefined;
+      // a button, a link, a field in the handle keeps its own press and click (looked up within the handle only)
+      const interactive = (e.target as Element).closest(Interactive);
+      if (interactive && interactive !== h && h.contains(interactive)) return undefined;
       e.preventDefault();
       e.stopPropagation();
       // The rows read before the first mark is written.
       const rows = new Rows(list);
       self.setAttribute('data-dragging', '');
-      current = { rows, self, x: e.clientX, y: e.clientY, pressed: e.target as Element, moved: false };
+      current = { rows, self, x: e.clientX, y: e.clientY, rowHandle: h === self, moved: false };
       return current;
     },
     move(e, r) {
@@ -178,18 +189,32 @@ export function reorderRows(list: HTMLElement, handle: string, moveTo: (id: stri
       r.moved = true;
       r.rows.mark(r.rows.indexAt(e.clientY));
     },
-    end(r, how) {
+    end(r, how, e) {
       if (current === r) current = undefined;
       r.self.removeAttribute('data-dragging');
       const to = r.rows.moveOf(r.self);
       r.rows.mark(-1);
       // Released: a cancel never moves it (dom §6, `up` is the only commit).
       if (how === 'up' && to !== undefined) moveTo(r.self.dataset.id!, to);
-      // Released where it was pressed: a click (the press's default, the focus, was prevented for the drag)
-      if (how === 'up' && !r.moved && r.pressed.isConnected) {
-        const focusable = r.pressed.closest<HTMLElement>('button, a[href], input, select, textarea, [tabindex]');
-        (focusable ?? r.self).focus({ preventScroll: true });
-        (r.pressed as HTMLElement).click?.();
+      // The row released where it was pressed: its click, with the release's modifiers, and the focus (the press's
+      // default was prevented for the drag)
+      if (how === 'up' && !r.moved && r.rowHandle && r.self.isConnected) {
+        r.self.focus({ preventScroll: true });
+        r.self.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            detail: 1,
+            button: 0,
+            clientX: e?.clientX ?? r.x,
+            clientY: e?.clientY ?? r.y,
+            shiftKey: !!e?.shiftKey,
+            ctrlKey: !!e?.ctrlKey,
+            metaKey: !!e?.metaKey,
+            altKey: !!e?.altKey,
+          }),
+        );
       }
     },
   });
