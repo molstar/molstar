@@ -888,6 +888,9 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@molstar/debug-helpers-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/debug-helpers
       '@molstar/g3d-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/g3d
@@ -2302,6 +2305,15 @@ importers:
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
