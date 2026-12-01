@@ -25,6 +25,15 @@ export function qualityThemeOf(models: readonly QaModel[]) {
   return undefined;
 }
 
+type PresetParams = StructureRepresentationPresetProvider.Params<typeof AutoPreset>;
+
+/** `params` with the color theme, and the focus's, set to `name`. */
+function coloredBy(params: PresetParams, name: string): PresetParams {
+  const theme = params.theme ?? {};
+  const named = name as NonNullable<NonNullable<PresetParams['theme']>['globalName']>;
+  return { ...params, theme: { ...theme, globalName: named, focus: { ...theme.focus, name: named } } };
+}
+
 export const QualityAutoPreset = StructureRepresentationPresetProvider({
   id: 'model-archive.preset.auto',
   display: {
@@ -35,15 +44,9 @@ export const QualityAutoPreset = StructureRepresentationPresetProvider({
   isApplicable: () => true,
   params: () => StructureRepresentationPresetProvider.CommonParams,
   async apply(ref, params, plugin) {
-    const structure = StateObjectRef.resolveAndCheck(plugin.state.data, ref)?.obj?.data;
-    if (!structure) return {};
-    const theme = qualityThemeOf(structure.models);
-    if (!theme) return await AutoPreset.apply(ref, params, plugin);
-    const name = theme as any;
-    return await AutoPreset.apply(
-      ref,
-      { ...params, theme: { ...params.theme, globalName: name, focus: { ...params.theme?.focus, name } } },
-      plugin,
-    );
+    const models = StateObjectRef.resolveAndCheck(plugin.state.data, ref)?.obj?.data.models;
+    if (!models) return {};
+    const theme = qualityThemeOf(models);
+    return AutoPreset.apply(ref, theme ? coloredBy(params, theme) : params, plugin);
   },
 });

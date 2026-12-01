@@ -48,14 +48,11 @@ const atomSite = [
   '#',
 ];
 
+/** The model names its pairwise metric; the values live in the associated file. */
 const metrics = [
   'loop_',
-  '_ma_qa_metric.id',
-  '_ma_qa_metric.name',
-  '_ma_qa_metric.type',
-  '_ma_qa_metric.mode',
-  '_ma_qa_metric.software_group_id',
-  '1 PAE PAE local-pairwise .',
+  ...['id', 'mode', 'type', 'name', 'software_group_id'].map((f) => `_ma_qa_metric.${f}`),
+  "4 local-pairwise PAE 'predicted aligned error' ?",
   '#',
 ];
 
