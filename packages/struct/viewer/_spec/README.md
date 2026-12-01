@@ -879,10 +879,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   the band's width, its column centred, and fills the band's height as it is resized (its pane's height less its inset
   and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar, Seq\*'s; a
   text shorter than the room is its own height (one line, one line's). Compact, Text's option (a switch under Text in
-  the inspector, an item under Text in the "…" Style while Text is the style; style `compact`), is the same text in
-  Seq\*'s compact density (shorter lines). Why an option: two kinds of band, the author (2026-12-01): "should be option
-  of text, not a separate category". The inset is read at the mount and at each ink, never a frame; the legend row takes
-  no room while off.
+  the inspector, an item right under Text in the "…" Style while Text is the style; style `compact`; kept across another
+  style and back to Text, never saved), is the same text in Seq\*'s compact density (shorter lines). Why an option: two
+  kinds of band, the author (2026-12-01): "should be option of text, not a separate category". The inset is read at the
+  mount and at each ink, never a frame; the legend row takes no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
   (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.
