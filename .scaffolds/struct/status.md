@@ -24,7 +24,8 @@ high-level shape is frozen (slice-0's GATE 1).
   the tests reconciled, v5's 12 missing extensions, the hosts, `models.session.summary`, the TODOs'
   v5 gaps, the measurements at full size.
 - The sequence loci: a separate PR with its own careful review, outside the slices.
-- Slice-7: Prism removed with `packages/ai` and `packages/sequences` (the old Seq*), the extensions' Prism parts.
+- Slice-7: Prism removed with `packages/ai` and `packages/sequences` (the old Seq*), the extensions' Prism parts; then
+  Seq* next renamed (`@molstar/seqx-*` → `@molstar/seq-*`, Storybook's `Seq* (next)` → `Seq*`).
 
 ## Next
 
