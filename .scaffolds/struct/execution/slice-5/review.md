@@ -191,6 +191,15 @@ Entries as `feedback.md` › How to add an entry:
   size — expected: "standard" icons, monochrome glyphs as the other commands use (the author: "these colored ones don't
   give any info at this size anyway") — **decided** — minor — shots/review-preset-menu.png
 
+### Menus: submenus
+
+- Every menu with a submenu (the view menu › Controls) — saw: moving the pointer toward the open submenu along a
+  diagonal crosses the items between, which switches or closes it; only a move exactly along the opened item's row
+  reaches it — expected: the submenu kept open while the pointer heads toward it: a hidden triangle from the pointer to
+  the submenu's near corners ("menu aim", as Linear does), the switch to another item only once the pointer stops or
+  leaves that triangle — major — shots/review-submenu-aim.png — decision: open. One shared pattern in `@molstar/ui`'s
+  menu, so every submenu gets it.
+
 ### Settings
 
 - Settings › Search settings — saw: the search field scrolls away with the content — expected: sticky at the top of the
