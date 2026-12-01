@@ -53,6 +53,13 @@ Entries as `feedback.md` › How to add an entry:
     its form when the definition changes. v5's missing types get on-demand entries. Per `fixes-fit-architecture`:
     through the themes model and the look registry, never a list kept in the view.
 
+- The grouped select menu (the form's Color theme; ui's select with categories) — saw: the category headers (Atom
+  Property, Chain Property, Miscellaneous, Symmetry) look like the options: the same size and weight, only greyer, no
+  rule or inset between them, so "the categories merge with the options" and the menu is hard to navigate — expected:
+  categories clearly apart from options (a small uppercase or muted header, the options indented under it, a rule or gap
+  between groups); a long list searchable — minor — shots/review-grouped-select-menu.png — decision: open. One shared
+  pattern in `@molstar/ui`'s select, used by every grouped menu (`ui-fixes-as-common-patterns`).
+
 ### State tree
 
 - State tree, the first open after the app starts (1TQN loaded) — saw: the panel empty; after a page reload it shows the
