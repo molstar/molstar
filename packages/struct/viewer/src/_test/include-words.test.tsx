@@ -13,11 +13,20 @@
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { render } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionParams } from '../views/export/export-files-model.js';
 import { includeParams } from '../views/snapshots/snapshots-view.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 20));
+// waited on what it needs (the field drawn, the checklist open), never a fixed time: a busy machine is slower than 20 ms
+const until = <T,>(get: () => T | null | undefined) =>
+  vi.waitFor(
+    () => {
+      const v = get();
+      if (!v) throw new Error('not yet');
+      return v;
+    },
+    { timeout: 10_000, interval: 5 },
+  );
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -34,12 +43,14 @@ describe('Include’s words (params §3)', () => {
       const container = document.createElement('div');
       document.body.append(container);
       render(() => <ParamsForm form={form} />, container);
-      await tick();
-      const field = container.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
+      const field = await until(() => container.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]'));
       expect(field.textContent).toBe('All');
       field.click();
-      await tick();
-      const dialog = document.querySelector('[role=dialog]')!;
+      const dialog = await until(() =>
+        document.querySelector('[role=dialog]')?.querySelector('button:not([role=option])')
+          ? document.querySelector('[role=dialog]')
+          : null,
+      );
       const words = [...dialog.querySelectorAll('button:not([role=option])')].map((b) => b.textContent);
       expect(words).toEqual(['All', 'None']);
       // the row's label is beside the field; nothing in the checklist is built from it

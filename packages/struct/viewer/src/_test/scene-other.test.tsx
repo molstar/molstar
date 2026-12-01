@@ -139,7 +139,14 @@ describe("Scene's other rows", () => {
     await open(plugin);
     expect(rowOf(`${structure()}/other`).textContent).toContain('Extras');
     expect(rowOf(`${structure()}/other`).textContent).not.toContain('Other');
-    for (let i = 0; i < 50 && !placeRow('core.other.unit-cell'); i++) await settle();
+    // the Unit cell's part is a lazy chunk: waited on, a busy machine's budget (testing rules §ci-enforces)
+    await vi.waitFor(
+      async () => {
+        await settle();
+        expect(placeRow('core.other.unit-cell')).toBeTruthy();
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     const cell = placeRow('core.other.unit-cell');
     expect(cell.textContent).toContain('Unit cell');
     expect(cell.textContent).toContain('P 21 21 21');
@@ -150,7 +157,13 @@ describe("Scene's other rows", () => {
     expect(scene().querySelector('[data-scene-key="section:shapes"]')).toBeNull();
     // picked, its inspector: v5's properties of the cell, read as it is (Opacity, Quality, Ref, Attachment; Advanced)
     await click(placeRow('core.other.unit-cell'));
-    for (let i = 0; i < 50 && !inspector().querySelector('[data-unit-cell-form]'); i++) await settle();
+    await vi.waitFor(
+      async () => {
+        await settle();
+        expect(inspector().querySelector('[data-unit-cell-form]')).toBeTruthy();
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     const form = inspector().querySelector('[data-unit-cell-form]') as HTMLElement;
     for (const label of ['Opacity', 'Quality', 'Ref', 'Attachment', 'Advanced'])
       expect(form.textContent).toContain(label);

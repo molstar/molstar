@@ -10,7 +10,7 @@
 import { flush, render } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { StateTreeBody } from '../views/state-tree/state-tree-page.js';
 import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
@@ -77,13 +77,15 @@ const click = async (el: HTMLElement) => {
   flush();
   await settle();
 };
-const until = async (test: () => boolean) => {
-  for (let i = 0; i < 50 && !test(); i++) {
-    await new Promise((r) => setTimeout(r, 0));
-    flush();
-  }
-  expect(test()).toBe(true);
-};
+// waited on, a busy machine's budget (testing rules §ci-enforces), not 50 macrotasks
+const until = (test: () => boolean) =>
+  vi.waitFor(
+    () => {
+      flush();
+      expect(test()).toBe(true);
+    },
+    { timeout: 60_000, interval: 5 },
+  );
 const nodeOf = (kind: string) => plugin.models.stateTree.nodes.find((n) => n.kind === kind)!;
 
 async function openPage(args: object = {}) {

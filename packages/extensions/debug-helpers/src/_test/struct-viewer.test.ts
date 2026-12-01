@@ -11,7 +11,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
 import { flush } from '@molstar/ui/dom';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DebugHelpers } from '../struct-plugin.js';
 import { DebugHelpersViews, DebugSectionId, loadDebugSection } from '../struct-viewer.js';
 
@@ -50,22 +50,32 @@ describe('debug helpers (Struct* viewer part)', () => {
     const state = () => plugin!.extensions.list.value.find((e) => e.id === 'debug-helpers')?.state;
     expect(state()).toBe('stub');
     expect((await viewer.run('view.open', { view: 'core.tab.settings' })).ok).toBe(true);
-    await viewer.settle();
-    await microtasks();
-    flush();
-    expect(el.textContent).toContain('Debug helpers');
+    // the Settings tab is a lazy chunk: waited on (a busy machine's budget, testing rules §ci-enforces)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        await microtasks();
+        flush();
+        expect(el!.textContent).toContain('Debug helpers');
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     expect(DebugSectionId).toBe('debug-helpers.section.helpers');
     // the section is folded: its form opens it, the toggles the eight options, all off
     const section = [...el.querySelectorAll<HTMLElement>('summary, button, [role=button]')].find((b) =>
       /Debug helpers/.test(b.textContent ?? ''),
     );
     section?.click();
-    // the section is drawn from the stub's own data: opening Settings and the section loads nothing
-    for (let i = 0; i < 20; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      await viewer.settle();
-    }
-    flush();
+    // the section is drawn from the stub's own data: opening Settings and the section loads nothing (its switches
+    // waited on, then the part still a stub)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        flush();
+        expect(el!.querySelectorAll('[data-field] [role=switch]').length).toBeGreaterThanOrEqual(8);
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     expect(state()).toBe('stub');
     const names = [
       'Scene bounding spheres',
@@ -85,12 +95,15 @@ describe('debug helpers (Struct* viewer part)', () => {
     expect(boxes.every((b) => b?.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(boxes).toHaveLength(8);
     boxes[5]!.click();
-    // the first switch turned on loads the part (a dynamic import: yielded to until it loaded)
-    for (let i = 0; i < 100 && state() !== 'loaded'; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      await viewer.settle();
-    }
-    expect(state()).toBe('loaded');
+    // the first switch turned on loads the part (a dynamic import: waited on until it loaded, the budget a busy
+    // machine's, testing rules §ci-enforces)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        expect(state()).toBe('loaded');
+      },
+      { timeout: 15_000, interval: 5 },
+    );
     await viewer.settle();
     await microtasks();
     const o = (plugin.models.ext['debug-helpers'] as { debug: { options: { value: Record<string, boolean> } } }).debug

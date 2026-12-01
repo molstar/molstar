@@ -149,7 +149,8 @@ describe('fetching the PAE a Model Archive model names', () => {
   });
 });
 
-async function until(ok: () => boolean, ms = 5000) {
+// a busy machine's budget (testing rules §ci-enforces)
+async function until(ok: () => boolean, ms = 60_000) {
   const end = Date.now() + ms;
   while (!ok()) {
     if (Date.now() > end) throw new Error('timed out');

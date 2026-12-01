@@ -43,7 +43,8 @@ async function viewer(files: File[], withExtension = true) {
   return v;
 }
 
-async function until(check: () => boolean, ms = 5000): Promise<void> {
+// a busy machine's budget (testing rules §ci-enforces)
+async function until(check: () => boolean, ms = 60_000): Promise<void> {
   const t0 = Date.now();
   while (!check()) {
     if (Date.now() - t0 > ms) throw new Error(`timed out after ${ms} ms`);

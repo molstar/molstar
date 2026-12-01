@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { picksStar } from '@molstar/struct-plugin/testing';
@@ -45,9 +45,14 @@ const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as 
 const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
-  for (let i = 0; i < 300 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
-  flush();
-  expect(found()).toBeTruthy();
+  // waited on, a busy machine's budget (testing rules §ci-enforces), not 3 s
+  await vi.waitFor(
+    () => {
+      flush();
+      expect(found()).toBeTruthy();
+    },
+    { timeout: 60_000, interval: 5 },
+  );
 }
 
 describe('a particle list in Scene', () => {

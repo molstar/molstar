@@ -193,9 +193,11 @@ export default defineConfig(({ mode }) => {
     test: {
       // Preact (the adapter tests) ships ESM and CommonJS builds; inlined, all of it comes from one.
       server: { deps: { inline: ['preact'] } },
-      // The long cases (2,000-append histories, fresh module graphs) can share the machine with other files.
-      testTimeout: 30_000,
-      hookTimeout: 30_000,
+      // A hang's detector, not a speed bound (the lanes' times are budgets, the heavy lane's `itWithin` the bounds): sized
+      // for a busy machine (testing rules §ci-enforces). At load 85 a test composing the app with its lazy chunks, or a
+      // file's first viewer and load (a cold start), passed 30 s, and each passed alone.
+      testTimeout: 120_000,
+      hookTimeout: 120_000,
       environmentOptions: { jsdom: { url: 'http://localhost/' } },
       tags,
       tagsFilter: Lanes[l],
