@@ -45,10 +45,11 @@ export interface StructureSide {
   highlight(target: StructureTarget | null): void;
   select(target: StructureTarget | null): void;
   /**
-   * A click the side decides (the `select` behavior's `clicks: 'pick'`): what it picks on units and the modifiers held,
-   * at once; Seq*'s selection unchanged, the side's own back through `onSelect`.
+   * A click the side decides (the `select` behavior's `clicks: 'pick'`): what it picks on units, the modifiers held and
+   * the click's count (2: a double-click's second, for the side's double-click), at once; Seq*'s selection unchanged,
+   * the side's own back through `onSelect`.
    */
-  pick?(target: StructureTarget, modifiers: PickModifiers): void;
+  pick?(target: StructureTarget, modifiers: PickModifiers, count: 1 | 2): void;
   focus(target: StructureTarget, options: { readonly durationMs: number }): void;
   /** The structure viewer's own events, translated by the host; each returns its unsubscribe. */
   /**
@@ -219,7 +220,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       viewer.selection.picked.listen((p) => {
         if (disposed || !p) return;
         const t = onUnits(p.shown, selectLimits);
-        if (t) side.pick!(t, p.modifiers);
+        if (t) side.pick!(t, p.modifiers, p.count);
       }),
     );
 

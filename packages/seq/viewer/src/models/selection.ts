@@ -274,6 +274,8 @@ export interface PickModifiers {
 export interface SelectionPick {
   readonly shown: Location;
   readonly modifiers: PickModifiers;
+  /** 2: a double-click's second click (the host's double-click decides it); else 1. */
+  readonly count: 1 | 2;
 }
 
 /** A unit a position snaps to: its span and the holes inside it. */
@@ -397,22 +399,33 @@ export class SelectionModel extends ReactiveModel {
   // ---- the grammar's gestures, by the hit (the interaction grammar) ----
 
   /**
-   * What a click on `hit` picks, as drawn (an item: its extent; a cell: its position), the selection unchanged;
-   * undefined when it picks nothing (a group's label, a hit with no position).
+   * What a click on `hit` picks, as drawn, the selection unchanged: a group's label its members' (all of them, as
+   * `select` takes them); an item its extent, else its positions; a cell its position. Undefined when it picks nothing
+   * (a hit with no position or extent).
    */
   pickOf(hit: Hit, axis?: Axis): Location | undefined {
-    if (hit.members?.length) return undefined;
+    if (hit.members?.length) {
+      let out: Location | undefined;
+      for (const m of hit.members) {
+        const l = this.pickOf(m, axis);
+        if (l) out = out ? unionLocations(out, l) : l;
+      }
+      return out;
+    }
     if (hit.element) {
       const e = this._extentOfHit(hit);
-      return e && !isEmptyLocation(e) ? e : undefined;
+      if (e && !isEmptyLocation(e)) return e;
     }
     const range = hitRange(hit, axis);
     return range ? spanLocation(range, axis) : undefined;
   }
 
-  /** A click a host decides: told on `picked` with what it picks and the modifiers, the selection unchanged. */
-  pick(shown: Location, modifiers: PickModifiers): void {
-    this._picked.set({ shown, modifiers: { shift: modifiers.shift, mod: modifiers.mod, alt: modifiers.alt } });
+  /**
+   * A click a host decides: told on `picked` with what it picks, the modifiers and the click's count (2: a
+   * double-click's second), the selection unchanged.
+   */
+  pick(shown: Location, modifiers: PickModifiers, count: 1 | 2 = 1): void {
+    this._picked.set({ shown, modifiers: { shift: modifiers.shift, mod: modifiers.mod, alt: modifiers.alt }, count });
   }
 
   /**

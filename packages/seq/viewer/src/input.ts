@@ -888,7 +888,16 @@ export class ViewerInput {
     }
     if ((e.detail ?? 1) > 1) {
       this._restoreCleared();
-      return false;
+      // a host's clicks (`clicks: 'pick'`): the second click told too, its count 2 (the host's double-click decides
+      // it); the grammar takes none
+      const select = this.selectBehavior;
+      const section = select ? this.sectionAt(y) : undefined;
+      const hit = select ? this._hitAt(x, y) : undefined;
+      return (
+        !!select &&
+        !!hit &&
+        select.click(section, { ...hit, ...(section !== undefined ? { section } : {}) }, this._modifiers(e), 2)
+      );
     }
     const chip = this.viewer.hit(x, y);
     // the hidden-columns chip: its hover names them, a click does nothing

@@ -21,6 +21,7 @@ import type { BindingTable, ModifierState } from '@molstar/seqx-viewer/bindings'
 import {
   type AddressModel,
   axisTotal,
+  cellsRect,
   type DragMode,
   elementAt,
   type Emphasized,
@@ -70,7 +71,8 @@ export function isDragSelect(action: string | undefined): boolean {
 
 export interface SelectBehavior {
   /** A click on `hit` (undefined: empty space) through the bindings; true when a binding took it. */
-  click(section: string | undefined, hit: Hit | undefined, modifiers: ModifierState): boolean;
+  /** `count` 2: a double-click's second click, told to a host's `pick` (the grammar takes no second click). */
+  click(section: string | undefined, hit: Hit | undefined, modifiers: ModifierState, count?: 1 | 2): boolean;
   /**
    * A drag begins: true when the bindings make it a drag-select here (of any mode: replace, add, subtract, extend)
    * and something selectable was hit.
@@ -310,20 +312,26 @@ export function selectBehavior(
 
   return {
     commands,
-    click(section, hit, modifiers) {
+    click(section, hit, modifiers, count = 1) {
       const action = bindings.resolve('click', modifiers, hitTarget(hit));
       const c = action === undefined ? undefined : commands.find((x) => x.id === action);
       if (!c) return false;
       const ctx: SelectContext = { ...(section !== undefined ? { section } : {}), ...(hit ? { hit } : {}) };
-      // a host's click: what it picks told, the selection unchanged (a grid's cell stays the grammar's rect)
-      if (clicks === 'pick' && hit && ElementClicks.has(c.id) && !isCell(hit)) {
-        const shown = selection.pickOf(hit, axisOf(section, hit));
+      // a host's click: what it picks told (a group's members, an item, a position, a grid's cell as its rect), the
+      // selection unchanged; never the grammar's own set or toggle, even where it picks nothing
+      if (clicks === 'pick' && ElementClicks.has(c.id)) {
+        if (!hit) return true;
+        const cell = cellOf(hit);
+        const shown = cell ? cellsRect(cell, cell) : selection.pickOf(hit, axisOf(section, hit));
         if (shown) {
-          selection.pick(shown, { shift: !!modifiers.shift, mod: !!modifiers.mod, alt: !!modifiers.alt });
-          follow(ctx);
-          return true;
+          const mods = { shift: !!modifiers.shift, mod: !!modifiers.mod, alt: !!modifiers.alt };
+          selection.pick(shown, mods, count);
+          if (count === 1) follow(ctx);
         }
+        return true;
       }
+      // the grammar takes no double-click's second click
+      if (count === 2) return false;
       if (c.when?.(ctx) === true || !c.when) c.run({}, ctx, NeverAborted);
       return true;
     },
