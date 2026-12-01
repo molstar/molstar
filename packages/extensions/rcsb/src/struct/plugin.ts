@@ -66,6 +66,9 @@ export const ClashesExpression = MS.struct.modifier.union([
   ]),
 ]);
 
+/** The clashes' component key (v5's preset's): its cell tagged `structure-component-clashes`. */
+const ClashesKey = 'clashes';
+
 /** The engine of each plugin the part is loaded in (the hook's), by its models. */
 const Engines = new WeakMap<object, Engine>();
 
@@ -122,9 +125,15 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const engine = engineOf();
       const cell = engine.state.data.cells.get(args.structure);
       if (!cell) throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
+      // shown already (an earlier run, the geometry preset applied again): nothing to add, never a second copy
+      const shown = engine.state.data.selectQ((q) =>
+        q.byRef(args.structure).subtree().withTag(`structure-component-${ClashesKey}`),
+      );
+      if (shown.some((c) => engine.state.data.tree.children.get(c.transform.ref).size > 0))
+        return { changed: false, message: `The clashes of "${s.models[0].entryId}" are shown already` };
       const builder = engine.builders.structure;
       // v5's geometry preset's: the clashing residues as ball and stick colored by geometry quality, and the clashes
-      const clashes = await builder.tryCreateComponentFromExpression(cell, ClashesExpression, 'clashes', {
+      const clashes = await builder.tryCreateComponentFromExpression(cell, ClashesExpression, ClashesKey, {
         label: 'Clashes',
       });
       if (!clashes) return { changed: false, message: `No clashes in "${s.models[0].entryId}"` };

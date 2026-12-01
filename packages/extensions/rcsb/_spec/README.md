@@ -20,9 +20,10 @@ the v5 behavior (`behavior.ts`) stays as it is. This spec is for the Struct\* co
 - **The hover lines** are v5's (geometry quality, real-space R Z-score or correlation, random coil index), once the
   report is attached.
 - **Commands**: `rcsb.show-clashes { structure }` (a step: v5's geometry preset's component "Clashes", ball and stick
-  colored by geometry quality and the clashes; the geometry preset runs it after its look) and
-  `rcsb.select-clashes { structure }` (a view: v5's "Residues with Clashes" as the selection). Each fetches the report
-  first through the run's asset manager; a structure that is not a PDB entry is refused, nothing read.
+  colored by geometry quality and the clashes; the geometry preset runs it after its look; shown already, a rerun
+  changes nothing) and `rcsb.select-clashes { structure }` (a view: v5's "Residues with Clashes" as the selection). Each
+  fetches the report first through the run's asset manager; a structure that is not a PDB entry is refused, nothing
+  read.
 - **Not reachable yet**: v5's `autoAttach` and `showTooltip` switches, its base URL, and a report from a file (the
   property's `source: file`): a lazy part's `settings` are not applied (plugin › Extensions); the defaults are v5's. The
   clashes representation is in the representation catalog only once the part is loaded (a stub declares no

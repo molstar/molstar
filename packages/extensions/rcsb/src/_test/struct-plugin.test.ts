@@ -135,6 +135,14 @@ describe('RCSB validation report (Struct*)', () => {
     const components = p.models.scene.children(structure, 'components').value;
     const clashes = [...p.models.scene.children(structure).value, ...components].find((n) => n.label === 'Clashes');
     expect(clashes).toBeDefined();
+    // again: already shown, no step, no second copy
+    const again = await run(p, RcsbCommandIds.showClashes, { structure });
+    expect(again.ok, again.message).toBe(true);
+    expect(again.message).toMatch(/shown already/);
+    await p.settle();
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const reprs = (ref: string) => p.models.scene.children(ref).value.filter((n) => n.kind === 'representation');
+    expect(reprs(clashes!.id)).toHaveLength(2);
     const selected = await run(p, RcsbCommandIds.selectClashes, { structure });
     expect(selected.ok, selected.message).toBe(true);
     // the methionine's five atoms and the heme's two
@@ -153,6 +161,16 @@ describe('RCSB validation report (Struct*)', () => {
       ...p.models.scene.children(structure, 'components').value,
     ];
     expect(nodes.map((n) => n.label)).toContain('Clashes');
+    // applied again: the look replaced, the clashes once
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:rcsb-geometry-quality' })).ok).toBe(true);
+    await p.settle();
+    const all = [
+      ...p.models.scene.children(structure).value,
+      ...p.models.scene.children(structure, 'components').value,
+    ];
+    const clashes = [...new Map(all.filter((n) => n.label === 'Clashes').map((n) => [n.id, n])).values()];
+    expect(clashes).toHaveLength(1);
+    expect(p.models.scene.children(clashes[0].id).value.filter((n) => n.kind === 'representation')).toHaveLength(2);
     // the v5 id still names it
     expect(p.models.presets.get('preset-structure-representation-rcsb-validation-report-geometry-uality')?.id).toBe(
       'ext:rcsb-geometry-quality',
