@@ -191,6 +191,16 @@ export const LookCodes = {
     message: 'Nothing shown there to color',
     when: '`color-by` of a target with no representation',
   },
+  'struct.effects.no-representation': {
+    class: 'failed',
+    message: 'Nothing shown there to apply it to',
+    when: '`structure.explode`, `unwind` or `theme-strength` on structures with no representation',
+  },
+  'struct.effects.bad-color': {
+    class: 'invalid',
+    message: '"{color}" is no color',
+    when: '`structure.bounding-box` with a color that reads as none',
+  },
   'struct.theme.bad-palette': {
     class: 'invalid',
     message: 'No palette "{palette}"',

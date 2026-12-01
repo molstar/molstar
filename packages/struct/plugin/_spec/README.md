@@ -1102,6 +1102,8 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.preset.not-saved`                | not-found | No saved preset "{id}" of yours                                         | `preset.remove-saved` of an app preset or an unknown one                                                                                                        |
 | `struct.theme.unknown`                   | invalid   | No color theme "{name}"                                                 | `color-by` or a preview of a theme not composed                                                                                                                 |
 | `struct.theme.not-applicable`            | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310)                                  |
+| `struct.effects.no-representation`       | failed    | Nothing shown there to apply it to                                      | `structure.explode`, `unwind` or `theme-strength` on structures with no representation                                                                          |
+| `struct.effects.bad-color`               | invalid   | "{color}" is no color                                                   | `structure.bounding-box` with a color that reads as none                                                                                                        |
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                                                   |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                                                     |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                                                         |
@@ -2914,6 +2916,25 @@ the cells again.
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
+
+## Effects
+
+The `effects` feature (`src/features/effects/`, in the default composition): v5's structure effects that had no state
+action, as commands of one step each (their runs a chunk, `run.ts`; their transformers listed for the session).
+
+- **`structure.explode { target?, t? }`** and **`structure.unwind { target?, t? }`**: each representation of the
+  target's structures (default the current ones) gets v5's `explode-structure-representation-3d` or
+  `unwind-structure-assembly-representation-3d` cell (`t` 0 to 1, default 1; a transformer's own default is 0, the start
+  of its animation); the same again changes nothing, `t: 0` takes the cell away. No representation is
+  `struct.effects.no-representation`.
+- **`structure.theme-strength { target?, overpaint?, transparency?, emissive?, substance?, wiggle? }`**: v5's
+  `theme-strength-representation-3d` per representation, each strength 0 to 1 (default 1, v5's); a kind not given keeps
+  its strength, all 1 takes the cell away.
+- **`structure.bounding-box { target?, on?, radius?, color? }`**: v5's `structure-bounding-box-3d` under the structure
+  (under its conformation transform, so a moved structure's box moves with it), a shape in the scene (radius 0.05, color
+  red, v5's); `on: false` removes it.
+- Their cells carry the tag `effect:<name>`: the animations' own (`animate-*`, plugin › Canvas › Animation) are another
+  place, so a played animation never takes a set effect away. Why: undo restores exactly what was set.
 
 ## Particles
 

@@ -104,6 +104,14 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: a wiggle mode is dynamics, uncertainty or clear
   await plugin.api.representation.wiggle({ mode: 'tumble' });
   await plugin.api.representation.wiggle({ mode: 'uncertainty', scale: 0.5 });
+  // the effects (plugin › Effects): a time in 0..1, each strength by its kind, the box's params
+  await plugin.api.structure.explode({ t: 0.5 });
+  // @ts-expect-error: the time is a number
+  await plugin.api.structure.unwind({ t: 'half' });
+  await plugin.api.structure.themeStrength({ overpaint: 0.5, wiggle: 0 });
+  // @ts-expect-error: no 'size' strength
+  await plugin.api.structure.themeStrength({ size: 0.5 });
+  await plugin.api.structure.boundingBox({ radius: 0.1, color: '#00ff00' });
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;
