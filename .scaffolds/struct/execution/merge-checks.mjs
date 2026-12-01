@@ -73,7 +73,14 @@ const codeChanged = changed.some((f) => /\.(m?[jt]sx?|json|s?css|html)$/.test(f)
 
 const steps = [];
 const step = (label, cmd, when = true) => when && steps.push({ label, cmd });
-step('unit (quick lane)', ['pnpm', 'test:unit', ...testPaths, ...Exclude], codeChanged && testPaths.length > 0);
+// the quick lane through the memory script (slice-8 MEMORY): its guard fails when a worker keeps more than `MaxHeapMB`
+// after a file (what the workers kept at most: 433 MB, the whole lane at five workers, 2026-12-02)
+const MaxHeapMB = 640;
+step(
+  'unit (quick lane)',
+  ['node', 'scripts/test-memory/run.mjs', '--top', '5', '--max-heap', String(MaxHeapMB), '--', ...testPaths, ...Exclude],
+  codeChanged && testPaths.length > 0,
+);
 step('medium', ['pnpm', 'test:medium', ...testPaths, ...Exclude], codeChanged && testPaths.length > 0);
 step('tsc', ['npx', 'tsc', '-b'], codeChanged);
 step('storybook tsc', ['npx', 'tsc', '-p', 'packages/struct/storybook/tsconfig.json'], codeChanged && (full || has('packages/struct/') || has('packages/ui/')));
