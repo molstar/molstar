@@ -87,6 +87,6 @@ describe('to_pdb', () => {
 
   it('says a coordinate the columns cannot hold', async () => {
     const { warnings } = to_pdb(await fromPdb(chainWithMse(-1234.567)));
-    expect(warnings.join(' ')).toMatch(/too wide.*mmCIF/);
+    expect(warnings.join(' ')).toMatch(/did not fit.*mmCIF/);
   });
 });
