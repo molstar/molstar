@@ -41,8 +41,10 @@ Entries as `feedback.md` › How to add an entry:
   preview's top-left, over the picture and the crop box's handles; the preview sits to the right of its well with a
   blank strip on its left — expected: the crop buttons outside the preview (a toolbar row above or below it, never over
   the selection), the preview centred in its well — minor — decision: open
-- Export › Image, cropping's state — saw: "clicking reset etc ... there are some issues with the state management" (the
-  author; the message cut off: which sequence of Crop, Auto-crop, Reset crop does what wrong to be asked) — expected:
-  Crop toggles the crop box on and off, Auto-crop sets it to the content's bounds, Reset crop restores the full frame,
-  each as one step, the buttons' pressed states and the box always agreeing, the exported image the box shown —
+- Export › Image, cropping's logic — saw: the three buttons' logic "just broken and doesn't make sense" (the author) —
+  expected: v5's model (`plugin/ui/src/viewport/screenshot.tsx` `CropControls`, the screenshot helper): **Auto-crop** a
+  switch, "Auto-crop On/Off" (on: every render crops to the content; the box follows); off, **Crop** crops once to the
+  content now (the helper's `autocrop()`), and **Reset crop** (shown only when the box isn't the full frame) restores
+  the full frame; dragging the box's handles sets a manual crop; each change one step; the switch, the buttons and the
+  box always agreeing, the exported image the box shown; the controls in a row below the preview (the entry above) —
   major — decision: open
