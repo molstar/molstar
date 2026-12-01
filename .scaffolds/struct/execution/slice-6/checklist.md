@@ -23,6 +23,9 @@
       v5's missing representation types; the State tree's first open; its inspector's gap; Unit cell's properties;
       Assembly symmetry as one action; the adaptive mark an option, off by default; B5's rule into ui's and the plugin's
       specs
+- [ ] **TESTS-2** (strong, alone, between the pairs) the quick lane's floor by configuration (a shared jsdom, imports cut);
+      the viewer's tests read and consolidated; the plugin's slowest if needed; no medium moves; the budget on a quiet
+      machine; the `export.test` flake
 - [ ] **SEQUENCE-2** (strong) the click toggle and additive selection; unobserved residues' grey; the chain names; Compact
       as Text's option; one panel background; the dark wells' contrast
 - [ ] **PLAYBACK** (strong) the camera's snapping transitions; Snapshots' row selection and ⋯; Play's transitions; Story's

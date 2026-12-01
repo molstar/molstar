@@ -27,7 +27,10 @@ First, alone, so every later lane runs fast:
 |---|---|---|
 | **TESTS** | strong | `review.md` › The test suites: every Struct* and Seq* (next) test file classified (contract, folded regression, scaffold, slow by waste, slow by nature) and acted on; the quick lane's budget (under 30 s together, a package under 10 s) measured and recorded; the layout check removed (the author, 2026-12-01: "an overreaction … should have just been an one-off run"); `merge-checks.mjs` recording the quick lane's time. No behaviour changes. |
 
-Then four lanes, two at a time (PATTERNS-2 with SCENE-FORMS; SEQUENCE-2 with PLAYBACK), each owning its entries whole:
+Then four lanes, two at a time (PATTERNS-2 with SCENE-FORMS; SEQUENCE-2 with PLAYBACK), each owning its entries whole.
+Between the two pairs, **TESTS-2** alone (strong; `briefs/tests-2.md`; the author, 2026-12-01: "Yes, plan it"): the
+quick lane's 28 s floor by configuration (a shared jsdom under `isolate: false`, imports cut) and the viewer's tests read
+and consolidated, no medium moves; the budget on a quiet machine.
 
 | Lane | Model | The review's entries |
 |---|---|---|
