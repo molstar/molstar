@@ -45,6 +45,7 @@ const tags = [
 // imported by another runs its medium tests in its own file only, as `points.test.ts` in `renderer.test.ts`). The heavy
 // lane imports every file: helpers tag its tests (`itWithin`, Seq*'s smoke stories), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
+const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+jsdom\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),
 })
@@ -57,6 +58,7 @@ const files = globSync(include, {
       module: /^\s*(?:\/\/|\/?\*+)\s*@module-tag\s+(medium|heavy)\b/m.exec(source)?.[1],
       medium: /\[\s*['"]medium['"]/.test(source),
       mocks: Mocks.test(source),
+      dom: DomEnvironment.test(source),
     };
   });
 
@@ -192,17 +194,30 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
+      // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
+      // and environment) for the next file only if that file's environment is the same, so a project of mixed files
+      // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.
       projects: [
         project(
           'unit',
-          molstar.filter((f) => !isolated(f)),
+          molstar.filter((f) => !isolated(f) && !f.dom),
           false,
         ),
         ...[
+          project(
+            'unit-dom',
+            molstar.filter((f) => !isolated(f) && f.dom),
+            false,
+          ),
           project('unit-isolated', molstar.filter(isolated), true),
           project(
             'sequences',
-            seqFiles.filter((f) => !isolated(f)),
+            seqFiles.filter((f) => !isolated(f) && !f.dom),
+            false,
+          ),
+          project(
+            'sequences-dom',
+            seqFiles.filter((f) => !isolated(f) && f.dom),
             false,
           ),
           project('sequences-isolated', seqFiles.filter(isolated), true),
