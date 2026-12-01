@@ -97,6 +97,12 @@ describe('landmarks, the canvas, the status', () => {
   });
 
   it("the canvas: a named 3D view in the tab order (what is loaded), its keys the keymap's canvas scope", async () => {
+    // 1CBS loaded here when no test before has (any order, `--sequence.shuffle`)
+    if (!plugin.models.scene.roots.value.length) {
+      await load1cbs(plugin);
+      await viewer.settle();
+      flush();
+    }
     const canvas = viewer.root.querySelector<HTMLElement>('[data-msui-stage-canvas]')!;
     expect(canvas.tabIndex).toBe(0);
     expect(canvas.getAttribute('role')).toBe('group');

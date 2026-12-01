@@ -296,6 +296,16 @@ describe('the Export tab (viewer › Export)', () => {
     ]);
     const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
     const preview = image.querySelector<HTMLElement>('[data-export-preview]')!;
+    // the tab lives through the file's tests (its model too): back to a new export's Auto-crop first (a new export's
+    // default is the model's test, "a new export: Auto-crop on")
+    const autoOff = () =>
+      [...image.querySelectorAll<HTMLButtonElement>('[data-export-crop-controls] button')].find(
+        (b) => b.textContent?.trim() === 'Auto-crop Off',
+      );
+    if (autoOff()) {
+      autoOff()!.click();
+      flush();
+    }
     expect(image.querySelector('[data-export-crop-controls] button')?.textContent).toBe('Auto-crop On');
     const buttons = [...image.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(buttons).toContain('Copy');
@@ -566,6 +576,8 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
   });
 
   it('Crop: once, the settled preview’s content with v5’s tenth around it; Auto-crop off, the box the one exported', async () => {
+    // the content is found against the background drawn: the look's black, no shown one another test left
+    await plugin.commands.run('canvas.set-shown-background', { color: null });
     const m = new ExportImageModel(plugin, ports);
     m.setAutoCrop(false);
     // a picture: a bright square in the middle of a black frame

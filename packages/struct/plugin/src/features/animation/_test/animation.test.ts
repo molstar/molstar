@@ -33,6 +33,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await p.plugin.commands.run('animation.stop', {});
+  // the snapshots a test took go too: the refusal of an interpolation counts them (any order, `--sequence.shuffle`)
+  await p.run('snapshot.clear', { confirm: true });
   await clearScene(p.engine);
 });
 
