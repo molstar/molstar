@@ -127,6 +127,13 @@ Entries as `feedback.md` › How to add an entry:
   and by Seq*'s translation, read by the hover label and the selection (an unobserved residue selectable as a position,
   lighting nothing in 3D). A model change: the design first, for the author, then a lane — likely slice-6.
 
+- The sequence band, clicking a selected range (1TQN ~115–125) — saw: it takes two clicks to deselect it — expected: one
+  click toggles it, as a click on the structure does — major — shots/review-band-click-toggle.png — decision: open
+- The sequence band, a click on an unselected residue — saw: it replaces the selection — expected: additive by default,
+  as on the structure (a click adds, a click on a selected one removes) (the author: "the sequence selection should also
+  be "additive by default" so it behaves the same way as on the strucutre") — major — decision: open. One gesture model
+  for the canvas and the band, through the selection model (`fixes-fit-architecture`).
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
