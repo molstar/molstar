@@ -1733,14 +1733,15 @@ or a load does the same from each.
   keeps working (`host.test.ts`).
 - **Options** (`StructHostOptions`, v5's `ViewerOptions` by what they do here): `hostPluginSpec` writes
   `config.data.providers.pdb` (`pdbProvider`), `config.volume.streaming.server` (`volumeStreamingServer`),
-  `config.canvas.lookDefaults` (`illumination`, `backgroundColor`, over the spec's own), `config.settings.defaults`'s
+  `config.canvas.lookDefaults` (`illumination`, `backgroundColor`, over the spec's own), `config.settings.overrides`'
   `device` (`pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference`: a host's
-  defaults under the person's kept values, plugin › Configuration), `config.reporting.log.debug` (`debug`);
-  `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
+  values for the run, over the person's kept values, never kept, plugin › Configuration), `config.reporting.log.debug`
+  (`debug`); `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
   `backgroundColor`; `hostCanvasHost` v5's `webgl` backend and `allowMajorPerformanceCaveat`; `applyHostOptions`
   `view.set-layout { panel, controls }` (v5's `layoutShowControls`, `collapseLeftPanel`, `layoutControlsDisplay`;
   controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes. Why the
-  device as defaults: a URL's pixel scale is the page's for this visit, never written into the person's preferences.
+  device as the run's overrides: a link's pixel scale is the page's for this visit (v5's: applied, never kept); it wins
+  over a kept value and is never written into the person's preferences; what the person sets in the run wins over it.
 - **Loads** (`StructHostLoad`, v5's loading calls as data; `hostLoadCommand` the command of each, `runHostLoads` them in
   order, each its own run, a failure the status line's and the next still runs): `snapshot` (`loadSnapshotFromUrl`:
   `session.open { url }`, the bytes tell the type), `snapshot-id` (`setRemoteSnapshot`: `<stateServer>/get/<id>`, v5's
@@ -1820,7 +1821,7 @@ URL.
 | `hide-controls`, `collapse-left-panel`                                               | `view.set-layout { panel: 'hidden' }`, `{ panel: 'collapsed' }` (the one panel is the rail's)                     |
 | `show-toggle-fullscreen`                                                             | accepted: the toolbar's Fullscreen is always there (`core.toolbar.fullscreen`)                                    |
 | `pdb-provider`, `emdb-provider`, `map-provider`                                      | `config.data.providers.pdb`; the EMDB load's `provider`; `config.volume.streaming.server` (v5's two servers)      |
-| `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`                       | the device settings' host defaults (`config.settings.defaults.device`)                                            |
+| `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`                       | the device settings for the visit (`config.settings.overrides.device`: over the kept ones, never kept)            |
 | `graphics-backend`, `power-preference`, `allow-major-performance-caveat`             | the device's backend and power preference (v5's `webgl`: the canvas host's own), the caveat: the canvas host's    |
 | `illumination`                                                                       | the look's illumination on in a new view (`config.canvas.lookDefaults`)                                           |
 | `debug-mode`, `timing-mode`                                                          | the core's debug and timing modes; the log's debug lines                                                          |

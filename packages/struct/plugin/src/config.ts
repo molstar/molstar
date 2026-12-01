@@ -75,11 +75,11 @@ export interface CoreConfig {
   };
   settings: {
     /**
-     * A host's defaults of the settings areas, by area (`{ device: { pixelScale: 2 } }`): under the person's kept
-     * values, never kept themselves, what a reset returns to; checked as a `settings.set` (an invalid one fails
-     * creation); an area the composition lacks is ignored. None by default.
+     * A host's values of the settings areas for this run, by area (`{ device: { pixelScale: 2 } }`: a link's
+     * `?pixel-scale=`): over the person's kept values, under what the person sets in the run, never kept; checked as a
+     * `settings.set` (an invalid one fails creation); an area the composition lacks is ignored. None by default.
      */
-    defaults: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+    overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   };
   /** The descriptions' items (plugin › Markdown), whichever feature reads them. */
   markdown: {
@@ -143,7 +143,7 @@ export function CoreConfigDefaults(): CoreConfig {
     preview: { maxAtoms: 500_000 },
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
-    settings: { defaults: {} },
+    settings: { overrides: {} },
     markdown: { maxAudioBytes: 32 * 1024 * 1024 },
     reporting: {
       tasks: { showAfterMs: 500 },

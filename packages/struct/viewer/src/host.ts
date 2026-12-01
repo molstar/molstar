@@ -60,7 +60,7 @@ export interface StructHostOptions {
   readonly volumeStreamingServer?: string | null;
   /** v5's `pluginStateServer`: where `snapshot-id` reads (default v5's). */
   readonly stateServer?: string;
-  /** v5's `pixelScale`, `pickScale`, `transparency`, `resolutionMode`: the device settings' host defaults. */
+  /** v5's `pixelScale`, `pickScale`, `transparency`, `resolutionMode`: the device settings for this run (over the kept ones, never kept). */
   readonly pixelScale?: number;
   readonly pickScale?: number;
   readonly transparency?: 'blended' | 'wboit' | 'dpoit';
@@ -133,10 +133,10 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
   if (o.graphicsBackend !== undefined && o.graphicsBackend !== 'webgl') device.backend = o.graphicsBackend;
   if (o.powerPreference !== undefined) device.powerPreference = o.powerPreference;
   if (Object.keys(device).length) {
-    const defaults = config.settings?.defaults ?? {};
+    const overrides = config.settings?.overrides ?? {};
     config.settings = {
       ...config.settings,
-      defaults: { ...defaults, device: { ...defaults.device, ...device } },
+      overrides: { ...overrides, device: { ...overrides.device, ...device } },
     };
   }
   if (o.debug) config.reporting = { ...config.reporting, log: { ...config.reporting?.log, debug: true } };
