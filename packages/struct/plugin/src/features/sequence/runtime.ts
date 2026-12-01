@@ -790,7 +790,7 @@ export class SequenceRuntime {
                   const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
                   fn(MarkChannels[tone], t, {
                     color: Color.toHexStyle(Color(colors[tone])),
-                    label: names[tone] ?? MarkLabels[tone],
+                    label: soleName(names[tone]) ?? MarkLabels[tone],
                   });
                 }
               };
@@ -831,9 +831,9 @@ export class SequenceRuntime {
   }
 }
 
-/** The marks' channels' names in the band's legend, by tone (any owner's: a mark carries no name of its own). */
 /** The one name every mark of a tone carries (none when marks differ or one has none). */
 const soleName = (names: ReadonlySet<string | undefined>) => (names.size === 1 ? [...names][0] : undefined);
+/** The marks' channels' names in the band's legend, by tone (when no single name labels the tone). */
 const MarkLabels = { primary: 'Marked (primary)', secondary: 'Marked (secondary)' } as const;
 
 /** Seq*'s highlight channels the marks are lit on, by tone (in the look's tones, `CanvasModel.markTones`). */
