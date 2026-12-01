@@ -296,7 +296,7 @@ describe('a tree in a fit part (Scene’s) and in a fill part (the State tree’
 });
 
 describe('a tree row’s keys and menu (Scene, the State tree)', () => {
-  it('Space shows or hides a row with an eye, picks one without; Enter picks and opens, Shift+Enter picks; a right-click opens the row’s menu', () => {
+  it('Space shows or hides a row with an eye, picks one without; Enter picks only (never opens), Shift+Enter adds; a right-click opens the row’s menu', () => {
     const shownOrHidden: string[] = [];
     const opened: string[] = [];
     const menus: [string, number, number][] = [];
@@ -319,12 +319,12 @@ describe('a tree row’s keys and menu (Scene, the State tree)', () => {
     key('c', ' ');
     expect(shownOrHidden).toEqual(['a']);
     expect(t.picked.value).toBe('c');
-    // Space is the eye here: Enter is the keyboard's pick, then it opens; Shift+Enter picks only (Shift adds)
+    // Space is the eye here: Enter is the keyboard's pick, as a click, and opens nothing; Shift+Enter adds (Shift)
     key('b', 'Enter');
-    expect(opened).toEqual(['b']);
+    expect(opened).toEqual([]);
     expect(t.picked.value).toBe('b');
     key('a', 'Enter', { shiftKey: true });
-    expect(opened).toEqual(['b']);
+    expect(opened).toEqual([]);
     expect(t.picked.value).toBe('a');
     t.item('b')!.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }),

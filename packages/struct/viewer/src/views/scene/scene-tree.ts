@@ -495,7 +495,7 @@ export class SceneTreeModel {
     this.pickNode(undefined);
   }
 
-  /** Enter or a double-click: the camera to the row's target (`focus.set`); a row with no target, its own view. */
+  /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
   activate(row: SceneRow) {
     if (row.type === 'place') return void this.other.rows?.open(row);
     const target = this.target(row);

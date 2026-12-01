@@ -488,12 +488,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
-  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks and activates,
-  Shift+Enter adds to the pick; arrow keys move focus, never unpick; a right-click opens the row's "…" menu), Escape
-  unpicks, a node that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's
-  run never replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a
-  representation: its component; an Entities row's focus named by its words, Focus); a row with none, its node's
-  `opens`. F2 renames the picked component.
+  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
+  (the author, 2026-12-01: "pick only"), Shift+Enter adds to the pick; arrow keys move focus, never unpick; a
+  right-click opens the row's "…" menu), Escape unpicks, a node that goes is unpicked (EC-37). Why not the plugin's: two
+  panes pick apart, and a host's or an agent's run never replaces a person's pick. A double-click (or the row's Focus
+  action; never Enter) runs `focus.set` on the row's target (`@<node>`; a representation: its component; an Entities
+  row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,
@@ -591,10 +591,10 @@ row has them.
   muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
   load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
   `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
-  `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click runs `opens`. Open and the
-  eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the log
-  (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its eye
-  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
+  `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
+  Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
+  log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its
+  eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
   `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
   lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and the primary
@@ -785,9 +785,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   label (the list's), its facts from `plugin.models.particles` ("200 particles · 1 target"; a list read by tiles "48,000
   drawn": the tile count is its inspector's), the eye (`scene.set-visibility`), "…": Add representation › (Spacefill,
   Orientation only for a list with orientations, Fibers greyed "No fibers in this list", Target greyed "No targets in
-  this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; Enter or a double-click too: a list
-  addresses no atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's
-  list cell has no label param to write (an open item).
+  this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; a double-click too: a list addresses no
+  atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's list cell has
+  no label param to write (an open item).
 - **A list's name** is its node's, less a format's "(frame N)" (Simularium names each frame's list so) while it has
   frames: its frame row under it says which frame shows (`listLabel`).
 - **Under it**, in order: the frame row while it has frames (a `frames` group row keyed `<list>/frames`: the frames'
