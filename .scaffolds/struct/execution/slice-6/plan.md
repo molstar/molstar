@@ -66,7 +66,7 @@ Then the measurements at full size with the edge cases' outcome column (carried 
 ## Gate 0 (the author)
 
 1. The lanes and stages as listed (TESTS alone first; two lanes at a time after).
-2. The extensions' lanes: which of v5's 12 missing ones are in, and which wait (some may never come to Struct*).
+2. ~~The extensions~~: all 12 in (the author, 2026-12-01: "Yes, all 12").
 3. ~~SEQ-LOCI~~: out of slice-6, a separate PR with its own review (the author, 2026-12-01: "let's wait for this. will make this as a fully separate PR. this is a big change and need careful review.").
 4. ~~The fold-back merged~~: done at slice-5's close ("merge the fold-back as recommended").
 

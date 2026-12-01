@@ -33,7 +33,7 @@
 - [ ] GATE 1: the author looks at the fixed entries in the app (each look item's controls used, B3); new finds into
       `review.md`
 
-<!-- Stage 2: the extensions (as Gate 0 keeps them) -->
+<!-- Stage 2: the extensions (all 12: the author, 2026-12-01: "Yes, all 12") -->
 
 - [ ] **EXT-DATA** (strong) PDBe, RCSB, wwPDB, Zenodo, G3D, backgrounds
 - [ ] **EXT-ANALYSIS** (strong) DNATCO, SB-NCBR, ANVIL, model export, kinemage
