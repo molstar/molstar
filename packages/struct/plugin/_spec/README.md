@@ -3139,12 +3139,14 @@ v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at
   param, the save's include it goes with, ids as refs or not, its value as items and back) is a level of a saved
   session; save and open walk the checkpoint levels (one registry). A save writes each non-empty one; an open restores
   each the session has and leaves one it lacks as it is (as the core's levels), or restores its `absent` value when it
-  names one (the palette's legacy, EC-316); `session.clear` empties them (`value([])`), and a level as cleared counts as
-  empty. A root level whose feature this composition lacks is kept opaque (`plugin.models.session`'s part, a checkpoint
-  level of its own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each on open.
-  `camera-views` (the camera's named views, with `camera`), `sequence-bands` (the bands of the loaded structures, with
-  `sequences`, ids the structures') and `palette` (the scene's, with `scene`; Themes › Palette). The looks stay on their
-  own provider (`session/looks.ts`: TODO, a level like these).
+  names one and the session holds the level's include (its `scene` node: v5's do; the palette's legacy, EC-316; a
+  session saved without the include leaves the level as it is); `session.clear` empties them (`value([])`), and a level
+  as cleared counts as empty. A root level whose feature this composition lacks is kept opaque
+  (`plugin.models.session`'s part, a checkpoint level of its own) and saved back unchanged (EC-141), one
+  `struct.session.unknown-kind` issue each on open. `camera-views` (the camera's named views, with `camera`),
+  `sequence-bands` (the bands of the loaded structures, with `sequences`, ids the structures') and `palette` (the
+  scene's, with `scene`; Themes › Palette). The looks stay on their own provider (`session/looks.ts`: TODO, a level like
+  these).
 
 ### Summary
 
@@ -3555,9 +3557,10 @@ The scene's palette is a checkpoint level (`palette`), a saved session's `palett
 no palette opens as the legacy one): `default` (the `many-distinct` list), `standard` (each theme's own, the earlier
 Mol\* one), `colorblind` (Okabe-Ito), or a list of colors. `representation.set-palette` is one commit re-coloring every
 categorical theme (a theme whose params have the engine's `palette` choice); a preset's and `color-by`'s categorical
-themes draw from it. A new (or cleared) scene starts with `config.themes.palette.default`; a session without a palette
-(v5's, or saved without `scene`) opens with `config.themes.palette.legacy` (`standard`, EC-316). Why: its themes' colors
-were made without the scene's palette.
+themes draw from it. A new (or cleared) scene starts with `config.themes.palette.default`; a session with its scene and
+no palette (v5's, an older save) opens with `config.themes.palette.legacy` (`standard`, EC-316); one saved without
+`scene` leaves the palette as it is. Why: its themes' colors were made without the scene's palette; a session without a
+scene says nothing of it.
 
 ### Legends
 

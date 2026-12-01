@@ -12,7 +12,7 @@
 - The sequence band keeps the structure shown last when an earlier show finishes late.
 - Stores: a preference written after dispose is dropped.
 - Config: `presets.defaultHierarchy` is read by a load that names no hierarchy; the scene's palette is saved with a
-  session, and a session without one opens with `themes.palette.legacy` (`standard`).
+  session, and a session with its scene and no palette (v5's) opens with `themes.palette.legacy` (`standard`).
 - Config keys nothing read are removed: `reporting.toast` (`minSeverity`, `holdMs`), `interaction.touch` (`holdMs`,
   `hover`), `interaction.plot.click`, `interaction.labels.maxLines`, `interaction.channels.<name>.color`,
   `interaction.granularity.lasso`, `canvas.contextRestoreTimeoutMs`, `canvas.frameBudgetMs`,

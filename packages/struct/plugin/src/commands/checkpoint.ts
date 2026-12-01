@@ -36,8 +36,8 @@ export interface CheckpointSession {
   /** Items as the level's value (what `restore` takes). */
   value(items: readonly SessionLevelItem[]): unknown;
   /**
-   * The value an opened session without this level's node restores (the palette's legacy one, EC-316); none: the level
-   * stays as it is.
+   * The value an opened session restores when it holds this level's include (its `scene` node, v5's included) but not
+   * the level (the palette's legacy one, EC-316); none, or a session saved without the include: the level stays.
    */
   absent?(): unknown;
 }

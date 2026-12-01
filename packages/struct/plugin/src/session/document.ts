@@ -292,7 +292,9 @@ export async function applySession(
     owned.add(d.kind);
     const node = child(root, d.kind);
     if (!node) {
-      if (d.absent) await level.restore(d.absent());
+      // a session that holds the level's include and not the level (v5's, an older save): its `absent` value; one
+      // saved without the include leaves it as it is
+      if (d.absent && child(root, d.include)) await level.restore(d.absent());
       continue;
     }
     const items = (node.children ?? [])
