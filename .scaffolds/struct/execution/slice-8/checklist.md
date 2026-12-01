@@ -7,7 +7,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [ ] **REVIEW-AUTHOR**: the author's look at the whole viewer (the built app), collected in `review.md`
 - [x] **REVIEW-STRONG** (strong, a fresh agent, read-only): Struct* against its specs and v5, `briefs/review.md`;
       findings in `review.md`
-- [x] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: the author's word
+- [ ] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: the author's word
 - [ ] **Stage A**
   - [ ] **UI-3** (strong) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
         actions (the cut's draw an option), docs' code wrap, `rovingFocus`; the viewer spec's Inspector
