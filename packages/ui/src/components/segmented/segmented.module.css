@@ -33,8 +33,8 @@
      well a surface pad around them, 20px icons (styles §4.1), so the choices are told apart at a glance; the segments
      concentric with the well as md's. */
   &[data-size="lg"] {
-    --msui-segmented-height: var(--msui-header);
-    --msui-segmented-icon: var(--msui-icon-lg);
+    --msui-segmented-height: var(--msui-strip-height);
+    --msui-segmented-icon: var(--msui-strip-icon);
   }
 }
 

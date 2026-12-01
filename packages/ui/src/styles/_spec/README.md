@@ -511,3 +511,7 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
   too, `StructPreset.icon`), never a colored thumbnail at a row's size.
+- **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
+  `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
+  `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
+  read as two kinds of control.

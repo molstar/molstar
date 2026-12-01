@@ -104,8 +104,9 @@ function Points(props: { model: MeasureSectionModel }) {
 }
 
 /**
- * The kinds as actions (styles §8.5, actions vs content): one toolbar of icon buttons, each named by its kind and
- * saying what it takes; a press adds it; greyed with why it cannot yet, still focusable.
+ * The kinds as actions (styles §8.5, actions vs content): one icon strip (ui's `ActionToolbar` `strip`, styles §10: the
+ * size of Clipping's Cut shapes), each named by its kind and saying what it takes; a press adds it; greyed with why it
+ * cannot yet, still focusable.
  */
 function Kinds(props: { model: MeasureSectionModel }) {
   const { model } = props;
@@ -120,7 +121,7 @@ function Kinds(props: { model: MeasureSectionModel }) {
       run: () => void model.add(row.value.kind),
     };
   });
-  return <ActionToolbar label="Measure" actions={actions} />;
+  return <ActionToolbar label="Measure" actions={actions} strip />;
 }
 
 /** A measurement made: its kind's icon, its value, its points; shown or hidden; its "…"; its options under it. */

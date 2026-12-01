@@ -169,5 +169,34 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     padding: 0;
   }
 }
+
+.msui-button-toolbar[data-strip] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-strip-height), 1fr);
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-sunken);
+  box-shadow: var(--msui-surface-edge);
+  gap: 0;
+  display: grid;
+
+  & > button {
+    --msui-button-height: var(--msui-strip-height);
+    --msui-button-icon: var(--msui-strip-icon);
+    border-radius: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
+    width: auto;
+    color: var(--msui-text-muted);
+    background: none;
+    padding: 0;
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--msui-text);
+    }
+  }
+
+  & .msui-button-toolLabel {
+    display: none;
+  }
+}
 }
 `);
