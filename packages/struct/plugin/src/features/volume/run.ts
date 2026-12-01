@@ -72,8 +72,8 @@ import {
 } from './index.js';
 import { setPath } from '../representation/index.js';
 import { ChannelLabels, StreamingTransformers } from './kinds.js';
-import { Color } from '@molstar/core/util/color';
 import { decoratedParent } from '../../engine/decorators.js';
+import { engineViewDefaults, type StreamingView, streamingParams, ViewNames, viewState } from './streaming-view.js';
 
 type Return<R = unknown> = Promise<StructCommandReturn<R>>;
 type ReprParams = {
@@ -440,14 +440,6 @@ export async function transform(ctx: StructFeatureContext, args: { ref: Ref; mat
 const InfoTransformer = StreamingTransformers.info;
 const BehaviorTransformer = StreamingTransformers.behavior;
 
-const ViewNames: Readonly<Record<NonNullable<SetStreamingArgs['view']>, VolumeStreaming.ViewTypes>> = {
-  auto: 'auto',
-  box: 'box',
-  selection: 'selection-box',
-  'camera-target': 'camera-target',
-  cell: 'cell',
-};
-
 function childOf(engine: PluginContext, ref: Ref, transformer: string): StateObjectCell | undefined {
   const { tree, cells } = engine.state.data;
   let out: StateObjectCell | undefined;
@@ -456,76 +448,6 @@ function childOf(engine: PluginContext, ref: Ref, transformer: string): StateObj
     if (!out && cell?.transform.transformer.id === transformer) out = cell;
   });
   return out;
-}
-
-/** The streaming behavior's params with what the command asks over them. */
-function streamingParams(
-  ctx: StructFeatureContext,
-  current: VolumeStreaming.Params,
-  args: SetStreamingArgs,
-  engineView: (name: VolumeStreaming.ViewTypes) => object,
-): VolumeStreaming.Params {
-  const s = ctx.config.volume.streaming;
-  const p = VolumeStreaming.copyParams(current);
-  const entry = p.entry.params;
-  // corners given are v5's static box (`box`)
-  const viewArg = args.view ?? (args.box ? 'box' : undefined);
-  if (viewArg !== undefined) {
-    const name = ViewNames[viewArg];
-    if (entry.view.name !== name) entry.view = { name, params: { ...engineView(name) } } as never;
-  }
-  const view = entry.view as { name: string; params: Record<string, unknown> & { radius?: number } };
-  if ((view.name === 'auto' || view.name === 'selection-box') && 'radius' in view.params)
-    view.params.radius = args.radius ?? view.params.radius ?? s.radius;
-  // around the camera: v5's radius, relative to the field of view (0 to 1), and the least detail inside it
-  if (view.name === 'camera-target') {
-    if (args.radius !== undefined) view.params.radius = args.radius;
-    if (args.dynamicDetail !== undefined) view.params.dynamicDetailLevel = args.dynamicDetail;
-  }
-  if (view.name === 'auto' && args.selectionDetail !== undefined)
-    view.params.selectionDetailLevel = args.selectionDetail;
-  if (view.name === 'box' && args.box) {
-    view.params.bottomLeft = Vec3.create(args.box.min[0], args.box.min[1], args.box.min[2]);
-    view.params.topRight = Vec3.create(args.box.max[0], args.box.max[1], args.box.max[2]);
-  }
-  if (args.detail !== undefined) entry.detailLevel = args.detail;
-  if (args.channels) {
-    const channels = { ...entry.channels } as Record<string, VolumeStreaming.ChannelParams>;
-    for (const [name, c] of Object.entries(args.channels)) {
-      if (!channels[name]) continue;
-      // a level in σ, and v5's channel params (plugin › Volumes › Streaming)
-      channels[name] = {
-        ...channels[name],
-        ...(c.level !== undefined ? { isoValue: EngineVolume.IsoValue.relative(c.level) } : {}),
-        ...(c.color !== undefined ? { color: Color(c.color) } : {}),
-        ...(c.opacity !== undefined ? { opacity: c.opacity } : {}),
-        ...(c.wireframe !== undefined ? { wireframe: c.wireframe } : {}),
-      };
-    }
-    entry.channels = channels as never;
-  }
-  return p;
-}
-
-/**
- * A view's params at v5's defaults (a view switched to): the engine's own (`VolumeStreaming.createEntryParams` for the
- * entry and the structure: the static box the structure's bounds, the details clamped to the server's), the radius
- * around a selection `config.volume.streaming.radius`.
- */
-function engineViewDefaults(ctx: StructFeatureContext, entryData: unknown, structure: unknown) {
-  return (name: VolumeStreaming.ViewTypes): object => {
-    const all = PD.getDefaultValues(
-      VolumeStreaming.createEntryParams({
-        entryData: entryData as never,
-        defaultView: name,
-        structure: structure as never,
-      }),
-    );
-    const params = { ...(all.view.params as Record<string, unknown>) };
-    if ((name === 'auto' || name === 'selection-box') && 'radius' in params)
-      params.radius = ctx.config.volume.streaming.radius;
-    return params;
-  };
 }
 
 export async function setStreaming(
@@ -705,16 +627,6 @@ export async function boxifyStreaming(ctx: StructFeatureContext, args: { structu
   return Changed(`${label}: the density box is permanent`);
 }
 
-/** The engine's view names in the command's words (`selection-box` is `selection`). */
-const ViewWords: Readonly<Record<string, StreamingState['view']>> = {
-  auto: 'auto',
-  'selection-box': 'selection',
-  'camera-target': 'camera-target',
-  cell: 'cell',
-  off: 'off',
-  box: 'box',
-};
-
 type InfoData = {
   serverUrl: string;
   entries: {
@@ -807,18 +719,7 @@ function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
   const behavior = childOf(engine, info.transform.ref, BehaviorTransformer);
   const params = behavior?.transform.params as VolumeStreaming.Params | undefined;
   const e = params?.entry.params;
-  const view = e?.view as
-    | {
-        name: string;
-        params: {
-          radius?: number;
-          bottomLeft?: Vec3;
-          topRight?: Vec3;
-          dynamicDetailLevel?: number;
-          selectionDetailLevel?: number;
-        };
-      }
-    | undefined;
+  const view = e?.view as StreamingView | undefined;
   const sampling = entry?.header.sampling[0];
   const visuals = new Map<string, Ref>();
   if (behavior)
@@ -859,19 +760,7 @@ function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
     state: arrived ? 'on' : 'waiting',
     ...(entry ? { kind: entry.kind, entry: entry.dataId } : {}),
     ...(data ? { server: data.serverUrl } : server ? { server } : {}),
-    ...(view
-      ? {
-          view: ViewWords[view.name] ?? 'auto',
-          ...(view.params.radius !== undefined ? { radius: view.params.radius } : {}),
-          ...(view.name === 'box' && view.params.bottomLeft && view.params.topRight
-            ? { box: { min: [...view.params.bottomLeft], max: [...view.params.topRight] } }
-            : {}),
-          ...(view.params.dynamicDetailLevel !== undefined ? { dynamicDetail: view.params.dynamicDetailLevel } : {}),
-          ...(view.params.selectionDetailLevel !== undefined
-            ? { selectionDetail: view.params.selectionDetailLevel }
-            : {}),
-        }
-      : {}),
+    ...(view ? viewState(view) : {}),
     ...(e ? { detail: e.detailLevel } : {}),
     details: (entry?.header.availablePrecisions ?? []).map(
       (p, i) => `${i + 1} [ ${Math.cbrt(p.maxVoxels) | 0}³ cells ]`,

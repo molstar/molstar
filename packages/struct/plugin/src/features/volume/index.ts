@@ -451,11 +451,17 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         id: 'volume.set-streaming',
         title: 'Density streaming',
         check: checks<SetStreamingArgs>((args) => {
-          const b = args.box;
+          const b = args.box as SetStreamingArgs['box'] | null;
           if (b === undefined) return undefined;
+          // corners sent with another view would be dropped: said, never ignored
+          if (args.view !== undefined && args.view !== 'box') {
+            const code = 'struct.volume.box-view';
+            return { message: codeMessage(code, { view: args.view }), code, field: 'box' };
+          }
           const corner = (c: unknown) =>
             Array.isArray(c) && c.length === 3 && c.every((x) => typeof x === 'number' && Number.isFinite(x));
-          if (corner(b.min) && corner(b.max) && b.min.every((x, i) => x <= b.max[i])) return undefined;
+          // a box has a size: each side of the first corner below the second's
+          if (b && corner(b.min) && corner(b.max) && b.min.every((x, i) => x < b.max[i])) return undefined;
           const code = 'struct.volume.bad-box';
           return { message: codeMessage(code), code, field: 'box' };
         }),

@@ -161,12 +161,26 @@ export async function ensureComponents(
 ): Promise<{ refs: Ref[]; added: Ref[] }> {
   const { engine } = ctx;
   const scene = ctx.models.scene;
+  // what its keywords read attached first (`helix`, `sheet`), as the engine re-resolves the component from it
+  await ctx.targets.prepare(input);
   // a component named is that component, whatever `reuse` (read before the snapshot makes it its target); another node
   // (a structure, an Entities row) is its target
   const named = readTarget(input, (text) => ctx.targets.read(text));
   if ('node' in named.select) {
     const node = scene.get(named.select.node);
     if (node?.kind === 'component') return { refs: [node.id], added: [] };
+  }
+  // a keyword of the selection over several structures: each structure's component over its own selection
+  const each = ctx.targets.snapshotPer(named);
+  if (each) {
+    const out = { refs: [] as Ref[], added: [] as Ref[] };
+    for (const [structure, t] of each) {
+      if (options.structures && !options.structures.includes(structure)) continue;
+      const r = await ensureComponents(ctx, t, { ...options, structures: [structure] });
+      out.refs.push(...r.refs);
+      out.added.push(...r.added);
+    }
+    return out;
   }
   const target = ctx.targets.snapshot(named);
   const other = readerCompile(ctx);

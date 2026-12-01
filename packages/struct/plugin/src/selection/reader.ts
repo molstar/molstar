@@ -17,6 +17,7 @@ import { StructureSelection } from '@molstar/model/model/structure/query';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Script } from '@molstar/model/script/script';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import type { StructPluginConfig } from '../config.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructSceneModel } from '../models/scene.js';
@@ -369,14 +370,18 @@ export class StructTargetReader implements TargetReader {
         keep(structure ? [structure] : undefined);
         return t === 'structure' ? { all: true } : t.select;
       }
-      // a keyword of the selection (v5's `referencesCurrent`): its expression over the selection read now
+      // a keyword of the selection (v5's `referencesCurrent`): its expression over one structure's selection read now,
+      // so a structure's query never holds another's atoms (several: `snapshotPer`, one target each)
       const k = this.#liveKeyword(a);
       if (k) {
-        const t = live.selectionTarget?.();
-        if (!t || isNothing(t.select))
-          throw codedError('struct.selection.empty', live.selectionNoAtoms?.() ?? 'Select something first');
-        keep(t.structures);
-        return { expression: withCurrent(k.expression, this.compile(t.select)) };
+        const ref = this.#liveScope(target);
+        keep([ref]);
+        const loci = live.selectionLoci?.(ref);
+        const current =
+          loci && !StructureElement.Loci.isEmpty(loci)
+            ? (StructureElement.Loci.toExpression(loci) as ScriptExpression)
+            : (MS.struct.generator.empty() as ScriptExpression);
+        return { expression: withCurrent(k.expression, current) };
       }
       if ('combine' in a) return { combine: a.combine, of: a.of.map(fix) };
       if ('around' in a) return { ...a, around: fix(a.around) };
@@ -397,6 +402,11 @@ export class StructTargetReader implements TargetReader {
    * so one structure's atoms never select another's.
    */
   asQuery(target: Target): { target: Target; structures?: readonly Ref[]; per?: ReadonlyMap<Ref, Target> } {
+    const each = this.snapshotPer(target);
+    if (each) {
+      const structures = [...each.keys()];
+      return { target: each.get(structures[0])!, structures, per: each };
+    }
     const held = this.snapshot(target);
     if (!holdsAtoms(held.select)) return { target: held };
     const per = new Map<Ref, Target>();
@@ -407,6 +417,48 @@ export class StructTargetReader implements TargetReader {
     if (per.size === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
     const structures = [...per.keys()];
     return { target: per.get(structures[0])!, structures, per };
+  }
+
+  /**
+   * A target holding a keyword of the selection whose selection is in several structures (and that names none): one
+   * stored target per structure, each over that structure's selection (`snapshot` of it); undefined otherwise.
+   */
+  snapshotPer(target: Target): ReadonlyMap<Ref, Target> | undefined {
+    if (target.structures || !this.#holdsLiveKeyword(target.select)) return undefined;
+    const structures = this.#selectionStructures();
+    if (structures.length < 2) return undefined;
+    const per = new Map<Ref, Target>();
+    for (const ref of structures) per.set(ref, this.snapshot({ structures: [ref], select: target.select }));
+    return per;
+  }
+
+  /** The structures the live selection is in. */
+  #selectionStructures(): readonly Ref[] {
+    const t = this.#live.selectionTarget?.();
+    if (!t || isNothing(t.select))
+      throw codedError('struct.selection.empty', this.#live.selectionNoAtoms?.() ?? 'Select something first');
+    return Array.isArray(t.structures) ? t.structures : [];
+  }
+
+  /** The one structure a keyword of the selection is stored for: the target's, else the selection's only one. */
+  #liveScope(target: Target): Ref {
+    const named = Array.isArray(target.structures) ? (target.structures as readonly Ref[]) : undefined;
+    const structures = named ?? this.#selectionStructures();
+    if (structures.length === 1) return structures[0];
+    throw codedError(
+      'struct.target.ambiguous',
+      `It reads the selection in ${structures.length} structures: name one`,
+      undefined,
+      undefined,
+      { structures, allowed: structures },
+    );
+  }
+
+  #holdsLiveKeyword(a: Address): boolean {
+    if (this.#liveKeyword(a)) return true;
+    if ('combine' in a) return a.of.some((p) => this.#holdsLiveKeyword(p));
+    if ('around' in a) return this.#holdsLiveKeyword(a.around);
+    return false;
   }
 
   normalize(target: Target): Target {
@@ -573,6 +625,8 @@ export class StructTargetReader implements TargetReader {
     const expression = 'expression' in a ? a.expression : this.compile(a);
     const selection = Script.getStructureSelection(expression as never, structure);
     const loci = StructureSelection.toLociWithSourceUnits(selection);
+    // what reads a property attached later (`prepare`) is not kept: the structure's version does not move with it
+    if (this.#needsProperty(a)) return loci;
     this.#cache.set(k, loci);
     if (this.#cache.size > this.#config.cache.size) this.#cache.delete(this.#cache.keys().next().value!);
     return loci;
@@ -588,6 +642,45 @@ export class StructTargetReader implements TargetReader {
     const t = node?.kind === 'component' ? componentTargetOf(this.#options.engine, ref) : undefined;
     if (!t) throw codedError('struct.scene.not-found', `No structure or component '${ref}'`);
     return t;
+  }
+
+  /**
+   * What the target's keywords read attached to each structure in scope first (v5's `ensureCustomProperties`: `helix`
+   * and `sheet` the computed secondary structure), awaited by a command's run before it resolves; resolution itself is
+   * synchronous and reads what is attached (plugin › Targets › Resolution).
+   */
+  async prepare(input: TargetInput): Promise<void> {
+    let target: Target;
+    try {
+      target = this.readInput(input);
+    } catch {
+      // unreadable: the resolution says why
+      return;
+    }
+    const ensure = new Set<NonNullable<TargetKeyword['ensure']>>();
+    const walk = (a: Address) => {
+      if ('keyword' in a) {
+        const k = this.#keywords.get(a.keyword.toLowerCase());
+        if (k?.ensure) ensure.add(k.ensure);
+      } else if ('combine' in a) a.of.forEach(walk);
+      else if ('around' in a) walk(a.around);
+    };
+    walk(target.select);
+    const scene = this.#options.scene();
+    if (!ensure.size || !scene) return;
+    const named = Array.isArray(target.structures) ? (target.structures as readonly Ref[]) : undefined;
+    const ctx = { runtime: SyncRuntimeContext, assetManager: this.#options.engine.managers.asset };
+    for (const ref of scene.resolveStructures(named).refs) {
+      const structure = scene.structureData(ref);
+      if (structure) for (const f of ensure) await f(ctx, structure);
+    }
+  }
+
+  #needsProperty(a: Address): boolean {
+    if ('keyword' in a) return !!this.#keywords.get(a.keyword.toLowerCase())?.ensure;
+    if ('combine' in a) return a.of.some((p) => this.#needsProperty(p));
+    if ('around' in a) return this.#needsProperty(a.around);
+    return false;
   }
 
   /** The registry's keyword of the selection this address names, if it is one. */

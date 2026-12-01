@@ -246,7 +246,7 @@ describe("v5's playback options: direction and timing (trajectory.set-options)",
     expect((v5.mode.params as { direction: string }).direction).toBe('forward');
   });
 
-  it('backward: a loop runs from the last frame down and wraps; a single pass stops at the first', async () => {
+  it('backward: a loop runs from the last frame down and wraps; a single pass from frame 0 runs from the last down', async () => {
     const q = await make();
     const [s] = (await loadProtein(q)).structures;
     const { frames } = await value<{ frames: number }>(q.api.trajectory.get({ structure: s }));
@@ -258,10 +258,17 @@ describe("v5's playback options: direction and timing (trajectory.set-options)",
     await step(q, 100);
     expect(await frameOf(q, s)).toBe(frames - 2);
     await value(q.api.trajectory.stop());
-    await value(q.api.trajectory.setFrame({ structure: s, frame: 1 }));
+    // where a load leaves it: frame 0
+    await value(q.api.trajectory.setFrame({ structure: s, frame: 0 }));
     await value(q.api.trajectory.setOptions({ mode: 'once' }));
     await value(q.api.trajectory.play({ structure: s }));
-    for (let i = 0; i < 4; i++) await step(q, 100);
+    await step(q, 0);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 1);
+    expect(q.models.trajectory.value.playing).toBe(s);
+    await step(q, 100);
+    expect(await frameOf(q, s)).toBe(frames - 2);
+    for (let i = 0; i < frames; i++) await step(q, 100);
     expect(await frameOf(q, s)).toBe(0);
     expect(q.models.trajectory.value.playing).toBeUndefined();
   });
@@ -269,7 +276,7 @@ describe("v5's playback options: direction and timing (trajectory.set-options)",
   it('computed: a frame each 1/targetFps whatever the pass, the frames a late tick missed skipped', async () => {
     const q = await make();
     const [s] = (await loadProtein(q)).structures;
-    await value(q.api.trajectory.setOptions({ timing: 'computed', targetFps: 10, secondsPerPass: 600 }));
+    await value(q.api.trajectory.setOptions({ timing: 'computed', targetFps: 10, secondsPerPass: 120 }));
     await value(q.api.trajectory.play({ structure: s }));
     await step(q, 0);
     await step(q, 100);
@@ -303,6 +310,9 @@ describe("v5's playback options: direction and timing (trajectory.set-options)",
         .map(([k]) => k);
     expect(shown({ mode: 'palindrome', timing: 'computed' })).toEqual(['mode', 'timing', 'targetFps']);
     expect(shown({ mode: 'loop', timing: 'sequential' })).toEqual(['mode', 'direction', 'timing', 'maxFps']);
+    // a pass's seconds as v5's: 1 to 120
+    expect(params.secondsPerPass).toMatchObject({ min: 1, max: 120 });
+    expect((await q.api.trajectory.setOptions({ secondsPerPass: 600 })).ok).toBe(false);
     expect((await q.api.trajectory.setOptions({ maxFps: 30 })).message).toBe('The playback is set so already');
     expect((await q.api.trajectory.setOptions({ maxFps: 20 })).message).toBe('Playback options set');
   });

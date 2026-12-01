@@ -72,7 +72,7 @@ export function playbackParams(t: PlaybackOptions, passLabel = 'Seconds per pass
     }),
     secondsPerPass: PD.Numeric(
       t.secondsPerPass,
-      { min: 0.1, max: 600, step: 0.1 },
+      { min: 1, max: 120, step: 0.1 },
       { label: passLabel, hideIf: (p: Partial<PlaybackOptions>) => p.timing !== 'fixed' },
     ),
     targetFps: PD.Numeric(

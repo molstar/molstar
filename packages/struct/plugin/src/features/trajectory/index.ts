@@ -59,7 +59,7 @@ export function playbackOptionParams(now: PlaybackOptions) {
     }),
     secondsPerPass: PD.Numeric(
       now.secondsPerPass,
-      { min: 0.1, max: 600, step: 0.1 },
+      { min: 1, max: 120, step: 0.1 },
       { hideIf: (p: { timing?: PlaybackTiming }) => p.timing !== undefined && p.timing !== 'fixed' },
     ),
     targetFps: PD.Numeric(
@@ -157,6 +157,8 @@ export class TrajectoryPlayback {
   #cancel: (() => void) | undefined;
   #shownAt: number | undefined;
   #dir: 1 | -1 = 1;
+  /** No frame stepped since `play`: a single pass at its end starts over from its own first frame. */
+  #fresh = false;
   #inFlight: Promise<void> | undefined;
   #wanted = new Map<Ref, number>();
 
@@ -223,6 +225,7 @@ export class TrajectoryPlayback {
     this.#state.set({ ...this.#state.value, playing: structure });
     this.#dir = this.#start();
     this.#shownAt = undefined;
+    this.#fresh = true;
     this.#cancel = this.clock.requestFrame((t) => this.tick(t));
   }
 
@@ -252,11 +255,19 @@ export class TrajectoryPlayback {
       for (let i = 0; i < steps; i++) {
         const next = nextFrame(frame, f.frames, mode, this.#dir);
         if (!next) {
+          // a single pass started at its end (a backward one at frame 0, where a load leaves it): from its first frame,
+          // the last for a backward one (plugin › Loading › Trajectories)
+          if (this.#fresh && frame === f.frame) {
+            frame = this.#dir < 0 ? f.frames - 1 : 0;
+            this.#fresh = false;
+            continue;
+          }
           if (frame === f.frame) return this.stop();
           break;
         }
         this.#dir = next[1];
         frame = next[0];
+        this.#fresh = false;
       }
       this.#shownAt = time;
       void this.setFrame(f.model, frame);

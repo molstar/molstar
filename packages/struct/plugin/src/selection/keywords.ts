@@ -47,13 +47,19 @@ import type { ScriptExpression, TargetKeyword } from './types.js';
 const kw = (
   name: string,
   description: string,
-  query: { readonly expression: unknown; readonly referencesCurrent?: boolean },
+  query: {
+    readonly expression: unknown;
+    readonly referencesCurrent?: boolean;
+    readonly ensureCustomProperties?: TargetKeyword['ensure'];
+  },
 ): TargetKeyword => ({
   name,
   description,
   expression: query.expression as ScriptExpression,
   // v5's queries of the current selection read the live selection (plugin › Targets › Resolution)
   ...(query.referencesCurrent ? { ofSelection: true } : {}),
+  // what v5's query attaches before it runs (the secondary structure)
+  ...(query.ensureCustomProperties ? { ensure: query.ensureCustomProperties } : {}),
 });
 
 export const BuiltInKeywords: readonly TargetKeyword[] = [
@@ -73,7 +79,7 @@ export const BuiltInKeywords: readonly TargetKeyword[] = [
   // the rest of v5's `StructureSelectionQueries` (its query, built as v5 builds it), but `current` (`selection`)
   kw('trace', 'The polymer trace (CA, P; coarse spheres)', trace),
   kw('sidechain-with-trace', 'Side chains with the trace', sidechainWithTrace),
-  // the secondary structure the structure has (a cartoon's, the sequence band's: plugin › Targets › Resolution)
+  // the secondary structure, attached first on a command's path (`prepare`: plugin › Targets › Resolution)
   kw('helix', 'Helices', helix),
   kw('sheet', 'Beta strands and sheets', beta),
   kw('ring', 'Rings in residues', ring),

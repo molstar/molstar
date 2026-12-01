@@ -210,6 +210,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     }),
     check: (args) => targetRefusal(targets, args.target as TargetInput, { single: true }),
     async run(args) {
+      await ctx.targets.prepare(args.target);
       return focus(args.target, args);
     },
   };

@@ -307,11 +307,18 @@ describe('volume.set-streaming', () => {
       { min: [1, 2], max: [3, 4, 5] },
       { min: [10, 0, 0], max: [1, 1, 1] },
       { min: [0, 0, Number.NaN], max: [1, 1, 1] },
+      // a zero-size box, no box
+      { min: [1, 2, 3], max: [1, 2, 3] },
+      null,
     ])
-      expect(await q.api.volume.setStreaming({ structure, box })).toMatchObject({
+      expect(await q.api.volume.setStreaming({ structure, box: box as never })).toMatchObject({
         ok: false,
         detail: { code: 'struct.volume.bad-box' },
       });
+    // corners with another view: said, never dropped
+    expect(
+      await q.api.volume.setStreaming({ structure, view: 'cell', box: { min: [1, 2, 3], max: [10, 20, 30] } }),
+    ).toMatchObject({ ok: false, detail: { code: 'struct.volume.box-view' } });
   });
 
   it('a header that fails is the run’s failure with Retry; no server is refused; no entry id streams nothing', async () => {

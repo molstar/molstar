@@ -206,7 +206,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ target: targetParam(), granularity: granularityParam(), ...partParams() }),
     check,
     async run(args) {
-      return args.part ? pickPart(kind, args.part, args.level) : pick(kind, args.target!, args.granularity);
+      if (args.part) return pickPart(kind, args.part, args.level);
+      // what its keywords read attached first (`helix`, `sheet`: the secondary structure)
+      await targets.prepare(args.target!);
+      return pick(kind, args.target!, args.granularity);
     },
   });
 
@@ -255,7 +258,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     check,
     async run(args) {
       const op = args.op ?? 'set';
-      return args.part ? pickPart(op, args.part, args.level) : pick(op, args.target!, args.granularity);
+      if (args.part) return pickPart(op, args.part, args.level);
+      // what its keywords read attached first (`helix`, `sheet`: the secondary structure)
+      await targets.prepare(args.target!);
+      return pick(op, args.target!, args.granularity);
     },
   };
 

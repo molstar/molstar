@@ -113,6 +113,6 @@
   them: built, owned or dropped.
 - **`@molstar/ui`'s `typecheck:storybook`** (REMOVE, slice-7): 16 type errors in its stories and tests, from before
   slice-7; never in CI. Fixed, then added to CI's lint job beside `styles:check` and `icons:check`.
-- **`helix` and `sheet` without a secondary structure** (V5-3, slice-8): the keywords select nothing on a structure
-  whose computed assignment no cartoon or sequence band attached; v5's query attaches it first (async). A reader's async
-  preparation of the keywords' properties (`TargetKeyword.ensure`) before a command resolves its target.
+- **`helix` and `sheet` on synchronous paths** (V5-3, slice-8): commands attach the secondary structure first
+  (`targets.prepare`); the synchronous reads (a command's `check`, hover, layers, measurements, code's `resolveLoci`)
+  select nothing on a structure nothing attached it to. Attach on those paths' first read (an async refresh).
