@@ -653,6 +653,11 @@ export class SnapshotsModel {
   playbackTick(time: number) {
     this.#cancelFrame = undefined;
     if (!this.#playing.value) return;
+    // the next step is still being shown: frames wait for it (never two steps applied at once)
+    if (this.#inFlight) {
+      this.#cancelFrame = this.clock.requestFrame(this.#onPlaybackFrame);
+      return;
+    }
     this.#shownAt ??= time;
     const current = this.#manager.current;
     const duration = current?.snapshot.durationInMs ?? this.#playDelay ?? this.#manager.state.nextSnapshotDelayInMs;

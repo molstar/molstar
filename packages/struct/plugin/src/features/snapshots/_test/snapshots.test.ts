@@ -237,6 +237,22 @@ describe('the story', () => {
     expect(clock.pendingFrames).toBe(0);
   });
 
+  it('a frame while the next step is still being shown waits for it: steps never shown two at once', async () => {
+    for (const t of ['a', 'b', 'c']) {
+      await p.run('snapshot.add', { title: t });
+      await p.run('snapshot.set-duration', { key: t, ms: 10 });
+    }
+    await p.run('snapshot.play', { restart: true });
+    expect(p.models.snapshots.current.value).toBe('a');
+    // the first frame starts a's time; at the second it has passed: b is being shown; the third comes before it is
+    clock.step(16);
+    clock.step(16);
+    clock.step(16);
+    await p.settle();
+    expect(p.models.snapshots.current.value).toBe('b');
+    await p.run('snapshot.stop');
+  });
+
   it('a transition plays its frames on the clock and ends', async () => {
     await p.run('snapshot.add', { title: 't' });
     const data = p.engine.state.data.getSnapshot();
