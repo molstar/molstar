@@ -12,7 +12,9 @@ import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import { Model } from '@molstar/model/model/structure/model/model';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { StructureFacts, StructureSize } from '../features/look/presets.js';
+import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
+import { Sequence } from '@molstar/model/model/sequence/sequence';
+import type { PolymerLengths, StructureFacts, StructureSize } from '../features/look/presets.js';
 import type { SizeThresholds } from './look-config.js';
 import type { Ref } from './scene-types.js';
 
@@ -62,6 +64,8 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
     experiment: experimentOf(structure.models[0]),
     sourceFormat: structure.models[0]?.sourceData.kind ?? '',
     polymerUnits: polymerUnits(structure),
+    polymerLengths: polymerLengths(structure),
+    categories: categoriesOf(structure.models[0]),
     ...(cell && !SpacegroupCell.isZero(cell) ? { spaceGroup: symmetry.spacegroup.name } : {}),
     models: structure.models.length,
     mesoscale: entities >= MesoscaleEntities && structure.units.length >= MesoscaleEntities,
@@ -74,6 +78,27 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
 function experimentOf(m: Model | undefined): StructureFacts['experiment'] {
   if (!m) return { xray: false, nmr: false, densityMap: false };
   return { xray: Model.isFromXray(m), nmr: Model.isFromNmr(m), densityMap: Model.probablyHasDensityMap(m) };
+}
+
+/** The longest entity sequence of each polymer kind over the structure's models (entities, not chains: cheap). */
+export function polymerLengths(structure: Structure): PolymerLengths {
+  let protein = 0;
+  let nucleic = 0;
+  for (const m of structure.models) {
+    for (const e of m.sequence.sequences) {
+      const { kind, length } = e.sequence;
+      if (kind === Sequence.Kind.Protein) protein = Math.max(protein, length);
+      else if (kind === Sequence.Kind.DNA || kind === Sequence.Kind.RNA) nucleic = Math.max(nucleic, length);
+    }
+  }
+  return { protein, nucleic };
+}
+
+const NoCategories: readonly string[] = [];
+
+/** The model's mmCIF categories, none for another format. */
+function categoriesOf(m: Model | undefined): readonly string[] {
+  return m && MmcifFormat.is(m.sourceData) ? m.sourceData.data.frame.categoryNames : NoCategories;
 }
 
 function polymerUnits(structure: Structure): number {

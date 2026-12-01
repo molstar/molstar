@@ -19,6 +19,13 @@ import type { Target } from '../component/target.js';
 export type StructureSize = 'small' | 'medium' | 'large' | 'huge' | 'gigantic';
 
 /** What a pure `build` reads: a structure's facts, computed once per structure version and cached. */
+/** The longest entity sequence of each polymer kind, in residues (0: none). */
+export interface PolymerLengths {
+  readonly protein: number;
+  /** DNA and RNA. */
+  readonly nucleic: number;
+}
+
 export interface StructureFacts {
   readonly atoms: number;
   readonly residues: number;
@@ -43,6 +50,16 @@ export interface StructureFacts {
   readonly sourceFormat: string;
   /** Units with polymer residues (a chain per operator): one has no symmetry, an interface needs two. */
   readonly polymerUnits: number;
+  /**
+   * The longest entity sequence of each polymer kind, in residues (0: none of that kind), by the models' sequences: a
+   * membrane is placed around protein chains of 15 residues or more, NtC steps annotate nucleic acids.
+   */
+  readonly polymerLengths: PolymerLengths;
+  /**
+   * The first model's mmCIF categories (none for another format): an annotation the file carries (NtC steps, partial
+   * charges) that an extension's preset reads, as v5's `isApplicable` did.
+   */
+  readonly categories: readonly string[];
   readonly spaceGroup?: string;
   readonly models: number;
   /** Many entities in many copies: a mesoscale model. */

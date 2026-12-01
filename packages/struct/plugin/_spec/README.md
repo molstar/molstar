@@ -1451,6 +1451,8 @@ the selection's structures (`connectCurrent`).
 - `facts(id)` is `'pending'` until computed; a read never computes: the pass (counts, chains, entities, ligands, one
   pass over the units) runs off the frame (`schedule`, a macrotask) and is cached by the node's version. 1,000,000
   atoms: the read under 1 ms, the pass about 20 ms (heavy).
+- `SceneFacts.polymerLengths` (when the structure has a polymer): the longest entity sequence of each polymer kind, the
+  presets' fact (Look) for a Scene other row's `when` (ANVIL's Membrane).
 - Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
   again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
@@ -3132,12 +3134,15 @@ diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts
 kinds, carbohydrates, polymer units, whether it is one model of a PDB entry (its id a PDB id), a confidence score
 (ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the first model's experiment
 (X-ray, NMR, a density map: the engine's reads of its methods) and source format (`sourceData.kind`: `CCD` a chemical
-component), the space group, the size class by the configured thresholds; computed once per version of the structure's
-node. The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`),
-then the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
-`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
-The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
-load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
+component), the longest entity sequence of each polymer kind (`polymerLengths`: protein, nucleic; a membrane is placed
+around a protein chain of 15 residues or more), the first model's mmCIF categories (`categories`: an annotation the file
+carries, NtC steps or partial charges, as an extension's `isApplicable` read it), the space group, the size class by the
+configured thresholds; computed once per version of the structure's node. The catalog: `auto`, then the ported presets
+(`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a
+`Look.with({ presets })` host's and the composed features' `presets`; `config.presets.omit` leaves ids out. The minimal
+spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`,
+`unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
+`struct.preset.not-applicable`.
 
 ### Apply
 

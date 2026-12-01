@@ -25,6 +25,7 @@ import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { Address } from '../selection/types.js';
+import { polymerLengths } from './look-facts.js';
 import type { SceneFacts, SceneNode, SceneSaccharide, SnfgShape } from './scene-types.js';
 
 const WaterNames = new Set(['HOH', 'WAT', 'H2O', 'DOD', 'SOL', 'TIP3', 'TIP']);
@@ -187,10 +188,17 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       ...crystal(structure),
       ...(structure.models.length === 1 && Model.hasPdbId(structure.models[0]) ? { pdbEntry: true as const } : {}),
       ...(listsAssemblies(structure) ? { assemblies: true as const } : {}),
+      ...withPolymers(structure),
     },
     chains: chainList.map((c) => ({ ...c, entityLabel: entityLabels.get(c.entity) ?? c.entity })),
     leaves: [...leaves.values()],
   };
+}
+
+/** The polymers' longest sequences, where the structure has a polymer. */
+function withPolymers(structure: Structure) {
+  const lengths = polymerLengths(structure);
+  return lengths.protein || lengths.nucleic ? { polymerLengths: lengths } : {};
 }
 
 /** The file lists assemblies, or the model is integrative (cheap: the table's presence, not its rows' meaning). */

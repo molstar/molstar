@@ -116,6 +116,11 @@ export interface SceneFacts {
   readonly pdbEntry?: true;
   /** The file lists assemblies (mmCIF `pdbx_struct_assembly`), or the model is integrative: what an assembly service covers. */
   readonly assemblies?: true;
+  /**
+   * The longest entity sequence of each polymer kind, in residues, when the structure has a polymer: a membrane is
+   * placed around protein chains of 15 residues or more (an extension's row offered by it).
+   */
+  readonly polymerLengths?: { readonly protein: number; readonly nucleic: number };
 }
 
 export interface SceneGroupState {
