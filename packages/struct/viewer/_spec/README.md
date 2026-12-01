@@ -1769,10 +1769,13 @@ tag, keeps the first; it returns whether it defined it); the app's `defineElemen
   specificity (`:where(struct-viewer)`, once a document): any rule of the page wins, never an inline style.
 - **The attributes are the parameters** (Parameters: one reader, the same names as the app's URL): the options read when
   the viewer is made; the loads run after it, as `host`. A load's attribute changed (`pdb`, `afdb`, `emdb`, `url` and
-  its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that this viewer has not run (one set
-  again to an earlier value loads nothing). `theme`, `hide-controls` and `collapse-left-panel` follow their changes
-  (`settings.set` of the theme, `view.set-layout`); the other options are read at creation only. A value it cannot read
-  is a warning in the viewer's log. Only the reader's names are read: a page's `id`, `class`, `data-*` are its own.
+  its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that this viewer has not run: the changes
+  of one task load once, a microtask later (`url` then `url-format`: one load); a load is known by its own source (an
+  entry by each id, a URL by its address; never `assembly`, `all-models` or a format), so only what is new loads; the
+  loads run one after the other, in the order the changes came. `theme`, `hide-controls` and `collapse-left-panel`
+  follow their changes (`settings.set` of the theme, `view.set-layout`); the other options are read at creation only. A
+  value it cannot read is a warning in the viewer's log. Only the reader's names are read: a page's `id`, `class`,
+  `data-*` are its own.
 - **`spec`** (a property: `{ plugin?, viewer? }`, default `defaultSpec()`, else the defaults): a new one makes the
   viewer again. **`viewer`** the host (`StructViewerHost`) while made; **`ready`** resolves with it (a new promise after
   the element comes back or the spec changes) or rejects as the **`error`** event fires (`detail.error`); **`ready`** is

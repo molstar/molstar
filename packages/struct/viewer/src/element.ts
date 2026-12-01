@@ -76,7 +76,33 @@ function attributesOf(el: HTMLElement) {
   };
 }
 
-const loadKey = (l: StructHostLoad) => JSON.stringify(l);
+/**
+ * What a load is, by its own source (never its modifiers or format): an entry by each id, a URL by its address, data
+ * by itself. A change of `assembly` or `url-format` alone loads nothing again.
+ */
+function loadKeys(l: StructHostLoad): string[] {
+  switch (l.kind) {
+    case 'entry':
+      return l.ids.map((id) => `entry:${l.source}:${id.toLowerCase()}`);
+    case 'emdb':
+      return [`emdb:${l.id}`];
+    case 'snapshot-id':
+      return [`snapshot-id:${l.id}`];
+    case 'mvs-data':
+      return [`mvs-data:${typeof l.data === 'string' ? l.data : l.data.length}`];
+    default:
+      return [`${l.kind}:${l.url}`];
+  }
+}
+
+/** `l` less what was loaded already (an entry keeps only its new ids); none when nothing of it is new. */
+function freshOf(l: StructHostLoad, loaded: ReadonlySet<string>): StructHostLoad | undefined {
+  if (l.kind === 'entry') {
+    const ids = l.ids.filter((id) => !loaded.has(`entry:${l.source}:${id.toLowerCase()}`));
+    return ids.length ? { ...l, ids } : undefined;
+  }
+  return loadKeys(l).some((k) => loaded.has(k)) ? undefined : l;
+}
 
 /**
  * The element's defaults (a block that holds the viewer, `position: relative`, 320 px high), once a document and tag,
@@ -118,6 +144,10 @@ export function createStructViewerElementClass(
     #settled = false;
     /** The loads run for the current viewer (by value): an attribute set again to one of them loads nothing. */
     #loaded = new Set<string>();
+    /** The loads, one after the other (F-URL-1's order across changes). */
+    #loads: Promise<void> = Promise.resolve();
+    /** A load asked for this task: the attributes changed together load once, a microtask later. */
+    #loadAsked = false;
 
     constructor() {
       super();
@@ -159,7 +189,7 @@ export function createStructViewerElementClass(
     attributeChangedCallback(name: string, old: string | null, value: string | null): void {
       const host = this.#viewer;
       if (!host || old === value) return;
-      if (LoadAttributes.has(name) || name.endsWith('-format') || name.endsWith('-is-binary')) void this.#load(host);
+      if (LoadAttributes.has(name) || name.endsWith('-format') || name.endsWith('-is-binary')) this.#askLoad(host);
       else if (name === 'theme' && UiThemes.includes(value as UiTheme)) void setTheme(host.plugin, value as UiTheme);
       else if (name === 'hide-controls' || name === 'collapse-left-panel') {
         const panel = readHostParams(attributesOf(this)).options.panel ?? 'full';
@@ -221,7 +251,7 @@ export function createStructViewerElementClass(
       this.#settled = true;
       this.#resolve(host);
       this.dispatchEvent(new CustomEvent('ready', { detail: { viewer: host } }));
-      void this.#load(host);
+      this.#askLoad(host);
     }
 
     async #dispose(): Promise<void> {
@@ -232,10 +262,22 @@ export function createStructViewerElementClass(
       await host.dispose();
     }
 
-    /** The loads the attributes name now that were not run for this viewer, in F-URL-1's order. */
+    /** A load of what the attributes name, a microtask later: the changes of one task (`url`, `url-format`) load once. */
+    #askLoad(host: StructViewerHost): void {
+      if (this.#loadAsked) return;
+      this.#loadAsked = true;
+      queueMicrotask(() => {
+        this.#loadAsked = false;
+        if (this.#viewer !== host) return;
+        this.#loads = this.#loads.then(() => this.#load(host));
+      });
+    }
+
+    /** The loads the attributes name now that were not run for this viewer, in F-URL-1's order; never rejects. */
     async #load(host: StructViewerHost): Promise<void> {
-      const fresh = readHostParams(attributesOf(this)).loads.filter((l) => !this.#loaded.has(loadKey(l)));
-      for (const l of fresh) this.#loaded.add(loadKey(l));
+      if (this.#viewer !== host) return;
+      const fresh = readHostParams(attributesOf(this)).loads.flatMap((l) => freshOf(l, this.#loaded) ?? []);
+      for (const l of fresh) for (const k of loadKeys(l)) this.#loaded.add(k);
       if (fresh.length) await host.load(...fresh);
     }
   };

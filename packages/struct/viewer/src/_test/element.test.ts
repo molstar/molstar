@@ -88,19 +88,43 @@ describe('<struct-viewer>', () => {
     expect(host.viewer.theme.value).toBe('dark');
     expect(host.plugin.models.settings.get('device').pixelScale).toBe(1.5);
 
-    const loads = loadsOf(el);
-    el.setAttribute('pdb', '8zzz');
-    el.setAttribute('pdb', '8zzz');
-    el.setAttribute('pdb', '9zzz');
     // the theme and the panel follow their attributes
     el.setAttribute('theme', 'light');
     el.removeAttribute('hide-controls');
     await host.viewer.settle();
-    // the new id once; the first one, loaded already, not again
-    expect(loads).toEqual([{ kind: 'entry', source: 'pdb', ids: ['8zzz'] }]);
     expect(host.viewer.theme.value).toBe('light');
     expect(host.viewer.shell.railShown.value).toBe(true);
     spy.mockRestore();
+  });
+
+  it("load attributes changed together load once; only what is new loads; changes keep F-URL-1's order", async () => {
+    const { el, host } = await element({ pdb: '9zzz' });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick(); // the first load, the attributes' at creation
+    const loads = loadsOf(el);
+    // `url` then `url-format` in one task: one load with both
+    el.setAttribute('url', 'https://x.test/a.cif');
+    el.setAttribute('url-format', 'mmcif');
+    await tick();
+    // a modifier changes no earlier load's identity: nothing loads again
+    el.setAttribute('assembly', '1');
+    await tick();
+    // an entry list with one id loaded already: only the new one
+    el.setAttribute('pdb', '9zzz,7zzz');
+    await tick();
+    // two changes in two tasks while a load runs: in the order they came
+    el.setAttribute('emdb', 'EMD-1');
+    await Promise.resolve();
+    await Promise.resolve();
+    el.setAttribute('afdb', 'Q8W3K0');
+    await host.viewer.settle();
+    await tick();
+    expect(loads).toEqual([
+      { kind: 'url', url: 'https://x.test/a.cif', format: 'mmcif' },
+      { kind: 'entry', source: 'pdb', ids: ['7zzz'], assembly: '1' },
+      { kind: 'emdb', id: 'EMD-1' },
+      { kind: 'entry', source: 'afdb', ids: ['Q8W3K0'], assembly: '1' },
+    ]);
   });
 
   it('moved within the page keeps its viewer; removed disposes it; a new spec makes it again', async () => {
