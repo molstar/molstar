@@ -1,42 +1,41 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Developed in collaboration with Anyfold <https://anyfold.ai/>
- *
  * @author David Sehnal <david.sehnal@gmail.com>
- * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-// The guard template's control logic, measured by stand-ins (the heap tier measures for real: heap-guard.heap.ts).
 import { describe, expect, it } from 'vitest';
 import { controlCaught, LIMIT, leaking, SCALED_LIMIT } from '../heap.js';
 
-describe('controlCaught', () => {
-  it('is caught when not flat, a growth past the limit, or a run refused for a collection', () => {
-    expect(controlCaught(() => ({ short: 0, long: 0, scaled: 0 }))).toBe(false);
-    expect(controlCaught(() => ({ short: 0, long: SCALED_LIMIT, scaled: SCALED_LIMIT }))).toBe(true);
-    expect(controlCaught(() => LIMIT - 1)).toBe(false);
+// How a guard reads its control (heap.ts), on readings given by hand: no collector needed.
+
+describe('heap: the control', () => {
+  it('is seen as growth at the limit or past it, as a scaling that is not flat, or as a refused run', () => {
     expect(controlCaught(() => LIMIT)).toBe(true);
-    expect(
-      controlCaught(() => {
-        throw new Error('1 GC(s) ran during the measured run, twice: it hides allocation. Make the run shorter.');
-      }),
-    ).toBe(true);
+    expect(controlCaught(() => LIMIT + 1)).toBe(true);
+    expect(controlCaught(() => LIMIT - 1)).toBe(false);
+    expect(controlCaught(() => 10, 10)).toBe(true);
+    expect(controlCaught(() => ({ short: 10, long: 20, scaled: 10 }))).toBe(false);
+    expect(controlCaught(() => ({ short: 0, long: SCALED_LIMIT, scaled: SCALED_LIMIT }))).toBe(true);
+    expect(controlCaught(() => ({ short: LIMIT, long: LIMIT, scaled: 0 }))).toBe(true);
+    const refused = () => {
+      throw new Error('3 GC(s) ran during the measured run, twice: it hides allocation. Make the run shorter.');
+    };
+    expect(controlCaught(refused)).toBe(true);
   });
 
-  it("rethrows the guard's own failure", () => {
-    expect(() =>
-      controlCaught(() => {
-        throw new Error('no section');
-      }),
-    ).toThrow('no section');
+  it('passes on any other failure of the guard', () => {
+    const broken = () => {
+      throw new Error('the fixture did not load');
+    };
+    expect(() => controlCaught(broken)).toThrow('the fixture did not load');
   });
 
-  it("leaking runs the guard's step, then the leak", () => {
-    const seen: number[] = [];
-    const step = leaking((i) => seen.push(i));
-    step(3);
-    step(4);
-    expect(seen).toEqual([3, 4]);
+  it('runs the step, then leaks', () => {
+    const order: string[] = [];
+    const control = leaking((i) => order.push(`step ${i}`));
+    control(7);
+    control(8);
+    expect(order).toEqual(['step 7', 'step 8']);
   });
 });

@@ -1,148 +1,102 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Developed in collaboration with Anyfold <https://anyfold.ai/>
- *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The quick allocation tier's measurement (SPIKE; packages/seq/AGENTS.md), for every package: bytes
-// allocated per step, read directly instead of inferred from heap growth. `v8.GCProfiler` records the heap spaces
-// before and after every collection in a window, so the bytes allocated over the window are Σ(before − the previous
-// after) plus the final delta, whatever collected in between: a window may collect as often as it likes (the quick
-// config runs a 1 MB young generation, `viewer/vitest.perf.config.ts`). Exact to the byte in Node 25: `leak`'s object
-// reads 88.0 bytes a step. Objects only: the code and trusted spaces (code, bytecode, deoptimization data) are the
-// compiler's, reported apart (`codePerStep`). The window's own statistics objects are measured once (`overhead`) and
-// subtracted. `getHeapStatistics().total_allocated_bytes` (Node 25 only) counts by linear allocation buffer and swings
-// by tens of bytes a step: not used.
-//
-// The warm-up is by count, not time: `warmSteps`, then windows of `steps` until two in a row are quiet (under `QUIET`)
-// and compiled nothing (the code and trusted spaces grew by under `COMPILED`), at most `maxWarmSteps`. Windows that
-// agree on a steady allocation do not end it: a step sits in a lower tier at a steady 16 or 130 bytes for thousands of
-// steps, and a lull between tiers compiles nothing (2026-10-15); a step that allocates once optimized runs to the cap
-// and is measured. The quick config lowers V8's tier-up thresholds (`--invocation-count-for-turbofan=300
-// --minimum-invocations-after-ic-update=50`): with the defaults a step stays in its middle tier (Maglev) for 15,000 to
-// 60,000 steps (the wrapped lanes' draw 130 bytes a step, the hover 9 to 26); with them most are optimized in a few
-// thousand, and the steady state is the defaults' (2026-10-14, Node 24 and 25, M4). `--single-threaded` compiles on the
-// main thread, so tier-up falls on the same step whatever else the machine runs.
+// Bytes of JavaScript objects one call of a step allocates, read from the collector's accounts (`gc-account.ts`), so
+// a window may hold collections and still add up. Compiled code grows other spaces and is counted apart: a window that
+// compiles is not yet warm. The reading's own cost (the statistics objects it builds) is measured once per process on
+// empty windows and taken off every window. Meant for the quick tier's flags (`perfTests` in `vitest.mjs`), correct
+// under any.
 
 import { GCProfiler, getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
+import { codeBytes, gainedThrough, usedCode, usedHeap } from './gc-account.js';
 
-/** Below this a window counts as allocating nothing, in bytes a step. */
+/** Bytes a step under which a window allocates nothing. */
 export const QUIET = 0.5;
-/** A measured window reading below minus this many bytes a step lost a collection's account (re-run). */
+/** A window reading below minus this (bytes a step) lost a collection's account: it is measured again. */
 export const TOLERANCE = 1;
 
 export interface AllocOptions {
-  /** Steps run before the first window, unmeasured. Default 2,000. */
+  /** Steps run first, unmeasured (2,000). */
   warmSteps?: number;
-  /** Steps per window. Default 1,000. */
+  /** Steps in a window (1,000). */
   steps?: number;
-  /** Measured windows after the warm-up; the result is their median. Default 3. */
+  /** Windows measured once warm; their median is the reading (3). */
   windows?: number;
-  /** The warm-up runs at least this many steps. Default 0. */
+  /** The warm-up runs to at least this step index (0). */
   minWarmSteps?: number;
-  /**
-   * The warm-up's cap, in steps. Default 30,000. A step that allocates by design never reads quiet and runs it: give it
-   * a smaller cap.
-   */
+  /** The warm-up stops at this step index at the latest (30,000). */
   maxWarmSteps?: number;
 }
 
 export interface Alloc {
-  /** The median of the measured windows' bytes a step, objects only (code and bytecode apart). */
+  /** The median window, bytes of objects a step. */
   bytesPerStep: number;
-  /** Each measured window's bytes a step. */
+  /** Every window kept, in the order measured. */
   windows: number[];
-  /** The largest minus the smallest window. */
+  /** The largest window less the smallest. */
   spread: number;
-  /** Code, bytecode and other compiler output a step (the code and trusted spaces), over the measured windows. */
+  /** Code bytes a step over the measured windows. */
   codePerStep: number;
-  /** Steps run before the measured windows. */
+  /** The step index the measured windows started at. */
   warmed: number;
-  /** How the warm-up ended: two quiet windows (compiling nothing), or the cap. */
+  /** `quiet`: the warm-up saw two still windows; `capped`: it ran to `maxWarmSteps`. */
   settled: 'quiet' | 'capped';
-  /** Collections inside the measured windows, all accounted for. */
+  /** Collections inside the windows kept. */
   collections: number;
-  /** A line for a report: the windows, the warm-up and the collections. */
+  /** One line for a report. */
   note: string;
 }
 
-/** The compiler's spaces: code, bytecode and their metadata, apart from the objects a step allocates. */
-const CODE = /code|trusted|read_only|shared/;
+/** Code growth in a window above which the window compiled something. */
+const Compiled = 512;
+/** The shortest still span `settleByCount` accepts, in steps. */
+const SettleSpan = 6_000;
+/** Resumed warm-ups at most, when a measured window compiles after a quiet warm-up. */
+const MaxResumes = 4;
 
-interface Space {
-  spaceName?: string;
-  spaceUsedSize?: number;
-  space_name?: string;
-  space_used_size?: number;
+interface Window {
+  bytes: number;
+  code: number;
+  collections: number;
 }
 
-/** Used bytes in the compiler's spaces (`CODE`): GCProfiler's names are camelCase, v8's snake_case. */
-function codeUsed(spaces: readonly Space[]): number {
-  let n = 0;
-  for (const s of spaces)
-    if (CODE.test(s.spaceName ?? s.space_name ?? '')) n += s.spaceUsedSize ?? s.space_used_size ?? 0;
-  return n;
-}
-
-/**
- * The bytes (objects, code) `n` calls of `step` allocate, and the collections that ran meanwhile. The heap's total is
- * read with `getHeapStatistics` (one object, made after the read) and the code spaces apart: `getHeapSpaceStatistics`
- * makes an object per space between its reads, so the objects' share of a per-space total moved by a kilobyte when
- * V8 pretenured them, a window's constant that a calibration made before could not subtract (2026-10-14).
- */
-function window(
-  step: (i: number) => void,
-  start: number,
-  n: number,
-): { bytes: number; code: number; collections: number } {
+/** Runs `step` for indices `from … from + count - 1` and accounts for what it allocated. */
+function window(step: (i: number) => void, from: number, count: number): Window {
   const profiler = new GCProfiler();
-  const code0 = codeUsed(getHeapSpaceStatistics());
-  const total0 = getHeapStatistics().used_heap_size;
+  const code0 = codeBytes(getHeapSpaceStatistics());
+  const heap0 = getHeapStatistics().used_heap_size;
   profiler.start();
-  for (let i = start; i < start + n; i++) step(i);
-  const total1 = getHeapStatistics().used_heap_size;
-  const stats = profiler.stop()?.statistics ?? [];
-  const code1 = codeUsed(getHeapSpaceStatistics());
-  let total = 0;
-  let code = 0;
-  let prevTotal = total0;
-  let prevCode = code0;
-  for (const s of stats) {
-    total += s.beforeGC.heapStatistics.usedHeapSize - prevTotal;
-    code += codeUsed(s.beforeGC.heapSpaceStatistics as Space[]) - prevCode;
-    prevTotal = s.afterGC.heapStatistics.usedHeapSize;
-    prevCode = codeUsed(s.afterGC.heapSpaceStatistics as Space[]);
+  for (let i = from, end = from + count; i < end; i++) step(i);
+  const heap1 = getHeapStatistics().used_heap_size;
+  const entries = profiler.stop()?.statistics ?? [];
+  const code1 = codeBytes(getHeapSpaceStatistics());
+  const code = gainedThrough(code0, code1, entries, usedCode);
+  return { bytes: gainedThrough(heap0, heap1, entries, usedHeap) - code, code, collections: entries.length };
+}
+
+let overhead = Number.NaN;
+
+/** The bytes an empty window reads: the median of the last 101 of 300, once per process. */
+function windowOverhead(): number {
+  if (Number.isNaN(overhead)) {
+    const idle = () => {};
+    const readings: number[] = [];
+    for (let k = 0; k < 300; k++) readings.push(window(idle, 0, 0).bytes);
+    const tail = readings.slice(-101).sort((a, b) => a - b);
+    overhead = tail[50];
   }
-  total += total1 - prevTotal;
-  code += code1 - prevCode;
-  return { bytes: total - code, code, collections: stats.length };
+  return overhead;
 }
 
-const noop = () => {};
-/**
- * The measurement's own allocation in a window (its statistics' objects), subtracted from every window: measured once
- * per process, so a case and its control subtract the same (a window of 5 steps, a step of milliseconds, turns a
- * calibration's 200 bytes into 40 a step).
- */
-let own = Number.NaN;
-function overhead(): number {
-  if (!Number.isNaN(own)) return own;
-  // The first windows run the measurement in its lower tiers, which allocate more: the median of the last 101.
-  const b: number[] = [];
-  for (let k = 0; k < 300; k++) b.push(window(noop, 0, 0).bytes);
-  own = b.slice(-101).sort((x, y) => x - y)[50];
-  return own;
-}
+/** Bytes a step of a window, the reading's own cost taken off. */
+const perStep = (w: Window, count: number) => (w.bytes - windowOverhead()) / count;
 
 /**
- * The deep guards' warm-up by count (`viewer/_test/heap.ts` `warmFrame`, `settleFrame`): windows of `n` steps from
- * `start` until they allocate under `quiet` bytes a step and compile nothing over `SETTLE_SPAN` steps (three windows at least), read exactly as `measureBytesPerStep` reads them, at
- * most `cap` steps. Under V8's default tuning a step stays in its middle tier for 15,000 to 60,000 steps, allocating
- * 9 to 130 bytes a step there (2026-10-14): a heap guard measured inside that climb, which a timed warm-up ended in
- * under load. Returns the next step's index and whether it settled (a step that allocates once optimized never does:
- * the guard then measures it, and catches it).
+ * Warms `step` by count, for the deep heap guards: windows of `n` from `start` until a still span (each window under
+ * `quiet` bytes a step, none compiling) of `max(3n, 6000)` steps, or until `cap` steps ran.
  */
 export function settleByCount(
   step: (i: number) => void,
@@ -151,100 +105,100 @@ export function settleByCount(
   quiet: number,
   cap: number,
 ): { next: number; settled: boolean } {
-  const own = overhead();
-  let i = start;
-  let quietRun = 0;
-  while (i - start < cap) {
-    const w = window(step, i, n);
-    const b = (w.bytes - own) / n;
-    i += n;
-    // Quiet and compiling nothing: a lull between tiers allocates nothing for a while too (`COMPILED`), and the climb's
-    // allocation comes in bursts thousands of steps apart (a ring frame of 120,000 positions: quiet 500-step windows
-    // between bursts of 300 bytes a step, 2026-10-15), so the quiet run spans `SETTLE_SPAN` steps, three windows at least.
-    quietRun = b < quiet && w.code <= COMPILED ? quietRun + n : 0;
-    if (quietRun >= Math.max(3 * n, SETTLE_SPAN)) return { next: i, settled: true };
+  windowOverhead();
+  const needed = Math.max(3 * n, SettleSpan);
+  let at = start;
+  let still = 0;
+  while (at - start < cap) {
+    const w = window(step, at, n);
+    at += n;
+    still = perStep(w, n) < quiet && w.code <= Compiled ? still + n : 0;
+    if (still >= needed) return { next: at, settled: true };
   }
-  return { next: i, settled: false };
+  return { next: at, settled: false };
 }
 
-/** `settleByCount`'s least quiet span, in steps. */
-const SETTLE_SPAN = 6_000;
+const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const fixed = (x: number) => x.toFixed(2);
 
 /**
- * A window whose code and trusted spaces grew by more than this (bytes) compiled something: V8 is still tiering the
- * step up, and its allocation may change (a compile installs kilobytes; a quiet window's code reads 0).
- */
-const COMPILED = 512;
-
-/**
- * Bytes allocated per call of `step` (it gets a running index), after a warm-up by count. Throws only on a step's own
- * throw: a step that keeps allocating is measured, and its `settled` says the warm-up did not end quiet.
+ * Bytes of objects a call of `step` allocates once it is warm. Indices run on through the whole measurement: the
+ * unmeasured steps, the warm-up windows and the measured ones. The warm-up ends on two consecutive windows that
+ * allocate nothing and compile nothing, or at `maxWarmSteps`; when a measured window then compiles after all, the
+ * warm-up resumes from there (a few times at most) and the windows are measured again.
  */
 export function measureBytesPerStep(step: (i: number) => void, options: AllocOptions = {}): Alloc {
-  const { warmSteps = 2_000, steps = 1_000, windows = 3, minWarmSteps = 0, maxWarmSteps = 30_000 } = options;
-  const own = overhead();
+  const warmSteps = options.warmSteps ?? 2_000;
+  const steps = options.steps ?? 1_000;
+  const count = options.windows ?? 3;
+  const minWarm = options.minWarmSteps ?? 0;
+  const maxWarm = options.maxWarmSteps ?? 30_000;
+  windowOverhead();
+
   let i = 0;
   for (; i < warmSteps; i++) step(i);
-  let settled: Alloc['settled'] = 'capped';
-  let warmed = 0;
-  let per: number[] = [];
-  let collections = 0;
-  let code = 0;
-  let rejected = 0;
-  let resumed = 0;
+
+  const next = () => {
+    const w = window(step, i, steps);
+    i += steps;
+    return { w, perStep: perStep(w, steps), compiled: w.code > Compiled };
+  };
+
+  let resumes = 0;
   for (;;) {
-    let last = Number.NaN;
-    let lastCompiled = true;
-    settled = 'capped';
-    while (i < maxWarmSteps) {
-      const w = window(step, i, steps);
-      const b = (w.bytes - own) / steps;
-      const compiled = w.code > COMPILED;
-      i += steps;
-      // Only two quiet windows in which V8 compiled nothing end the warm-up early. Windows that agree on a steady
-      // allocation do not: a step sits in a lower tier for thousands of steps at a steady 16 or 130 bytes (a boxed
-      // double, 2026-10-15), and a lull between tiers compiles nothing. A step that allocates once optimized runs to the
-      // cap.
-      if (i >= minWarmSteps && !compiled && !lastCompiled && b < QUIET && last < QUIET) {
+    // warm up: two still windows in a row, past `minWarm`, or the cap
+    let settled: Alloc['settled'] = 'capped';
+    let before = { perStep: Number.NaN, compiled: true };
+    while (i < maxWarm) {
+      const now = next();
+      const still = (x: { perStep: number; compiled: boolean }) => !x.compiled && x.perStep < QUIET;
+      if (i >= minWarm && still(now) && still(before)) {
         settled = 'quiet';
         break;
       }
-      last = b;
-      lastCompiled = compiled;
+      before = now;
     }
-    warmed = i;
-    per = [];
-    collections = code = rejected = 0;
+    const warmed = i;
+
+    // measure: a window far below zero lost an account and is measured again (up to `count` times a pass)
+    const kept: number[] = [];
+    let code = 0;
+    let collections = 0;
+    let rejected = 0;
     let recompiled = false;
-    for (let w = 0; w < windows; w++) {
-      const r = window(step, i, steps);
-      i += steps;
-      const b = (r.bytes - own) / steps;
-      // A window that reads less than nothing lost a collection's account (seen once in Node 24: -834 bytes a step, a
-      // major GC's sweeping finished inside the window): measured again, at most `windows` times in all. No full
-      // collection before the windows: the steps after one rebuilt what it cleared and recompiled (7 to 17 bytes a step
-      // over the next two windows of a text frame).
-      if (b < -TOLERANCE && rejected < windows) {
+    while (kept.length < count) {
+      const m = next();
+      if (m.perStep < -TOLERANCE && rejected < count) {
         rejected++;
-        w--;
         continue;
       }
-      per.push(b);
-      code += r.code;
-      collections += r.collections;
-      recompiled ||= r.code > COMPILED;
+      kept.push(m.perStep);
+      code += m.w.code;
+      collections += m.w.collections;
+      recompiled ||= m.compiled;
     }
-    // A quiet warm-up whose measured windows then compiled ended in a lull: warmed on, and measured again.
-    if (!(settled === 'quiet' && recompiled && i < maxWarmSteps && resumed < 4)) break;
-    resumed++;
+
+    if (settled === 'quiet' && recompiled && i < maxWarm && resumes < MaxResumes) {
+      resumes++;
+      continue;
+    }
+
+    const sorted = [...kept].sort((a, b) => a - b);
+    const codePerStep = code / (count * steps);
+    let note =
+      `windows ${kept.map(fixed).join(' / ')} B (${steps} steps each), warmed ${warmed} steps (${settled}), ` +
+      `${collections} GC(s) accounted, code ${fixed(codePerStep)} B`;
+    if (rejected) note += `, ${rejected} negative window(s) re-run`;
+    if (resumes) note += `, warmed on ${resumes} time(s) after a lull`;
+    return {
+      bytesPerStep: median(kept),
+      windows: kept,
+      spread: sorted[sorted.length - 1] - sorted[0],
+      codePerStep,
+      warmed,
+      settled,
+      collections,
+      note,
+    };
   }
-  const codePerStep = code / (windows * steps);
-  const sorted = [...per].sort((a, b) => a - b);
-  const bytesPerStep = sorted[sorted.length >> 1];
-  const spread = sorted[sorted.length - 1] - sorted[0];
-  const note =
-    `windows ${per.map((b) => b.toFixed(2)).join(' / ')} B (${steps} steps each), warmed ${warmed} steps (${settled}), ` +
-    `${collections} GC(s) accounted, code ${codePerStep.toFixed(2)} B${rejected ? `, ${rejected} negative window(s) re-run` : ''}` +
-    `${resumed ? `, warmed on ${resumed} time(s) after a lull` : ''}`;
-  return { bytesPerStep, windows: per, spread, codePerStep, warmed, settled, collections, note };
 }
