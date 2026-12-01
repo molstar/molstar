@@ -1,15 +1,16 @@
 # State: slice-6
 
-Branch: `struct-viewer`   Head: slice-6's plan, loop and checklist.
+Branch: `struct-viewer`   Head: `47924dc8b`.
 
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS is next, alone, once slice-5's close run is done.
+the lanes and stages as listed, all 12 extensions in. TESTS runs, alone.
 
 ## In progress
 
-None.
+- 2026-12-01: TESTS, strong (a fresh agent), `briefs/tests.md`, worktree `.claude/worktrees/tests`, branch
+  `struct/tests`, base `47924dc8b`; its base checks run by the orchestrator (tsc, the scoped checks: green).
 
 ## Owners
 
