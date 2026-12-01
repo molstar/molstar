@@ -295,7 +295,7 @@ describe('the Export tab (viewer › Export)', () => {
     ]);
     const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
     const preview = image.querySelector<HTMLElement>('[data-export-preview]')!;
-    expect(preview.querySelector('[data-export-autocrop] button')?.textContent).toBe('Auto-crop');
+    expect(image.querySelector('[data-export-autocrop] button')?.textContent).toBe('Auto-crop On');
     const buttons = [...image.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(buttons).toContain('Copy');
     expect(buttons).toContain('Download');
@@ -462,55 +462,104 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/user-select: none/);
     expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
-    // the chip off the drawn Legend's corner (the top's end): at the top's start
-    const chipRule = styleText().match(/\[data-export-autocrop\] \{[^}]*\}/)?.[0] ?? '';
-    expect(chipRule).toMatch(/inset-inline-start:/);
-    expect(chipRule).not.toMatch(/right:/);
-    // the Auto-crop chip's own presses are its buttons' (not the frame's)
-    const chip = surface.querySelector<HTMLElement>('[data-export-autocrop] button')!;
-    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
-    chip.dispatchEvent(press);
-    expect(press.defaultPrevented).toBe(false);
     surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flush();
   });
 });
 
-describe('Auto-crop by default (viewer › Export › Image)', () => {
-  it('a new export starts auto-cropped; Crop gives a box to edit; Reset crop returns to Auto', async () => {
+describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
+  /** The model's crop as one read: the switch, the box exported, Reset crop's offer; and the request's writes. */
+  function crop(m: ExportImageModel) {
+    const writes: unknown[] = [];
+    const sub = m.request.subscribe((r) => writes.push(r.crop));
+    const read = () => ({ auto: m.autoCrop.value, crop: m.request.value.crop, reset: m.cropped.value });
+    /** One action: the state after it, and that it was one step (one write of the request). */
+    const step = (f: () => void) => {
+      writes.length = 0;
+      f();
+      expect(writes, 'one step').toHaveLength(1);
+      return read();
+    };
+    return { read, step, dispose: () => sub.unsubscribe() };
+  }
+
+  it('every transition: on → off (the whole frame), Crop, a drag, Reset crop, back on; each one step', async () => {
     const m = new ExportImageModel(plugin, ports);
-    expect(m.autoCrop.value).toBe(true);
-    expect(m.request.value.crop).toBe('auto');
-    expect(plugin.models.export.request.value.crop).toBe('auto');
+    const c = crop(m);
+    // a new export: Auto-crop on, every render cropping to its content; no Reset crop
+    expect(c.read()).toEqual({ auto: true, crop: 'auto', reset: false });
     expect(m.output.value).toMatch(/^up to \d+ × \d+ px · PNG$/);
-    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
-    expect(m.autoCrop.value).toBe(false);
-    expect(m.request.value.crop).toEqual({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
-    m.resetCrop();
-    expect(m.autoCrop.value).toBe(true);
+    // on → off: the whole frame (v5 resets the crop as it turns off)
+    expect(c.step(() => m.setAutoCrop(false))).toEqual({ auto: false, crop: undefined, reset: false });
+    // Crop: once, the content's box (a settled preview's), a manual box; Reset crop offered
+    const box = { x: 0.2, y: 0.1, width: 0.5, height: 0.6 };
+    expect(c.step(() => m.setCrop(box))).toEqual({ auto: false, crop: box, reset: true });
+    // a drag: the box shown moved by its handle, a manual crop
+    const dragged = c.step(() => m.dragCrop(box, 'e', 0.1, 0));
+    expect(dragged.auto).toBe(false);
+    expect((dragged.crop as typeof box).width).toBeCloseTo(0.6, 10);
+    expect(dragged.reset).toBe(true);
+    // Reset crop: the whole frame, Auto-crop stays off, Reset crop gone
+    expect(c.step(() => m.resetCrop())).toEqual({ auto: false, crop: undefined, reset: false });
+    // back on: the content's box again (the box drawn before gone)
+    m.setCrop(box);
+    expect(c.step(() => m.setAutoCrop(true))).toEqual({ auto: true, crop: 'auto', reset: false });
     expect(m.crop.value).toBeUndefined();
-    expect(m.request.value.crop).toBe('auto');
-    // the whole frame: Auto-crop off, its own toggle
-    m.autoCrop.set(false);
-    expect(m.request.value.crop).toBeUndefined();
+    // a drag on Auto-crop's box: a manual crop (Auto-crop off), one step
+    const fromAuto = c.step(() => m.dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1));
+    expect(fromAuto.auto).toBe(false);
+    expect((fromAuto.crop as typeof box).y).toBeCloseTo(0.2, 10);
+    // a box that is the whole frame is none: no Reset crop to offer
+    expect(c.step(() => m.setCrop({ x: 0, y: 0, width: 1, height: 1 }))).toEqual({
+      auto: false,
+      crop: undefined,
+      reset: false,
+    });
+    c.dispose();
     m.dispose();
   });
 
-  it('the tab: Auto-crop pressed, no Reset crop; a drawn box shows Reset crop, which brings Auto back', async () => {
+  it('Crop: once, the settled preview’s content with v5’s tenth around it; Auto-crop off, the box the one exported', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.setAutoCrop(false);
+    // a picture: a bright square in the middle of a black frame
+    const w = 40;
+    const data = new Uint8Array(w * w * 4);
+    for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) data.set([255, 255, 255, 255], (y * w + x) * 4);
+    m.previewImage.set({ data, width: w, height: w, transparent: false } as never);
+    plugin.models.export.setPreview('settled');
+    expect(await m.cropToContent()).toBe(true);
+    const box = m.crop.value!;
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.cropped.value).toBe(true);
+    expect(box.x).toBeLessThan(10 / w);
+    expect(box.x + box.width).toBeGreaterThan(30 / w);
+    expect(m.request.value.crop).toEqual(box);
+    m.dispose();
+  });
+
+  it('the tab: the switch, Crop and Reset crop agree with the box', async () => {
     await openTab();
-    const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
-    const chip = () => [...surface.querySelectorAll<HTMLButtonElement>('[data-export-autocrop] button')];
-    const named = (t: string) => chip().find((b) => b.textContent?.trim() === t);
+    const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
+    const surface = image.querySelector<HTMLElement>('[data-export-preview]')!;
+    const row = image.querySelector<HTMLElement>('[data-export-autocrop]')!;
+    const buttons = () => [...row.querySelectorAll<HTMLButtonElement>('button')];
+    const named = (t: string) => buttons().find((b) => b.textContent?.trim() === t);
+    const labels = () => buttons().map((b) => b.textContent?.trim());
+    const press = (t: string) => {
+      named(t)!.click();
+      flush();
+    };
     // the tab lives through the file's tests (its model too): back to a new export's state first
-    named('Reset crop')?.click();
-    flush();
-    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
-    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('false');
-    // which crop is on reads over the picture: the pressed one is marked (the primary wash), the other plain
-    const primary = (b: HTMLButtonElement) => b.className.includes('primary');
-    expect(primary(named('Auto-crop')!)).toBe(true);
-    expect(primary(named('Crop')!)).toBe(false);
-    expect(named('Reset crop')).toBeUndefined();
+    if (named('Auto-crop Off')) press('Auto-crop Off');
+    expect(labels()).toEqual(['Auto-crop On']);
+    expect(named('Auto-crop On')!.getAttribute('aria-pressed')).toBe('true');
+    // off: the whole frame, Crop offered, no Reset crop (the box is the whole frame)
+    press('Auto-crop On');
+    expect(labels()).toEqual(['Auto-crop Off', 'Crop']);
+    expect(named('Auto-crop Off')!.getAttribute('aria-pressed')).toBe('false');
+    expect(surface.querySelector('[data-export-crop]')).toBeNull();
+    // a drag: a manual box, Reset crop offered
     surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
     for (const [type, x] of [
       ['pointerdown', 10],
@@ -519,17 +568,15 @@ describe('Auto-crop by default (viewer › Export › Image)', () => {
     ] as const)
       surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
     flush();
-    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('false');
-    // a drawn box is Crop's state: Crop pressed and marked
-    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('true');
-    expect(primary(named('Crop')!)).toBe(true);
-    expect(primary(named('Auto-crop')!)).toBe(false);
-    named('Reset crop')!.click();
-    flush();
-    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
-    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('false');
-    expect(named('Reset crop')).toBeUndefined();
+    expect(labels()).toEqual(['Auto-crop Off', 'Crop', 'Reset crop']);
+    expect(surface.querySelector('[data-export-crop]')).toBeTruthy();
+    // Reset crop: the whole frame, the box gone, Auto-crop still off
+    press('Reset crop');
+    expect(labels()).toEqual(['Auto-crop Off', 'Crop']);
     expect(surface.querySelector('[data-export-crop]')).toBeNull();
+    // back on: Crop and Reset crop gone
+    press('Auto-crop Off');
+    expect(labels()).toEqual(['Auto-crop On']);
   });
 });
 

@@ -182,8 +182,6 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
   let surface!: HTMLElement;
   // Auto-crop's box once claimed (a settled preview's), else the drawn one
   const box = derive([model.crop, model.autoCrop, model.autoBox], () => model.shownCrop());
-  // a drawn box is on (Crop's, a drag's): Crop pressed, as Auto-crop is while it is on
-  const drawn = derive([model.crop, model.autoCrop], (c, auto) => !!c && !auto);
   const at = (e: PointerEvent) => {
     const r = surface.getBoundingClientRect();
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
@@ -255,25 +253,18 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
         )}
       </Show>
       <span data-export-autocrop="" onPointerDown={(e: PointerEvent) => e.stopPropagation()}>
-        {/* which crop is on, pressed and marked (the accent's wash): both read alike over a picture otherwise */}
-        <Button
-          size="xs"
-          pressed={model.autoCrop}
-          variant={derive(model.autoCrop, (on) => (on ? 'primary' : 'default'))}
-          onClick={() => model.autoCrop.set(!model.autoCrop.value)}
-        >
-          Auto-crop
+        {/* v5's switch, its state in its label ("Auto-crop On", "Auto-crop Off") and pressed */}
+        <Button size="xs" icon="crop" pressed={model.autoCrop} onClick={() => model.setAutoCrop(!model.autoCrop.value)}>
+          {derive(model.autoCrop, (on) => `Auto-crop ${on ? 'On' : 'Off'}`)}
         </Button>
-        <Button
-          size="xs"
-          pressed={drawn}
-          variant={derive(drawn, (on) => (on ? 'primary' : 'default'))}
-          onClick={() => void model.cropToContent()}
-        >
-          Crop
-        </Button>
-        {/* Reset crop while the crop is not a new export's (Auto-crop) */}
-        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || !a)}>
+        <Show when={derive(model.autoCrop, (on) => !on)}>
+          {() => (
+            <Button size="xs" onClick={() => void model.cropToContent()}>
+              Crop
+            </Button>
+          )}
+        </Show>
+        <Show when={model.cropped}>
           {() => (
             <Button size="xs" onClick={() => model.resetCrop()}>
               Reset crop
