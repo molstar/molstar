@@ -8,19 +8,17 @@
 
 // The Unit cell row's inspector body (viewer › Scene › Extras): v5's properties of the cell shown under the
 // structure's model (Opacity, Quality, Ref, Attachment first, the rest under Advanced: ui's params form), read by
-// `scene.read-node` as the cell is now and again at each of its versions; each edit one `structure.update-unit-cell`
-// (a slider's drag the row's debounced edit, one step). A chunk of its own, loaded at the first open.
+// `scene.read-node` as the cell is now (committed ⊕ pending) and again at each of its versions; each edit a
+// transaction through `structure.update-unit-cell` (`models.scene.editParam`: a drag one gesture and one step). A
+// chunk of its own, loaded at the first open.
 
 import { derive, State } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { ViewRow } from '@molstar/ui/shell/view-frame';
 import type { Ref, SceneNodeParams, StructResult } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext } from '../../spec.js';
-
-type Values = Record<string, unknown>;
 
 function CellForm(props: { ctx: SceneOtherRowContext; id: Ref }) {
   const { ctx, id } = props;
@@ -41,14 +39,15 @@ function CellForm(props: { ctx: SceneOtherRowContext; id: Ref }) {
       now.load(data.params as never);
       return;
     }
-    const params = data.definition;
+    // every edit a transaction on the cell's param (plugin › Scene › Read a node, `editParam`): a drag one gesture
+    // and one step, shown live, its row never loaded over while held; a pick one step
     form.set(
-      new ParamsFormModel(params, data.params as never, {
-        onChange: (next, name) => {
-          const args = { structure: ctx.structure, path: name, value: (next as Values)[name] };
-          // a number is a slider's drag: the row's debounced edit; a choice, a color, a switch at once
-          if ((params[name] as PD.Any).type === 'number') ctx.edit('structure.update-unit-cell', args);
-          else void ctx.viewer.run('structure.update-unit-cell', args);
+      new ParamsFormModel(data.definition, data.params as never, {
+        transactions: {
+          begin: (path) =>
+            ctx.plugin.models.scene.editParam(id, path, 'structure.update-unit-cell', () => ({
+              run: (cmd: string, args: object, o: { gesture?: string }) => ctx.viewer.run(cmd, args, o),
+            })),
         },
       }),
     );

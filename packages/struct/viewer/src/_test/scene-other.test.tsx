@@ -14,7 +14,7 @@
 // folds or the structure goes (EC-224); a lazy part's stub row before its chunk loads.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { domView, flush } from '@molstar/ui/dom';
+import { domView, flush, flushFrame } from '@molstar/ui/dom';
 import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -139,13 +139,30 @@ describe("Scene's other rows", () => {
     for (const label of ['Opacity', 'Quality', 'Ref', 'Attachment', 'Advanced'])
       expect(form.textContent).toContain(label);
     // an edit elsewhere (an undo, a script) is read into the form
-    await plugin.commands.run('structure.update-unit-cell', {
-      structure: structure(),
-      path: 'attachment',
-      value: 'center',
-    });
+    const cellId = plugin.models.scene.roots.value.find((n) => n.kind === 'shape')!.id;
+    await plugin.commands.run('structure.update-unit-cell', { ref: cellId, path: 'attachment', value: 'center' });
+
     await settle();
     expect((inspector().querySelector('[data-unit-cell-form]') as HTMLElement).textContent).toContain('Center');
+    // Opacity dragged: one transaction (the cell's param, live), one step at the release, its slider never reloaded
+    const range = () => inspector().querySelector<HTMLInputElement>('[data-unit-cell-form] input[type=range]')!;
+    const slider = range();
+    const steps = plugin.models.history.steps.value.length;
+    slider.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['0.8', '0.6', '0.4']) {
+      slider.value = v;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await settle();
+      expect(range()).toBe(slider);
+      expect(slider.value).toBe(v);
+    }
+    slider.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+    await plugin.commands.transactions.idle();
+    await settle();
+    expect(plugin.models.scene.get(cellId) && (await alphaOf(cellId))).toBe(0.4);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     await click(button(placeRow('core.other.unit-cell'), 'Show or hide Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
   });
@@ -484,3 +501,9 @@ describe("An other row's compact body", () => {
     expect(compact()).toBeFalsy();
   });
 });
+
+/** A unit cell node's opacity as its cell has it. */
+async function alphaOf(id: string): Promise<number> {
+  const r = await plugin.commands.run('scene.read-node', { node: id, committed: true });
+  return ((r as { value?: { params: { alpha: number } } }).value?.params.alpha ?? Number.NaN) as number;
+}

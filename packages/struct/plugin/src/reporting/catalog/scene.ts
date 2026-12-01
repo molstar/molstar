@@ -80,7 +80,7 @@ export const SceneCodes = {
   'struct.structure.no-unit-cell': {
     class: 'failed',
     message: '"{label}" has no unit cell',
-    when: '`structure.show-unit-cell` of a model without a cell; `structure.update-unit-cell` with none shown',
+    when: '`structure.show-unit-cell` of a model without a cell; `structure.update-unit-cell` of a node that is no unit cell',
   },
   'struct.representation.unknown-type': {
     class: 'invalid',

@@ -282,12 +282,13 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect(facts.value).toMatchObject({ spaceGroup: expect.any(String) });
   });
 
-  it('its v5 properties by path (opacity, quality, ref, attachment, the advanced ones): one step each; a bad value refused; none shown refused', async () => {
-    const update = (path: string, value: unknown) =>
-      p.run('structure.update-unit-cell', { structure: one.structure, path, value });
-    await expect(update('alpha', 0.5)).rejects.toMatchObject({ code: 'struct.structure.no-unit-cell' });
+  it("its v5 properties by path on the cell's node (opacity, quality, ref, attachment, the advanced ones): one step each; a bad value refused; a node that is no unit cell refused", async () => {
+    await expect(
+      p.run('structure.update-unit-cell', { ref: one.structure, path: 'alpha', value: 0.5 }),
+    ).rejects.toMatchObject({ code: 'struct.structure.no-unit-cell' });
     await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
     const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape')!;
+    const update = (path: string, value: unknown) => p.run('structure.update-unit-cell', { ref: cell.id, path, value });
     const params = () => p.engine.state.data.cells.get(cell.id)!.transform.params as Record<string, unknown>;
     const steps = p.models.history.steps.value.length;
     expect((await update('alpha', 0.5)).changed).toBe(true);
