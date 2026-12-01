@@ -449,16 +449,20 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
   read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
   list shows is a per-viewer preference.
-- **A row's actions show on hover** (or the keyboard's focus in the row, their menu open, or the row picked; always
-  without hover or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty
-  (opacity only, so nothing moves when they show). A control that says a state of the row (an eye showing it is hidden,
-  a mark that it has its own look) always shows: a button with `data-row-state`, or a mark that is not a button. What a
-  popover or a menu opened from the row holds (`role="dialog"`, `role="menu"` in the row's slot: a layer's color picker)
-  is not a row action and always shows: the rule reached the picker's swatches, which went blank after a pick. A drag
-  grip is an action too: in a `.msui-reorder` list a grip (`data-grip`) shows on its row's hover or focus and while the
-  row is dragged, its slot kept, always without hover (the foundations). Why: a list reads as its things, not as a
-  column of icons (the author: "also only show drag grips on hover too?"); a state must be seen without a pointer over
-  it; a touch has no hover, and the picked row is the one being acted on.
+- **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, Snapshots, layers, an
+  inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: Scene, the state
+  tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
+  or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty (opacity only, so
+  nothing moves when they show). Why: a list's few rows each read as something to act on (the author: "should the
+  controls be always visible?"), a tree of hundreds reads as its things. A control that says a state of the row (an eye
+  showing it is hidden, a mark that it has its own look) always shows: a button with `data-row-state`, or a mark that is
+  not a button. What a popover or a menu opened from the row holds (`role="dialog"`, `role="menu"` in the row's slot: a
+  layer's color picker) is not a row action and always shows: the rule reached the picker's swatches, which went blank
+  after a pick. A drag grip is an action too: in a `.msui-reorder` list a grip (`data-grip`) shows on its row's hover or
+  focus and while the row is dragged, its slot kept, always without hover (the foundations). Why: a tree reads as its
+  things, not as a column of icons, and a grip is a gesture's, not an action to read (the author: "also only show drag
+  grips on hover too?"); a state must be seen without a pointer over it; a touch has no hover, and the picked row is the
+  one being acted on.
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.

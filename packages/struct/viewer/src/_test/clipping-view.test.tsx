@@ -117,11 +117,19 @@ describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', (
     expect(section('clipping').textContent).toContain('Position and size');
     const chip = m!.el.querySelector('[data-tool-chip]') as HTMLElement;
     expect(chip.querySelector('strong')?.textContent).toBe('Clip');
-    // drawn in the scene, then removed
-    button(row, 'Draw it in the scene').click();
+    // drawn in the scene: a labelled switch in its options, not a row icon (the row: Options and Remove), then removed
+    expect(
+      [...row.querySelector('.msui-row')!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Options', 'Remove the cut']);
+    const show = row.querySelector<HTMLElement>('[role=switch][aria-label="Show the plane"]')!;
+    expect(show.getAttribute('aria-checked')).toBe('false');
+    show.click();
     await settle();
     await settle();
     expect(ran.some((r) => r.id === 'clipping.show-cut')).toBe(true);
+    expect(
+      section('clipping').querySelector('[role=switch][aria-label="Show the plane"]')?.getAttribute('aria-checked'),
+    ).toBe('true');
     expect(section('clipping').textContent).toContain('Settings');
     const again = section('clipping').querySelector('[data-cut]') as HTMLElement;
     button(again, 'Remove the cut').click();

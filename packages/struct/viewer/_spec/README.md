@@ -1064,16 +1064,18 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     keyed by its ref (the list is the refs: a row's own edits never make it again, so its editor and its slider stay
     under the pointer), reading `models.clipping.cuts` (committed ⊕ pending: a value being dragged shows in the row, the
     handles and every reader at once), the shape's icon and name ("Plane 1"), what it cuts (a count past three; a
-    measurement named once with its value, "Distance 3.81 Å"), drawn in the scene (`clipping.show-cut`), remove (the
-    active one's tool ends first). The editor: cut away the other side (or the outside: an action inside the editor's
-    padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
-    cone's half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through:
-    every representation by its name, the representations field: one transaction from open to close,
+    measurement named once with its value, "Distance 3.81 Å"), Options (its editor), remove (the active one's tool ends
+    first), shown always (a list's row: ui styles §8.5). The editor: cut away the other side (or the outside: an action
+    inside the editor's padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion;
+    a box's depth; a cone's half-angle; a plane none: a slider), its Representations on the same label column (what it
+    cuts through: every representation by its name, the representations field: one transaction from open to close,
     `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
     beside the field, a cut keeps one, EC-97, nothing sent and the field put back), then folds closed at first: Kept
     whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,
-    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle), In the scene (while drawn: the
-    drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
+    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle); then **Show the plane** (a
+    `SwitchRow` named by the shape, "Show the sphere": drawn in the scene, `clipping.show-cut`; the author: "the 'draw
+    it in the scene' control to be option in the options instead so it's more obvious?") and In the scene (while drawn:
+    the drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
     once per cut and shape, kept while the cut is, and loaded in place from `models.clipping.cuts`; each row's edit is
     `models.clipping.edit(ref, field)` (`cut:<ref>/<field>`: a form path is a cut field or a part of one, a cylinder's
     diameter, height and across the scale's three, the one size the scale with the others kept in proportion to the

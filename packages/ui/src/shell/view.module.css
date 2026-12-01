@@ -459,13 +459,16 @@
   gap: var(--msui-space-1);
 }
 
-/* A row's actions show on its hover or keyboard focus (styles §8.5): idle, a list reads as its things. They keep their
-   place (opacity only), so nothing moves when they show. A control that says a state of the row (an eye showing it is
-   hidden) carries `data-row-state` and always shows, as does one whose menu is open, and the picked row's; the hover
-   reveal is a fine pointer's only: without hover or with a coarse pointer (touch) all show. What a popover or a menu
-   opened from the row holds is not the row's action: it is drawn in the row's slot but always shows (a color picker's
-   swatches went blank once the pointer left the row or the row was drawn again after a pick). */
-.rowTrailing :is(button, [role="button"]):not([data-row-state], .rowTrailing :is([role="dialog"], [role="menu"]) *) {
+/* A list's rows (Cuts, Measurements, Snapshots, layers) show their actions always; a dense tree's rows (a `Tree`'s
+   `treeitem`: Scene, the state tree) show them on the row's hover or keyboard focus (styles §8.5): idle, a tree reads as
+   its things. They keep their place (opacity only), so nothing moves when they show. A control that says a state of the
+   row (an eye showing it is hidden) carries `data-row-state` and always shows, as does one whose menu is open, and the
+   picked row's; the hover reveal is a fine pointer's only: without hover or with a coarse pointer (touch) all show.
+   What a popover or a menu opened from the row holds is not the row's action: it is drawn in the row's slot but always
+   shows (a color picker's swatches went blank once the pointer left the row or the row was drawn again after a pick). */
+.row[role="treeitem"]
+  .rowTrailing
+  :is(button, [role="button"]):not([data-row-state], .rowTrailing :is([role="dialog"], [role="menu"]) *) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 

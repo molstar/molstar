@@ -77,12 +77,12 @@ describe('ViewRow sizes (styles §8.5)', () => {
     dispose();
   });
 
-  it('lg actions are still hover-only: the trailing column is the same, and nothing in lg shows them', () => {
+  it('lg actions follow the row rule: the trailing column is the same, and nothing in lg changes when they show', () => {
     const { row, dispose } = mount(() => <ViewRow size="lg" label="4. A step" trailing={more()} />);
     const trailing = row.querySelector('.msui-shell-view-rowTrailing');
     expect(trailing?.querySelector('button')).not.toBeNull();
     expect(css).toMatch(
-      /\.msui-shell-view-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\][^{]*\) \{\s*opacity: 0/,
+      /\.msui-shell-view-row\[role="treeitem"\] \.msui-shell-view-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\][^{]*\) \{\s*opacity: 0/,
     );
     expect(block('.msui-shell-view-row[data-size="lg"]')).not.toContain('opacity');
     dispose();
@@ -109,9 +109,11 @@ describe('ViewRow sizes (styles §8.5)', () => {
     dispose();
   });
 
-  it("a row's actions: hover reveal for a fine pointer only; always on a coarse pointer, and on the picked row", () => {
+  it("a tree row's actions: hover reveal for a fine pointer only; always on a coarse pointer, and on the picked row", () => {
     const rule = css.slice(
-      css.indexOf('.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]'),
+      css.indexOf(
+        '.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]',
+      ),
     );
     const block = rule.slice(0, rule.indexOf('\n}\n'));
     expect(block).toContain('.msui-shell-view-row:is(:hover, :focus-within, [aria-selected="true"]) &');

@@ -8,8 +8,9 @@
 
 // The Clipping section's body (viewer › Selection › Clipping): Cut (the shape strip chosen once, then Through the
 // middle, Around the selection, Draw), New cuts (Representations: what they go through; Keep whole), the cuts (a row
-// each: its shape and name opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the
-// flip, its one size, Representations: what it cuts through, Kept whole, Position and size, In the scene; its shape kept)
+// each: its shape and name opening its editor, what it cuts, Options, remove), the active cut's editor (the flip, its one
+// size, Representations: what it cuts through, Kept whole, Position and size, Show the plane and In the scene; its shape
+// kept)
 // and the Settings fold. Its model is `ClippingSectionModel`; every press runs a `clipping.*` command. A list of
 // representations is the one field (`@molstar/ui`'s multi-select checklist, params §3).
 
@@ -20,7 +21,7 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show, uniqueId } from '@molstar/ui/dom';
-import { RowOptions, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { RowOptions, SwitchRow, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
@@ -113,6 +114,7 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
 function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo> }) {
   const { model, cut } = props;
   const plane = derive(cut, (c) => c.shape === 'plane');
+  const drawn = derive(cut, (c) => c.drawn);
   return (
     <ViewStack class="msui-cut-editor">
       <ActionToolbar
@@ -164,9 +166,15 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
         {(e) => (
           <>
             <Fold title="Position and size">{() => <ParamsForm form={e.form} />}</Fold>
-            <Show when={derive(cut, (c) => c.drawn)}>
-              {() => <Fold title="In the scene">{() => <ParamsForm form={e.drawing} />}</Fold>}
-            </Show>
+            {/* drawn in the scene: a labelled switch here, not a row icon (the author: "the 'draw it in the scene'
+                control to be option in the options instead so it's more obvious?"); its look folded under it */}
+            <SwitchRow
+              label={derive(cut, (c) => `Show the ${CutShapeLabels[c.shape].toLowerCase()}`)}
+              description="Drawn in the scene"
+              on={drawn}
+              onChange={() => void model.draw(cut.value)}
+            />
+            <Show when={drawn}>{() => <Fold title="In the scene">{() => <ParamsForm form={e.drawing} />}</Fold>}</Show>
           </>
         )}
       </Show>
@@ -179,7 +187,6 @@ function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo
   const { model, cut } = props;
   const ref = cut.value.ref;
   const open = derive(model.active, (a) => a === ref);
-  const drawn = derive(cut, (c) => c.drawn);
   // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
   const optionsId = uniqueId('row-options');
   return (
@@ -204,14 +211,6 @@ function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo
               aria-controls={optionsId}
               rowState={open}
               onClick={() => void model.open(ref, !open.value)}
-            />
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<Icon name="scan" />}
-              pressed={drawn}
-              title={derive(drawn, (d) => (d ? 'Drawn in the scene: hide it' : 'Draw it in the scene'))}
-              onClick={() => void model.draw(cut.value)}
             />
             <Button
               variant="ghost"
