@@ -38,8 +38,8 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
   Tunnels" sources (PDB ids and UniProtKB accessions, comma or space separated: ChannelsDB's `/channels/pdb/<id>` and
   `/channels/alphafill/<id>`; a URL of ChannelsDB's JSON) or a loaded structure's PDB entry (v5's preset); the server
   the engine's `channelsdb-server` config, else ChannelsDB's. Each answer read through the run's asset manager (the read
-  policy judges it, EC-344; v5 fetched directly); a failed read names ChannelsDB; an answer with none says "ChannelsDB
-  lists no tunnels for …" and changes nothing.
+  policy judges it, EC-344; v5 fetched directly); a failed read names ChannelsDB, a read the policy refuses keeps its
+  `struct.security.*` code and words; an answer with none says "ChannelsDB lists no tunnels for …" and changes nothing.
 - **Every tunnel of every list a shape** (v5's preset's: its data, its shape, its representation; v5's action showed the
   first only), a root of the scene with its eye, named "Tunnel <id>" with its type (a scene kind of the extension: the
   engine's shape is "Surface" for every one); colors distinct, in order (v5's were shuffled named colors). The shape's

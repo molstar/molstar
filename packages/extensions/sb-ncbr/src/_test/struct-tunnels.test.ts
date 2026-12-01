@@ -41,6 +41,7 @@ const run = (p: StructPlugin, id: string, args: object) =>
     ok: boolean;
     message?: string;
     value?: unknown;
+    detail?: { code?: string };
   }>;
 const shapes = (p: StructPlugin) => p.models.scene.roots.value.filter((n) => n.kind === 'shape');
 const steps = (p: StructPlugin) => p.models.history.steps.value.length;
@@ -84,6 +85,15 @@ describe('SB NCBR tunnels (Struct*)', () => {
     const failed = await run(p, 'sb-ncbr.load-tunnels', { id: '9xyz' });
     expect(failed.ok).toBe(false);
     expect(failed.message).toMatch(/ChannelsDB has no tunnels for 9xyz/);
+  });
+
+  it('a read the policy refuses says so, with its code (never "no tunnels")', async () => {
+    const { p, assets } = await setup({});
+    const r = await run(p, 'sb-ncbr.load-tunnels', { source: 'url', url: 'http://example.org/tunnels.json' });
+    expect(r.ok).toBe(false);
+    expect(r.detail?.code).toMatch(/^struct\.security\./);
+    expect(r.message).not.toMatch(/has no tunnels/);
+    expect(assets.reads).toEqual([]);
   });
 
   it("v5's sources: AlphaFill's models by UniProtKB accession (lower case), several ids, a URL", async () => {

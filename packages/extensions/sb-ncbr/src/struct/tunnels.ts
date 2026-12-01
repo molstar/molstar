@@ -52,6 +52,9 @@ function loaded(engine: Engine, key: string) {
   return engine.state.data.selectQ((q) => q.byRef(StateTransform.RootRef).subtree().withTag(tag)).length > 0;
 }
 
+/** A read the policy refused (its code is a `struct.security.*`). */
+const isRefusal = (e: unknown) => String((e as { code?: unknown } | null)?.code ?? '').startsWith('struct.security.');
+
 const words = (text: string) => text.split(/[\s,]+/).filter((x) => x);
 
 export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
@@ -108,6 +111,8 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
         json.dispose();
       }
     } catch (e) {
+      // a read the policy refused keeps its own code and words (not ChannelsDB's answer)
+      if (isRefusal(e)) throw e;
       throw codedError(
         'struct.properties.failed',
         `ChannelsDB has no tunnels for ${what}: ${e instanceof Error ? e.message : String(e)}`,
