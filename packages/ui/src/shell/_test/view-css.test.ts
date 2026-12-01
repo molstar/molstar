@@ -23,7 +23,7 @@ describe('view CSS', () => {
   it('the last part (an inspector under a list): the room the parts above leave, at least its least, a size container (styles §8.4)', () => {
     const rest = rule(view, '  &[data-view-part="rest"]');
     expect(rest).toContain('flex: 1 1 0');
-    expect(rest).toContain('min-height: var(--msui-part-least, 320px)');
+    expect(rest).toContain('min-height: var(--msui-part-least)');
     expect(rest).toContain('container-type: size');
   });
 

@@ -174,7 +174,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   }
 
   &[data-view-part="rest"] {
-    min-height: var(--msui-part-least, 320px);
+    min-height: var(--msui-part-least);
     flex: 1 1 0;
     container-type: size;
   }

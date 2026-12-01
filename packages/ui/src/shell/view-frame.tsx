@@ -342,7 +342,7 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
  * A part of a view stacked over another, a `ViewDivider` apart (styles §8.4): as tall as its content (a list's rows),
  * at most what the parts under it leave (it scrolls then), the room left over under the last part; `fill` takes all the
  * room instead (a virtual list over its inspector, kept at the foot); `'rest'`, the last part (an inspector under a list
- * that fits): the room the parts above leave, down to the bottom, at least `--msui-part-least` (320 px; the parts above
+ * that fits): the room the parts above leave, down to the bottom, at least `--msui-part-least` (a foundations size, 320 px; the parts above
  * shrink to scroll first), its basis zero (what it shows never moves them), a size container (a list in its body capped
  * by its height: `listHeight`). Marked `data-view-part` (the styles read it).
  */

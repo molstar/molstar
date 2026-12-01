@@ -181,6 +181,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-icon-lg: calc(5 * var(--msui-unit));
     --msui-strip-height: var(--msui-header);
     --msui-strip-icon: var(--msui-icon-lg);
+    --msui-part-least: calc(80 * var(--msui-unit));
     --msui-inset: var(--msui-space-3);
     --msui-surface-pad: var(--msui-space-1);
     --msui-inner: calc(var(--msui-inset) - var(--msui-surface-pad));

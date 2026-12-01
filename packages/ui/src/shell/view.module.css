@@ -165,7 +165,7 @@
      (`listHeight`), never by a number of its own. */
   &[data-view-part="rest"] {
     flex: 1 1 0;
-    min-height: var(--msui-part-least, 320px);
+    min-height: var(--msui-part-least);
     container-type: size;
   }
 }

@@ -124,7 +124,8 @@ export function describeStructure(
   });
   // the secondary structure (made only when its track is shown), computed once a chain's copies (its entity and
   // invariant id: an assembly's copies have one assignment), a node a unit on it, the copies sharing their rows: an
-  // element hovered is that copy's alone, never every copy's (a node on the molecule is every unit's of it)
+  // element hovered is its unit's (one copy, or every copy a collapsed row stands for), never its molecule's (a node
+  // on the molecule is every unit's of it)
   const secondary: ReturnType<typeof b.data.ranges>[] = [];
   if (band.tracks.includes('secondary')) {
     const rowsOf = new Map<string, SecondaryRows | undefined>();
