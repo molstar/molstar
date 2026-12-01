@@ -53,8 +53,9 @@ story's scenes, a structure's models, a spin) is the app's.
   header high each, a hairline between; not there when no row shows (`:has([data-row])`), so a row of the app's own
   carries `data-row`.
 - **`StepperRow`** (from two steps on): a dot a step up to `MaxDots` (7; `aria-current="step"`, each named by its
-  title), past it "i / N", a button that opens the titles' list under the row (a filter from 12; a pick goes there and
-  closes it; Esc closes it; the focus comes back to the button). Previous, play, next, then `actions` (a `MuteButton`).
+  title), past it "i / N", a button that opens the titles' list under the row (a filter from 12, by title or a step's
+  number; a pick goes there and closes it; Esc closes it; the focus comes back to the button). Previous, play, next,
+  then `actions` (a `MuteButton`).
 - **`StepCard`**: the title, the stepper's controls from two steps on, the description in its own scroll. A first
   heading that repeats the title (`headingRepeatsTitle`: trimmed, case and whitespace aside, either a prefix of the
   other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
@@ -111,6 +112,10 @@ story's scenes, a structure's models, a spin) is the app's.
   value text says "looping" while it loops.
 - **The position** ("3 / 8") takes the keyboard's focus (its tooltip the step's title) and is a polite live region
   (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
+  With the sequence's `titles` it is a button (`labels.goToStep`) opening the titles' list in a `Popover`, as
+  `StepperRow`'s list (a filter from 12, matching a title or a step's number; a pick goes there and closes it; Esc
+  closes it; the focus back on the button), the live region beside it. Why: a long story's nth step is one pick away,
+  not n presses.
 - **Layouts** (`layout`, a value or a state): `full`; `compact` drops the time and the loop mark (the scrubber's value
   text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark.
 - **A floating pill** (raised, a hairline, the float shadow; styles §6), buttons a row high (24 px targets), icons the

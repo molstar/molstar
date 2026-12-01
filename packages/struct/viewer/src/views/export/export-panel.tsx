@@ -20,7 +20,6 @@ import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form
 import { segmentedFits } from '@molstar/ui/components/segmented/fits';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
@@ -499,14 +498,6 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   onCleanup(ctx.subject.listen(pick));
   const files = new ExportFilesModel(plugin, ports);
   const has = (id: string) => plugin.commands.get(id) !== undefined;
-  const text = (s: State<string>, label: string, placeholder?: string) => (
-    <TextInput
-      value={s}
-      aria-label={label}
-      {...(placeholder ? { placeholder } : {})}
-      onInput={(v: string) => s.set(v)}
-    />
-  );
   return (
     <ExpandableList>
       <Section
@@ -543,21 +534,6 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
               they came from). To prepare the session (how it shows, for how long), use Snapshots: a snapshot with the
               default settings is made otherwise.
             </p>
-          </>
-        )}
-      </Section>
-      <Section
-        ctx={ctx}
-        id="upload"
-        title="Upload to the state server"
-        footer={() => (
-          <Action files={files} command="session.upload" label="Upload" run={() => files.upload()} say={say} />
-        )}
-      >
-        {() => (
-          <>
-            {text(files.uploadName, 'Name')}
-            {text(files.uploadDescription, 'Description')}
           </>
         )}
       </Section>

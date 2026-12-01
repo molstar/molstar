@@ -106,15 +106,79 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     reduced() ? 0 : (args.durationMs ?? config.camera.transition.durationMs);
   /** How every move a command makes eases (plugin › Canvas › Camera, Transitions). */
   const ease = () => ({ easing: config.camera.transition.easing });
-  /** Runs a move, remembered for `camera.back` when the camera moved. */
-  const move = (args: ViewArg, f: () => void, message: string): StructCommandReturn<unknown> => {
+  /**
+   * The moves requested and not yet resolved by their canvas, per view: the first one's camera before is what the
+   * commit compares with. Gone at the commit, when the canvas's subject ends, or when another canvas is attached.
+   */
+  const unresolved = new Map<string, { readonly canvas: object; readonly done: () => void }>();
+  /**
+   * Runs a move, remembered for `camera.back` when the camera moved. Canvas3D resolves a move at its next frame's commit
+   * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if the camera
+   * it settles to is not the one before (plugin › Canvas › Camera, History). `expect` is where the move goes when the
+   * command can tell before the commit (a reset: the visible scene's focus; null: nothing to go to): the same camera
+   * is "already there".
+   */
+  const move = (
+    args: ViewArg,
+    f: () => void,
+    message: string,
+    expect?: (c: Canvas3DLike) => Partial<Camera.Snapshot> | null | undefined,
+  ): StructCommandReturn<unknown> => {
     const c = canvas(args);
+    const id = viewId(args);
     const before = c.camera.getSettledSnapshot();
+    const { near, far } = c.camera;
+    const expected = expect?.(c);
+    // another canvas attached since a move was asked of the one before: that one never resolves here
+    const stale = unresolved.get(id);
+    if (stale && stale.canvas !== c) stale.done();
     f();
-    if (sameSnapshot(before, c.camera.getSettledSnapshot())) return Unchanged('The camera is already there');
-    model.remember(viewId(args), before, c.camera.near, c.camera.far);
-    model.sync(viewId(args), c.camera);
+    if (!sameSnapshot(before, c.camera.getSettledSnapshot())) {
+      unresolved.get(id)?.done();
+      model.remember(id, before, near, far);
+      model.sync(id, c.camera);
+      return { changed: true, message };
+    }
+    // nothing left for a frame (a canvas that applied the move at once): the camera did not move
+    if (c.isIdle) return Unchanged('The camera is already there');
+    // a frame's commit resolves it: the first one after this (the subject replays its last value at once)
+    if (!unresolved.has(id)) {
+      let replay = true;
+      let sub: { unsubscribe(): void } | undefined;
+      let ended = false;
+      const watch = {
+        canvas: c as object,
+        done: () => {
+          ended = true;
+          sub?.unsubscribe();
+          if (unresolved.get(id) === watch) unresolved.delete(id);
+        },
+      };
+      unresolved.set(id, watch);
+      sub = c.commited.subscribe({
+        next: () => {
+          if (replay) return;
+          watch.done();
+          if (sameSnapshot(before, c.camera.getSettledSnapshot())) return;
+          model.remember(id, before, near, far);
+          model.sync(id, c.camera);
+        },
+        complete: () => watch.done(),
+        error: () => watch.done(),
+      });
+      replay = false;
+      // ended while subscribing (a subject already complete)
+      if (ended) sub.unsubscribe();
+    }
+    if (expected === null) return Unchanged('Nothing to move the camera to');
+    if (expected && sameView(before, expected)) return Unchanged('The camera is already there');
     return { changed: true, message };
+  };
+  /** Where a reset goes, as Canvas3D's resolves it: the visible scene's focus; none visible, nowhere. */
+  const resetTarget = (c: Canvas3DLike) => {
+    const sphere = c.boundingSphereVisible;
+    if (!sphere) return undefined;
+    return sphere.radius > 0 ? c.camera.getFocus(sphere.center, sphere.radius) : null;
   };
   const viewParam = { view: optional(PD.Text(DefaultView)) };
   const moveParams = () => ({
@@ -165,7 +229,12 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     when,
     async run(args) {
       if (args.target !== undefined) return frame.run(args, ctx, new AbortController().signal, {});
-      return move(args, () => engine.managers.camera.reset(undefined, duration(args), ease()), 'Reset the camera');
+      return move(
+        args,
+        () => engine.managers.camera.reset(undefined, duration(args), ease()),
+        'Reset the camera',
+        resetTarget,
+      );
     },
   };
 
@@ -326,6 +395,15 @@ function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
   loci.push(...nodes);
   if (loci.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
   return loci;
+}
+
+type Canvas3DLike = NonNullable<StructFeatureContext['engine']['canvas3d']>;
+
+/** The same view: where the camera is, where it looks and its up (not its radius or bounds: what it clips). */
+function sameView(a: Camera.Snapshot, b: Partial<Camera.Snapshot>) {
+  const near = (x: ArrayLike<number> | undefined, y: ArrayLike<number>) =>
+    !x || (Math.abs(x[0] - y[0]) < 1e-6 && Math.abs(x[1] - y[1]) < 1e-6 && Math.abs(x[2] - y[2]) < 1e-6);
+  return near(b.position, a.position) && near(b.target, a.target) && near(b.up, a.up);
 }
 
 function sameSnapshot(a: Camera.Snapshot, b: Camera.Snapshot) {

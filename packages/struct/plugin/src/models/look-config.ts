@@ -38,7 +38,10 @@ export interface LookConfig {
     };
     /** What a preset does with the components there: the person's are kept by default. */
     readonly applyMode: 'keep-mine' | 'replace' | 'add';
-    /** Pure presets preview (a dry run), under `config.preview.maxAtoms`. */
+    /**
+     * Pure presets preview (a dry run) on a row's rest in the command menu, under `config.preview.maxAtoms`; off by
+     * default (the author: a confusing UX for now; the menu a plain command bar, a preset run on pick).
+     */
     readonly preview: boolean;
     /** A preview's dry run and draw together; past it the preview is skipped with its reason, never drawn late. */
     readonly previewBudgetMs: number;
@@ -102,7 +105,7 @@ export function DefaultLookConfig(): LookConfig {
       defaultHierarchy: 'default',
       auto: { sizeThresholds: 'engine', gapRatio: 3, qualityTheme: true, qualityThemeName: 'plddt-confidence' },
       applyMode: 'keep-mine',
-      preview: true,
+      preview: false,
       previewBudgetMs: 200,
       previewCoarseAtoms: 20_000,
       saved: [],

@@ -83,6 +83,8 @@ export interface PlaybackLabels {
   hideAnimation: string;
   /** The bar's position as shown, 1-based ("3 / 8"; "–" for none). */
   barPosition: (index: number, count: number) => string;
+  /** The position's button, where it opens the steps' list: its name, from where it is (`barPosition` or the title). */
+  goToStep: (where: string) => string;
   /** The bar's position as said, with the step's title ("Step 3 of 8: Ligand"). */
   barPositionSaid: (index: number, count: number, title: string | undefined) => string;
   /** A value said, or a tooltip, while it loops ("1.2 s of 4.0 s, looping"). */
@@ -143,6 +145,7 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   showAnimation: 'Show the animation’s scrubber',
   hideAnimation: 'Hide the animation’s scrubber',
   barPosition: (index, count) => `${index < 1 ? '–' : index} / ${count}`,
+  goToStep: (where) => `${where}: go to a step`,
   barPositionSaid: (index, count, title) =>
     index < 1 ? `No step of ${count}` : `Step ${index} of ${count}${title ? `: ${title}` : ''}`,
   loopingValue: (said) => `${said}, looping`,

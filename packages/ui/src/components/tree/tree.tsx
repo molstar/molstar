@@ -207,11 +207,11 @@ export function Tree<R>(props: TreeProps<R>) {
           if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            // where Space is the eye (`onShowHide`), Enter is the keyboard's pick: it picks the row and opens it (as a
-            // double-click does), Shift+Enter picks it only (Shift adds); elsewhere Enter opens, else picks (tree §1)
+            // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row,
+            // Shift+Enter adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter
+            // opens, else picks (tree §1)
             if (props.onShowHide) {
               if (!v.busy) props.onPick?.(item, e);
-              if (!e.shiftKey) props.onActivate?.(item);
             } else if (props.onActivate) props.onActivate(item);
             else props.onPick?.(item, e);
           } else if (e.key === ' ') {

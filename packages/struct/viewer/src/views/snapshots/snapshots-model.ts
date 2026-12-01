@@ -55,7 +55,7 @@ export interface Removed {
   readonly title: string;
 }
 
-/** What the page gives the model: its runs, files and clipboard, the page's address, the timers. */
+/** What the page gives the model: its runs, its files, the timers. */
 export interface SnapshotsHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object): Promise<StructResult>;
@@ -63,9 +63,6 @@ export interface SnapshotsHost {
   readonly restoreMs?: number;
   /** A file the plugin made, to the person (the page's download). */
   save?(file: { readonly name: string; readonly bytes: Uint8Array }): void | Promise<void>;
-  copyText?(text: string): Promise<void>;
-  /** The page's address: a share link opens it with the state (`?snapshot-url=`). */
-  readonly page?: () => string | undefined;
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
 
@@ -84,15 +81,6 @@ export function firstLine(markdown: string): string {
     .trim();
 }
 
-/**
- * The page's address with a state to open (v5's remote state's link): its query replaced by `snapshot-url`, which the
- * app reads first (viewer › The app).
- */
-export function shareLink(page: string, stateUrl: string): string {
-  const base = page.replace(/[?#].*$/, '');
-  return `${base}?snapshot-url=${encodeURIComponent(stateUrl)}`;
-}
-
 /** The `layout` store's part of the tab: the list's view and what Add includes. */
 interface Kept {
   readonly view?: ListView;
@@ -105,7 +93,6 @@ const Accept = '.molx,.molj,.molsx,.molsj';
 export class SnapshotsPanelModel {
   readonly #host: SnapshotsHost;
   readonly #removed = new State<Removed | undefined>(undefined);
-  readonly #share = new State<string | undefined>(undefined);
   readonly #busy = new State<string | undefined>(undefined);
   #timer: unknown;
   readonly #stopPicked: () => void;
@@ -129,9 +116,7 @@ export class SnapshotsPanelModel {
   readonly editor: ReadonlyState<EditorValues | undefined>;
   /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
   readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
-  /** The last share link made (until closed). */
-  readonly share: ReadonlyState<string | undefined> = this.#share.asReadonly;
-  /** What runs now (a save, an open, an upload): its words. */
+  /** What runs now (a save, an open): its words. */
   readonly busy: ReadonlyState<string | undefined> = this.#busy.asReadonly;
   /** The files Open takes. */
   readonly accept = Accept;
@@ -146,15 +131,34 @@ export class SnapshotsPanelModel {
     this.steps = snaps.steps;
     this.current = snaps.current;
     this.playing = snaps.playing;
-    this.rows = derive(snaps.steps, (steps) =>
-      steps.map((s, i) => ({
-        key: s.key,
-        number: i + 1,
-        title: s.title,
-        line: firstLine(s.description),
-        image: s.image,
-      })),
-    );
+    // a row the same as before is the same value: the list keeps its node (and the focus) when the steps are written
+    // again unchanged (an apply writes them), as `For` keeps an entry only for the same item (dom §5, `For`)
+    let previous = new Map<string, SnapshotRow>();
+    this.rows = derive(snaps.steps, (steps) => {
+      const next = new Map<string, SnapshotRow>();
+      const rows = steps.map((s, i) => {
+        const row: SnapshotRow = {
+          key: s.key,
+          number: i + 1,
+          title: s.title,
+          line: firstLine(s.description),
+          image: s.image,
+        };
+        const old = previous.get(s.key);
+        const kept =
+          old &&
+          old.number === row.number &&
+          old.title === row.title &&
+          old.line === row.line &&
+          old.image === row.image
+            ? old
+            : row;
+        next.set(s.key, kept);
+        return kept;
+      });
+      previous = next;
+      return rows;
+    });
     this.count = derive(snaps.steps, (s) => s.length);
     this.playable = derive(this.count, (n) => n > 1);
     const layout = host.plugin.models.settings.group('layout');
@@ -396,34 +400,6 @@ export class SnapshotsPanelModel {
   /** A session file, its snapshots with it (`session.open`: one undo step). */
   open(file: { readonly name: string; readonly bytes: Uint8Array }) {
     return this.#busyWith('Opening…', () => this.#run('session.open', { file }));
-  }
-
-  /** Why Share cannot run now (no state server, not https, nothing loaded), or none. */
-  shareReason(): string | undefined {
-    const d = this.#host.plugin.commands.describe('session.upload');
-    if (!d) return 'This viewer has no state server';
-    return d.available ? undefined : d.reason;
-  }
-
-  /**
-   * The state uploaded to the state server (`session.upload`, v5's remote states' Upload: a name and a description),
-   * then its link: the page with `?snapshot-url=` (v5's "open in a new tab"), copied where the page has a clipboard.
-   */
-  shareLink(options: { name?: string; description?: string } = {}) {
-    return this.#busyWith('Uploading…', async () => {
-      const r = await this.#run('session.upload', options);
-      if (!r.ok) return r;
-      const url = (r.value as { url: string }).url;
-      const page = this.#host.page?.();
-      const link = page ? shareLink(page, url) : url;
-      this.#share.set(link);
-      await this.#host.copyText?.(link).catch(() => undefined);
-      return r;
-    });
-  }
-
-  closeShare() {
-    this.#share.set(undefined);
   }
 
   dispose() {

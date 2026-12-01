@@ -70,6 +70,8 @@ export function storyPlayback(
     index,
     playing: snaps.playing,
     title: derive([snaps.steps, index], (steps, i) => steps[i]?.title || undefined),
+    // the position ("3 / 48") opens the steps' list, to go straight to one
+    titles: derive(snaps.steps, (steps) => steps.map((s) => s.title || s.key)),
     previous: () => run(plugin, 'snapshot.previous'),
     next: () => run(plugin, 'snapshot.next'),
     goTo: (i) => {

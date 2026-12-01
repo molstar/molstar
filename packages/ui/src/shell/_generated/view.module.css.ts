@@ -367,6 +367,17 @@ defineStyles('shell/view.module.css', `@layer msui.components {
       height: 100%;
       display: block;
     }
+
+    & > [data-media-placeholder] {
+      background: var(--msui-surface-sunken);
+      width: 100%;
+      height: 100%;
+      color: var(--msui-text-muted);
+      font-variant-numeric: tabular-nums;
+      justify-content: center;
+      align-items: center;
+      display: flex;
+    }
   }
 
   & .msui-shell-view-rowText {

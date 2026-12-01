@@ -157,11 +157,12 @@ export class StructScriptHost implements ScriptHost {
           await ops.run('representation.add-layer', {
             target: targetOf(cmd.sel, w),
             kind: 'transparency',
-            value: Math.min(1, Math.max(0, 1 - cmd.alpha)),
+            // the layer's value is how transparent, as PyMOL's (1: fully)
+            value: Math.min(1, Math.max(0, cmd.transparency)),
             ...(types ? { types } : {}),
           });
         }
-        return `Made ${count(where)} atoms ${Math.round((1 - cmd.alpha) * 100)}% transparent.`;
+        return `Made ${count(where)} atoms ${Math.round(cmd.transparency * 100)}% transparent.`;
       }
       case 'size':
         return this.#size(cmd);

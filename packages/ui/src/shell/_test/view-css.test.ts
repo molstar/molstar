@@ -37,6 +37,16 @@ describe('view CSS', () => {
     expect(view).not.toMatch(/\.msui-shell-view-row\[aria-selected="true"\][^{]*\{[^}]*(accent|outline|border)/);
   });
 
+  it('an expanded row without a picture holds a tile in the media slot, its content centred (styles §8.5)', () => {
+    const lg = rule(view, '.msui-shell-view-row[data-size="lg"]');
+    const at = lg.indexOf('& > [data-media-placeholder] {');
+    const tile = at < 0 ? '' : lg.slice(at, lg.indexOf('}', at));
+    expect(tile).toContain('width: 100%');
+    expect(tile).toContain('height: 100%');
+    expect(tile).toContain('background: var(--msui-surface-sunken)');
+    expect(tile).toContain('justify-content: center');
+  });
+
   it('a row’s own content is a container, so what is in it can drop parts where it is narrow (styles §8.5)', () => {
     expect(rule(view, '.msui-shell-view-rowContent')).toContain('container: msui-row-content / inline-size');
   });

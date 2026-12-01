@@ -397,6 +397,19 @@
       height: 100%;
       object-fit: cover;
     }
+
+    /* No picture: a tile in its place (`data-media-placeholder`), what it stands for centred (a number, an icon), so
+       a list of rows without pictures reads as one with them, not as an empty column. */
+    & > [data-media-placeholder] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      background: var(--msui-surface-sunken);
+      color: var(--msui-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   & .rowText {

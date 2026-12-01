@@ -166,11 +166,15 @@ Things that belong together visually share a column; each column is a token, so 
   without a slider").
 - **Reordering** (`components/reorder`, `reorderRows`): the list it drives gets `.msui-reorder`, and the foundations
   draw its marks: the row moved at half opacity, a 2px accent line on the text column where it would land; the handle is
-  the caller's (a grip, marked `data-grip`, or the row's picture). A grip is `ReorderGrip` (`reorder-grip.ts`): a button
-  in the row's trailing actions, its ArrowUp and ArrowDown moving the row a place (its `aria-keyshortcuts`), the focus
-  kept on the moved row's grip and where it went said ("2 of 3") by the lists' one polite live region, made with the
-  first grip. A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
-  control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
+  the caller's (a grip, marked `data-grip`, the row's picture, or the whole row). A press on a button, link or field
+  inside the handle starts no drag (it keeps its own click); where the whole row is the handle, a press is a drag only
+  past a 4px slop, and released within it is the row's click with the release's modifiers, and its focus (the drag's
+  pointer capture sends the browser's click to the list); a grip's press is never a click on its row. A grip is
+  `ReorderGrip` (`reorder-grip.ts`): a button in the row's trailing actions, its ArrowUp and ArrowDown moving the row a
+  place (its `aria-keyshortcuts`), the focus kept on the moved row's grip and where it went said ("2 of 3") by the
+  lists' one polite live region, made with the first grip. A list that can be reordered is dragged: arrows are the
+  keyboard's path, never buttons as the only control. Why: every reorderable list looks and moves the same, and no view
+  styles the gesture's marks again.
 - **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
@@ -433,8 +437,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
-  compact row. Why: a 16 px thumbnail cannot be read, and a list of pictures (snapshots) needs them read; compact stays
-  the default, one line a thing. Which view a list shows is a per-viewer preference.
+  compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
+  for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
+  read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
+  list shows is a per-viewer preference.
 - **A row's actions show on hover** (or the keyboard's focus in the row, their menu open, or the row picked; always
   without hover or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty
   (opacity only, so nothing moves when they show). A control that says a state of the row (an eye showing it is hidden,

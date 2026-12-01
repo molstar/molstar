@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Export view's other models (viewer › Export), DOM-free: the camera's facts, the session, the state, the upload,
-// the geometry and the models as their commands (split from `export-model.ts`, the Image section's).
+// The Export view's other models (viewer › Export), DOM-free: the camera's facts, the session, the state, the geometry
+// and the models as their commands (split from `export-model.ts`, the Image section's).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
@@ -119,8 +119,6 @@ export const GeometryParams = {
 
 export class ExportFilesModel {
   readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
-  readonly uploadName = new State('');
-  readonly uploadDescription = new State('');
   readonly modelFormat = new State<'mmcif' | 'bcif'>('mmcif');
   readonly modelSelection = new State(false);
   /** Models' options as one form (a labelled Format select, a Selection switch): its edits write the two above. */
@@ -203,15 +201,6 @@ export class ExportFilesModel {
     );
     if (!r.ok || !(r.value instanceof Uint8Array)) return undefined;
     return pngDataUrl(r.value);
-  }
-
-  async upload(): Promise<string> {
-    const r = await this.plugin.commands.run(
-      'session.upload',
-      { name: this.uploadName.value, description: this.uploadDescription.value },
-      { origin: 'person' },
-    );
-    return r.ok ? `Uploaded the state: ${(r.value as { url: string }).url}` : r.message;
   }
 
   /** What the canvas shows as a 3D file (`export.geometry`: GLB, STL, OBJ, USDZ). */

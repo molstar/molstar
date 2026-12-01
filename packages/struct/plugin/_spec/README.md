@@ -1244,7 +1244,7 @@ quiescence signal, so each source is listed:
 | startup, the cold process (the bundle's module evaluation and `createStructPlugin` resolved, default spec) | ≤ 1.5× the bare engine's and ≤ 400 ms                                                                                                              | heavy (`_test/startup.test.ts`; quick: `lifecycle.test.ts` creates both specs) | bare 75.7 ms, plugin 78.0 ms (1.03×); creation 4.6 and 5.9 ms                                                    |
 | heap after startup                                                                                         | ≤ the bare engine's + 15 MB                                                                                                                        | heavy (same file)                                                              | bare 13.8 MB, plugin 14.1 MB                                                                                     |
 | checkpoint at 10,000 cells                                                                                 | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained                                                                                       | heavy, quick at 900 cells (`_test/checkpoint.test.ts`)                         | 0.00 ms taken; 10 kept retain 0.04 MB; restore 19.3 ms                                                           |
-| bundle over the engine, gzipped                                                                            | ≤ +147 kB minimal, ≤ +350 kB default                                                                                                               | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet)                                   |
+| bundle over the engine, gzipped                                                                            | ≤ +150 kB minimal, ≤ +350 kB default                                                                                                               | `node packages/struct/_measure/sizes.mjs`                                      | minimal 983.7 kB, default 983.8 kB (below the engine's: no area's feature yet)                                   |
 | every built-in keyword on 1,000,000 atoms (1CBS repeated), once compiled; again a lookup                   | under a frame (16 ms); hydrogens, non-standard 50 ms; ligand 160 ms; backbone 250 ms; sidechain 300 ms (atom-by-atom engine queries); 0.5 ms again | heavy, quick at 10,000 (`selection/_test/scale.test.ts`)                       | protein 1.2, ligand 63, non-standard 20, hydrogens 21, backbone 85, sidechain 96 ms                              |
 | two `selection.toggle` runs of a residue with 1,000,000 atoms selected                                     | ≤ 3× with one atom per unit (as many units); ≤ 2 ms                                                                                                | heavy, quick at 10,000 (same file)                                             | 0.45 ms (0.77 ms with one atom per unit)                                                                         |
 | a session of 2,000 cells and 20 steps: save, open, translate a v5 one                                      | ≤ 2 s each (Node)                                                                                                                                  | heavy, quick at 200 cells and 3 steps (`session/_test/scale.test.ts`)          | save 88–163 ms, open 54–79 ms, translate 74–113 ms; 225 kB                                                       |
@@ -1321,7 +1321,7 @@ doubt), and the core's defaults never name an extension.
 | `config.presets.defaultRepresentation`, `defaultHierarchy`               | `'auto'`; `'default'` (a load's)                                                                                                                                             |
 | `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                                                                               |
 | `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                                                                     |
-| `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; on                                                                                                                                                            |
+| `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; off                                                                                                                                                           |
 | `config.presets.previewBudgetMs`, `previewCoarseAtoms`                   | 200; 20,000 (plugin › Presets › Menu)                                                                                                                                        |
 | `config.presets.saved`, `omit`                                           | none; none                                                                                                                                                                   |
 | `config.themes.palette.default`, `legacy`                                | `'default'`; `'standard'`                                                                                                                                                    |
@@ -1547,16 +1547,17 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
 - **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
   code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
-  transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
-  place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
-  step. One step each (a group of the layer commands: a lane run never runs another directly), said in words: the step
-  "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …"; the selection's part as its summary
-  words, else the target's), so the status toast says what was done with Undo (its layer runs quiet: one line, not
-  "Added transparency…" too); a target that selects nothing is `struct.target.not-found`; the live selection holding
-  other kinds only (a volume's cells) is `struct.selection.empty` with why ("Select atoms first (the selection is 4
-  volume cells)"): hide reads atoms, a volume or a shape hides from its node (its eye), since a layer has no volume
-  cells (the bar's Hide greyed the same). Why layers: hide then show restores the same look, a hide never splits a
-  component.
+  transparency layer); only the layers hide and show wrote count as hides (marked `role: 'hide'`, at 1 or a show's
+  `clear`), never a person's transparency of 1 (PyMOL's `set transparency, 1`: Show leaves it, Hide hides on top). Show
+  removes the hides at the target's place, and where a wider hide covers the target (their atoms meet) adds a `clear`
+  one; else `Nothing hides it`, no step. One step each (a group of the layer commands: a lane run never runs another
+  directly), said in words: the step "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …";
+  the selection's part as its summary words, else the target's), so the status toast says what was done with Undo (its
+  layer runs quiet: one line, not "Added transparency…" too); a target that selects nothing is
+  `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is `struct.selection.empty`
+  with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume or a shape hides from
+  its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers: hide then show
+  restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye; one cell a model, found whether a command or a preset made it (the node is `owned`, its `model` the
@@ -2391,9 +2392,17 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   bridge's events are made once). The guard: `npx vitest run -c packages/struct/plugin/vitest.perf.config.ts`.
 - **Every move a command makes** (`frame`, `reset`, `orient`, `back`, `set`) passes `config.camera.transition.easing`
   (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's `durationMs` wins); never the engine's
-  own default (linear). Under the device's reduced motion a move is a cut.
+  own default (linear). Under the device's reduced motion a move is a cut. A transition runs from the first frame after
+  it was set (the engine's `CameraTransitionManager`), not from the last frame drawn: the loop ticks only while the
+  canvas has work (plugin › Ports, the clock), so the last frame may be seconds old and a start there would cut.
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
-  `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
+  `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step. Canvas3D resolves a
+  move at its next frame's commit (where the scene's bounds are known), so a move the command cannot see settled is
+  remembered at that commit, if it moved the camera, and reports `changed` (its "already there" is known only then; a
+  canvas idle after the request applied it at once); two moves before a frame keep the first one's camera, per view; a
+  move waiting on a canvas that ends or is replaced is dropped, so the next view's moves are remembered. A reset says
+  "already there" before the commit where the visible scene's focus is the camera now, and goes nowhere with nothing
+  visible (Canvas3D's reset does neither); nothing is remembered for either.
 - **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
   radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
@@ -2481,7 +2490,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   label, its categories copied whole, its atoms where they are drawn: the tip's data, after a superposition's or a
   move's transform, a selection's loci remapped onto it; several zipped, a name again numbered; multi-model and coarse
   ones left out with a warning; `selection` the selected atoms, a structure with none left out; greyed with nothing
-  loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload:
+  loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload
+  (kept for an app that offers it; the Struct\* viewer does not: no state server there, viewer › Snapshots, Session):
   `session.save`'s tree, joined to its run by a group (a lane run composing another), posted as JSON to
   `<config.session.stateServer>/set?name=…&description=…` through the engine's asset manager judged in the run's own
   scope (an output runs beside the lane: the read policy's hosts, private network and bounds), without credentials, with
@@ -3194,30 +3204,32 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   group with its target (the picked structure) and gives it to the menu's model; the rows read it as their `defaults`;
   none, the current structures. Why the menu's: the scope is navigation, the app's; no view writes a plugin model, and a
   row without params runs at once and previews on its rest, so it takes no sentence.
-- **The preview** (`preview.ts`, pure presets only, `config.presets.preview`): on a row's rest the result is built (a
-  dry run), its empty components dropped, and shown as a transient overlay: the result's representations made beside the
-  state tree, all built before any is added to the canvas, the components the mode replaces hidden (each restored to its
-  own visibility after); taken away when the highlight moves, the menu closes, a run starts, another preview comes, or
-  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Each
-  part is built as applying builds it: a child of the structure (its `root` the structure's, so the root's properties, a
-  cartoon's secondary structure, and the `auto` quality are the applied one's), the type's and the theme's properties
-  attached as the state's representation transform attaches them. Why: a part made a structure of its own had no
-  secondary structure, and every cartoon previewed as a coil's thin trace. Its ports (the canvas, how a representation
-  is made, the time: the clock port's) are the engine's, a test's stand-in. The dry run and the draw together within
-  `config.presets.previewBudgetMs` (200 ms), a type's first build not counted (its code, caches and pipelines, once per
-  plugin: a small structure's first preview is not coarse for coming first): past it the preview is skipped with its
-  reason, never drawn late, and the row's count says so next time (by preset, structure and version). Coarse only past
-  `config.presets.previewCoarseAtoms` (20,000, the previewed structures' atoms together: under it a build at the applied
-  quality takes milliseconds): a draw over the budget there is drawn once more coarse on a budget of its own (a few
-  quality steps down: `higher`…`medium` to `low`, `low` to `lower`, never the lowest, a cartoon's flat trace; none where
-  it applies one that low), and coarse at once next time ("3 components · coarse preview"); over it even coarse, "No
-  preview: over 200 ms, even coarse"; under the gate, "No preview: over 200 ms"; a dry run alone over it, "No preview:
-  its dry run over 200 ms". Why not `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a
-  representation's build cannot be sliced. A change of the group's mode while a row rests draws its preview again in the
-  new mode (one session: the browse's clear still takes it away). The count ("3 components") and the preview skip a
-  structure past `config.preview.maxAtoms` and say so ("No preview: 1,234,567 atoms, over the 500,000 bound"): no dry
-  run of a huge structure per hover. `models.lookMenu.preview` says what is previewed, or why not. The manager's preview
-  port is `features/look/preview-port.ts`.
+- **The preview** (`preview.ts`, pure presets only, `config.presets.preview`, **off by default**: the author found the
+  live preview confusing, so the menu is a plain command bar, a preset run on pick; the code stays behind the flag): on
+  a row's rest the result is built (a dry run), its empty components dropped, and shown as a transient overlay: the
+  result's representations made beside the state tree, all built before any is added to the canvas, the components the
+  mode replaces hidden (each restored to its own visibility after); taken away when the highlight moves, the menu
+  closes, a run starts, another preview comes, or the plugin goes; never a commit, no step. A representation that fails
+  to build is disposed with what was made. Each part is built as applying builds it: a child of the structure (its
+  `root` the structure's, so the root's properties, a cartoon's secondary structure, and the `auto` quality are the
+  applied one's), the type's and the theme's properties attached as the state's representation transform attaches them.
+  Why: a part made a structure of its own had no secondary structure, and every cartoon previewed as a coil's thin
+  trace. Its ports (the canvas, how a representation is made, the time: the clock port's) are the engine's, a test's
+  stand-in. The dry run and the draw together within `config.presets.previewBudgetMs` (200 ms), a type's first build not
+  counted (its code, caches and pipelines, once per plugin: a small structure's first preview is not coarse for coming
+  first): past it the preview is skipped with its reason, never drawn late, and the row's count says so next time (by
+  preset, structure and version). Coarse only past `config.presets.previewCoarseAtoms` (20,000, the previewed
+  structures' atoms together: under it a build at the applied quality takes milliseconds): a draw over the budget there
+  is drawn once more coarse on a budget of its own (a few quality steps down: `higher`…`medium` to `low`, `low` to
+  `lower`, never the lowest, a cartoon's flat trace; none where it applies one that low), and coarse at once next time
+  ("3 components · coarse preview"); over it even coarse, "No preview: over 200 ms, even coarse"; under the gate, "No
+  preview: over 200 ms"; a dry run alone over it, "No preview: its dry run over 200 ms". Why not
+  `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a representation's build cannot be
+  sliced. A change of the group's mode while a row rests draws its preview again in the new mode (one session: the
+  browse's clear still takes it away). The count ("3 components") and the preview skip a structure past
+  `config.preview.maxAtoms` and say so ("No preview: 1,234,567 atoms, over the 500,000 bound"): no dry run of a huge
+  structure per hover. `models.lookMenu.preview` says what is previewed, or why not. The manager's preview port is
+  `features/look/preview-port.ts`.
 
 ### Styles
 

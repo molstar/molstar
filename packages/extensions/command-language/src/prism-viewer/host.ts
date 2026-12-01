@@ -166,10 +166,10 @@ export class PrismScriptHost implements ScriptHost {
         for (const w of where)
           await ops.run('representation.transparency', {
             target: target(cmd.sel, w),
-            alpha: cmd.alpha,
+            alpha: cmd.transparency,
             structure: w.ref,
           });
-        return `Made ${count(where)} atoms ${Math.round(cmd.alpha * 100)}% transparent.`;
+        return `Made ${count(where)} atoms ${Math.round(cmd.transparency * 100)}% transparent.`;
       }
       case 'size': {
         const where = ops.some(cmd.sel);

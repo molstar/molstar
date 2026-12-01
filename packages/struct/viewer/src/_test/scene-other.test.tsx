@@ -10,7 +10,7 @@
 // shell with two extensions: the stand-in (`when` a state, a line, an eye, an Open, a body with a debounced edit) and
 // the marker (a row and a body only), live in one tree. The row's chrome is the viewer's, its content the extension's:
 // shown only while `when` holds (EC-222), asked again as its state changes (EC-40), busy while its command runs, Open,
-// Enter and a double-click and the inspector's primary action running `opens`, a pending edit cancelled as the body
+// a double-click and the inspector's primary action running `opens` (Enter picks only), a pending edit cancelled as the body
 // folds or the structure goes (EC-224); a lazy part's stub row before its chunk loads.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -215,15 +215,15 @@ describe("Scene's other rows", () => {
     expect(pings()).toEqual(['open', 'eye:false']);
   });
 
-  it('Enter and a double-click open it; picked, the inspector: the row, the body in its fold, the primary action', async () => {
+  it('a double-click opens it, Enter picks it only; picked, the inspector: the row, the body in its fold, the primary action', async () => {
     await open();
     const row = placeRow('stand.row.other');
     row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle();
     key(row, 'Enter');
     await settle();
-    expect(pings()).toEqual(['open', 'open']);
-    // Enter is the keyboard's pick too (Space is the eye, ui's tree §1): picked as it opens
+    expect(pings()).toEqual(['open']);
+    // Enter is the keyboard's pick (Space is the eye, ui's tree §1): picked, not opened
     expect(row.getAttribute('aria-selected')).toBe('true');
     const i = inspector();
     expect(i.textContent).toContain('Stand-in row');
@@ -234,7 +234,7 @@ describe("Scene's other rows", () => {
           b.textContent?.includes('Open the stand-in plot'),
         )!,
     );
-    expect(pings()).toEqual(['open', 'open', 'open']);
+    expect(pings()).toEqual(['open', 'open']);
     // the marker's body: its own content, no primary action
     await click(placeRow('marker.row.main'));
     expect(inspector().querySelector('[data-marker="body"]')).toBeTruthy();

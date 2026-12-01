@@ -9,6 +9,7 @@
 // position. The native GL tests draw for real.
 
 import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -26,9 +27,14 @@ import { applyProps } from './features/canvas/view-props.js';
 
 /**
  * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera
- * write to an attached view is read back from it (the native GL tests draw for real).
+ * write to an attached view is read back from it (the native GL tests draw for real). A camera reset applies at once;
+ * with `deferredReset`, as Canvas3D's does: requested (the canvas woken), resolved at the next tick's commit (`commited`
+ * fires), then the camera's transition ticked at the frame's time (`isIdle` until it ends).
  */
-export function standInCanvasHost(size: readonly [number, number] = [640, 480]) {
+export function standInCanvasHost(
+  size: readonly [number, number] = [640, 480],
+  options: { readonly deferredReset?: boolean } = {},
+) {
   const sizeState = new State<readonly [number, number]>(size);
   const subject = () => new Subject<never>();
   const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
@@ -37,6 +43,23 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
   const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...home() });
   const contextProps: Record<string, unknown> = {};
   const moves: { durationMs?: number; easing?: unknown }[] = [];
+  type Reset = { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown };
+  const resetTo = (o: Reset, durationMs = 0) =>
+    camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) }, durationMs, {
+      easing: o.easing as never,
+    });
+  // deferred, as Canvas3D's: the visible scene's focus under the request's snapshot; an empty scene, nothing
+  const visible = Sphere3D.create(Vec3.create(0, 0, 0), 50);
+  const resolveReset = (o: Reset) => {
+    const sphere = (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible;
+    if (sphere.radius <= 0) return;
+    const focus = camera.getFocus(sphere.center, sphere.radius);
+    camera.setState({ ...focus, ...o.snapshot }, o.durationMs ?? 0, { easing: o.easing as never });
+  };
+  let pendingReset: Reset | undefined;
+  const wake = new Subject<void>();
+  const commited = new BehaviorSubject(0);
+  let idle = true;
   const canvas3d = {
     interaction: { click: subject(), drag: subject(), hover: subject() },
     input: { resize, keyDown: subject(), keyUp: subject() },
@@ -44,9 +67,14 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     contextChanged: subject(),
     outOfMemory: subject(),
     representationFailed: subject(),
-    wake: subject(),
+    wake,
     didDraw: new BehaviorSubject(0),
-    isIdle: true,
+    commited,
+    // a plain property: a test may give it the scene's own sphere
+    boundingSphereVisible: visible,
+    get isIdle() {
+      return idle;
+    },
     camera,
     get props() {
       return props;
@@ -57,20 +85,37 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     },
     requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown } = {}) {
       moves.push({ durationMs: o.durationMs, easing: o.easing });
-      camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) });
+      if (!options.deferredReset) {
+        resetTo(o);
+        return;
+      }
+      pendingReset = { ...pendingReset, ...o };
+      if (idle) {
+        idle = false;
+        wake.next();
+      }
     },
     add: () => {},
     remove: () => {},
     update: () => {},
     commit: () => {},
-    tick: () => {},
+    tick(t: number) {
+      if (pendingReset) {
+        const o = pendingReset;
+        pendingReset = undefined;
+        resolveReset(o);
+      }
+      commited.next(t);
+      camera.transition.tick(t);
+      idle = !pendingReset && !camera.transition.inTransition;
+    },
     syncVisibility: () => {},
     // what the engine's marking and a MolViewSpec load's precompile call
     mark: () => {},
     precompile: () => {},
     requestDraw: () => {},
     cancelAnimationFrame: () => {},
-    dispose: () => {},
+    dispose: () => commited.complete(),
   } as unknown as Canvas3D;
   // the context's input: no element, its settings only (the click slop the bridge gives it)
   const input = InputObserver.create();
@@ -97,6 +142,8 @@ export function standInCanvasHost(size: readonly [number, number] = [640, 480]) 
     contextProps,
     moves,
     input,
+    /** The visible scene's bounds a deferred reset frames (a radius of 0: an empty scene). */
+    visible,
   };
 }
 

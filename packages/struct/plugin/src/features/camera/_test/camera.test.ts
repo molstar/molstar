@@ -7,8 +7,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { Snapshots } from '../../snapshots/index.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import type { EngineLoop } from '../../../engine/loop.js';
+import type { ManualClock } from '../../../engine/ports.js';
 import type { CameraState } from '../index.js';
 
 let p: SceneTestPlugin;
@@ -170,6 +173,144 @@ describe('the camera model (plugin › Canvas › Camera)', () => {
     } finally {
       detach();
     }
+  });
+});
+
+/** A view the loop draws: the stand-in canvas with Canvas3D's deferred reset, its frames stepped on the manual clock. */
+async function onLoop() {
+  const standIn = standInCanvasHost(undefined, { deferredReset: true });
+  await p.plugin.attachCanvas(standIn.host);
+  const { clock, loop } = (p.plugin as unknown as { host: { clock: ManualClock; loop: EngineLoop } }).host;
+  const cam = standIn.canvas3d.camera;
+  const at = () => Vec3.clone(cam.state.position);
+  // a frame, and the next one the loop asks for while the canvas has work (after the frame's tick)
+  const step = async (ms: number) => {
+    clock.step(ms);
+    await loop.lastTick;
+  };
+  const drain = async () => {
+    for (let i = 0; i < 100 && clock.pendingFrames > 0; i++) await step(16);
+  };
+  /** Distances from `from` sampled each 50 ms over the duration and a frame more, and whether it was moving. */
+  const sample = async (from: Vec3, ms: number) => {
+    const out: { d: number; moving: boolean }[] = [];
+    for (let t = 0; t <= ms + 50; t += 50) {
+      await step(50);
+      out.push({ d: Vec3.distance(at(), from), moving: cam.transition.inTransition });
+    }
+    return out;
+  };
+  return { standIn, cam, at, step, drain, sample, clock };
+}
+
+describe('the camera on a view the loop draws (a reset resolved at the next frame, as Canvas3D does)', () => {
+  it('after an idle gap, Reset then Orient each run a transition over the configured duration; each finished move is remembered, Back steps them', async () => {
+    const { cam, at, step, drain, clock } = await onLoop();
+    expect((await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } })).changed).toBe(true);
+    await drain();
+    const start = at();
+    const { durationMs } = p.plugin.config.camera.transition;
+    const history = () => p.models.camera.history().value.map((c) => c.position.map(Math.round));
+    const ends: Vec3[] = [];
+    for (const id of ['camera.reset', 'camera.orient']) {
+      // the canvas idle for seconds: no frame asked for, the clock moves on
+      expect(clock.pendingFrames).toBe(0);
+      clock.step(5000);
+      const from = at();
+      expect((await p.run(id)).changed).toBe(true);
+      // sampled across the duration: away from where it was, short of where it goes, until the duration is over
+      const samples: { d: number; moving: boolean }[] = [];
+      for (let t = 0; t <= durationMs + 50; t += 50) {
+        await step(50);
+        samples.push({ d: Vec3.distance(at(), from), moving: cam.transition.inTransition });
+      }
+      const to = at();
+      const total = Vec3.distance(to, from);
+      expect(total).toBeGreaterThan(1);
+      const during = samples.filter((x) => x.moving);
+      expect(during.length).toBeGreaterThanOrEqual(Math.floor(durationMs / 50) - 1);
+      for (let i = 1; i < during.length; i++) {
+        expect(during[i].d).toBeGreaterThan(during[i - 1].d);
+        expect(during[i].d).toBeLessThan(total);
+      }
+      expect(samples.at(-1)!.moving).toBe(false);
+      ends.push(to);
+    }
+    // each move remembered at the commit that resolved it: the camera before Reset, then the one before Orient
+    expect(history().slice(-2)).toEqual([[...start].map(Math.round), [...ends[0]].map(Math.round)]);
+    expect((await p.run('camera.back')).changed).toBe(true);
+    await drain();
+    expect(Vec3.distance(at(), ends[0])).toBeLessThan(1e-3);
+    expect((await p.run('camera.back')).changed).toBe(true);
+    await drain();
+    expect(Vec3.distance(at(), start)).toBeLessThan(1e-3);
+  });
+
+  it('a reset where the camera already is: "already there", nothing remembered; on an empty scene, nothing at all', async () => {
+    const { standIn, at, drain } = await onLoop();
+    const history = () => p.models.camera.history().value.length;
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    expect((await p.run('camera.reset')).changed).toBe(true);
+    await drain();
+    const n = history();
+    const reset = at();
+    const again = await p.run('camera.reset');
+    expect(again.changed).toBe(false);
+    expect(again.message).toBe('The camera is already there');
+    await drain();
+    expect(history()).toBe(n);
+    expect(Vec3.distance(at(), reset)).toBeLessThan(1e-6);
+    // nothing visible: Canvas3D's reset goes nowhere
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await drain();
+    standIn.visible.radius = 0;
+    const away = at();
+    const m = history();
+    expect((await p.run('camera.reset')).changed).toBe(false);
+    await drain();
+    expect(history()).toBe(m);
+    expect(Vec3.distance(at(), away)).toBeLessThan(1e-6);
+  });
+
+  it('a view detached before its move resolved: a move on the next view attached is remembered', async () => {
+    await onLoop();
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    // no frame: the move never resolves on this view
+    p.plugin.detachCanvas();
+    const next = await onLoop();
+    await next.drain();
+    const n = p.models.camera.history().value.length;
+    const before = next.at();
+    expect((await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } })).changed).toBe(true);
+    await next.drain();
+    const h = p.models.camera.history().value;
+    expect(h.length).toBe(n + 1);
+    expect(Vec3.distance(Vec3.create(...(h.at(-1)!.position as [number, number, number])), before)).toBeLessThan(1e-6);
+  });
+
+  it("a snapshot's camera eases in over the step's transition after an idle gap (Play's steps)", async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ features: [...sceneFeatures(), Snapshots] });
+    one = await load1cbs(p.engine);
+    const { at, drain, sample, clock } = await onLoop();
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    const add = await p.run<{ key: string }>('snapshot.add', { title: 'Side', include: ['scene', 'camera'] });
+    const key = (add.data as { key: string } | undefined)?.key ?? 'side';
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await drain();
+    clock.step(5000);
+    const from = at();
+    await p.run('snapshot.apply', { key });
+    const ms = p.models.snapshots.steps.value.find((s) => s.key === key)?.cameraMs ?? 250;
+    const samples = await sample(from, ms);
+    const total = Vec3.distance(at(), from);
+    expect(total).toBeGreaterThan(1);
+    const during = samples.filter((x) => x.moving);
+    expect(during.length).toBeGreaterThanOrEqual(Math.floor(ms / 50) - 1);
+    for (let i = 1; i < during.length; i++) expect(during[i].d).toBeGreaterThan(during[i - 1].d);
+    expect(during[0].d).toBeLessThan(total);
   });
 });
 

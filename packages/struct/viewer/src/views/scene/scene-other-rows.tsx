@@ -225,7 +225,7 @@ export class OtherRows {
     });
   }
 
-  /** Enter, a double-click, Open and the primary action: its `opens` command, busy until it settles; a placeholder loads. */
+  /** A double-click, Open and the primary action: its `opens` command, busy until it settles; a placeholder loads. */
   open(row: SceneRow) {
     if (row.place?.kind === 'placeholder') return this.load(row);
     const opens = this.opens(row);

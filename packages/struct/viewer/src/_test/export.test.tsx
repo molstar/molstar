@@ -238,9 +238,8 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
     expect(m.modelSelection.value).toBe(true);
   });
 
-  it('Upload without a state server: greyed with the reason; Geometry: none in this viewer', () => {
+  it('Geometry: none in this viewer', () => {
     const m = new ExportFilesModel(plugin, ports);
-    expect(m.reason('session.upload')).toBe('No state server is set (config.session.stateServer)');
     expect(m.reason('export.geometry')).toBe('Not in this viewer');
     expect(m.reason('export.models')).toBeUndefined();
   });
@@ -291,7 +290,6 @@ describe('the Export tab (viewer › Export)', () => {
       'image',
       'camera',
       'session',
-      'upload',
       'geometry',
       'models',
     ]);
@@ -344,13 +342,10 @@ describe('the Export tab (viewer › Export)', () => {
     expect(session.textContent).toMatch(/Snapshots/);
   });
 
-  it('Upload greyed with the reason; Geometry says why it is not here', async () => {
+  it('no state server in this viewer (no Upload); Geometry says why it is not here', async () => {
     await openTab();
-    const upload = el.querySelector<HTMLElement>('[data-section="upload"]')!;
-    upload.querySelector<HTMLButtonElement>('button')!.click();
-    flush();
-    const action = [...upload.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Upload')!;
-    expect(action.getAttribute('aria-disabled')).toBe('true');
+    expect(el.querySelector('[data-section="upload"]')).toBeNull();
+    expect(el.textContent).not.toMatch(/state server/i);
     const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
     geometry.querySelector<HTMLButtonElement>('button')!.click();
     flush();

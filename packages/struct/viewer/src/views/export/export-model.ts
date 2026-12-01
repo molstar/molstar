@@ -6,7 +6,7 @@
 
 // The Export view's models (viewer › Export), DOM-free: the image's options as v5's screenshot and the design have them
 // (Resolution, Format, Transparent, Axes, Scale, Legend, Name, the crop), resolved by `export.image`'s rules (the plugin's
-// `models.export`) and run through it; the camera's facts; the session, the state, the upload and the models as
+// `models.export`) and run through it; the camera's facts; the session, the state and the models as
 // their commands. What saves a file and what copies are ports (the view's: a download, the clipboard).
 
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';

@@ -24,10 +24,11 @@ comments cite its sections (`tree §3`).
   sits on the divider under it.
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
   the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onShowHide` (the row's eye; else, or
-  where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick: it picks the row and opens it
-  (as a double-click), Shift+Enter only picks it (Shift adds). A right-click, Shift+F10 and the menu key `onMenu` (the
-  same menu as the row's "…"). `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with
-  Shift).
+  where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick, as a click: it picks the row,
+  Shift+Enter adds it, and it never opens it (opening, Scene's focus of the camera and the surroundings, stays the
+  double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10 and the menu
+  key `onMenu` (the same menu as the row's "…"). `onPick` gets the event: a host reads its modifiers (Scene's Focus
+  group adds with Shift).
 
 ## 2. A row
 

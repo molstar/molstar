@@ -64,8 +64,19 @@ describe('the playback bar', () => {
       const sub = plugin.events.command.subscribe((e) => seen.push(e.id));
       bar.querySelector<HTMLButtonElement>('button[aria-label="Next"]')!.click();
       await plugin.settle();
-      sub.unsubscribe();
       expect(seen).toContain('snapshot.next');
+      // the position opens the steps' titles: a pick applies that step
+      bar.querySelector<HTMLButtonElement>('button[data-position-list]')!.click();
+      flush();
+      const rows = [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] li button')];
+      expect(rows.map((r) => r.textContent?.slice(1))).toEqual(
+        plugin.models.snapshots.steps.value.map((x) => x.title || x.key),
+      );
+      rows[0].click();
+      await plugin.settle();
+      sub.unsubscribe();
+      expect(seen).toContain('snapshot.apply');
+      expect(plugin.models.snapshots.current.value).toBe(plugin.models.snapshots.steps.value[0].key);
     } finally {
       dispose();
       el.remove();

@@ -57,7 +57,7 @@ export function describeCommand(c: Command): string {
     case 'color':
       return `Color ${sel(c.sel)} ${color(c.color)}`;
     case 'transparency':
-      return `Make ${sel(c.sel)} ${Math.round(c.alpha * 100)}% transparent`;
+      return `Make ${sel(c.sel)} ${Math.round(c.transparency * 100)}% transparent`;
     case 'size':
       return `Size ${sel(c.sel)}${c.reps ? ` (${c.reps.join(', ')})` : ''} ×${c.factor}`;
     case 'hide-contents':

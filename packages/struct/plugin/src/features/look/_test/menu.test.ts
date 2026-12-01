@@ -36,7 +36,9 @@ import type { Representation } from '@molstar/graphics/repr/representation';
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
+  // the preview is off by default (a plain command bar): its tests opt in
   p = await sceneTestPlugin({
+    config: { presets: { preview: true } },
     features: [
       ...sceneFeatures().filter((f) => f.id !== 'look'),
       Look.with({
@@ -627,6 +629,7 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
   it('a type’s first build is not on the budget: a small structure’s preview is never coarse for coming first', async () => {
     const fresh = await sceneTestPlugin({
       features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
+      config: { presets: { preview: true } },
     });
     try {
       await load1cbs(fresh.engine);
@@ -701,7 +704,7 @@ describe('past the size gate (config.presets.previewCoarseAtoms): coarse keeps t
   beforeAll(async () => {
     big = await sceneTestPlugin({
       features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
-      config: { presets: { previewCoarseAtoms: 100 } },
+      config: { presets: { preview: true, previewCoarseAtoms: 100 } },
     });
     await load1cbs(big.engine);
     own = pv().ports;
@@ -792,7 +795,7 @@ describe('count under config.preview.maxAtoms', () => {
   it('a structure past the bound is not built per hover: the count and the preview say why', async () => {
     const small = await sceneTestPlugin({
       features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
-      config: { preview: { maxAtoms: 100 } },
+      config: { presets: { preview: true }, preview: { maxAtoms: 100 } },
     });
     try {
       await load1cbs(small.engine);

@@ -78,10 +78,14 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(button(panel(), 'Play the story')?.disabled).toBe(false);
   });
 
-  it('a click or Enter applies a row; the editor follows', async () => {
-    rows()[1].click();
+  it('a click or Enter applies a row; the editor follows; the row keeps its node and the focus', async () => {
+    const row = rows()[1];
+    row.focus();
+    row.click();
     await settle();
     expect(plugin.models.snapshots.current.value).toBe('site');
+    expect(rows()[1]).toBe(row);
+    expect(document.activeElement).toBe(row);
     key(rows()[2], 'Enter');
     await settle();
     expect(plugin.models.snapshots.current.value).toBe('ligand');
@@ -94,6 +98,8 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     await settle();
     expect(rows()[0]).toBe(before);
     expect(before.getAttribute('data-size')).toBe('lg');
+    // no pictures (headless): a tile with each step's number holds the media slot
+    expect(rows().map((r) => r.querySelector('[data-media-placeholder]')?.textContent)).toEqual(['1', '2', '3']);
     expect(plugin.models.settings.group('layout').value.snapshots).toMatchObject({ view: 'expanded' });
     button(panel(), 'Compact: one line a snapshot')!.click();
     await settle();
@@ -221,21 +227,15 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     keyInput.blur();
   });
 
-  it('More: Save session, Save state, Open session…, Share a link (greyed with why without a state server)', () => {
-    const more = button(panel(), 'Save, open, share')!;
+  it('More: Save session, Save state, Open session…; no Share (no state server in this viewer)', () => {
+    const more = button(panel(), 'Save or open a session')!;
     more.click();
     flush();
     // the toolbar's menu under its button, which says it is open
     expect(more.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items.map((i) => i.textContent?.trim().split('No state')[0])).toEqual([
-      'Save session',
-      'Save state',
-      'Open session…',
-      'Share a link',
-    ]);
-    expect(items[3].getAttribute('aria-disabled')).toBe('true');
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Save session', 'Save state', 'Open session…']);
     expect(panel().querySelector<HTMLInputElement>('input[type="file"]')?.accept).toBe('.molx,.molj,.molsx,.molsj');
     key(menu, 'Escape');
   });

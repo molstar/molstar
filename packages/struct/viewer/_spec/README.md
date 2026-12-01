@@ -296,8 +296,9 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   replaces. None without the prompt's model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
-  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. The
-  corner holds the story's bar first, else the playing frames' bar (Trajectory).
+  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. Its
+  position ("3 / 48", here and in the Story card) opens the steps' titles in a popover, to go straight to one (ui
+  playback, the position). The corner holds the story's bar first, else the playing frames' bar (Trajectory).
 - **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
   in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
@@ -487,12 +488,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
-  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks and activates,
-  Shift+Enter adds to the pick; arrow keys move focus, never unpick; a right-click opens the row's "…" menu), Escape
-  unpicks, a node that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's
-  run never replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a
-  representation: its component; an Entities row's focus named by its words, Focus); a row with none, its node's
-  `opens`. F2 renames the picked component.
+  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
+  (the author, 2026-12-01: "pick only"), Shift+Enter adds to the pick; arrow keys move focus, never unpick; a
+  right-click opens the row's "…" menu), Escape unpicks, a node that goes is unpicked (EC-37). Why not the plugin's: two
+  panes pick apart, and a host's or an agent's run never replaces a person's pick. A double-click (or the row's Focus
+  action; never Enter) runs `focus.set` on the row's target (`@<node>`; a representation: its component; an Entities
+  row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,
@@ -590,10 +591,10 @@ row has them.
   muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
   load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
   `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
-  `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click runs `opens`. Open and the
-  eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the log
-  (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its eye
-  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
+  `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
+  Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
+  log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its
+  eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
   `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
   lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and the primary
@@ -784,9 +785,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   label (the list's), its facts from `plugin.models.particles` ("200 particles · 1 target"; a list read by tiles "48,000
   drawn": the tile count is its inspector's), the eye (`scene.set-visibility`), "…": Add representation › (Spacefill,
   Orientation only for a list with orientations, Fibers greyed "No fibers in this list", Target greyed "No targets in
-  this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; Enter or a double-click too: a list
-  addresses no atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's
-  list cell has no label param to write (an open item).
+  this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; a double-click too: a list addresses no
+  atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's list cell has
+  no label param to write (an open item).
 - **A list's name** is its node's, less a format's "(frame N)" (Simularium names each frame's list so) while it has
   frames: its frame row under it says which frame shows (`listLabel`).
 - **Under it**, in order: the frame row while it has frames (a `frames` group row keyed `<list>/frames`: the frames'
@@ -1173,14 +1174,15 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 
 - **Preset and Styles**: the command menu at the `preset` and `styles` groups (Scene's toolbar, Command menu). Preset's
   rows are the plugin's (`structure.apply-preset.<id>`): the presets' groups as captions, each row's painted thumbnail
-  and description in ui's row, the mode as the group's toggle in the menu's head; a pure row's rest previews it on the
-  canvas, and the stage's corner says "Preview: <title>" while it shows; while it is drawn the menu steps aside (dimmed
-  to 0.3, `CommandMenuModel.previewing`, `ViewerCss`) so the structure under it shows. Preset opens on the presets,
-  Styles on the quick styles' rows (Default, Illustrative, Stylized), then Color by, Color, the palette, a style layer,
-  Wiggle (v5's Dynamics, Uncertainty, Clear). Save look as preset is `preset.save-current`'s sentence. A style layer
-  (`representation.add-layer`) lists the layers the current structures already have under its sentence, as ui's layer
-  list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited in place, dragged,
-  removed, cleared through the four layer commands).
+  and description in ui's row, the mode as the group's toggle in the menu's head; a row runs on pick, nothing previewed
+  on its rest (`config.presets.preview` off by default: the menu a plain command bar). With the flag on, a pure row's
+  rest previews it on the canvas, and the stage's corner says "Preview: <title>" while it shows; while it is drawn the
+  menu steps aside (dimmed to 0.3, `CommandMenuModel.previewing`, `ViewerCss`) so the structure under it shows. Preset
+  opens on the presets, Styles on the quick styles' rows (Default, Illustrative, Stylized), then Color by, Color, the
+  palette, a style layer, Wiggle (v5's Dynamics, Uncertainty, Clear). Save look as preset is `preset.save-current`'s
+  sentence. A style layer (`representation.add-layer`) lists the layers the current structures already have under its
+  sentence, as ui's layer list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited
+  in place, dragged, removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted with what it applies (Swatches, below; a placeholder until painted, or for a theme with
@@ -1258,22 +1260,24 @@ edits are saved, never undone (plugin › Session › Snapshots).
   (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
   (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
-  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
-  none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
-  unpicks (the scene stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone,
-  nothing is picked; Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
-  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
-  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
-  no row is made again.
+  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), a tile with the step's
+  number where it has none (ui's `data-media-placeholder`: the names on one column, never an empty one). A click or
+  Enter picks the row and shows it (`snapshot.apply`), the row's node and focus kept (a row unchanged is the same
+  value); a press moving under 4px is a click, not a drag (ui's `reorderRows`); on the picked row it unpicks (the scene
+  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked;
+  Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`,
+  the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the
+  focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made
+  again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
-  `.molsx`, `.molsj`: `session.open { file }`), each with its story; Share a link: `session.upload` (greyed with its
-  `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
-  copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
-  what runs.
+  `.molsx`, `.molsj`: `session.open { file }`), each with its story. While one runs, More is greyed with what runs. No
+  Share: the viewer has no state server (the author, 2026-12-01: not supported in this viewer for now; a v5 fidelity
+  exception, v5's Remote States' Upload): the plugin's `session.upload` stays, unused here (plugin › Session); a page
+  opened with `?snapshot-url=` still opens it (the app).
 - **Editor** (the picked step's, the split's lower part, its header the step and "n of N"): Name (`snapshot.rename`),
   Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every description in the same edit),
   Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Camera in seconds where the step keeps a
@@ -1327,7 +1331,7 @@ at the panel's width is enough. The panel is a chunk (`export-view.ts`); its mod
 tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
-  state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
+  state, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
   over the body (a strip while the names fit, else an Output select: ui's styles §5, `segmentedFits`)
@@ -1386,12 +1390,12 @@ tested in Node.
   the view through `export.image`, 256 px, as a data URL); a line pointing to Snapshots to prepare the session (a
   snapshot with the default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's
   durationInMs is reached there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and
-  Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: with `export.geometry`
-  composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
-  `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
-  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
-  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
-  field reads as what it sets, and the form is the other sections' pattern.
+  Save state (`'tree'`). No Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with
+  `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format
+  select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason;
+  else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select
+  (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not
+  strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

@@ -37,13 +37,17 @@ import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } f
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
-/** A row's picture in the expanded view (an object URL of the step's image, revoked with the row). */
+/**
+ * A row's picture in the expanded view (an object URL of the step's image, revoked with the row); a step without one
+ * holds a tile with its number in its place (the whole row drags).
+ */
 function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const blob = props.model.picture(props.row.key);
   if (!blob)
     return (
-      <span data-grip="" data-tip="Drag to reorder">
-        <Icon name="grip-vertical" />
+      <span data-media-placeholder="" aria-hidden="true">
+        {/* a renumbered row is a new value: rendered anew (`For`) */}
+        {String(props.row.number)}
       </span>
     );
   const url = URL.createObjectURL(blob);
@@ -191,21 +195,12 @@ function IncludePopover(props: { model: SnapshotsPanelModel; anchor: HTMLElement
   );
 }
 
-/** More: Save the session (archive or state), Open a session, Share a link (the state server). */
+/** More: Save the session (archive or state), Open a session; no state server in this viewer (viewer › Snapshots). */
 function moreMenu(model: SnapshotsPanelModel, pick: () => void): ContextMenuItem[] {
-  const share = model.shareReason();
   return [
     { id: 'save', label: 'Save session', icon: 'save', run: () => void model.save('archive') },
     { id: 'save-state', label: 'Save state', icon: 'download', run: () => void model.save('tree') },
     { id: 'open', label: 'Open session…', icon: 'folder-open', run: pick },
-    {
-      id: 'share',
-      label: 'Share a link',
-      icon: 'share-2',
-      separated: true,
-      ...(share ? { disabled: share } : {}),
-      run: () => void model.shareLink(),
-    },
   ];
 }
 
@@ -285,8 +280,8 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           variant="ghost"
           size="sm"
           icon={<Icon name="ellipsis" />}
-          title={derive(model.busy, (b) => b ?? 'Save, open, share')}
-          aria-label="Save, open, share"
+          title={derive(model.busy, (b) => b ?? 'Save or open a session')}
+          aria-label="Save or open a session"
           aria-haspopup="menu"
           disabled={derive(model.busy, (b) => b !== undefined)}
           // the toolbar's menu (ui's shared menu): under its button, flipped at the window's edge, its button's state
@@ -330,46 +325,6 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
               >
                 Restore
               </Button>
-            }
-          />
-        </div>
-      )}
-    </Show>
-  );
-}
-
-/** The share link made (the state server's state, opened by the page's `?snapshot-url=`): Copy, Close. */
-function ShareRow(props: { model: SnapshotsPanelModel; copy?: (text: string) => Promise<void> }) {
-  const { model } = props;
-  return (
-    <Show when={model.share}>
-      {(link) => (
-        <div class="msui-list" data-snapshots-share="">
-          <ViewRow
-            icon="link"
-            label="Share link"
-            description={link}
-            trailing={
-              <>
-                {props.copy ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    rowState
-                    title="Copy the link"
-                    icon={<Icon name="copy" />}
-                    onClick={() => void props.copy!(link).catch(() => undefined)}
-                  />
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  rowState
-                  title="Close"
-                  icon={<Icon name="x" />}
-                  onClick={() => model.closeShare()}
-                />
-              </>
             }
           />
         </div>
@@ -493,8 +448,6 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
     run: (id, args = {}) => (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' }),
     ...(ctx.viewer.spec.restoreMs !== undefined ? { restoreMs: ctx.viewer.spec.restoreMs } : {}),
     save: (file) => ports.save(file as never),
-    ...(ports.copyText ? { copyText: ports.copyText } : {}),
-    page: () => (typeof location !== 'undefined' ? location.href : undefined),
   });
   onCleanup(() => model.dispose());
   const split = keptSplit(ctx, 'snapshots');
@@ -502,7 +455,6 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-snapshots-panel="">
       <Toolbar model={model} />
       <RestoreRow model={model} />
-      <ShareRow model={model} {...(ports.copyText ? { copy: ports.copyText } : {})} />
       <Show
         when={derive(model.count, (n) => n > 0)}
         fallback={() => (
