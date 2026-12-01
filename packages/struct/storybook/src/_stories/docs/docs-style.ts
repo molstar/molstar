@@ -7,7 +7,8 @@
 // One docs style for every Struct* docs page (each page draws it: `<style>{DocsCss}</style>` after its `Meta`, so it
 // lives while the page does and reaches no other package's pages). Code in prose wraps inside the page's width:
 // Storybook's inline code never breaks (`white-space: nowrap`), and a spec citation (`packages/struct/.../_spec/
-// README.md › Session`) ran past the page's right edge, cut off. Code blocks (`pre`) keep their own scroll.
+// README.md › Session`) ran past the page's right edge, cut off. Code blocks (`pre`) keep their own scroll, and so
+// does a table wider than the page (viewer › Layout L5: a table may scroll sideways, the page never).
 
 export const DocsCss = `
 .sbdocs :not(pre) > code {
@@ -16,7 +17,9 @@ export const DocsCss = `
   word-break: normal;
 }
 .sbdocs table {
+  display: block;
   max-width: 100%;
+  overflow-x: auto;
 }
 .sbdocs td :not(pre) > code,
 .sbdocs th :not(pre) > code {
