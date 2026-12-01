@@ -60,6 +60,10 @@ visit(packages.find((p) => p.path === 'apps/struct-viewer'));
 visit(packages.find((p) => p.path === 'packages/struct/storybook'));
 const scoped = new Set(touched);
 for (const p of viewer) if (p.deps.some((d) => [...touched].some((t) => t.name === d))) scoped.add(p);
+// Seq*'s stories pin its drawing (card digests, the hover contract): any `packages/seq/*` change runs them, though the
+// viewer's dependents never reach them (slice-6: FIX-1's track height moved a digest the scoped run missed)
+if ([...touched].some((p) => p.path.startsWith('packages/seq/')))
+  for (const p of packages) if (p.path === 'packages/seq/storybook') scoped.add(p);
 const skip = (p) => p.path.startsWith('packages/prism') || p.path.includes('particle');
 const oldSeqTouched = [...touched].some((p) => p.path.startsWith('packages/sequences/'));
 const testPaths = full
