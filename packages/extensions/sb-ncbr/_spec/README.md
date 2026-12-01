@@ -23,6 +23,9 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **The hover line** `sb-ncbr.charge` is v5's: "Atom charge: -0.4000" for one atom, "Residue charge" for more (v5's by
   the picking granularity), of the set read. A model's charges are read at its first hover (from the file, at once), the
   line shown from the next.
+- **The hover line needs the part loaded** (a gap from v5, where the property was always registered): before the first
+  use (the theme, the preset, a charge command, the Charges section) a hover over a charged file has no charge line;
+  loading the part for a hover would load it at the first pointer move over any such file.
 - **Charge sets** (v5's property param `typeId`): `sb-ncbr.charge-sets { structure }` (a read: each set's id, method and
   whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: kept in the model's custom-properties
   node, inserted when it has none, so sessions carry it; what is colored by the charges drawn again). An undo takes the
