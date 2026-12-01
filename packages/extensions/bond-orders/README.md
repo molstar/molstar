@@ -12,8 +12,8 @@ const spec = DefaultStructPluginSpec();
 const withBondOrders = { ...spec, extensions: [...(spec.extensions ?? []), BondOrdersPart] };
 ```
 
-A structure then offers "Bond order perception" in its `bonds` param (Struct\*: the structure's Bonds field, or the
-`structure.set-bonds` command), with two modes:
+A structure then offers "Bond order perception" in its `bonds` param (Struct\*: the `structure.set-bonds` command), with
+two modes:
 
 - `auto` (default): the single bonds whose order the file does not give, in residues other than the canonical ones (a
   file with a bond table, such as SDF or MOL2, is left as it is);

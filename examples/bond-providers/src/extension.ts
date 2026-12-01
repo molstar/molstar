@@ -217,7 +217,7 @@ function commands(models: StructModels): StructCommand[] {
 /**
  * The example's extension: the example's providers and the bond-orders extension's entry (`BondOrders`: bond-order
  * perception) beside the default registry's (`DefaultBonds`: 'none' and 'per-unit'), the ball-and-stick preset, and the
- * loads. The Scene's inspector shows a structure's Bonds field.
+ * loads.
  */
 export const BondProviders: StructExtension = {
   id: 'bond-providers',

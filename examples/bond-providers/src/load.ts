@@ -84,7 +84,7 @@ export function showTested(
   return show(plugin, source, data, { removals, bonds });
 }
 
-/** The right side's bonds switched in place (`structure.set-bonds`, as the Bonds field of the structure's inspector). */
+/** The right side's bonds switched in place (`structure.set-bonds`). */
 export async function setBonds(plugin: StructPlugin, tested: Tested, bonds: Bonds) {
   return plugin.api.structure.setBonds({ structure: tested.structure, provider: bonds.provider, params: bonds.params });
 }

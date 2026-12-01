@@ -119,7 +119,7 @@ at the top of `src/perception/perceive.ts` and in each step's module.
 import { BondOrders } from '@molstar/bond-orders-extension';
 const BondOrdersPart: StructExtension = { id: 'bond-orders', title: 'Bond orders', engine: { registry: [BondOrders] } };
 const spec = DefaultStructPluginSpec();
-// then a structure's Bonds field offers "Bond order perception"
+// then a structure's `bonds` param offers "Bond order perception" (`structure.set-bonds`)
 const withBondOrders = { ...spec, extensions: [...(spec.extensions ?? []), BondOrdersPart] };
 ```
 

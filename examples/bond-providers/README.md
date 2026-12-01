@@ -55,8 +55,8 @@ the provider under test. Built for the bond-order benchmark's failures (its
   perception (`forceCompute` by default; `auto` disabled when the model states its orders, as these files do), and two
   removals made on the parsed block, never on the file ([`src/removals.ts`](src/removals.ts), the example's copy of the
   benchmark's `benchmark/src/input.ts`): Remove H (off) and Remove charges (on). Model 1 and a residue's first altloc
-  always. The provider and the mode switch the bonds in place (`structure.set-bonds`, as the Bonds field of the
-  structure's inspector); a removal re-parses the right side only, keeping the camera.
+  always. The provider and the mode switch the bonds in place (`structure.set-bonds`); a removal re-parses the right
+  side only, keeping the camera.
 - **URL**: follows the state, so a view is a link; the benchmark report's links fill it:
 
   ```

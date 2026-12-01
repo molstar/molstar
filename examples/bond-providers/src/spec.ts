@@ -13,7 +13,7 @@ import { BondProviders } from './extension.js';
 /**
  * The default Struct* plugin with the example's extension (`BondProviders`: its providers, the bond-orders extension's
  * perception, the ball-and-stick preset and the loads) beside the default registry's bonds (`DefaultBonds`: 'none' and
- * 'per-unit'). The Scene's inspector shows a structure's Bonds field.
+ * 'per-unit').
  */
 export function BondProvidersPluginSpec(): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
