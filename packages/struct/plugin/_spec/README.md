@@ -2562,10 +2562,11 @@ host and a link load by one path, with one undo step and one result.
   built-ins' and an extension's: the model's custom-properties decorator after each model (`all-models` and the CCD
   hierarchy collapse it, v5's) and the structure's after each structure, v5's params. Why: a custom property (ANVIL's
   settings, SB NCBR's charge set) is set as a param update of its node, so its undo and a session are too, and the
-  engine recomputes what reads it; a node a load lacks (MVS, an older session) is inserted at the first set. A lazy part
-  registers its property after the load: a checkpoint keeps the props of each registered property its nodes' params do
-  not name, and a restore names them where the property reads other props now (`engine/properties-nodes.ts`); a stub's
-  `session.properties` loads its part for a session whose node names one. An extension finds a node with
+  engine recomputes what reads it; a node a load lacks (MVS, an older session) is inserted at the first set. A property
+  a node's params do not name was never set through it, so it reads its defaults: v5's two transformers (`plugin/core`)
+  set one the params no longer name (an undo of its first set: a lazy part's property is registered after the load, so
+  the load's params never name it) or a node taken out names back to its defaults, and skip one whose owner unmounted. A
+  stub's `session.properties` loads its part for a session whose node names one. An extension finds a node with
   `propertiesNodeOf` (`engine/properties-nodes.ts`), through the decorators above it: a move or a superposition inserts
   its conformation transform between the structure and its properties node. Then `structure.apply-preset` (when the look
   is composed) with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at

@@ -405,6 +405,8 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
       b.data = a.data;
       b.label = a.label;
       b.description = a.description;
+      // a property the params no longer name (an undo of its first set, a replay) reads its defaults again
+      resetProperties(ctx.customModelProperties, a.data, unnamed(oldParams, newParams));
       await attachModelProps(a.data, ctx, taskCtx, newParams);
       return StateTransformer.UpdateResult.Updated;
     });
@@ -440,6 +442,12 @@ function resetProperties(
     const property = registered(registry, name);
     if (property) property.set(data, PD.getDefaultValues(property.defaultParams));
   }
+}
+
+/** The property names the old params name and the new ones do not. */
+function unnamed(oldParams: { properties?: object } | undefined, newParams: { properties?: object } | undefined) {
+  const now = newParams?.properties ?? {};
+  return Object.keys(oldParams?.properties ?? {}).filter((name) => !(name in now));
 }
 
 async function attachModelProps(
@@ -499,6 +507,8 @@ const CustomStructureProperties = PluginStateTransform.BuiltIn({
       b.data = a.data;
       b.label = a.label;
       b.description = a.description;
+      // a property the params no longer name (an undo of its first set, a replay) reads its defaults again
+      resetProperties(ctx.customStructureProperties, a.data.root, unnamed(oldParams, newParams));
       await attachStructureProps(a.data.root, ctx, taskCtx, newParams);
       return StateTransformer.UpdateResult.Updated;
     });
