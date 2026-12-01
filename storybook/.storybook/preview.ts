@@ -92,6 +92,16 @@ const preview: Preview = {
             'File formats',
             'Performance',
           ],
+          // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
+          'Struct*',
+          [
+            'Viewer',
+            [
+              'Docs',
+              ['Introduction', 'Principles', 'Features', 'Concepts', 'Extending', 'Embedding', 'Performance'],
+              'Design',
+            ],
+          ],
           // Seq* (next): the docs pages first (in reading order), then the design pages
           'Seq* (next)',
           [
