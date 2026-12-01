@@ -25,6 +25,6 @@ Entries as `feedback.md` › How to add an entry:
   open
 - Sequence band › a chain shown once for its copies ("A ×60 · copy 1", 1RB8-like assemblies) — saw: a hover or a
   selection on the band marks only copy 1 on the structure (one small patch on a 60-copy capsid) — expected: when the
-  band collapses the copies into one row, its hover (and likely its selection: to decide) marks every copy it stands
-  for, through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
+  band collapses the copies into one row, its hover and its selection mark every copy it stands for (decided, the author: "selection too, mark
+  all copies"), through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
   should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: open
