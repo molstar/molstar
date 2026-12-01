@@ -231,19 +231,31 @@ describe('tooltips', () => {
       expect(tip().hidden).toBe(true);
     });
 
-    it('after the grace the whole group waits again', () => {
-      over($('b1'));
-      vi.advanceTimersByTime(400);
-      out($('b1'));
-      vi.advanceTimersByTime(250);
-      over($('b2'));
-      expect(tip().textContent).toBe('Two');
-      out($('b2'));
-      vi.advanceTimersByTime(400);
-      over($('b1'));
-      expect(tip().hidden).toBe(true);
-      vi.advanceTimersByTime(400);
-      expect(tip().textContent).toBe('One');
+    it('warm while the pointer stays in the group (a toolbar, an explicit group); left, the grace, then it waits', () => {
+      for (const [first, gap, next] of [
+        ['b1', 't', 'b2'],
+        ['g1', 'g1', 'g2'],
+      ]) {
+        over($(first));
+        vi.advanceTimersByTime(400);
+        // out onto the group's own gap, resting there long past the grace
+        $(first).dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: $(gap).parentElement }));
+        over(gap === first ? $(first).parentElement! : $(gap));
+        vi.advanceTimersByTime(2000);
+        over($(next));
+        expect(tip().hidden, `${next}: at once in its group`).toBe(false);
+        // out of the group: within the grace still at once, after it the group waits again
+        out($(next));
+        vi.advanceTimersByTime(250);
+        over($(first));
+        expect(tip().hidden).toBe(false);
+        out($(first));
+        vi.advanceTimersByTime(400);
+        over($(next));
+        expect(tip().hidden, `${next}: waits once left`).toBe(true);
+        vi.advanceTimersByTime(400);
+        out($(next));
+      }
     });
 
     it('an explicit group hands off; data-tip-group="none" opts out of an implicit one', () => {

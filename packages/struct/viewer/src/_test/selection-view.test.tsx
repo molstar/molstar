@@ -346,6 +346,20 @@ describe('the Selection panel (F-SEL-11)', () => {
     await settle();
   });
 
+  it('one icon-strip size (ui styles §10): Color’s Kind, Measure’s kinds and Clipping’s Cut drawn as large strips', async () => {
+    await open();
+    const strips: string[] = [];
+    for (const id of ['color', 'measure', 'clipping'] as const) {
+      await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: id });
+      await settle();
+      // every icon-only choice strip is lg, every icon-only action strip a strip
+      for (const well of section(id).querySelectorAll('[data-icons]'))
+        strips.push(`${id}:${well.closest('[data-size]')?.getAttribute('data-size')}`);
+      for (const bar of section(id).querySelectorAll('[role="toolbar"][data-strip]')) strips.push(`${id}:strip`);
+    }
+    expect(strips).toEqual(['color:lg', 'measure:strip', 'clipping:lg']);
+  });
+
   it('F-MEAS-1 a section asked for opens (`view.show-section`); the others fold', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
@@ -629,10 +643,10 @@ describe('the selection bar (F-SEL-10)', () => {
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
     button(bar()!, 'Clear the selection').click();
     await settle();
-    // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a band
+    // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a ring around Restore
     expect(bar()?.textContent).toContain('Selection cleared');
     expect(bar()?.textContent).not.toContain('·');
-    expect(bar()!.querySelector('.msui-status-status-line-band')).not.toBeNull();
+    expect(bar()!.querySelector('.msui-status-status-line-timed .msui-status-status-line-ring')).not.toBeNull();
     const restore = [...bar()!.querySelectorAll('button')].find((b) => b.textContent === 'Restore')!;
     expect(restore.querySelector('svg')).not.toBeNull();
     restore.click();

@@ -400,7 +400,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     expect(menusOf(container)[1].contains(document.activeElement)).toBe(true);
   });
 
-  it('opens when the pointer rests on its row, the parent staying; another row’s rest closes it, arriving in it does not', async () => {
+  it('opens when the pointer rests on its row, the parent staying; another row closes it, unless the pointer heads into the flyout, and arriving in it keeps it (ui’s menu aim, context-menu §2)', async () => {
     const { v, container, headers, pointer } = await mount();
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
@@ -411,15 +411,19 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     await v.settle();
     expect(menusOf(container)).toHaveLength(2);
     expect(levels(container)[0]).toContain('Hide track');
-    // onto another row of the menu: a rest, then the flyout closes
-    pointer('pointerover', row(menu, /^Reverse/));
+    // the flyout right of the menu (jsdom lays nothing out): a move from (50, 10) to (80, 25) heads into it
+    const flyout = menusOf(container)[1];
+    vi.spyOn(flyout, 'getBoundingClientRect').mockReturnValue(new DOMRect(200, 0, 160, 100));
+    const reverse = row(menu, /^Reverse/);
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 10 }));
+    pointer('pointerover', reverse, { clientX: 80, clientY: 25 });
     expect(menusOf(container)).toHaveLength(2);
     // the pointer arrives in the flyout first (a diagonal move): nothing closes it
-    menusOf(container)[1].dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+    flyout.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
     runTimers();
     expect(menusOf(container)).toHaveLength(2);
-    pointer('pointerover', row(menu, /^Reverse/));
-    runTimers();
+    // onto another row heading away from it (straight down): it closes at once
+    pointer('pointerover', reverse, { clientX: 80, clientY: 60 });
     expect(menusOf(container)).toHaveLength(1);
     expect(color.getAttribute('aria-expanded')).toBe('false');
     expect(headers.menu.value).toBeDefined();

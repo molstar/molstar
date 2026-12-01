@@ -207,6 +207,10 @@
     --msui-icon-sm: calc(3 * var(--msui-unit)); /* 12: with small text (xs), in a tiny control */
     --msui-icon: calc(4 * var(--msui-unit)); /* 16: in rows, controls, buttons, headers */
     --msui-icon-lg: calc(5 * var(--msui-unit)); /* 20: with large text, empty states */
+    /* An icon strip (styles §10): a row of icon-only choices or actions (a representation's type, Clipping's Cut,
+       Measure's kinds), every one this size: cells a header high, large icons. */
+    --msui-strip-height: var(--msui-header); /* 32 */
+    --msui-strip-icon: var(--msui-icon-lg); /* 20 */
 
     /* §5 Alignment: the columns everything lines up on (see the primitives below). */
     /* Where text starts from a surface's edge: a header's, a row's and a form's text share this column. */

@@ -202,12 +202,22 @@ export interface ToolbarAction {
  * menu action its short label and a chevron; groups a gap apart where there is room; wrapping by whole buttons where
  * even the icons do not fit. Content stays rows; an action is never drawn as text.
  */
-export function ActionToolbar(props: { label: string; actions: readonly ToolbarAction[]; class?: string }) {
+export function ActionToolbar(props: {
+  label: string;
+  actions: readonly ToolbarAction[];
+  class?: string;
+  /**
+   * An icon strip (styles §10): icon-only actions as the cells of a well sharing its width, the size of every icon strip
+   * (`--msui-strip-height`, `--msui-strip-icon`: as `Segmented`'s lg), never labelled (a kind to start: Measure's).
+   */
+  strip?: boolean;
+}) {
   return (
     <div
       class={['msui-block', classes.toolbar, props.class ?? ''].filter(Boolean).join(' ')}
       role="toolbar"
       aria-label={props.label}
+      data-strip={props.strip ? '' : undefined}
     >
       {props.actions.map((a) => {
         const el = (

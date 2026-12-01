@@ -89,7 +89,7 @@ function Toast(props: { spec: ToastSpec; onDismiss(): void }) {
         {...(t.kind ? { kind: t.kind } : {})}
         actions={t.action ? [{ label: t.action.label, icon: t.action.icon, run: () => props.onDismiss() }] : []}
         onDismiss={() => props.onDismiss()}
-        band={t.ms}
+        countdown={t.ms}
         onHold={hold}
       />
     </div>

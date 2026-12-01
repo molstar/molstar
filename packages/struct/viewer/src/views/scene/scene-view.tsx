@@ -26,7 +26,15 @@ import { domView, For, on, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import {
+  PinnedHeader,
+  RowMore,
+  ViewDivider,
+  ViewEmpty,
+  ViewRow,
+  ViewStack,
+  ViewToolbar,
+} from '@molstar/ui/shell/view-frame';
 import { viewPart } from '@molstar/ui/shell/view-frame';
 import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
@@ -81,6 +89,9 @@ function Mark(props: { icon: IconName; tip: string }) {
     </span>
   );
 }
+
+/** A row with no menu: its "…" slot kept empty. */
+const NoMenu = new State(false).asReadonly;
 
 /** Where each tree's last menu opened: its row (a rename from it opens over that row). */
 const MenuRows = new WeakMap<SceneTreeModel, HTMLElement>();
@@ -146,20 +157,15 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
               />
             ))
         : null}
-      {model.hasMenu(row) ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          title={derive(label, (l) => `More for ${l}`)}
-          icon={<Icon name="ellipsis" />}
-          onClick={(e: MouseEvent) => {
-            e.stopPropagation();
-            const el = e.currentTarget as HTMLElement;
-            const r = el.getBoundingClientRect();
-            menuAt(model, row, el, { x: r.left, y: r.bottom });
-          }}
-        />
-      ) : null}
+      {/* the "…" (ui's RowMore): its slot kept on a row without a menu, so every row's eye is in one column */}
+      <RowMore
+        label={derive(label, (l) => `More for ${l}`)}
+        when={model.hasMenu(row) ? undefined : NoMenu}
+        open={(el) => {
+          const r = el.getBoundingClientRect();
+          menuAt(model, row, el, { x: r.left, y: r.bottom });
+        }}
+      />
     </span>
   );
   // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
@@ -223,7 +229,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
       // a second click on the picked row unpicks it once no double-click follows (a pointer's click, detail 1); the
-      // second click of a double-click is the activation's, a no-op here; Space toggles at once
+      // second click of a double-click is the activation's, a no-op here; Space (a row without an eye) toggles at once
       onPick={(r, e) => {
         clearTimeout(unpicking);
         unpicking = undefined;
@@ -238,6 +244,11 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
         model.pick(r, e.shiftKey);
       }}
       onActivate={(r) => model.activate(r)}
+      // Space shows or hides a row with an eye (ui tree §1); a row without one is picked
+      onShowHide={(r) => {
+        if (!model.visible(r)) return false;
+        model.toggleVisible(r);
+      }}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
       edge

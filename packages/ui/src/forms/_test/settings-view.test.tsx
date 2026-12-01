@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -72,6 +74,21 @@ describe('the settings view', () => {
     expect(v.expanded('camera')).toBe('false');
     expect(v.container.textContent).toContain('Background');
     expect(v.container.querySelector('input[aria-label="Search settings"]')).not.toBeNull();
+  });
+
+  it('its search is sticky (styles §10): a toolbar leading with its field, first in the view’s body (the rule below)', () => {
+    const v = mount();
+    const field = v.container.querySelector<HTMLElement>('input[aria-label="Search settings"]')!;
+    const toolbar = field.parentElement!;
+    expect(toolbar.getAttribute('role')).toBe('toolbar');
+    expect(toolbar.firstElementChild).toBe(field);
+    expect(toolbar.previousElementSibling).toBeNull();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../../shell/_generated/view.module.css.ts'), 'utf8');
+    const at = css.indexOf('.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {');
+    expect(at).toBeGreaterThan(0);
+    const rule = css.slice(at, css.indexOf('}', at));
+    expect(rule).toContain('position: sticky');
+    expect(rule).toContain('background: var(--msui-surface)');
   });
 
   it('searches every group: matching ones open with only their matching rows, the rest hide', async () => {

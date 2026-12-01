@@ -64,7 +64,15 @@ export interface TreeProps<R> {
   readonly selected?: ReadonlyState<string | undefined>;
   /** A click on the row, Space; Enter too without `onActivate`. The event, for its modifiers (Shift adds, say). */
   readonly onPick?: (row: R, e: MouseEvent | KeyboardEvent) => void;
-  /** Enter and a double-click: what the row opens (a view of its own). */
+  /**
+   * Space: shows or hides the row (its eye), where it can be; false where it cannot (a row with no eye): Space then picks
+   * it, as without this.
+   */
+  readonly onShowHide?: (row: R) => boolean | void;
+  /**
+   * Enter and a double-click: what the row opens (a view of its own). With `onShowHide`, Enter picks the row first and
+   * Shift+Enter only picks it (tree §1).
+   */
   readonly onActivate?: (row: R) => void;
   /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
   readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement) => void;
@@ -199,11 +207,18 @@ export function Tree<R>(props: TreeProps<R>) {
           if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter') {
             e.preventDefault();
-            if (props.onActivate) props.onActivate(item);
+            // where Space is the eye (`onShowHide`), Enter is the keyboard's pick: it picks the row and opens it (as a
+            // double-click does), Shift+Enter picks it only (Shift adds); elsewhere Enter opens, else picks (tree §1)
+            if (props.onShowHide) {
+              if (!v.busy) props.onPick?.(item, e);
+              if (!e.shiftKey) props.onActivate?.(item);
+            } else if (props.onActivate) props.onActivate(item);
             else props.onPick?.(item, e);
           } else if (e.key === ' ') {
             e.preventDefault();
-            if (!v.busy) props.onPick?.(item, e);
+            if (v.busy) return;
+            if (props.onShowHide && props.onShowHide(item) !== false) return;
+            props.onPick?.(item, e);
           } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
         }}
       />

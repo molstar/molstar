@@ -269,6 +269,40 @@ export function PinnedHeader(props: { header: Child; children: Child; label?: st
   );
 }
 
+/**
+ * A row's "…" (styles §10, the row menu): a ghost button that opens the row's menu (`aria-haspopup="menu"`: it opens on
+ * the press, `installMenuPress`), its press never picking the row. `when` false (a row with no menu now): an empty slot
+ * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. `open` gets
+ * the button; the menu is the one a right-click on the row opens.
+ */
+export function RowMore(props: {
+  label: MaybeReactive<string>;
+  open: (anchor: HTMLElement) => void;
+  when?: ReadonlyState<boolean>;
+}) {
+  const button = () => {
+    const el = (
+      <Button
+        variant="ghost"
+        size="xs"
+        title={props.label}
+        icon={<Icon name="ellipsis" />}
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          props.open(e.currentTarget as HTMLElement);
+        }}
+      />
+    ) as HTMLElement;
+    el.setAttribute('aria-haspopup', 'menu');
+    return el;
+  };
+  return (
+    <span class={classes.more} data-row-more="">
+      {props.when ? <Show when={props.when}>{button}</Show> : button()}
+    </span>
+  );
+}
+
 /** A run of a view's content with the view's rhythm: blocks a step apart (`--msui-space-2`), at the view's inset. */
 export function ViewStack(props: { children: Child; gap?: 'sections' | 'blocks'; class?: string }) {
   return (

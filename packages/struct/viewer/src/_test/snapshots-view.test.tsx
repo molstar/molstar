@@ -100,15 +100,31 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(before.getAttribute('data-size')).not.toBe('lg');
   });
 
-  it('Alt+↑ moves a row up and keeps its focus; "…" offers Retake, Move up, Move down, Remove', async () => {
+  it('Alt+↑ moves a row up and keeps its focus; ↑/↓ move the focus; "…" and a right-click offer Retake, Move up, Move down, Remove', async () => {
     rows()[2].focus();
     key(rows()[2], 'ArrowUp', { altKey: true });
     await settle();
     expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);
     expect(document.activeElement?.getAttribute('data-id')).toBe('ligand');
+    // plain arrows: the focus through the rows, nothing applied or moved
+    const before = ran.length;
+    key(rows()[1], 'ArrowDown');
+    expect(document.activeElement).toBe(rows()[2]);
+    key(rows()[2], 'Home');
+    expect(document.activeElement).toBe(rows()[0]);
+    key(rows()[0], 'ArrowUp');
+    expect(document.activeElement).toBe(rows()[0]);
+    expect(ran.length).toBe(before);
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);
+    // a right-click opens the same menu as "…"
+    rows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 4, clientY: 4 }));
+    flush();
+    const byRight = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent);
+    key(document.querySelector('[role="menu"]')!, 'Escape');
     button(rows()[0], 'More for Snapshot 1')!.click();
     flush();
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent)).toEqual(byRight);
     expect([...menu.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim())).toEqual([
       expect.stringContaining('Retake snapshot'),
       expect.stringContaining('Move up'),

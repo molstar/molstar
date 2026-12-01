@@ -8,8 +8,14 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type ContextMenuItem, openContextMenu, openMenuBeside } from '../components/context-menu/context-menu.js';
+import {
+  type ContextMenuItem,
+  installMenuPress,
+  openContextMenu,
+  openMenuBeside,
+} from '../components/context-menu/context-menu.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
+import { fitSize } from './fit.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
 import { bindCardWidth, columnWidth } from './card-width.js';
@@ -46,6 +52,7 @@ import {
   DefaultGroupSize,
   DefaultWindowSize,
   findGroup,
+  DefaultColumnSize,
   MinGroupSize,
   MinPaneSize,
   findView,
@@ -210,6 +217,8 @@ export function ShellView(props: ShellViewProps) {
   ) as HTMLElement;
   observeResize(root, () => shell.setWidth(root.clientWidth));
   if (props.tooltips !== false) onCleanup(installTooltips(root));
+  // menus open on the press, a release on a row runs it (context-menu §3)
+  installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
@@ -980,6 +989,16 @@ function Splitter(props: { shell: ShellModel; id: string; dir: 'row' | 'column';
   const next = frameState(0);
   watch([next], () => {
     if (next.value > 0) shell.resize(id, next.value);
+  });
+  // a double-click fits the node to its content (shell §3.3): its view's own fit, else the size it measures (the node
+  // put at its least for one read, then back as it was)
+  on(el, 'dblclick', () => {
+    const was = props.wrap.style.getPropertyValue('--msui-shell-size');
+    const measured = fitSize(props.wrap, dir === 'row' ? 'width' : 'height', props.min, (px) =>
+      props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
+    );
+    // across: never narrower than a column's default (a form there reflows rather than cuts: its least would squeeze it)
+    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize));
   });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {

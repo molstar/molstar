@@ -3174,15 +3174,11 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   layers) below. Why: those are what a person opens the group for; the rest is the advanced part.
 
 - **A row per representation preset** (generated, `structure.apply-preset.<id>`, made again when the catalog or the
-  saved presets change): its title, its group as the caption (Saved for a saved one), a painted thumbnail
-  (`thumbnails.ts`: an SVG data URL of what it shows on a small reference structure, hemoglobin's α and β chains and
-  their hemes (4HHB, projected once): a ribbon through the Cαs, balls and sticks, spheres far first, a surface's blob,
-  an outline as an ink silhouette; data colors only; the painter a chunk of its own, loaded at the feature's init, off
-  the start, a row's `thumbnail` a getter read when it is drawn (its icon until the painter is in; no row made again,
-  `toDefinition` keeps the getter); a built-in's from `PresetLooks`, a preset's own `thumbnail` first, else its result
-  on the first structure in scope), its description (and "Adds beside what is there", or "Applies on click, no preview"
-  for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is `structure.apply-preset` (a
-  `view` that queues it: one step, "Preset: <title>").
+  saved presets change): its title, its group as the caption (Saved for a saved one), its glyph (`StructPreset.icon`, a
+  name of the icon registry: monochrome as every command's; a saved one's `palette`, else `sparkles`; no colored
+  thumbnail: at a row's size it told nothing), its description (and "Adds beside what is there", or "Applies on click,
+  no preview" for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is
+  `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
 - **The target**: the menu's values (`StructMenu.setValues`, `commands/menu-values.ts`): the viewer opens a family's
@@ -3216,12 +3212,13 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
 
 ### Styles
 
-- **Quick styles** (`structure.apply-style { style }`, one step; rows `structure.apply-style.<id>` with thumbnails):
-  `default` (lit; the engine's occlusion, shadow and outline: v5's Default), `illustrative` (light ignored, outline and
-  occlusion on with v5's params unless on already, shadow off: v5's Illustrative), `stylized` (lit, outline and
-  occlusion). Each is the look's `ignoreLight` (`look.set` with `reset: ['ignoreLight']`: a representation's own value
-  goes too, v5's) and the canvas's effects (`canvas.set`) in one group; unchanged only while nothing differs and no
-  representation has its own light. A preset row applies the style applied last again after it, as v5's quick styles.
+- **Quick styles** (`structure.apply-style { style }`, one step; rows `structure.apply-style.<id>` with thumbnails,
+  `thumbnails.ts`'s painter, a chunk loaded at the feature's init): `default` (lit; the engine's occlusion, shadow and
+  outline: v5's Default), `illustrative` (light ignored, outline and occlusion on with v5's params unless on already,
+  shadow off: v5's Illustrative), `stylized` (lit, outline and occlusion). Each is the look's `ignoreLight` (`look.set`
+  with `reset: ['ignoreLight']`: a representation's own value goes too, v5's) and the canvas's effects (`canvas.set`) in
+  one group; unchanged only while nothing differs and no representation has its own light. A preset row applies the
+  style applied last again after it, as v5's quick styles.
 - **Wiggle** (`representation.wiggle { target?, mode, scale? }`, one step; v5's Procedural Animation), on the target's
   structures only (each its own layer, the old wiggle layers removed from those structures alone): `dynamics` sets the
   look's animation (speed 7, amplitude 1, frequency 0.2) and removes the wiggle layers; `uncertainty` sets the

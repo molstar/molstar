@@ -20,7 +20,7 @@ import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
 import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
-import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, RowMore, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
@@ -328,6 +328,9 @@ const quiet = (fn: () => Promise<unknown> | undefined) => (e: MouseEvent) => {
   void fn(); // the rows' actions catch and say their own failures (`#track`)
 };
 
+/** A row with no menu now: its "…" slot kept empty. */
+const NoMenu = new State(false).asReadonly;
+
 /** What an other row's trailing part holds: busy, Retry, Open, the eye. */
 function trailing(rows: OtherRows, row: SceneRow): Child {
   const item = row.place!;
@@ -379,29 +382,19 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
           {...(why ? { disabled: why } : {})}
         />
       ) : null}
-      {gone ? (
-        <Show when={derive(gone, (g) => g !== undefined)}>
-          {() => (
-            <Button
-              variant="ghost"
-              size="xs"
-              title={`More for ${item.entry.label ?? ''}`}
-              aria-label={`More for ${item.entry.label ?? ''}`}
-              icon={<Icon name="ellipsis" />}
-              onClick={(e: MouseEvent) => {
-                e.stopPropagation();
-                const el = e.currentTarget as HTMLElement;
-                const r = el.getBoundingClientRect();
-                openContextMenu(
-                  el.closest<HTMLElement>('.msui-root') ?? document.body,
-                  { x: r.left, y: r.bottom },
-                  rows.menu(row),
-                );
-              }}
-            />
-          )}
-        </Show>
-      ) : null}
+      {/* the "…" (ui's RowMore), only while unavailable (its Hide); its slot kept, so the eye keeps its column */}
+      <RowMore
+        label={`More for ${item.entry.label ?? ''}`}
+        when={gone ? derive(gone, (g) => g !== undefined) : NoMenu}
+        open={(el) => {
+          const r = el.getBoundingClientRect();
+          openContextMenu(
+            el.closest<HTMLElement>('.msui-root') ?? document.body,
+            { x: r.left, y: r.bottom },
+            rows.menu(row),
+          );
+        }}
+      />
     </span>
   );
 }

@@ -117,8 +117,9 @@ export function StatusLine(props: StatusLineProps) {
             text={m.text}
             detail={m.detail}
             actions={m.actions}
-            // a message that fades (not an error) shows its time as the band, held with the model's timer
-            band={m.kind === 'error' ? undefined : status.fadeMs}
+            // a message that fades (not an error) shows its time as the ring around its first action, held with the
+            // model's timer
+            countdown={m.ms}
             onHold={(on) => status.hold(m.id, on)}
             tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
             onClick={openLog ? () => openLog(m.kind) : undefined}
@@ -154,22 +155,23 @@ export interface StatusPillProps {
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
   /**
-   * Dismissed on its own after this many ms (a finished turn), the band at its foot draining the time left; the pointer
+   * Dismissed on its own after this many ms (a finished turn), the ring around its first action draining the time left; the pointer
    * over the line or the focus in it holds the time. Undefined: it stays.
    */
   autoDismiss?: MaybeReactive<number | undefined>;
   /**
    * The time a message has before it goes (ms), when its owner keeps the timer (a status model's fade, a bar's Restore):
-   * the band at the line's foot drains over it; `onHold` tells when the pointer or the focus holds it.
+   * a subtle ring around its first action (Undo, Restore) runs out over it (none without an action: the time still
+   * runs); `onHold` tells when the pointer or the focus holds it.
    */
-  band?: MaybeReactive<number | undefined>;
+  countdown?: MaybeReactive<number | undefined>;
   /** The pointer is over the line or the focus in it (true), or gone (false): its owner holds the timer meanwhile. */
   onHold?(on: boolean): void;
 }
 
 /**
  * One line of the status column (status §2): an icon, its text, its detail (muted), what follows, its actions, and a
- * ✕; the body is a button when `onClick` is given. With `autoDismiss` or `band`, its time drains as a band at its foot
+ * ✕; the body is a button when `onClick` is given. With `autoDismiss` or `countdown`, its time runs out as a ring around its first action
  * (status §2), held while hovered or focused.
  */
 export function StatusPill(props: StatusPillProps) {
@@ -197,7 +199,7 @@ export function StatusPill(props: StatusPillProps) {
   const hold = (on: boolean) => {
     if (on === held) return;
     held = on;
-    // the band's pause from the same state as the timer (a touch's sticky :hover would hold the band, not the time)
+    // the ring's pause from the same state as the timer (a touch's sticky :hover would hold the band, not the time)
     if (pill) setAttr(pill, 'data-held', on ? '' : false);
     props.onHold?.(on);
     if (on) {
@@ -214,6 +216,8 @@ export function StatusPill(props: StatusPillProps) {
     });
     onCleanup(() => timer.cancel());
   }
+  // the time left, drawn as a ring around the first action (none without one: the time still runs)
+  const countdown = derive([ring, held2(props.countdown, undefined)], (r, b) => r ?? b);
   const body = (
     <>
       {props.icon}
@@ -251,11 +255,27 @@ export function StatusPill(props: StatusPillProps) {
       ) : (
         <span class={classes.main}>{body}</span>
       )}
-      {props.actions?.map((a) => (
-        <Button size="sm" icon={a.icon} onClick={() => a.run()}>
-          {a.label}
-        </Button>
-      )) ?? null}
+      {props.actions?.map((a, i) =>
+        i === 0 ? (
+          // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
+          <span class={classes.timed}>
+            <Button size="sm" icon={a.icon} onClick={() => a.run()}>
+              {a.label}
+            </Button>
+            <Show when={countdown}>
+              {(ms) => (
+                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
+                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
+                </svg>
+              )}
+            </Show>
+          </span>
+        ) : (
+          <Button size="sm" icon={a.icon} onClick={() => a.run()}>
+            {a.label}
+          </Button>
+        ),
+      ) ?? null}
       {props.onDismiss ? (
         <button
           type="button"
@@ -267,13 +287,6 @@ export function StatusPill(props: StatusPillProps) {
           <Icon name="x" />
         </button>
       ) : null}
-      <Show when={derive([ring, held2(props.band, undefined)], (r, b) => r ?? b)}>
-        {(ms) => (
-          // the time left, drained at the line's foot (held as the timer is, by the line's hover and focus; still under
-          // reduced motion)
-          <span class={classes.band} style={{ '--msui-countdown': `${ms}ms` }} aria-hidden="true" />
-        )}
-      </Show>
     </span>
   );
 }

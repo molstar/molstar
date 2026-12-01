@@ -14,3 +14,24 @@ about checked rows are here; the rest is in the code's comments and the styles s
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
   toggle (Scene's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu.
+
+## 2. Submenus: menu aim
+
+- With no flyout open, resting on a submenu's row (`restMs`, 300 ms) opens it. With one open, another row of its level
+  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the triangle from where it was to the
+  flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
+  it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
+  window alone switched or closed it under the pointer.
+
+## 3. Menus open on the press
+
+- `installMenuPress(root)` (the shell installs it): a pointer's press on a menu button (`aria-haspopup="menu"`: every
+  "…", a view's menu) runs the button's click at once, so the menu opens under the pointer still down, that button its
+  anchor. The press lasts until its release: a menu that opens a moment later (its items read first: the State tree's
+  "…") is the press's too. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two
+  clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
+  the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
+  blur) is forgotten at once. Why: the author's pick of Linear's menus.
+- **Not a button with a press of its own** (`data-own-press`): a `Toolbar`'s, whose press is held for its menu and whose
+  click runs its action (a split button: Reset the camera, Orient). Why: a synthetic click on the press ran its action
+  and its held state was never cleared.

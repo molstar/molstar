@@ -36,8 +36,8 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   }
 
   &[data-size="lg"] {
-    --msui-segmented-height: var(--msui-header);
-    --msui-segmented-icon: var(--msui-icon-lg);
+    --msui-segmented-height: var(--msui-strip-height);
+    --msui-segmented-icon: var(--msui-strip-icon);
   }
 }
 

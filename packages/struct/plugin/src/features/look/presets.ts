@@ -62,6 +62,7 @@ export interface StructPreset<P extends PD.Params = PD.Params> {
   readonly description?: string;
   /** The menu's grouping (Basic, Surfaces, …). */
   readonly group?: string;
+  /** Its glyph in the command menu's Preset rows: a name of the icon registry (monochrome, as every command's). */
   readonly icon?: string;
   readonly thumbnail?: string;
   /** Adds beside what is there, never replaces. */
@@ -151,6 +152,7 @@ export const EmptyPreset: StructPreset<typeof CommonPresetParams> = {
   kind: 'representation',
   title: 'Empty',
   group: 'Basic',
+  icon: 'square',
   description: 'Nothing shown: the structure without components.',
   params: () => CommonPresetParams,
   build: () => ({ nodes: [] }),
@@ -161,6 +163,7 @@ export const PolymerCartoonPreset: StructPreset<typeof CommonPresetParams> = {
   kind: 'representation',
   title: 'Polymer cartoon',
   group: 'Basic',
+  icon: 'cartoon',
   description: 'Polymers as cartoon.',
   params: () => CommonPresetParams,
   build: (_, v) => ({
@@ -177,6 +180,7 @@ export const PolymerAndLigandPreset: StructPreset<typeof CommonPresetParams> = {
   kind: 'representation',
   title: 'Polymer and ligand',
   group: 'Basic',
+  icon: 'ligand',
   description: 'Polymers as cartoon, ligands as ball and stick, carbohydrates as symbols, water faded.',
   params: () => CommonPresetParams,
   build: (facts, v) => {
@@ -219,6 +223,7 @@ export const AtomicDetailPreset: StructPreset<typeof CommonPresetParams & { show
     kind: 'representation',
     title: 'Atomic detail',
     group: 'Basic',
+    icon: 'ball-and-stick',
     description: 'Everything in atomic detail.',
     params: () => ({ ...CommonPresetParams, showCarbohydrateSymbol: PD.Boolean(false) }),
     build: (facts, v) => {
@@ -256,6 +261,7 @@ export function autoPreset(rule: () => AutoRule): StructPreset<typeof CommonPres
     kind: 'representation',
     title: 'Automatic',
     group: 'Basic',
+    icon: 'sparkles',
     description: 'By the size of the structure: smaller ones in more detail, larger ones as surfaces.',
     params: () => CommonPresetParams,
     choose(facts, values) {

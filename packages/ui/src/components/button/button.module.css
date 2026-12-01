@@ -172,3 +172,36 @@
     padding: 0;
   }
 }
+
+/* An icon strip (`ActionToolbar`'s `strip`, styles §10): its actions as the cells of a well, the size of every icon
+   strip (a representation's type, Clipping's Cut: `Segmented` lg): a header high, large icons, sharing the width;
+   never labelled (each is named by its tooltip). */
+.toolbar[data-strip] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-strip-height), 1fr);
+  gap: 0;
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-sunken);
+  box-shadow: var(--msui-surface-edge);
+
+  & > button {
+    --msui-button-height: var(--msui-strip-height);
+    --msui-button-icon: var(--msui-strip-icon);
+
+    width: auto;
+    padding: 0;
+    border-radius: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
+    background: none;
+    color: var(--msui-text-muted);
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--msui-text);
+    }
+  }
+
+  & .toolLabel {
+    display: none;
+  }
+}

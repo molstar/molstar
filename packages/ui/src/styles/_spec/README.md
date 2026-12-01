@@ -488,3 +488,38 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   host styles outside the layers always win.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
+
+## 10. Shared patterns
+
+One pattern in `@molstar/ui` per case, used by every view that has it; a look bug is fixed here, never in a view.
+
+- **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
+  shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
+  option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
+  above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
+  ArrowDown enters them, Enter picks the first.
+- **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
+- **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
+  (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
+- **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
+  once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
+  (`tooltip.ts`).
+- **A list's keys**: ↑/↓ (Home, End) move through the rows of Scene, the State tree and Snapshots; Enter opens (picks);
+  Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
+  opens the row's "…" menu.
+- **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
+  message or a costly step, held while hovered: status §1, §2.
+- **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
+  too, `StructPreset.icon`), never a colored thumbnail at a row's size.
+- **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
+  `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
+  `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
+  read as two kinds of control.
+- **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
+  one column on every row of a list (Scene's rows and its Extras').
+- **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
+  last row (tree §1).
+- **A resize bar's double-click** fits its pane to its content (the sequence panel, the side panel): shell §3.3.
+- **Sticky search**: a view toolbar leading with a field, first in a scrolling view body (Settings' search), stays at
+  the top while the content scrolls under it, on the view's surface. Scene's search and the State tree's filter sit
+  above their own scrolling trees and stay already.

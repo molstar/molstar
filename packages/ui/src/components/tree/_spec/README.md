@@ -19,10 +19,15 @@ comments cite its sections (`tree §3`).
   opening a node does not make its row anew: its chevron turns on the same element.
 - **Virtualized** on `listWindow` (virtual-list): rows of one height, measured; each row placed by its own transform; no
   skeleton behind the rows. In the DOM in screen order (what a screen reader walks). It fills its part, or in a part
-  that fits its content (shell §3.1) is as tall as its rows, shrinking to scroll (Scene's tree).
+  that fits its content (shell §3.1) is as tall as its rows, shrinking to scroll, but at least five rows tall (Scene's
+  tree: a short tree keeps its place, then hugs its rows). A step of padding below its last row, so the last row never
+  sits on the divider under it.
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
-  the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onPick`, Shift+F10 and the menu key
-  `onMenu`. `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with Shift).
+  the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onShowHide` (the row's eye; else, or
+  where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick: it picks the row and opens it
+  (as a double-click), Shift+Enter only picks it (Shift adds). A right-click, Shift+F10 and the menu key `onMenu` (the
+  same menu as the row's "…"). `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with
+  Shift).
 
 ## 2. A row
 

@@ -102,8 +102,7 @@ describe('the quick rows first (plugin › Presets › Menu)', () => {
 });
 
 describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
-  it('a row per representation preset, in the Preset group, with its thumbnail and description', async () => {
-    // the painter is a chunk of its own: a row's picture is read when drawn, the same row object once it is in
+  it('a row per representation preset, in the Preset group, with its registry glyph (no thumbnail) and description', async () => {
     const before = row('polymer-and-ligand');
     await loadThumbnails();
     expect(row('polymer-and-ligand')).toBe(before);
@@ -115,10 +114,15 @@ describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
       expect(r, id).toBeDefined();
       expect(r!.group).toBe('preset');
       expect(r!.description).toBeTruthy();
+      // a monochrome glyph of the icon registry, as every command's; no colored thumbnail
+      expect(r!.thumbnail, id).toBeUndefined();
+      expect(r!.icon, id).toBeTruthy();
     }
-    // a built-in's picture is painted from its look; a wrapped one says it has no preview
-    expect(row('polymer-and-ligand')!.thumbnail).toBe(thumbnailOf(PresetLooks['polymer-and-ligand']));
-    expect(row('polymer-and-ligand')!.thumbnail!.startsWith('data:image/svg+xml,')).toBe(true);
+    // the built-ins and the wrapped ones each their own glyph
+    expect(
+      ['polymer-cartoon', 'atomic-detail', 'molecular-surface', 'illustrative'].map((id) => row(id)!.icon),
+    ).toEqual(['cartoon', 'ball-and-stick', 'surface', 'spacefill']);
+    // a wrapped one says it has no preview
     expect(row('polymer-and-ligand')!.category).toBe('Basic');
     expect(row('illustrative')!.description).toContain('no preview');
     expect(row('illustrative')!.preview).toBeUndefined();

@@ -411,3 +411,45 @@ describe('ShellView: tooltips', () => {
     m.dispose();
   });
 });
+
+describe('ShellView: a resize bar’s double-click fits its pane (shell §3.3)', () => {
+  it('the side panel takes the size its content needs; a view that fits itself (a band) does its own', () => {
+    const m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })]);
+    m.railButton('Home')?.click();
+    flush();
+    const group = railGroup(m.shell.layout.value)!;
+    const node = m.groupNode(group.id)!;
+    const bar = node.querySelector<HTMLElement>(':scope > [role="separator"]')!;
+    expect(bar).toBeTruthy();
+    // a label cut by 260 px at the pane's least width (jsdom lays nothing out: the boxes stubbed)
+    const label = document.createElement('span');
+    m.frame('home')!.append(label);
+    Object.defineProperty(label, 'scrollWidth', { get: () => 360 });
+    Object.defineProperty(label, 'clientWidth', { get: () => 100 });
+    const rect = vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 600 } as DOMRect);
+    try {
+      bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(railGroup(m.shell.layout.value)!.size).toBe(180 + 260);
+      // never narrower than a column's default: a label cut by less gives the default (340)
+
+      // its size put back for the read, then the layout's
+      expect(node.style.getPropertyValue('--msui-shell-size')).toBe('440px');
+      // a view that fits itself (a band following its content): its own fit, not the measure
+      const fitted: string[] = [];
+      const off = m.shell.setFitter('home', () => {
+        fitted.push('home');
+        m.shell.resize(group.id, 222);
+        return true;
+      });
+      bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(fitted).toEqual(['home']);
+      expect(railGroup(m.shell.layout.value)!.size).toBe(222);
+      off();
+    } finally {
+      rect.mockRestore();
+      m.dispose();
+    }
+  });
+});

@@ -29,6 +29,7 @@ export const classes = {
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
+  'more': 'msui-shell-view-more',
   'part': 'msui-shell-view-part',
   'pinned': 'msui-shell-view-pinned',
   'pinnedBody': 'msui-shell-view-pinnedBody',
@@ -484,6 +485,25 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   .msui-shell-view-rowOptions :where(.msui-params-params-form-control) {
     margin-inline-end: var(--msui-inner);
   }
+}
+
+.msui-shell-view-more {
+  min-width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+  flex: none;
+  justify-content: center;
+  display: inline-flex;
+}
+
+.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {
+  z-index: 1;
+  background: var(--msui-surface);
+  position: sticky;
+  top: 0;
+}
+
+.msui-shell-view-body:has(.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child > input:first-child) > * {
+  animation-name: msui-fade-scroll-bottom;
+  animation-range: calc(100% - 24px) 100%;
 }
 }
 `);

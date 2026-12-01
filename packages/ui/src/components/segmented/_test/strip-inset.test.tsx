@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { ViewStack } from '../../../shell/view-frame.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
+import { ActionToolbar } from '../../button/button.js';
 import { Swatches } from '../../swatches/swatches.js';
 import { Segmented } from '../segmented.js';
 
@@ -143,5 +144,43 @@ describe('a section’s body is one inset', () => {
     flush();
     const button = box.querySelector<HTMLElement>('.msui-action-footer-secondary')!;
     expect(button.querySelector('.msui-action-footer-secondaryLabel')?.textContent).toBe('Measure on the canvas');
+  });
+});
+
+describe('one icon-strip size', () => {
+  it('Clipping’s Cut (a Segmented lg) and Measure’s kinds (an ActionToolbar strip): cells a header high, large icons', () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    render(
+      () => (
+        <ViewStack>
+          <Segmented
+            options={[{ value: 'plane', label: 'Plane', icon: 'square' }]}
+            value="plane"
+            label="Cut"
+            iconOnly
+            size="lg"
+          />
+          <ActionToolbar
+            label="Measure"
+            strip
+            actions={[{ id: 'distance', label: 'Distance', icon: 'ruler', run: () => {} }]}
+          />
+        </ViewStack>
+      ),
+      box,
+    );
+    flush();
+    expect(box.querySelector('[data-size="lg"]')).not.toBeNull();
+    expect(box.querySelector('[role="toolbar"][data-strip]')).not.toBeNull();
+    // both from the same tokens: one size for every icon strip
+    const segmented = rule(generated('components/segmented/_generated/segmented.module.css.ts'), '&[data-size="lg"]');
+    const strip = generated('components/button/_generated/button.module.css.ts');
+    const cell = strip.slice(strip.indexOf('[data-strip]'));
+    for (const css of [segmented, cell]) {
+      expect(css).toContain('var(--msui-strip-height)');
+      expect(css).toContain('var(--msui-strip-icon)');
+    }
+    expect(generated('styles/foundations.css')).toMatch(/--msui-strip-height: var\(--msui-header\)/);
   });
 });

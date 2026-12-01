@@ -34,6 +34,8 @@ export type StatusMessage = LogEntry & {
   readonly kind: StatusKind;
   readonly scope?: string;
   readonly actions?: readonly StatusAction[];
+  /** How long it stays on show (ms, status §1: `messageMs`); none for an error (it stays). */
+  readonly ms?: number;
 };
 
 /** What `post` takes beside the text and the kind. */
@@ -49,6 +51,22 @@ export interface StatusPostOptions {
    * failed, or a cancel, which logs nothing).
    */
   readonly log?: boolean;
+  /**
+   * A step costly to redo (a load, a removal): it stays longer (status §1, `messageMs`), its Undo within reach.
+   */
+  readonly costly?: boolean;
+}
+
+/** The default time a message stays (ms, status §1): most actions are read at a glance. */
+export const DefaultFadeMs = 3000;
+
+/**
+ * How long a message stays (status §1): `base` (the person's setting), twice it for a costly step (a load, a removal),
+ * and more for a long message (40 ms a character past 60, the reading time), at most three times `base`.
+ */
+export function messageMs(base: number, text: string, costly = false): number {
+  const reading = Math.max(0, text.length - 60) * 40;
+  return Math.round(Math.min(base * 3, base * (costly ? 2 : 1) + reading));
 }
 
 export interface StatusTask {
@@ -86,7 +104,7 @@ export interface StatusTimers {
 }
 
 export interface StatusModelOptions {
-  /** How long a message stays on show (5000 ms, a setting: `setFadeMs`); errors stay until dismissed. */
+  /** How long a message stays on show (`DefaultFadeMs`, a setting: `setFadeMs`); errors stay until dismissed. */
   readonly fadeMs?: number;
   /** The log its messages are written into (one is made when absent). */
   readonly log?: LogModel;
@@ -129,7 +147,7 @@ export class StatusModel extends ReactiveModel {
 
   constructor(options: StatusModelOptions = {}) {
     super();
-    this.#fadeMs = options.fadeMs ?? 5000;
+    this.#fadeMs = options.fadeMs ?? DefaultFadeMs;
     this.#ownsLog = !options.log;
     this.log = options.log ?? new LogModel();
     this.#timers = options.timers ?? GlobalTimers;
@@ -140,7 +158,7 @@ export class StatusModel extends ReactiveModel {
     return this.#fadeMs;
   }
 
-  /** The person's setting (status §1: 5 s by default): the next message takes it. */
+  /** The person's setting (status §1: 3 s by default): the next message takes it (`messageMs`). */
   setFadeMs(ms: number): void {
     this.#fadeMs = Math.max(0, ms);
   }
@@ -245,14 +263,13 @@ export class StatusModel extends ReactiveModel {
           }),
         )
       : undefined;
-    const message: StatusMessage =
-      options.scope === undefined && !actions
-        ? entry
-        : {
-            ...entry,
-            ...(options.scope === undefined ? {} : { scope: options.scope }),
-            ...(actions ? { actions } : {}),
-          };
+    const ms = kind === 'error' ? undefined : messageMs(this.#fadeMs, text, options.costly);
+    const message: StatusMessage = {
+      ...entry,
+      ...(options.scope === undefined ? {} : { scope: options.scope }),
+      ...(actions ? { actions } : {}),
+      ...(ms === undefined ? {} : { ms }),
+    };
     batch(() => {
       this.#current.set(message);
       this.announce(text);
@@ -260,7 +277,7 @@ export class StatusModel extends ReactiveModel {
     this.#timers.clearTimeout(this.#fade);
     this.#fade = undefined;
     this.#held = false;
-    if (kind !== 'error') this.#startFade(message.id, this.#fadeMs);
+    if (ms !== undefined) this.#startFade(message.id, ms);
     return message;
   }
 

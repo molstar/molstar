@@ -259,26 +259,26 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
-  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
-  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing; a
-  gesture's runs (`e.gesture`, a drag's sends) say the same words once. Its messages go into `plugin.models.log` as
-  Messages (no source), once: a run that threw is the runner's entry already, a cancel is not logged
-  (`post(…, { log: false })`). A click on the message opens History, its Log under the steps. Running root tasks past
-  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
-  (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
-  over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
-  part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a megabyte) for bytes,
-  else the share ("42 %"). The engine's words are read in one place (`messageKind`: "Downloading..." bytes, "Downloading
-  files..." files, pinned by a test); a download with no total says its line ("1.20 MB", the size alone: the label
-  already says it downloads; a compressed body's length is unknown, so only its bytes so far are, in the engine task's
-  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
-  no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's label and its words; an engine
-  part is `listOnly` (the list's, never a part in the pill), never the engine's own step names: the tasks list names an
-  engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never
-  shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where
-  the canvas draws the camera helper's scale line, so a long pill is cut (its label first, its words whole) before it
-  runs under it.
+  cancelled run ("Cancelled … · nothing changed"); a load's or a removal's message stays longer (`costly`, ui's status
+  §1); the viewer's own `view.*` succeed silently, their failures show; a quiet run (`e.quiet`, plugin › Reporting ›
+  Tasks: the Export preview's, a session's thumbnail) says nothing; a gesture's runs (`e.gesture`, a drag's sends) say
+  the same words once. Its messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the
+  runner's entry already, a cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its
+  Log under the steps. Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its
+  parts, progress and Cancel (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its
+  lead part's progress** (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse
+  part never takes the bar over, and a second download leads once it starts; else the latest download of files, "3 of 12
+  files"; else the latest part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a
+  megabyte) for bytes, else the share ("42 %"). The engine's words are read in one place (`messageKind`:
+  "Downloading..." bytes, "Downloading files..." files, pinned by a test); a download with no total says its line ("1.20
+  MB", the size alone: the label already says it downloads; a compressed body's length is unknown, so only its bytes so
+  far are, in the engine task's `message`); one that says nothing is a spinner. Why: the engine's download is a part of
+  the load, and its root reports no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's
+  label and its words; an engine part is `listOnly` (the list's, never a part in the pill), never the engine's own step
+  names: the tasks list names an engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not
+  listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
+  (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
+  its words whole) before it runs under it.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -304,10 +304,11 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   layout never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
   (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
   followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
-  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). Why its content's height: a
-  fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a
-  share: many tracks never take the canvas. Why a split, not the stage's overlaid band: the structure keeps all of its
-  canvas (the author: never over the structure).
+  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). A double-click on its resize bar
+  goes back to what its content wants and follows it again, the kept height forgotten (ui shell §3.3, `setFitter`). Why
+  its content's height: a fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of
+  the residues); why a share: many tracks never take the canvas. Why a split, not the stage's overlaid band: the
+  structure keeps all of its canvas (the author: never over the structure).
 
 ## Command menu
 
@@ -463,8 +464,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   polymer: Sequence), Components (each component and its representations), Extras (when not empty); then the sections
   Volumes, Particles (each list with its frame row, representations and cell: Particles), Shapes, Measurements, each
   when not empty. Open until closed by the person: a structure, Components, Extras, each component, a section, a volume,
-  a particle list; the rest closed. The tree is as tall as its rows (a `fit` view part that shrinks to scroll), the
-  inspector right under it, never an empty band between them (as Snapshots' list).
+  a particle list; the rest closed. The tree is at least five rows tall, then as tall as its rows (a `fit` view part
+  that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
+  inspector right under it.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
@@ -485,11 +487,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
-  inspector kept; Space toggles at once; Enter activates; arrow keys move focus, never unpick), Escape unpicks, a node
-  that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never
-  replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation:
-  its component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
-  picked component.
+  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks and activates,
+  Shift+Enter adds to the pick; arrow keys move focus, never unpick; a right-click opens the row's "…" menu), Escape
+  unpicks, a node that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's
+  run never replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a
+  representation: its component; an Entities row's focus named by its words, Focus); a row with none, its node's
+  `opens`. F2 renames the picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,
@@ -1254,8 +1257,9 @@ edits are saved, never undone (plugin › Session › Snapshots).
   none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
   unpicks (the scene stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone,
   nothing is picked; Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
-  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row. The view
-  switches in place: no row is made again.
+  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
+  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
+  no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
@@ -1465,7 +1469,7 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
   open; cleared, the person's own open state returns.
 - **Groups** (preferences, `settings.set`, no undo step), folded: Appearance (`layout`: Theme, Legends, Messages: a
-  status message's seconds, 2–15, 5 by default, `followMessageSeconds`), Camera controls (not the canvas's Camera),
+  status message's seconds, 2–15, 3 by default, `followMessageSeconds`), Camera controls (not the canvas's Camera),
   Performance, Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither
   undone nor saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one
   row shown (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
