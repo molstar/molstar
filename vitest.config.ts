@@ -6,6 +6,7 @@
  */
 
 import { globSync, readFileSync } from 'node:fs';
+import { availableParallelism, totalmem } from 'node:os';
 import { basename } from 'node:path';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -127,7 +128,10 @@ const Alone = new Set([
   'packages/seq/examples/src/_test/plasmid.test.ts',
   'packages/seq/examples/src/_test/trna-scale.test.ts',
 ]);
-const setupFiles = [`${import.meta.dirname}/vitest.setup.ts`];
+// `scripts/test-memory/run.mjs` measures the tests' memory: its recorder is the first setup file of every project (its
+// `afterAll` then runs after `vitest.setup.ts`'s cleanup)
+const recorder = process.env.MOLSTAR_MEMORY_LOG ? [`${import.meta.dirname}/scripts/test-memory/record.mjs`] : [];
+const setupFiles = [...recorder, `${import.meta.dirname}/vitest.setup.ts`];
 // `--exclude` on the command line (the particles' tests left out of a run): a project's own `exclude`
 // replaces the root's, so the patterns given are read here and added to each project's
 const cliExclude = process.argv.flatMap((a, i, all) =>
@@ -136,6 +140,24 @@ const cliExclude = process.argv.flatMap((a, i, all) =>
     : a.startsWith('--exclude=')
       ? [a.slice('--exclude='.length)]
       : [],
+);
+
+// The run's memory (slice-8 MEMORY, `scripts/test-memory/run.mjs`; the numbers in the slice's `measurements/`). A
+// worker keeps every module its files import (`isolate: false`): what it holds after a collection grows to 300–430 MB
+// over a run and stays there (no file keeps more than its imports), but V8 collects lazily under its default heap limit
+// (a quarter of the machine), so a worker's heap ran to 900 MB and its RSS to 1.7 GB, and nine workers with the main
+// process to 7.3 GB: two runs at once swapped a 16 GB machine. So a worker's heap is bounded, which paces the collector
+// (no file comes near it), and a worker's RSS peaks at 0.9–1.3 GB; the workers are as many as the cores allow and as a
+// share of the memory affords at that peak each (five on 16 GB: the quick lane's tree at 5.3 GB, two runs fit; Struct*'s
+// files 26 s, 22 s at nine). `--maxWorkers` overrides it. No recycle: Vitest's (`vmMemoryLimit`) is the VM pools' only,
+// and the workers do not creep (about 1 MB a file). The heavy lane keeps its two workers and V8's limit (its full-size
+// fixtures).
+const WorkerHeapMB = 1024;
+const WorkerPeakBytes = 1.25 * 1024 ** 3;
+const MemoryShare = 0.4;
+const memoryWorkers = Math.max(
+  1,
+  Math.min(availableParallelism() - 1, Math.floor((totalmem() * MemoryShare) / WorkerPeakBytes)),
 );
 
 function lane(mode: string): Lane {
@@ -164,7 +186,7 @@ export default defineConfig(({ mode }) => {
       include: list.map((f) => f.path),
       exclude: [...new Set([...exclude, ...cliExclude])],
       isolate,
-      ...(isolate ? {} : { setupFiles }),
+      setupFiles: isolate ? recorder : setupFiles,
       sequence: { groupOrder },
       ...(groupOrder > 0 ? { fileParallelism: false } : {}),
     },
@@ -190,6 +212,8 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
+      // The other lanes bounded by memory as well as cores (below)
+      ...(l === 'heavy' ? {} : { maxWorkers: memoryWorkers, execArgv: [`--max-old-space-size=${WorkerHeapMB}`] }),
       // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
       // and environment) for the next file only if that file's environment is the same, so a project of mixed files
       // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.
