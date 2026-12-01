@@ -3451,13 +3451,14 @@ returned missing and left to the engine's default, the others still register. Wh
 ### Catalog
 
 Every representation type, color theme and size theme a form may offer, registered or not (`features/look/choices.ts`):
-the lazy types (`LazyRepresentations`: v5's registry beyond cartoon, ball and stick, spacefill — backbone, carbohydrate,
-ellipsoid, gaussian surface and volume, label, line, molecular surface, orientation, plane, point, putty), the lazy and
-engine color themes (`LazyThemes`, `EngineColorThemeNames`), a lazy extension's themes, the uncertainty size theme; each
-by the provider's own label and category, kept beside its loader so listing loads no theme (`choices.ts`, a chunk of its
-own loaded at the first form's read; a test holds them to the providers'). `scene.read-node` of a structure
-representation lists them in its `type`, `colorTheme` and `sizeTheme` (`lookCatalogDefinition`: appended, their case an
-empty group until loaded, the current choice always listed though it no longer applies) and names them in `pending`;
+the lazy types (`LazyRepresentations`: v5's registry beyond cartoon, ball and stick, spacefill — backbone, blob surface,
+carbohydrate, ellipsoid, gaussian surface and volume, label, line, molecular surface, orientation, plane, point,
+polyhedron, putty; each v5's entry, a test holds them to v5's `DefaultStructureRepresentations`), the lazy and engine
+color themes (`LazyThemes`, `EngineColorThemeNames`), a lazy extension's themes, the uncertainty size theme; each by the
+provider's own label and category, kept beside its loader so listing loads no theme (`choices.ts`, a chunk of its own
+loaded at the first form's read; a test holds them to the providers'). `scene.read-node` of a structure representation
+lists them in its `type`, `colorTheme` and `sizeTheme` (`lookCatalogDefinition`: appended, their case an empty group
+until loaded, the current choice always listed though it no longer applies) and names them in `pending`;
 `representation.update` registers a pick (`ensureLookNames`) before its option is looked up (against
 `currentDefinition`, as `scene.read-node` builds on: a cell's kept definition dates from its last update), a whole
 choice taking its case's defaults under the params it carries. **Only where it applies**: an unloaded entry is listed
