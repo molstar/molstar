@@ -81,8 +81,8 @@ Entries as `feedback.md` › How to add an entry:
 
 - The sequence band, unobserved residues (1TQN, ~261–268, the dashed loop in the canvas) — saw: their columns are bare
   black, which reads as a gap in the band rather than as residues — expected: a grey background on unobserved residues
-  (the author: "unobserved residues should have gray background maybe?"), as in Seq*'s own track conventions, so the
-  range stays readable and selectable — minor, question — shots/review-band-unobserved.webp — decision: open
+  (the author: "unobserved residues should have gray background maybe?"), so the range stays readable and selectable —
+  minor, question — shots/review-band-unobserved.webp — decision: open
 
 ### Snapshots and Story
 
