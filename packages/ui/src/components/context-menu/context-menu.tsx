@@ -61,11 +61,11 @@ export interface ContextMenuOptions {
    */
   readonly title?: string;
   /**
-   * How long the pointer rests on a submenu's row before its flyout opens, and on another row of its level before the
-   * flyout closes (the time to travel into it: arriving in the flyout cancels it); default 300 ms. 0 turns resting
-   * off: a click or a key opens a flyout, and it stays until another opens or it is closed. The tolerance for a
-   * diagonal move into a flyout is this time window, not a geometric triangle: crossing the rows between the row and
-   * the flyout inside it keeps the flyout, taking longer closes it.
+   * How long the pointer rests on a submenu's row before its flyout opens (with no flyout open); default 300 ms. 0 turns
+   * resting off: a click or a key opens a flyout, and it stays until another opens or it is closed. With a flyout open,
+   * another row of its level switches at once, unless the pointer heads into the flyout (menu aim, `aimsAt`: inside the
+   * triangle from where it was to the flyout's near corners): the flyout then stays, and the switch waits until the
+   * pointer stops (`AimStopMs`) or turns away. Why: a diagonal move into a flyout crosses the rows between.
    */
   readonly restMs?: number;
   /** A flyout closed alone (← or Escape, or the rest on another row), the menu still open. */
@@ -79,6 +79,39 @@ export interface ContextMenuOptions {
 
 /** The default rest, ms. */
 const DefaultRestMs = 300;
+
+/** How long the pointer stays still, while it aims at a flyout over another row, before that row takes over (ms). */
+export const AimStopMs = 100;
+
+/** A point of the viewport (client px). */
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Whether a move from `from` to `to` heads into `flyout` (menu aim): `to` lies inside the triangle from `from` to the
+ * flyout's two corners nearest the menu (its left edge when it is right of `from`, its right edge otherwise), widened a
+ * little so a move along its edge counts.
+ */
+export function aimsAt(from: Point, to: Point, flyout: { left: number; right: number; top: number; bottom: number }) {
+  if (from.x === to.x && from.y === to.y) return false;
+  const right = flyout.left >= from.x;
+  const x = right ? flyout.left : flyout.right;
+  // not moving toward its side
+  if (right ? to.x < from.x : to.x > from.x) return false;
+  const slack = 8;
+  const a = from;
+  const b = { x, y: flyout.top - slack };
+  const c = { x, y: flyout.bottom + slack };
+  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const d1 = side(a, b, to);
+  const d2 = side(b, c, to);
+  const d3 = side(c, a, to);
+  const neg = d1 < 0 || d2 < 0 || d3 < 0;
+  const pos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(neg && pos);
+}
 
 /** Where a menu goes: its corner (x, y), and where it goes instead when it would leave the window. */
 interface MenuPlace {
@@ -195,6 +228,8 @@ function openMenu(
   const flyouts: Flyout[] = [];
   let timer: unknown;
   let timerRow: HTMLElement | undefined;
+  // The pointer's last places, the latest first (menu aim: where it came from).
+  const pointer: Point[] = [];
   const stopTimer = () => {
     if (timer !== undefined) DomHost.clearTimeout(timer);
     timer = timerRow = undefined;
@@ -280,22 +315,34 @@ function openMenu(
         ) : null}
         {list.map((item, index) => {
           let row!: HTMLElement;
-          const rest = () => {
+          const rest = (e?: PointerEvent) => {
             if (restMs <= 0) return;
             const open = flyouts[depth];
             if (open?.row === row) return stopTimer();
-            if (timerRow === row) return;
-            stopTimer();
             const sub = !item.disabled && item.items?.length ? item : undefined;
-            // a row with a submenu opens it on rest; another row closes this level's flyout on rest (a diagonal
-            // move into the flyout cancels it)
+            // a row with a submenu opens it; another row closes this level's flyout
             if (!sub && !open) return;
-            timerRow = row;
-            timer = DomHost.setTimeout(() => {
+            const act = () => {
               timer = timerRow = undefined;
               if (sub) openFlyout(sub, row, depth, false);
               else closeFlyouts(depth);
-            }, restMs);
+            };
+            if (open) {
+              // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
+              // once it stops or turns away
+              stopTimer();
+              const to = e ? { x: e.clientX, y: e.clientY } : undefined;
+              const from = to && pointer.find((p) => p.x !== to.x || p.y !== to.y);
+              if (from && to && aimsAt(from, to, open.el.getBoundingClientRect())) {
+                timerRow = row;
+                timer = DomHost.setTimeout(act, AimStopMs);
+              } else act();
+              return;
+            }
+            if (timerRow === row) return;
+            stopTimer();
+            timerRow = row;
+            timer = DomHost.setTimeout(act, restMs);
           };
           row = (
             <button
@@ -311,9 +358,9 @@ function openMenu(
               data-tip={item.disabled}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
               onFocus={() => item.onActive?.()}
-              onPointerOver={() => {
+              onPointerOver={(e: PointerEvent) => {
                 if (!item.disabled) item.onActive?.();
-                rest();
+                rest(e);
               }}
               // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start
               onPointerMove={rest}
@@ -427,6 +474,11 @@ function openMenu(
     });
     on(window, 'resize', close);
     on(window, 'scroll', close, { capture: true });
+    // after the rows' own handlers (bubbling): a row reads where the pointer was before this move
+    on<PointerEvent>(window, 'pointermove', (e) => {
+      pointer.unshift({ x: e.clientX, y: e.clientY });
+      if (pointer.length > 3) pointer.length = 3;
+    });
   });
   mount.append(menu);
   // Measured once, now: the flip at the window's edges.

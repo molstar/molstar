@@ -14,3 +14,11 @@ about checked rows are here; the rest is in the code's comments and the styles s
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
   toggle (Scene's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu.
+
+## 2. Submenus: menu aim
+
+- With no flyout open, resting on a submenu's row (`restMs`, 300 ms) opens it. With one open, another row of its level
+  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the triangle from where it was to the
+  flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
+  it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
+  window alone switched or closed it under the pointer.

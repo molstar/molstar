@@ -8,7 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openContextMenu, openMenuBeside } from '../context-menu.js';
+import { AimStopMs, aimsAt, type ContextMenuItem, openContextMenu, openMenuBeside } from '../context-menu.js';
 
 afterEach(() => {
   // A menu left open is closed first (one Escape: a layer whose element is gone releases itself, so none is left to
@@ -484,6 +484,78 @@ describe('a submenu (a flyout)', () => {
       vi.advanceTimersByTime(300);
       expect(menus()).toHaveLength(2);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('menu aim: a flyout kept while the pointer heads into it', () => {
+  const items = (pick: () => void): ContextMenuItem[] => [
+    { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },
+    { id: 'hide', label: 'Hide', run: vi.fn() },
+    { id: 'reset', label: 'Reset', run: vi.fn() },
+  ];
+  // the flyout right of the menu, from y 0 to 100; the pointer on the menu at x 50
+  const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
+
+  it('is a triangle from where the pointer was to the flyout’s near corners', () => {
+    expect(aimsAt({ x: 50, y: 10 }, { x: 80, y: 25 }, Flyout)).toBe(true);
+    // straight down, away from it, or still
+    expect(aimsAt({ x: 50, y: 10 }, { x: 50, y: 40 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 10 }, { x: 30, y: 20 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 10 }, { x: 50, y: 10 }, Flyout)).toBe(false);
+    // a flyout on the left: its right edge
+    expect(aimsAt({ x: 250, y: 10 }, { x: 220, y: 30 }, { left: 0, right: 160, top: 0, bottom: 100 } as DOMRect)).toBe(
+      true,
+    );
+  });
+
+  it('a menu at a point and a menu beside a button: the diagonal keeps the flyout, a stop or a turn switches', () => {
+    vi.useFakeTimers();
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (
+        this.id.startsWith('msui-cm-sub') ? Flyout : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+      ) as DOMRect;
+    });
+    try {
+      const anchor = document.createElement('button');
+      const opens = [
+        (root: HTMLElement, list: ContextMenuItem[]) => openContextMenu(root, { x: 10, y: 20 }, list),
+        (root: HTMLElement, list: ContextMenuItem[]) => openMenuBeside(root, anchor, list),
+      ];
+      for (const open of opens) {
+        const root = document.createElement('div');
+        document.body.append(root, anchor);
+        const close = open(root, items(vi.fn()));
+        const menus = () => root.querySelectorAll('[role="menu"]').length;
+        const row = (id: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[id] as HTMLElement;
+        const move = (el: Element, x: number, y: number) => {
+          el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
+          el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+        };
+        // the rest opens Controls' flyout
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        expect(menus()).toBe(2);
+        // a diagonal toward it over Hide: kept while moving
+        move(row(1), 80, 25);
+        vi.advanceTimersByTime(AimStopMs - 10);
+        move(row(1), 110, 35);
+        vi.advanceTimersByTime(AimStopMs - 10);
+        expect(menus(), 'kept while aiming').toBe(2);
+        // the pointer stops on Hide: Hide takes over
+        vi.advanceTimersByTime(20);
+        expect(menus(), 'switched once still').toBe(1);
+        // opened again, then a move straight down onto Reset: switched at once
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        expect(menus()).toBe(2);
+        move(row(2), 50, 60);
+        expect(menus(), 'switched on a turn away').toBe(1);
+        close();
+      }
+    } finally {
+      rect.mockRestore();
       vi.useRealTimers();
     }
   });

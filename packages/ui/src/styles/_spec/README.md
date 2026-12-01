@@ -498,3 +498,4 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
   above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
   ArrowDown enters them, Enter picks the first.
+- **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
