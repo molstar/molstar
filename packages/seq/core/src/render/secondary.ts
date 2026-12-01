@@ -200,7 +200,7 @@ export const SecondaryType: LayerType<SecondaryPrep, SecondaryLay> = {
       return lay;
     }
     classify(lay, prep, ctx);
-    marks(lay, src, axis, config.squircleRatio, config.squircleMax, config.squircleMin);
+    marks(lay, src, axis, config.squircleRatio, config.squircleMax, config.squircleMin, config.lanePadding);
     lay.lane = grown(lay.lane, lay.m);
     lay.lane.fill(0, 0, lay.m);
     lay.index.build(lay.m, lay.lane, lay.mx0, lay.mx1, 1);
@@ -287,11 +287,24 @@ function classify(lay: SecondaryLay, prep: SecondaryPrep, ctx: LayoutContext) {
   }
 }
 
+/** The least mark height a feature track's inset leaves (px). */
+const MinMarkPx = 8;
+
 /** The marks: each shown row's pieces in view, with their round ends and the arrowhead of the strand holding the C end. */
-function marks(lay: SecondaryLay, src: LayerSource, axis: AxisTransform, ratio: number, max: number, min: number) {
+function marks(
+  lay: SecondaryLay,
+  src: LayerSource,
+  axis: AxisTransform,
+  ratio: number,
+  max: number,
+  min: number,
+  pad: number,
+) {
   const { rows, box } = lay;
   const px = 1 / axis.dpr;
-  const gap = box.height >= 6 ? 1 : 0;
+  // inside its track as a ranges lane's mark is (`lanePadding` above and below: one inset for the feature tracks), where
+  // that leaves a mark of `MinMarkPx`; a thin track (a text's underline) keeps its one-pixel gap
+  const gap = box.height >= 2 * pad + MinMarkPx ? pad : box.height >= 6 ? 1 : 0;
   lay.bandY = box.y + gap;
   lay.bandH = box.height - 2 * gap;
   const head = lay.bandH * HeadShare;
