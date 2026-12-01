@@ -51,3 +51,4 @@ mise.local.toml
 data/large/
 # development screenshots: never committed (the author, 2026-12-01)
 .scaffolds/**/shots/
+.scaffolds/struct/execution/foundations/references/
