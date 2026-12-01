@@ -72,6 +72,9 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
   const readsOf = (args: LoadTunnelsArgs): [string, string, string][] => {
     const server = (engineOf().config.get(TunnelsServerConfig.DefaultServerUrl) ?? ChannelsDbUrl).replace(/\/+$/, '');
     if (args.structure) {
+      // a structure's entry is the source: a source, an id or a URL beside it is an argument error, never ignored
+      if (args.source !== undefined || args.id !== undefined || args.url !== undefined)
+        throw codedError('struct.data.invalid', 'Give a structure, or a source with its ids or URL, not both');
       const s = ctx.models.scene.structureData(args.structure);
       if (!s) throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
       const m = s.models[0];

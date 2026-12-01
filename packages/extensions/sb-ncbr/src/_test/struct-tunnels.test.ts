@@ -96,6 +96,20 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect(assets.reads).toEqual([]);
   });
 
+  it('a structure with a source, an id or a URL beside it: an argument error, nothing read', async () => {
+    const { p, assets } = await setup({ [Pdb('1abc')]: channelsDbAnswer() });
+    const cif = chargesCif().replace('data_CHRG\n_entry.id CHRG', 'data_1ABC\n_entry.id 1ABC');
+    expect((await p.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' })).ok).toBe(true);
+    await p.settle();
+    const structure = p.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    for (const extra of [{ source: 'pdb' }, { id: '1tqn' }, { source: 'url', url: 'https://example.org/t.json' }]) {
+      const r = await run(p, 'sb-ncbr.load-tunnels', { structure, ...extra });
+      expect(r.ok).toBe(false);
+      expect(r.detail?.code).toBe('struct.data.invalid');
+    }
+    expect(assets.reads).toEqual([]);
+  });
+
   it("v5's sources: AlphaFill's models by UniProtKB accession (lower case), several ids, a URL", async () => {
     const af = `${ChannelsDbUrl}/channels/alphafill/q8w3k0`;
     const url = 'https://example.org/tunnels.json';
