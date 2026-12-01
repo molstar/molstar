@@ -84,6 +84,11 @@ Entries as `feedback.md` › How to add an entry:
   (the author: "unobserved residues should have gray background maybe?"), so the range stays readable and selectable —
   minor, question — shots/review-band-unobserved.webp — decision: open
 
+- Scene › Sequence › Style (Tracks, Text, Compact) — saw: Compact is a third style beside Text — expected: Compact is an
+  option of Text (Text chosen, then a Compact toggle or row height under it), two styles: Tracks and Text (the author:
+  "the compact version should be option of "text", not a separate category") — minor —
+  shots/review-sequence-style-compact.png — decision: open
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
