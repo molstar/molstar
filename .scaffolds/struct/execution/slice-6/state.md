@@ -5,12 +5,11 @@ Branch: `struct-viewer`   Head: `a57d67688`.
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; a DOM reset between files (TESTS-2's agent) before Gate 1.
+the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; TESTS-2's DOM reset merged (`4de3deab8`). Next: Gate 1, the author's look.
 
 ## In progress
 
-- 2026-12-01: TESTS-2's follow-up, the jsdom files' leaks across files since the split by environment (`theme.test.ts`
-  1 of 3 scoped runs), on TESTS-2's agent, worktree `.claude/worktrees/dom-reset`, base `97f68330a`.
+- Gate 1: the author's look at stage 1 (the merged `struct-viewer`).
 
 ## Owners
 
