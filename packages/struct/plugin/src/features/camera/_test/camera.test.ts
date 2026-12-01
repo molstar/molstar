@@ -113,6 +113,34 @@ describe('the camera commands', () => {
     }
   });
 
+  it('`config.camera.framePadding` frames on the canvas as headless: a target’s radius and the scene’s padded', async () => {
+    const padding = p.plugin.config.camera.framePadding;
+    expect(padding).toBeGreaterThan(0);
+    // headless first: the pending camera framed on the target's sphere, padded
+    await p.run('camera.frame', { target: 'ligand' });
+    const headless = (await p.run<CameraState>('camera.snapshot')).data!.radius;
+    const canvas = attach();
+    // how far the camera stands back from what it frames: a radius's distance on this frame (the stand-in's camera
+    // keeps its radius under its own `radiusMax`, so the distance is what tells)
+    const away = () => {
+      const c = canvas.camera.getSnapshot();
+      return Vec3.distance(c.position, c.target);
+    };
+    const near = (a: number, b: number) => expect(Math.abs(a - b) / b).toBeLessThan(0.01);
+    try {
+      // a target on the canvas: the same padded radius (the engine's sphere of the target, within a percent of ours)
+      await p.run('camera.frame', { target: 'ligand' });
+      near(away(), canvas.camera.getTargetDistance(headless));
+      // the scene: the visible sphere the canvas resolves its reset on, padded
+      expect((await p.run('camera.frame')).changed).toBe(true);
+      const visible = (canvas.canvas3d as unknown as { boundingSphereVisible: { radius: number } })
+        .boundingSphereVisible;
+      near(away(), canvas.camera.getTargetDistance(visible.radius * (1 + padding)));
+    } finally {
+      detach();
+    }
+  });
+
   it('sets the projection as desired state; a snapshot reads it back; set writes it', async () => {
     const canvas = attach();
     try {

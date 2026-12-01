@@ -2481,6 +2481,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
   `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
   origin. The other moves (`reset`, `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
+- **`framePadding` on both paths**: `camera.frame` adds `config.camera.framePadding` of the framed radius with a view
+  too: a target's as the engine's focus `extraRadius` (its sphere known now), the scene's by a snapshot provider the
+  canvas resolves at its reset (the visible sphere then). `camera.reset` stays the engine's (v5's Reset). Why: a
+  headless frame and the view's agree; the engine's default margin (4 Å) no longer applies to a frame.
 - **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
   lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
   keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in

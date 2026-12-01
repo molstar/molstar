@@ -34,6 +34,16 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
   return spheres;
 }
 
+/** The one sphere around `spheres` (the engine's focus combines them so: `focusSpheres`); none when there is none. */
+export function frameSphere(spheres: readonly Sphere3D[]): Sphere3D | undefined {
+  if (spheres.length <= 1) return spheres[0];
+  const helper = new BoundaryHelper('98');
+  for (const s of spheres) helper.includeSphere(s);
+  helper.finishedIncludeStep();
+  for (const s of spheres) helper.radiusSphere(s);
+  return helper.getSphere();
+}
+
 /**
  * The camera that frames `spheres` from `from` (its direction kept) on a `size` frame, `padding` of the radius added
  * (the engine's focus: `getFocus`); none when there is nothing.
@@ -44,15 +54,8 @@ export function headlessFrame(
   size: readonly [number, number],
   padding: number,
 ): Partial<Camera.Snapshot> | undefined {
-  if (spheres.length === 0) return;
-  let sphere = spheres[0];
-  if (spheres.length > 1) {
-    const helper = new BoundaryHelper('98');
-    for (const s of spheres) helper.includeSphere(s);
-    helper.finishedIncludeStep();
-    for (const s of spheres) helper.radiusSphere(s);
-    sphere = helper.getSphere();
-  }
+  const sphere = frameSphere(spheres);
+  if (!sphere) return;
   const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...from }, Viewport.create(0, 0, size[0], size[1]));
   return camera.getFocus(sphere.center, sphere.radius * (1 + padding));
 }

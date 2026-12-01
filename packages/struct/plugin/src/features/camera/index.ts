@@ -20,7 +20,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
-import { frameSpheres, headlessFrame } from './headless.js';
+import { frameSphere, frameSpheres, headlessFrame } from './headless.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
 import {
@@ -211,11 +211,25 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
         if (sameValue(before, model.view(id).value)) return Unchanged('The camera is already there');
         return { changed: true, message: 'Framed (applied when a view attaches)' };
       }
+      // `config.camera.framePadding` of the framed radius added, as headless: a target's sphere known now (the engine's
+      // focus given it as `extraRadius`), the scene's resolved by the canvas at its reset (a snapshot provider)
+      const padding = config.camera.framePadding;
       return move(
         args,
         () => {
-          if (loci) engine.managers.camera.focusLoci(loci, { durationMs: duration(args), ...ease() });
-          else engine.managers.camera.reset(undefined, duration(args), ease());
+          if (loci) {
+            const extraRadius = (frameSphere(frameSpheres(engine, loci))?.radius ?? 0) * padding;
+            engine.managers.camera.focusLoci(loci, { durationMs: duration(args), extraRadius, ...ease() });
+          } else {
+            engine.canvas3d?.requestCameraReset({
+              snapshot: (scene, camera) => {
+                const { center, radius } = scene.boundingSphereVisible;
+                return radius > 0 ? camera.getFocus(center, radius * (1 + padding)) : {};
+              },
+              durationMs: duration(args),
+              ...ease(),
+            });
+          }
         },
         'Framed',
       );
