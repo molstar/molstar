@@ -393,8 +393,7 @@ filter is installed. Filters are kept by owner (the focus's, a played animation'
   back, the canvas is disposed). An id is taken while its view attaches.
 - **Re-attaching**: the engine follows each attached canvas (`behaviors.canvas3d.attached`, a stream of the canvas
   attached now, `undefined` after a detach); its own followers (the animation loop's wake, particle tiles' camera) move
-  to the new canvas. `behaviors.canvas3d.initialized` tells only the first; Prism's sources stay on it, as Prism never
-  detaches.
+  to the new canvas. `behaviors.canvas3d.initialized` tells only the first.
 
 ## Ports
 
@@ -2210,10 +2209,10 @@ model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residu
 `granularity`); `granularity.hover` is the hover's (and the menu's) level without a Selection feature. Decided over a
 host switch (`levelSets`): one level, as v5's; a host wanting another hover level composes no Selection or passes
 `granularity`. Why: a chosen Chain that highlights a residue tells the person a click selects a residue. **All
-instances** (`element-instances`, `residue-instances`, `chain-instances`: v5's and Prism's) are the level in every
-instance (symmetry operator) of the structure, the engine's instance levels. Secondary structure is a residue until the
-engine has the level. A coarse level the hover compares by its unit or model (a move inside it can count as a new
-target: a label more, never a wrong one).
+instances** (`element-instances`, `residue-instances`, `chain-instances`: v5's) are the level in every instance
+(symmetry operator) of the structure, the engine's instance levels. Secondary structure is a residue until the engine
+has the level. A coarse level the hover compares by its unit or model (a move inside it can count as a new target: a
+label more, never a wrong one).
 
 - **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
   the structure under its conformation transform); its target names the topmost structure cell (the engine's
@@ -2721,10 +2720,10 @@ at the feature's disposal. Why: the minimal composition carries none of it.
   default. Why: a name the engine lacks is drawn by the registry's default (a secondary-structure cartoon in chain
   colors).
 - **A step's canvas is the runtime's** (its reset to the engine's defaults, then the document's `canvas` node), shown
-  through the look model (plugin › Canvas › Look and device): the picture is the document's, as in Mol\* and Prism.
-- **Parity** (`_test/parity.test.ts`): each step of each example story (`examples/mvs-stories`, offline) draws as on an
-  engine composed as Prism is: each representation's type, params and themes, the view's look and the look model's; a
-  difference kept is listed with its reason.
+  through the look model (plugin › Canvas › Look and device): the picture is the document's, as in Mol\*.
+- **Parity** (`_test/parity.test.ts`): each step of each example story (`examples/mvs-stories`, offline) draws as on a
+  reference engine (`DefaultPluginSpec` and the `MolViewSpec` behavior): each representation's type, params and themes,
+  the view's look and the look model's; a difference kept is listed with its reason.
 
 ### Opening files
 
