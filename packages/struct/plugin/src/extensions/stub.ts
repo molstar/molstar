@@ -11,7 +11,7 @@
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { StructCommand, StructCommandContext } from '../commands/types.js';
-import { kindOfTransformer } from '../session/language.js';
+import { kindOfTransformer } from '../session/kinds.js';
 import type { LazyStructExtension, StructExtension } from '../spec.js';
 
 type Def = CommandDefinition<StructCommandContext>;
