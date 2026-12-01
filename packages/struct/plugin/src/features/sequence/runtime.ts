@@ -766,6 +766,8 @@ export class SequenceRuntime {
                 const map = marks.value;
                 const colors = tones?.value ?? defaults!;
                 const by: { primary?: StructureElement.Loci; secondary?: StructureElement.Loci } = {};
+                // the owner's name of a tone, where it gave one (a mark's `name`), else the generic label
+                const names: { primary?: string; secondary?: string } = {};
                 for (const list of map.values())
                   for (const m of list) {
                     let l: StructureElement.Loci | undefined;
@@ -775,6 +777,7 @@ export class SequenceRuntime {
                       continue;
                     }
                     if (!l || StructureElement.Loci.isEmpty(l)) continue;
+                    if (m.name) names[m.tone] ??= m.name;
                     const had = by[m.tone];
                     by[m.tone] = had ? StructureElement.Loci.union(had, l) : l;
                   }
@@ -782,7 +785,10 @@ export class SequenceRuntime {
                 for (const tone of ['primary', 'secondary'] as const) {
                   const l = by[tone];
                   const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
-                  fn(MarkChannels[tone], t, { color: Color.toHexStyle(Color(colors[tone])), label: MarkLabels[tone] });
+                  fn(MarkChannels[tone], t, {
+                    color: Color.toHexStyle(Color(colors[tone])),
+                    label: names[tone] ?? MarkLabels[tone],
+                  });
                 }
               };
               send();

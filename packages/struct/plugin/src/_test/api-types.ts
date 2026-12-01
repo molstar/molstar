@@ -486,6 +486,8 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.commands.run('hover.set', { surface: 'sequence' });
   // @ts-expect-error: a mark's tone is primary or secondary
   await plugin.commands.run('highlight.mark', { owner: 'pae', target: 'A:1', tone: 'tertiary' });
+  // @ts-expect-error: a mark's name is text
+  await plugin.commands.run('highlight.mark', { owner: 'pae', target: 'A:1', name: 5 });
   // @ts-expect-error: `highlight.set` names its channel
   await plugin.commands.run('highlight.set', { target: 'A:1' });
 

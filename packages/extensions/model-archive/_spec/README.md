@@ -98,7 +98,7 @@ comments cite its sections.
   tones (`paeTones`: the look's `marking.markPrimaryColor` and `markSecondaryColor`, fuchsia and, in the app, red (the engine's brown), apart
   from pLDDT's bands; following a look change; none fixed in the plot) by `highlight.mark` owned by the pane's id, so
   the viewer clears them when the pane closes (EC-226), and the plot unmarks them when it goes (another structure, its
-  PAE gone). Select selects both ranges. **The box's hit test**: an edge is grabbed 6 px outside it and at most a third
+  PAE gone). The marks carry the owner's names (`highlight.mark`'s `name`: "Aligned range", "Scored range"), which the band's legend shows. Select selects both ranges. **The box's hit test**: an edge is grabbed 6 px outside it and at most a third
   of the box's side inside, the nearer of two opposite edges, so a small box keeps a middle that moves it (all four
   edges at once collapsed it to a cell); a press off the box draws a new one, released without a drag it clears the box
   (a box filling the plot leaves no room to draw: its ✕, Escape); Escape during a drag ends it, the box as it was. **Its

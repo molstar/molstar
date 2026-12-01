@@ -2151,7 +2151,7 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 
 `plugin.models.highlight`: `channels` (a map by channel; `hover` read live from the hover model, the others set by
 `highlight.set { channel, target }`, cleared by `highlight.clear { channel? }`) and `marks` (by owner:
-`highlight.mark { owner, target, tone?, dim? }`, one mark per tone, a new one of a tone replacing it;
+`highlight.mark { owner, target, tone?, dim?, name? }` (`name`: what the owner calls the range, "Aligned range"), one mark per tone, a new one of a tone replacing it;
 `highlight.unmark { owner, target? }`). A channel is written only when its target changes (`changed: false` otherwise).
 2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's).
 **Marks are their own channel in 3D**, drawn always while their owner has them, under the one highlight: each tone a
@@ -2714,8 +2714,8 @@ and SeqViewSpec loading work with no UI (a host, a test).
   value, Seq\*'s `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band.
   The marks (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks
   of a tone in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary`
-  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named "Marked (primary)" and "Marked
-  (secondary)" in its legend (any owner's: a mark carries no name), each in its tone (`CanvasModel.markTones`, the
+  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the owner's mark `name` ("Aligned range") in its legend, else "Marked (primary)" and "Marked
+  (secondary)", each in its tone (`CanvasModel.markTones`, the
   engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
   structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
   chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).

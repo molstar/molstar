@@ -23,6 +23,8 @@ export interface HighlightMark {
   readonly tone: 'primary' | 'secondary';
   /** Dim what is outside the mark (a plot's box). */
   readonly dim: boolean;
+  /** What the owner calls it ("Aligned range"): the band's legend names the tone by it. */
+  readonly name?: string;
 }
 
 /** `plugin.models.highlight`. */
@@ -155,11 +157,11 @@ export class HighlightModel implements StructHighlightModel {
     }
   }
 
-  mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false): boolean {
+  mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false, name?: string): boolean {
     const list = this.#marks.value.get(owner) ?? [];
-    if (list.some((m) => m.tone === tone && m.dim === dim && same(m.target, target))) return false;
+    if (list.some((m) => m.tone === tone && m.dim === dim && m.name === name && same(m.target, target))) return false;
     // one mark per tone: a new one of a tone replaces the old (a box dragged again)
-    const next = [...list.filter((m) => m.tone !== tone), { target, tone, dim }];
+    const next = [...list.filter((m) => m.tone !== tone), { target, tone, dim, ...(name ? { name } : {}) }];
     const map = new Map(this.#marks.value);
     map.set(owner, next);
     this.version++;
