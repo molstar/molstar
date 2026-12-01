@@ -180,6 +180,13 @@ Entries as `feedback.md` › How to add an entry:
   card and Share; whether the plugin's command goes too (or stays, unused, for another app) is to settle at sorting. A
   v5-fidelity exception, by the author's decision: recorded in the viewer's `_spec`.
 
+### Settings
+
+- Settings › Search settings — saw: the search field scrolls away with the content — expected: sticky at the top of the
+  panel while the settings scroll (the author: "search settings should be sticky?"); Scene's and the State tree's
+  filters likewise, one shared panel pattern — minor — shots/review-settings-search.png,
+  shots/review-settings-search-scrolled.png — decision: open
+
 ### PyMOL / VMD console
 
 - Console, `set transparency, 1.0, sele` and `set cartoon_transparency, 1, sele` (1TQN) — saw: "Made 164 atoms 0%
