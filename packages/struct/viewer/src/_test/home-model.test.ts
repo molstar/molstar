@@ -92,6 +92,10 @@ describe('the session line (F-HOME-1)', () => {
     expect(m.session.value).toBeUndefined();
     await ids(m, '1cbs').run();
     await plugin.settle();
+    // a subscriber gets the current value at once, as a state's
+    const seen: unknown[] = [];
+    plugin.models.session.summary.subscribe((v) => seen.push(v)).unsubscribe();
+    expect(seen).toEqual([expect.objectContaining({ title: '1CBS' })]);
     expect(m.session.value).toMatchObject({
       title: '1CBS',
       structures: 1,

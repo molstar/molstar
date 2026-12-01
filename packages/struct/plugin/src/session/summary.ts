@@ -27,7 +27,8 @@ export interface SessionSummary {
 
 /**
  * The summary as a state that follows the scene only while something listens: a read of `value` with no listener
- * counts once (it asks for the facts, as a reader does); nothing is counted while nobody reads it.
+ * counts once (it asks for the facts, as a reader does); nothing is counted while nobody reads it. `subscribe` replays
+ * the current value as a `State`'s does.
  */
 export class LazySessionSummary extends Listened<SessionSummary | undefined> {
   #following: ReturnType<typeof followSummary> | undefined;
@@ -45,6 +46,15 @@ export class LazySessionSummary extends Listened<SessionSummary | undefined> {
     const v = once.summary.value;
     once.stop();
     return v;
+  }
+
+  /** As a state's: the current value at once, then each change (`listen` tells changes only). */
+  override subscribe(
+    observer?: Parameters<Listened<SessionSummary | undefined>['subscribe']>[0],
+  ): ReturnType<Listened<SessionSummary | undefined>['subscribe']> {
+    const sub = super.subscribe(observer);
+    if (!sub.closed) (sub as unknown as { next(v: SessionSummary | undefined): void }).next(this.value);
+    return sub;
   }
 
   protected override onFirst(): void {
