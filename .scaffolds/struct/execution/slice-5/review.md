@@ -200,6 +200,29 @@ Entries as `feedback.md` › How to add an entry:
   leaves that triangle — major — shots/review-submenu-aim.png — decision: open. One shared pattern in `@molstar/ui`'s
   menu, so every submenu gets it.
 
+### Interaction patterns (Linear's UX tricks)
+
+The author asked for "other linear UX tricks we could use"; picked (the author, 2026-12-01: "yes, add them with those
+four picks"). Each one shared pattern in `@molstar/ui`, used by every view (`ui-fixes-as-common-patterns`).
+
+- **Picked**, decision: open (here or next):
+  - Menus open on press: menus and ⋯ open on `pointerdown`; drag onto an item and release runs it (one gesture, not two
+    clicks).
+  - Tooltips instant after the first: once one has shown, the next ones in a toolbar appear with no delay (the stage
+    tools, Measure, the rail).
+  - Arrow keys in lists: ↑/↓ through Scene, State tree and Snapshots rows; Enter opens a row, Space shows or hides it
+    (with Snapshots' row selection, above).
+  - Right-click = ⋯: right-clicking a row (Scene, State tree, Snapshots) opens the same menu as its ⋯.
+- **Not picked, kept for later** (decision: next or never):
+  - Type to jump in an open menu (long lists such as Color theme).
+  - A row's shortcut shown in every menu item and tooltip (ours do in places).
+  - Two-key shortcuts (`G` then `S` Scene, `G` then `T` State tree).
+  - Focus rings for the keyboard only (`:focus-visible`).
+  - The command menu scoped to the selection (its actions first).
+  - Shift-click ranges and ⌘-click in lists.
+  - Peek: hold Space on a snapshot or preset to preview it, release to go back.
+  - The change shown before it settles (the eye, renames, reorders; the Entities eye that rebuilds).
+
 ### Settings
 
 - Settings › Search settings — saw: the search field scrolls away with the content — expected: sticky at the top of the
