@@ -1,0 +1,32 @@
+# The tests' memory, as the OS sees it (slice-8 MEMORY, 2026-12-02; node scripts/test-memory/run.mjs; 10 cores, 16 GB;
+# each run alone: 1-minute load under 6 and no other vitest on the machine; particles excluded)
+
+                          before (9 workers, V8's heap limit)   after (5 workers, --max-old-space-size=1024)
+quick lane  tree peak RSS   7,344 MB (main 1,435 MB)              5,358 MB
+            worker peak     1,704 MB max, 265 median              1,172 MB max
+            end-of-file heap  882 MB max (uncollected)              568 MB max
+            wall            84 s whole repo                       73 s (65-88 s over runs); Struct* files 26 s (22 s at 9)
+medium lane tree peak RSS   6,333 MB                              4,304 MB
+            worker peak     1,032 MB max                          1,161 MB max
+            wall            24 s                                  34 s
+
+# What a worker keeps (collected before each reading, retained-*.txt): at most 401 MB (quick) and 309 MB (medium)
+# before, 433 MB after (five workers, more files each); a worker's floor creeps about 1 MB a file. No file keeps more
+# than its imports: the files over 50 MB are a worker's first import of the Struct* viewer or plugin (~110 MB, from a
+# heap of ~188 MB); the next such file in the worker keeps 10-30 MB. The growths in heap-quick.txt were garbage not yet
+# collected. The brief's named files, what each kept (MB, end - start, collected):
+    0   11->11 packages/core/src/math/geometry/_test/periodic-box.test.ts
+  116  188->304 packages/extensions/model-archive/src/_test/struct-viewer.test.tsx
+    0  275->275 packages/seq/core/src/runtimes/_test/gff-bounds.test.ts
+    0  343->343 packages/seq/examples/src/_test/msgpack.test.ts
+   10  314->324 apps/struct-viewer/src/_test/compose.test.ts
+   16  195->211 packages/seq/examples/src/_test/views.test.ts
+    0  321->321 packages/seq/core/src/runtimes/_test/bed.test.ts
+   11  304->315 packages/struct/viewer/src/_test/places.test.tsx
+   30  285->315 packages/core/src/repr/patch/_test/scale.test.ts
+   20   78->98 packages/seq/storybook/src/_stories/features/genome-ring/_test/genome-ring-stories.test.ts
+    7  305->312 packages/ui/src/stage/_test/stage.test.tsx
+    2  328->330 packages/extensions/anvil/src/_test/struct-plugin.test.ts
+    3  284->287 packages/seq/storybook/src/_stories/support/_test/dropped-file.test.ts
+  109  188->297 packages/struct/viewer/src/_test/selection-view.test.tsx
+    4  328->332 packages/extensions/assembly-symmetry/src/_test/struct-viewer.test.tsx
