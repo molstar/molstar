@@ -486,8 +486,7 @@ export class SequenceRuntime {
         }
       } else {
         const parsed = parseJson(decoder.decode(bytes));
-        if (!parsed.node || parsed.node.kind !== 'spec')
-          throw invalid(parsed.issues[0]?.message ?? 'the root is not a SeqViewSpec');
+        if (!parsed.node || parsed.node.kind !== 'spec') throw invalid('not a SeqViewSpec spec or archive');
         root = parsed.node;
       }
       // its reads are the file's (plugin › Security › Files): an archive's stay in it; a JSON spec's locations asked

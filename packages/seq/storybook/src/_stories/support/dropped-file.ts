@@ -13,6 +13,7 @@ import {
   SeqRuntime,
   FastaRuntime,
 } from '@molstar/seq-core/data';
+import { readArchive } from '@molstar/seq-core/data/archive';
 import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
 import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import { createSeqSpec, type SeqSpecBuilder } from '@molstar/seq-core/lang';
@@ -94,6 +95,16 @@ export function formatOfName(name: string): { readonly format: string } | { read
 export type Dropped =
   | { readonly spec: Node; readonly format: string; readonly summary: string }
   | { readonly refused: string };
+
+const isZip = (b: Uint8Array) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4;
+
+/** An archive's spec (its files are not served by the assets port: the spec shows what it needs of the dropped bytes). */
+async function specOfArchive(name: string, bytes: Uint8Array): Promise<Dropped> {
+  const read = await readArchive(bytes);
+  if (!read.archive) return { refused: `${name} is not a Seq* archive: ${read.issues[0]?.message ?? 'unreadable'}` };
+  const n = read.archive.files.size;
+  return { spec: read.archive.spec, format: 'seq', summary: `seq archive: a spec and ${n} file${n === 1 ? '' : 's'}` };
+}
 
 const isGzip = (b: Uint8Array) => b.length >= 2 && b[0] === 0x1f && b[1] === 0x8b;
 
@@ -199,6 +210,8 @@ export async function specOfDropped(name: string, bytes: Uint8Array): Promise<Dr
   const named = formatOfName(name);
   if ('refused' in named) return named;
   const { format } = named;
+  // `.seq` is a zip archive or a recorded source in text, told apart by content: the zip magic is the archive
+  if (format === 'seq' && isZip(bytes)) return specOfArchive(name, bytes);
   const mismatch = sniff(name, format, bytes);
   if (mismatch) return { refused: mismatch };
   const opened = await openDropped(name, format, bytes);

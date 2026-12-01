@@ -480,6 +480,30 @@ describe('data.load-svs', () => {
     expect(q.models.scene.resolveStructures().refs).toEqual([]);
   });
 
+  it('`.seq` is a zip archive or a text spec, told apart by content (garbage fails `struct.svs.invalid`)', async () => {
+    const enc = new TextEncoder();
+    const index = { archive: 'seq', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
+    const zipped = new Uint8Array(
+      await zip(SyncRuntimeContext, {
+        'index.json': enc.encode(JSON.stringify(index)),
+        'spec.json': enc.encode(svsOf1tup()),
+        '1tup.bcif': bytesOf('1tup.bcif'),
+      }),
+    );
+    const q = await make();
+    const a = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'a.seq', bytes: zipped }] }));
+    expect(a.structures).toHaveLength(1);
+    expect(q.models.sequence.source.value).toBe('svs');
+    const q2 = await make();
+    await load1tup(q2);
+    const t = await q2.commands.run('data.load-files', { files: [{ name: 't.seq', bytes: enc.encode(svsOf1tup()) }] });
+    expect(t.ok).toBe(true);
+    expect(q2.models.sequence.source.value).toBe('svs');
+    const g = await q2.commands.run('data.load-files', { files: [{ name: 'g.seq', bytes: enc.encode('garbage') }] });
+    expect(g.ok).toBe(false);
+    expect((g as { detail?: { code?: string } }).detail?.code).toBe('struct.svs.invalid');
+  });
+
   it('the spec’s own issues are the load’s issues (`struct.svs.issue`), and it still loads', async () => {
     const q = await make();
     await load1tup(q);

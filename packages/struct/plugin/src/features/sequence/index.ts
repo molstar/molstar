@@ -137,13 +137,17 @@ export interface SequenceState {
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
 
-/** SeqViewSpec as JSON (`.svsj`, a tree whose root is `spec`) and Seq*'s archive (`.seq`: a zip with `index.json`). */
+/**
+ * SeqViewSpec as JSON (`.svsj`, or `.seq`: a tree whose root is `spec`) and Seq*'s archive (`.seq`: a zip with
+ * `index.json`). `.seq` is either, told apart by content: the zip magic is the archive, any other `.seq` file is read as a
+ * spec (and refused by `data.load-svs` when it is none).
+ */
 export const SvsFormats: readonly StructFormat[] = [
   {
     id: 'svsj',
     label: 'SeqViewSpec',
     category: 'svs',
-    extensions: ['svsj'],
+    extensions: ['svsj', 'seq'],
     binary: false,
     command: 'data.load-svs',
     sniff: (h) => /^\s*\{\s*"kind"\s*:\s*"spec"/.test(ascii(h, 256)),
@@ -155,7 +159,7 @@ export const SvsFormats: readonly StructFormat[] = [
     extensions: ['seq'],
     binary: true,
     command: 'data.load-svs',
-    sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004' && ascii(h, 4096).includes('index.json'),
+    sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004',
   },
 ];
 
