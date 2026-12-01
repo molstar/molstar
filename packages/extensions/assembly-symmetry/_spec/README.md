@@ -88,7 +88,8 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   is a means, not a state the person manages.
 - **The line**: "Fetching from RCSB PDB…", "RCSB PDB failed", "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1
   only" (fetched), "Show fetches from RCSB PDB" (before a fetch).
-- **The eye**: the axes (`show` with `visible`, fetching first).
+- **The eye**: the axes, the body's Show exactly (`eye.first`: `fetch`, then `show` with `visible` where there are
+  axes).
 - **The body**: before a fetch, the hint and Show (the same action: `fetch`, then `show` when there are axes, so an
   answer of C1 only is the row's reason alone, said once); fetching, a line; a failure naming the service with Retry
   (Show again, EC-223); C1 only (the unavailable reason replaces the body); then the Symmetry select only when there is

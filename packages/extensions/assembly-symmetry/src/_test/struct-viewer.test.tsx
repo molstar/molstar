@@ -159,12 +159,13 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[role="switch"][aria-label="Color by cluster"]')).toBeTruthy();
   });
 
-  it('C1 only (a runtime answer): the row stays, muted, its reason its description; its compact body gone; the status says it once (ui tree §4)', async () => {
+  it('C1 only (a runtime answer), found by the eye as Show finds it: the row stays, muted, its reason its description; the status says it once, no refused Show (ui tree §4)', async () => {
     await open(heterodimerCif(), AsymmetricSymmetry);
     expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
     await settle();
-    await pick();
-    await click(button(body()!, 'Show'));
+    // the eye: one action, as the body's Show (fetched first, nothing shown where there is nothing to show)
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    expect(viewer!.status.log.entries.value.filter((e) => e.kind === 'error')).toEqual([]);
     const row = symmetryRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');

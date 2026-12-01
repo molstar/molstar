@@ -151,7 +151,12 @@ export const SymmetryOtherRow: SceneOtherRowPart = {
       ),
     ),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
-  eye: { shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)), command: Ids.show },
+  // one action, the body's Show's: fetched first, the axes shown where there are some (C1 only: the row's reason)
+  eye: {
+    shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)),
+    command: Ids.show,
+    first: { command: Ids.fetch, ready: (on) => phaseOf(rowOf(on).value) === 'ready' },
+  },
   view: Body,
 };
 
