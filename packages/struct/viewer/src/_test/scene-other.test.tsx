@@ -113,6 +113,22 @@ describe("Scene's other rows", () => {
     expect(marker.textContent).toContain('one mark');
     // no eye and no Open where the extension gives none
     expect(marker.querySelectorAll('button')).toHaveLength(0);
+    // the eye's column (ui's RowMore): an Extras row without a "…" keeps its slot after the eye, as a row with one
+    // (the structure's) has it, so every eye lines up
+    const slot = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('[data-row-more]')];
+    const withMenu = [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) =>
+      slot(r)[0]?.querySelector('button[aria-haspopup="menu"]'),
+    )!;
+    expect(withMenu, 'a row with a "…"').toBeTruthy();
+    for (const row of [stand, withMenu]) {
+      expect(slot(row)).toHaveLength(1);
+      const eye = [...row.querySelectorAll('button')].find((b) =>
+        b.getAttribute('aria-label')?.startsWith('Show or hide'),
+      );
+      // the slot follows the eye in the trailing order
+      expect(eye!.compareDocumentPosition(slot(row)[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(slot(stand)[0].querySelector('button')).toBeNull();
     // the line follows its state
     on.line.set('3 marks');
     flush();

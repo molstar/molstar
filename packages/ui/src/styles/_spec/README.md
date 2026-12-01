@@ -515,3 +515,5 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
   `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
   read as two kinds of control.
+- **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
+  one column on every row of a list (Scene's rows and its Extras').
