@@ -9,9 +9,13 @@
 // The canvas tells Shift by its pointer, a surface without one (the band, a row) or the viewer's keys by `hover.shift`.
 
 import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
+import { Interval } from '@molstar/core/data/int/interval';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { applyGranularity } from '../../../selection/pick.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
+import { spanBetween } from '../../../selection/sel.js';
 import { click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
 let p: PointerTestPlugin;
@@ -98,5 +102,36 @@ describe('the Shift gesture (plugin › Selection › Extend)', () => {
     const preview = write.mock.calls.at(-1)![0].loci as StructureElement.Loci;
     expect(StructureElement.Loci.areEqual(preview, StructureElement.Loci.extendToWholeResidues(at('A:30')))).toBe(true);
     write.mockRestore();
+  });
+
+  it('Shift held, a move within the hovered residue: no span made, nothing written again', async () => {
+    await p.run('selection.set', { target: 'A:10' });
+    const residue = at('A:20');
+    const atoms = StructureElement.Loci.toStructure(residue).elementCount;
+    shiftHover(StructureElement.Loci.firstElement(residue), true);
+    await p.settle();
+    const span = vi.spyOn(p.models.selection, 'extendSpan');
+    const write = vi.spyOn(p.engine.managers.interactivity.lociHighlights, 'highlight');
+    const unit = residue.elements[0];
+    for (let i = 0; i < Math.min(atoms, 4); i++) {
+      const one = OrderedSet.getAt(unit.indices, i);
+      shiftHover(
+        StructureElement.Loci(residue.structure, [{ unit: unit.unit, indices: OrderedSet.ofSingleton(one) }]),
+        true,
+      );
+      await p.settle();
+    }
+    expect(span).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    span.mockRestore();
+    write.mockRestore();
+  });
+
+  it('the span’s ends on whole residues: a range as it is (no copy), the same atoms as the level makes', async () => {
+    const from = at('A:10');
+    const to = at('A:40');
+    const span = spanBetween(from, to, 'residue');
+    expect(span.elements[0].indices).toSatisfy((x: unknown) => Interval.is(x as never));
+    expect(StructureElement.Loci.areEqual(span, applyGranularity(span, 'residue'))).toBe(true);
   });
 });

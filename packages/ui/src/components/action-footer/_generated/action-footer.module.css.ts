@@ -104,7 +104,12 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   color: var(--msui-text-muted);
   flex: 0 auto;
 
-  &:hover:not(:disabled) {
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-text);
 
     & > span {
