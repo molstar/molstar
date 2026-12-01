@@ -9,7 +9,6 @@
 // with no kinemage fails the load (v5's reader warns and succeeds with nothing). Imported only by the stub's `load`.
 
 import { StateObjectRef } from '@molstar/core/state';
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
 import type { StructExtension } from '@molstar/struct-plugin';
 import {
   KINFormatProvider,
@@ -25,7 +24,7 @@ import type { KinemageData } from '../prop.js';
 import { KinemageId, KinFormatInfo } from './types.js';
 
 /** v5's reader, whose parse fails on a file with no kinemage (v5's returns nothing: an empty success). */
-const KinReader = DataFormatProvider({
+const KinReader: typeof KINFormatProvider = {
   ...KINFormatProvider,
   parse: async (plugin, data) => {
     const parsed = await KINFormatProvider.parse(plugin, data);
@@ -42,7 +41,7 @@ const KinReader = DataFormatProvider({
     if (!parsed?.visControllers?.length || !lists) throw new Error('The file holds no kinemage (no list to draw)');
     return parsed;
   },
-});
+};
 
 /** Kinemage, loaded: what the stub (`Kinemage`) declares. */
 export const KinemageLoaded: StructExtension = {
