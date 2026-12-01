@@ -172,16 +172,16 @@ async function main() {
   showState();
 
   // two Struct* viewers on a page (viewer › Hosts › Embedding): each its own plugin, keeping nothing
+  const cameras = linkCameras();
   const make = (id: string) =>
     createStructViewerHost(element(`#${id}`), {
-      pluginSpec: BondProvidersPluginSpec(),
+      pluginSpec: BondProvidersPluginSpec(cameras),
       viewerSpec: BondProvidersViewerSpec(),
       options: { panel: 'collapsed' },
     });
   const hosts = await Promise.all([make('served'), make('tested')]);
   (window as unknown as { hosts: StructViewerHost[] }).hosts = hosts;
   const [served, tested] = hosts.map((h) => h.plugin);
-  linkCameras([served, tested]);
 
   const bondsOf = (s: PageState): Bonds =>
     s.provider === Perception

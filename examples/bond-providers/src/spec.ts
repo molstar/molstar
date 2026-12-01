@@ -8,16 +8,16 @@
 import type { StructPluginSpec } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { DefaultStructViewerSpec, type StructViewerSpec } from '@molstar/struct-viewer';
-import { BondProviders } from './extension.js';
+import { bondProviders, type CameraLink } from './extension.js';
 
 /**
- * The default Struct* plugin with the example's extension (`BondProviders`: its providers, the bond-orders extension's
+ * The default Struct* plugin with the example's extension (`bondProviders`, its cameras in `cameras`: its providers, the bond-orders extension's
  * perception, the ball-and-stick preset and the loads) beside the default registry's bonds (`DefaultBonds`: 'none' and
  * 'per-unit').
  */
-export function BondProvidersPluginSpec(): StructPluginSpec {
+export function BondProvidersPluginSpec(cameras?: CameraLink): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
-  return { ...spec, extensions: [...(spec.extensions ?? []), BondProviders] };
+  return { ...spec, extensions: [...(spec.extensions ?? []), bondProviders(cameras)] };
 }
 
 /** The default Struct* viewer. */

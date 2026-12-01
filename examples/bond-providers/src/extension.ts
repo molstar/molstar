@@ -13,6 +13,7 @@ import { CCDFormat } from '@molstar/model/formats/structure/mmcif';
 import { ComponentBond } from '@molstar/model/formats/structure/property/bonds/chem_comp';
 import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
 import type { Model } from '@molstar/model/model/structure/model';
+import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import { ParseCif } from '@molstar/plugin/state/formats/cif';
@@ -30,8 +31,6 @@ import {
   repr,
   type StructCommand,
   type StructExtension,
-  type StructModels,
-  type StructPlugin,
   type StructPreset,
 } from '@molstar/struct-plugin';
 import { CommonPresetParts } from '@molstar/struct-plugin/features/look/presets';
@@ -100,14 +99,6 @@ export interface Loaded {
   structure: string;
 }
 
-const Engines = new WeakMap<StructModels, PluginContext>();
-
-function engineOf(models: StructModels) {
-  const engine = Engines.get(models);
-  if (!engine) throw new Error('The bond providers example is not loaded.');
-  return engine;
-}
-
 /**
  * An entry's first model; a CCD file's models are its ideal coordinates then its model ones, each when present
  * (`trajectoryFromCCD`).
@@ -122,7 +113,7 @@ async function modelIndexOf(trajectory: StateObjectSelector<SO.Molecule.Trajecto
   throw new Error(`${args.label} has no ${args.coords} coordinates.`);
 }
 
-function commands(models: StructModels): StructCommand[] {
+function commands(engineOf: () => PluginContext): StructCommand[] {
   const load: StructCommand<LoadArgs, Loaded> = {
     id: 'bond-providers.load',
     title: 'Load for the bond providers',
@@ -138,7 +129,7 @@ function commands(models: StructModels): StructCommand[] {
       bonds: PD.Value<Bonds | undefined>(undefined),
     }),
     async run(args) {
-      const engine = engineOf(models);
+      const engine = engineOf();
       const state = engine.state.data;
       const raw = await engine.builders.data.rawData(
         { data: args.data, label: args.label },
@@ -163,7 +154,7 @@ function commands(models: StructModels): StructCommand[] {
             name: 'model',
             params: args.bonds ? { bonds: { name: args.bonds.provider, params: args.bonds.params } } : {},
           },
-        } as never);
+        });
       structure.apply(CustomStructureProperties);
       await b.commit({ revertOnError: true });
       return {
@@ -184,7 +175,7 @@ function commands(models: StructModels): StructCommand[] {
       removals: PD.Value<Removals>({ removeHydrogens: false, removeCharges: true }),
     }),
     async run(args) {
-      const engine = engineOf(models);
+      const engine = engineOf();
       await engine.state.data.build().to(args.parse).update(args.removals).commit({ revertOnError: true });
       return { changed: true, message: 'Parsed again with the removals' };
     },
@@ -201,7 +192,7 @@ function commands(models: StructModels): StructCommand[] {
     effect: 'read',
     params: () => ({ trajectory: PD.Text(''), modelIndex: PD.Numeric(0) }),
     async run(args) {
-      const t = engineOf(models).state.data.cells.get(args.trajectory)?.obj?.data as
+      const t = engineOf().state.data.cells.get(args.trajectory)?.obj?.data as
         | SO.Molecule.Trajectory['data']
         | undefined;
       if (!t) return { changed: false, data: false };
@@ -215,67 +206,80 @@ function commands(models: StructModels): StructCommand[] {
 }
 
 /**
- * The example's extension: the example's providers and the bond-orders extension's entry (`BondOrders`: bond-order
- * perception) beside the default registry's (`DefaultBonds`: 'none' and 'per-unit'), the ball-and-stick preset, and the
- * loads.
+ * Cameras kept together (`linkCameras`): each plugin's extension joins it in its engine hook and leaves with it.
+ * Whichever camera moves, the others cut to its view; a view set on a camera is not heard back from it.
  */
-export const BondProviders: StructExtension = {
-  id: 'bond-providers',
-  title: 'Bond providers (example)',
-  engine: { registry: [NaiveBonds, BondOrders] },
-  presets: [BallAndStickPreset as StructPreset],
-  commands: (ctx) => commands(ctx.models),
-  engineHook(ctx) {
-    Engines.set(ctx.models, ctx.engine);
-    return () => {
-      Engines.delete(ctx.models);
-    };
-  },
-};
+export interface CameraLink {
+  join(engine: PluginContext): () => void;
+}
+
+export function linkCameras(): CameraLink {
+  const engines = new Set<PluginContext>();
+  // the view each camera was last set to: its frame showing it again is not a move of its own (no echo)
+  const lastSet = new Map<PluginContext, { position: Vec3; target: Vec3 }>();
+  const near = (a: Vec3, b: Vec3, eps: number) => Vec3.distance(a, b) <= eps;
+  const follow = (source: PluginContext, canvas: Canvas3D) => {
+    const s = canvas.camera.state;
+    const last = lastSet.get(source);
+    const eps = 1e-6 * Math.max(1, Vec3.distance(s.position, s.target));
+    if (last && near(last.position, s.position, eps) && near(last.target, s.target, eps)) return;
+    for (const other of engines) {
+      const to = other.canvas3d;
+      if (other === source || !to) continue;
+      const view = { position: Vec3.clone(s.position), target: Vec3.clone(s.target), up: Vec3.clone(s.up) };
+      to.camera.setState({ mode: s.mode, fov: s.fov, radius: s.radius, ...view }, 0);
+      to.camera.transition.complete();
+      // what the camera took (it clamps the radius to its scene's), not what it was given
+      lastSet.set(other, {
+        position: Vec3.clone(to.camera.state.position),
+        target: Vec3.clone(to.camera.state.target),
+      });
+      to.requestDraw();
+    }
+  };
+  return {
+    join(engine) {
+      engines.add(engine);
+      // the canvas this engine has now (one attached later, again after a detach): its camera's moves followed
+      let moves: { unsubscribe(): void } | undefined;
+      const attached = engine.behaviors.canvas3d.attached.subscribe((canvas) => {
+        moves?.unsubscribe();
+        moves = canvas?.camera.changed.subscribe(() => follow(engine, canvas));
+      });
+      return () => {
+        attached.unsubscribe();
+        moves?.unsubscribe();
+        engines.delete(engine);
+        lastSet.delete(engine);
+      };
+    },
+  };
+}
 
 /**
- * Keeps the cameras of plugins together: whichever moves, the others cut to its view; a view set on a camera is not
- * heard back from it. Returns the unlink.
+ * The example's extension, one per plugin: the example's providers and the bond-orders extension's entry
+ * (`BondOrders`: bond-order perception) beside the default registry's (`DefaultBonds`: 'none' and 'per-unit'), the
+ * ball-and-stick preset, and the loads; its engine hook joins `cameras` when given (undone with it).
  */
-export function linkCameras(plugins: readonly StructPlugin[]): () => void {
-  const engines = plugins.map((p) => engineOf(p.models));
-  // the view each camera was last set to: its frame showing it again is not a move of its own (no echo)
-  const lastSet = new Map<PluginContext, { position: Vec3; target: Vec3; radius: number }>();
-  const near = (a: Vec3, b: Vec3, eps: number) => Vec3.distance(a, b) <= eps;
-  const subs = engines.map((source) =>
-    source.canvas3d?.camera.changed.subscribe(() => {
-      if (!source.canvas3d) return;
-      const s = source.canvas3d.camera.state;
-      const last = lastSet.get(source);
-      const eps = 1e-6 * Math.max(1, Vec3.distance(s.position, s.target));
-      if (last && near(last.position, s.position, eps) && near(last.target, s.target, eps)) return;
-      for (const other of engines) {
-        const canvas = other.canvas3d;
-        if (other === source || !canvas) continue;
-        canvas.camera.setState(
-          {
-            mode: s.mode,
-            fov: s.fov,
-            position: Vec3.clone(s.position),
-            target: Vec3.clone(s.target),
-            up: Vec3.clone(s.up),
-            radius: s.radius,
-          },
-          0,
-        );
-        canvas.camera.transition.complete();
-        // what the camera took (it clamps the radius to its scene's), not what it was given
-        const took = canvas.camera.state;
-        lastSet.set(other, {
-          position: Vec3.clone(took.position),
-          target: Vec3.clone(took.target),
-          radius: took.radius,
-        });
-        canvas.requestDraw();
-      }
-    }),
-  );
-  return () => {
-    for (const s of subs) s?.unsubscribe();
+export function bondProviders(cameras?: CameraLink): StructExtension {
+  let engine: PluginContext | undefined;
+  const engineOf = () => {
+    if (!engine) throw new Error('The bond providers example is not loaded.');
+    return engine;
+  };
+  return {
+    id: 'bond-providers',
+    title: 'Bond providers (example)',
+    engine: { registry: [NaiveBonds, BondOrders] },
+    presets: [BallAndStickPreset as StructPreset],
+    commands: () => commands(engineOf),
+    engineHook(ctx) {
+      engine = ctx.engine;
+      const leave = cameras?.join(ctx.engine);
+      return () => {
+        leave?.();
+        engine = undefined;
+      };
+    },
   };
 }

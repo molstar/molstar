@@ -33,19 +33,19 @@ the same params give the same bonds, as a provider must. None is meant to be rig
 
 ## The extension
 
-What the page needs of the engine is the example's Struct\* extension (`src/extension.ts`, `BondProviders`), composed in
-the default plugin spec (`src/spec.ts`): its engine part registers the example's providers and the bond-orders
-extension's `BondOrders`; it adds a ball-and-stick preset (every bond, the polymers' included) and three commands the
-page runs by id: `bond-providers.load` (the file parsed, through the removals or not, a model of it with the bonds
-asked), `bond-providers.set-removals` (the parse updated in place) and `bond-providers.states-orders`. A load is one
-step with the look's preset (`structure.apply-preset`); the provider switches through `structure.set-bonds`.
+What the page needs of the engine is the example's Struct\* extension (`src/extension.ts`, `bondProviders()`, one per
+plugin), composed in the default plugin spec (`src/spec.ts`): its engine part registers the example's providers and the
+bond-orders extension's `BondOrders`; it adds a ball-and-stick preset (every bond, the polymers' included) and three
+commands the page runs by id: `bond-providers.load` (the file parsed, through the removals or not, a model of it with
+the bonds asked), `bond-providers.set-removals` (the parse updated in place) and `bond-providers.states-orders`. A load
+is a step, then the look's preset (`structure.apply-preset`); the provider switches through `structure.set-bonds`.
 
 ## The page
 
-One page, two viewers side by side (`createStructViewerHost`, each its own plugin), their cameras linked (`linkCameras`,
-through the extension's engine hook): the left one shows a file as served, the right one the same file with the bonds of
-the provider under test. Built for the bond-order benchmark's failures (its
-[plan](../../packages/extensions/bond-orders/plans/benchmark.md) §7), it shows any provider.
+One page, two viewers side by side (`createStructViewerHost`, each its own plugin), their cameras linked (`linkCameras`:
+each plugin's extension joins the link in its engine hook, and leaves it with the hook): the left one shows a file as
+served, the right one the same file with the bonds of the provider under test. Built for the bond-order benchmark's
+failures (its [plan](../../packages/extensions/bond-orders/plans/benchmark.md) §7), it shows any provider.
 
 - **Header**: a PDB ID or a CCD code (4 characters starting with a digit read as a PDB ID; the PDB / CCD switch
   overrides the guess), and for a CCD code its ideal or model coordinates. An entry is `models.rcsb.org`'s BinaryCIF, a
