@@ -166,6 +166,12 @@ export class NodeInspector {
    * refused) ends its overlay without a new version, and `scene.read-node` composed the pending value.
    */
   reread: (() => void) | undefined;
+  /** What the form was made from (`formShape`): another shape read is a new form, once no edit is open. */
+  readonly shape: string;
+  /** The edits open on this node (`editing`). */
+  readonly #open = new Set<Transaction<unknown>>();
+  /** Called when the last open edit ends (the model reads the node again then). */
+  idle: (() => void) | undefined;
   /** The type the quick section was made for. */
   #quickType: string | undefined;
   #disposed = false;
@@ -175,6 +181,7 @@ export class NodeInspector {
     first: Inspection,
   ) {
     this.#inspection = new State(first);
+    this.shape = formShape(first);
     this.node = derive(this.#inspection, (i) => i.node);
     this.kind = kindWord(first.node);
     // a built-in kind's update command, else its kind's own (an extension's: plugin › Scene › Kinds)
@@ -382,9 +389,22 @@ export class NodeInspector {
   #param(path: string): Transaction<unknown> {
     const update = this.#update;
     if (!update) throw new Error(`'${this.node.value.label}' has no update command`);
-    return this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
+    const tx = this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
       run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
     }));
+    // an edit open (a drag): the form is never made again under it; once the last one ends, `idle` (a new definition
+    // that came meanwhile is read then)
+    this.#open.add(tx);
+    void tx.outcome.then(() => {
+      this.#open.delete(tx);
+      if (!this.editing) this.idle?.();
+    });
+    return tx;
+  }
+
+  /** An edit of this node is open (a press's transaction, a drag): a new definition waits until it ends. */
+  get editing(): boolean {
+    return this.#open.size > 0 || this.#press !== undefined;
   }
 
   /**
@@ -415,6 +435,7 @@ export class NodeInspector {
     this.#gesture = undefined;
     const press = this.#press;
     this.#press = undefined;
+    if (!this.editing) this.idle?.();
     for (const tx of press?.values() ?? []) {
       void (cancelled ? tx.cancel() : tx.commit()).then((o) => {
         if (!o.ok) this.reread?.();
@@ -605,9 +626,14 @@ export class SceneInspectorModel {
     };
     const now = this.#current.value;
     // the same node on the same definition loads in place; a new definition (a type or theme that loaded) is a new
-    // form (ui › Views, late parts read now: the form follows the node's definition, not the first inspection's)
-    if (now?.node.value.id === n.id && formShape(now.inspection) === formShape(inspection)) now.follow(inspection);
-    else {
+    // form (ui › Views, late parts read now: the form follows the node's definition, not the first inspection's), but
+    // never under an open edit (a drag): it loads in place, and the node is read again when the edit ends
+    const same = now?.node.value.id === n.id;
+    const shape = formShape(inspection);
+    if (same && (now.shape === shape || now.editing)) {
+      now.follow(inspection);
+      now.idle = now.shape === shape ? undefined : () => now.reread?.();
+    } else {
       // the next node's inspector replaces the one shown, in one write
       const next = new NodeInspector(this.host, inspection);
       next.reread = () => {

@@ -522,3 +522,26 @@ async function readAlpha(id: string) {
   return (r as unknown as { value: { params: { type: { params: { alpha: number } } } } }).value.params.type.params
     .alpha;
 }
+
+describe('a new definition under an open edit (ui › Views, late parts read now)', () => {
+  it('a theme registered elsewhere mid-drag: the form stays until the drag ends, then is made again', async () => {
+    const m = make();
+    await inspectCartoon();
+    const i = m.current.value!;
+    const quick = i.quick.value!;
+    quick.begin('opacity');
+    // every engine theme registered elsewhere (the Styles view's list): the definition's shape changes
+    await run('look.load-themes');
+    quick.set('opacity' as never, 40 as never);
+    await read();
+    expect(m.current.value).toBe(i);
+    expect(i.editing).toBe(true);
+    quick.commit('opacity');
+    await read();
+    await read();
+    // the drag ended: the node read again, its form made from the new definition
+    expect(m.current.value).not.toBe(i);
+    expect(m.current.value!.editing).toBe(false);
+    expect(await readAlpha(m.current.value!.node.value.id)).toBe(0.4);
+  });
+});
