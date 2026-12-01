@@ -82,4 +82,4 @@ Then the measurements at full size with the edge cases' outcome column (carried 
 
 - **The sequence loci** (`review.md` › unobserved residues' hover): a model change, its own PR with a careful review (the
   author, 2026-12-01: "let's wait for this. will make this as a fully separate PR. this is a big change and need careful
-  review."). The band's other items (SEQUENCE-2) don't wait on it.
+  review."). Until it lands, an unobserved residue has no hover event, label or selection (the author: "this means no hover event for unobserved residues yet"); SEQUENCE-2 adds no stand-in for it (a band-only label would be a second path to replace). The band's other items, the grey background of unobserved residues among them, don't wait on it.
