@@ -377,6 +377,36 @@ describe('the scene inspector', () => {
     expect(m.current.value).toBeUndefined();
   });
 
+  it('EC-37 mid-press: the node removed while the picker is dragged; the press is put back, nothing committed, idle', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const steps = plugin.models.history.steps.value.length;
+    i.beginGesture();
+    i.setUniform(0xff0000);
+    await read();
+    expect(i.editing).toBe(true);
+    // the drag's live sends so far are its one step (a gesture's), before the removal
+    const live = plugin.models.history.steps.value.length;
+    expect(live).toBe(steps + 1);
+    await run('representation.remove', { ref: id });
+    const sent = ran.length;
+    await read();
+    expect(m.current.value).toBeUndefined();
+    const idle = await Promise.race([
+      plugin.commands.transactions.idle().then(() => true),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 2000)),
+    ]);
+    expect(idle).toBe(true);
+    // the press was cancelled, not committed: nothing sent to the gone node, no step but the removal; a release heard
+    // late ends nothing
+    i.endGesture();
+    await plugin.settle();
+    expect(ran.slice(sent).filter((r) => r.id === 'representation.update')).toEqual([]);
+    expect(plugin.models.history.steps.value.length).toBe(live + 1);
+    expect(i.editing).toBe(false);
+  });
+
   it('a component: its header, no full form; a rename through component.rename', async () => {
     const m = make();
     await load1cbs(plugin);

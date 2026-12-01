@@ -447,10 +447,12 @@ export class NodeInspector {
     this.#gesture = undefined;
     const press = this.#press;
     this.#press = undefined;
-    if (!this.editing) this.idle?.();
+    // a disposed inspector commits nothing: its press is put back
+    const cancel = cancelled || this.#disposed;
+    if (!this.editing && !this.#disposed) this.idle?.();
     for (const tx of press?.values() ?? []) {
-      void (cancelled ? tx.cancel() : tx.commit()).then((o) => {
-        if (!o.ok) this.reread?.();
+      void (cancel ? tx.cancel() : tx.commit()).then((o) => {
+        if (!o.ok && !this.#disposed) this.reread?.();
       });
     }
   }
@@ -551,8 +553,10 @@ export class NodeInspector {
     return done;
   }
 
+  /** Gone (another node picked, the node removed: EC-37): an open press is cancelled, never committed. */
   dispose() {
     this.#disposed = true;
+    this.endGesture(true);
     this.source?.dispose();
   }
 }

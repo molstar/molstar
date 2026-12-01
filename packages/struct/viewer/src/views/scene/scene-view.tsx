@@ -561,14 +561,24 @@ function NodeView(props: {
   // a second pointer down while a press is open ends the open one first (`beginGesture`), its listeners dropped; a
   // press ends at its own pointer's release only
   let release: (() => void) | undefined;
+  let open: string | undefined;
+  // unmounted mid-press: its listeners go and its press is put back (the inspector's dispose cancels it too)
+  onCleanup(() => {
+    release?.();
+    if (open) i.endGesture(true, open);
+  });
   const begin = (down: PointerEvent) => {
     release?.();
     const gesture = i.beginGesture();
+    open = gesture;
     const end = (e: PointerEvent) => {
       if (e.pointerId !== down.pointerId) return;
       release?.();
       // a pointercancel puts the press's edits back (params §4)
-      setTimeout(() => i.endGesture(e.type === 'pointercancel', gesture), 0);
+      setTimeout(() => {
+        if (open === gesture) open = undefined;
+        i.endGesture(e.type === 'pointercancel', gesture);
+      }, 0);
     };
     release = () => {
       window.removeEventListener('pointerup', end, true);
