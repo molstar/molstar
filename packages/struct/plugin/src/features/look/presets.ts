@@ -31,6 +31,16 @@ export interface StructureFacts {
   readonly hasConfidence: boolean;
   /** One model of a PDB entry (its id a PDB id: `1abc`, `pdb_00001abc`): what a PDB service annotates. */
   readonly pdbEntry: boolean;
+  /**
+   * The first model's experiment, by the file's methods (the engine's `Model.isFromXray`, `isFromNmr`,
+   * `probablyHasDensityMap`): what a validation report holds for it (v5's presets' `isApplicable`).
+   */
+  readonly experiment: { readonly xray: boolean; readonly nmr: boolean; readonly densityMap: boolean };
+  /**
+   * The first model's source format, the engine's `sourceData.kind` (`mmCIF`, `pdb`, `CCD`, `sdf`, …): a chemical
+   * component dictionary entry is `CCD` (v5's `CCDFormat.is`).
+   */
+  readonly sourceFormat: string;
   /** Units with polymer residues (a chain per operator): one has no symmetry, an interface needs two. */
   readonly polymerUnits: number;
   readonly spaceGroup?: string;

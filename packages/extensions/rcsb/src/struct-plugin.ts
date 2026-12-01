@@ -36,13 +36,23 @@ const applicable = (s: Structure) => {
 
 let auto: ReturnType<typeof autoPreset> | undefined;
 
-/** v5's presets: the automatic look colored by the theme (one model of a PDB entry; v5's `isApplicable`). */
+/** Where v5's presets apply (their `isApplicable`), by the facts: one model of a PDB entry, and its experiment. */
+type Applies = NonNullable<StructPreset['applies']>;
+const entry: Applies = (f) => (f.pdbEntry && f.models === 1) || 'For one model of a PDB entry';
+const xrayWithMap: Applies = (f) =>
+  entry(f) === true && f.experiment.xray && f.experiment.densityMap
+    ? true
+    : 'For one model of an X-ray PDB entry with a density map';
+const nmr: Applies = (f) => (entry(f) === true && f.experiment.nmr) || 'For one model of an NMR PDB entry';
+
+/** v5's presets: the automatic look colored by the theme, where v5's `isApplicable` holds. */
 function preset(
   id: string,
   v5: string,
   title: string,
   theme: string,
   description: string,
+  applies: Applies,
   after?: StructPreset['after'],
 ): StructPreset {
   return {
@@ -53,7 +63,7 @@ function preset(
     group: 'Annotation',
     description: `${description} ${source}`,
     params: () => CommonPresetParams,
-    applies: (f) => (f.pdbEntry && f.models === 1) || 'For one model of a PDB entry',
+    applies,
     choose: (f, v: PD.Values<typeof CommonPresetParams>) => {
       auto ??= autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
       return auto.choose!(f, { ...v, theme: { ...v.theme, global: theme, focus: theme } });
@@ -94,6 +104,7 @@ export const Rcsb: LazyStructExtension = {
         'Validation Report (Geometry Quality)',
         Themes.geometryQuality,
         'Color structure based on geometry quality; show geometry clashes.',
+        entry,
         async (structure, _v, run) => void (await run(Ids.showClashes, { structure })),
       ),
       preset(
@@ -102,6 +113,7 @@ export const Rcsb: LazyStructExtension = {
         'Validation Report (Density Fit)',
         Themes.densityFit,
         'Color structure based on density fit.',
+        xrayWithMap,
       ),
       preset(
         'rcsb-random-coil-index',
@@ -109,6 +121,7 @@ export const Rcsb: LazyStructExtension = {
         'Validation Report (Random Coil Index)',
         Themes.randomCoilIndex,
         'Color structure based on Random Coil Index.',
+        nmr,
       ),
     ],
     labels: [{ id: ValidationLabelId, priority: 5 }],

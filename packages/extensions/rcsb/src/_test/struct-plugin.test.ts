@@ -97,6 +97,34 @@ describe('RCSB validation report (Struct*)', () => {
     expect(line).toContain('Real-Space R Z-score <small>(1 Residue)</small>: 1.50');
   });
 
+  it('v5’s presets where v5 offers them: the density fit for X-ray with a map, the random coil index for NMR', async () => {
+    const withMethod = (method: string) =>
+      `${hemeCif().replace(/HEME/g, '1TQN')}_exptl.entry_id 1TQN\n_exptl.method '${method}'\n`;
+    const applies = async (cif: string) => {
+      const { p, structure } = await setup(cif);
+      const facts = p.models.presets.facts(structure);
+      const out = Object.fromEntries(
+        ['ext:rcsb-geometry-quality', 'ext:rcsb-density-fit', 'ext:rcsb-random-coil-index'].map((id) => [
+          id.slice(9),
+          p.models.presets.get(id)!.applies!(facts) === true,
+        ]),
+      );
+      await p.dispose();
+      plugin = undefined;
+      return out;
+    };
+    expect(await applies(withMethod('X-RAY DIFFRACTION'))).toEqual({
+      'geometry-quality': true,
+      'density-fit': true,
+      'random-coil-index': false,
+    });
+    expect(await applies(withMethod('SOLUTION NMR'))).toEqual({
+      'geometry-quality': true,
+      'density-fit': false,
+      'random-coil-index': true,
+    });
+  });
+
   it('the clashes: shown as v5’s preset shows them (one step), selected as v5’s query selects them', async () => {
     const { p, structure } = await setup();
     const steps = p.models.history.steps.value.length;

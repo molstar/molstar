@@ -5,7 +5,7 @@
  */
 
 // A structure's facts for presets (plugin › Presets): counts, entity kinds, gaps, carbohydrates, a confidence score,
-// the space group, the size class by the configured thresholds. One pass over the structure's models, cached by the
+// the experiment and the source format, the space group, the size class by the configured thresholds. One pass over the structure's models, cached by the
 // scene node's version (`LookFactsCache`).
 
 import { SpacegroupCell } from '@molstar/core/math/geometry';
@@ -59,6 +59,8 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
     hasCarbohydrates: kinds.has('branched'),
     hasConfidence: hasConfidenceScore(structure),
     pdbEntry: structure.models.length === 1 && Model.hasPdbId(structure.models[0]),
+    experiment: experimentOf(structure.models[0]),
+    sourceFormat: structure.models[0]?.sourceData.kind ?? '',
     polymerUnits: polymerUnits(structure),
     ...(cell && !SpacegroupCell.isZero(cell) ? { spaceGroup: symmetry.spacegroup.name } : {}),
     models: structure.models.length,
@@ -66,6 +68,12 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
     coarse: structure.isCoarseGrained,
     size: Sizes[size],
   };
+}
+
+/** The model's experiment (the engine's reads of its methods), none for no model. */
+function experimentOf(m: Model | undefined): StructureFacts['experiment'] {
+  if (!m) return { xray: false, nmr: false, densityMap: false };
+  return { xray: Model.isFromXray(m), nmr: Model.isFromNmr(m), densityMap: Model.probablyHasDensityMap(m) };
 }
 
 function polymerUnits(structure: Structure): number {

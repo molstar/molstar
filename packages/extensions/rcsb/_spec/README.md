@@ -10,8 +10,10 @@ the v5 behavior (`behavior.ts`) stays as it is. This spec is for the Struct\* co
 - **Lazy** (plugin › Extensions › Lazy): the stub declares the three themes (Geometry Quality, Density Fit, Random Coil
   Index in Validation; `applies` v5's: a PDB entry not integrative, density fit for X-ray with a map, random coil index
   for NMR), v5's three presets (`ext:rcsb-geometry-quality`, `ext:rcsb-density-fit`, `ext:rcsb-random-coil-index`, v5's
-  ids as aliases; the automatic look colored by the theme; offered for one model of a PDB entry), the hover line
-  `rcsb.validation`, and the commands. A pick of a theme or a preset loads the part.
+  ids as aliases; the automatic look colored by the theme; applying where v5's `isApplicable` does, by the structure's
+  facts: one model of a PDB entry, the density fit for X-ray with a density map, the random coil index for NMR, from
+  `StructureFacts.experiment`), the hover line `rcsb.validation`, and the commands. A pick of a theme or a preset loads
+  the part.
 - **The engine hook** registers v5's property (auto-attach off, v5's default) and its query symbols, the three themes
   (each fetches the report, wwPDB's XML, when applied: the engine's asset manager, judged in the applying run's scope)
   and the clashes representation (`rcsb-clashes`). Undone with the part.

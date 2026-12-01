@@ -3114,13 +3114,14 @@ The `look` feature (`src/features/look/`): `plugin.models.presets`, the registry
 `build(facts, values)` returns `repr` nodes (components written as queries, with their representations), so it previews,
 diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts.ts`): counts, polymer gaps, entity
 kinds, carbohydrates, polymer units, whether it is one model of a PDB entry (its id a PDB id), a confidence score
-(ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the space group, the size class
-by the configured thresholds; computed once per version of the structure's node. The catalog: `auto`, then the ported
-presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a
-`Look.with({ presets })` host's and the composed features' `presets`; `config.presets.omit` leaves ids out. The minimal
-spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`,
-`unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
-`struct.preset.not-applicable`.
+(ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the first model's experiment
+(X-ray, NMR, a density map: the engine's reads of its methods) and source format (`sourceData.kind`: `CCD` a chemical
+component), the space group, the size class by the configured thresholds; computed once per version of the structure's
+node. The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`),
+then the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
+`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
+The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
+load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
 
 ### Apply
 
