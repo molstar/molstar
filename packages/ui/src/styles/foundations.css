@@ -53,6 +53,8 @@
     /* How far muted and subtle text go toward the background, keeping 4.5:1 on a surface. */
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
+    /* How far a well on content's own color goes toward the text (a band's tracks over a canvas). */
+    --msui-well-mix: 8%;
   }
 
   [data-msui-theme="dark"] {
@@ -72,6 +74,7 @@
     --msui-step-4: 19%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="blue"] {
@@ -92,6 +95,7 @@
     /* A mid-tone base leaves less room: muted text stays nearer the text. */
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="contrast"] {
@@ -111,6 +115,7 @@
     --msui-step-4: 32%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
+    --msui-well-mix: 20%;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -131,6 +136,7 @@
       --msui-step-4: 19%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
+      --msui-well-mix: 14%;
     }
   }
 
@@ -142,6 +148,9 @@
     --msui-surface-sunken: var(--msui-bg);
     --msui-surface: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-1));
     --msui-surface-raised: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-2));
+    /* A well on content's own color (a band of tracks over a canvas: `--msui-bg` set to that color): the base under the
+       text at the theme's well mix, so it reads on any color; a dark base takes more, as its steps do. */
+    --msui-surface-well: color-mix(in srgb, var(--msui-text) var(--msui-well-mix), var(--msui-bg));
     /* Controls take the raised step; hover and active a step each above. */
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));

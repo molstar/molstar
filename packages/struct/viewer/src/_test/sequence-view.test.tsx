@@ -196,7 +196,8 @@ describe('the band', () => {
     m.viewer.stage.setBackground('#102030');
     await settle();
     expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
-    expect(el.style.getPropertyValue('--seq-track')).toContain('#102030');
+    // the wells: `@molstar/ui`'s well on the element's own `--msui-bg` (the new color), at its theme's mix
+    expect(el.style.getPropertyValue('--seq-track')).toBe('var(--msui-surface-well)');
     expect(el.getAttribute('data-msui-theme')).toBe('dark');
     expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
     m.viewer.stage.setBackground('#fafafa');

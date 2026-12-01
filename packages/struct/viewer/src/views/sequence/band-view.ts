@@ -41,17 +41,15 @@ export const BandBrush = defineViewerExtension({
   behaviors: [{ provider: NavigatorProvider }],
 });
 
-/** How much of the ink theme's text tints the tracks' wells over the canvas's color (viewer › Sequence, Ink). */
-export const WellTint = 8;
-
 /**
  * Seq*'s tokens over the canvas's ink (viewer › Sequence, Ink), as the CSS properties Seq* reads its table from: the
  * view's background is the canvas's color, so the band is drawn on the canvas, not on a card; the tracks' wells are
- * that color under the theme's text at `WellTint` % (in sRGB: the text laid over it at that alpha; Seq*'s wells: a quiet place for each track); the text, accent
- * and residue colors are the ink theme's (`data-msui-theme`).
+ * `@molstar/ui`'s well on content's own color (`--msui-surface-well`: that color under the ink theme's text at its well
+ * mix, a dark theme's larger), read on the band's element where `--msui-bg` is the canvas's color; the text, accent and
+ * residue colors are the ink theme's (`data-msui-theme`).
  */
 export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> {
-  return { '--msui-bg': ink.color, '--seq-track': `color-mix(in srgb, var(--msui-text) ${WellTint}%, ${ink.color})` };
+  return { '--msui-bg': ink.color, '--seq-track': 'var(--msui-surface-well)' };
 }
 
 /**
