@@ -54,6 +54,19 @@ function p53Ruler(numbering?: string) {
 }
 
 describe('the ruler: steps', () => {
+  it('a short system wide on screen: ticks on whole positions only (a 5-residue chain read 1.2, 1.4, 1.7999…)', async () => {
+    const b = createSeqSpec({ title: 'short' });
+    const dna = b.data.sequence('d', { alphabet: 'protein', letters: 'ACDEF' });
+    b.views.view('main', (v) => {
+      v.section('d', { of: dna }).track('r').layer('r', { type: 'ruler' });
+    });
+    const s = await settle(b.build());
+    const f = await s.frame({ size: { width: 600, height: 40 }, viewport: { start: 0, end: 5 } });
+    const labels = shown(layerLay<RulerLay>(f, 0)).map((l) => l.label);
+    expect(labels.length).toBeGreaterThan(1);
+    for (const l of labels) expect(l).toMatch(/^\d+$/);
+  });
+
   it('a step is 1, 2 or 5 × 10ⁿ, the least whose ticks are a label gap apart', () => {
     const r = rng(5);
     const steps = new Set<number>();

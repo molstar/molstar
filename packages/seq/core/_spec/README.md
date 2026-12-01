@@ -3385,25 +3385,26 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
 - `ruler`: the section's axis labelled by a numbering (`numbering`: a built-in or one the system declares; unknown is
   `seq.render.numbering` and `ordinal` is used; a source's draws no tick until its labels are in, Numberings from a
   source). A tick at each label that is a multiple of a step of 1, 2 or 5 × 10ⁿ, the least whose ticks are
-  `ruler.labelGap` px apart; a label that does not fit (between the data box's edges and the labels already drawn, 6 px
-  apart at least, majors first) is skipped, never shrunk. Majors are the step's round values only: the step never counts
-  an insertion, so it holds across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no
-  insertion standing in for it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position
-  (`MinorScale`), labeled where it clears the labels drawn and the data box (one rule for the ruler: the order decides
-  who wins), majors first, then the minors nearest a drawn major first, then the shorter, then by position: a number
-  between every pair of majors where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its
-  neighbour, a label wider than its own position too; decided at layout, never on a hover, so no jitter, and the hit
-  card names the rest (the author, 2026-11-20, replacing "within its own position's width", which left the comb of ticks
-  unnumbered at a mid zoom). A ruler track is unlabelled unless its spec names it; with more than one ruler over a view
-  (two chains' numberings, an against view) the spec names each (its chain, its scheme) and the name stays drawn: it is
-  the only sign whose numbers are which (intended, never a label the viewer adds). It labels the positions where they
-  are: a reversed axis counts down, a collapsed one labels its pieces. Where a text section prints a group's end number
-  (`group_labels` not `none`) the ruler draws the tick without its label: a position carries one label, the group's
-  (only where the ruler's numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on
-  a built-in numbering, the labels are looked up by number (a tick a step), not a position at a time. **Units**
-  (`units`): `none` labels the number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by
-  the step (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb
-  from 10 kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
+  `ruler.labelGap` px apart, at least 1 (positions are whole: a 5-residue chain wide on screen read 1.2, 1.79999…); a
+  label that does not fit (between the data box's edges and the labels already drawn, 6 px apart at least, majors first)
+  is skipped, never shrunk. Majors are the step's round values only: the step never counts an insertion, so it holds
+  across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no insertion standing in for
+  it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position (`MinorScale`), labeled
+  where it clears the labels drawn and the data box (one rule for the ruler: the order decides who wins), majors first,
+  then the minors nearest a drawn major first, then the shorter, then by position: a number between every pair of majors
+  where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its neighbour, a label wider than
+  its own position too; decided at layout, never on a hover, so no jitter, and the hit card names the rest (the author,
+  2026-11-20, replacing "within its own position's width", which left the comb of ticks unnumbered at a mid zoom). A
+  ruler track is unlabelled unless its spec names it; with more than one ruler over a view (two chains' numberings, an
+  against view) the spec names each (its chain, its scheme) and the name stays drawn: it is the only sign whose numbers
+  are which (intended, never a label the viewer adds). It labels the positions where they are: a reversed axis counts
+  down, a collapsed one labels its pieces. Where a text section prints a group's end number (`group_labels` not `none`)
+  the ruler draws the tick without its label: a position carries one label, the group's (only where the ruler's
+  numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on a built-in numbering,
+  the labels are looked up by number (a tick a step), not a position at a time. **Units** (`units`): `none` labels the
+  number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by the step
+  (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb from 10
+  kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
   chromosome view says so, never inferred from the alphabet. **Where the numbering does not reach** (`unnumbered`;
   decided, the author, 2026-11-19, the Antibody's light chain: Kabat and IMGT number only the variable domain): a
   position past the numbering's labelled extent (before its first label or after its last, found once a numbering, of
