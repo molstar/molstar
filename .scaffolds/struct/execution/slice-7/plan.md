@@ -1,0 +1,59 @@
+# Plan: slice-7
+
+Work id `slice-7`. Written at slice-6's close (draft, for the author). The author, 2026-12-01: "lets prepare the foldback
+and slice 7 plan (the packages/{ai,sequences/prism} remove adn then we can do pollish slice 8 if needed or we leave it
+for next PR"; earlier: "slice 7 will be removing packages/{ai, sequences, prism} (plus the prism-related extensions)";
+"after removal of packages/sequences ... seq's seqx gets renamed to jsut @molstar/seq and the header in stroybook drops
+the (next) for seq*"; "yes, drop the x from each package"; "and remove prism in the slice 7" (the deploy).
+
+The input: slice-6's `plan.md` row for slice-7, its fold-back (merged into the method before slice-7 starts), and what
+was checked at this plan (2026-12-01, below). The loop is slice-6's with its fold-back.
+
+## Where this is heading
+
+| Work | Milestone | In one line |
+|---|---|---|
+| slice-1 … slice-6 | the plugin, the views, all 12 extensions, hosts, docs | built |
+| **slice-7** (this) | Prism and its packages removed; Seq* (next) is Seq* | delete Prism, `packages/ai`, the old Seq*; rename `@molstar/seqx-*` → `@molstar/seq-*`; one wide run |
+| slice-8 (if needed) | polish | the author's look at slice-7; else left for the next PR |
+
+## What was checked (2026-12-01)
+
+- **Who depends on the removed packages** (outside them): `@molstar/ai` — only Prism (`packages/prism/assistant`,
+  `viewer`). The old Seq*'s `@molstar/seq-*` (core, viewer, nightingale, scripts, storybook) — nothing outside
+  `packages/sequences` and Prism. `@molstar/prism-*` — nine extensions (anvil, assembly-symmetry, command-language,
+  geo-export, kinemage, model-archive, model-export, video-export, zenodo: their `prism-*` exports, ten in all),
+  `apps/prism-viewer`, `examples/minimal-prism-viewer`, and **two examples that are not Prism's: `examples/bond-providers`
+  and `examples/mvs-stories`** (their Prism dependency: ported to the struct viewer, or the dependency dropped — the
+  author's call, Gate 0).
+- **Elsewhere**: `scripts/deploy.js` (`prism/`), `storybook/packages.ts` (Prism's registrations), `.github/workflows/
+  node.yml`, `scripts/workspace/inventory.json` (12 entries), the root `tsconfig.json` references, `vitest.config.ts`
+  (the excludes and `packages/prism/**` filters every run uses), the docs site (`apps/docs`: 6 pages mention Prism),
+  `AGENTS.md` (the table's Prism and AI rows), `.v6/` designs and plans that describe Prism.
+- **The names**: the old Seq* holds `@molstar/seq-core`, `-viewer`, `-storybook`: the rename can only take them after
+  the old Seq* is gone, in the same slice, after the removal merges.
+
+## Lanes
+
+One at a time (the fold-back's B3: two at most, and these touch the same shared files: the inventory, the references,
+the lockfile, `storybook/packages.ts`, `vitest.config.ts`).
+
+| Lane | Model | What |
+|---|---|---|
+| **REMOVE** | strong | Delete `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, `packages/ai`, `packages/sequences`; the extensions' Prism parts (their `prism-*` files and exports, `@molstar/prism-*` dependencies, their tests and stories); `examples/bond-providers` and `examples/mvs-stories` as Gate 0 decides; Prism out of `scripts/deploy.js`, `storybook/packages.ts`, CI, the inventory, the references, `vitest.config.ts` (the `packages/prism/**` filter and anything only Prism used), Biome's blocks; the docs site's Prism pages and `AGENTS.md`'s rows; `.v6/` plans that describe Prism marked historical, not rewritten; a `.v6/plans/breaking-v6-changes.md` entry (the packages gone). Checks: the whole quick and medium lanes, `check:workspace`, `npx tsc -b`, `pnpm build`, `pnpm deploy:local` (the deploy without `prism/`) |
+| **RENAME** | Sonnet | `@molstar/seqx-*` → `@molstar/seq-*` in each package (core, viewer, ext-rondo, examples, storybook: the x dropped), every import, export map, inventory entry and reference; Storybook's `Seq* (next)` group → `Seq*` (`storybook/packages.ts`, `preview.ts`'s sort, the docs pages' titles and links, the docs test's story ids); `packages/seq`'s AGENTS.md and specs' names; the test command's excludes that named the old Seq*. Checks: as REMOVE's |
+
+Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time, the record.
+
+## Gate 0 (the author)
+
+1. The lanes as listed: REMOVE, then RENAME.
+2. `examples/bond-providers` and `examples/mvs-stories`: port to the struct viewer, or drop their Prism dependency
+   (show their content another way), or remove them?
+3. The `.v6/` designs and plans that describe Prism and the AI harness: keep as history (marked) or delete?
+4. Slice-6's fold-back merged into the method (B1–B9) before REMOVE starts.
+
+## Not in slice-7
+
+- SEQ-LOCI (a separate PR, the author).
+- Polish from slice-6's look: slice-8 if needed, else the next PR.
