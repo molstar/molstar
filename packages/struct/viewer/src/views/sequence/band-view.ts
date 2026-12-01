@@ -107,6 +107,9 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   el.setAttribute(BandAttribute, '');
   Object.assign(el.style, {
     height: '100%',
+    // it fills its pane however tall the pane is resized: one background below the tracks, the band's (viewer ›
+    // Sequence, Join), never the pane's own
+    flex: '1 0 auto',
     overflowY: 'auto',
     overflowX: 'hidden',
     boxSizing: 'border-box',

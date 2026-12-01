@@ -96,6 +96,8 @@ describe('the band', () => {
     expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
     expect(el.style.getPropertyValue('--seq-track')).toBe(inkProperties(ink)['--seq-track']);
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
+    // its pane one background, the band's, however tall it is resized: the element grows to fill it, never shrinks
+    expect([el.style.flexGrow, el.style.flexShrink]).toEqual(['1', '0']);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
     for (let i = 0; i < 100 && !extend.mock.results.length; i++) await microtasks(4);

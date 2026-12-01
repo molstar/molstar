@@ -855,9 +855,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   Gate 1: text at 8 %).
 - **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
   split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
-  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). The splitter
-  between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage ›
-  Split › Sequence Overlay).
+  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). Its element fills
+  its pane however tall it is resized (it grows, never shrinks): one background, the band's, below its tracks too. The
+  splitter between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is
+  (`@molstar/ui`'s Stage › Split › Sequence Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
   the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
