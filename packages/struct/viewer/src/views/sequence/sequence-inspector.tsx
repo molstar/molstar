@@ -134,7 +134,7 @@ export function SequenceInspector(props: {
                 icon: value === 'tracks' ? ('chart-gantt' as const) : ('align-left' as const),
               }))}
               value={style}
-              onChange={(s) => void model.setStyle(styleOf(s, model.style.value))}
+              onChange={(s) => void model.setStyle(styleOf(s, seq))}
             />
           </div>
           {/* Text's option: shorter lines (Seq*'s compact density), shown under Text only */}

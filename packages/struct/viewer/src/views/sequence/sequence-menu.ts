@@ -62,9 +62,25 @@ export const StyleOptions: readonly (readonly [StyleKind, string])[] = [
 export type StyleKind = Exclude<SequenceStyle, 'compact'>;
 export const styleKind = (s: SequenceStyle): StyleKind => (s === 'compact' ? 'text' : s);
 
-/** A kind picked: Text keeps Compact when it is on. */
-export const styleOf = (kind: StyleKind, now: SequenceStyle): SequenceStyle =>
-  kind === 'text' && now === 'compact' ? 'compact' : kind;
+/** Whether Text was last compact, per sequence model: kept across another style (Tracks, None), never saved. */
+const LastCompact = new WeakMap<StructSequenceModel, { compact: boolean }>();
+function lastCompact(seq: StructSequenceModel): { compact: boolean } {
+  let m = LastCompact.get(seq);
+  if (!m) {
+    const kept = { compact: seq.style.value === 'compact' };
+    m = kept;
+    LastCompact.set(seq, kept);
+    seq.style.listen((s) => {
+      if (s === 'text' || s === 'compact') kept.compact = s === 'compact';
+    });
+  }
+  return m;
+}
+
+/** A kind picked: Text as it was last (Compact kept across Tracks and back). */
+export function styleOf(kind: StyleKind, seq: StructSequenceModel): SequenceStyle {
+  return kind === 'text' && lastCompact(seq).compact ? 'compact' : kind;
+}
 
 /** The letters' color schemes offered (Seq*'s, by name; `default` the alphabet's own). */
 export const LetterSchemes: readonly (readonly [string, string])[] = [
@@ -125,23 +141,25 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       icon: 'chart-gantt',
       run: () => {},
       items: [
-        ...StyleOptions.map(([value, label]) => ({
-          id: `style:${value}`,
-          label,
-          checked: styleKind(style) === value,
-          run: run('sequence.set-style', { style: styleOf(value, style) }),
-        })),
-        // Text's option, only while Text is the style
-        ...(styleKind(style) === 'text'
-          ? [
-              {
-                id: 'style:compact',
-                label: 'Compact',
-                checked: style === 'compact',
-                run: run('sequence.set-style', { style: style === 'compact' ? 'text' : 'compact' }),
-              },
-            ]
-          : []),
+        ...StyleOptions.flatMap(([value, label]) => [
+          {
+            id: `style:${value}`,
+            label,
+            checked: styleKind(style) === value,
+            run: run('sequence.set-style', { style: styleOf(value, seq) }),
+          },
+          // Text's option, right under it, only while Text is the style
+          ...(value === 'text' && styleKind(style) === 'text'
+            ? [
+                {
+                  id: 'style:compact',
+                  label: 'Compact',
+                  checked: style === 'compact',
+                  run: run('sequence.set-style', { style: style === 'compact' ? 'text' : 'compact' }),
+                },
+              ]
+            : []),
+        ]),
       ],
     },
     {

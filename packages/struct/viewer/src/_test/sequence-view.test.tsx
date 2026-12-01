@@ -458,7 +458,7 @@ describe('the Sequence node in Scene', () => {
     await settle();
     expect(plugin.models.sequence.style.value).toBe('text');
     expect(hasCompact()).toBe(true);
-    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'None', 'Compact']);
+    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'Compact', 'None']);
     switchOf()!.click();
     await settle();
     expect(plugin.models.sequence.style.value).toBe('compact');
@@ -468,6 +468,13 @@ describe('the Sequence node in Scene', () => {
     await settle();
     expect(plugin.models.sequence.style.value).toBe('tracks');
     expect(hasCompact()).toBe(false);
+    // back to Text: Compact as it was
+    [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Text')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('compact');
+    expect(switchOf()?.getAttribute('aria-checked')).toBe('true');
+    await m!.viewer.run('sequence.set-style', { style: 'tracks' });
+    await settle();
     const letters = i.querySelector<HTMLButtonElement>('button[aria-label="Letters"]')!;
     expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
     expect(letters.textContent).toContain('Plain');
