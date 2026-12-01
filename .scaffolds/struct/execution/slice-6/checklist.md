@@ -47,6 +47,12 @@
       box, theme strength); Snapshots' gaps (a thumbnail on Add, play on load); Sequence's gaps; Animation's (Unwind,
       Spin, state interpolation)
 
+<!-- Stage 4: the docs -->
+
+- [ ] **DOCS** (strong) `Struct*` › Viewer › Docs in Storybook, as Seq* (next)'s: introduction, principles, features,
+      concepts, extending, embedding, performance; from the specs, each page citing its sections (the author,
+      2026-12-01: "maybe stage 4?")
+
 <!-- Last: measure, finalize -->
 
 - [ ] **the measurements** at full size with the edge cases' outcome column (carried since slice-4)

@@ -60,6 +60,12 @@ part untouched until slice-7.
 | **HOSTS** | strong | the hosts: embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home |
 | **V5-GAPS** | Sonnet | `packages/struct/TODO.md`'s v5 gaps: v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding box, theme strength), Snapshots' gaps (a thumbnail on Add, play on load; the state server's list, fetch and remove cut: the viewer has no state server), Sequence's gaps, Animation's (Unwind assembly, Spin, state interpolation) |
 
+## Stage 4: the docs
+
+| Lane | Model | What |
+|---|---|---|
+| **DOCS** | strong | Struct*'s docs pages in Storybook (`Struct*` › Viewer › Docs), as Seq* (next)'s `docs/` pages do it (the author, 2026-12-01: "we should also write struct* > viewer > docs in storybook to go over the principles, features etc; similar to how seq* (next) does it at the end of this slice (maybe stage 4? )"): an introduction (what Struct* is, its packages, three readers: people, agents, other apps); the principles (from the scaffold's principles and `design/ux-principles`, as the product follows them); the features (what is built, from `design/features.md`, each linked to its view's stories); the concepts (the plugin, commands, transactions, the scene, selection, looks); extending (the extension host, its places, lazy stubs); embedding (the hosts); performance (the budgets and how they're measured). Written from the specs, never copied: a page cites its spec section; live examples where a story already shows the thing. After stage 3, so it describes what slice-6 built. |
+
 Then the measurements at full size with the edge cases' outcome column (carried since slice-4), and the wide run
 (`merge-checks.mjs --full`) at the close.
 
