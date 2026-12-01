@@ -5,12 +5,14 @@ Branch: `struct-viewer`   Head: `a57d67688`.
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS and PATTERNS-2 merged; TESTS-2 runs alone; SEQUENCE-2 and PLAYBACK start on its merge.
+the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2 and TESTS-2 merged; SEQUENCE-2 and PLAYBACK run together.
 
 ## In progress
 
-- 2026-12-01: TESTS-2, strong (a fresh agent), alone, `briefs/tests-2.md`, worktree `.claude/worktrees/tests-2`, base
-  `a57d67688`.
+- 2026-12-01: SEQUENCE-2, strong (a fresh agent), `briefs/sequence-2.md`, worktree `.claude/worktrees/sequence-2`, base
+  `0d02b8c72`.
+- 2026-12-01: PLAYBACK, strong (a fresh agent), `briefs/playback.md`, worktree `.claude/worktrees/playback`, base
+  `0d02b8c72`.
 
 ## Owners
 
