@@ -76,7 +76,7 @@ nothing changed:
 - settings: an extension whose descriptor lists `config` (the headless `rondo` does; `rondoViewer` does not, and is
   added late);
 - a behavior with a part over the canvas (`attach`), called only when the viewer is mounted.
-  [Features › Extensibility](?path=/story/seq-next-features-extensibility--toggled-at-run-time).
+  [Features › Extensibility](?path=/story/seq-features-extensibility--toggled-at-run-time).
 
 **The contract** an extension imports is one entry, `@molstar/seq-core/extension`. The rest of the core may change in a
 `0.x` minor version.
@@ -86,7 +86,7 @@ nothing changed:
 A spec names an extension's type, and the layer carries a `fallback`: the built-in type that a reader without the
 extension draws (such as `pairs`), or `none`. A reader without it opens the spec, draws the fallback, says so once with
 the version the spec needs, and keeps the extension's params unread. See
-[The language](?path=/docs/seq-next-docs-the-language--docs).
+[The language](?path=/docs/seq-docs-the-language--docs).
 
 ## The example: the genome ring
 
@@ -102,10 +102,10 @@ and `createSeqContext` compose it), and `rondoViewer` adds its commands and bind
 | `rondo:open`       | a command, bound to a double-click on a ribbon        | —                                |
 | `rondo:partner`, … | commands: to the next partner stem, select partners   | —                                |
 
-Stories: [the genome at the fit](?path=/story/seq-next-features-genome-ring--the-genome-at-the-fit),
-[without the extension](?path=/story/seq-next-features-genome-ring--without-the-extension),
-[the square beside](?path=/story/seq-next-features-genome-ring--the-square-beside) and
-[the stem menu](?path=/story/seq-next-features-genome-ring--the-stem-menu). The ring is an application of the library:
+Stories: [the genome at the fit](?path=/story/seq-features-genome-ring--the-genome-at-the-fit),
+[without the extension](?path=/story/seq-features-genome-ring--without-the-extension),
+[the square beside](?path=/story/seq-features-genome-ring--the-square-beside) and
+[the stem menu](?path=/story/seq-features-genome-ring--the-stem-menu). The ring is an application of the library:
 another host could put the square elsewhere, open a linear view on a double-click, or never show the square.
 
 ## The hover card's providers
@@ -130,11 +130,11 @@ The viewer's own sections are providers too (`seq:item`, `seq:place`, `seq:toolt
 under a built-in's name to replace it, or leaves one out. Providers change the rows, never the hit or the emphasis, and
 a provider that throws has only what it added dropped. The card is drawn by a port the host can replace, so it can have
 the host's own styles. Track headers work the same way, with `header-action` entries:
-[Features › Track headers](?path=/story/seq-next-features-track-headers--host-entry-and-a-left-out-built-in).
+[Features › Track headers](?path=/story/seq-features-track-headers--host-entry-and-a-left-out-built-in).
 
 ## Where next
 
-- [Embedding](?path=/docs/seq-next-docs-embedding--docs): where the composed viewer goes.
-- For contributors: [Design › Extensibility](?path=/docs/seq-next-design-extensibility--docs),
-  [Design › Extension openings](?path=/docs/seq-next-design-extension-openings--docs) and
-  [Design › Genome ring](?path=/docs/seq-next-design-genome-ring--docs).
+- [Embedding](?path=/docs/seq-docs-embedding--docs): where the composed viewer goes.
+- For contributors: [Design › Extensibility](?path=/docs/seq-design-extensibility--docs),
+  [Design › Extension openings](?path=/docs/seq-design-extension-openings--docs) and
+  [Design › Genome ring](?path=/docs/seq-design-genome-ring--docs).

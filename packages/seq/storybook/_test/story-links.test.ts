@@ -16,7 +16,7 @@ import {
 } from '../src/_stories/examples/plasmid/where.js';
 import { sanitize, storyId, storyNameFromExport } from '../src/_stories/story-id.js';
 
-// A moved story must not leave a dead link: every `?path=/story/seq-next-…` in the seq packages (the docs pages, the
+// A moved story must not leave a dead link: every `?path=/story/seq-…` in the seq packages (the docs pages, the
 // stories) names a story that exists, read from the stories' titles and exports as Storybook reads them.
 
 const seq = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -48,13 +48,13 @@ function storyIds(): Set<string> {
 describe('story ids', () => {
   it('are made as Storybook makes them', () => {
     expect(storyId('Features/Layers', 'ValuesAsALineAndAnArea')).toBe(
-      'seq-next-features-layers--values-as-a-line-and-an-area',
+      'seq-features-layers--values-as-a-line-and-an-area',
     );
     expect(storyId('Features/Navigators', 'GeneRegionOnChr17')).toBe(
-      'seq-next-features-navigators--gene-region-on-chr-17',
+      'seq-features-navigators--gene-region-on-chr-17',
     );
     expect(storyNameFromExport('Tracks')).toBe('Tracks');
-    expect(sanitize('Seq* (next)/Examples/p53/Tracks')).toBe('seq-next-examples-p53-tracks');
+    expect(sanitize('Seq*/Examples/p53/Tracks')).toBe('seq-examples-p53-tracks');
   });
 });
 
@@ -62,17 +62,17 @@ describe('the links to stories', () => {
   const ids = storyIds();
 
   it('find the stories (the ids are read from the files)', () => {
-    expect(ids.has('seq-next-features-selection--tracks')).toBe(true);
-    expect(ids.has('seq-next-examples-p53-tracks--tracks')).toBe(true);
+    expect(ids.has('seq-features-selection--tracks')).toBe(true);
+    expect(ids.has('seq-examples-p53-tracks--tracks')).toBe(true);
     expect(ids.size).toBeGreaterThan(40);
   });
 
-  it('every ?path=/story/seq-next-… in the packages names a story that exists', () => {
+  it('every ?path=/story/seq-… in the packages names a story that exists', () => {
     const dead: string[] = [];
     let found = 0;
     for (const f of all.filter((x) => /\.(mdx|ts|md)$/.test(x) && !x.endsWith('story-links.test.ts'))) {
       const text = readFileSync(f, 'utf8');
-      for (const m of text.matchAll(/\?path=\/story\/(seq-next-[a-z0-9-]+)/g)) {
+      for (const m of text.matchAll(/\?path=\/story\/(seq-[a-z0-9-]+)/g)) {
         found++;
         if (!ids.has(m[1])) dead.push(`${f.slice(seq.length)}: ${m[1]}`);
       }

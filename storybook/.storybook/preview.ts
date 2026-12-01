@@ -40,8 +40,8 @@ const preview: Preview = {
               'Design',
             ],
           ],
-          // Seq* (next): the docs pages first (in reading order), then the design pages
-          'Seq* (next)',
+          // Seq*: the docs pages first (in reading order), then the design pages
+          'Seq*',
           [
             'Docs',
             [

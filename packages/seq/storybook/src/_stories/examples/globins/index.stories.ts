@@ -16,7 +16,7 @@ import { storyId } from '../../story-id.js';
 const meta: Meta = { title: 'Examples/Globins/Index' };
 export default meta;
 
-/** Where each Globins view's story is: its title under `Seq* (next)` and its export. */
+/** Where each Globins view's story is: its title under `Seq*` and its export. */
 const Where: Readonly<Record<string, readonly [string, string]>> = {
   family: ['Examples/Globins/Rows', 'Family'],
   folded: ['Examples/Globins/Rows', 'Folded'],

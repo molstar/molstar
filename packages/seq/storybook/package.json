@@ -3,7 +3,7 @@
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Seq* (next) in Storybook: the docs pages and the examples, collected by the repository's Storybook (storybook/packages.ts) under `Seq* (next)`.",
+  "description": "Seq* in Storybook: the docs pages and the examples, collected by the repository's Storybook (storybook/packages.ts) under `Seq*`.",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"

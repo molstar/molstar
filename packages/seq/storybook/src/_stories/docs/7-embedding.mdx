@@ -21,7 +21,7 @@ await viewer.settle(); // optional: wait until the data in view has arrived
 viewer.retire(); // releases everything it made
 ```
 
-- **The viewer spec** is the composition (see [Extending](?path=/docs/seq-next-docs-extending--docs)). Its `ui` lists
+- **The viewer spec** is the composition (see [Extending](?path=/docs/seq-docs-extending--docs)). Its `ui` lists
   the parts mounted with the canvas: in the default spec the legends, the navigators around the view and the history; a
   toolbar is a part a host adds (`ui.toolbar`). Leave out `ui` for a viewer with no DOM.
 - **Size**: the canvas takes its element's width, and its height follows the view unless the host fixes one
@@ -74,20 +74,20 @@ A sequence view and a structure viewer link through **plain data**: locations on
   `highlight`, `select` and `focus` on the structure, and `onHover`, `onSelect` and `onFocus` coming back. Hover and
   selection follow each other, a focus moves both, and a link still waiting for its chain maps holds its hover rather
   than clearing it.
-- The structure viewer can also serve its data to Seq\* (see [Data](?path=/docs/seq-next-docs-data--docs), seq data
+- The structure viewer can also serve its data to Seq\* (see [Data](?path=/docs/seq-docs-data--docs), seq data
   ports), so the sequence panel never reads the file twice.
 
 Seq\* never imports a structure viewer's types. The host's adapter is the only code that knows both sides.
-[Features › Structure link](?path=/story/seq-next-features-structure-link--hover-both-ways) shows a fake structure
-viewer: [hover with latency](?path=/story/seq-next-features-structure-link--hover-with-latency),
-[selection](?path=/story/seq-next-features-structure-link--selection-both-ways),
-[focus and back](?path=/story/seq-next-features-structure-link--focus-and-back) and
-[color by a track](?path=/story/seq-next-features-structure-link--color-by-this-track).
-[Showcases › Nightingale](?path=/story/seq-next-showcases-nightingale--the-link) goes further: EBI's components draw the
+[Features › Structure link](?path=/story/seq-features-structure-link--hover-both-ways) shows a fake structure
+viewer: [hover with latency](?path=/story/seq-features-structure-link--hover-with-latency),
+[selection](?path=/story/seq-features-structure-link--selection-both-ways),
+[focus and back](?path=/story/seq-features-structure-link--focus-and-back) and
+[color by a track](?path=/story/seq-features-structure-link--color-by-this-track).
+[Showcases › Nightingale](?path=/story/seq-showcases-nightingale--the-link) goes further: EBI's components draw the
 same spec from the resolved view and the store, linked to the viewer's hover and selection.
 
 ## Where next
 
-- [Performance and limits](?path=/docs/seq-next-docs-performance-and-limits--docs): what a host can expect.
-- For contributors: [Design › Rendering](?path=/docs/seq-next-design-rendering--docs) and
-  [Design › Structure syncing](?path=/docs/seq-next-design-structure-syncing--docs).
+- [Performance and limits](?path=/docs/seq-docs-performance-and-limits--docs): what a host can expect.
+- For contributors: [Design › Rendering](?path=/docs/seq-design-rendering--docs) and
+  [Design › Structure syncing](?path=/docs/seq-design-structure-syncing--docs).

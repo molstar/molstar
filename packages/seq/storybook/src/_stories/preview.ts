@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The preview module of the Seq* (next) stories (storybook/packages.ts): the toolbar's theme on the document root as
+// The preview module of the Seq* stories (storybook/packages.ts): the toolbar's theme on the document root as
 // `data-msui-theme`, as the @molstar/ui stories do. Styles come with the stories' roots.
 import type { Decorator } from '@storybook/web-components-vite';
 

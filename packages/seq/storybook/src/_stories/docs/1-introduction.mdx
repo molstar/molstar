@@ -3,7 +3,7 @@ import * as Live from './live.stories';
 
 <Meta title="Docs/Introduction" />
 
-# Seq\* (next)
+# Seq\*
 
 Seq\* is a **library for sequence pictures**, not a sequence viewer application. Think of it as a game engine, not the
 game: it makes the pictures and the pieces you need to work with them, and your application decides how they fit
@@ -43,14 +43,14 @@ signal. Hover a residue or a domain, drag across the letters to select, hold Cmd
 <Canvas of={Live.Tracks} />
 
 The same view with the canvas and the SVG side by side is
-[Examples › p53 › Tracks](?path=/story/seq-next-examples-p53-tracks--tracks). The other p53 views are listed in the
-[p53 index](?path=/story/seq-next-examples-p53-index--views).
+[Examples › p53 › Tracks](?path=/story/seq-examples-p53-tracks--tracks). The other p53 views are listed in the
+[p53 index](?path=/story/seq-examples-p53-index--views).
 
 ## An application built on the library: the genome ring
 
-The [genome ring](?path=/story/seq-next-features-genome-ring--the-genome-at-the-fit) shows GRCh38's chromosomes round a
+The [genome ring](?path=/story/seq-features-genome-ring--the-genome-at-the-fit) shows GRCh38's chromosomes round a
 ring, with 12,000 links between them as ribbons. Next to it, the
-[square](?path=/story/seq-next-features-genome-ring--the-square-beside) shows every pair of chromosomes as a cell, and
+[square](?path=/story/seq-features-genome-ring--the-square-beside) shows every pair of chromosomes as a cell, and
 clicking a cell shows that pair on the ring. Each piece comes from the library:
 
 - the chromosomes are an `assembly` and the links are `pairs` data, read by region;
@@ -61,8 +61,8 @@ clicking a cell shows that pair on the ring. Each piece comes from the library:
 
 What the ring shows when you click, which chromosome opens and how the square and the ring move together are the
 application's choices. Without the extension, the
-[same spec](?path=/story/seq-next-features-genome-ring--without-the-extension) still opens: the links are drawn as core
-chords, and an issue says what was left out. [Extending](?path=/docs/seq-next-docs-extending--docs) explains how.
+[same spec](?path=/story/seq-features-genome-ring--without-the-extension) still opens: the links are drawn as core
+chords, and an issue says what was left out. [Extending](?path=/docs/seq-docs-extending--docs) explains how.
 
 ## The packages
 
@@ -77,16 +77,16 @@ chords, and an issue says what was left out. [Extending](?path=/docs/seq-next-do
 
 ## Read next
 
-1. [**Concepts**](?path=/docs/seq-next-docs-concepts--docs): the building blocks, and how a spec becomes a picture.
-2. [**The language**](?path=/docs/seq-next-docs-the-language--docs): SeqViewSpec, the builder, and versions.
-3. [**Data**](?path=/docs/seq-next-docs-data--docs): sources, formats, the store, and a host's own data.
-4. [**Interaction**](?path=/docs/seq-next-docs-interaction--docs): hover, selection, navigators, commands, undo and the
+1. [**Concepts**](?path=/docs/seq-docs-concepts--docs): the building blocks, and how a spec becomes a picture.
+2. [**The language**](?path=/docs/seq-docs-the-language--docs): SeqViewSpec, the builder, and versions.
+3. [**Data**](?path=/docs/seq-docs-data--docs): sources, formats, the store, and a host's own data.
+4. [**Interaction**](?path=/docs/seq-docs-interaction--docs): hover, selection, navigators, commands, undo and the
    keyboard.
-5. [**Extending**](?path=/docs/seq-next-docs-extending--docs): extensions, card providers, and what is your
+5. [**Extending**](?path=/docs/seq-docs-extending--docs): extensions, card providers, and what is your
    application's.
-6. [**Embedding**](?path=/docs/seq-next-docs-embedding--docs): mounting the viewer, headless use, the CLI, and linking
+6. [**Embedding**](?path=/docs/seq-docs-embedding--docs): mounting the viewer, headless use, the CLI, and linking
    to a structure viewer.
-7. [**Performance and limits**](?path=/docs/seq-next-docs-performance-and-limits--docs): what it holds, and at which
+7. [**Performance and limits**](?path=/docs/seq-docs-performance-and-limits--docs): what it holds, and at which
    sizes.
 
 These pages are for people who use and embed Seq\*. The **Design** pages say why it is built this way, and the

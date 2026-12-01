@@ -46,17 +46,17 @@ describe('the Docs pages', () => {
     for (const t of titles) expect(t).toMatch(/^Docs\//);
   });
 
-  it('every ?path=/docs/seq-next-… in the packages names a page that exists', () => {
+  it('every ?path=/docs/seq-… in the packages names a page that exists', () => {
     const pages = new Set<string>();
     for (const f of mdx) {
       const title = /<Meta title="([^"]+)"/.exec(readFileSync(f, 'utf8'))?.[1];
       if (title) pages.add(pageId(title));
     }
-    expect(pages.has('seq-next-docs-introduction--docs')).toBe(true);
+    expect(pages.has('seq-docs-introduction--docs')).toBe(true);
     const dead: string[] = [];
     let found = 0;
     for (const f of all.filter((x) => /\.(mdx|ts|md)$/.test(x))) {
-      for (const m of readFileSync(f, 'utf8').matchAll(/\?path=\/docs\/(seq-next-[a-z0-9-]+--docs)/g)) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/\?path=\/docs\/(seq-[a-z0-9-]+--docs)/g)) {
         found++;
         if (!pages.has(m[1])) dead.push(`${f.slice(seq.length)}: ${m[1]}`);
       }
@@ -65,7 +65,7 @@ describe('the Docs pages', () => {
     expect(dead).toEqual([]);
   });
 
-  it('every ?path=/story/seq-next-… on a page names a story that exists', () => {
+  it('every ?path=/story/seq-… on a page names a story that exists', () => {
     const ids = new Set<string>();
     for (const f of all.filter((x) => x.endsWith('.stories.ts'))) {
       const text = readFileSync(f, 'utf8');
@@ -73,11 +73,11 @@ describe('the Docs pages', () => {
       if (!title) continue;
       for (const m of text.matchAll(/^export const (\w+)\s*(?::[^=]+)?=/gm)) ids.add(storyId(title, m[1]));
     }
-    expect(ids.has('seq-next-features-genome-ring--the-genome-at-the-fit')).toBe(true);
+    expect(ids.has('seq-features-genome-ring--the-genome-at-the-fit')).toBe(true);
     const dead: string[] = [];
     let found = 0;
     for (const f of docsPages)
-      for (const m of readFileSync(join(docs, f), 'utf8').matchAll(/\?path=\/story\/(seq-next-[a-z0-9-]+)/g)) {
+      for (const m of readFileSync(join(docs, f), 'utf8').matchAll(/\?path=\/story\/(seq-[a-z0-9-]+)/g)) {
         found++;
         if (!ids.has(m[1])) dead.push(`${f}: ${m[1]}`);
       }
