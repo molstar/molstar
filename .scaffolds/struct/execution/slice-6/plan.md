@@ -58,7 +58,7 @@ part untouched until slice-7.
 | Lane | Model | What |
 |---|---|---|
 | **HOSTS** | strong | the hosts: embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home |
-| **V5-GAPS** | Sonnet | `packages/struct/TODO.md`'s v5 gaps: the state actions without a command, Snapshots' gaps (a thumbnail on Add, play on load), Sequence's gaps, Animation's (Unwind assembly, Spin, state interpolation) |
+| **V5-GAPS** | Sonnet | `packages/struct/TODO.md`'s v5 gaps: v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding box, theme strength), Snapshots' gaps (a thumbnail on Add, play on load; the state server's list, fetch and remove cut: the viewer has no state server), Sequence's gaps, Animation's (Unwind assembly, Spin, state interpolation) |
 
 Then the measurements at full size with the edge cases' outcome column (carried since slice-4), and the wide run
 (`merge-checks.mjs --full`) at the close.
