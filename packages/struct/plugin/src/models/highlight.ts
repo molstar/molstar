@@ -157,7 +157,9 @@ export class HighlightModel implements StructHighlightModel {
     }
   }
 
-  mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false, name?: string): boolean {
+  mark(owner: string, target: Target, tone: 'primary' | 'secondary' = 'primary', dim = false, label?: string): boolean {
+    // an empty name is none
+    const name = label || undefined;
     const list = this.#marks.value.get(owner) ?? [];
     if (list.some((m) => m.tone === tone && m.dim === dim && m.name === name && same(m.target, target))) return false;
     // one mark per tone: a new one of a tone replaces the old (a box dragged again)
