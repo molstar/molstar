@@ -12,27 +12,11 @@ at Gate 1.
 
 ## In progress
 
-- STATE: merged (`60e3a53ba`; merge checks green: 6,448 tests, layout 915 pages 0).
-- PATTERNS: merged (`440c2c0f4`; merge checks green after two orchestrator fixes: 6,476 tests, layout 915 pages 0).
-- COMMANDS: merged (`e4ba4a573`; merge checks green: 6,504 tests, layout 915 pages 0).
-- SELECTION, SHELL (`briefs/`): their fix rounds running; item 8 (a hidden residue's outline, an engine change) waits on
-  the author. Earlier: (SHELL split in two: COMMANDS the command menu). SELECTION's first
-  agent (PATTERNS') ran out of context after items 1, 2, 4, 6 (`d94b408cc`); a fresh agent continues 3, 5, 7, 8 on the
-  same branch (Move's closest component needs a component kind on `move.set`'s decorator: stop before an engine change).
-- LAYOUT-CHECK: merged (`f766eb3e9`): reloads about 1,000 → 624 a run; a page fails only after 120 s without progress.
-- SEQUENCE: merged (`9609a05a6`, one numbering `d15f2d555`; merge checks green: 6,452 + Seq* 8,943 tests, layout 915
-  pages 0).
-
-- TX: merged (`77599a6f4`; merge checks green: 6,425 tests, layout 915 pages 0).
-- MOCKS: merged (`18589a784`); its questions wait for Gate 1.
-
-TX's look (the orchestrator, 2026-11-30, 1TQN at `43f06ef75`): Density's opacity scrubbed by a real drag (the same
-slider element, no scroll jump, ends at 0.95), one History step, one Undo back to 0.30; a level drag followed by
-Scene's channel row at each move (1.60, 2.20, 3.10 σ; frames throttled in the pane, so waits of 2.5 s); hiding the
-heme's entity removes no row and leaves nothing pending. Found for the fix round: (a) the hidden Ligand's
-representation reads "3D Representation" until shown again (its name lost while empty); (b) a row reads "Loading…"
-for a moment on each hide and show; (c) the hide's History step reads "Set contents visibility@<ref>/entities/2" (a
-raw ref in the step's words). The fresh strong review (2026-11-30): 4 bugs (a drag continuing after its tx ends, one step per frame; a second press's stale base; Density's stale eye; a cleared cell passing `isOk` without an object), 3 latent reads of the overlay, 7 nits; all sent to TX's fix round with the look's three.
+- Stage 2 merged: STATE `60e3a53ba`, SEQUENCE `9609a05a6`/`d15f2d555`, PATTERNS `440c2c0f4`, LAYOUT-CHECK `f766eb3e9`,
+  COMMANDS `e4ba4a573`, SHELL `36ddddd5d`, SELECTION `f4b0c0823` (merge checks green at each: last 6,572 tests, layout
+  915 pages 0).
+- Open: a hidden residue's outline (the author's call: an engine change); the measurements; the author's GATE look;
+  FINALIZE (with `_layout/dbg.tmp.mjs` removed).
 
 ## Owners
 
