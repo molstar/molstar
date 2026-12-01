@@ -70,7 +70,12 @@ itWithin(
     // the engine puts the waters of every chain in one unit: n hemes and that one
     expect(others).toHaveLength(n + 1);
     const structure = p.models.scene.structureData(ref)!;
+    const t0 = performance.now();
     const table = await within(1500, () => buildLinkTable(structure, facts));
+    if (isBounded(within))
+      process.stdout.write(
+        `band link table of ${n} ligand and ${n} water chains: ${(performance.now() - t0).toFixed(1)} ms\n`,
+      );
     expect(table.byUnit.size).toBe(n + 2);
   },
   60_000,

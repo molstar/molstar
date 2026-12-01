@@ -164,6 +164,8 @@ describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
     const { preview } = await rest('structure.apply-preset.polymer-and-ligand');
     expect(preview!.ms).toBeGreaterThanOrEqual(0);
     // the clock is read in the heavy lane only (best of three: the structure's facts are cached after the first)
+    if (isBounded(within))
+      process.stdout.write(`theme preview dry run (1CBS): ${preview!.ms.toFixed(2)} ms of ${budget}\n`);
     if (isBounded(within)) expect(preview!.ms, `under ${budget} ms`).toBeLessThan(budget);
     commands().browse(undefined);
   });

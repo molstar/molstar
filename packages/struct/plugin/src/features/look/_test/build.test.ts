@@ -50,15 +50,23 @@ describe("a preset's work at scale", () => {
       const atoms = isBounded(within) ? 1_000_000 : 10_000;
       const large = repeated(Math.ceil(atoms / base.elementCount));
       expect(large.elementCount).toBeGreaterThanOrEqual(atoms);
+      let t0 = performance.now();
       const facts = within(FactsMs, () => structureFacts(large, 'engine'));
+      const factsMs = performance.now() - t0;
       expect(facts.atoms).toBe(large.elementCount);
       expect(facts.size).toBe(isBounded(within) ? 'huge' : 'medium');
       const auto = autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
+      t0 = performance.now();
       const nodes = within(Frame, () => {
         let n = 0;
         for (const preset of PurePresets) n += preset.build!(facts, presetValues(preset, facts) as never).nodes.length;
         return n + (auto.choose!(facts, presetValues(auto, facts) as never).id ? 1 : 0);
       });
+      const buildsMs = performance.now() - t0;
+      if (isBounded(within))
+        process.stdout.write(
+          `preset facts of ${large.elementCount} atoms: ${factsMs.toFixed(1)} ms; the catalog's builds ${buildsMs.toFixed(2)} ms\n`,
+        );
       expect(nodes).toBeGreaterThan(5);
     },
     120_000,
