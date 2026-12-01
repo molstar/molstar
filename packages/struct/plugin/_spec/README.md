@@ -842,8 +842,21 @@ default), `live` (`selection`, `focus`).
   (`A/120`, `A 120-130`, a trailing comma); a chain alone reads as an address only in capitals, so a lowercase word
   stays a query.
 - **Keywords** are a registry: the built-in set (`all`, `polymer`, `protein`, `nucleic`, `ligand`, `water`, `ion`,
-  `lipid`, `branched`, `coarse`, `non-standard`, `backbone`, `sidechain`, `hydrogens`, the engine's queries) and
-  `StructFeature.targets.keywords`. One no composed feature has is `struct.target.unknown-keyword`.
+  `lipid`, `branched`, `coarse`, `non-standard`, `backbone`, `sidechain`, `hydrogens`, and the rest of v5's
+  `StructureSelectionQueries`: `trace`, `sidechain-with-trace`, `helix`, `sheet`, `ring`, `aromatic-ring`,
+  `disulfide-bridge`, `nos-bridge`, `ligand-with-connected`, `surroundings`, `surrounding-ligands`, `surrounding-atoms`,
+  `complement`, `covalently-bonded`, `covalently-or-metallic-bonded`, `bonded-component`, `whole-residues`; each v5's
+  own query, so its atoms are v5's: `selection/_test/keywords-v5.test.ts`; v5's `current` is the `selection` form, its
+  hidden internal queries no keyword) and `StructFeature.targets.keywords`. Words apart read as one (`aromatic rings`).
+  One no composed feature has is `struct.target.unknown-keyword`.
+- **A keyword of the selection** (`TargetKeyword.ofSelection`: v5's `referencesCurrent`, its expression reading
+  `current`) is a live form: resolved, each structure's selection is its current, as v5's `getSelection` gives the
+  selection manager's (none: empty); stored (`snapshot`), its expression with the selection's read then in place of
+  `current`, an empty selection `struct.selection.empty`; never compiled alone, never cached. Why: a component of the
+  surroundings keeps what they were when made, as a selection stored does (EC-279).
+- **`helix` and `sheet` read the structure's secondary structure** (the engine's computed assignment, which a cartoon
+  and the sequence band attach): without one they select nothing. Why: reading a target is synchronous (a command's
+  `check` resolves it) and v5's query attaches it first, an async step (TODO).
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; `QueryLanguages` brings PyMOL,
   VMD and Jmol from `@molstar/query-language`'s transpilers, a chunk of their own its `init` loads (at creation, not at
   the first query: reading a target is synchronous, a command's `check` reads it), so a minimal plugin carries none and

@@ -300,6 +300,8 @@ export class StructTargetReader implements TargetReader {
     if ('keyword' in address) {
       const k = this.#keywords.get(address.keyword.toLowerCase());
       if (!k) throw codedError('struct.target.unknown-keyword', `No keyword '${address.keyword}'`);
+      if (k.ofSelection)
+        throw codedError('struct.target.unreadable', 'A live target is read at run time, not compiled');
       return k.expression;
     }
     if ('address' in address) {
@@ -367,6 +369,15 @@ export class StructTargetReader implements TargetReader {
         keep(structure ? [structure] : undefined);
         return t === 'structure' ? { all: true } : t.select;
       }
+      // a keyword of the selection (v5's `referencesCurrent`): its expression over the selection read now
+      const k = this.#liveKeyword(a);
+      if (k) {
+        const t = live.selectionTarget?.();
+        if (!t || isNothing(t.select))
+          throw codedError('struct.selection.empty', live.selectionNoAtoms?.() ?? 'Select something first');
+        keep(t.structures);
+        return { expression: withCurrent(k.expression, this.compile(t.select)) };
+      }
       if ('combine' in a) return { combine: a.combine, of: a.of.map(fix) };
       if ('around' in a) return { ...a, around: fix(a.around) };
       return a;
@@ -404,7 +415,7 @@ export class StructTargetReader implements TargetReader {
 
   #normal(a: Address): Address {
     if ('selection' in a || 'live' in a || 'node' in a) return a;
-    if ('bundle' in a) return a;
+    if ('bundle' in a || this.#liveKeyword(a)) return a;
     if ('around' in a)
       return { around: this.#normal(a.around), radius: a.radius, wholeResidues: a.wholeResidues ?? true };
     if ('combine' in a) {
@@ -522,7 +533,7 @@ export class StructTargetReader implements TargetReader {
       const t = this.#nodeTarget(a.node);
       return t === 'structure' ? StructureElement.Loci.all(structure) : this.#lociIn(t.select, ref, structure);
     }
-    if ('combine' in a && hasLive(a)) {
+    if ('combine' in a && this.#hasLive(a)) {
       const parts = a.of.map((p) => this.#lociIn(p, ref, structure));
       if (parts.length === 0) return none();
       const op =
@@ -533,10 +544,23 @@ export class StructTargetReader implements TargetReader {
             : StructureElement.Loci.subtract;
       return parts.slice(1).reduce((x, y) => op(x, y), parts[0]);
     }
-    if ('around' in a && hasLive(a)) {
+    if ('around' in a && this.#hasLive(a)) {
       const inner = this.#lociIn(a.around, ref, structure);
       const out = StructureElement.Loci.extendToRadius(inner, a.radius);
       return a.wholeResidues === false ? out : StructureElement.Loci.extendToWholeResidues(out);
+    }
+    // a keyword of the selection: v5's query with this structure's selection as its current, each time
+    const ofSelection = this.#liveKeyword(a);
+    if (ofSelection) {
+      const loci = live.selectionLoci?.(ref);
+      const current =
+        loci && !StructureElement.Loci.isEmpty(loci)
+          ? StructureSelection.Sequence(structure, [StructureElement.Loci.toStructure(loci)])
+          : StructureSelection.Empty(structure);
+      const selection = Script.getStructureSelection(ofSelection.expression as never, structure, {
+        currentSelection: current,
+      });
+      return StructureSelection.toLociWithSourceUnits(selection);
     }
     // a compiled form: cached by key and structure version
     const k = `${key ?? stableKey(this.#normal(a))}@${versionOf(structure)}`;
@@ -566,10 +590,41 @@ export class StructTargetReader implements TargetReader {
     return t;
   }
 
+  /** The registry's keyword of the selection this address names, if it is one. */
+  #liveKeyword(a: Address): TargetKeyword | undefined {
+    if (!('keyword' in a)) return undefined;
+    const k = this.#keywords.get(a.keyword.toLowerCase());
+    return k?.ofSelection ? k : undefined;
+  }
+
+  #hasLive(a: Address): boolean {
+    if (this.#liveKeyword(a)) return true;
+    if ('combine' in a) return a.of.some((p) => this.#hasLive(p));
+    if ('around' in a) return this.#hasLive(a.around);
+    return hasLive(a);
+  }
+
   /** How many resolved targets are kept (for tests and the measurements). */
   get cached(): number {
     return this.#cache.size;
   }
+}
+
+/** `expression` with the selection's (`current`) replaced by `current`: v5's query of the selection, stored. */
+export function withCurrent(expression: ScriptExpression, current: ScriptExpression): ScriptExpression {
+  const name = (MS.internal.generator.current() as { head: { name: string } }).head.name;
+  const walk = (e: unknown): unknown => {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return e;
+    const apply = e as { head?: { name?: string }; args?: unknown };
+    if (!('head' in apply)) return e;
+    if (apply.head?.name === name) return current;
+    if (apply.args === undefined) return e;
+    const args = Array.isArray(apply.args)
+      ? apply.args.map(walk)
+      : Object.fromEntries(Object.entries(apply.args as object).map(([k, v]) => [k, walk(v)]));
+    return { ...apply, args };
+  };
+  return walk(expression) as ScriptExpression;
 }
 
 function hasLive(a: Address): boolean {

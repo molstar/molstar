@@ -81,6 +81,11 @@ export interface TargetKeyword {
   readonly name: string;
   readonly description: string;
   readonly expression: ScriptExpression;
+  /**
+   * Its expression reads the selection (`MS.internal.generator.current()`, v5's `referencesCurrent`): a live form, the
+   * selection read when resolved (each structure's as v5's current) or stored (`snapshot`).
+   */
+  readonly ofSelection?: boolean;
 }
 
 /** What a language's `compile` is told: names its text may use besides its words (named selections). */
