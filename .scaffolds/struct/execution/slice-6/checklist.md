@@ -70,7 +70,9 @@
 
 <!-- Last: measure, finalize -->
 
-- [ ] **the measurements** at full size with the edge cases' outcome column (carried since slice-4)
+- [x] **the measurements** (`measurements.md`: none breached; near: the minimal bundle 148.5 of 150 kB, Shift hover 99 %,
+      a task's progress 94 %, the app's tripwires) and the edge cases' outcome column (233 tested, 1 named not checked,
+      28 untested, 36 not built, 2 dropped)
 - [ ] open for the author: ~~the PAE's secondary tone~~ (red kept: the author, "keep the PAE tone red"; the app's default, the engine's
       untouched); ~~a docked PAE pane and Settings together~~ (docked kept: the author, "keep the PAE pane docked, no change"); ~~an exported image's background~~ (the shown one, no engine change: the author); ~~PDB in model export~~ (not now,
       maybe later: the author)
