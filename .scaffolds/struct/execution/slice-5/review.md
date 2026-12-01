@@ -20,6 +20,10 @@ Entries as `feedback.md` › How to add an entry:
   decision: open
 - Scene, the tree's section — saw: the last row (Unit cell) flush against the divider above the inspector — expected:
   padding at the bottom of the tree — polish — shots/review-scene-extras-eye.png — decision: open
+- Scene, the tree's height (1CBS, a short tree) — saw: the tree hugs its rows and the inspector ("Pick a row to see it
+  here.") takes the rest of the panel — expected: the tree has a minimum height (the author: "the scene tree should have
+  a minimal height"); revisits SHELL's "Scene's tree hugs its rows" (decided at Gate 1) — minor —
+  shots/review-scene-tree-min-height.png — decision: open
 
 ### Selection
 
@@ -73,6 +77,23 @@ Entries as `feedback.md` › How to add an entry:
   changes. After a reload the chunk is cached and loads before the structure, so it catches the load's events. To be
   checked together with the form above: both read state that something else filled before they existed.
 
+### Snapshots and Story
+
+- Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
+  selecting the row ("it's still not possible to click on a row in the snapshots panel and select ... FFS!") — expected:
+  a click selects the row (the inspector below shows it) and ⋯ works — **blocker, a failed fix**: SHELL's item 5 ("a
+  snapshot selectable, ⋯ More working") was reported done and merged (`36ddddd5d`); neither the lane's look nor mine
+  clicked a real row — shots/review-snapshots-row-select.png — decision: open
+- Snapshots, Play — saw: playback still jumps from snapshot to snapshot, the camera's transition only sometimes —
+  expected: every step animated (the camera's transition, as v5) — **major, a failed fix**: SHELL's item 5 ("the
+  camera's transition on play") — decision: open
+- Story, the counter "3 / 48" — saw: plain text; the only way to reach the nth snapshot is stepping — expected: the
+  counter opens a popover to go straight to any snapshot (a list or a number) — major — shots/review-story-counter.png —
+  decision: open
+- Snapshots, the thumbnail view with no thumbnails (an MVS story, 48 snapshots) — saw: an empty column where the
+  thumbnails go, the text pushed right — expected: a placeholder tile (the snapshot's number or an icon) — minor —
+  shots/review-snapshots-thumbnail-view.png — decision: open
+
 ### The status toast
 
 - The status toast ("Loaded 1TQN", "Polymer shown as Molecular Surface", with Undo) — saw: the countdown bar under the
@@ -92,6 +113,11 @@ Entries as `feedback.md` › How to add an entry:
 ### Marking
 
 - (done) A hidden residue's outline — configurable: `marking.markInvisible` (`b816a70b6`), Settings › Marking.
+
+## How the review checks a fix
+
+The failed fixes above were checked by reading or by a scripted look; a look in the app now clicks every control the
+entry names, in a fresh tab, as the author would.
 
 ## Categories
 
