@@ -260,6 +260,22 @@ export type DragMode = 'replace' | 'add' | 'subtract' | 'extend';
  */
 export type ExtendScope = 'range' | 'selection';
 
+/** The modifiers a click was made with (Cmd on macOS, Ctrl elsewhere is `mod`). */
+export interface PickModifiers {
+  readonly shift: boolean;
+  readonly mod: boolean;
+  readonly alt: boolean;
+}
+
+/**
+ * A click a host decides (the `select` behavior's `clicks: 'pick'`): what it picks, as drawn (an item's extent, a cell's
+ * position), and the modifiers held; the selection unchanged.
+ */
+export interface SelectionPick {
+  readonly shown: Location;
+  readonly modifiers: PickModifiers;
+}
+
 /** A unit a position snaps to: its span and the holes inside it. */
 export interface Snap {
   readonly start: number;
@@ -292,6 +308,7 @@ const NoRest: Rest = Object.freeze({ elements: EmptyKeys, location: EmptyLocatio
 export class SelectionModel extends ReactiveModel {
   private readonly _value = new State<Emphasized>(Nothing, same);
   private readonly _cursor = new State<Cursor | undefined>(undefined, sameCursor);
+  private readonly _picked = new State<SelectionPick | undefined>(undefined);
   /** The extents of elements selected by a hit, by key: what is drawn of them without resolving them again. */
   private readonly _extents = new Map<string, Location>();
   private _anchor: Anchor | undefined;
@@ -332,6 +349,8 @@ export class SelectionModel extends ReactiveModel {
   readonly value: ReadonlyState<Emphasized> = this._value.asReadonly;
   /** The keyboard cursor; an equal one tells nothing. */
   readonly cursor: ReadonlyState<Cursor | undefined> = this._cursor.asReadonly;
+  /** The last click a host decides (`pick`): each click a new value, the selection never changed by it. */
+  readonly picked: ReadonlyState<SelectionPick | undefined> = this._picked.asReadonly;
 
   /**
    * `extentOf`: an element's extent when no hit gave it (one selected by an address, then toggled): the viewer's
@@ -372,6 +391,25 @@ export class SelectionModel extends ReactiveModel {
   }
 
   // ---- the grammar's gestures, by the hit (the interaction grammar) ----
+
+  /**
+   * What a click on `hit` picks, as drawn (an item: its extent; a cell: its position), the selection unchanged;
+   * undefined when it picks nothing (a group's label, a hit with no position).
+   */
+  pickOf(hit: Hit, axis?: Axis): Location | undefined {
+    if (hit.members?.length) return undefined;
+    if (hit.element) {
+      const e = this._extentOfHit(hit);
+      return e && !isEmptyLocation(e) ? e : undefined;
+    }
+    const range = hitRange(hit, axis);
+    return range ? spanLocation(range, axis) : undefined;
+  }
+
+  /** A click a host decides: told on `picked` with what it picks and the modifiers, the selection unchanged. */
+  pick(shown: Location, modifiers: PickModifiers): void {
+    this._picked.set({ shown, modifiers: { shift: modifiers.shift, mod: modifiers.mod, alt: modifiers.alt } });
+  }
 
   /**
    * A click: the selection becomes what was hit (an item: its key; a cell: its position); clicking the only selected

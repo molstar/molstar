@@ -84,6 +84,8 @@ export interface HoverRegistration {
 /** What a feature's context has of the pointer input: one hover sink (a second is refused, said). */
 export interface PointerHooks {
   registerHover(sink: HoverSink, owner: string): HoverRegistration | undefined;
+  /** A surface's gesture the plugin's own parts relay (the sequence band's clicks): `StructInput.gesture`. */
+  gesture(g: PointerGesture): GestureOutcome;
   /** A key in a scope (plugin › Keys): the nearest key behavior takes it, else it goes out as a `key` event. */
   keyInput(key: string, modifiers: ModifierKeys, scope: string): string | undefined;
 }

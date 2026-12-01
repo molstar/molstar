@@ -426,6 +426,7 @@ export async function createStructPlugin(
       },
       input: {
         registerHover: (sink, owner) => input.registerHover(sink, owner),
+        gesture: (g) => input.gesture(g),
         keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
       },
       labels: [...eager.flatMap((p) => p.labels ?? []), ...lazyLabels],

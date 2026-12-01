@@ -44,16 +44,20 @@ export const NavigateProvider: BehaviorProvider<undefined, NavigateBehavior> = {
     }),
 };
 
-/** The select behavior's params: where `selection.copyLetters` writes (the platform's clipboard by default). */
+/**
+ * The select behavior's params: where `selection.copyLetters` writes (the platform's clipboard by default); `clicks`:
+ * `pick` makes a click on an element a host's (told on the selection's `picked`, the selection unchanged).
+ */
 export interface SelectParams {
   readonly write?: CopyWrite;
+  readonly clicks?: 'select' | 'pick';
 }
 
 export const SelectProvider: BehaviorProvider<SelectParams | undefined, SelectBehavior> = {
   name: 'select',
   // the selection's gestures, and copying its letters (_spec/README.md "Behaviors", Copy)
   create: (ctx, params) => {
-    const b = selectBehavior(ctx.selection, ctx.view, ctx.bindings, ctx.addresses);
+    const b = selectBehavior(ctx.selection, ctx.view, ctx.bindings, ctx.addresses, params?.clicks);
     return { ...b, commands: [...b.commands, copyLettersCommand(ctx, params?.write)] };
   },
 };

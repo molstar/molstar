@@ -19,6 +19,7 @@ import type { RangesLay } from '@molstar/seqx-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type ChannelLook, type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
+import type { PickModifiers } from '../models/selection.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 import {
@@ -225,6 +226,42 @@ describe('linkStructure', () => {
     dispose();
     expect(v.highlight.names.value).toEqual([]);
     expect(emit).toBeUndefined();
+  });
+
+  it("a host's clicks (`clicks: 'pick'`): told at once with the modifiers, on units; Seq*'s selection unchanged", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    frames = installFrames();
+    const spec = DefaultSeqViewerSpec();
+    const behaviors = spec.behaviors!.map((b) =>
+      b.provider.name === 'select' ? { ...b, params: { ...b.params, clicks: 'pick' as const } } : b,
+    );
+    const v = createSeqViewer({ ...spec, behaviors, ui: undefined });
+    viewer = v;
+    await v.load(p53Structure());
+    v.resize(800);
+    await v.settle();
+    frames.flush();
+    const side = recordingSide();
+    const picks: { target: StructureTarget; shift: boolean; mod: boolean }[] = [];
+    Object.assign(side, { pick: (target: StructureTarget, m: PickModifiers) => picks.push({ target, ...m }) });
+    linkStructure(v, side);
+    const select = v.behaviors.get('select');
+    const hit = { system: Up, position: EntStart + 12.5, section: UpSection, layer: 'letters' };
+    const none = { shift: false, mod: false, alt: false, space: false };
+    expect(select.click(UpSection, hit, none)).toBe(true);
+    expect(select.click(UpSection, hit, { ...none, shift: true })).toBe(true);
+    expect(picks.map((x) => [x.shift, x.mod])).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    expect(same(picks[0].target, onChains(12, 13))).toBe(true);
+    // the selection is the side's to send back: nothing selected here, nothing sent
+    frames.flush();
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    expect(side.told).toEqual([]);
+    // a click on nothing stays the grammar's (clears)
+    expect(select.click(UpSection, undefined, none)).toBe(true);
+    expect(picks).toHaveLength(2);
   });
 
   it('selection in: set and revealed, never sent back; a null clears it', async () => {

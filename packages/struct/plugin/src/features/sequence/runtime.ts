@@ -146,7 +146,9 @@ export class SequenceRuntime {
       behaviors: [
         { provider: HoverProvider },
         { provider: NavigateProvider },
-        { provider: SelectProvider },
+        // a click on a residue is the plugin's to decide (`clicks: 'pick'`, told to the side's `pick`): one click model
+        // for the canvas and the band (plugin › Events › Bindings); drags and keys stay Seq*'s
+        { provider: SelectProvider, params: { clicks: 'pick' } },
         { provider: AddressingProvider },
         { provider: EditingProvider },
       ],
@@ -676,22 +678,25 @@ export class SequenceRuntime {
     const hasHover = 'hover' in ctx.models;
     const loci = (t: Location) => lociOfTarget(table, t);
     const person = { origin: 'person' as const };
-    let hovered: StructureElement.Loci | undefined; // under the band's pointer: a click's atoms (its hover is first)
     return {
       highlight: (t) => {
         if (!hasHover) return;
-        const l = (hovered = (t && loci(t)) || undefined);
+        const l = t && loci(t);
         if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
+      pick: (t, m) => {
+        // the band's click (plugin › Sequence, Link): a gesture of the `sequence` surface, so the pointer bindings
+        // decide it as they decide the canvas's (plugin › Events › Bindings: a click toggles, Shift extends, Cmd/Ctrl
+        // toggles); its double click is Seq*'s (a jump: `focus.set`), never counted here
+        const l = loci(t);
+        if (!l) return;
+        const modifiers = { shift: m.shift, control: m.mod, meta: false, alt: m.alt };
+        ctx.input.gesture({ surface: 'sequence', gesture: 'click', target: bundleTarget(ref, l), modifiers, count: 1 });
+      },
       select: (t) => {
-        // the band's one click path. Shift+click on a residue: extended to it (plugin › Selection › Extend); the
-        // clicked residue is the hovered one (Seq*'s hover reaches the side at once, its selection a frame later, a
-        // range from Seq*'s own anchor that holds it). Shift on anything else (a header, a key) stays Seq*'s own.
+        // what Seq* selects itself (a drag, a key): the band's part of the selection; a click is `pick`'s
         const l = t && loci(t);
-        const clicked = hovered && l && StructureElement.Loci.isSubset(l, hovered) ? hovered : undefined;
-        if (clicked && (ctx.models.hover as HoverModel).shift.value)
-          return void run('selection.extend', { target: bundleTarget(ref, clicked) }, person);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
         else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);

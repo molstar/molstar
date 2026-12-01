@@ -1341,7 +1341,12 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   `drag-subtract` or `drag-extend` drags in that mode), so a key, a menu and a test select alike; `selection.add` and
   `selection.subtract` take a `range` (`{ system, start, end }`), an `address` (its positions, elements by their
   extents) or the `hit`'s positions, so the keyboard and a host reach what the drags do. `when` says why one cannot run
-  (nothing hit, nothing selected, nothing given). A click with a position moves the cursor there. **Copy**
+  (nothing hit, nothing selected, nothing given). A click with a position moves the cursor there. **A host's clicks**
+  (its param `clicks: 'pick'`; `select`, the default, applies them): a click bound to `selection.set`, `.extend` or
+  `.toggle` on an element (not a grid's cell) changes nothing and is told on the selection's `picked` (`pick`: what it
+  picks as drawn, `pickOf(hit)`, and the modifiers held, `PickModifiers`); a click on nothing, drags and keys stay the
+  grammar's. Why: a host whose selection the viewer mirrors (a structure viewer's, through the link) decides a click as
+  it decides its own surfaces' (one click model), and Seq\*'s own value would only race the host's coming back. **Copy**
   (`selection.copy-letters`, `selection.copyLetters` in the design; Cmd/Ctrl+C in `view.keys`, scoped to the canvas):
   the selection's letters as a section shows them: the cursor's section, else the first the selection projects onto with
   a `letters` layer; in its reading order (display order, a reversed section's too), complemented as drawn, only the
@@ -1986,8 +1991,11 @@ composition, so a host that never calls it carries none of it. Why a helper: wha
 over the same translation.
 
 - **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
-  `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus`, `onChannel` (each returning its
-  unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
+  `focus(target, { durationMs })`, and optionally `pick`, `onHover`, `onSelect`, `onFocus`, `onChannel` (each `on…`
+  returning its unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
+- **A host's clicks** (`pick(target, modifiers)`, with the select behavior's `clicks: 'pick'`): each click on the
+  selection's `picked`, on units, told at once (no frame: a click is one message); one naming no unit is not told.
+  Seq\*'s selection is not changed by it: the side's own comes back through `onSelect`.
 - **The side's channels** (`onChannel(fn(channel, target | null, look?))`, `look` a `ChannelLook`: `color`, `label`):
   ranges the structure viewer lights of its own (a PAE box's two tones), each through `fromUnits` as the selection is
   onto Seq\*'s highlight channel of that name, named by its `label` (`Emphasized.label`), in the side's `color` when it

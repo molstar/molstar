@@ -11,7 +11,8 @@
 // a command too (`selection.add` and `selection.subtract` over a range or an address), so a key, a menu, a host and a
 // test select alike. A click with a position moves the keyboard cursor there. On a grid's cell (two axes, not an
 // alignment's rows) the same gestures select rects: a click a one-cell rect, Shift+click the rect from the anchor
-// cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one.
+// cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one. With
+// `clicks: 'pick'` a click on an element is a host's to decide (_spec/README.md "Behaviors", A host's clicks).
 
 import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seqx-core/query';
 import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seqx-core/view';
@@ -92,11 +93,21 @@ export interface SelectBehavior {
  * `addresses`: what `selection.add` and `selection.subtract` resolve an `address` with (positions, elements by their
  * extents); without it they take ranges and hits only.
  */
+/** The element clicks a host takes with `clicks: 'pick'`: the grammar's set, extend and toggle. */
+const ElementClicks: ReadonlySet<string> = new Set(['selection.set', 'selection.extend', 'selection.toggle']);
+
+/**
+ * `clicks`: `select` (the default) applies the grammar's clicks; `pick` tells a click on an element on the selection's
+ * `picked` (what it picks, the modifiers) and changes nothing: a host whose own selection the viewer mirrors decides it
+ * (a structure viewer's click model, its selection back through the link). A click on nothing, drags and keys stay the
+ * grammar's.
+ */
 export function selectBehavior(
   selection: SelectionModel,
   view: ViewModel,
   bindings: BindingTable,
   addresses?: AddressModel,
+  clicks: 'select' | 'pick' = 'select',
 ): SelectBehavior {
   /**
    * The axis a hit's positions are on and its first offset in the section: the section's (spans are built in its
@@ -304,6 +315,15 @@ export function selectBehavior(
       const c = action === undefined ? undefined : commands.find((x) => x.id === action);
       if (!c) return false;
       const ctx: SelectContext = { ...(section !== undefined ? { section } : {}), ...(hit ? { hit } : {}) };
+      // a host's click: what it picks told, the selection unchanged (a grid's cell stays the grammar's rect)
+      if (clicks === 'pick' && hit && ElementClicks.has(c.id) && !isCell(hit)) {
+        const shown = selection.pickOf(hit, axisOf(section, hit));
+        if (shown) {
+          selection.pick(shown, { shift: !!modifiers.shift, mod: !!modifiers.mod, alt: !!modifiers.alt });
+          follow(ctx);
+          return true;
+        }
+      }
       if (c.when?.(ctx) === true || !c.when) c.run({}, ctx, NeverAborted);
       return true;
     },
