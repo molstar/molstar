@@ -197,6 +197,12 @@ export interface ShellViewDef {
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
   /**
+   * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
+   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
+   * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   */
+  readonly onDemand?: boolean;
+  /**
    * A card's own width (px, shell §3.6): at least the right column's, at most half the shell (an export's preview).
    * Default the column's.
    */
@@ -383,8 +389,8 @@ export const DefaultShellLabels: ShellLabels = {
   railViews: 'Views',
   railTools: 'Tools',
   more: 'More',
-  hideViews: 'Hide the views',
-  showViews: 'Show the views',
+  hideViews: 'Hide controls',
+  showViews: 'Show controls',
   window: 'Window',
   cancel: 'Cancel',
   compactBar: 'Views',
@@ -425,9 +431,9 @@ export const DefaultShellLabels: ShellLabels = {
   expandedMessage: 'Expanded: Escape to come back',
   notExpandedMessage: 'Back from expanded',
   fullscreenTitle: 'Fullscreen',
-  toggleRailTitle: 'Show or hide the views',
-  viewsShownMessage: 'Views shown',
-  viewsHiddenMessage: 'Views hidden',
+  toggleRailTitle: 'Show or hide the controls',
+  viewsShownMessage: 'Controls shown',
+  viewsHiddenMessage: 'Controls hidden',
   maximizePaneTitle: 'Maximize the pane',
   maximizedMessage: 'Maximized: Escape to come back',
   allPanesMessage: 'All panes',
@@ -504,7 +510,7 @@ export class ShellModel {
   readonly #modal = new State<OpenLayer | undefined>(undefined);
   readonly #width = new State(0);
   readonly #area = new State({ width: 0, height: 0 });
-  readonly #modeOption: 'auto' | ShellMode;
+  readonly #modeOption: State<'auto' | ShellMode>;
   readonly #compactWidth: number;
   /** The right group's width when it is made (`ShellOptions.size`). */
   readonly #size: number;
@@ -537,8 +543,15 @@ export class ShellModel {
   readonly #fullscreenAvailable: State<true | string>;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
+  /** The view an on-demand view was shown over in its group (shell §2, hidden views): its ✕ goes back there. */
+  readonly #over = new Map<ViewRef, ViewRef>();
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
   readonly #lastRects = new Map<ViewRef, Rect>();
+  /**
+   * The sizes a narrower shell took from docked nodes (`#clampSizes`), by node: given back as the shell widens. Why: a
+   * moment's narrow width (a page still laying out, a window dragged narrow) must not keep a panel at its least size.
+   */
+  readonly #wantedSizes = new Map<string, number>();
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
   readonly #several: ReadonlyState<boolean>;
   /** The panes in the main area's bottom corners (or the one shown alone): every pane's insets read it. */
@@ -551,16 +564,16 @@ export class ShellModel {
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
     this.#fullscreenAvailable = new State<true | string>(this.labels.fullscreenUnavailable);
-    this.#modeOption = options.mode ?? 'auto';
+    this.#modeOption = new State<'auto' | ShellMode>(options.mode ?? 'auto');
     this.#compactWidth = options.compactWidth ?? 720;
     this.#size = options.size ?? DefaultColumnSize;
     this.#top = options.top ?? 'split';
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
-    this.#mode = derive(this.#width, (w) =>
-      this.#modeOption !== 'auto' ? this.#modeOption : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
+    this.#mode = derive([this.#width, this.#modeOption], (w, m) =>
+      m !== 'auto' ? m : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
     );
-    if (this.#modeOption === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
+    if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
       this.#layout,
@@ -668,6 +681,7 @@ export class ShellModel {
       if ((d.instances ?? 'single') !== 'single' || isLayerHome(d.home) || isShownHome(d.home)) continue;
       if (findView(l, d.id)) continue;
       l = this.#placeAtHome(l, d.id, d, false);
+      if (d.onDemand) l = setHidden(l, d.id, true);
     }
     return l;
   }
@@ -878,9 +892,12 @@ export class ShellModel {
    * (`remember: false`) and instances whose key the app maps back on restore are left as they are; the app stores it.
    */
   save(): ShellLayout {
-    let l = this.#layout.value;
+    // the person's sizes, not what a narrower shell made of them for now (`#clampSizes`)
+    let l = this.#wantedSizes.size ? setSizes(this.#layout.value, this.#wantedSizes) : this.#layout.value;
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
-      if (this.view(ref)?.remember === false) l = removeView(l, ref);
+      // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
+      const def = this.view(ref);
+      if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
     }
     return l;
   }
@@ -894,6 +911,7 @@ export class ShellModel {
     if (!l) return false;
     // A grid asked for before the main area was measured was the layout's being replaced.
     this.#gridPending = undefined;
+    this.#wantedSizes.clear();
     this.#setLayout(this.#clampSizes(this.#placeMissing(l, [...this.#views.value.values()])));
     return true;
   }
@@ -902,11 +920,13 @@ export class ShellModel {
   resetLayout(): void {
     batch(() => {
       this.#lastRects.clear();
+      this.#wantedSizes.clear();
+      this.#over.clear();
       this.#gridPending = undefined;
       this.#maximized.set(undefined);
       const l = this.#placeMissing(this.#defaultLayout, [...this.#views.value.values()]);
       // Embedded keeps its rail hidden (the host page drives it).
-      this.#setLayout(this.#modeOption === 'embedded' ? setRail(l, false) : l);
+      this.#setLayout(this.#modeOption.value === 'embedded' ? setRail(l, false) : l);
     });
   }
 
@@ -951,6 +971,12 @@ export class ShellModel {
       if (this.#card.value && !options.target) this.#card.set(undefined);
       let l = this.#layout.value;
       const place = findView(l, ref);
+      // An on-demand view shown over its group's open view: its ✕ goes back there (shell §2, hidden views).
+      if (def.onDemand && place && !options.target) {
+        const over = place.group.active;
+        if (over && over !== ref && !place.group.collapsed && !l.hidden.includes(over)) this.#over.set(ref, over);
+        else if (over !== ref || place.group.collapsed) this.#over.delete(ref);
+      }
       if (place && !options.target) {
         l = selectView(l, ref);
         if (place.window) l = raiseWindow(l, place.window.group.id);
@@ -1029,10 +1055,25 @@ export class ShellModel {
       // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
       const docked = !!def && (def.instances ?? 'single') === 'single' && !isShownHome(def.home);
       if (!docked || (!place.window && inRegion(l, place.group.id))) return this.#setLayout(removeView(l, ref));
-      if (!place.window) return this.#setLayout(setHidden(l, ref, true));
+      if (!place.window) return this.#setLayout(this.#hide(l, ref, def));
       // A docked view popped out goes back to its home, hidden (it was closed, not docked).
       this.#setLayout(setHidden(this.#placeAtHome(removeView(l, ref), ref, def, false), ref, true));
     });
+  }
+
+  /**
+   * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
+   * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
+   */
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+    const place = findView(l, ref)!;
+    const over = this.#over.get(ref);
+    this.#over.delete(ref);
+    const next = setHidden(l, ref, true);
+    if (!def.onDemand || place.group.active !== ref || place.group.collapsed) return next;
+    if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.shows(over))
+      return selectView(next, over);
+    return setCollapsed(next, place.group.id, true);
   }
 
   /** What was kept of a view that left the layout and every layer: its subject and section focus (shell §2, close). */
@@ -1376,7 +1417,10 @@ export class ShellModel {
    */
   resize(nodeId: string, size: number): void {
     const l = resizeNode(this.#layout.value, nodeId, size);
+    // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
+    this.#wantedSizes.delete(nodeId);
     this.#setLayout(this.#clampSizes(regionHas(l, nodeId) ? this.#clampRegion(l, nodeId) : l));
+    this.#wantedSizes.delete(nodeId);
   }
 
   /**
@@ -1438,13 +1482,17 @@ export class ShellModel {
 
   /**
    * The docked sizes of the root row kept within the shell's width: their sum, the rail and the main area's least size
-   * (`MinMainSize`) fit; the largest gives way first. Nothing while the width is not known.
+   * (`MinMainSize`) fit; the largest gives way first. What gave way is kept (`#wantedSizes`) and given back first as
+   * the shell widens (shell §3.3, Splitters). Nothing while the width is not known.
    */
   #clampSizes(l: ShellLayout): ShellLayout {
     const width = this.#width.value;
     if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
     const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
-    let next = l;
+    const wanted = this.#wantedSizes;
+    const present = new Set(l.root.children.map((c) => c.id));
+    for (const id of [...wanted.keys()]) if (!present.has(id)) wanted.delete(id);
+    let next = wanted.size ? setSizes(l, wanted) : l;
     for (let guard = 0; guard < 8; guard++) {
       const root = next.root as SplitNode;
       const sized = root.children.filter(
@@ -1456,8 +1504,12 @@ export class ShellModel {
       const over = total - room;
       const to = Math.max(MinGroupSize, (largest.size ?? 0) - over);
       if (to === largest.size) break;
+      if (!wanted.has(largest.id)) wanted.set(largest.id, largest.size ?? to);
       next = resizeNode(next, largest.id, to);
     }
+    // a node back at its size has nothing more to get back
+    for (const c of (next.root as SplitNode).children)
+      if ((c.kind === 'group' || c.kind === 'split') && wanted.get(c.id) === c.size) wanted.delete(c.id);
     return next;
   }
 
@@ -1619,6 +1671,19 @@ export class ShellModel {
 
   get mode(): ReadonlyState<ShellMode> {
     return this.#mode;
+  }
+
+  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
+  get modeOption(): ReadonlyState<'auto' | ShellMode> {
+    return this.#modeOption.asReadonly;
+  }
+
+  /**
+   * The mode from now on (shell §3.7): `auto` (by the width), `desktop` (docked beside the main area) or `compact` (the
+   * bottom sheet), as a person picks it (an app's layout menu: v5's controls display). Not saved: the layout is.
+   */
+  setModeOption(mode: 'auto' | ShellMode): void {
+    this.#modeOption.set(mode);
   }
 
   /**

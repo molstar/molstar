@@ -10,7 +10,7 @@
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type AreaCorner, type Rect, clampRect, cornerRect, railGroup } from '@molstar/ui/shell/layout';
+import { type AreaCorner, type Rect, clampRect, cornerRect, findView, railGroup } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -108,7 +108,7 @@ export class LayoutKeeper {
     return clampRect({ ...r, y: r.y + top }, area);
   }
 
-  /** The pane back in the panel's place (a card), its floating box kept for the next Pop out. */
+  /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
   dock(id: string): void {
     this.#shell.close(id);
     this.#shell.show(id);
@@ -130,11 +130,10 @@ export class LayoutKeeper {
     this.#changed();
   }
 
-  /** Whether a pane shows now: as the card, or in a window. */
+  /** Whether a pane is open now: docked and not hidden (on the rail, shown or under another panel), or in a window. */
   shows(id: string): boolean {
-    return (
-      this.#shell.card.value?.ref === id || this.#shell.layout.value.windows.some((w) => w.group.views.includes(id))
-    );
+    const l = this.#shell.layout.value;
+    return !!findView(l, id) && !l.hidden.includes(id);
   }
 
   #changed(): void {

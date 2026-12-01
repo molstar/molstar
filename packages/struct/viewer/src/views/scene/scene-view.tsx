@@ -46,6 +46,7 @@ import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-den
 import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
 import { menuRows } from '../../places.js';
+import { sequenceOf } from '../sequence/sequence-band.js';
 import { rowParts } from './scene-places.js';
 import { placeOf } from './scene-other.js';
 
@@ -274,7 +275,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   };
   return (
     <div
-      {...viewPart(true)}
+      {...viewPart(false)}
       ref={(el: HTMLElement) => (host = el)}
       onPointerOver={over}
       onPointerLeave={leave}
@@ -677,7 +678,14 @@ function Inspector(props: {
   );
 }
 
-/** The default Scene (a `rail-tab` part's view, `fill`: the tree fills, the inspector keeps its height). */
+/** The Sequence row of `structure` picked (its inspector below), else the first shown one; none shown: nothing. */
+export function pickSequenceRow(tree: SceneTreeModel, structure: string | undefined): void {
+  const rows = tree.rows.value.filter((r) => r.type === 'group' && r.group === 'sequence');
+  const row = rows.find((r) => r.structure === structure) ?? rows[0];
+  if (row) tree.pickNode(row.key);
+}
+
+/** The default Scene (a `rail-tab` part's view, `fill`: the tree as tall as its rows, shrinking to scroll; the inspector keeps its height). */
 export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
@@ -686,6 +694,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     plugin: ctx.plugin,
     places: ctx.viewer.places.model,
     run,
+    say: (text) => ctx.viewer.status.post(text),
     rows: (node) => menuRows(ctx.viewer, 'node-menu', { node }),
     parts: (node) => rowParts(ctx, node),
     // a row's "loading" waits as the busy overlay does (`viewerSpec.busy.showAfterMs`)
@@ -693,7 +702,12 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
   });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
   shareScenePicked(ctx.viewer, tree.picked); // the state tree opens at its cell (viewer › State tree)
+  // opened at `sequence` (the view menu's Sequence, viewer › Sequence): the band's structure's Sequence row picked
+  const focus = ctx.focus.subscribe((section) => {
+    if (section === 'sequence') pickSequenceRow(tree, sequenceOf(ctx.plugin)?.structure.value);
+  });
   onCleanup(() => {
+    focus.unsubscribe();
     tree.dispose();
     inspector.dispose();
   });

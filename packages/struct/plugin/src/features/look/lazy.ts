@@ -17,6 +17,9 @@ type Load = () => Promise<PluginRegistryEntry>;
 export const LazyRepresentations: Readonly<Record<string, Load>> = {
   line: async () => (await import('@molstar/plugin/registry/structure/line')).Line,
   carbohydrate: async () => (await import('@molstar/plugin/registry/structure/carbohydrate')).Carbohydrate,
+  'molecular-surface': async () =>
+    (await import('@molstar/plugin/registry/structure/molecular-surface')).MolecularSurface,
+  'gaussian-surface': async () => (await import('@molstar/plugin/registry/structure/gaussian-surface')).GaussianSurface,
 };
 
 /** A color theme loaded on first use: what the catalog lists before (its name, label and category). */

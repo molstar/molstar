@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Settings and the canvas settings card as the viewer builds them (viewer › Settings, Canvas settings), over the real
+// Settings (the canvas's settings first, then the preferences) as the viewer builds them (viewer › Settings), over the real
 // plugin: the grouped forms, Behaviors, an extension's section, Storage empty and full, the search. They replaced the
 // `Mocks/Settings` design mock. The plugin reads fixtures only (the stories' read policy).
 
@@ -36,8 +36,8 @@ interface SettingsOptions {
   readonly kept?: boolean;
   /** An extension's settings section. */
   readonly extension?: boolean;
-  /** The canvas settings card instead of Settings. */
-  readonly card?: boolean;
+  /** Opened as the canvas toolbar's Canvas settings does: at the canvas's part. */
+  readonly canvas?: boolean;
   /** Typed into the search once open. */
   readonly search?: string;
 }
@@ -87,11 +87,13 @@ function settingsStory(options: SettingsOptions, notes: readonly string[]): Stor
             await r.plugin.commands.run('settings.set', { area: 'layout', values: { legends: false } });
           }
           await r.plugin.settle();
-          await viewer.run('view.open', { view: options.card ? 'core.card.canvas' : 'core.tab.settings' });
+          await viewer.run('view.open', {
+            view: 'core.tab.settings',
+            ...(options.canvas ? { section: 'canvas' } : {}),
+          });
           if (options.search) {
             await r.plugin.settle();
-            const label = options.card ? 'Search canvas settings' : 'Search settings';
-            const input = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+            const input = host.querySelector<HTMLInputElement>('input[aria-label="Search settings"]');
             if (input) {
               input.value = options.search;
               input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -114,9 +116,10 @@ const common = [
   'check: a section of one row has no heading over it; the device’s groups say "This device".',
 ];
 
-/** Settings: Appearance, Camera, Performance, Advanced, Behaviors, Storage (this viewer keeps nothing). */
+/** Settings: the canvas (part of the scene), then the preferences: Appearance, Camera controls, Performance, Advanced, Behaviors, Storage. */
 export const Settings = settingsStory({}, [
-  'check: Appearance open; Camera, Performance, Advanced, Behaviors, Storage folded.',
+  'check: one panel, one search: "Canvas" first with its line "Part of the scene: undone step by step, saved in snapshots and sessions." (Background and Lighting and effects open; Marking, Camera, Clipping folded), then "Preferences" with "Yours: kept between visits, never in a snapshot or a session." (Appearance, Camera controls, Performance, Advanced, Behaviors, Storage folded).',
+  'check: no second This device: the device rows are the preferences\' groups, marked "This device".',
   'gesture: Behaviors: the focus’s surroundings first; its switch, Options (its params, read at the first unfold), Reset once changed.',
   'check: Storage: "This viewer keeps nothing between visits."',
   ...common,
@@ -140,9 +143,9 @@ export const Search = settingsStory({ search: 'pixel' }, [
   ...common,
 ]);
 
-/** The canvas settings card's search. */
-export const CanvasSearch = settingsStory({ card: true, search: 'outline' }, [
-  'check: "outline": Lighting and effects open with its Outline row only; Occlusion, Fog and the others are single rows with no heading over them.',
+/** The one search over the canvas and the preferences. */
+export const CanvasSearch = settingsStory({ search: 'outline' }, [
+  'check: "outline": Lighting and effects open with its Outline row only; Occlusion, Fog and the others are single rows with no heading over them; a part with nothing found hides with its heading.',
   ...common,
 ]);
 

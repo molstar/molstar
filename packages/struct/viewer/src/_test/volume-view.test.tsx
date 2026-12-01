@@ -106,11 +106,11 @@ describe('volume rows and inspectors', () => {
     expect(inspector().querySelector('[data-volume-facts]')!.textContent).toMatch(/^9 × 9 × 9 · 1\.78 Å · σ /);
   });
 
-  it("a structure's Density: offered under Other; picked, its streaming form says it is off, with Stream density", async () => {
+  it("a structure's Density: offered under Extras; picked, its streaming form says it is off, with Stream density", async () => {
     await load1cbs(plugin);
     await open();
-    await until(() => row('Other'));
-    await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    // Extras, open by default (viewer › Scene › Extras)
+    await until(() => row('Extras'));
     await until(() => row('Density'));
     const density = row('Density');
     expect(density.textContent).toContain('off');

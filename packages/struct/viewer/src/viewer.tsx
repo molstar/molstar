@@ -7,7 +7,7 @@
  */
 
 // `createStructViewer` (viewer › Composition): the shell over a plugin
-// already made. It resolves the spec's places, registers the tabs, cards and panes with `@molstar/ui`'s shell, mounts
+// already made. It resolves the spec's places, registers the tabs, the on-demand panels and the panes with `@molstar/ui`'s shell, mounts
 // the `view.*` commands on the plugin, binds the stage and the status to the plugin's models, keeps the layout and the
 // theme in the `layout` store, renders into `element`, and attaches the canvas when a host gives one. Disposal runs it
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
@@ -17,7 +17,7 @@ import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { findView } from '@molstar/ui/shell/layout';
+import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -68,10 +68,11 @@ import {
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 import { framesChrome } from './views/trajectory/frames-bar.js';
-import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
+import { closeNarrationWhenHidden, openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
 import { followLogFilter } from './views/history/history-tab.js';
+import { type ViewerXr, withXr, XrPort } from './xr.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -96,6 +97,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** The canvas's XR (viewer › Stage › The toolbar, XR): offered or not, presenting, `view.xr`. */
+  readonly xr: ViewerXr;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
   readonly menu: CommandMenuModel;
   /** The spec's places resolved (viewer › Composition): overrides applied, the order lists' order. */
@@ -225,6 +228,8 @@ export async function createStructViewer(
     undo.push(() => menu.dispose());
     // the panes' open list, the stage panes' (made below, with the viewer)
     const openPanes = new State<readonly string[]>([]);
+    const xr = new XrPort();
+    undo.push(() => xr.unbind());
     const viewer: StructViewer = {
       plugin,
       spec,
@@ -240,6 +245,7 @@ export async function createStructViewer(
       get view() {
         return view;
       },
+      xr,
       run,
       settle: async () => {
         await plugin.settle();
@@ -266,13 +272,14 @@ export async function createStructViewer(
         if ('highlight' in plugin.models && plugin.models.highlight.marks.value.has(owner))
           void run('highlight.unmark', { owner });
       },
+      order: places.tabs.length + places.cards.length,
     });
     undo.push(() => panes.dispose());
     const paneList = panes.open.subscribe((l) => openPanes.set(l));
     undo.push(() => paneList.unsubscribe());
     // what the shell shows, followed (a derived constant would never tell: each state on its own)
-    const paneSyncs = [shell.card.subscribe(() => panes.sync()), shell.layout.subscribe(() => panes.sync())];
-    undo.push(() => paneSyncs.forEach((s) => s.unsubscribe()));
+    const paneSync = shell.layout.subscribe(() => panes.sync());
+    undo.push(() => paneSync.unsubscribe());
     // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
     const tabWhen = new Map(
       places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
@@ -292,14 +299,15 @@ export async function createStructViewer(
           render: wrap(t.view, viewer),
         }),
       ),
+      // the on-demand panels (`card` parts: Story, an extension's form): docked in the panel as every side panel,
+      // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout)
       ...places.cards.map(
-        (c): ShellViewDef => ({
+        (c, i): ShellViewDef => ({
           id: c.id,
           title: c.label,
           icon: c.icon,
-          home: 'card',
-          ...(c.persistent ? { persistent: true } : {}),
-          ...(c.widthPx ? { cardWidth: c.widthPx } : {}),
+          onDemand: true,
+          order: places.tabs.length + i,
           ...(c.fill ? { fill: true } : {}),
           ...(c.heading ? { heading: () => c.heading!(viewer) } : {}),
           render: wrap(c.view, viewer),
@@ -398,6 +406,7 @@ export async function createStructViewer(
     const removeExtension = await plugin.extensions.mount(
       viewerExtension({
         shell,
+        xr,
         resolve: (name) => partIdsOf(name, ids()),
         open: (id, section, context) =>
           panes.isPane(id)
@@ -452,10 +461,13 @@ export async function createStructViewer(
     undo.push(bindStage(plugin, stage));
 
     // The page.
-    const storyOpen = derive(shell.card, (c) => c?.ref === StoryCardId);
-    // after a load that brought a story, its card opens on its own (EC-58), where it is composed
-    if (places.cards.some((c) => c.id === StoryCardId) && 'snapshots' in plugin.models)
+    const storyOpen = derive(shell.layout, (l) => viewOpen(l, StoryCardId));
+    // after a load that brought a story, its panel opens on its own (EC-58), where it is composed; hidden, it closes the
+    // narration (viewer › Story)
+    if (places.cards.some((c) => c.id === StoryCardId) && 'snapshots' in plugin.models) {
       undo.push(openStoryOnLoad(plugin, () => void run('view.open', { view: StoryCardId })));
+      undo.push(closeNarrationWhenHidden(plugin, shell));
+    }
     const toolbar = toolbarGroups(viewer, places.toolbar);
     let canvasEl: HTMLElement | undefined;
     // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
@@ -638,7 +650,7 @@ export async function createStructViewer(
 
     // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
-      view = await plugin.attachCanvas(options.canvasHost(canvasEl));
+      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl), xr));
       const attached = view;
       undo.push(() => plugin.detachCanvas(attached));
     }

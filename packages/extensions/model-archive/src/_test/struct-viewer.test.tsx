@@ -480,7 +480,12 @@ describe('Scene\'s other row "PAE"', () => {
     await open([cif], assets, security);
     await viewer!.run('view.open', { view: 'scene' });
     await settle();
-    rowOf(`${structures()[0]}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+    await settle();
+  }
+  const compactOf = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`);
+  /** The PAE pane opened in the panel's place (viewer › Layout): Scene shown again. */
+  async function showScene() {
+    await viewer!.run('view.open', { view: 'scene' });
     await settle();
   }
   /** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
@@ -502,26 +507,30 @@ describe('Scene\'s other row "PAE"', () => {
     await click(primary());
     await plugin!.settle();
     await settle();
+    await showScene();
     expect(paeRow()!.textContent).toContain('6 residues · 1 chain');
     expect(viewer!.panes.value).toContain(PaePlaceIds.pane);
     expect(primary().textContent).toContain('Open the PAE plot');
   });
 
-  it('the compact body under the row (viewer › Scene › Other rows): the line and its Open; refused, disabled with the reason', async () => {
+  it('the compact body under the row (viewer › Scene › Other rows): the action alone, the source once on the row; refused, disabled with the reason', async () => {
     await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
     await pick();
     const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
     // the row keeps its icon (it does not open); its compact body is under it
     expect(paeRow()!.getAttribute('aria-expanded')).toBeNull();
-    expect(compact().textContent).toContain('Not loaded · AlphaFold DB');
+    expect(paeRow()!.textContent).toContain('Not loaded · AlphaFold DB');
+    expect(compact().textContent?.trim()).toBe('Fetch PAE');
     // another row picked (the structure's), so the press below shows whether it picks
     await click(scene().querySelector<HTMLElement>(`[data-scene-key="${structures()[0]}"]`));
     // its Open's press is its own: the row is not picked by it
-    await click(button(compact(), 'Fetch PAE (AlphaFold DB)'));
-    expect(paeRow()!.getAttribute('aria-selected')).toBe('false');
+    await click(button(compact(), 'Fetch PAE'));
     await plugin!.settle();
     await settle();
-    expect(compact().textContent).toContain('6 residues · 1 chain');
+    await showScene();
+    expect(paeRow()!.getAttribute('aria-selected')).toBe('false');
+    expect(paeRow()!.textContent).toContain('6 residues · 1 chain');
+    expect(compact().textContent?.trim()).toBe('Open the PAE plot');
     expect(viewer!.panes.value).toContain(PaePlaceIds.pane);
     expect(button(compact(), 'Open the PAE plot')).toBeTruthy();
   });
@@ -535,6 +544,7 @@ describe('Scene\'s other row "PAE"', () => {
     await pick();
     const compact = scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
     const open = buttons(compact).find((b) => /Fetch PAE/.test(b.textContent ?? ''))!;
+    expect(compact.textContent?.trim()).toBe('Fetch PAE');
     expect(open.disabled).toBe(true);
     expect(open.getAttribute('data-tip')).toContain('alphafold.ebi.ac.uk');
   });
@@ -545,6 +555,22 @@ describe('Scene\'s other row "PAE"', () => {
       recordingAssets(() => undefined),
     );
     expect(paeRow()).toBeUndefined();
+  });
+
+  it('a model the stub may offer but the loaded part finds without a PAE: the row stays, muted, its reason its description (ui tree §4)', async () => {
+    // an id the coarse test takes for AlphaFold DB's (AF-…-F1) and the exact one does not
+    await sceneOf(
+      afdbCif().replace(/AF-P69905-F1/g, 'AF-AB-CD-F1'),
+      recordingAssets(() => undefined),
+    );
+    expect(paeRow()).toBeTruthy();
+    await pick();
+    const row = paeRow()!;
+    expect(row).toBeTruthy();
+    expect(row.textContent).toContain('Not available: This model has no PAE');
+    expect(compactOf()).toBeNull();
+    expect(buttons(row).find((b) => b.getAttribute('aria-label') === 'Open the PAE plot')!.disabled).toBe(true);
+    expect(viewer!.status.log.entries.value.filter((e) => e.text.includes('has no PAE'))).toHaveLength(1);
   });
 
   it('a refused read: Open and the primary action disabled, the reason their tip', async () => {
@@ -586,6 +612,7 @@ describe('Scene\'s other row "PAE"', () => {
     await click(primary());
     await plugin!.settle();
     await settle();
+    await showScene();
     const text = inspector().querySelector<HTMLElement>('[data-model-archive-pae]')!.textContent ?? '';
     expect(text).toContain('Expected position errors up to 6.0 Å.');
     expect(text).not.toContain('6 residues · 1 chain');

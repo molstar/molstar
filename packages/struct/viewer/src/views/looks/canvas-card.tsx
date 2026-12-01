@@ -6,14 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The canvas settings card (viewer › Looks › Canvas settings): `CanvasCardModel`'s sections as expandable wells, each
-// look section the one form of its params; This device folded, marked (a preference: no undo, not saved); extensions'
-// `canvas-section` parts after. The shell's card chrome holds the title, Close and Back. A chunk of its own, loaded at
-// the card's first open (`canvas-card-view.ts`): the app's start carries none of it.
+// The canvas settings (viewer › Settings › The canvas): `CanvasCardModel`'s look sections as expandable wells, each look
+// section the one form of its params, then extensions' `canvas-section` parts; drawn by Settings, which holds the one
+// search (its `query`). The device's rows are Settings' own groups (the same settings), so its section is not drawn.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { For, onCleanup, domView, Show } from '@molstar/ui/dom';
-import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
+import { For, onCleanup, Show } from '@molstar/ui/dom';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import {
   FormGroup,
   formSearch,
@@ -21,11 +20,10 @@ import {
   type ParamsSearch,
   shownRows,
 } from '@molstar/ui/components/params/params-form';
-import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewHeading } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
-import { type CanvasCardForm, CanvasCardModel, type CanvasCardSection, readLookFocus } from './canvas-card-model.js';
+import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
 
 /** One search per form (styles §8.4): made once per section, read by the section's visibility and the form alike. */
 type FormSearches = ReadonlyMap<CanvasCardForm, ReadonlyState<ParamsSearch | undefined>>;
@@ -53,79 +51,57 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
 
   return (
     <div>
-      <FormGroup>
-        {props.section.device ? (
-          <div class="msui-block" data-canvas-device-note="">
-            This device: neither undone nor saved in a session.
-          </div>
-        ) : null}
-        {props.section.forms.map((f) => one(f, props.section.forms.length > 1))}
-      </FormGroup>
+      <FormGroup>{props.section.forms.map((f) => one(f, props.section.forms.length > 1))}</FormGroup>
     </div>
   );
 }
 
-/** The card's view, drawn: a chunk of its own (`CanvasCardView` loads it at the card's first open). */
-export const CanvasCard = domView<StructViewContext>(({ ctx }) => {
-  const model = new CanvasCardModel(ctx.plugin);
-  onCleanup(() => model.dispose());
-  // the card's search (ui's long-form pattern, styles §8): rows by label and description, a section's and a form's title
-  // taking their words first; a section with no match hides, one that matches opens
-  const query = new State('');
+/**
+ * The canvas's sections in Settings (viewer › Settings): a section with no match hides, one that matches opens; `opened`
+ * (a section's id) opens one. The model is the caller's (made and disposed with the panel).
+ */
+export function CanvasSections(props: {
+  ctx: StructViewContext;
+  model: CanvasCardModel;
+  query: ReadonlyState<string>;
+  opened: ReadonlyState<string | undefined>;
+}) {
+  const { model, query, opened } = props;
   const searching = derive(query, (q) => q.trim().length > 0);
-  // opened at a section (`view.open { section }`): it opens; with words (Settings' way to a row), the search shows them
-  const opened = new State<string | undefined>(undefined);
-  const focus = ctx.focus.subscribe((f) => {
-    if (!f) return;
-    const { section, words } = readLookFocus(f);
-    opened.set(section);
-    if (words !== undefined) query.set(words);
-  });
-  onCleanup(() => focus.unsubscribe());
   const searchesOf = (section: CanvasCardSection): FormSearches =>
     new Map(section.forms.map((f) => [f, formSearch(f.form, query, `${section.title} ${f.title}`)]));
   const shown = (searches: FormSearches) =>
     derive([...searches.values()], (...all) => all.every((s) => !s) || all.some((s) => s?.any));
   return (
-    <ViewStack>
-      <ViewToolbar label="Canvas settings">
-        <TextInput
-          search
-          aria-label="Search canvas settings"
-          placeholder="Search canvas settings"
-          value={query}
-          onInput={(v: string) => query.set(v)}
-        />
-      </ViewToolbar>
-      <ExpandableList>
-        <For each={model.sections} by={(s) => s.id}>
-          {(section) => {
-            const own = new State(section.open || opened.value === section.id);
-            const sub = opened.subscribe((id) => id === section.id && own.set(true));
-            onCleanup(() => sub.unsubscribe());
-            const searches = searchesOf(section);
-            return (
-              <div hidden={derive(shown(searches), (s) => !s)} data-canvas-section={section.id}>
-                <Expandable
-                  title={section.title}
-                  open={derive([own, searching], (o, s) => o || s)}
-                  onToggle={(o: boolean) => own.set(o)}
-                  trailing={
-                    section.device ? (
-                      <span data-canvas-device="" title="This device" aria-label="This device">
-                        ⌁
-                      </span>
-                    ) : undefined
-                  }
-                >
-                  {() => <Forms model={model} section={section} searches={searches} />}
-                </Expandable>
-              </div>
-            );
-          }}
-        </For>
-      </ExpandableList>
-      <SectionList shell={ctx.shell} slot="canvas-section" ctx={ctx} collapsed />
-    </ViewStack>
+    <>
+      <For each={model.sections.filter((s) => !s.device)} by={(s) => s.id}>
+        {(section) => {
+          const own = new State(section.open || opened.value === section.id);
+          const sub = opened.subscribe((id) => id === section.id && own.set(true));
+          onCleanup(() => sub.unsubscribe());
+          const searches = searchesOf(section);
+          return (
+            <div hidden={derive(shown(searches), (s) => !s)} data-canvas-section={section.id}>
+              <Expandable
+                title={section.title}
+                open={derive([own, searching], (o, s) => o || s)}
+                onToggle={(o: boolean) => own.set(o)}
+              >
+                {() => <Forms model={model} section={section} searches={searches} />}
+              </Expandable>
+            </div>
+          );
+        }}
+      </For>
+      <SectionList shell={props.ctx.shell} slot="canvas-section" ctx={props.ctx} collapsed />
+    </>
   );
-});
+}
+
+/** Whether any canvas section shows under the search (none: the canvas's heading goes too). */
+export function canvasShown(model: CanvasCardModel, query: ReadonlyState<string>): ReadonlyState<boolean> {
+  const all = model.sections
+    .filter((s) => !s.device)
+    .flatMap((s) => s.forms.map((f) => formSearch(f.form, query, `${s.title} ${f.title}`)));
+  return derive(all, (...q) => q.every((x) => !x) || q.some((x) => x?.any));
+}

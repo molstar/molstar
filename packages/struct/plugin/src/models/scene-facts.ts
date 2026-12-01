@@ -9,7 +9,9 @@
 
 import { Column } from '@molstar/core/data/db/column';
 import { Segmentation } from '@molstar/core/data/int';
+import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { Color } from '@molstar/core/util/color';
+import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import {
   SaccharideColors,
   type SaccharideComponent,
@@ -18,6 +20,8 @@ import {
   isSaccharideShapeDivided,
   UnknownSaccharideComponent,
 } from '@molstar/model/model/structure/structure/carbohydrates/constants';
+import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
+import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { Address } from '../selection/types.js';
@@ -180,10 +184,27 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       chains: chainList.map((c) => ({ id: c.id, label: c.label, entity: c.entity })),
       entities: [...entityKeys.values()],
       ligands: [...ligands].map(([name, count]) => ({ name, label: name, count })),
+      ...crystal(structure),
+      ...(structure.models.length === 1 && Model.hasPdbId(structure.models[0]) ? { pdbEntry: true as const } : {}),
+      ...(listsAssemblies(structure) ? { assemblies: true as const } : {}),
     },
     chains: chainList.map((c) => ({ ...c, entityLabel: entityLabels.get(c.entity) ?? c.entity })),
     leaves: [...leaves.values()],
   };
+}
+
+/** The file lists assemblies, or the model is integrative (cheap: the table's presence, not its rows' meaning). */
+function listsAssemblies(structure: Structure): boolean {
+  const model = structure.models[0];
+  if (!model) return false;
+  if (Model.isIntegrative(model)) return true;
+  return MmcifFormat.is(model.sourceData) && model.sourceData.data.db.pdbx_struct_assembly.details.isDefined;
+}
+
+/** The structure's crystal cell, when it has one (`spaceGroup`: its name). */
+function crystal(structure: Structure): { spaceGroup?: string } {
+  const symmetry = structure.models[0] && ModelSymmetry.Provider.get(structure.models[0]);
+  return symmetry && !SpacegroupCell.isZero(symmetry.spacegroup.cell) ? { spaceGroup: symmetry.spacegroup.name } : {};
 }
 
 /** A branched entity's name from its saccharides (`Man3GlcNAc2`): the most first, then by abbreviation. */

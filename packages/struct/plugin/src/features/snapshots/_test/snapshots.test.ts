@@ -101,6 +101,33 @@ describe('the story', () => {
     });
   });
 
+  it("the camera's ease into a step (v5's camera transition): animate for a duration, 0 jumps; a step without a camera has none", async () => {
+    await p.run('snapshot.add', { title: 'eased' });
+    // headless, a step keeps no camera: nothing to ease
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBeUndefined();
+    const r = await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 800 });
+    expect(r).toMatchObject({ changed: false });
+    // a step with a camera (as a view captures it, v5's default: animate 250 ms)
+    const entry = (p.models.snapshots as unknown as { entry(k: string): { snapshot: Record<string, unknown> } }).entry(
+      'eased',
+    );
+    entry.snapshot.camera = { current: {}, transitionStyle: 'animate', transitionDurationInMs: 250 };
+    p.models.snapshots.sync();
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBe(250);
+    await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 800 });
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBe(800);
+    expect(entry.snapshot.camera).toMatchObject({ transitionStyle: 'animate', transitionDurationInMs: 800 });
+    // 0 jumps: `animate` over 0 ms (the engine's `instant` passes no duration, and its camera reset eases 250 ms)
+    await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 0 });
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBe(0);
+    expect(entry.snapshot.camera).toMatchObject({ transitionStyle: 'animate', transitionDurationInMs: 0 });
+    // an older session's step with no duration shows the engine's default
+    entry.snapshot.camera = { current: {}, transitionStyle: 'instant' };
+    p.models.snapshots.sync();
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBe(250);
+    await expect(p.run('snapshot.set-camera-transition', { key: 'eased', ms: -1 })).rejects.toThrow(/ms/);
+  });
+
   it('play steps on the clock: each step shows for its duration, then the next; stop ends it', async () => {
     await p.run('snapshot.add', { title: 'shown' });
     await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
@@ -369,6 +396,7 @@ describe('the story', () => {
       'snapshot.set-key': { key: 'a', to: 'aa' },
       'snapshot.set-description': { key: 'aa', description: 'x' },
       'snapshot.set-duration': { key: 'aa', ms: 10 },
+      'snapshot.set-camera-transition': { key: 'aa', ms: 10 },
       'snapshot.set-transition': { key: 'aa', transition: null },
       'snapshot.apply': { key: 'b' },
       'snapshot.seek': { key: 'b' },

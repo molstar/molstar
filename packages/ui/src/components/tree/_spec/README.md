@@ -18,7 +18,8 @@ comments cite its sections (`tree §3`).
 - **A row keeps its element while its key and value stay.** A row's open state is not in the row (it is `expanded`), so
   opening a node does not make its row anew: its chevron turns on the same element.
 - **Virtualized** on `listWindow` (virtual-list): rows of one height, measured; each row placed by its own transform; no
-  skeleton behind the rows. In the DOM in screen order (what a screen reader walks).
+  skeleton behind the rows. In the DOM in screen order (what a screen reader walks). It fills its part, or in a part
+  that fits its content (shell §3.1) is as tall as its rows, shrinking to scroll (Scene's tree).
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
   the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onPick`, Shift+F10 and the menu key
   `onMenu`. `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with Shift).
@@ -51,3 +52,19 @@ Opening or closing a node by hand (its chevron, Right, Left) plays the fold; eve
 - **Toggled back mid-way** (the same node), the fold plays back from where it is and ends as the list now is; any other
   change, or a scroll, ends it at once in its final state and goes on from there. No half state.
 - Under reduced motion (the durations 0) or without Web Animations, nothing plays.
+
+## 4. A row that may have nothing (lazily checked)
+
+A row whose content comes from a check (a service's answer, a lazily loaded part) follows one rule, whatever the view.
+
+- **What can be known cheaply is never offered.** A row whose applicability follows from what is already at hand (the
+  entry's source and kind: a Model Archive entry has no RCSB symmetry) is not in the tree at all; its `when` reads only
+  that. Why: a row offered and then taken away is a promise broken.
+- **A runtime answer never removes the row.** What only running tells (the service lists nothing, a read is refused, the
+  loaded part finds the structure not covered) leaves the row where it was, `muted`, its reason its description ("Not
+  available: RCSB PDB has no symmetry for this entry"), its actions (Open, the eye) disabled with the same reason as
+  their tip, its body replaced by the reason, and the status line says it once. Why: a row that vanishes under the
+  person's hand says nothing; a muted one says what happened and where.
+- **It can be dismissed**: its ⋯ › Hide takes the row out of the view; a later load asks again (the dismissal goes with
+  the structure it was for).
+- Two consumers, so far: assembly symmetry and the PAE (the viewer's `SceneOtherRowPart.unavailable`).

@@ -9,13 +9,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { State, Subject } from '@molstar/core/reactive';
 import { domView, flush } from '@molstar/ui/dom';
-import { findView } from '@molstar/ui/shell/layout';
+import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, ligandsCif, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
@@ -40,24 +40,6 @@ afterEach(async () => {
   await plugin.commands.run('storage.clear', { confirm: true });
   await plugin.settle();
 });
-
-/** Timers a test steps: the status's fade, the tasks' wait, the layout's write. */
-function manualTimers() {
-  let seq = 0;
-  const due = new Map<number, () => void>();
-  return {
-    setTimeout: (fn: () => void) => {
-      due.set(++seq, fn);
-      return seq;
-    },
-    clearTimeout: (id: unknown) => void due.delete(id as number),
-    runAll() {
-      const fns = [...due.values()];
-      due.clear();
-      for (const f of fns) f();
-    },
-  };
-}
 
 const run = (id: string, args: object = {}) =>
   (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean }> }).run(id, args);
@@ -469,11 +451,11 @@ describe('the stage and its chrome', () => {
     shell.setArea(1000, 700);
     await run('view.open', { view: 'pae' });
     await microtasks();
-    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(viewOpen(shell.layout.value, 'ext.pane.pae')).toBe(true);
     expect((await run('view.pop-out', { pane: 'pae' })).ok).toBe(true);
     const win = () => shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
     expect(win()?.rect).toEqual({ x: 568, y: 12, width: 420, height: 480 });
-    expect(shell.card.value).toBeUndefined();
+    expect(findView(shell.layout.value, 'ext.pane.pae')?.window).toBeDefined();
     // the person moves it: the box is kept for the pane
     shell.setWindowRect(win()!.group.id, { x: 100, y: 40, width: 400, height: 400 });
     timers.runAll();
@@ -483,7 +465,7 @@ describe('the stage and its chrome', () => {
     expect(kept()?.['ext.pane.pae']).toMatchObject({ floating: true, rect: { x: 100, y: 40 } });
     expect((await run('view.dock', { pane: 'pae' })).ok).toBe(true);
     await microtasks();
-    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(viewOpen(shell.layout.value, 'ext.pane.pae')).toBe(true);
     await run('view.pop-out', { pane: 'pae' });
     expect(win()?.rect).toMatchObject({ x: 100, y: 40 });
     const r = await plugin.commands.run('view.pop-out', { pane: 'scene' });
@@ -510,12 +492,11 @@ describe('the stage and its chrome', () => {
     await run('view.open', { view: 'pae' });
     await microtasks();
     expect(floating()).toBe(true);
-    expect(shell.card.value).toBeUndefined();
     await run('view.reset-layout');
     await run('view.open', { view: 'pae' });
     await microtasks();
     expect(floating()).toBe(false);
-    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(viewOpen(shell.layout.value, 'ext.pane.pae')).toBe(true);
     await m.close();
     const f = await mountViewer(
       plugin,
@@ -528,7 +509,7 @@ describe('the stage and its chrome', () => {
     expect(f.viewer.shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'))).toBe(true);
   });
 
-  it("F-SHELL-17: the title bar's Pop out and Back to the panel, Dock when floating; one pane its title only, tabs from two", async () => {
+  it("F-SHELL-17: the title bar's Pop out, Dock when floating; one pane its title only, tabs from two", async () => {
     const d = DefaultStructViewerSpec();
     const pane = (id: string, label: string) =>
       ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
@@ -548,7 +529,8 @@ describe('the stage and its chrome', () => {
     close = m.close;
     const shell = m.viewer.shell;
     shell.setArea(1000, 700);
-    const card = () => m.el.querySelector<HTMLElement>('[data-card]');
+    // the panel: the docked frame showing now (viewer › Layout: a pane docks as every side panel)
+    const card = () => m.el.querySelector<HTMLElement>('[data-placement="docked"]');
     const button = (root: Element | null, name: string) =>
       root?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) ?? null;
     await run('view.open', { view: 'pae' });
@@ -575,12 +557,13 @@ describe('the stage and its chrome', () => {
     [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'PAE')!.click();
     await plugin.settle();
     await microtasks();
-    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(viewOpen(shell.layout.value, 'ext.pane.pae')).toBe(true);
     expect(card()?.querySelector('[data-struct-pane-tabs] button[aria-label="Plot"]')?.textContent).toContain('PAE');
-    button(card(), 'Back to the panel')!.click();
-    await plugin.settle();
+    // no Back to the panel: its ✕ hides it, the panel it was opened over shown again (shell §2, hidden views)
+    expect(button(card(), 'Back to the panel')).toBeNull();
+    await run('view.close', { pane: 'pae' });
     await microtasks();
-    expect(shell.card.value).toBeUndefined();
+    expect(shell.shows('ext.pane.pae')).toBe(false);
     await run('view.open', { view: 'pae' });
     button(card(), 'Pop out over the canvas')!.click();
     await plugin.settle();

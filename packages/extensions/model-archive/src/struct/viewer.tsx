@@ -18,6 +18,7 @@ import { domView, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
+import { paeWhen } from '../struct-viewer.js';
 import { PaeGlyph } from './glyph.js';
 import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
 
@@ -92,9 +93,9 @@ function once<T>(on: SceneOtherRowOn, kind: string, make: () => ReadonlyState<T>
 const rowOf = (on: SceneOtherRowOn) => modelOf(on.plugin).row(on.structure);
 
 /**
- * The row's compact body, under its row in the tree (viewer › Scene › Other rows): what the row's line says, whole,
- * and its Open: "Fetch PAE (AlphaFold DB)" before a fetch, "Open the PAE plot" after (`pae.show`), disabled with the
- * policy's reason as its tip; busy while fetching.
+ * The row's compact body, under its row in the tree (viewer › Scene › Other rows): the action alone, "Fetch PAE" before
+ * a fetch, "Open the PAE plot" after (`pae.show`), disabled with the policy's reason as its tip; busy while fetching.
+ * The source is named once, on the row's line ("Not loaded · AlphaFold DB").
  */
 const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
   const structure = ctx.structure;
@@ -102,12 +103,6 @@ const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
   const refused = derive(row, (r) => (r.has ? undefined : r.refused));
   return (
     <div data-model-archive-pae-compact="" style="display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1;">
-      <span
-        class="msui-muted"
-        style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-      >
-        {derive(row, rowLine)}
-      </span>
       <Button
         size="xs"
         variant="ghost"
@@ -115,7 +110,7 @@ const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
         title={derive([row, refused], (r, why) => why ?? openLabel(r))}
         onClick={() => void ctx.viewer.run(Ids.show, { structure })}
       >
-        {derive(row, openLabel)}
+        {derive(row, (r) => (r.has ? 'Open the PAE plot' : 'Fetch PAE'))}
       </Button>
     </div>
   );
@@ -127,7 +122,15 @@ export const PaeOtherRow: SceneOtherRowPart = {
   id: PaePlaceIds.row,
   label: 'PAE',
   icon: PaeGlyph,
-  when: (on) => modelOf(on.plugin).applies(on.structure),
+  // the stub's `when` (never offered for what is cheaply known not to have one); what the loaded part knows is
+  // `unavailable`: the row stays, muted with its reason
+  when: paeWhen,
+  unavailable: (on) =>
+    once(on, 'unavailable', () =>
+      derive(modelOf(on.plugin).applies(on.structure), (a) =>
+        a ? undefined : 'This model has no PAE: it neither carries one nor names a service that has it',
+      ),
+    ),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
   opens: {
     command: Ids.show,

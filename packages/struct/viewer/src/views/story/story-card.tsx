@@ -6,11 +6,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Story card (viewer › Story): a persistent card in the panel's place, its header the current step's title (the
+// The Story panel (viewer › Story): docked as every side panel (viewer › Layout), its header the current step's title (the
 // part's `heading`), the step row (the playback bar, `inline`, where `viewerSpec.playback.place` puts it), the
 // description in `@molstar/ui`'s Markdown with the viewer's host (command links as `link`, `#key` steps, blocked and
 // inert links muted with their reasons, inline swatches, images bounded), the audio bar in its footer. A chunk of its
-// own (`story-card-view.ts`). Closing it closes the narration.
+// own (`story-card-view.ts`). A step without a description says so, with a way to Snapshots. Hiding it closes the
+// narration.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -151,17 +152,33 @@ export const StoryCard = domView<StructViewContext>(({ ctx }) => {
         )}
       >
         {() => (
-          <StepCard
-            model={model}
-            label="Story"
-            bare
-            title={false}
-            maxImageHeight={viewer.spec.markdown?.maxImageHeight ?? DefaultMaxImageHeight}
-            step={() =>
-              inCard ? <StoryPlaybackBar plugin={plugin} {...(options ? { options } : {})} variant="inline" /> : null
-            }
-            {...(hasAudio ? { footer: () => <AudioBar plugin={plugin} run={run} /> } : {})}
-          />
+          <>
+            <StepCard
+              model={model}
+              label="Story"
+              bare
+              title={false}
+              maxImageHeight={viewer.spec.markdown?.maxImageHeight ?? DefaultMaxImageHeight}
+              step={() =>
+                inCard ? <StoryPlaybackBar plugin={plugin} {...(options ? { options } : {})} variant="inline" /> : null
+              }
+              {...(hasAudio ? { footer: () => <AudioBar plugin={plugin} run={run} /> } : {})}
+            />
+            {/* a step with no description says so: the story's words are its descriptions (viewer › Story) */}
+            <Show when={derive([model.count, model.description!], (n, d) => n > 0 && !d)}>
+              {() => (
+                <ViewEmpty
+                  action={
+                    <Button variant="ghost" size="sm" onClick={() => run('view.open', { view: 'core.tab.snapshots' })}>
+                      Snapshots
+                    </Button>
+                  }
+                >
+                  This snapshot has no description. Write one in Snapshots.
+                </ViewEmpty>
+              )}
+            </Show>
+          </>
         )}
       </Show>
     </div>

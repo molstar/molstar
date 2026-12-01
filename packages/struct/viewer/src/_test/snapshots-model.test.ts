@@ -109,7 +109,7 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     const m = model();
     await plugin.commands.run('snapshot.add', { title: 'Overview' });
     await plugin.commands.run('snapshot.add', { title: 'Site', description: 'Back to [the start](#overview).' });
-    await m.apply('overview');
+    await m.pick('overview');
     expect(m.keyProblem('')).toMatch(/cannot be empty/);
     expect(m.keyProblem('a b')).toMatch(/not a key/);
     expect(m.keyProblem('site')).toBe('The key "site" is taken by "Site": keys are unique');
@@ -119,6 +119,17 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     await m.setKey('start');
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['start', 'site']);
     expect(plugin.models.snapshots.steps.value[1].description).toBe('Back to [the start](#start).');
+    // the step keeps its pick under its new key, never unpicked between (no flicker, the focus kept)
+    expect(m.picked.value).toBe('start');
+    const seen: (string | undefined)[] = [];
+    const sub = m.picked.subscribe((v) => seen.push(v));
+    // renamed from elsewhere (the command menu, a host): the pick follows too
+    await plugin.commands.run('snapshot.set-key', { key: 'start', to: 'intro' });
+    expect(m.picked.value).toBe('intro');
+    await m.setKey('first');
+    expect(m.picked.value).toBe('first');
+    expect(seen).not.toContain(undefined);
+    sub.unsubscribe();
     m.dispose();
   });
 
@@ -155,11 +166,35 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     m.dispose();
   });
 
+  it('a click picks a step and shows it, a second unpicks it (the scene stays); the editor is the picked one', async () => {
+    await reset();
+    const m = model();
+    await plugin.commands.run('snapshot.add', { title: 'A' });
+    await plugin.commands.run('snapshot.add', { title: 'B' });
+    expect(m.editor.value).toBeUndefined();
+    await m.pick('a');
+    expect(m.picked.value).toBe('a');
+    expect(plugin.models.snapshots.current.value).toBe('a');
+    expect(m.editor.value?.key).toBe('a');
+    await m.pick('a');
+    expect(m.picked.value).toBeUndefined();
+    expect(m.editor.value).toBeUndefined();
+    expect(plugin.models.snapshots.current.value).toBe('a');
+    // removed, it is unpicked
+    await m.pick('b');
+    await m.remove('b');
+    expect(m.picked.value).toBeUndefined();
+    // the camera's ease: none headless (no camera kept), so no field and nothing runs
+    await m.pick('a');
+    expect(m.editor.value?.camera).toBeUndefined();
+    m.dispose();
+  });
+
   it("show for: seconds to the step's duration, the list's own value back to the list's (null)", async () => {
     await reset();
     const m = model();
     await plugin.commands.run('snapshot.add', { title: 'A' });
-    await m.apply('a');
+    await m.pick('a');
     await m.setShowFor(3);
     expect(plugin.models.snapshots.steps.value[0].durationMs).toBe(3000);
     expect(m.editor.value?.showFor).toBe(3);

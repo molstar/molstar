@@ -65,10 +65,16 @@ export function cameraFacts(c: Cam): CameraFacts {
 
 /**
  * What a saved session holds (v5's Save options, `session.save`'s `include` and its root): the levels, all by default
- * (v5's canvas3d and interactivity are the scene's, its camera the camera's); v5's image (a thumbnail of the view) and
- * durationInMs (the step's duration).
+ * (v5's canvas3d and interactivity are the scene's, its camera the camera's); v5's image (a thumbnail of the view). Its
+ * name is the form's first field, labelled as the rest. No duration: a step's display time is a snapshot's (Snapshots),
+ * and a session saved here carries the default one (viewer › Export › Session & state).
  */
 export const SessionParams = {
+  name: PD.Text('', {
+    label: 'Name',
+    description: 'The file’s and the session’s name',
+    placeholder: 'From the loaded entries',
+  }),
   include: PD.MultiSelect<SessionLevel>(
     ['data', 'scene', 'behaviors', 'sequences', 'selections', 'camera'],
     [
@@ -82,11 +88,6 @@ export const SessionParams = {
     { label: 'Include', description: 'What of the scene goes into the file' },
   ),
   thumbnail: PD.Boolean(true, { label: 'Thumbnail', description: 'A picture of the view in the file (v5’s image)' }),
-  durationMs: PD.Numeric(
-    1500,
-    { min: 0, max: 600_000, step: 100 },
-    { label: 'Duration (ms)', description: 'How long it shows as a step of a story (v5’s durationInMs)' },
-  ),
 };
 
 /** The Models section's options (Prism's): the format, and the selection only or every structure. */
@@ -117,7 +118,6 @@ export const GeometryParams = {
 };
 
 export class ExportFilesModel {
-  readonly sessionName = new State('');
   readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
   readonly uploadName = new State('');
   readonly uploadDescription = new State('');
@@ -167,12 +167,11 @@ export class ExportFilesModel {
 
   /**
    * The session (an archive: the scene with its data) or the state (a tree: how to build it again), with v5's Save
-   * options: the thumbnail (the view through `export.image`, 256 px on its long side; none without a view) and the
-   * duration.
+   * options: the thumbnail (the view through `export.image`, 256 px on its long side; none without a view).
    */
   async saveSession(form: 'archive' | 'tree') {
-    const title = this.sessionName.value.trim();
     const v = this.session.values.value;
+    const title = v.name.trim();
     const thumbnail = v.thumbnail ? await this.#thumbnail() : undefined;
     return this.#save(
       await this.plugin.commands.run(
@@ -180,7 +179,6 @@ export class ExportFilesModel {
         {
           form,
           include: v.include,
-          durationMs: v.durationMs,
           ...(title ? { title } : {}),
           ...(thumbnail ? { thumbnail } : {}),
         },

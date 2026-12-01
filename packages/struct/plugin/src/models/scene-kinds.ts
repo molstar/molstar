@@ -73,6 +73,7 @@ export const StructureKind: SceneKind = {
     c.transformer === EngineTransformers.structureFromTrajectory,
   parent: () => undefined,
   label: (c) => c.objectLabel,
+  model: true,
 };
 
 /** A component, in its structure's Components group. */
@@ -113,6 +114,17 @@ export const VolumeRepresentationKind: SceneKind = {
   match: (c) => c.transformer === EngineTransformers.volumeRepresentation,
   parent: () => 'skip-to-parent',
   label: (c) => c.objectLabel,
+};
+
+/** A structure's unit cell: a shape its Scene row (Extras › Unit cell) owns, one per model (`structure.show-unit-cell`). */
+export const UnitCellKind: SceneKind = {
+  kind: 'shape',
+  match: (c) =>
+    c.transformer === 'ms-plugin.model-unitcell-3d' && c.objectType === EngineObjectTypes.shapeRepresentation,
+  parent: () => undefined,
+  label: (c) => c.objectLabel,
+  model: true,
+  owned: true,
 };
 
 /** A shape, a root (measurements, matched first, are shapes too). */
@@ -163,6 +175,7 @@ export const BuiltInSceneKinds: readonly SceneKind[] = [
   ParticlesKind,
   ParticlesRepresentationKind,
   ParticlesCellKind,
+  UnitCellKind,
   ShapeKind,
 ];
 

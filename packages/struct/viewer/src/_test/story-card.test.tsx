@@ -9,6 +9,7 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { Markdown, type MarkdownLinkHandler, type MarkdownLinkState } from '@molstar/ui/components/markdown/markdown';
 import { flush } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMarkdownHost } from '../markdown.js';
 import { loadStoryCard, tellsAStory } from '../views/story/story-card-view.js';
@@ -133,7 +134,7 @@ describe('the Story card (viewer › Story)', { shuffle: false }, () => {
     await settle();
     await loadStoryCard();
     flush();
-    expect(viewer.shell.card.value?.ref).toBe('core.card.story');
+    expect(viewOpen(viewer.shell.layout.value, 'core.card.story')).toBe(true);
     expect(heading()).toBe('Overview');
   });
 
@@ -159,6 +160,20 @@ describe('the Story card (viewer › Story)', { shuffle: false }, () => {
     expect(plugin.models.snapshots.current.value).toBe('ligand');
     expect(heading()).toBe('Story');
     expect(card()!.querySelector('h3')?.textContent).toBe('Ligand');
+  });
+
+  it('a step with no description says so, with a way to Snapshots; a described one shows its description', async () => {
+    expect(card()!.textContent).not.toContain('This snapshot has no description.');
+    await plugin.commands.run('snapshot.add', { title: 'Plain' });
+    await plugin.commands.run('snapshot.apply', { key: 'plain' });
+    await settle();
+    flush();
+    expect(card()!.textContent).toContain('This snapshot has no description. Write one in Snapshots.');
+    await plugin.commands.run('snapshot.apply', { key: 'ligand' });
+    await settle();
+    flush();
+    expect(card()!.textContent).toContain('Bound in the pocket.');
+    expect(card()!.textContent).not.toContain('This snapshot has no description.');
   });
 
   it('tells a story with two steps or one described', () => {

@@ -8,6 +8,12 @@
   flex: 1 1 0;
 }
 
+/* In a part that fits its content (shell §3.1, `viewPart(false)`): as tall as its rows, shrinking to scroll. A zero
+   basis there measured the part at no height, the rows clipped away (Scene's tree). */
+[data-view-part="fit"] > .tree {
+  flex: 0 1 auto;
+}
+
 /* As tall as all the rows; only the window's rows are in it, each placed by its own transform (tree §1). No skeleton:
    a fold's rows are made before it plays (tree §3), so nothing stands in for a row. */
 .content {

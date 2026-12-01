@@ -73,41 +73,54 @@ function itemOf(v: StructViewer, part: ToolbarPart): ToolbarItem {
     ...(part.run ? { run: (anchor: HTMLElement) => part.run!(v, anchor) } : {}),
     ...(part.menu ? { menu: part.menu(v) } : {}),
     ...(part.pressed ? { pressed: part.pressed(v) } : {}),
+    ...(part.disabled ? { disabled: part.disabled(v) } : {}),
     ...(part.badge ? { badge: part.badge(v) } : {}),
   };
 }
 
+const isState = <T,>(v: unknown): v is ReadonlyState<T> =>
+  !!v && typeof v === 'object' && typeof (v as ReadonlyState<T>).subscribe === 'function';
+
 /** The More button's name and tooltip (viewer › Stage › The toolbar). */
 export const MoreLabel = 'View options';
 
-/** The pill's blocks by `group`, in the parts' order; `more` (and `where: 'more'`) under one More button. */
+/**
+ * The pill's blocks by `group`, in the parts' order; `more` (and `where: 'more'`) under one More button, whose rows
+ * follow their parts' states (shown, greyed and its submenu as they change: XR once the browser answers, Fullscreen
+ * once the shell is mounted).
+ */
 export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): ToolbarGroup[] {
   const groups = new Map<string, ToolbarItem[]>();
-  const more: ToolbarMenuRow[] = [];
+  const more: (() => ToolbarMenuRow | undefined)[] = [];
+  const sources: ReadonlyState<unknown>[] = [];
   for (const p of parts) {
     // a part whose command is not composed is not made at all (its models may be absent too)
     if (p.command && v.plugin.commands.get(p.command) === undefined) continue;
     if (p.group === 'more' || p.where === 'more') {
       const shown = visibleOf(v, p);
       if (shown === false) continue;
-      // a toggle keeps its check (Spin, Measure), a button with a menu its rows as a submenu its rows (its own action among them)
+      // a toggle keeps its check (Spin, Measure), a button with a menu its rows as a submenu
       const run = () => p.run?.(v, v.root);
       const menu = p.menu?.(v);
-      const rows =
-        menu === undefined
-          ? undefined
-          : Array.isArray(menu)
-            ? menu
-            : (menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
-      more.push({
-        // no heading: the button names the menu (the author, 2026-11-30); its groups apart by dividers only
-        id: p.id,
-        label: p.label,
-        icon: p.icon,
-        group: p.group,
-        ...(p.pressed ? { pressed: p.pressed(v) } : {}),
-        ...(p.shortcut ? { keys: p.shortcut } : {}),
-        ...(rows?.length ? { items: rows } : { run }),
+      const disabled = p.disabled?.(v);
+      const pressed = p.pressed?.(v);
+      const label = p.labelOf?.(v);
+      for (const s of [shown, menu, disabled, label]) if (isState(s)) sources.push(s);
+      more.push(() => {
+        if (shown !== true && !(shown as ReadonlyState<boolean>).value) return undefined;
+        const rows = menu === undefined ? undefined : isState<readonly ToolbarMenuRow[]>(menu) ? menu.value : menu;
+        const off = disabled?.value;
+        return {
+          // no heading: the button names the menu (the author, 2026-11-30); its groups apart by dividers only
+          id: p.id,
+          label: label?.value ?? p.label,
+          icon: p.icon,
+          group: p.group,
+          ...(pressed ? { pressed } : {}),
+          ...(off ? { disabled: off } : {}),
+          ...(p.shortcut ? { keys: p.shortcut } : {}),
+          ...(rows?.length ? { items: rows } : { run }),
+        };
       });
       continue;
     }
@@ -118,10 +131,18 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
   const out: ToolbarGroup[] = [...groups].map(([id, items]) => ({ id, label: id, items }));
   // its icon and name say what it holds, the view's options (Spin, Measure, Canvas settings, Export), not "…"
   if (more.length) {
+    const rows = () => more.map((r) => r()).filter((r): r is ToolbarMenuRow => r !== undefined);
     out.push({
       id: 'more',
       label: MoreLabel,
-      items: [{ id: 'core.toolbar.more', icon: 'monitor-cog', title: MoreLabel, menu: more }],
+      items: [
+        {
+          id: 'core.toolbar.more',
+          icon: 'monitor-cog',
+          title: MoreLabel,
+          menu: sources.length ? derive(sources, rows) : rows(),
+        },
+      ],
     });
   }
   return out;

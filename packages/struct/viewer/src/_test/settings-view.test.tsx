@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memoryStorage } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
 
@@ -175,70 +174,51 @@ describe('the Settings tab (viewer › Settings)', () => {
   });
 });
 
-describe('Settings’ search reaches the look (viewer › Settings › The look)', () => {
-  it('"fog" lists the canvas card’s Fog row under its own heading; Open shows it in the card; "pixel" lists none', async () => {
+describe('one Settings over the canvas and the preferences (viewer › Settings)', () => {
+  it('the canvas first, marked part of the scene; the preferences after; one search over both, a part with no match hidden', async () => {
     await openTab();
-    const look = () => section('look');
-    type('pixel');
-    expect(look().hidden).toBe(true);
-    type('fog');
-    expect(look().hidden).toBe(false);
-    expect(look().querySelector('h3')?.textContent).toBe('Canvas settings');
-    const row = look().querySelector<HTMLElement>('[data-settings-look="fog/Fog"]')!;
-    expect(row.textContent).toContain('Lighting and effects › Fog');
-    expect(look().querySelector('[data-settings-look="outline/Outline"]')).toBeNull();
-    await loadCanvasCard();
-    [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open')!.click();
-    await microtasks();
-    await loadCanvasCard();
-    flush();
-    // the card at the row: its search set to it, Lighting and effects open, Fog's row shown, Outline's not
-    const input = el.querySelector<HTMLInputElement>('input[aria-label="Search canvas settings"]')!;
-    expect(input.value).toBe('Fog');
-    const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
-    expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
-    const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
-      .filter((r) => !r.closest('[hidden]'))
-      .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
-    expect(shownLabels).toContain('Fog');
-    expect(shownLabels).not.toContain('Outline');
-    input.value = '';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    type('');
-    flush();
-  });
-});
-
-describe('the canvas settings card’s search (styles §8.4)', () => {
-  it('"outline": Lighting and effects opens with its Outline row only, the rest hides; a one-row form has no heading', async () => {
-    await loadCanvasCard();
-    expect((await plugin.commands.run('view.open', { view: 'core.card.canvas' })).ok).toBe(true);
-    await microtasks();
-    await loadCanvasCard();
-    flush();
-    const input = el.querySelector<HTMLInputElement>('input[aria-label="Search canvas settings"]')!;
-    const card = (id: string) => el.querySelector<HTMLElement>(`[data-canvas-section="${id}"]`)!;
-    // no heading over a one-row form: Occlusion, Fog are their own rows
-    const lighting = card('lighting');
+    const part = (id: string) => el.querySelector<HTMLElement>(`[data-settings-part="${id}"]`)!;
+    const canvas = (id: string) => el.querySelector<HTMLElement>(`[data-canvas-section="${id}"]`)!;
+    expect(part('canvas').textContent).toContain('saved in snapshots and sessions');
+    expect(part('preferences').textContent).toContain('never in a snapshot or a session');
+    // the canvas's sections before the preferences' groups (document order)
     expect(
-      [...lighting.querySelectorAll('.msui-view-heading, [class*="heading"]')].map((h) => h.textContent),
-    ).not.toContain('Occlusion');
-    input.value = 'outline';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    flush();
+      canvas('background').compareDocumentPosition(section('appearance')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(search().getAttribute('aria-label')).toBe('Search settings');
+    // "outline": Lighting and effects opens with its Outline row only; the preferences' part hides with its heading
+    type('outline');
+    const lighting = canvas('lighting');
     expect(lighting.hidden).toBe(false);
     expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
-    expect(card('background').hidden).toBe(true);
-    // the rows that show: Outline's, not Fog's
+    expect(canvas('background').hidden).toBe(true);
     const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
       .filter((r) => !r.closest('[hidden]'))
       .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
     expect(shownLabels).toContain('Outline');
     expect(shownLabels).not.toContain('Fog');
-    input.value = '';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    // "fog": nothing of the preferences, so their part hides with its heading
+    type('fog');
+    expect(part('preferences').hidden).toBe(true);
+    // "messages": Appearance's Messages only; the canvas's part hides with its heading
+    type('messages');
+    expect(part('canvas').hidden).toBe(true);
+    expect(section('appearance').hidden).toBe(false);
+    type('');
+    expect(part('canvas').hidden).toBe(false);
+    expect(canvas('background').hidden).toBe(false);
+  });
+
+  it('opened at a canvas section with words (`lookFocus`): that section opens, the search shows the row', async () => {
+    await openTab();
+    expect((await plugin.commands.run('view.open', { view: 'settings', section: 'lighting|Fog' })).ok).toBe(true);
     flush();
-    expect(card('background').hidden).toBe(false);
+    expect(search().value).toBe('Fog');
+    const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
+    expect(lighting.hidden).toBe(false);
+    type('');
+    // a retired name opens Settings (`core.card.canvas`, `canvas`: RetiredParts)
+    expect((await plugin.commands.run('view.open', { view: 'canvas' })).ok).toBe(true);
   });
 });
 

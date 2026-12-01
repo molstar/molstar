@@ -326,11 +326,16 @@ export function composePlaces(
 
 /**
  * Retired parts by their id or name, and the part that took them in (viewer › History and Log: the Log card is
- * History's lower part): a script, a link or a kept layout naming one still opens.
+ * History's lower part; viewer › Settings: the canvas card is Settings' first part): a script, a link or a kept layout naming one still opens.
  */
 export const RetiredParts: Readonly<Record<string, string>> = {
   'core.card.log': 'core.tab.history',
   log: 'core.tab.history',
+  // the canvas settings are Settings' first part (viewer › Settings)
+  'core.card.canvas': 'core.tab.settings',
+  canvas: 'core.tab.settings',
+  // the state tree is a docked panel (viewer › State tree)
+  'core.page.state-tree': 'core.tab.state-tree',
 };
 
 /**

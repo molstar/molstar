@@ -46,6 +46,51 @@ export async function setTheme(plugin: StructPlugin, theme: UiTheme): Promise<vo
   await plugin.commands.run('settings.set', { area: 'layout', values: { theme } }, { origin: 'person' });
 }
 
+/**
+ * Where a browser keeps the person's theme (`localStorage`): the app's page reads this key in an inline script before
+ * its first paint (`apps/struct-viewer/src/index.html`), so the two agree on this key and on `data-msui-theme`.
+ */
+export const ThemeStorageKey = 'struct-viewer/theme';
+
+/** What a theme's keeping needs of `localStorage`. */
+export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** The page's `localStorage`, or none (absent, or its access throws: a blocked or private browser). */
+function pageStorage(): ThemeStorage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The theme a browser kept, or `undefined` (none kept, an unknown value, storage unavailable: the spec's default). */
+export function readStoredTheme(storage: ThemeStorage | undefined = pageStorage()): UiTheme | undefined {
+  try {
+    const v = storage?.getItem(ThemeStorageKey);
+    return isTheme(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keeps the theme in the browser; false when the storage refused (the theme then lasts the visit). */
+export function writeStoredTheme(theme: UiTheme, storage: ThemeStorage | undefined = pageStorage()): boolean {
+  try {
+    if (!storage) return false;
+    storage.setItem(ThemeStorageKey, theme);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps each change of `theme` (the viewer's) in the browser; the returned function stops it. */
+export function keepTheme(theme: ReadonlyState<UiTheme>, storage?: ThemeStorage): () => void {
+  const sub = theme.subscribe((t) => void writeStoredTheme(t, storage));
+  return () => sub.unsubscribe();
+}
+
 /** The root's attribute: the viewer's styles reach no element outside it. */
 export const ViewerRoot = 'data-struct-viewer';
 

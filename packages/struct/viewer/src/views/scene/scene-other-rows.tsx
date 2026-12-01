@@ -17,13 +17,14 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
 import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
-import { placeOfBody, type SceneOtherHost } from './scene-other.js';
+import { placeOfBody, type OtherItem, type SceneOtherHost } from './scene-other.js';
 import type { SceneRow } from './scene-tree.js';
 
 /** An edit's wait by default (ms): a drag's last value runs once. */
@@ -48,8 +49,18 @@ export class OtherRows {
    * over its stub's placeholder, at the same key, is asked again (the placeholder has no eye).
    */
   readonly #shown = new Map<string, { readonly entry: unknown; readonly state: ReadonlyState<boolean> | undefined }>();
+  /** Each row's unavailable reason (the entry's `unavailable`), asked once a row and entry, said once (`say`). */
+  readonly #unavailable = new Map<
+    string,
+    { readonly entry: unknown; readonly state: ReadonlyState<string | undefined> | undefined; stop?(): void }
+  >();
+  readonly #said = new Set<string>();
 
-  constructor(private readonly host: SceneOtherHost) {}
+  constructor(
+    private readonly host: SceneOtherHost,
+    /** ⋯ › Hide: the row dismissed (`SceneOther.dismiss`). */
+    private readonly dismiss: (structure: string, id: string) => void = () => {},
+  ) {}
 
   /** What the row's entry is asked about. */
   on(row: SceneRow): SceneOtherRowOn {
@@ -105,7 +116,9 @@ export class OtherRows {
   /** Why its `opens` cannot run now (the extension's reason); none: it can. */
   refused(row: SceneRow): ReadonlyState<string | undefined> {
     const opens = this.opens(row);
-    return (opens?.refused && guarded(() => opens.refused!(this.on(row)), undefined)) ?? new State(undefined);
+    const own = (opens?.refused && guarded(() => opens.refused!(this.on(row)), undefined)) ?? new State(undefined);
+    const gone = this.unavailable(row);
+    return gone ? derive([gone, own], (g, r) => (g !== undefined ? `Not available: ${g}` : r)) : own;
   }
 
   /** The primary action's label: the extension's now, else its `title`. */
@@ -132,7 +145,56 @@ export class OtherRows {
       return new State(text);
     }
     const p = this.part(row)!;
-    return guarded(() => p.line?.(this.on(row)), undefined) ?? new State('');
+    const line = guarded(() => p.line?.(this.on(row)), undefined) ?? new State('');
+    const gone = this.unavailable(row);
+    return gone ? derive([gone, line], (g, l) => (g !== undefined ? `Not available: ${g}` : l)) : line;
+  }
+
+  /**
+   * Why the row has nothing for its structure (the entry's `unavailable`, a runtime answer): followed, so a tree reads
+   * it; the status line says it once (ui tree spec §4). None for a placeholder or a row that does not say.
+   */
+  unavailableFor(
+    key: string,
+    structure: string,
+    item: OtherItem | undefined,
+  ): ReadonlyState<string | undefined> | undefined {
+    const entry = item?.entry;
+    const had = this.#unavailable.get(key);
+    if (had && had.entry === entry) return had.state;
+    had?.stop?.();
+    const part = item?.kind === 'entry' ? (entry as unknown as SceneOtherRowPart) : undefined;
+    const on: SceneOtherRowOn = { plugin: this.host.plugin, structure };
+    const state = part?.unavailable && guarded(() => part.unavailable!(on), undefined);
+    const held: { entry: unknown; state: typeof state; stop?(): void } = { entry, state };
+    if (state) {
+      const say = (why: string | undefined) => {
+        const said = `${key}\0${why}`;
+        if (why === undefined || this.#said.has(said)) return;
+        this.#said.add(said);
+        this.host.say?.(`${part!.label}: ${why}`);
+      };
+      say(state.value);
+      held.stop = state.listen(say);
+    }
+    this.#unavailable.set(key, held);
+    return state;
+  }
+
+  unavailable(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    return this.unavailableFor(row.key, row.structure!, row.place);
+  }
+
+  /** The ⋯ menu of an unavailable row: Hide dismisses it (a later load asks again). */
+  menu(row: SceneRow): ContextMenuItem[] {
+    return [
+      {
+        id: 'hide',
+        label: 'Hide',
+        icon: 'eye-off',
+        run: () => this.dismiss(row.structure!, row.place!.entry.id),
+      },
+    ];
   }
 
   /** Whether its eye shows; none without an eye. */
@@ -231,6 +293,12 @@ export class OtherRows {
 
   /** The rows shown now (`keys`): what is kept for the others goes (a row gone), but a run still busy. */
   keep(keys: ReadonlySet<string>) {
+    for (const [k, u] of this.#unavailable)
+      if (!keys.has(k)) {
+        u.stop?.();
+        this.#unavailable.delete(k);
+        for (const said of [...this.#said]) if (said.startsWith(`${k}\0`)) this.#said.delete(said);
+      }
     for (const map of [this.#folds, this.#shown, this.#running] as Map<string, unknown>[])
       for (const k of map.keys())
         if (!keys.has(k) && !((this.#running.get(k)?.value ?? 0) > 0 && map === this.#running)) map.delete(k);
@@ -242,6 +310,8 @@ export class OtherRows {
     this.#running.clear();
     this.#folds.clear();
     this.#shown.clear();
+    for (const u of this.#unavailable.values()) u.stop?.();
+    this.#unavailable.clear();
   }
 }
 
@@ -257,6 +327,8 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
   const busy = rows.busy(row);
   const opens = rows.opens(row);
   const shown = rows.shown(row);
+  const gone = rows.unavailable(row);
+  const why = gone && derive(gone, (g) => (g === undefined ? undefined : `Not available: ${g}`));
   return (
     <span style="display: contents;" data-scene-key={row.key} data-struct-other-row={item.entry.id}>
       <Show when={busy}>
@@ -293,7 +365,35 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
           })()
         : null}
       {shown ? (
-        <Eye visible={shown} label={`Show or hide ${item.entry.label ?? ''}`} onClick={() => rows.toggle(row)} />
+        <Eye
+          visible={shown}
+          label={`Show or hide ${item.entry.label ?? ''}`}
+          onClick={() => rows.toggle(row)}
+          {...(why ? { disabled: why } : {})}
+        />
+      ) : null}
+      {gone ? (
+        <Show when={derive(gone, (g) => g !== undefined)}>
+          {() => (
+            <Button
+              variant="ghost"
+              size="xs"
+              title={`More for ${item.entry.label ?? ''}`}
+              aria-label={`More for ${item.entry.label ?? ''}`}
+              icon={<Icon name="ellipsis" />}
+              onClick={(e: MouseEvent) => {
+                e.stopPropagation();
+                const el = e.currentTarget as HTMLElement;
+                const r = el.getBoundingClientRect();
+                openContextMenu(
+                  el.closest<HTMLElement>('.msui-root') ?? document.body,
+                  { x: r.left, y: r.bottom },
+                  rows.menu(row),
+                );
+              }}
+            />
+          )}
+        </Show>
       ) : null}
     </span>
   );
@@ -304,11 +404,16 @@ const iconOf = (row: SceneRow): IconRef => (row.place?.entry as { icon?: IconRef
 /** The tree's row of an other row (Scene's `rowView` for `place` rows). */
 function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
   const shown = rows.shown(row);
+  const gone = rows.unavailable(row);
   return {
     icon: iconOf(row),
     label: row.place!.entry.label ?? '',
     description: rows.line(row),
-    muted: shown ? derive(shown, (v) => !v) : undefined,
+    // hidden (its eye off) or unavailable (nothing for this structure): dimmed
+    muted:
+      shown || gone
+        ? derive([shown ?? new State(true), gone ?? new State(undefined)], (v, g) => !v || g !== undefined)
+        : undefined,
     trailing: trailing(rows, row),
   };
 }
@@ -367,6 +472,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
   const { rows, row } = props;
   const part = rows.part(row);
   const busy = rows.busy(row);
+  const gone = rows.unavailable(row);
   const header = (
     <div class="msui-list">
       <ViewRow
@@ -387,13 +493,20 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
   return (
     <PinnedHeader header={header}>
       {part.view ? (
-        <Expandable title={part.label} open={open} variant="concise">
-          {() => (
-            <Show when={open}>
-              {() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
-            </Show>
+        <Show
+          when={gone ? derive(gone, (g) => g !== undefined) : new State(false)}
+          fallback={() => (
+            <Expandable title={part.label} open={open} variant="concise">
+              {() => (
+                <Show when={open}>
+                  {() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
+                </Show>
+              )}
+            </Expandable>
           )}
-        </Expandable>
+        >
+          {() => <ViewEmpty>{derive(gone!, (g) => g ?? '')}</ViewEmpty>}
+        </Show>
       ) : null}
       {rows.opens(row) ? (
         <ActionFooter

@@ -451,6 +451,8 @@ export class StructSceneModel implements SceneModel {
       parent,
       group: kind.group,
       label: kind.label(view),
+      ...(kind.model && cell.transform.parent ? { model: cell.transform.parent } : {}),
+      ...(kind.owned ? { owned: true as const } : {}),
       tags: tags ? tags.filter((t) => !t.startsWith(InternalTagPrefix)) : Empty_,
       visible: this.#visibleOf(cell),
       state,

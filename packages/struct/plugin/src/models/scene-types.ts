@@ -69,6 +69,10 @@ export interface SceneNode {
   readonly update?: string;
   /** Moves each time the node's derivation changes: caches key on it. */
   readonly version: number;
+  /** The model ref the node is made from (a structure) or draws (a unit cell): what ties them (plugin › Structure). */
+  readonly model?: Ref;
+  /** A shape a Scene row owns (a structure's unit cell): shown by that row, never listed again as a root. */
+  readonly owned?: true;
   /** A saccharide residue's SNFG symbol (an Entities row of a branched entity, plugin › Scene › Entities). */
   readonly saccharide?: SceneSaccharide;
 }
@@ -106,6 +110,12 @@ export interface SceneFacts {
   readonly entities: readonly { readonly id: string; readonly label: string; readonly kind: string }[];
   readonly ligands: readonly { readonly name: string; readonly label: string; readonly count: number }[];
   readonly models: number;
+  /** The crystal cell's space group, when the structure has one (what a unit cell row is offered by). */
+  readonly spaceGroup?: string;
+  /** The structure is a PDB entry's (one model with a PDB id: what an archive's services answer for), when it is. */
+  readonly pdbEntry?: true;
+  /** The file lists assemblies (mmCIF `pdbx_struct_assembly`), or the model is integrative: what an assembly service covers. */
+  readonly assemblies?: true;
 }
 
 export interface SceneGroupState {
@@ -160,6 +170,10 @@ export interface SceneKind {
   readonly group?: string;
   /** The command id that opens its view. */
   opens?(cell: CellView): string | undefined;
+  /** The node's `model`: the cell's tree parent. */
+  readonly model?: true;
+  /** The node is a shape a Scene row owns (`SceneNode.owned`). */
+  readonly owned?: true;
   /**
    * The command that edits a node's params by `{ ref, path, value }` (a path into the cell's params, a mapped `name`
    * starting its choice's defaults): the viewer's inspector draws the full form for it. An extension's kind gives its

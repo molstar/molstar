@@ -38,7 +38,7 @@ export interface StateRow {
 const sameRow = (a: StateRow, b: StateRow) =>
   a.depth === b.depth && a.hasKids === b.hasKids && a.posinset === b.posinset && a.setsize === b.setsize;
 
-/** The tree's root as the commands name it: what the toolbar's Add puts things under. */
+/** The tree's root as the commands name it (never a row: it is filled from Home). */
 export const RootRef = 'root';
 
 /** A read of the plugin (no step, nothing said): its value, or undefined when it failed. */
@@ -225,14 +225,12 @@ export class ApplyDraft {
   }
 }
 
-/** The page's state (viewer › State tree): the rows, the filter, the picked cell, its draft, what is being added. */
+/** The panel's state (viewer › State tree): the rows, the filter, the picked cell, its draft, what is being added. */
 export class StateTreePageModel {
   /** The filter: a plain text over label, transformer and ref. */
   readonly query = new State('');
   /** The picked cell (its column shows it). */
   readonly picked = new State<string | undefined>(undefined);
-  /** The page is narrow: the cell's column is a sheet over the tree (`viewerSpec.stateTree.splitBelowPx`). */
-  readonly narrow = new State(false);
   /** Every node, read again at each engine write. */
   readonly nodes: ReadonlyState<readonly StateNode[]>;
   readonly rows: ReadonlyState<readonly StateRow[]>;

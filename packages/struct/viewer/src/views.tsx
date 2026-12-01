@@ -7,8 +7,8 @@
  */
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons, each
-// panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings, Help), the canvas settings
-// card `views/looks/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
+// panel its `views/` folder's (Home, Scene, Selection, State tree, Snapshots, Animation, Export, History, Settings with
+// the canvas's settings, Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
@@ -20,10 +20,10 @@ import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
 import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
+import { AnimationView } from './views/animation/animation-tab.js';
 import { ExportView } from './views/export/export-view.js';
 import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
-import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
 import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
@@ -31,6 +31,8 @@ import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
+import { type ControlsDisplay, type PanelState, panelState } from './commands.js';
+import { UnitCellRow } from './views/scene/scene-unit-cell.js';
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
@@ -129,6 +131,46 @@ function levelMenu(v: StructViewer): ReadonlyState<readonly ToolbarMenuRow[]> {
   });
 }
 
+/** v5's region states of the controls (`regionState`), as the panel's (`view.set-layout { panel }`). */
+const PanelStates: readonly (readonly [PanelState, string])[] = [
+  ['full', 'Full'],
+  ['collapsed', 'Collapsed'],
+  ['hidden', 'Hidden'],
+];
+
+/** v5's controls display (`controlsDisplay`) as the shell's mode (`view.set-layout { controls }`). */
+const Displays: readonly (readonly [ControlsDisplay, string])[] = [
+  ['auto', 'By the width'],
+  ['desktop', 'Beside the canvas'],
+  ['compact', 'Bottom sheet'],
+];
+
+/** The Controls submenu (viewer › Layout, Layout modes): the panel's state, then how the controls show (not embedded). */
+function controlsMenu(v: StructViewer): ToolbarMenuRow[] {
+  const panel = derive(v.shell.layout, panelState);
+  const rows: ToolbarMenuRow[] = PanelStates.map(([state, label], i) => ({
+    id: `panel:${state}`,
+    label,
+    group: 'panel',
+    ...(i === 0 ? { heading: 'Panel' } : {}),
+    choice: true,
+    pressed: derive(panel, (p) => p === state),
+    run: () => void v.run('view.set-layout', { panel: state }),
+  }));
+  if (v.shell.modeOption.value === 'embedded') return rows;
+  return rows.concat(
+    Displays.map(([mode, label], i) => ({
+      id: `display:${mode}`,
+      label,
+      group: 'display',
+      ...(i === 0 ? { heading: 'Display' } : {}),
+      choice: true,
+      pressed: derive(v.shell.modeOption, (m) => m === mode),
+      run: () => void v.run('view.set-layout', { controls: mode }),
+    })),
+  );
+}
+
 /** The default parts, a fresh list. */
 export function DefaultParts(): PlaceContribution[] {
   return [
@@ -168,6 +210,25 @@ export function DefaultParts(): PlaceContribution[] {
       fill: true,
       view: SnapshotsView,
     },
+    // the state tree (viewer › State tree): a docked panel split as Scene; with the state commands
+    {
+      place: 'rail-tab',
+      id: 'core.tab.state-tree',
+      label: 'State tree',
+      icon: 'list-tree',
+      fill: true,
+      when: (v) => new State(has(v, 'state.get')).asReadonly,
+      view: StateTreeView,
+    },
+    // Animation (viewer › Animation): Play and Wiggle
+    {
+      place: 'rail-tab',
+      id: 'core.tab.animation',
+      label: 'Animation',
+      icon: 'clapperboard',
+      when: (v) => new State(has(v, 'representation.wiggle') || has(v, 'trajectory.play')).asReadonly,
+      view: AnimationView,
+    },
     // Export (viewer › Export): the image, the camera, the session and the state, the models; the panels' width
     {
       place: 'rail-tab',
@@ -202,23 +263,6 @@ export function DefaultParts(): PlaceContribution[] {
       // a fill view: its search stays over the scroll (viewer › Help)
       fill: true,
       view: HelpView,
-    },
-    // the state tree (viewer › State tree): a page, off the rail, opened by `view.state-tree`; with the state commands
-    {
-      place: 'page',
-      id: 'core.page.state-tree',
-      label: 'State tree',
-      icon: 'list-tree',
-      command: 'state.get',
-      view: StateTreeView,
-    },
-    // cards, in the panel's place
-    {
-      place: 'card',
-      id: 'core.card.canvas',
-      label: 'Canvas settings',
-      icon: 'sliders-horizontal',
-      view: CanvasCardView,
     },
     // the Story card (viewer › Story): the current step, its links, the playback bar as its step row; stays on a press
     // outside
@@ -311,6 +355,38 @@ export function DefaultParts(): PlaceContribution[] {
           run: () => void v.run('tool.set', { tool: 'measure', args: { kind } }),
         })),
     },
+    // v5's viewport toggles (viewer › Stage › The toolbar): illumination, a look item (one step); XR where offered
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.illumination',
+      label: 'Illumination',
+      icon: 'lightbulb',
+      group: 'view',
+      where: 'more',
+      command: 'canvas.set',
+      pressed: (v) => derive(v.plugin.models.canvas.look(), (l) => l.illumination.on),
+      run: (v) =>
+        void v.run('canvas.set', {
+          look: { illumination: { on: !v.plugin.models.canvas.look().value.illumination.on } },
+        }),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.xr',
+      label: 'XR',
+      icon: 'glasses',
+      group: 'view',
+      where: 'more',
+      command: 'view.xr',
+      // the device's `xr`: `auto` while the browser offers a session, `always` (greyed with why), `never`
+      visible: (v) =>
+        derive([v.xr.supported, v.plugin.models.settings.device], (on, d) =>
+          d.xr === 'always' ? true : d.xr !== 'never' && on,
+        ),
+      disabled: (v) => derive(v.xr.supported, (on) => (on ? false : 'This browser offers no XR session here')),
+      pressed: (v) => v.xr.presenting,
+      run: (v) => void v.run('view.xr'),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.camera',
@@ -334,17 +410,8 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'camera',
       command: 'view.expand',
       pressed: (v) => v.shell.expanded,
+      // one click (the author, 2026-11-30): Fullscreen and the layout's modes are the view menu's Layout group
       run: (v) => void v.run('view.expand'),
-      menu: (v) => [
-        { id: 'expand', label: 'Expand viewport', icon: 'maximize-2', run: () => void v.run('view.expand') },
-        {
-          id: 'fullscreen',
-          label: 'Fullscreen',
-          icon: 'fullscreen',
-          disabled: v.shell.fullscreenAvailable.value === true ? false : v.shell.fullscreenAvailable.value,
-          run: () => void v.run('view.fullscreen'),
-        },
-      ],
     },
     {
       place: 'canvas-toolbar',
@@ -354,7 +421,8 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'look',
       where: 'more',
       command: 'view.open',
-      run: (v) => void v.run('view.open', { view: 'core.card.canvas' }),
+      // Settings at the canvas's part (viewer › Settings: one tab, the canvas first)
+      run: (v) => void v.run('view.open', { view: 'core.tab.settings', section: 'canvas' }),
     },
     {
       place: 'canvas-toolbar',
@@ -380,7 +448,7 @@ export function DefaultParts(): PlaceContribution[] {
       contentHeight: (v) => bandContentHeight(v.plugin),
       heightPx: 96,
     },
-    // the toolbar's Sequence item: the command menu at the Sequence group (viewer › Sequence)
+    // the toolbar's Sequence item: Scene with the Sequence row picked, its inspector below (viewer › Sequence)
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.sequence',
@@ -389,7 +457,43 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'look',
       where: 'more',
       command: 'sequence.set-style',
-      run: (v) => void v.run('view.open-commands', { group: 'sequence' }),
+      run: (v) => void v.run('view.open', { view: 'core.tab.scene', section: 'sequence' }),
+    },
+    // the view menu's Layout group: v5's layout modes (viewer › Layout, Layout modes); Expand is the pill's button
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.fullscreen',
+      label: 'Fullscreen',
+      icon: 'fullscreen',
+      group: 'layout',
+      where: 'more',
+      command: 'view.fullscreen',
+      pressed: (v) => v.shell.fullscreen,
+      // greyed only where the page does not allow it, with why (followed: the shell knows once it is mounted)
+      disabled: (v) => derive(v.shell.fullscreenAvailable, (a) => (a === true ? false : a)),
+      run: (v) => void v.run('view.fullscreen'),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.show-controls',
+      label: 'Show controls',
+      icon: 'panel-right',
+      group: 'layout',
+      where: 'more',
+      command: 'view.show-tabs',
+      // the row says what it does now (decided): Show controls while they are hidden, Hide controls while shown
+      labelOf: (v) => derive(v.shell.railShown, (s) => (s ? 'Hide controls' : 'Show controls')),
+      run: (v) => void v.run('view.show-tabs'),
+    },
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.controls',
+      label: 'Controls',
+      icon: 'layout-grid',
+      group: 'layout',
+      where: 'more',
+      command: 'view.set-layout',
+      menu: controlsMenu,
     },
     // the rail's corner: the command menu (viewer › Command menu), mod+K
     {
@@ -402,5 +506,7 @@ export function DefaultParts(): PlaceContribution[] {
       // the command, as mod+K: a key, the rail and a host open it the same way
       run: (v) => void v.run('view.open-commands'),
     },
+    // Scene › Extras: a crystal's unit cell, off at first (viewer › Scene › Extras)
+    UnitCellRow,
   ];
 }

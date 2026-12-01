@@ -43,6 +43,11 @@ export const CommonTypes: readonly string[] = [
   'molecular-surface',
   'gaussian-surface',
 ];
+/** The common types that load on first use (the plugin's `LazyRepresentations`): offered before they are registered. */
+const LazyTypeLabels: Readonly<Record<string, string>> = {
+  'molecular-surface': 'Molecular surface',
+  'gaussian-surface': 'Gaussian surface',
+};
 export const CommonThemes: readonly string[] = [
   'chain-id',
   'entity-id',
@@ -191,9 +196,10 @@ export class NodeInspector {
             t.disabled || has.has(t.value) ? t : { ...t, disabled: 'Not for this list' },
           )
         : this.form && typeDef?.type === 'mapped'
-          ? typeDef.select.options
-              .filter(([v]) => common.includes(v as string))
-              .map(([value, label]) => ({ value: value as string, label: label as string }))
+          ? common.flatMap((value) => {
+              const label = typeDef.select.options.find(([v]) => v === value)?.[1] ?? LazyTypeLabels[value];
+              return label === undefined ? [] : [{ value, label: label as string }];
+            })
           : [];
     this.quick = this.#quick.asReadonly;
     this.source = first.node.kind === 'structure' && first.definition ? new StructureSource(host, first) : undefined;

@@ -6,10 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Settings view (viewer › Settings): a search over everything, then the preferences' groups (Appearance, Camera,
-// Performance, Advanced; the device's marked "This device"), Behaviors by category, extensions' `settings-section`
-// parts, and Storage. While searching, only what matches shows and its sections open. A group of one row draws no
-// heading (styles §8): the row stands alone. A chunk of its own (`settings-tab.ts`).
+// The Settings view (viewer › Settings): one search over everything, then two parts. The canvas first (Background,
+// Lighting and effects, Marking, Camera, Clipping, extensions' `canvas-section` parts), marked as part of the scene
+// (saved in snapshots and sessions); then the preferences (kept per person): Appearance, the device's groups (marked
+// "This device"), Behaviors by category, extensions' `settings-section` parts, and Storage. While searching, only what
+// matches shows and its sections open. A group of one row draws no heading (styles §8): the row stands alone. Opened at
+// `canvas` (the canvas toolbar's Canvas settings) or a canvas section, it shows the canvas's part. A chunk of its own
+// (`settings-tab.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -22,14 +25,9 @@ import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } fr
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
-import { lookFocus } from '../looks/canvas-card-model.js';
-import {
-  type BehaviorGroup,
-  type BehaviorRow,
-  type LookMatch,
-  type SettingsFormGroup,
-  SettingsViewModel,
-} from './settings-model.js';
+import { CanvasSections, canvasShown } from '../looks/canvas-card.js';
+import { CanvasCardLayout, CanvasCardModel, readLookFocus } from '../looks/canvas-card-model.js';
+import { type BehaviorGroup, type BehaviorRow, type SettingsFormGroup, SettingsViewModel } from './settings-model.js';
 
 /** A section open by the person, and while searching. */
 function opened(own: boolean, searching: ReadonlyState<boolean>) {
@@ -37,7 +35,7 @@ function opened(own: boolean, searching: ReadonlyState<boolean>) {
   return { open: derive([state, searching], (o, s) => o || s), onToggle: (o: boolean) => state.set(o) };
 }
 
-function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormGroup; first: boolean }) {
+function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormGroup }) {
   const { model, group } = props;
   const search = model.groupSearch(group);
   const hidden = derive(search, (s) => !!s && !s.any);
@@ -50,7 +48,7 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
       </p>
     ) : null;
   const single = derive(group.form.values, (v) => shownRows(group.form.params, v as Record<string, unknown>) <= 1);
-  const o = opened(props.first, searching);
+  const o = opened(false, searching);
   return (
     <div hidden={hidden} data-settings-group={group.id}>
       {/* one row: no heading over it, the row's own label names it (styles §8.4) */}
@@ -261,30 +259,14 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   );
 }
 
-/**
- * The canvas card's rows a search finds (viewer › Settings › The look): under their own heading, each with where it is
- * and Open, the card opened at its section with its search set to the row (the same search: the card shows that row).
- */
-function LookRows(props: { model: SettingsViewModel; open(m: LookMatch): void }) {
-  const { model } = props;
+/** A part's heading and what it means for the person (scene or preference): hidden while nothing in it shows. */
+function PartHeading(props: { id: string; title: string; note: string; shown: ReadonlyState<boolean> }) {
   return (
-    <div hidden={derive(model.lookMatches, (m) => !m.length)} data-settings-group="look">
-      <ViewHeading>Canvas settings</ViewHeading>
-      <For each={model.lookMatches} by={(m) => `${m.form}/${m.label}`}>
-        {(m) => (
-          <ViewRow
-            plain
-            data-settings-look={`${m.form}/${m.label}`}
-            label={m.label}
-            description={m.where}
-            trailing={
-              <Button size="xs" variant="ghost" rowState={true} onClick={() => props.open(m)}>
-                Open
-              </Button>
-            }
-          />
-        )}
-      </For>
+    <div hidden={derive(props.shown, (s) => !s)} data-settings-part={props.id}>
+      <ViewHeading>{props.title}</ViewHeading>
+      <p class="msui-muted msui-block" data-settings-note="">
+        {props.note}
+      </p>
     </div>
   );
 }
@@ -293,8 +275,29 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const first = viewer.spec.settings?.behaviorsFirst;
   const model = new SettingsViewModel(plugin, first ? { behaviorsFirst: first } : {});
-  onCleanup(() => model.dispose());
+  const canvas = new CanvasCardModel(plugin);
+  onCleanup(() => {
+    model.dispose();
+    canvas.dispose();
+  });
   const say = (t: string) => viewer.status.post(t);
+  // opened at `canvas` or a canvas section (`view.open { section }`, `lookFocus`'s words set the search): that part shows
+  const opened = new State<string | undefined>(undefined);
+  let canvasHead: HTMLElement | undefined;
+  const focus = ctx.focus.subscribe((f) => {
+    if (!f) return;
+    const { section, words } = readLookFocus(f);
+    if (section !== 'canvas' && !CanvasCardLayout.some((s) => s.id === section)) return;
+    opened.set(section);
+    if (words !== undefined) model.query.set(words);
+    queueMicrotask(() => canvasHead?.scrollIntoView?.({ block: 'start' }));
+  });
+  onCleanup(() => focus.unsubscribe());
+  const searching = derive(model.query, (q) => q.trim().length > 0);
+  const prefsShown = derive(
+    [searching, ...model.groups.map((g) => model.groupSearch(g)), model.behaviorsShown, model.storageShown],
+    (on, ...rest) => !on || rest.some((r) => (typeof r === 'boolean' ? r : !r || r.any)),
+  );
   return (
     <ViewStack>
       <ViewToolbar label="Settings">
@@ -307,15 +310,24 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
         />
       </ViewToolbar>
       <ExpandableList>
-        {model.groups.map((g, i) => (
-          <SettingsSection model={model} group={g} first={i === 0} />
-        ))}
-        <LookRows
-          model={model}
-          open={(m) =>
-            void viewer.run('view.open', { view: 'core.card.canvas', section: lookFocus(m.section, m.label) })
-          }
+        <div ref={(el: HTMLElement) => (canvasHead = el)}>
+          <PartHeading
+            id="canvas"
+            title="Canvas"
+            note="Part of the scene: undone step by step, saved in snapshots and sessions."
+            shown={canvasShown(canvas, model.query)}
+          />
+        </div>
+        <CanvasSections ctx={ctx} model={canvas} query={model.query} opened={opened} />
+        <PartHeading
+          id="preferences"
+          title="Preferences"
+          note="Yours: kept between visits, never in a snapshot or a session."
+          shown={prefsShown}
         />
+        {model.groups.map((g) => (
+          <SettingsSection model={model} group={g} />
+        ))}
         <Behaviors model={model} say={say} />
         <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />
         <Storage model={model} say={say} />

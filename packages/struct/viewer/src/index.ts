@@ -7,7 +7,14 @@
 // `@molstar/struct-viewer`: the default UI over `@molstar/struct-plugin` (viewer › Names): `createStructViewer` and its
 // spec, the browser page's ports, the playback bar's host pieces, the theme.
 
-export { viewerExtension, type ViewCommandHost } from './commands.js';
+export {
+  type ControlsDisplay,
+  type PanelState,
+  panelState,
+  viewerExtension,
+  type ViewCommandHost,
+} from './commands.js';
+export { type EngineXr, type ViewerXr, withXr, XrPort } from './xr.js';
 export { LayoutKeeper, type PanePlace } from './layout.js';
 export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
 export { composePlaces, menuRows, partIdsOf, placeEntries, type ResolvedPlaces, resolvePlaces } from './places.js';
@@ -57,11 +64,23 @@ export {
 } from './spec.js';
 export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 export { statusBridge } from './status.js';
-export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
+export {
+  keepTheme,
+  nextTheme,
+  readStoredTheme,
+  setTheme,
+  ThemeStorageKey,
+  type ThemeStorage,
+  themeState,
+  ViewerCss,
+  ViewerRoot,
+  writeStoredTheme,
+} from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export { CornerOverlays, cornerOverlays } from './overlays.js';
 export { conditionalTabs } from './layout.js';
 export { DefaultParts } from './views.js';
+export { UnitCellRow, UnitCellRowId } from './views/scene/scene-unit-cell.js';
 export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';
 export { loadSnapshotsPanel } from './views/snapshots/snapshots-tab.js';
 export { loadSelectionPanel } from './views/selection/selection-tab.js';
@@ -85,5 +104,4 @@ export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
 export { DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';
 export { ColorByForm, PaletteForm } from './views/looks/forms.js';
 export { CanvasCardModel, type CanvasCardSection } from './views/looks/canvas-card-model.js';
-export { CanvasCardView, loadCanvasCard } from './views/looks/canvas-card-view.js';
 export { type StructViewerLegendsSpec, StageLooks } from './views/looks/stage-looks.js';

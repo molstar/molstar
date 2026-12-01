@@ -10,8 +10,10 @@
 // has none. Effect `view`: never an undo step.
 
 import { codedError, type StructCommand, type StructExtension } from '@molstar/struct-plugin';
+import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { UiTheme } from './spec.js';
+import type { ViewerXr } from './xr.js';
 
 type NoArgs = Record<never, never>;
 
@@ -19,7 +21,7 @@ declare module '@molstar/struct-plugin' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
-    /** The state tree page (viewer › State tree), at a node (a ref or a selector of one), else at Scene's pick. */
+    /** The state tree panel (viewer › State tree), at a node (a ref or a selector of one), else at Scene's pick. */
     'view.state-tree': { args: { node?: string }; result: void };
     'view.show-section': { args: { view: string; section: string }; result: void };
     /** A card or a pane in the panel's place returns to where it came from. */
@@ -31,6 +33,13 @@ declare module '@molstar/struct-plugin' {
     'view.fullscreen': { args: { on?: boolean }; result: void };
     'view.reset-layout': { args: NoArgs; result: void };
     'view.show-tabs': { args: { on?: boolean }; result: void };
+    /**
+     * v5's layout (viewer › Layout, Layout modes): the controls' display (`auto` by the width, `desktop` beside the
+     * canvas, `compact` a bottom sheet) and the panel's state (`full`, `collapsed` to the rail, `hidden`).
+     */
+    'view.set-layout': { args: { controls?: ControlsDisplay; panel?: PanelState }; result: void };
+    /** The immersive session (XR) of the canvas: entered, left, or toggled (no `on`), where the browser offers it. */
+    'view.xr': { args: { on?: boolean }; result: void };
     'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
     /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
@@ -43,9 +52,21 @@ declare module '@molstar/struct-plugin' {
   }
 }
 
+/** v5's controls display as the shell's mode (`outside`, `landscape`: desktop; `portrait`: compact; `reactive`: auto). */
+export type ControlsDisplay = 'auto' | 'desktop' | 'compact';
+/** v5's `regionState` of the controls: the panel open, folded to the rail, or gone with the rail. */
+export type PanelState = 'full' | 'collapsed' | 'hidden';
+
+/** The panel's state in a layout (`view.set-layout`'s `panel`). */
+export function panelState(l: ShellLayout): PanelState {
+  return !l.rail ? 'hidden' : railGroup(l)?.collapsed ? 'collapsed' : 'full';
+}
+
 /** What the commands act on: the shell, and the viewer's own (panes, the kept layout, the theme). */
 export interface ViewCommandHost {
   readonly shell: ShellModel;
+  /** The canvas's XR (none without a canvas host). */
+  readonly xr?: ViewerXr;
   /** The views a name may mean (a part id, or its last segment). */
   resolve(name: string): readonly string[];
   /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject). */
@@ -73,8 +94,8 @@ export interface ViewCommandHost {
 
 const Category = 'View';
 
-/** The state tree page's part id (viewer › State tree). */
-export const StateTreePageId = 'core.page.state-tree';
+/** The state tree panel's part id (viewer › State tree). */
+export const StateTreePageId = 'core.tab.state-tree';
 
 function unknownView(name: string): never {
   throw codedError('struct.viewer.unknown-view', `There is no view '${name}'.`, undefined, undefined, { view: name });
@@ -127,8 +148,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       safe: true,
       icon: 'list-tree',
       alias: ['cells', 'state actions'],
-      // the page is the viewer's when the plugin has the state tree (viewer › State tree)
-      when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree page'),
+      // the panel is the viewer's when the plugin has the state tree (viewer › State tree)
+      when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree panel'),
       async run(args) {
         const node =
           args.node !== undefined ? ((await host.resolveNode?.(args.node)) ?? args.node) : host.scenePicked?.();
@@ -263,6 +284,48 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       async run(args) {
         shell.toggleRail(args.on);
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
+      },
+    }),
+    cmd<{ controls?: ControlsDisplay; panel?: PanelState }>({
+      id: 'view.set-layout',
+      title: 'Set the layout',
+      category: Category,
+      effect: 'view',
+      alias: ['layout', 'controls', 'panel'],
+      async run(args) {
+        // embedded is the host's choice (`layout.mode`, by option only: ui shell §2, Modes): a person's controls never
+        // leave it, or the viewer would stay out of it for good
+        if (args.controls !== undefined && shell.modeOption.value === 'embedded')
+          throw codedError(
+            'struct.viewer.embedded-layout',
+            "This viewer is embedded: its page sets how its controls show, so they can't change here.",
+            undefined,
+            undefined,
+            { field: 'controls' },
+          );
+        if (args.controls !== undefined) shell.setModeOption(args.controls);
+        if (args.panel !== undefined) {
+          shell.toggleRail(args.panel !== 'hidden');
+          const g = railGroup(shell.layout.value);
+          if (args.panel !== 'hidden' && g) shell.collapse(g.id, args.panel === 'collapsed');
+        }
+        return {};
+      },
+    }),
+    cmd<{ on?: boolean }>({
+      id: 'view.xr',
+      title: 'XR',
+      category: Category,
+      effect: 'view',
+      icon: 'glasses',
+      alias: ['vr', 'ar', 'virtual reality', 'augmented reality', 'headset'],
+      when: () => (host.xr?.supported.value ? true : 'This browser offers no XR session here'),
+      async run(args) {
+        const xr = host.xr;
+        if (!xr?.supported.value)
+          throw codedError('struct.viewer.xr-unavailable', 'This browser offers no XR session here');
+        await xr.set(args.on);
+        return { message: xr.presenting.value ? 'XR session started' : 'XR session ended' };
       },
     }),
     cmd<{ group?: string; command?: string; values?: object }>({

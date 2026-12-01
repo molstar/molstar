@@ -1558,7 +1558,9 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
-  its eye.
+  its eye; one cell a model, found whether a command or a preset made it (the node is `owned`, its `model` the
+  structure's: Scene's Extras row shows it and Shapes does not list it again); `SceneFacts.spaceGroup` says which
+  structures have a crystal cell.
 
 ## Properties
 
@@ -2988,7 +2990,12 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
   `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`
   record; a transition's frames with their data as data levels. A patch whose base moved is stale
-  (`struct.session.stale-step`, retake it).
+  (`struct.session.stale-step`, retake it). A step that keeps a camera keeps v5's camera transition (`cameraMs`: how
+  long the camera eases into it, v5's `animate` and its duration, 250 ms by v5's default; 0 jumps, written `animate`
+  over 0 ms: the engine's `instant` passes no duration and its camera reset eases 250 ms; a step without a duration, an
+  older session's, shows that default): `snapshot.set-camera-transition { key, ms }` (0–10,000; a step without a camera:
+  unchanged, said). Why: the person sets how a story moves between views (the author: "the camera eases from one to the
+  next").
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
@@ -3121,7 +3128,9 @@ no engine import. Its provider and registry entry load on first apply (`import()
 `register`, taken out at disposal); why: the minimal bundle carries none of them. It applies for real inside the run
 (the run's checkpoint is its undo); the components and representations it made under the structure are tagged as the
 preset's afterwards. It has no preview and no dry run (`struct.preset.wrapped`); its params are the engine's. The ported
-presets' extra representation types (line, carbohydrate) load the same way on first use.
+presets' extra representation types (line, carbohydrate) load the same way on first use, and so do the surfaces
+(molecular, gaussian): `representation.set` and `.update` of a type register it first (`ensureLookNames`), so the Scene
+inspector's type strip offers them before any preset ran.
 
 ### Menu
 

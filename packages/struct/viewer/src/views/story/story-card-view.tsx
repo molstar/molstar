@@ -6,13 +6,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Story card's part pieces (viewer › Story): the card is a chunk loaded at its first open; its header, the current
-// step's title (one title: the card's name only when the description's first heading says the title); and the card
-// opened on its own after a load that brought a story (EC-58).
+// The Story panel's part pieces (viewer › Story): a docked on-demand panel (viewer › Layout), its body a chunk loaded at
+// its first open; its header, the current step's title (one title: the panel's name only when the description's first
+// heading says the title); the panel opened on its own after a load that brought a story (EC-58), and the narration
+// closed when it hides.
 
 import { derive } from '@molstar/core/reactive';
 import { headingRepeatsTitle } from '@molstar/ui/components/playback/stepper-model';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
+import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';
@@ -84,4 +86,22 @@ export function openStoryOnLoad(plugin: StructPlugin, open: () => void): () => v
     sub.unsubscribe();
     off();
   };
+}
+
+/** The narration closes when the Story panel hides (its ✕; its body is kept, so not at its disposal). Returns the stop. */
+export function closeNarrationWhenHidden(plugin: StructPlugin, shell: ShellModel): () => void {
+  if (!('audio' in plugin.models)) return () => {};
+  const audio = plugin.models.audio;
+  let hidden = shell.hiddenViews.value.includes(StoryCardId);
+  const sub = shell.hiddenViews.subscribe((h) => {
+    const now = h.includes(StoryCardId);
+    if (now && !hidden && audio.src.value !== undefined)
+      void (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(
+        'audio.close',
+        {},
+        { origin: 'person' },
+      );
+    hidden = now;
+  });
+  return () => sub.unsubscribe();
 }

@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Snapshots and the Story card as the viewer builds them (viewer › Snapshots, Story, Markdown), over the real plugin:
+// Snapshots and the Story panel as the viewer builds them (viewer › Snapshots, Story, Markdown), over the real plugin:
 // empty, eight snapshots, the expanded view, the editor, a story with links, unsafe and unknown links, narrow. They
 // replaced the `Mocks/Snapshots` design mock. The plugin reads fixtures only (the stories' read policy).
 
@@ -31,7 +31,7 @@ interface SnapshotsOptions {
   readonly current?: string;
   /** The list's expanded view. */
   readonly expanded?: boolean;
-  /** The Story card open instead of the tab. */
+  /** The Story panel open instead of the tab. */
   readonly card?: boolean;
 }
 
@@ -92,6 +92,18 @@ async function act(r: RealPlugin, viewer: StructViewer, options: SnapshotsOption
   if (options.expanded) await run('settings.set', { area: 'layout', values: { snapshots: { view: 'expanded' } } });
   if (options.current) await run('snapshot.apply', { key: options.current });
   await run('view.open', { view: options.card ? 'core.card.story' : 'core.tab.snapshots' });
+  // the current step picked as a person's click picks it (its editor below), once its row is drawn
+  if (options.current && !options.card) {
+    const key = options.current;
+    for (let i = 0; i < 40; i++) {
+      const row = viewer.root.querySelector<HTMLElement>(`[data-snapshots-list] [data-id="${key}"]`);
+      if (row) {
+        if (row.getAttribute('aria-selected') !== 'true') row.click();
+        break;
+      }
+      await new Promise((done) => setTimeout(done, 25));
+    }
+  }
 }
 
 function snapshotsStory(options: SnapshotsOptions, notes: readonly string[]): StoryObj {
@@ -169,21 +181,23 @@ export const Expanded: StoryObj = {
 /** The current step's editor. */
 export const Editor: StoryObj = {
   ...snapshotsStory({ steps: Eight, current: 'the-pocket' }, [
-    'check: Name, Key, Show for (s) and Description, labelled on one column; the Preview under them renders the links but runs none (hover lights nothing, a click does nothing).',
+    'check: split as Scene: the list above, the picked step’s editor below, a divider between (it keeps its height); Name, Key, Show for (s), Camera (s, where the step keeps a camera) and Description, labelled on one column; no Preview (the snapshot is shown by picking it).',
+    'gesture: a second click on the picked row unpicks it: "Pick a snapshot to edit it here."; ⋯ More opens its menu under it (Save session, Save state, Open session…, Share a link).',
+    'gesture: set Camera to 2 s, then Play: the camera eases into each step over its own time (0: it jumps).',
     'gesture: type "overview" in Key: "The key "overview" is taken by "Overview": keys are unique" at the field as you type; leaving the field sets nothing.',
     'gesture: rename the key of "The pocket" to "site": the link in "Overview" ("Next: the pocket") now points to #site, in the same edit.',
     ...common,
   ]),
 };
 
-/** The Story card over a story with links. */
+/** The Story panel over a story with links. */
 export const StoryWithLinks: StoryObj = {
   name: 'Story with links',
   ...snapshotsStory({ steps: Eight, current: 'the-pocket', card: true }, [
-    "check: the card's header is the step's title (The pocket); under it the playback bar as its step row (no bar in the stage's corner while the card is open); the description with its links.",
+    "check: the Story docked in the panel (resizable, on the rail while open): its header the step's title (The pocket); under it the playback bar as its step row (no bar in the stage's corner while it is open); the description with its links; a step with none says so with Snapshots.",
     'gesture: hover "the ligand": it lights (the link channel); leave: it clears; click: the camera focuses it. Tab onto it: the focus lights it too, Enter clicks.',
     'gesture: "the overview" applies that step; the header follows. Step 7: inline swatches and a palette; step 5: a table.',
-    'gesture: Escape or ✕ closes the card; it stays on a press outside.',
+    'gesture: ✕ hides it and the panel it was opened over shows again; another panel shown over it keeps it on the rail.',
     ...common,
   ]),
 };

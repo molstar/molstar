@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stage panes (viewer › Layout › Stage panes; F-SHELL-17): plots beside the structure, each a card in the panel's
-// place or a window floating over the canvas, opened where the person left it (the `LayoutKeeper`'s kept place, else
+// The stage panes (viewer › Layout › Stage panes; F-SHELL-17): plots beside the structure, each docked in the panel
+// as every side panel (an on-demand view, shell §2: on the rail while open, ✕ back to the panel it was opened over) or
+// a window floating over the canvas, opened where the person left it (the `LayoutKeeper`'s kept place, else
 // `stagePane.open`). Their chrome is a chunk loaded at the first open (`pane-view.tsx`). A pane whose `when` turns false
 // closes, and one that does not hold cannot open; a pane leaving the open list clears the marks it owns (EC-226).
 
@@ -33,6 +34,8 @@ export interface StagePanesOptions {
   when(part: StagePanePart): ReadonlyState<boolean> | undefined;
   /** Clears the marks a pane owns (`highlight.unmark` with its id as the owner), when it has any. */
   unmark(id: string): void;
+  /** Their place among the rail's views (after the tabs). */
+  readonly order?: number;
 }
 
 type PaneChrome = typeof import('./pane-view.js');
@@ -48,15 +51,14 @@ function lazy(make: (m: PaneChrome) => ViewRenderer<ShellViewContext>): ViewRend
 }
 
 export class StagePanes {
-  /** The panes opened (by command), in order; the one showing is the shell's card or window. */
+  /** The panes opened (by command), in order; each docked (on the rail) or in a window. */
   readonly open = new State<readonly string[]>([]);
   readonly #o: StagePanesOptions;
   readonly #ids: ReadonlySet<string>;
   readonly #when = new Map<string, ReadonlyState<boolean>>();
   readonly #subs: { unsubscribe(): void }[] = [];
-  /** The panes showing at the last sync, and the pane last in the card. */
+  /** The panes showing at the last sync. */
   #shown = new Set<string>();
-  #card: string | undefined;
 
   constructor(options: StagePanesOptions) {
     this.#o = options;
@@ -114,18 +116,16 @@ export class StagePanes {
   }
 
   /**
-   * Follows what the shell shows (✕, Escape, a window closed): a pane that stopped showing leaves the open list with
-   * its marks, unless another open pane took its card (a switch of the strip); none showing empties the list (EC-226).
+   * Follows what the shell shows (✕, Escape, a window closed): a pane that stopped showing (hidden, its window closed)
+   * leaves the open list with its marks; none showing empties the list (EC-226). Another panel shown over a docked pane
+   * leaves it open (on the rail).
    */
   sync(): void {
     if (this.#busy) return;
     const open = this.open.value;
-    const card = this.#o.shell.card.value?.ref;
     const now = new Set(open.filter((id) => this.#o.keeper.shows(id)));
-    const switched = (id: string) => id === this.#card && card !== undefined && card !== id && open.includes(card);
-    const gone = now.size === 0 ? open : open.filter((id) => this.#shown.has(id) && !now.has(id) && !switched(id));
+    const gone = now.size === 0 ? open : open.filter((id) => this.#shown.has(id) && !now.has(id));
     this.#shown = now;
-    this.#card = card !== undefined && open.includes(card) ? card : this.#card;
     if (!gone.length) return;
     this.open.set(open.filter((id) => !gone.includes(id)));
     for (const id of gone) this.#o.unmark(id);
@@ -143,8 +143,9 @@ export class StagePanes {
       id: p.id,
       title: p.label,
       icon: p.icon,
-      home: 'card',
-      persistent: true,
+      // docked in the panel as every side panel, hidden until opened (viewer › Layout › Stage panes)
+      onDemand: true,
+      order: this.#o.order,
       size: { width: this.#o.box.width, height: this.#o.box.height },
       minSize: { width: 280, height: 240 },
       actions: lazy((m) => m.paneActions(host, p)),

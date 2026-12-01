@@ -57,6 +57,8 @@ declare module '../../commands/table.js' {
     /** No `key`: the list's delay; `ms: null` returns a step to it. */
     'snapshot.set-duration': Cmd<{ key?: string; ms: number | null }>;
     'snapshot.set-transition': Cmd<{ key: string; transition: object | null }>;
+    /** How long the camera eases into a step (ms; 0: it jumps; v5's camera transition). */
+    'snapshot.set-camera-transition': Cmd<{ key: string; ms: number }>;
     'snapshot.clear': Cmd<{ confirm?: boolean }>;
     /** Its on-load commands, read through the link table, for the host to run as `link`. */
     'snapshot.apply': Cmd<{ key: string }, { onLoad: readonly LinkCommand[] }>;
@@ -213,6 +215,16 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       return { message: 'Duration set' };
     },
   };
+  // `ms` outside 0–10,000 is refused by its param (`invalid`, naming it)
+  const setCameraTransition = byKey<{ key: string; ms: number }>(
+    'snapshot.set-camera-transition',
+    'Set the camera transition',
+    () => ({ ms: PD.Numeric(250, { min: 0, max: 10000, step: 50 }) }),
+    (a) =>
+      model.setCameraTransition(a.key, a.ms)
+        ? { message: a.ms > 0 ? `The camera eases into "${a.key}" in ${a.ms} ms` : `The camera jumps to "${a.key}"` }
+        : { changed: false, message: `"${a.key}" keeps no camera` },
+  );
   const setTransition = byKey<{ key: string; transition: object | null }>(
     'snapshot.set-transition',
     'Set step transition',
@@ -377,6 +389,7 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     setKey,
     setDescription,
     setDuration,
+    setCameraTransition,
     setTransition,
     clear,
     apply,

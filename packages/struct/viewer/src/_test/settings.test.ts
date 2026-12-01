@@ -33,8 +33,8 @@ const group = (id: string) => m.groups.find((g) => g.id === id)!;
 const device = () => plugin.models.settings.device.value as Record<string, unknown>;
 
 describe('the grouped forms (viewer › Settings)', () => {
-  it('Appearance (the layout area), Camera, Performance, Advanced (the device’s); an edit is `settings.set`', async () => {
-    expect(m.groups.map((g) => g.title)).toEqual(['Appearance', 'Camera', 'Performance', 'Advanced']);
+  it('Appearance (the layout area), Camera controls, Performance, Advanced (the device’s); an edit is `settings.set`', async () => {
+    expect(m.groups.map((g) => g.title)).toEqual(['Appearance', 'Camera controls', 'Performance', 'Advanced']);
     group('appearance').form.set('theme', 'dark');
     group('performance').form.set('pixelScale', 0.5);
     await settle();

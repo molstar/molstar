@@ -8,6 +8,7 @@
  */
 
 import { flush, render } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
@@ -18,7 +19,7 @@ import { broken, Fragile, failedCell, fakeHost, fragile, Holder } from './state-
 
 // The state tree page in jsdom (viewer › State tree) over a real plugin and the real shell: opened by its command at
 // Scene's pick, the rows, the filter, a fold, the cell's Update, a v5 action from "…"; over a fake tree (a failed cell
-// stays only from outside a command): the failed count, Retry, the narrow sheet, 10,000 rows kept virtual.
+// stays only from outside a command): the failed count, Retry, the split, 10,000 rows kept virtual.
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -91,8 +92,8 @@ async function openPage(args: object = {}) {
   await until(() => !!page());
 }
 
-describe('the page (F-TREE-1)', () => {
-  it('opens by its command at the cell of Scene’s picked row, as a page off the rail', async () => {
+describe('the panel (F-TREE-1)', () => {
+  it('opens by its command at the cell of Scene’s picked row, docked with its rail icon, split as Scene', async () => {
     await open();
     await m!.viewer.run('view.open', { view: 'scene' });
     await settle();
@@ -101,14 +102,18 @@ describe('the page (F-TREE-1)', () => {
     const row = scene.querySelector(`[data-scene-key="${cartoon.ref}"]`)!.closest<HTMLElement>('[role="treeitem"]')!;
     await click(row);
     await openPage();
-    expect(m!.viewer.shell.page.value?.ref).toBe('core.page.state-tree');
+    expect(m!.viewer.shell.page.value).toBeUndefined();
+    expect(viewOpen(m!.viewer.shell.layout.value, 'core.tab.state-tree')).toBe(true);
     expect(rowOf(page()!, cartoon.ref)!.getAttribute('aria-selected')).toBe('true');
-    // the column shows that cell
+    // the part below shows that cell, a divider between (ui's ViewSplit)
     const column = page()!.querySelector<HTMLElement>('[data-state-tree-cell]')!;
     expect(column.textContent).toContain(cartoon.label);
-    // off the rail
-    expect(m!.el.querySelector('[data-msui-view="core.page.state-tree"][role="tabpanel"]')).toBeNull();
-    expect([...m!.el.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).not.toContain('State tree');
+    expect(page()!.querySelector('[role="separator"][aria-label="Resize the cell"]')).not.toBeNull();
+    // on the rail; no Add under the root (the root is filled from Home)
+    expect(m!.el.querySelector('nav button[aria-label="State tree"]')).not.toBeNull();
+    expect(button(page()!, 'Add under the root')).toBeUndefined();
+    // the old page's id still opens it
+    expect((await m!.viewer.run('view.open', { view: 'core.page.state-tree' })).ok).toBe(true);
     // at a node named
     const structure = nodeOf('structure');
     await openPage({ node: structure.ref });
@@ -261,7 +266,7 @@ describe('over a fake tree', () => {
     el.style.height = '600px';
     document.body.append(el);
     disposers.push(
-      render(() => <StateTreeBody model={model} splitBelowPx={560} />, el),
+      render(() => <StateTreeBody model={model} />, el),
       () => model.dispose(),
       () => el.remove(),
     );
@@ -283,22 +288,10 @@ describe('over a fake tree', () => {
     expect(host.runs).toEqual([{ id: 'state.update', args: { ref: 'c11', params: {}, force: true } }]);
   });
 
-  it('narrow: the column is a sheet over the tree, shown while a cell is picked; Close unpicks', async () => {
-    const { model, el } = body(12);
-    expect(el.querySelector('[data-state-tree-cell]')).not.toBeNull();
-    model.narrow.set(true);
-    flush();
-    expect(el.querySelector('[data-state-tree-page]')!.getAttribute('data-narrow')).toBe('true');
-    expect(el.querySelector('[data-state-tree-cell]')).toBeNull();
-    model.pick('c3');
-    flush();
-    await microtasks();
-    const sheet = el.querySelector<HTMLElement>('[data-state-tree-cell]')!;
-    expect(sheet).not.toBeNull();
-    button(sheet, 'Close')!.click();
-    flush();
-    expect(model.picked.value).toBeUndefined();
-    expect(el.querySelector('[data-state-tree-cell]')).toBeNull();
+  it('empty: the tree points to Home', async () => {
+    const { el } = body(0);
+    expect(el.textContent).toContain('Nothing is loaded yet. Open an entry from Home.');
+    expect(button(el, 'Home')).toBeDefined();
   });
 
   it('10,000 cells: the rows are virtual (a screenful in the DOM)', () => {

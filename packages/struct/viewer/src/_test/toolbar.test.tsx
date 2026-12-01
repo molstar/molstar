@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
-import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, manualTimers, mountViewer } from './fixture.js';
 
 // The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
 // with the level beside it, Reset camera, Expand, then View options; the picking level's menu with its All instances
@@ -23,7 +23,9 @@ let viewer: StructViewer;
 let close: () => Promise<void>;
 beforeAll(async () => {
   plugin = await defaultPlugin();
-  ({ viewer, close } = await mountViewer(plugin));
+  // the status line's fade on timers the test steps (never run here): a message read twice is the same message, not
+  // one that faded between the reads on a busy machine
+  ({ viewer, close } = await mountViewer(plugin, undefined, { timers: manualTimers() }));
 });
 afterAll(async () => {
   await close();
@@ -70,7 +72,7 @@ describe('the pill, minimal', () => {
       viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
     );
 
-  it('is Clear focus, Interact | Select, Reset camera, Expand, then View options: Spin, Measure, Canvas settings, Export, Sequence', () => {
+  it('is Clear focus, Interact | Select, Reset camera, Expand, then View options: the view, the panels, the layout', () => {
     const g = groups();
     expect(g.map((x) => [x.id, x.items.map((i) => i.id)])).toEqual([
       ['focus', ['core.toolbar.clear-focus']],
@@ -78,11 +80,10 @@ describe('the pill, minimal', () => {
       ['camera', ['core.toolbar.camera', 'core.toolbar.expand']],
       ['more', ['core.toolbar.more']],
     ]);
-    // Expand on the pill: its own action, Fullscreen in its menu
+    // Expand on the pill: one click, no menu (Fullscreen and the modes are the view menu's Layout group)
     const expand = g[2].items[1];
     expect(expand.title).toBe('Expand the viewport');
-    const expandRows = expand.menu as readonly ToolbarMenuRow[];
-    expect(expandRows.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
+    expect(expand.menu).toBeUndefined();
     // More says what it holds: the view's options, by its icon and its name (its menu has no heading: the button says it)
     const moreButton = g.at(-1)!.items[0];
     expect([moreButton.icon, moreButton.title, g.at(-1)!.label]).toEqual([
@@ -90,12 +91,40 @@ describe('the pill, minimal', () => {
       'View options',
       'View options',
     ]);
-    const more = moreButton.menu as readonly ToolbarMenuRow[];
-    expect(more.map((r) => r.label)).toEqual(['Spin', 'Measure', 'Canvas settings', 'Export image', 'Sequence']);
+    const more = (moreButton.menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
+    // XR is not offered here (no browser session): not shown
+    expect(more.map((r) => r.label)).toEqual([
+      'Spin',
+      'Measure',
+      'Illumination',
+      'Canvas settings',
+      'Export image',
+      'Sequence',
+      'Fullscreen',
+      'Hide controls',
+      'Controls',
+    ]);
     expect(more.some((r) => r.heading)).toBe(false);
-    // two groups (the view; the panels it opens): a divider between groups only; keys as hints at the row's end
-    expect(more.map((r) => r.group)).toEqual(['view', 'view', 'look', 'look', 'look']);
-    expect(more.map((r) => r.keys)).toEqual([undefined, 'M', undefined, 'mod+E', undefined]);
+    // three groups (the view; the panels it opens; the layout): a divider between groups only; keys as hints
+    expect(more.map((r) => r.group)).toEqual([
+      'view',
+      'view',
+      'view',
+      'look',
+      'look',
+      'look',
+      'layout',
+      'layout',
+      'layout',
+    ]);
+    expect(more.map((r) => r.keys)).toEqual([
+      undefined,
+      'M',
+      undefined,
+      undefined,
+      'mod+E',
+      ...Array(4).fill(undefined),
+    ]);
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind
@@ -168,8 +197,8 @@ describe('Clear focus and Escape', () => {
       'core.toolbar.more',
     ]);
     expect(rows.find((r) => r.id === 'core.toolbar.more')?.label).toBe('View options');
-    // Expand keeps its own action first, then Fullscreen
-    expect(rows.find((r) => r.id === 'core.toolbar.expand')?.items?.map((r) => r.label)).toContain('Fullscreen');
+    // Expand is one click there too
+    expect(rows.find((r) => r.id === 'core.toolbar.expand')?.items).toBeUndefined();
     rows[0].run!();
     await settle();
     expect(focused()).toBe(false);

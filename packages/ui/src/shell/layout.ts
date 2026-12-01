@@ -723,6 +723,16 @@ function withoutViewKeepingGroups(layout: ShellLayout, ref: ViewRef): ShellLayou
   );
 }
 
+/**
+ * Whether `ref` is on screen in the layout: placed, not hidden, its group's open view, in a window or docked (in the
+ * right column only while the rail shows it). What the layers and the view's `visible` flag do is the model's.
+ */
+export function viewOpen(layout: ShellLayout, ref: ViewRef): boolean {
+  const place = findView(layout, ref);
+  if (!place || layout.hidden.includes(ref) || place.group.active !== ref || place.group.collapsed) return false;
+  return !!place.window || layout.rail || !inRightColumn(layout, place.group.id);
+}
+
 /** `ref` its group's active view (its group opened, the view shown again if it was hidden). */
 export function selectView(layout: ShellLayout, ref: ViewRef): ShellLayout {
   if (!findView(layout, ref)) return layout;

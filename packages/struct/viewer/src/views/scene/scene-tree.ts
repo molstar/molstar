@@ -97,12 +97,12 @@ export interface SceneTreeHost extends SceneOtherHost {
 }
 
 /**
- * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a particle
+ * Rows open until the person closes them: a structure, its Components and Extras, each component, a section, a volume, a particle
  * list, a Density.
  */
 const OpenByDefault = (r: SceneRow) =>
   (r.type === 'section' && r.section !== 'focus') ||
-  (r.type === 'group' && r.group === 'components') ||
+  (r.type === 'group' && (r.group === 'components' || r.group === 'other')) ||
   (r.type === 'node' && r.level === 0) ||
   (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume' || r.kind === 'particles')) ||
   r.type === 'density';
@@ -323,7 +323,7 @@ export class SceneTreeModel {
         for (const p of places) {
           const key = placeKey(s.id, p.entry.id);
           // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
-          const compact = p.kind === 'entry' && !!(p.entry as { compact?: unknown }).compact;
+          const compact = this.other.hasCompact(key, s.id, p, (st) => this.#watch(st));
           const at = { level: level + 1, structure: s.id, place: p } as const;
           row({ type: 'place', key, expandable: false, ...at });
           if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
@@ -342,7 +342,8 @@ export class SceneTreeModel {
       name(structures);
       for (const s of structures) node(s, 0);
       for (const [section, , kinds] of Sections) {
-        const members = roots.filter((n) => kinds.includes(n.kind));
+        // a shape a row owns (the unit cell) is that row's, not listed again
+        const members = roots.filter((n) => kinds.includes(n.kind) && !n.owned);
         if (!members.length) continue;
         const key = `section:${section}`;
         if (row({ type: 'section', key, level: 0, expandable: true, section, count: members.length })) {
@@ -354,6 +355,7 @@ export class SceneTreeModel {
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
     this.framed.keep(roots.map((n) => n.id));
+    this.other.keep(roots.filter((n) => n.kind === 'structure').map((n) => n.id));
     this.particles.keep(roots);
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {

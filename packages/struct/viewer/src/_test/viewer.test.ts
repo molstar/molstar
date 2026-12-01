@@ -48,7 +48,7 @@ describe('createStructViewer', () => {
       expect(root.getAttribute('data-msui-theme')).toBe('auto');
       // the rail's tabs in the spec's order, the foot after the work
       const rail = [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
-      expect(rail.slice(0, 4)).toEqual(['Home', 'Scene', 'Selection', 'Snapshots']);
+      expect(rail.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
       expect(rail.indexOf('History')).toBeGreaterThan(rail.indexOf('Snapshots'));
       // the page's commands, on the plugin while the viewer lives
       expect(plugin.commands.get('view.open')).toBeDefined();
@@ -126,6 +126,8 @@ describe('createStructViewer', () => {
       'host.tab.notes',
       'core.tab.scene',
       'core.tab.selection',
+      'core.tab.state-tree',
+      'core.tab.animation',
       'core.tab.export',
       'core.tab.history',
       'core.tab.settings',
