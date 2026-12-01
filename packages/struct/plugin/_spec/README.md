@@ -2709,8 +2709,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
   structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
   chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
-- **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
-  than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
+- **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`) on the band's
+  positions, and the same limits again on what reaches the structure, every copy counted (`lociOfTarget`: 100 positions
+  of a row standing for 60 copies are 6,000 residues; past them whole chains, or nothing with `skip`). Why: the limit is
+  on residues reaching the structure; Seq\* sees one row. A row's copies share one join and one index set a hover (no
+  list and sort a copy: `link.quick.ts`, 24 KB a hover down to 5 KB). A structure of more than
+  `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).
 - **Loading** (F-LOAD-8): `data.load-svs` (`url`, `data`, `file`; exactly one, EC-244), formats `svsj` (a SeqViewSpec
   tree as JSON, its root `spec`) and `seqx` (Seq\*'s archive, read by its `readArchive` with its bounds). One step (a

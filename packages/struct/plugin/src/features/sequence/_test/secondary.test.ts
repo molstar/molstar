@@ -27,6 +27,7 @@ import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
 import { CollapsedCopies, describeStructure, secondaryCategory } from '../describe.js';
 import { Sequence } from '../index.js';
+import { assemblyCif } from './copies.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
 import { bundleTarget } from '../../../selection/pick.js';
 
@@ -84,37 +85,6 @@ function withoutAssignment(): string {
     .split('\n#\n')
     .filter((b) => !/^_struct_(conf|conf_type|sheet|sheet_range|sheet_order|sheet_hbond)\./m.test(b))
     .join('\n#\n');
-}
-
-/**
- * One chain of `residues` alanines (CA only, a helix at 3 to 12 in the file) and an assembly of `copies` copies of it
- * (translations): a large assembly of one assignment.
- */
-export function assemblyCif(copies: number, residues = 120): string {
-  const l = ['data_ASM', '_entry.id ASM', 'loop_', '_entity.id', '_entity.type', '_entity.pdbx_description'];
-  l.push("1 polymer 'coat protein'", 'loop_', '_entity_poly_seq.entity_id', '_entity_poly_seq.num');
-  l.push('_entity_poly_seq.mon_id', '_entity_poly_seq.hetero');
-  for (let i = 1; i <= residues; i++) l.push(`1 ${i} ALA n`);
-  l.push('loop_', '_struct_conf.conf_type_id', '_struct_conf.id', '_struct_conf.beg_label_comp_id');
-  l.push('_struct_conf.beg_label_asym_id', '_struct_conf.beg_label_seq_id', '_struct_conf.end_label_comp_id');
-  l.push('_struct_conf.end_label_asym_id', '_struct_conf.end_label_seq_id');
-  l.push('HELX_P HELX_P1 ALA A 3 ALA A 12', 'HELX_P HELX_P2 ALA A 40 ALA A 60');
-  l.push('loop_', '_pdbx_struct_assembly.id', '_pdbx_struct_assembly.details', "1 'author_defined_assembly'");
-  l.push('loop_', '_pdbx_struct_assembly_gen.assembly_id', '_pdbx_struct_assembly_gen.oper_expression');
-  l.push('_pdbx_struct_assembly_gen.asym_id_list', `1 '(1-${copies})' A`);
-  l.push('loop_', '_pdbx_struct_oper_list.id', '_pdbx_struct_oper_list.type');
-  for (const k of ['1_1', '1_2', '1_3', '2_1', '2_2', '2_3', '3_1', '3_2', '3_3'])
-    l.push(`_pdbx_struct_oper_list.matrix[${k[0]}][${k[2]}]`);
-  for (const k of ['1', '2', '3']) l.push(`_pdbx_struct_oper_list.vector[${k}]`);
-  for (let i = 1; i <= copies; i++) l.push(`${i} 'translation' 1 0 0 0 1 0 0 0 1 ${i * 50} 0 0`);
-  l.push('loop_');
-  for (const c of ['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id'])
-    l.push(`_atom_site.${c}`);
-  for (const c of ['label_entity_id', 'label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id'])
-    l.push(`_atom_site.${c}`);
-  l.push('_atom_site.pdbx_PDB_model_num');
-  for (let i = 1; i <= residues; i++) l.push(`ATOM ${i} C CA ALA A 1 ${i} ${(i * 3.8).toFixed(1)} 0.0 0.0 A ${i} 1`);
-  return `${l.join('\n')}\n`;
 }
 
 describe('the residue classes', () => {
@@ -199,8 +169,12 @@ describe('copies', () => {
     return l ? l.elements.length : 0;
   }
 
-  async function assembly(copies: number) {
-    const q = await plugin();
+  async function assembly(copies: number, config?: object) {
+    p = (await testStructPlugin({
+      features: [Selection, Focus, Hover, Sequence],
+      ...(config ? { config } : {}),
+    })) as StructPluginInternals;
+    const q = p;
     const ref = await loadCif(q, assemblyCif(copies));
     const r = await q.commands.run('structure.set-assembly', { structure: ref, assembly: '1' });
     if (!r.ok) throw new Error(r.message);
@@ -296,6 +270,20 @@ describe('copies', () => {
     expect(units()).toBe(60);
     await click(4);
     expect(units()).toBe(0);
+  });
+
+  it('the link’s size gate counts what reaches the structure, every copy: 100 positions on 60 copies are 6,000 residues', async () => {
+    const hover = { maxRuns: 2_000, maxLength: 1_000, over: 'units' as const };
+    const { q, ref } = await assembly(60, { sequence: { syncLimits: { hover } } });
+    const v = q.models.sequence.current as SeqViewer;
+    v.hover.setLocation(location({ parts: [{ system: '/data/structure/u0', ranges: [0, 100] }] }), { test: true });
+    await q.settle();
+    const target = q.models.hover.on('sequence').value?.target;
+    const l = target && (q.targets as StructTargetReader).resolveLoci(target).loci.get(ref);
+    // past the gate (Seq*'s 100 positions under it): every copy whole (120 residues a CA each), not 100 a copy
+    expect(l?.elements.length).toBe(60);
+    expect(new Set(l!.elements.map((e) => OrderedSet.size(e.indices)))).toEqual(new Set([120]));
+    v.hover.clear({ test: true });
   });
 
   it('twelve distinct chains of one entity (no assembly): a block each, named by its chain, never one ×12 block', async () => {
