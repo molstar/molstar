@@ -74,10 +74,11 @@ export function effectRuns(ctx: StructFeatureContext): CommandRuns {
   const { engine } = ctx;
 
   /** The representations of the target's structures; none is a refusal. */
-  const representations = (target: unknown, what: string): Ref[] => {
+  const representations = (target: unknown, what: string, off = false): Ref[] => {
     const structures = structuresFor(ctx, (target as string) || undefined);
     const refs = structures.flatMap((s) => representationsUnder(ctx.models.scene, s));
-    if (!refs.length)
+    // taking an effect off what shows nothing is nothing to do, not a refusal
+    if (!refs.length && !off)
       throw codedError('struct.effects.no-representation', `Nothing shown to ${what}: no representation`);
     return refs;
   };
@@ -85,7 +86,7 @@ export function effectRuns(ctx: StructFeatureContext): CommandRuns {
   const timed = (name: string, transformer: Transformer, label: string, what: string) => ({
     async run(args: TimeEffectArgs) {
       const t = args.t ?? 1;
-      const refs = representations(args.target, what);
+      const refs = representations(args.target, what, t === 0);
       const changed = await write(engine, refs, transformer, name, (now) =>
         t === 0 ? undefined : now ? { ...now, t } : { t },
       );
@@ -96,8 +97,12 @@ export function effectRuns(ctx: StructFeatureContext): CommandRuns {
 
   const themeStrength = {
     async run(args: ThemeStrengthArgs) {
-      const refs = representations(args.target, 'set the strength of');
       const keys = ['overpaint', 'transparency', 'emissive', 'substance', 'wiggle'] as const;
+      const refs = representations(
+        args.target,
+        'set the strength of',
+        keys.every((k) => (args[k] ?? 1) === 1),
+      );
       const changed = await write(engine, refs, ThemeStrengthRepresentation3D, 'theme-strength', (now) => {
         const next: Record<string, number> = {};
         for (const k of keys)

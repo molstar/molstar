@@ -2993,7 +2993,7 @@ action, as commands of one step each (their runs a chunk, `run.ts`; their transf
   target's structures (default the current ones) gets v5's `explode-structure-representation-3d` or
   `unwind-structure-assembly-representation-3d` cell (`t` 0 to 1, default 1; a transformer's own default is 0, the start
   of its animation); the same again changes nothing, `t: 0` takes the cell away. No representation is
-  `struct.effects.no-representation`.
+  `struct.effects.no-representation`, except taking the effect off (`t: 0`, all strengths 1), which is unchanged.
 - **`structure.theme-strength { target?, overpaint?, transparency?, emissive?, substance?, wiggle? }`**: v5's
   `theme-strength-representation-3d` per representation, each strength 0 to 1 (default 1, v5's); a kind not given keeps
   its strength, all 1 takes the cell away.
@@ -3002,6 +3002,8 @@ action, as commands of one step each (their runs a chunk, `run.ts`; their transf
   red, v5's); `on: false` removes it.
 - Their cells carry the tag `effect:<name>`: the animations' own (`animate-*`, plugin › Canvas › Animation) are another
   place, so a played animation never takes a set effect away. Why: undo restores exactly what was set.
+- An effect is its representations' cells at the time it is set: a representation added later does not carry it (v5's
+  transformers hang from a cell as these do); set it again.
 
 ## Particles
 

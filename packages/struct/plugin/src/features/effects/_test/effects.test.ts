@@ -89,6 +89,20 @@ describe('structure effects (F-QA-FIDELITY)', () => {
     expect(box()).toHaveLength(0);
   });
 
+  it('taking an effect off what shows nothing is unchanged, not refused; one set is not carried to a representation added later', async () => {
+    await p.run('structure.explode', { t: 0.5 });
+    await p.run('representation.remove', { ref: one.cartoon });
+    expect((await p.run('structure.explode', { t: 0 })).changed).toBe(false);
+    expect((await p.run('structure.theme-strength', { overpaint: 1 })).changed).toBe(false);
+    await expect(p.run('structure.explode', { t: 0.5 })).rejects.toMatchObject({
+      code: 'struct.effects.no-representation',
+    });
+    // a representation made after it: no cell of the effect under it (v5's behaviour)
+    await p.run('structure.explode', { t: 0 }).catch(() => undefined);
+    const added = await p.engine.builders.structure.representation.addRepresentation(one.polymer, { type: 'cartoon' });
+    expect(under(added.ref, 'explode-structure-representation-3d')).toHaveLength(0);
+  });
+
   it('with no representation it is refused with its code', async () => {
     await clearScene(p.engine);
     await expect(p.run('structure.explode', {})).rejects.toBeTruthy();
