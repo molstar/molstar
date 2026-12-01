@@ -1,0 +1,85 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Live from './live.stories';
+
+<Meta title="Viewer/Docs/Introduction" />
+
+# Struct\*
+
+Struct\* is Mol\*'s **structure module**: a headless plugin over the Mol\* engine, a default UI over that plugin, and an
+app that puts the two together. It loads structures, volumes and sessions, draws them, and lets a person (or a program)
+select, color, measure, animate, tell a story and export, all through one set of commands.
+
+It is built in three layers, and each one can be used without the ones above it:
+
+- **The plugin** (`@molstar/struct-plugin`) is everything Struct\* does, with no DOM. Its state is in models you can
+  read and watch, and every change is a command you can run, undo and log. It runs in a browser or in Node.
+- **The viewer** (`@molstar/struct-viewer`) is the default UI: a rail of panels, the 3D stage with its toolbar, the
+  sequence band, the command menu. It reads the plugin's models and runs its commands, and it never reaches the engine.
+- **The app** (`apps/struct-viewer`) composes the default plugin, the viewer and Mol\*'s extensions into a page, and
+  reads v5's URL parameters. It adds no features: anything it does, another host can do with the same calls.
+
+## The viewer, live
+
+1CBS, loaded the way a host loads it. Hover an atom; click it to focus it, Cmd/Ctrl+click to add it to the selection,
+click empty space to reset the camera; press `?` for the keys or Cmd/Ctrl+K for the command menu. Every gesture runs a
+command: open History in the rail to see the steps they made.
+
+<Canvas of={Live.Viewer} />
+
+The same viewer with its design notes and a log of every command it ran is
+[Viewer › Default](?path=/story/struct-viewer-viewer--default). Its other sizes are
+[Compact](?path=/story/struct-viewer-viewer--compact) (a phone) and
+[Embedded](?path=/story/struct-viewer-viewer--embedded).
+
+## Three readers
+
+Struct\* is written for three kinds of reader, and they all reach it the same way.
+
+- **People** use the viewer. Every button, key, menu row and gesture runs a named command, and the command menu lists
+  them all, with their keys and the reason when one cannot run now. Undo takes back each step the person made.
+- **Agents** (an assistant, a script, a test) run the same commands with arguments as data. Each command declares its
+  params, what it may change and whether a link may run it, and each failure has a stable code. A script cannot do
+  anything a person could not do.
+- **Other apps** embed the viewer with one call or a custom element, compose a smaller plugin, add an extension or draw
+  their own UI over the plugin's models. The default viewer is one host of the plugin among others.
+
+## The packages
+
+| Package                     | What                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `@molstar/struct-plugin`    | the headless plugin: features, commands, history, the scene and selection models, sessions, extensions   |
+| `@molstar/struct-viewer`    | the default UI over a plugin, the hosts (`createStructViewerHost`, `<struct-viewer>`), v5's URL reader   |
+| `apps/struct-viewer`        | the app: the default composition with Mol\*'s extensions, the URL, a single-file build                   |
+| `@molstar/*-extension`      | the extensions (Assembly symmetry, Model Archive, Video export, …), each a plugin part and a viewer part |
+| `@molstar/struct-storybook` | these pages, the viewer's stories, the design pages                                                      |
+
+The plugin sits on Mol\*'s library packages (`@molstar/core`, `model`, `graphics`, `@molstar/plugin`) and on
+`@molstar/ui`'s headless models (commands, history, log). The viewer is built from `@molstar/ui`'s shell, stage and
+components. Seq\*, the sequence viewer, draws the sequence band.
+
+## Read next
+
+1. [**Principles**](?path=/docs/struct-viewer-docs-principles--docs): the rules the product follows, and where each one
+   shows.
+2. [**Features**](?path=/docs/struct-viewer-docs-features--docs): what is built, area by area, with its stories.
+3. [**Concepts**](?path=/docs/struct-viewer-docs-concepts--docs): the plugin, commands and results, the history, the
+   scene, selection and focus, looks, sessions.
+4. [**Extending**](?path=/docs/struct-viewer-docs-extending--docs): the extension host, the viewer's places, lazy parts,
+   and a minimal extension end to end.
+5. [**Embedding**](?path=/docs/struct-viewer-docs-embedding--docs): the embedding call, the custom element, the URL
+   parameters, disposal.
+6. [**Performance**](?path=/docs/struct-viewer-docs-performance--docs): the budgets, how they are measured, and what
+   loads late.
+
+These pages are for people who use, embed and extend Struct\*. The **Design** pages say how the viewer should look and
+feel ([UX principles](?path=/docs/struct-viewer-design-ux-principles--docs),
+[Visual language](?path=/docs/struct-viewer-design-visual-language--docs)), and the stories under **Viewer** show each
+part working with the real plugin.
+
+## From the specs
+
+The rules these pages describe are the packages' specs, which the code comments cite:
+
+- `packages/struct/plugin/_spec/README.md › The plugin`
+- `packages/struct/viewer/_spec/README.md › Names`
+- `packages/struct/viewer/_spec/README.md › The app`
