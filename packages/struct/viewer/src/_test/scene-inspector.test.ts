@@ -132,7 +132,8 @@ describe('the scene inspector', () => {
     expect((i.form!.values.value.type as { name: string }).name).toBe('spacefill');
   });
 
-  it('the strip offers the surfaces too, before they are registered, and a press switches to one (viewer › Scene › Inspector)', async () => {
+  it('the strip offers the surfaces too, before they are registered, and a press switches to one; the form follows the new definition (viewer › Scene › Inspector, ui › Views: late parts read now)', async () => {
+    type Mapped = PD.Mapped<PD.NamedParams>;
     const m = make();
     const id = await inspectCartoon();
     const i = m.current.value!;
@@ -143,12 +144,24 @@ describe('the scene inspector', () => {
       'molecular-surface',
       'gaussian-surface',
     ]);
-    expect(i.types.at(-1)?.label).toBe('Gaussian surface');
+    expect(i.types.at(-1)?.label).toBe('Gaussian Surface');
+    // the full form's Type and Color theme list the catalog, the unloaded ones too
+    const options = (k: string) => (i.form!.params[k] as Mapped).select.options.map(([v]) => v);
+    expect(options('type')).toEqual(expect.arrayContaining(['gaussian-surface', 'putty', 'backbone', 'point']));
+    expect(options('colorTheme')).toEqual(expect.arrayContaining(['residue-name', 'polymer-id', 'hydrophobicity']));
     i.setType('gaussian-surface');
     await read();
     await plugin.settle();
-    expect(i.type.value).toBe('gaussian-surface');
+    await read();
     expect(ran.at(-1)).toMatchObject({ id: 'representation.update', args: { ref: id } });
+    // a new definition (the type loaded): a new form, its case the type's own params, the type in its list
+    const next = m.current.value!;
+    expect(next).not.toBe(i);
+    expect(next.type.value).toBe('gaussian-surface');
+    const type = next.form!.params.type as Mapped;
+    expect(type.select.options.map(([v]) => v)).toContain('gaussian-surface');
+    expect(Object.keys((type.map('gaussian-surface') as PD.Group<PD.Params>).params)).toContain('sizeFactor');
+    expect((next.form!.values.value.type as { name: string }).name).toBe('gaussian-surface');
   });
 
   // the types the default spec registers at start (a surface's comes with its chunk)

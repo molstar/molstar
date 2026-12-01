@@ -43,11 +43,6 @@ export const CommonTypes: readonly string[] = [
   'molecular-surface',
   'gaussian-surface',
 ];
-/** The common types that load on first use (the plugin's `LazyRepresentations`): offered before they are registered. */
-const LazyTypeLabels: Readonly<Record<string, string>> = {
-  'molecular-surface': 'Molecular surface',
-  'gaussian-surface': 'Gaussian surface',
-};
 export const CommonThemes: readonly string[] = [
   'chain-id',
   'entity-id',
@@ -91,6 +86,25 @@ export interface Inspection {
   readonly node: SceneNode;
   readonly params?: object;
   readonly definition?: PD.Params;
+  /** The choices listed but not loaded, by param (`scene.read-node`'s: the plugin's catalog). */
+  readonly pending?: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * What a form is made from (ui › Views, late parts read now): the definition's params, each mapped or select param's
+ * choices and those not loaded yet. Another shape is a new definition (a type loaded, a theme registered), and the
+ * form is made again; the same shape loads in place (a value edit, EC-38's type switch between loaded types).
+ */
+export function formShape(i: Inspection): string {
+  const def = i.definition;
+  if (!def) return '';
+  const parts: string[] = [];
+  for (const [k, p] of Object.entries(def)) {
+    const options = p.type === 'mapped' ? p.select.options : p.type === 'select' ? p.options : undefined;
+    parts.push(options ? `${k}:${options.map(([v]) => String(v)).join(',')}` : k);
+  }
+  for (const [k, names] of Object.entries(i.pending ?? {})) parts.push(`~${k}:${names.join(',')}`);
+  return parts.join(';');
 }
 
 let gestures = 0;
@@ -197,7 +211,8 @@ export class NodeInspector {
           )
         : this.form && typeDef?.type === 'mapped'
           ? common.flatMap((value) => {
-              const label = typeDef.select.options.find(([v]) => v === value)?.[1] ?? LazyTypeLabels[value];
+              // the definition lists the plugin's catalog: a type that loads on first use is offered before it is
+              const label = typeDef.select.options.find(([v]) => v === value)?.[1];
               return label === undefined ? [] : [{ value, label: label as string }];
             })
           : [];
@@ -582,9 +597,16 @@ export class SceneInspectorModel {
     if (seq !== this.#reads) return;
     const node = this.nodeOf(n.id).value ?? n;
     const data = r?.ok ? (r.value ?? undefined) : undefined;
-    const inspection: Inspection = { node, params: data?.params, definition: data?.definition };
+    const inspection: Inspection = {
+      node,
+      params: data?.params,
+      definition: data?.definition,
+      ...(data?.pending ? { pending: data.pending } : {}),
+    };
     const now = this.#current.value;
-    if (now?.node.value.id === n.id) now.follow(inspection);
+    // the same node on the same definition loads in place; a new definition (a type or theme that loaded) is a new
+    // form (ui › Views, late parts read now: the form follows the node's definition, not the first inspection's)
+    if (now?.node.value.id === n.id && formShape(now.inspection) === formShape(inspection)) now.follow(inspection);
     else {
       // the next node's inspector replaces the one shown, in one write
       const next = new NodeInspector(this.host, inspection);
