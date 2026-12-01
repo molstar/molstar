@@ -9,7 +9,7 @@
 // --dry    print the plan, run nothing
 //
 // The tests: the changed packages and the packages that import them directly (slice-4 B1), never Prism or the
-// particles, the old Seq* (`packages/sequences`) only when it changed. No layout check (removed, slice-6: new UI is
+// particles (Prism and the old Seq* removed, slice-7). No layout check (removed, slice-6: new UI is
 // reviewed by the look as it is added).
 // Each step's time is printed, and the quick lane's wall time is the budget's number (fold-back B1: "A time budget").
 
@@ -27,7 +27,7 @@ const base = value('--base', 'struct-viewer');
 const head = value('--head', 'HEAD');
 const full = args.includes('--full');
 const dry = args.includes('--dry');
-const Exclude = ['--exclude', '**/*particle*/**', '--exclude', '**/*particle*', '--exclude', 'packages/prism/**'];
+const Exclude = ['--exclude', '**/*particle*/**', '--exclude', '**/*particle*'];
 
 const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' }).stdout.trim();
 const changed = git('diff', '--name-only', `${base}...${head}`)
@@ -64,11 +64,10 @@ for (const p of viewer) if (p.deps.some((d) => [...touched].some((t) => t.name =
 // viewer's dependents never reach them (slice-6: FIX-1's track height moved a digest the scoped run missed)
 if ([...touched].some((p) => p.path.startsWith('packages/seq/')))
   for (const p of packages) if (p.path === 'packages/seq/storybook') scoped.add(p);
-const skip = (p) => p.path.startsWith('packages/prism') || p.path.includes('particle');
-const oldSeqTouched = [...touched].some((p) => p.path.startsWith('packages/sequences/'));
+const skip = (p) => p.path.includes('particle');
 const testPaths = full
   ? ['packages/core', 'packages/plugin', 'packages/io', 'packages/ui', 'packages/struct', 'packages/extensions', 'packages/seq/', 'apps/struct-viewer']
-  : [...scoped].filter((p) => !skip(p) && (oldSeqTouched || !p.path.startsWith('packages/sequences/'))).map((p) => p.path);
+  : [...scoped].filter((p) => !skip(p)).map((p) => p.path);
 const has = (prefix) => changed.some((f) => f.startsWith(prefix));
 const codeChanged = changed.some((f) => /\.(m?[jt]sx?|json|s?css|html)$/.test(f) && !f.startsWith('.scaffolds/') && !f.startsWith('.v6/'));
 

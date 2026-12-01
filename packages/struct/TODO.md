@@ -111,3 +111,5 @@
   doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
   rows, config read by nothing (EC-269, 316, 317, 325), `context-lost` never emitted (EC-247). Slice-8's review sorts
   them: built, owned or dropped.
+- **`@molstar/ui`'s `typecheck:storybook`** (REMOVE, slice-7): 16 type errors in its stories and tests, from before
+  slice-7; never in CI. Fixed, then added to CI's lint job beside `styles:check` and `icons:check`.
