@@ -475,6 +475,12 @@ describe('the story', () => {
       expect(p.models.snapshots.playing.value).toBe(plays);
       await p.run('snapshot.stop');
     }
+    // a session dropped or read from an address is opened by `session.open` in the load's step: it plays too
+    await p.run('session.clear', { confirm: true });
+    await p.run('data.load-files', { files: [{ name: loud.name, bytes: loud.bytes }] });
+    await p.settle();
+    expect(p.models.snapshots.playing.value).toBe(true);
+    await p.run('snapshot.stop');
     // v5's state with `playback.isPlaying` (what its upload's "play on load" wrote) is translated to the same flag
     const entry = (n: number) => ({
       timestamp: n,
