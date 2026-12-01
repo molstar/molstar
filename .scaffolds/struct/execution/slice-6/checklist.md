@@ -78,8 +78,6 @@
       untouched); ~~a docked PAE pane and Settings together~~ (docked kept: the author, "keep the PAE pane docked, no change"); ~~an exported image's background~~ (the shown one, no engine change: the author); ~~PDB in model export~~ (not now,
       maybe later: the author)
 - [x] `foundations/references` (ignored and purged from the branch's history, the author; the records' hashes remapped)
-      ~~`foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
-      ignored folder like the shots (the author's call)
 - [x] GATE: the author's look moved to slice-8's review (the author: "we can finalize this slice and do the remove, and
       then we do slice 8 with one more review and final fixes")
 - [x] FINALIZE (the wide run green: every step, the quick lane 67 s over the wide scope; the edge cases' owners in
