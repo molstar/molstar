@@ -1268,10 +1268,10 @@ edits are saved, never undone (plugin › Session › Snapshots).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
-  `.molsx`, `.molsj`: `session.open { file }`), each with its story; Share a link: `session.upload` (greyed with its
-  `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
-  copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
-  what runs.
+  `.molsx`, `.molsj`: `session.open { file }`), each with its story. While one runs, More is greyed with what runs. No
+  Share: the viewer has no state server (the author, 2026-12-01: not supported in this viewer for now; a v5 fidelity
+  exception, v5's Remote States' Upload): the plugin's `session.upload` stays, unused here (plugin › Session); a page
+  opened with `?snapshot-url=` still opens it (the app).
 - **Editor** (the picked step's, the split's lower part, its header the step and "n of N"): Name (`snapshot.rename`),
   Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every description in the same edit),
   Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Camera in seconds where the step keeps a
@@ -1325,7 +1325,7 @@ at the panel's width is enough. The panel is a chunk (`export-view.ts`); its mod
 tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
-  state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
+  state, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
   over the body (a strip while the names fit, else an Output select: ui's styles §5, `segmentedFits`)
@@ -1384,12 +1384,12 @@ tested in Node.
   the view through `export.image`, 256 px, as a data URL); a line pointing to Snapshots to prepare the session (a
   snapshot with the default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's
   durationInMs is reached there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and
-  Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: with `export.geometry`
-  composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
-  `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
-  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
-  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
-  field reads as what it sets, and the form is the other sections' pattern.
+  Save state (`'tree'`). No Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with
+  `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format
+  select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason;
+  else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select
+  (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not
+  strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

@@ -180,7 +180,7 @@ export const Expanded: StoryObj = {
 export const Editor: StoryObj = {
   ...snapshotsStory({ steps: Eight, current: 'the-pocket' }, [
     'check: split as Scene: the list above, the picked step’s editor below, a divider between (it keeps its height); Name, Key, Show for (s), Camera (s, where the step keeps a camera) and Description, labelled on one column; no Preview (the snapshot is shown by picking it).',
-    'gesture: a second click on the picked row unpicks it: "Pick a snapshot to edit it here."; ⋯ More opens its menu under it (Save session, Save state, Open session…, Share a link).',
+    'gesture: a second click on the picked row unpicks it: "Pick a snapshot to edit it here."; ⋯ More opens its menu under it (Save session, Save state, Open session…).',
     'gesture: set Camera to 2 s, then Play: the camera eases into each step over its own time (0: it jumps).',
     'gesture: type "overview" in Key: "The key "overview" is taken by "Overview": keys are unique" at the field as you type; leaving the field sets nothing.',
     'gesture: rename the key of "The pocket" to "site": the link in "Overview" ("Next: the pocket") now points to #site, in the same edit.',

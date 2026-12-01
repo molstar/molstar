@@ -193,10 +193,6 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
     expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes)).params.thumbnail).toBeUndefined();
   });
 
-  it('v5 Remote States’ Upload → Upload to the state server (greyed without one)', () => {
-    expect(new ExportFilesModel(plugin, ports).reason('session.upload')).toMatch(/No state server/);
-  });
-
   it('v5 model export (mmCIF, BinaryCIF) → Models', async () => {
     const m = new ExportFilesModel(plugin, ports);
     expect(await m.exportModels()).toBe('Saved 1CBS.cif');

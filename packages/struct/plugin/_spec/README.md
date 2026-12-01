@@ -2481,7 +2481,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   label, its categories copied whole, its atoms where they are drawn: the tip's data, after a superposition's or a
   move's transform, a selection's loci remapped onto it; several zipped, a name again numbered; multi-model and coarse
   ones left out with a warning; `selection` the selected atoms, a structure with none left out; greyed with nothing
-  loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload:
+  loaded (EC-6), refused with nothing selected); `session.upload { name?, description? }` is v5's remote states' Upload
+  (kept for an app that offers it; the Struct\* viewer does not: no state server there, viewer › Snapshots, Session):
   `session.save`'s tree, joined to its run by a group (a lane run composing another), posted as JSON to
   `<config.session.stateServer>/set?name=…&description=…` through the engine's asset manager judged in the run's own
   scope (an output runs beside the lane: the read policy's hosts, private network and bounds), without credentials, with
