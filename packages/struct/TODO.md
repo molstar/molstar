@@ -22,15 +22,15 @@
   `core.behavior.keys`; the code mocks' `config.scene.switch.focus`, `properties.autoAttach` and
   `config.persist.restore.enabled` removed, `plugin.behaviors`'s `reset` worded as the person's layer forgotten,
   `@molstar/ui`'s group `scope` (the mock lane).
-- **Canvas followups (CANVAS)**: an image waits for a lost context's restore (`config.canvas.contextRestoreTimeoutMs`);
-  the device's backend, power preference, XR, frame-rate cap and drawing while hidden applied by the viewer; animations
-  as providers on the clock port (the animation slice); streaming the crop and the PNG rows (the export's peak is about
-  3.1 frames, `peakBytes`); the PNG encoder (`features/export/png.ts`) is generic: a candidate for `@molstar/core` with
-  a test; the 4V6X fixture for the heavy export bounds (`data/large/4v6x.bcif`,
-  `node scripts/fetch-large-fixtures.mjs`); the image cases (`features/export/_test/ image-cases.ts`) run on Dawn, not
-  yet on native GL (`gl` not installed here); a tile edge off the occlusion's 4×4 dither and quarter-depth lattice (8 px
-  at its default half resolution) may differ where occlusion tiles: the grid could keep its edges on that lattice (the
-  image pass; untested, as the cases' sizes are on it already).
+- **Canvas followups (CANVAS)**: an image waits for a lost context's restore (its wait a config key again then); the
+  device's backend, power preference, XR, frame-rate cap and drawing while hidden applied by the viewer; animations as
+  providers on the clock port (the animation slice); streaming the crop and the PNG rows (the export's peak is about 3.1
+  frames, `peakBytes`); the PNG encoder (`features/export/png.ts`) is generic: a candidate for `@molstar/core` with a
+  test; the 4V6X fixture for the heavy export bounds (`data/large/4v6x.bcif`, `node scripts/fetch-large-fixtures.mjs`);
+  the image cases (`features/export/_test/ image-cases.ts`) run on Dawn, not yet on native GL (`gl` not installed here);
+  a tile edge off the occlusion's 4×4 dither and quarter-depth lattice (8 px at its default half resolution) may differ
+  where occlusion tiles: the grid could keep its edges on that lattice (the image pass; untested, as the cases' sizes
+  are on it already).
 - **Hover and events followups (HOVER)**: `plugin.events.session` and `.snapshot` emitted by their areas; `models.drag`
   and `models.input` (the drag in progress, the modifiers held); a particle's hover (`HoverState.particle`,
   `particleLine`); the engine's rxjs on the hover path (the rxjs lane); the code mocks' `HoverState.lines`,
@@ -107,9 +107,18 @@
 - **Edge cases not built, with no owner** (MEASURE, slice-6; `design/edge-cases.md` › Outcome): EC-3, 34, 41, 76, 122,
   144, 161, 170, 186, 187, 208, 227, 247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the
   doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
-  rows, config read by nothing (EC-269, 316, 317, 325). EC-247's events are emitted (`canvas`: `resized`,
-  `context-lost`, `context-restored`); a node that cannot draw is not reported. Slice-8's review sorts them: built,
-  owned or dropped.
+  rows. EC-247's events are emitted (`canvas`: `resized`, `context-lost`, `context-restored`); a node that cannot draw
+  is not reported. EC-316 is built (`config.themes.palette.legacy` at an open without a palette). Slice-8's review sorts
+  them: built, owned or dropped.
+- **Config dropped until read** (PLUGIN-FIXES, slice-8: declared, read by nothing; a key comes back with what reads it):
+  `reporting.toast.minSeverity` and `holdMs` (the viewer's toasts); `interaction.touch.holdMs` and `hover` (EC-325: a
+  tap the click, a hold the label); `interaction.plot.click` (a plot's cell selects or marks);
+  `interaction.labels.maxLines` (a label's cut, "+ N more"); `interaction.channels.<name>.color` (a channel's 2D color
+  over the theme's); `interaction.granularity.lasso` (a lasso, not built); `canvas.contextRestoreTimeoutMs` (an image
+  waits for a lost context); `canvas.frameBudgetMs` (the default look's frame bound, a heavy-lane test);
+  `particles.star.tomograms` (a STAR file's tomograms, `first` or `all`); `component.reresolveOnFrame` (EC-269:
+  components re-resolved per trajectory frame). The per-representation palette (EC-317: a representation whose theme has
+  its own palette keeps it, marked, when the scene's changes) has no key and is not built.
 - **`@molstar/ui`'s `typecheck:storybook`** (REMOVE, slice-7): 16 type errors in its stories and tests, from before
   slice-7; never in CI. Fixed, then added to CI's lint job beside `styles:check` and `icons:check`.
 - **`helix` and `sheet` on synchronous paths** (V5-3, slice-8): commands attach the secondary structure first

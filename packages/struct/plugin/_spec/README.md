@@ -1311,16 +1311,14 @@ doubt), and the core's defaults never name an extension.
 | `config.settings.overrides`                                                              | none: a host's values of the settings areas for the run, by area: over the person's kept values, under what the person sets in the run, never kept; checked (an invalid one fails creation) |
 | `config.reporting.tasks.showAfterMs`                                                     | 500                                                                                                                                                                                         |
 | `config.reporting.log.max`, `debug`, `mergeRepeats`                                      | 1,000; off; `'per-run'`                                                                                                                                                                     |
-| `config.reporting.toast.minSeverity`, `holdMs`                                           | `'warning'`; 4,000                                                                                                                                                                          |
 | `config.scene.current.rule`                                                              | `named`, `focused`, `selection`, `visible`                                                                                                                                                  |
 | `config.scene.facts.lazy`                                                                | true                                                                                                                                                                                        |
 | `config.scene.visibilityUndoable`                                                        | true                                                                                                                                                                                        |
 | `config.scene.switch.emptyComponents`                                                    | `keep`                                                                                                                                                                                      |
 | `config.component.fromSelection.maxRanges`                                               | 1,000                                                                                                                                                                                       |
-| `config.component.reresolveOnFrame`                                                      | false                                                                                                                                                                                       |
 | `config.camera.historySize`, `framePadding`, `headlessSize`                              | 20; 0.1 of the radius; 1024 × 768                                                                                                                                                           |
 | `config.camera.transition.durationMs`, `easing`                                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                                                                                           |
-| `config.canvas.lookDefaults`, `contextRestoreTimeoutMs`, `frameBudgetMs`                 | `'engine'` (or a look patch); 5,000; 16.7                                                                                                                                                   |
+| `config.canvas.lookDefaults`                                                             | `'engine'` (or a look patch)                                                                                                                                                                |
 | `config.illumination.exportIterations`                                                   | 128                                                                                                                                                                                         |
 | `config.export.image.sizes`, `maxPixels`, `dpi`                                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                                                                                              |
 | `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`                              | 64 (a floor); `'off'`; 0 (the device's)                                                                                                                                                     |
@@ -1337,12 +1335,11 @@ doubt), and the core's defaults never name an extension.
 | `config.selection.aroundRadius`                                                          | 5 Å                                                                                                                                                                                         |
 | `config.interaction.clickMode`, `granularity.select`                                     | `'interact'`; `'residue'` (the selection's; the rest of `interaction` is the interaction's, `src/events/config.ts`)                                                                         |
 | `config.interaction.granularity.hover`, `focus`                                          | `'residue'`; `'residue'` (plugin › Interaction › Granularity)                                                                                                                               |
-| `config.interaction.granularity.measure`, `lasso`                                        | `'element'`; `'residue'`                                                                                                                                                                    |
+| `config.interaction.granularity.measure`                                                 | `'element'`                                                                                                                                                                                 |
 | `config.interaction.clickSlopPx`                                                         | 4 px; 10 on touch (`pointer`, `touch`)                                                                                                                                                      |
-| `config.interaction.labels.maxLines`, `formats`, `budgetMs`                              | 6; `text`, `html`, `markdown`; 2 ms                                                                                                                                                         |
+| `config.interaction.labels.formats`, `budgetMs`                                          | `text`, `html`, `markdown`; 2 ms                                                                                                                                                            |
 | `config.interaction.labels.delayMs`, `priority`                                          | the core's 0, the extensions' 120 ms; each provider's own                                                                                                                                   |
-| `config.interaction.channels.<name>.priority`, `.color`                                  | hover 50, link 45, preview 40, measurement 35, search 30; the theme's                                                                                                                       |
-| `config.interaction.touch.holdMs`, `hover`, `plot.click`                                 | 400; `'hold'`; `'select'` (the viewer's)                                                                                                                                                    |
+| `config.interaction.channels.<name>.priority`                                            | hover 50, link 45, preview 40, measurement 35, search 30                                                                                                                                    |
 | `config.events.doubleClick`, `doubleClickMs`                                             | `'immediate'`; 300                                                                                                                                                                          |
 | `config.focus.history.limit`, `radius`, `frame`                                          | 10; 5 Å; on                                                                                                                                                                                 |
 | `config.session.form`, `maxHeldBytes`, `include`                                         | `'auto'` (an archive when a file is held); 1 GiB; every level                                                                                                                               |
@@ -1371,7 +1368,6 @@ doubt), and the core's defaults never name an extension.
 | `config.data.volume.sources`                                                             | v5's ids and order: `pdb-xray` (PDBe maps, the default), `pdb-emd-ds`, `pdb-xray-ds` (density servers, PDBe or RCSB, `dscif`); `emdb` (map files); `emd-ds`, `xray` accepted                |
 | `config.volume.histogramBins`                                                            | 64                                                                                                                                                                                          |
 | `config.volume.streaming.server`, `radius`, `detail`, `levels`                           | PDBe's density server (`null`: none); 5 Å; 3; 2Fo-Fc 1.5 σ, Fo-Fc ±3 σ, EM recommended                                                                                                      |
-| `config.particles.star.tomograms`                                                        | `'first'`                                                                                                                                                                                   |
 | `config.particles.playback.mode`, `secondsPerPass`                                       | `'loop'`; 5                                                                                                                                                                                 |
 | `config.particles.focusRadius`                                                           | 50 Å around one particle                                                                                                                                                                    |
 | `config.sequence.syncLimits.hover`, `select`, `residues`                                 | Seq\*'s `DefaultSyncLimits` (2,000 runs, 20,000 positions; 20,000 runs, 200,000 positions); 50,000 (plugin › Sequence)                                                                      |
@@ -1383,9 +1379,11 @@ doubt), and the core's defaults never name an extension.
 | `config.clipping.sameWithin`                                                             | 0.5 Å (and ~2.5 degrees): the same cut again returns the existing                                                                                                                           |
 | `config.superposition.minAtoms`, `sameWithin`                                            | 3; 1e-4 (transforms within it are "already so")                                                                                                                                             |
 
-`config.component.fromSelection.maxRanges` is read by the selection model (components from the selection),
-`config.component.reresolveOnFrame` by trajectory playback; the scene model reads the rest. A behavior's on/off and
-params are not config items (plugin › Behaviors › Layers).
+`config.component.fromSelection.maxRanges` is read by the selection model (components from the selection); the scene
+model reads the rest. Not config until something reads them (Struct\*'s TODO): toasts' severity and hold, touch's hold,
+a plot's click, a label's line cut, a channel's 2D color, a lasso's level, a context restore's wait, a frame budget, a
+STAR file's tomograms, re-resolving components per frame (EC-269). Why: a key nothing reads promises a behavior. A
+behavior's on/off and params are not config items (plugin › Behaviors › Layers).
 
 ## Testing
 
@@ -2202,47 +2200,46 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 `highlight.set { channel, target }`, cleared by `highlight.clear { channel? }`) and `marks` (by owner:
 `highlight.mark { owner, target, tone?, dim?, name? }` (`name`: what the owner calls the range, "Aligned range"), one
 mark per tone, a new one of a tone replacing it; `highlight.unmark { owner, target? }`). A channel is written only when
-its target changes (`changed: false` otherwise). 2D surfaces light rows from both, each channel's color
-`config.interaction.channels.<name>.color` (unset: the theme's). **Marks are their own channel in 3D**, drawn always
-while their owner has them, under the one highlight: each tone a marker bit of its own (the engine's bits 8 primary and
-4 secondary, `MarkerAction.MarkPrimary`, `MarkSecondary`; `LociHighlightManager.markTone`, cleared by `clearMarkTones`
-and `Clear`), so a hover (bit 1) comes and goes over them and a selection (bit 2) is drawn as today; precedence hover >
-select > primary > secondary, and where both tones share a residue the primary wins (one color a residue, as the plot's
-outline is the primary's). Why: the author kept the box's ranges visible while pointing at the plot or a residue ("Yes,
-keep them"). The tones are one source, the look's (Canvas › Look and device: `marking.markPrimaryColor` and
-`markSecondaryColor`, beside the highlight and select colors, in the same settings form, saved with the look and undone
-with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown (the app's secondary `#e5001a`: the brown read
-olive over pLDDT's bands), a host's through `config.canvas.lookDefaults`; a look saved before them reads the defaults,
-`markTonesOf`; why the look: the author asked for the colors to be configurable as the highlight's are; defaults: apart
-from what they are drawn over and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat
-map's greens, by at least 47 ΔE76, each 3.5:1 or more against both themes' backgrounds; why: a yellow and an orange read
-as pLDDT's low and very low bands on an AlphaFold model; in 3D a tone is mixed in at the highlight's strength, 0.3, so
-over pLDDT's blues the secondary reads a muted grey-green, the primary a violet): the canvas feature writes them to the
-renderer (`markPrimaryColor`, `markSecondaryColor`, look props) with the rest of the look; the PAE plot (its outline,
-diagonal segments, bars and swatches) and the band (its marks' channels, Sequence › Link) read
-`CanvasModel.markTones(view?)`, told only when a tone changes, so they follow a look change. **In 3D one highlight**:
-the channel of the highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40,
-measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on the attached canvas through the
-bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the canvas is cleared and
-what wins written, as a hover cleared while detached reached no canvas) once a microtask (however many changes came; a
-settle source while pending) and only when what wins changed: its kind, name and version, or the scene (an engine update
-redraws, an undo and a redo too); the marks likewise when they or the scene changed. The comparison reads numbers and
-names; a hover's pick goes to the engine as it gave it, with the hover level as the highlight's granularity (the engine
-makes the level's atoms). Selection is not a channel (plugin › Selection).
+its target changes (`changed: false` otherwise). 2D surfaces light rows from both, each channel's color the theme's.
+**Marks are their own channel in 3D**, drawn always while their owner has them, under the one highlight: each tone a
+marker bit of its own (the engine's bits 8 primary and 4 secondary, `MarkerAction.MarkPrimary`, `MarkSecondary`;
+`LociHighlightManager.markTone`, cleared by `clearMarkTones` and `Clear`), so a hover (bit 1) comes and goes over them
+and a selection (bit 2) is drawn as today; precedence hover > select > primary > secondary, and where both tones share a
+residue the primary wins (one color a residue, as the plot's outline is the primary's). Why: the author kept the box's
+ranges visible while pointing at the plot or a residue ("Yes, keep them"). The tones are one source, the look's (Canvas
+› Look and device: `marking.markPrimaryColor` and `markSecondaryColor`, beside the highlight and select colors, in the
+same settings form, saved with the look and undone with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown
+(the app's secondary `#e5001a`: the brown read olive over pLDDT's bands), a host's through `config.canvas.lookDefaults`;
+a look saved before them reads the defaults, `markTonesOf`; why the look: the author asked for the colors to be
+configurable as the highlight's are; defaults: apart from what they are drawn over and beside, pLDDT's four bands, the
+highlight's pink, the select's green and the PAE heat map's greens, by at least 47 ΔE76, each 3.5:1 or more against both
+themes' backgrounds; why: a yellow and an orange read as pLDDT's low and very low bands on an AlphaFold model; in 3D a
+tone is mixed in at the highlight's strength, 0.3, so over pLDDT's blues the secondary reads a muted grey-green, the
+primary a violet): the canvas feature writes them to the renderer (`markPrimaryColor`, `markSecondaryColor`, look props)
+with the rest of the look; the PAE plot (its outline, diagonal segments, bars and swatches) and the band (its marks'
+channels, Sequence › Link) read `CanvasModel.markTones(view?)`, told only when a tone changes, so they follow a look
+change. **In 3D one highlight**: the channel of the highest priority (`config.interaction.channels.<name>.priority`:
+hover 50, link 45, preview 40, measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on
+the attached canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight
+on the canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask
+(however many changes came; a settle source while pending) and only when what wins changed: its kind, name and version,
+or the scene (an engine update redraws, an undo and a redo too); the marks likewise when they or the scene changed. The
+comparison reads numbers and names; a hover's pick goes to the engine as it gave it, with the hover level as the
+highlight's granularity (the engine makes the level's atoms). Selection is not a channel (plugin › Selection).
 
 ### Granularity
 
 The level a pick is made a target at, per gesture: `config.interaction.granularity.hover`, `select` (the selection
-model's level when composed, its toolbar's), `focus`, `measure`, `lasso` (residue, residue, residue, element, residue).
-**The picking level is one** (v5's): the hover and the canvas's clicks take the selection model's level when composed
-(the toolbar's menu, `selection.set-granularity`), and so does the context menu's pick (`scene.pick` without a
-`granularity`); `granularity.hover` is the hover's (and the menu's) level without a Selection feature. Decided over a
-host switch (`levelSets`): one level, as v5's; a host wanting another hover level composes no Selection or passes
-`granularity`. Why: a chosen Chain that highlights a residue tells the person a click selects a residue. **All
-instances** (`element-instances`, `residue-instances`, `chain-instances`: v5's) are the level in every instance
-(symmetry operator) of the structure, the engine's instance levels. Secondary structure is a residue until the engine
-has the level. A coarse level the hover compares by its unit or model (a move inside it can count as a new target: a
-label more, never a wrong one).
+model's level when composed, its toolbar's), `focus`, `measure` (residue, residue, residue, element). **The picking
+level is one** (v5's): the hover and the canvas's clicks take the selection model's level when composed (the toolbar's
+menu, `selection.set-granularity`), and so does the context menu's pick (`scene.pick` without a `granularity`);
+`granularity.hover` is the hover's (and the menu's) level without a Selection feature. Decided over a host switch
+(`levelSets`): one level, as v5's; a host wanting another hover level composes no Selection or passes `granularity`.
+Why: a chosen Chain that highlights a residue tells the person a click selects a residue. **All instances**
+(`element-instances`, `residue-instances`, `chain-instances`: v5's) are the level in every instance (symmetry operator)
+of the structure, the engine's instance levels. Secondary structure is a residue until the engine has the level. A
+coarse level the hover compares by its unit or model (a move inside it can count as a new target: a label more, never a
+wrong one).
 
 - **A pick is of the scene's structure**: the canvas picks what a representation draws, a component's substructure (or
   the structure under its conformation transform); its target names the topmost structure cell (the engine's
@@ -2268,8 +2265,8 @@ description), `core.structure` (entry, model, operator; muted).
   `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`
   times nothing) is skipped for that hover, three in a row and it is off for the session (`struct.label.slow`, once);
   one that throws is left out (`struct.label.threw`, once). A provider marked `core` is read at once; a view reads the
-  others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts at `maxLines` (6). The core's
-  take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
+  others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts as it lays out. The core's take
+  under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
 - **Shared with Seq\***: a residue's lines come from this registry (the structure link asks it), so the card and the 3D
   label never disagree.
 
@@ -2582,8 +2579,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 
 - A view in Node is `attachCanvas(headlessCanvasHost({ width, height }))` (plugin › Lifetime): the same commands and
   models; the image is the same path, its PNG the same encoder.
-- Not built yet: waiting for a lost context's restore before an image (`config.canvas.contextRestoreTimeoutMs`, 5,000);
-  an image while the context is lost fails as the engine's read does (TODO).
+- Not built yet: waiting for a lost context's restore before an image; an image while the context is lost fails as the
+  engine's read does (TODO).
 
 ### Animation
 

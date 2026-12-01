@@ -26,8 +26,6 @@ export interface SceneConfig {
   readonly component: {
     /** Past this many ranges a component made from the selection keeps its atoms (a bundle). */
     readonly fromSelection: { readonly maxRanges: number };
-    /** Re-resolve components on each trajectory frame. */
-    readonly reresolveOnFrame: boolean;
   };
 }
 
@@ -39,6 +37,6 @@ export function DefaultSceneConfig(): SceneConfig {
       visibilityUndoable: true,
       switch: { emptyComponents: 'keep' },
     },
-    component: { fromSelection: { maxRanges: 1000 }, reresolveOnFrame: false },
+    component: { fromSelection: { maxRanges: 1000 } },
   };
 }

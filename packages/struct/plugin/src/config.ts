@@ -99,12 +99,6 @@ export interface CoreConfig {
       /** 'per-run'. */
       mergeRepeats: 'per-run' | 'off';
     };
-    toast: {
-      /** 'warning'. */
-      minSeverity: 'info' | 'warning' | 'error';
-      /** 4,000 (errors: until dismissed). */
-      holdMs: number;
-    };
   };
 }
 
@@ -148,7 +142,6 @@ export function CoreConfigDefaults(): CoreConfig {
     reporting: {
       tasks: { showAfterMs: 500 },
       log: { max: 1000, debug: false, mergeRepeats: 'per-run' },
-      toast: { minSeverity: 'warning', holdMs: 4000 },
     },
   };
 }

@@ -31,10 +31,6 @@ export interface CanvasConfig {
   readonly canvas: {
     /** The look a new view starts with: the engine's Canvas3D defaults, or a host's patch over them. */
     readonly lookDefaults: 'engine' | CanvasLookPatch;
-    /** How long an image waits for a lost context to come back. */
-    readonly contextRestoreTimeoutMs: number;
-    /** The default look's frame bound on the fixtures (a heavy-lane test bound). */
-    readonly frameBudgetMs: number;
   };
   readonly illumination: {
     /** The iterations an exported illuminated image waits for (a device setting's default). */
@@ -79,7 +75,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
       headlessSize: [1024, 768],
       transition: { durationMs: 250, easing: 'cubic-in-out' },
     },
-    canvas: { lookDefaults: 'engine', contextRestoreTimeoutMs: 5000, frameBudgetMs: 1000 / 60 },
+    canvas: { lookDefaults: 'engine' },
     illumination: { exportIterations: 128 },
     export: {
       image: {
