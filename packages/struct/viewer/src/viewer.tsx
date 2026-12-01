@@ -186,6 +186,12 @@ export async function createStructViewer(
     const theme = themeState(plugin, spec.theme ?? 'auto');
     const root = document.createElement('div');
     root.setAttribute(ViewerRoot, '');
+    // what takes the focus when the command menu closes and what opened it is gone (viewer › Command menu): the root,
+    // focusable by script only (no Tab stop, no ring), so the viewer's keys still reach it
+    const focusRoot = () => {
+      if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
+      return root;
+    };
     root.classList.add('msui-root');
     let view: StructView | undefined;
     // the views given no spec (the Scene menu's Show legend) read the same default: set before any reads it
@@ -489,7 +495,7 @@ export async function createStructViewer(
         overlays={
           <>
             {chrome.overlay()}
-            <CommandMenuLayer model={menu} />
+            <CommandMenuLayer model={menu} returnFocus={focusRoot} />
           </>
         }
       />
@@ -559,10 +565,36 @@ export async function createStructViewer(
     // focus on nothing (a press on the canvas leaves it on the page's body): Escape is still the viewer's while its
     // menu is open, and Tab or the menu's key goes back into the menu (it is not modal: viewer › Command menu)
     const doc = root.ownerDocument;
+    // the menu closed with the focus on nothing (what opened it gone, and no root to take it): its key on the page's
+    // body is still this viewer's until the focus goes elsewhere (viewer › Command menu)
+    let orphaned = false;
+    let wasOpen = false;
+    const closedSub = menu.opened.subscribe((at) => {
+      if (at || !wasOpen) {
+        wasOpen = !!at;
+        return;
+      }
+      wasOpen = false;
+      queueMicrotask(() => {
+        const now = doc.activeElement;
+        orphaned = !now || now === doc.body || now === doc.documentElement;
+      });
+    });
+    const onFocusIn = () => {
+      orphaned = false;
+    };
+    doc.addEventListener('focusin', onFocusIn);
     const onPageKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (e.defaultPrevented || !menu.opened.value) return;
+      if (e.defaultPrevented) return;
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
+      if (!menu.opened.value) {
+        if (!orphaned || !isMenuKey(plugin, e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void plugin.commands.run('view.open-commands', {});
+        return;
+      }
       if (e.key === 'Tab' || isMenuKey(plugin, e)) {
         const input = root.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"] [role="combobox"]');
         if (!input) return;
@@ -580,6 +612,8 @@ export async function createStructViewer(
       root.removeEventListener('pointerdown', onPress, true);
       root.removeEventListener('click', onClick, true);
       doc.removeEventListener('keydown', onPageKey);
+      doc.removeEventListener('focusin', onFocusIn);
+      closedSub.unsubscribe();
     });
     element.append(root);
     undo.push(() => root.remove());

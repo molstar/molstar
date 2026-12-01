@@ -46,16 +46,13 @@ struct-mocks-root .mk-cmd-list { padding-block: var(--msui-space-1); }
 
 const decides = [
   'every chip names its param: the name muted, then the value (“Source PDB”, “ID 1tqn”, “Format bcif”); a bare value never stands alone.',
-  'a command declares the few params a person sets (Download structure: source and ID; Download density: source, ID, type): those are the chips inline; every other param is under Options.',
+  'a command declares the few params a person sets, `primary` on the command (Download structure: source and ID; Download density: source, ID, type): those are the chips inline, with every required one; every other param is under Options.',
   'Options is the concise fold (a label, a chevron, “2 changed” muted); unfolded it is the regular params form, at its defaults unless changed.',
-  'Run is the one accent, at the head’s end; greyed with why while a required chip is empty (“Type an ID”).',
-  'a result names the command and says in a few words what it does (“A model by its ID from PDB, AlphaFold DB, …”): the Download commands told apart at a glance; its area after it, muted.',
+  'Run is the one accent, at the head’s end; Enter runs from any field once no required chip is empty.',
+  'a result names the command and says in a few words what it does (its `description`, every load’s and Export’s): the Download commands told apart at a glance; its area after it, muted.',
 ];
 
-const questions = [
-  'a command’s inline params: a `primary` list on the command (the mock) or the params’ own flag (`PD.*({ isPrimary })`)?',
-  'the descriptions: a `description` on every command (shown in the list and Help), or only where the names collide?',
-];
+const questions: string[] = [];
 
 function Keys() {
   const key = (k: string, what: string) => (

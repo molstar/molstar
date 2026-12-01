@@ -44,6 +44,11 @@ export interface CommandMenuProps {
    */
   passThrough?: boolean;
   /**
+   * Where the focus goes as the menu closes when what opened it is gone (a run removed it): the host's root, so its keys
+   * (the menu's own) still reach it (commands §5.1). None: the focus stays where the page puts it.
+   */
+  returnFocus?(): HTMLElement | null | undefined;
+  /**
    * Where a command lives, for "Open in …" (⌥↵): the host's, over the command's own `view` (a host whose definitions do
    * not carry one: commands §5.3).
    */

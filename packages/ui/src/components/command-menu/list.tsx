@@ -52,6 +52,13 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   };
   const group = state<string | undefined>(props.group);
   const highlight = state(0);
+  // Whether the person moved through the list (an arrow key, the pointer) since it was last made: only then is the
+  // highlighted row previewed and counted (commands §5.1), never as a list opens (a group's first preset).
+  const moved = state(false);
+  const move = (i: number) => {
+    highlight.set(i);
+    moved.set(true);
+  };
   const message = state<string | undefined>(undefined);
   const listId = uniqueId('msui-command-list');
   const optionId = (i: number) => `${listId}-${i}`;
@@ -103,7 +110,8 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   const highlighted = new KeyedSelector(highlight.asReadonly);
   // The highlighted command is previewed and counted (commands §4.5); none once the menu closes.
   effect(
-    derive([highlight, rows], (h, r) => {
+    derive([highlight, rows, moved], (h, r, m) => {
+      if (!m) return undefined;
       const row = r.find((x) => x.kind === 'match' && x.index === h);
       return row?.kind === 'match' && !row.match.preset && !row.tail && !row.match.blocked
         ? row.match.command.id
@@ -164,6 +172,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     settle();
     input.value = t;
     highlight.set(0);
+    moved.set(false);
     message.set(undefined);
   };
   const enter = (id: string | undefined) => {
@@ -237,15 +246,18 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
         text.set(e.currentTarget.value);
         query.offer(e.currentTarget.value);
         highlight.set(0);
+        moved.set(false);
         message.set(undefined);
       }}
       onKeyDown={(e) => {
+        // an IME's keys compose the text: none is the list's
+        if (e.isComposing || e.key === 'Process') return;
         settle();
         const n = picks().length;
         const empty = !e.currentTarget.value;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          if (n) highlight.set((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+          if (n) move((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
         } else if (e.key === 'Enter') {
           e.preventDefault();
           const row = picks()[highlight.value];
@@ -340,7 +352,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
               id: optionId(i),
               selected: highlighted.key(i),
               onPick: () => pick(row),
-              onHover: () => highlight.set(i),
+              onHover: () => move(i),
             };
             if (row.kind === 'group') return <GroupRow {...option} manager={manager} group={row.group} />;
             if (row.kind === 'item') return <ItemRow {...option} item={row.item} />;
@@ -415,10 +427,17 @@ function listRows(
     return out;
   }
   if (!t.trim()) {
-    // Browsing: a group's subgroups and commands; at the top, recent ones first, then the groups, then the ungrouped
-    // commands by category.
+    // Browsing: a group's subgroups and commands; at the top, the suggested ones first (a priority above 0 now:
+    // loading while nothing is loaded, commands §4.3), the recent ones, then the groups, then the ungrouped commands
+    // by category.
     const { groups, commands } = manager.children(g);
-    const recent = g === undefined ? manager.query('').recent : [];
+    const top = g === undefined ? manager.query('') : undefined;
+    const suggested = top?.suggested ?? [];
+    const recent = top?.recent ?? [];
+    if (suggested.length) {
+      add({ kind: 'caption', label: 'Suggested' });
+      for (const m of suggested) add({ kind: 'match', match: m, index: 0 });
+    }
     if (recent.length) {
       add({ kind: 'caption', label: 'Recent' });
       for (const m of recent) add({ kind: 'match', match: m, index: 0 });
@@ -438,7 +457,7 @@ function listRows(
       }
       return out;
     }
-    const seen = new Set(recent.map((m) => m.command));
+    const seen = new Set([...suggested, ...recent].map((m) => m.command));
     const byCategory = new Map<string, CommandMatch<any>[]>();
     for (const m of commands) {
       if (seen.has(m.command)) continue;

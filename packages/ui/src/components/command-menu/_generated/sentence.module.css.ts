@@ -23,6 +23,7 @@ export const classes = {
   'input': 'msui-command-menu-sentence-input',
   'line': 'msui-command-menu-sentence-line',
   'lineHint': 'msui-command-menu-sentence-lineHint',
+  'name': 'msui-command-menu-sentence-name',
   'proposed': 'msui-command-menu-sentence-proposed',
   'range': 'msui-command-menu-sentence-range',
   'rangeEnd': 'msui-command-menu-sentence-rangeEnd',
@@ -103,6 +104,17 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
   &[data-error] {
     box-shadow: inset 0 0 0 1px var(--msui-danger);
   }
+}
+
+.msui-command-menu-sentence-name {
+  color: var(--msui-text-subtle);
+  white-space: nowrap;
+  cursor: default;
+  padding-inline-start: var(--msui-control-inset);
+}
+
+.msui-command-menu-sentence-token[data-named] > .msui-command-menu-sentence-value, .msui-command-menu-sentence-token[data-named] > .msui-command-menu-sentence-slot > .msui-command-menu-sentence-edit {
+  padding-inline-start: var(--msui-space-1);
 }
 
 .msui-command-menu-sentence-value {

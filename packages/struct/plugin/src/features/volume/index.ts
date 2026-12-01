@@ -12,6 +12,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { whileNothingLoaded } from '../../commands/adapter.js';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { StructCommand, StructModels } from '../../commands/types.js';
 import { entryServers, hasServerChoice, serverOf } from '../../load/entries.js';
@@ -300,6 +301,13 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         id: 'data.load-volume',
         title: 'Download density',
+        description: "An entry's map, or EMDB",
+        icon: 'volume',
+        alias: ['map', 'emdb'],
+        // after the structure loads while nothing is loaded (plugin › Commands, Priority and aliases)
+        priority: whileNothingLoaded(10),
+        // the few a person sets inline (a map's type, a server's choice), the rest under Options (commands §2.2)
+        primary: ['source', 'id', 'type'],
         category: 'Data',
         effect: 'commit',
         reshapesScene: true,

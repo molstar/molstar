@@ -122,6 +122,10 @@ export function replayDefinition(
     ...(command.group !== undefined ? { group: command.group } : {}),
     ...(command.shortcut !== undefined ? { shortcut: command.shortcut } : {}),
     ...(command.scope !== undefined ? { scope: command.scope } : {}),
+    ...(command.icon !== undefined ? { icon: command.icon } : {}),
+    ...(command.description !== undefined ? { description: command.description } : {}),
+    ...(command.alias !== undefined ? { alias: command.alias } : {}),
+    ...(command.priority ? { priority: command.priority } : {}),
     ...(command.params ? { params: command.params as Def['params'] } : {}),
     effect: 'view',
     async run(args, _ctx, signal, options) {

@@ -16,6 +16,7 @@ import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { Expression } from '@molstar/query-language/language/expression';
 import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
+import { PaeListing } from './struct/listing.js';
 import {
   ConfidenceTrackId,
   ModelArchiveId,
@@ -70,8 +71,8 @@ export const ModelArchive: LazyStructExtension = {
   title: 'Model quality',
   stub: {
     commands: [
-      { id: Ids.fetch, title: 'Fetch the PAE', category, effect: 'read' },
-      { id: Ids.show, title: 'Open the PAE plot', category, effect: 'view' },
+      { id: Ids.fetch, title: 'Fetch the PAE', category, effect: 'read', ...PaeListing.fetch },
+      { id: Ids.show, title: 'Open the PAE plot', category, effect: 'view', ...PaeListing.show },
       { id: Ids.setStrips, title: 'PAE confidence strips', category, effect: 'view' },
     ],
     areas: ['pae'],
