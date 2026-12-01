@@ -72,7 +72,11 @@ function resetDocument() {
 // Files share their worker's module registry (vitest.config.ts): what a file changed of it is put back when the file
 // ends, so the next file in the worker starts as it would alone. Mocked modules are not undone here: a file that mocks
 // or resets modules runs in a registry of its own.
-afterAll(() => {
+afterAll(async () => {
+  // A lazy chunk a file started loading (a view's, Seq*'s bridge chunk) lands before the file ends: a module fetch
+  // still pending then is refused (EnvironmentTeardownError) and the module stays failed in the worker's registry, so
+  // a later file there that needs it fails
+  await vi.dynamicImportSettled();
   if (rootScopes.size) {
     if (reportRoots) {
       const sites = [...rootScopes.values()].map((s) =>
