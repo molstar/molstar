@@ -260,13 +260,36 @@ export class SnapshotsPanelModel {
   /** The last picture being taken (a step shows its number's tile until it arrives): tests and `idle` wait for it. */
   #capturing: Promise<void> = Promise.resolve();
 
-  /** Takes a step's picture from the view a moment after Add or Retake: the tile is there meanwhile (none without a view). */
+  /**
+   * Takes a step's picture from the view a moment after Add or Retake: the tile is there meanwhile (none without a
+   * view). Asked for by the step's id (a retake or a re-added title is another step: its picture is its own), taken once
+   * the camera has eased into it, and dropped when the view is no longer the step's (the person moved on).
+   */
   #capture(key: string) {
+    const snaps = this.#host.plugin.models.snapshots;
+    const step = snaps.steps.value.find((s) => s.key === key);
+    if (!step) return;
+    const { id, cameraMs } = step;
     this.#capturing = this.#capturing.then(async () => {
+      if (cameraMs) await new Promise<void>((done) => this.#timers.setTimeout(done, cameraMs + 50));
+      const now = snaps.steps.value.find((s) => s.id === id);
+      if (!now) return;
+      const want = snaps.cameraOf(now.key);
+      if (want && !(await this.#viewIs(want))) return;
       const image = await (this.#host.thumbnail?.() ?? viewThumbnail(this.#host.plugin)).catch(() => undefined);
-      // the step may have gone meanwhile
-      if (image && this.steps.value.some((s) => s.key === key)) await this.#run('snapshot.set-image', { key, image });
+      // the step may have gone, or been retaken, meanwhile
+      const there = image ? snaps.steps.value.find((s) => s.id === id) : undefined;
+      if (there) await this.#run('snapshot.set-image', { key: there.key, image: image! });
     });
+  }
+
+  /** Whether the view's camera is where a step's is (the person has not moved it since). */
+  async #viewIs(want: { readonly position: readonly number[]; readonly target: readonly number[] }) {
+    const r = await this.#run('camera.snapshot');
+    if (!r.ok) return true;
+    const c = r.value as { position: readonly number[]; target: readonly number[] };
+    const near = (a: readonly number[], b: readonly number[]) => a.every((x, i) => Math.abs(x - b[i]) < 1e-2);
+    return near(c.position, want.position) && near(c.target, want.target);
   }
 
   /** The pictures asked for are taken. */

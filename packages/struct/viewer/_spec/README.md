@@ -1281,10 +1281,12 @@ edits are saved, never undone (plugin › Session › Snapshots).
   value); a press moving under 4px is a click, not a drag (ui's `reorderRows`); on the picked row it unpicks (the scene
   stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked; A
   step's picture is the view a moment after Add and Retake (`export.image`, 256 px on its long side, then
-  `snapshot.set-image`; none without a view): the tile stands until it arrives. Retake and "…" on hover ("…": Retake,
-  Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or Alt+↑/↓
-  moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the focus through the rows; a right-click
-  (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made again.
+  `snapshot.set-image`; none without a view): the tile stands until it arrives. The picture is asked for by the step's
+  id and taken once the camera has eased into it; the step gone or retaken meanwhile, or the camera no longer its own,
+  drops it. Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
+  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
+  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
+  no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.

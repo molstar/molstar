@@ -47,6 +47,8 @@ export const DefaultCameraMs = 250;
 export interface SnapshotStep {
   /** Its key: `#key` links between steps. */
   readonly key: string;
+  /** The engine's id of this take of it: a retake or a step added under a freed key has another. */
+  readonly id: string;
   readonly title: string;
   /** Markdown, with command links. */
   readonly description: string;
@@ -171,6 +173,7 @@ export class SnapshotsModel {
     const meta = stepMeta(e);
     return {
       key: e.key!,
+      id: e.snapshot.id,
       title: e.name ?? '',
       description: e.description ?? '',
       ...(e.snapshot.durationInMs !== undefined ? { durationMs: e.snapshot.durationInMs } : {}),
@@ -201,6 +204,12 @@ export class SnapshotsModel {
   image(key: string): Blob | undefined {
     const e = this.#manager.state.entries.find((x) => x.key === key);
     return e?.image ? this.engine.managers.asset.get(e.image)?.file : undefined;
+  }
+
+  /** Where the step's camera is (position and target), none for a step that keeps no camera. */
+  cameraOf(key: string): { readonly position: readonly number[]; readonly target: readonly number[] } | undefined {
+    const c = this.entry(key).snapshot.camera?.current;
+    return c ? { position: c.position, target: c.target } : undefined;
   }
 
   entry(key: string): Entry {
