@@ -62,6 +62,13 @@ export interface CanvasLook {
     readonly markSecondaryColor?: number;
     readonly highlightStrength: number;
     readonly selectStrength: number;
+    /**
+     * The selection's mark adapted to what it is drawn over (plugin › Selection › Marks: another color where the select
+     * color's hue is lost on the selection's, an outline only on a selection the person colored); off (absent in a look
+     * saved before it), the mark is the select, edge and highlight colors exactly as set. No Canvas3D prop: the look's
+     * own item, read by the mark's reaction (§settings-as-set: a runtime adaptation is an option the person turns on).
+     */
+    readonly adaptive?: boolean;
     /** Dim color and strength, marker priority, color marker; the edges (`marking`). */
     readonly params?: Readonly<Record<string, unknown>>;
   };
@@ -257,6 +264,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
       markSecondaryColor: r.markSecondaryColor,
       highlightStrength: r.highlightStrength,
       selectStrength: r.selectStrength,
+      adaptive: false,
       params: { ...pick(r, MarkingRendererRest), ...p.marking },
     },
     camera: { projection: p.camera.mode, fov: p.camera.fov },

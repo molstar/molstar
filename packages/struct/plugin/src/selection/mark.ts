@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The selection's mark kept readable (plugin › Selection › Marks): the colors the selected atoms are drawn in (their
-// representations' color themes under the overpaint layers) sampled, the look's selection color kept when it stands
-// out from them, else the first of a few alternatives that does; an outline only (no tint) where the person colored
-// what is selected, so their color reads under the mark. Drawn over the look (`models.canvas.shownMark`): never
-// saved, no undo step, the look keeps its own.
+// The selection's mark kept readable when the look asks for it (`marking.adaptive`, off by default: plugin ›
+// Selection › Marks): the colors the selected atoms are drawn in (their representations' color themes under the
+// overpaint layers) sampled, the look's selection color kept when it stands out from them, else the first of a few
+// alternatives that does; an outline only (no tint) where the person colored what is selected, so their color reads
+// under the mark. Drawn over the look (`models.canvas.shownMark`): never saved, no undo step, the look keeps its own.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
@@ -200,7 +200,9 @@ export function selectionMarkContrast(
     scheduled = false;
     if (disposed) return;
     const parts = selection.parts.value;
-    const next = parts.size ? resolveMark(drawnColors(engine, parts), canvas.committedLook().value.marking) : undefined;
+    const marking = canvas.committedLook().value.marking;
+    // off (the default), the look's colors as set (§settings-as-set); on, adapted to what is drawn
+    const next = parts.size && marking.adaptive ? resolveMark(drawnColors(engine, parts), marking) : undefined;
     const now = canvas.shownMark.value;
     if (
       next?.selectColor !== now?.selectColor ||

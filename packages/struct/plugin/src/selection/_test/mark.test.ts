@@ -52,6 +52,7 @@ beforeAll(async () => {
 });
 afterAll(() => p.dispose());
 afterEach(async () => {
+  await p.run('canvas.set', { look: { marking: { adaptive: false } } });
   await p.run('selection.clear').catch(() => undefined);
   await clearScene(p.engine);
   await p.settle();
@@ -77,9 +78,20 @@ async function loadIn(color: Color) {
 const shown = () => p.models.canvas.shownMark.value;
 
 describe('the mark on the canvas (models.canvas.shownMark)', () => {
-  it('resolved against two themes: a green cartoon marks in sky blue, a blue one in the look’s green', async () => {
+  it('off by default (§settings-as-set): the look’s colors exactly as set; on, a green cartoon marks in sky blue, a blue one in the look’s green', async () => {
     const ref = await loadIn(Color(0x2ee81a));
+    expect(p.models.canvas.look().value.marking.adaptive).toBe(false);
     await p.run('selection.set', { target: { structures: [ref], select: { address: 'A:10' } } });
+    await p.settle();
+    expect(shown()).toBeUndefined();
+    // turned on (Settings › Marking): adapted to what is drawn, at once; off again, the look's
+    await p.run('canvas.set', { look: { marking: { adaptive: true } } });
+    await p.settle();
+    expect(shown()?.selectColor).toBe(MarkAlternatives[1]);
+    await p.run('canvas.set', { look: { marking: { adaptive: false } } });
+    await p.settle();
+    expect(shown()).toBeUndefined();
+    await p.run('canvas.set', { look: { marking: { adaptive: true } } });
     await p.settle();
     expect(shown()?.selectColor).toBe(MarkAlternatives[1]);
     await p.run('selection.clear');
@@ -92,7 +104,8 @@ describe('the mark on the canvas (models.canvas.shownMark)', () => {
     expect(shown()).toBeUndefined();
   });
 
-  it('a color applied to the selection: the mark an outline only, so the color reads; a new selection tints again', async () => {
+  it('on, a color applied to the selection: the mark an outline only, so the color reads; a new selection tints again', async () => {
+    await p.run('canvas.set', { look: { marking: { adaptive: true } } });
     const ref = await loadIn(blue);
     await p.run('selection.set', { target: { structures: [ref], select: { address: 'A:10-12' } } });
     await p.run('representation.color', { target: 'selection', color: 0xff00ff });

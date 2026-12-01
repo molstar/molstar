@@ -284,6 +284,14 @@ export const CanvasFeature: StructFeature = {
         let next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
         // the shown mark is the model's own draw too
         if (model.shownMark.value) next = { ...next, marking: now.marking };
+        // the look's own items, no engine prop: kept as they are (the adaptive mark)
+        else {
+          const { adaptive: _, ...marking } = next.marking;
+          next = {
+            ...next,
+            marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
+          };
+        }
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
         else if (shown !== undefined && !own) draw();
       }),
