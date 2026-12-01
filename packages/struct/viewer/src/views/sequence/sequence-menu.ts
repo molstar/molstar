@@ -48,13 +48,23 @@ export function sequenceFacts(plugin: StructPlugin, seq: StructSequenceModel, st
   );
 }
 
-/** The styles offered, in order (`none`: the band hidden). */
-export const StyleOptions: readonly (readonly [SequenceStyle, string])[] = [
+/**
+ * The styles offered, in order (`none`: the band hidden): two kinds, Tracks and Text; Compact is Text's option (its
+ * shorter lines, `compact`), never a style beside it (the author, 2026-12-01).
+ */
+export const StyleOptions: readonly (readonly [StyleKind, string])[] = [
   ['tracks', 'Tracks'],
   ['text', 'Text'],
-  ['compact', 'Compact'],
   ['none', 'None'],
 ];
+
+/** A style's kind: `compact` is Text's. */
+export type StyleKind = Exclude<SequenceStyle, 'compact'>;
+export const styleKind = (s: SequenceStyle): StyleKind => (s === 'compact' ? 'text' : s);
+
+/** A kind picked: Text keeps Compact when it is on. */
+export const styleOf = (kind: StyleKind, now: SequenceStyle): SequenceStyle =>
+  kind === 'text' && now === 'compact' ? 'compact' : kind;
 
 /** The letters' color schemes offered (Seq*'s, by name; `default` the alphabet's own). */
 export const LetterSchemes: readonly (readonly [string, string])[] = [
@@ -114,12 +124,25 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       label: 'Style',
       icon: 'chart-gantt',
       run: () => {},
-      items: StyleOptions.map(([value, label]) => ({
-        id: `style:${value}`,
-        label,
-        checked: style === value,
-        run: run('sequence.set-style', { style: value }),
-      })),
+      items: [
+        ...StyleOptions.map(([value, label]) => ({
+          id: `style:${value}`,
+          label,
+          checked: styleKind(style) === value,
+          run: run('sequence.set-style', { style: styleOf(value, style) }),
+        })),
+        // Text's option, only while Text is the style
+        ...(styleKind(style) === 'text'
+          ? [
+              {
+                id: 'style:compact',
+                label: 'Compact',
+                checked: style === 'compact',
+                run: run('sequence.set-style', { style: style === 'compact' ? 'text' : 'compact' }),
+              },
+            ]
+          : []),
+      ],
     },
     {
       id: 'colors',

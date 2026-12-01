@@ -873,11 +873,13 @@ code: `@molstar/struct-plugin/testing-picks`).
   over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
   and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll
   past a height only).
-- **Text** (the Sequence node's Style: Tracks, Text, Compact; the row's "…" Style too): the text wraps whole groups of
-  10 across the band's width, its column centred, and fills the band's height as it is resized (its pane's height less
-  its inset and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar,
-  Seq\*'s; a text shorter than the room is its own height (one line, one line's). Compact is the same text in Seq\*'s
-  compact density (shorter lines). The inset is read at the mount and at each ink, never a frame; the legend row takes
+- **Text** (the Sequence node's Style: Tracks, Text; the row's "…" Style too): the text wraps whole groups of 10 across
+  the band's width, its column centred, and fills the band's height as it is resized (its pane's height less its inset
+  and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar, Seq\*'s; a
+  text shorter than the room is its own height (one line, one line's). Compact, Text's option (a switch under Text in
+  the inspector, an item under Text in the "…" Style while Text is the style; style `compact`), is the same text in
+  Seq\*'s compact density (shorter lines). Why an option: two kinds of band, the author (2026-12-01): "should be option
+  of text, not a separate category". The inset is read at the mount and at each ink, never a frame; the legend row takes
   no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
@@ -891,15 +893,15 @@ code: `@molstar/struct-plugin/testing-picks`).
   with Every chain apart, Follow automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`,
   unpicked when the structure goes, EC-37).
 - **The inspector** (`SequenceInspectorModel`, the chunk `inspectors.ts` loaded at the first pick): its header
-  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's), Letters (a select: Plain,
-  Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names, ui's styles §5), Chains (All or None
-  as a strip, its value "2 of 4" while picked by hand; a search by chain id, label or author; the checklist, virtual,
-  seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
-  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
-  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
-  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
-  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
-  list: a structure of 1,000 chains is usable.
+  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's; under Text its Compact
+  switch), Letters (a select: Plain, Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names,
+  ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
+  or author; the checklist, virtual, seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`;
+  Every chain apart) through one `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and
+  Legend (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order),
+  an eye each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one
+  `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2).
+  Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).

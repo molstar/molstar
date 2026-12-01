@@ -22,11 +22,19 @@ import { VirtualList } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, SwitchRow, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { SequenceChain, SequenceStyle } from '@molstar/struct-plugin/default';
+import type { SequenceChain } from '@molstar/struct-plugin/default';
 import { Choice } from '../field-row.js';
 import { Eye } from '../scene/scene-eye.js';
 import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
-import { bandShownFor, LetterSchemes, StyleOptions, toggleBand } from './sequence-menu.js';
+import {
+  bandShownFor,
+  LetterSchemes,
+  type StyleKind,
+  StyleOptions,
+  styleKind,
+  styleOf,
+  toggleBand,
+} from './sequence-menu.js';
 
 /** The checklist's height (px): seven rows, then it scrolls (a long list never pushes the tracks away). */
 export const ChecklistHeightPx = 7 * 24;
@@ -84,7 +92,11 @@ export function SequenceInspector(props: {
   const seq = model.seq;
   const shown = bandShownFor(seq, props.structure);
   const toggle = () => toggleBand(seq, props.run, props.structure);
-  const style = derive(model.style, (s): Exclude<SequenceStyle, 'none'> | undefined => (s === 'none' ? undefined : s));
+  const style = derive(model.style, (s): Exclude<StyleKind, 'none'> | undefined =>
+    s === 'none' ? undefined : (styleKind(s) as Exclude<StyleKind, 'none'>),
+  );
+  const isText = derive(model.style, (s) => styleKind(s) === 'text');
+  const compact = derive(model.style, (s) => s === 'compact');
   const chainsMode = derive(model.chainsMode, (m): Exclude<ChainsMode, 'some'> | undefined =>
     m === 'some' ? undefined : m,
   );
@@ -119,17 +131,16 @@ export function SequenceInspector(props: {
               options={StyleOptions.filter(([value]) => value !== 'none').map(([value, label]) => ({
                 value,
                 label,
-                icon:
-                  value === 'tracks'
-                    ? ('chart-gantt' as const)
-                    : value === 'compact'
-                      ? ('list' as const)
-                      : ('align-left' as const),
+                icon: value === 'tracks' ? ('chart-gantt' as const) : ('align-left' as const),
               }))}
               value={style}
-              onChange={(s) => void model.setStyle(s)}
+              onChange={(s) => void model.setStyle(styleOf(s, model.style.value))}
             />
           </div>
+          {/* Text's option: shorter lines (Seq*'s compact density), shown under Text only */}
+          <Show when={isText}>
+            {() => <SwitchRow label="Compact" on={compact} onChange={(on) => void model.setCompact(on === true)} />}
+          </Show>
           {/* a scheme picked once, of long names: a select (ui styles §5, when a strip fits) */}
           <FormGroup>
             <Choice

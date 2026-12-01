@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { BandMaxShare } from '../bands.js';
 import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
+import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { crowdedCif, defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -443,7 +444,27 @@ describe('the Sequence node in Scene', () => {
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
     // Style and Chains are modes flipped (strips); Letters a scheme of long names, a select (ui styles §5)
     const strips = [...i.querySelectorAll('[role="radiogroup"]')].map((g) => g.textContent);
-    expect(strips).toEqual(['TracksTextCompact', 'AllNone']);
+    expect(strips).toEqual(['TracksText', 'AllNone']);
+    // Compact is Text's option, under it only (the menu's too): Text picked, it shows; on, the compact text; off, Text
+    const switchOf = () => inspector().querySelector<HTMLElement>('[role="switch"][aria-label="Compact"]');
+    const hasCompact = () => !!switchOf();
+    expect(hasCompact()).toBe(false);
+    const styleMenu = () => sequenceMenu(plugin, m!.viewer.run, plugin.models.sequence.structure.value!)[1].items!;
+    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'None']);
+    [...i.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Text')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('text');
+    expect(hasCompact()).toBe(true);
+    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'None', 'Compact']);
+    switchOf()!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('compact');
+    // Text stays the style shown; Tracks takes Compact away
+    expect(inspector().querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe('Text');
+    [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Tracks')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('tracks');
+    expect(hasCompact()).toBe(false);
     const letters = i.querySelector<HTMLButtonElement>('button[aria-label="Letters"]')!;
     expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
     expect(letters.textContent).toContain('Plain');
