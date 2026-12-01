@@ -89,6 +89,11 @@ Entries as `feedback.md` › How to add an entry:
   "the compact version should be option of "text", not a separate category") — minor —
   shots/review-sequence-style-compact.png — decision: open
 
+- The sequence band, the chain names on the ruler (a many-chain entry: A, B, C … O) — saw: the names sit higher than the
+  residue numbers (not on their baseline) and in a larger font — expected: aligned with the numbers vertically, a
+  smaller bold font (the author: "maybe smaller and bold instead?") — minor — shots/review-band-chain-labels.png —
+  decision: open
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
