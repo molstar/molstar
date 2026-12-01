@@ -130,6 +130,8 @@ describe("Scene's other rows", () => {
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
     await click(button(cell, 'Show or hide Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(true);
+    // the row owns the cell: Shapes does not list it again
+    expect(scene().querySelector('[data-scene-key="section:shapes"]')).toBeNull();
     await click(button(placeRow('core.other.unit-cell'), 'Show or hide Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
   });

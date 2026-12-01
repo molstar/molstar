@@ -5,6 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ModelUnitcell3D } from '@molstar/plugin/state/transforms/structure/unitcell';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { StructureFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -15,7 +16,6 @@ import {
   type SceneTestPlugin,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
-import { UnitCellTag } from '../index.js';
 import { countingProperty } from '../../../models/_test/property-fixture.js';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -262,10 +262,21 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect(p.models.scene.get(cell!.id)?.visible).toBe(false);
   });
 
-  it('the cell is tagged with its structure (its Scene row finds it), and a structure with a crystal cell says so in its facts', async () => {
+  it("the cell is the model's (owned by its structure's row, one a model), and a structure with a crystal cell says so in its facts", async () => {
     await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
     const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');
-    expect(cell?.tags).toContain(UnitCellTag(one.structure));
+    expect(cell).toMatchObject({ owned: true, model: p.models.scene.get(one.structure)?.model });
+    expect(cell!.model).toBeTruthy();
+  });
+
+  it("a cell made some other way (a preset's, a session's) is the model's: found, never a second", async () => {
+    const modelRef = p.engine.state.data.cells.get(one.structure)!.transform.parent;
+    await p.engine.build().to(modelRef).apply(ModelUnitcell3D).commit();
+    const shapes = () => p.models.scene.roots.value.filter((n) => n.kind === 'shape');
+    expect(shapes()).toHaveLength(1);
+    expect(shapes()[0]).toMatchObject({ owned: true, model: p.models.scene.get(one.structure)?.model });
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(false);
+    expect(shapes()).toHaveLength(1);
     const facts = p.models.scene.facts(one.structure);
     await p.settle();
     expect(facts.value).toMatchObject({ spaceGroup: expect.any(String) });

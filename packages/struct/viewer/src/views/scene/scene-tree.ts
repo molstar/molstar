@@ -342,7 +342,8 @@ export class SceneTreeModel {
       name(structures);
       for (const s of structures) node(s, 0);
       for (const [section, , kinds] of Sections) {
-        const members = roots.filter((n) => kinds.includes(n.kind));
+        // a shape a row owns (the unit cell) is that row's, not listed again
+        const members = roots.filter((n) => kinds.includes(n.kind) && !n.owned);
         if (!members.length) continue;
         const key = `section:${section}`;
         if (row({ type: 'section', key, level: 0, expandable: true, section, count: members.length })) {

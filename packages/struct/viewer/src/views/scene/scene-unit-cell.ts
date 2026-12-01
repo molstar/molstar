@@ -5,11 +5,10 @@
  */
 
 // Scene's Unit cell row (viewer › Scene › Extras): a structure with a crystal cell gets a row in Extras, off until its
-// eye is pressed (`structure.show-unit-cell`); a structure without a cell has none. A Scene other row part like an
+// eye is pressed (`structure.show-unit-cell`); a structure without a cell has none. One cell a model. A Scene other row part like an
 // extension's.
 
 import { derive } from '@molstar/core/reactive';
-import { UnitCellTag } from '@molstar/struct-plugin';
 import type { SceneOtherRowOn, SceneOtherRowPart } from '../../spec.js';
 
 export const UnitCellRowId = 'core.other.unit-cell';
@@ -26,8 +25,9 @@ export const UnitCellRow: SceneOtherRowPart = {
   line: (on) => derive(facts(on), (f) => (f !== 'pending' && f.spaceGroup) || ''),
   eye: {
     shown: (on) =>
-      derive(on.plugin.models.scene.roots, (roots) =>
-        roots.some((n) => n.kind === 'shape' && n.visible && n.tags.includes(UnitCellTag(on.structure))),
+      // one cell per model, tagged or not (a preset's, a session's): the shape that owns the structure's model
+      derive([on.plugin.models.scene.roots, on.plugin.models.scene.node(on.structure)], (roots, s) =>
+        roots.some((n) => n.owned && n.visible && s?.model !== undefined && n.model === s.model),
       ),
     command: 'structure.show-unit-cell',
   },

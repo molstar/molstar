@@ -138,7 +138,7 @@ export { Scene, type SceneNodeParams, type ScenePick, type ScenePickArgs } from 
 export { sceneDisplayLabels } from './models/scene-labels.js';
 export { Security } from './features/security/index.js';
 export { Settings } from './features/settings/index.js';
-export { Structure, UnitCellTag } from './features/structure/index.js';
+export { Structure } from './features/structure/index.js';
 export type { StructurePropertyRow } from './features/structure/index.js';
 export { Session } from './session/index.js';
 

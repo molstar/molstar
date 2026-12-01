@@ -566,8 +566,9 @@ row has them.
 
 - **The Unit cell row** (`UnitCellRow`, `scene-unit-cell.ts`: a part like an extension's, one of `DefaultParts`): a
   structure with a crystal cell (`SceneFacts.spaceGroup`) gets it, its line the space group, its eye off until pressed
-  (`structure.show-unit-cell`, which tags the cell it makes `unit-cell:<structure>`: the eye's state is the tagged shape
-  node's). Why per structure: the row finds its own cell by the tag.
+  (`structure.show-unit-cell`; the eye's state is the visible `owned` shape node of the structure's model, however it
+  was made). Why per model: one cell a model, found tagged or not. An `owned` shape (a row's own) is not listed again
+  under Shapes.
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
@@ -1543,8 +1544,10 @@ why, where the browser offers no session).
   (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
   storage is unavailable). The app's spec starts from it and keeps each change; its `index.html` reads the same key in a
   tiny inline script before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so
-  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). Why:
-  the plugin's stores are memory in the app (no browser storage port), and the first paint cannot wait for the app.
+  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). The
+  app keeps `<html>` in step with each change (what body-mounted menus read) and stops with the viewer; an embedded
+  viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and
+  the first paint cannot wait for the app.
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
   every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
   the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's

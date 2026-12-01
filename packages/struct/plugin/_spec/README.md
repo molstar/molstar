@@ -1558,8 +1558,9 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
-  its eye; tagged `unit-cell:<structure>` (`UnitCellTag`) and found by it, so a structure's row follows its own cell;
-  `SceneFacts.spaceGroup` says which structures have a crystal cell.
+  its eye; one cell a model, found whether a command or a preset made it (the node is `owned`, its `model` the
+  structure's: Scene's Extras row shows it and Shapes does not list it again); `SceneFacts.spaceGroup` says which
+  structures have a crystal cell.
 
 ## Properties
 
