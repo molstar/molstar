@@ -19,7 +19,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
       running and fix these!"; "make the memory fix a lane after the measurement"): the quick lane's heap per file
       measured, then a lane fixes what holds the memory
 - [ ] **Stage B**
-  - [ ] **PLUGIN-FIXES** (strong) R1, R6, R8, O1: the second press, the events, the leaks, `group()` after dispose,
+  - [x] **PLUGIN-FIXES** (strong, `44f98e5e3`) R1, R6, R8, O1: the second press, the events, the leaks, `group()` after dispose,
         `framePadding`, the suspected three, config read or dropped
   - [ ] **EXT-STORIES** (Sonnet) A3: an entry for each extension with a Struct* part
 - [ ] **Stage C**
