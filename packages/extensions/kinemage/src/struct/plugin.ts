@@ -9,7 +9,16 @@
 // only by the stub's `load`.
 
 import type { StructExtension } from '@molstar/struct-plugin';
-import { KINFormatProvider } from '../model.js';
+import {
+  KINFormatProvider,
+  KinemageShapeLinesProvider,
+  KinemageShapeMeshProvider,
+  KinemageShapePointsProvider,
+  KinemageShapeSpheresProvider,
+  KinemageVisibilityController,
+  ParseKinemage,
+  SelectKinemage,
+} from '../model.js';
 import { KinemageId, KinFormatInfo } from './types.js';
 
 /** Kinemage, loaded: what the stub (`Kinemage`) declares. */
@@ -19,5 +28,16 @@ export const KinemageLoaded: StructExtension = {
   formats: [KinFormatInfo],
   engineHook({ registrar }) {
     registrar.registryEntry({ formats: [KINFormatProvider] });
+  },
+  session: {
+    transformers: [
+      ParseKinemage,
+      SelectKinemage,
+      KinemageVisibilityController,
+      KinemageShapePointsProvider,
+      KinemageShapeLinesProvider,
+      KinemageShapeMeshProvider,
+      KinemageShapeSpheresProvider,
+    ] as never[],
   },
 };

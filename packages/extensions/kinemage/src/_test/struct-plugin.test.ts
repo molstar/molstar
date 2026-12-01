@@ -54,4 +54,31 @@ describe('Kinemage (Struct*)', () => {
       ['shape', 'Spheres'],
     ]);
   });
+
+  it('a session holding a kinemage opens in a fresh plugin: its kinds load the part, its nodes made', async () => {
+    const spec = () => ({ features: DefaultStructPluginSpec().features, replace: true, extensions: [Kinemage] });
+    plugin = await testStructPlugin(spec());
+    expect(
+      (await plugin.api.data.loadFiles({ files: [{ name: 'test.kin', bytes: new TextEncoder().encode(Kin) }] })).ok,
+    ).toBe(true);
+    await plugin.settle();
+    const saved = await plugin.commands.run('session.save' as never, { form: 'archive' } as never);
+    expect(saved.ok, saved.ok ? '' : saved.message).toBe(true);
+    const file = (saved as { value: { name: string; bytes: Uint8Array } }).value;
+    await plugin.dispose();
+    plugin = await testStructPlugin(spec());
+    expect(state(plugin)).toBe('stub');
+    const opened = await plugin.commands.run(
+      'session.open' as never,
+      { file: { name: file.name, bytes: file.bytes }, confirm: true } as never,
+    );
+    expect(opened.ok, opened.ok ? '' : opened.message).toBe(true);
+    await plugin.settle();
+    expect(state(plugin)).toBe('loaded');
+    // the kinemage's own nodes made (its kinds load the part); the shapes' representations, the engine's
+    // `shape-representation-3d`, are in no composition yet (Struct*'s TODO): kept as placeholders, the only issue
+    const issues = (opened as { value: { issues: { message: string }[] } }).value.issues.map((i) => i.message);
+    expect(issues).toEqual(['"shape-representation-3d" is not in this composition: kept as a placeholder']);
+    expect(issues.some((m) => m.includes('sb-kinemage'))).toBe(false);
+  });
 });

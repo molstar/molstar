@@ -115,6 +115,10 @@
   set keeps its colors until drawn again.
 - **Kinemage's rail tab** (EXT-ANALYSIS, slice-6): the `.kin` format is composed; the conditional tab "Kinemage" (views,
   frames, masters, groups with eyes, Next frame) is not, so those are not reachable in the Struct\* viewer yet.
+- **The engine's shape representation in sessions** (EXT-ANALYSIS fix round, slice-6): no composition lists
+  `shape-representation-3d`, so a session's shapes drawn by it (Kinemage's lists, SB NCBR's tunnels) open as
+  placeholders. Listing it is not enough: its params depend on its input (`a.data.params`), so the session language
+  reads them as `BaseGeometry`'s and refuses the session; it needs an open kind (a built-in's, with a reason).
 - **The Tunnels row** (EXT-ANALYSIS, slice-6): SB NCBR's tunnels are the scene's root shapes (v5's); the design's Scene
   other row "Tunnels" (a list with label, type, color, eye, focus) is not built.
 - **Model export's PDB** (EXT-ANALYSIS, slice-6): v5's model export is the built-in `export.models` (mmCIF, BinaryCIF, a

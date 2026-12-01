@@ -21,3 +21,17 @@ export const KinFormatInfo: StructFormat = {
   extensions: ['kin'],
   binary: false,
 };
+
+/**
+ * The kinemage's transformers as session kinds (plugin › Session › Data: `ns.x` is `ns:x`): a session holding one
+ * loads the extension first.
+ */
+export const KinemageSessionKinds = [
+  'sb-kinemage:sb-kinemage-parse',
+  'sb-kinemage:sb-kinemage-select',
+  'sb-kinemage:sb-kinemage-visibility-controller',
+  'sb-kinemage:sb-kinemage-shape-points-provider',
+  'sb-kinemage:sb-kinemage-shape-lines-provider',
+  'sb-kinemage:sb-kinemage-shape-mesh-provider',
+  'sb-kinemage:sb-kinemage-shape-spheres-provider',
+];

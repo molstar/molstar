@@ -9,6 +9,9 @@ This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code
 - **Lazy** (plugin › Extensions › Lazy): the stub declares the format (`KIN`, the engine reader's name; text, category
   `other`: its reader's visuals, not the structure presets); a `.kin` file opened through Home's Open files or a drop
   loads the part (EC-54), then is read. The loaded part is `src/struct/plugin.ts`.
+- **Sessions**: its transformers (`sb-kinemage.*`) are its session kinds (`sb-kinemage:*`), declared by the stub: a
+  session holding a kinemage loads the part first (EC-140). The shapes' representation is the engine's
+  `shape-representation-3d`, which no composition lists yet: kept as placeholders in a fresh plugin (Struct\*'s TODO).
 - **The engine hook** registers v5's reader (`KINFormatProvider`: the parse, a visibility controller per kinemage, a
   shape per list kind: dots, vectors, ribbons, balls), undone with the part. Each shape is a root of the scene, with its
   eye.
