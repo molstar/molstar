@@ -44,6 +44,10 @@ your worktree: `review-snapshots-*`, `review-story-counter.png`, `review-preset-
 8. **The console's `set transparency, 1`**: "Made 164 atoms 0% transparent" for 1 (and for `cartoon_transparency, 1`);
    0.5 gives 50 %. PyMOL's 1 is fully transparent: fix it in the PyMOL transpiler or the console's mapping, with a test.
 
+9. **Enter on a tree row picks only** (decided: "yes, pick only", 2026-12-01): in Scene (and any tree where Space is the
+   eye), Enter picks the row as a click does, Shift+Enter adds; it no longer also focuses it (the camera and the
+   surroundings); focusing stays the Focus action's. The tree spec says so.
+
 **How**: tests per §tests-replace (each behaviour in its contract test; item 1's test red on its parent); **the look
 in the app** (1TQN for the camera; 1CBS with three snapshots added; an MVS story for Story and thumbnails, e.g. the
 MolViewSpec features overview): use every control each item names in a fresh tab of the built app
@@ -53,7 +57,7 @@ camera across the transition (a few reads of its position during the duration), 
 
 **Where**: a worktree at `.claude/worktrees/playback` (made by the orchestrator). Touches the camera feature, Snapshots
 and Story (plugin and viewer), Export's files card, the command menu's Preset (the preview), the PyMOL transpiler or the
-console's mapping. Not: the band, the selection (SEQUENCE-2). Engine files (`packages/graphics`, `model`, `core`) only
+console's mapping, Scene's row keys (item 9). Not: the band, the selection (SEQUENCE-2). Engine files (`packages/graphics`, `model`, `core`) only
 with the author's word. Headers per `AGENTS.md`. Hot files never staged: the lockfile, manifests, configs, `.v6/`,
 `.scaffolds/`, `packages/struct/TODO.md`. Never `git stash`. Write only in your worktree and your own temporary space.
 Never touch the network except the app's own loads in the look.

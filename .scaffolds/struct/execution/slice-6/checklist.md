@@ -30,7 +30,7 @@
       as Text's option; one panel background; the dark wells' contrast
 - [ ] **PLAYBACK** (strong) the camera's snapping transitions; Snapshots' row selection and ⋯; Play's transitions; Story's
       counter popover; the thumbnail placeholder; the state server out of the viewer; Preset's preview off; the
-      console's `transparency, 1`
+      console's `transparency, 1`; Enter on a tree row picks only
 
 <!-- Gate 1 -->
 
