@@ -112,8 +112,8 @@ Entries as `feedback.md` › How to add an entry:
     on a colored selection.
   - **Decided: an option.** Adaptive marking becomes a setting beside the colors (Settings › Marking, e.g. "Adapt the
     selection color to contrast"); off, the mark is the canvas's `selectColor`, `selectEdgeColor` and `highlightColor`
-    exactly as set. Proposed default: off, so a set color is what is drawn; the author to confirm. Through the look's
-    props, never beside them (`fixes-fit-architecture`); the spec's Marks section says so.
+    exactly as set. Default: off, so a set color is what is drawn (the author, 2026-12-01: "Yes, off by default").
+    Through the look's props, never beside them (`fixes-fit-architecture`); the spec's Marks section says so.
 
 ### The sequence band and the model: unobserved residues
 
