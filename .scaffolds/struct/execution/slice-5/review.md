@@ -28,6 +28,40 @@ Entries as `feedback.md` › How to add an entry:
   clipping?"; one shared icon-strip size) — shots/review-clipping-cut-icons.png as the reference — minor —
   shots/review-measure-icons.png — decision: open
 
+### Scene: the representation's form
+
+- Scene › a representation › the form's Type (1TQN, Polymer) — saw: Molecular surface picked in the type strip, but the
+  Type menu lists only Cartoon, Ball & Stick, Spacefill, Non-covalent Interactions; v5's other types (Putty, Backbone,
+  Gaussian surface, Point, Line, Carbohydrate, Ellipsoid, Label, Orientation, Plane, Gaussian volume) are absent —
+  expected: v5's list, the current type always in it — major — shots/review-repr-type-menu.png — decision: open
+- Scene › a representation › the form's Color theme — saw: Atom Property, Chain Property (Chain Id, Entity Id),
+  Miscellaneous, Symmetry — expected: v5's whole list (Chain Instance, Entity Source, Model Index, Polymer Chain Id,
+  Residue Property, …) — major — shots/review-color-theme-v6.png, shots/review-color-theme-v5.png — decision: open. The
+  author: "is the registry set up correctly?"
+  - **Diagnosis (the orchestrator, 2026-12-01; read, not yet proven by a test)**: the registries are set up as designed.
+    Representation types and color themes load on first use, to keep the bundle small: `LazyRepresentations`,
+    `LazyThemes` and `engine-themes.ts` (plugin › Themes › On demand). But the form is built from the transform cell's
+    own `definition` (`scene.read-node`), which is the engine's param definition. That definition lists only what is
+    registered at that moment, so a type or theme that hasn't loaded yet never appears. Molecular surface is likely
+    missing for a second reason: the inspector makes its form once, from the first inspection's definition
+    (`scene-inspector.ts` ~168), and keeps it after the type changes. The swatches and the Styles view are right because
+    they read the themes catalog (`themes.choices`, with `look.load-themes` for the engine's others); the full form
+    never does. The engine composition also has no on-demand entry for most of v5's types (Putty, Backbone, Point, …),
+    so they can't be reached at all.
+  - **Fix direction**: the form's `type` and `colorTheme` options come from the plugin's catalog: every type and theme,
+    lazy ones listed by name. Picking one registers it first (`ensureLookNames`), then updates. The inspector rebuilds
+    its form when the definition changes. v5's missing types get on-demand entries. Per `fixes-fit-architecture`:
+    through the themes model and the look registry, never a list kept in the view.
+
+### State tree
+
+- State tree, the first open after the app starts (1TQN loaded) — saw: the panel empty; after a page reload it shows the
+  tree — expected: the tree on the first open — major — decision: open. The author: "do we have a problem with lazy
+  loading things?" Lead (not yet reproduced): the panel is a lazy chunk (`loadStateTreePage`, `state-tree-view.ts:14`).
+  If it only listens for changes and never reads the tree as it is when it mounts, it shows nothing until something
+  changes. After a reload the chunk is cached and loads before the structure, so it catches the load's events. To be
+  checked together with the form above: both read state that something else filled before they existed.
+
 ### The status toast
 
 - The status toast ("Loaded 1TQN", "Polymer shown as Molecular Surface", with Undo) — saw: the countdown bar under the
