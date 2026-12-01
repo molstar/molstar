@@ -85,6 +85,30 @@ describe('save and open', () => {
     expect(a.models.savedViews.value.map((v) => v.name)).toEqual(['Front', 'Other']);
   });
 
+  it('EC-316: the palette is saved with the scene; a session without one opens with `config.themes.palette.legacy`', async () => {
+    const palette = () =>
+      (a.plugin.models as unknown as { looks: { palette: { value: unknown } } }).looks.palette.value;
+    await load1cbs(a.engine);
+    await a.settle();
+    expect(palette()).toBe(a.plugin.config.themes.palette.default);
+    await a.run('representation.set-palette', { palette: 'colorblind' });
+    const withPalette = await save(a);
+    expect(sessionCodecs.sexpr.print(await treeOf(withPalette.bytes))).toContain('(palette');
+    // without the scene: no palette in it
+    const without = await save(a, { include: ['data'] });
+    expect(sessionCodecs.sexpr.print(await treeOf(without.bytes))).not.toContain('(palette');
+    await a.run('session.clear', { confirm: true });
+    // a cleared session's palette is a new scene's
+    expect(palette()).toBe(a.plugin.config.themes.palette.default);
+    await open(a, withPalette);
+    expect(palette()).toBe('colorblind');
+    await open(a, without);
+    expect(palette()).toBe(a.plugin.config.themes.palette.legacy);
+    // the open is one step: undone, the palette before it
+    await a.run('history.undo');
+    expect(palette()).toBe('colorblind');
+  });
+
   it('a session saved by the default spec opened by the minimal and saved again is equal by value (EC-141)', async () => {
     const one = await load1cbs(a.engine);
     await a.run('scene.set-visibility', { node: one.cartoon, visible: false });

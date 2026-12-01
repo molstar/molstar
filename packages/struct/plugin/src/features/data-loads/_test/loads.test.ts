@@ -137,6 +137,18 @@ describe('data.load-entry', () => {
     expect(one.value.structures).toHaveLength(1);
   });
 
+  it('a load that names no hierarchy takes `config.presets.defaultHierarchy`', async () => {
+    const q = await make({ config: { presets: { defaultHierarchy: 'all-models' } } });
+    const all = await ok<LoadResult>(q.api.data.loadEntry({ ids: '1grm' }));
+    expect(all.value.structures.length).toBeGreaterThan(1);
+    await q.dispose();
+    // one the loads do not build: refused as when named
+    const other = await make({ config: { presets: { defaultHierarchy: 'crystal-contacts' } } });
+    const r = await other.api.data.loadEntry({ ids: '1cbs' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.detail).toMatchObject({ code: 'struct.data.no-hierarchy' });
+  });
+
   it('a hierarchy preset the loads do not build fails, the checkpoint restored (EC-51)', async () => {
     const q = await make();
     const r = await q.api.data.loadEntry({ ids: '1cbs', hierarchy: 'crystal-contacts' });

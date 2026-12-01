@@ -122,7 +122,7 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         ctx.config,
         (ref) => ctx.engine.state.data.cells.get(ref)?.transform.tags,
       );
-      const palette = new PaletteLevel(ctx.config.themes.palette.default);
+      const palette = new PaletteLevel(ctx.config.themes.palette.default, ctx.config.themes.palette.legacy);
       const look = new LookLevel(ctx.engine);
       // a lazy extension's themes: listed by its stub, its load registers them (plugin › Themes › On demand)
       const registry = new LookRegistry(

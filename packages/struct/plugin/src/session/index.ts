@@ -256,8 +256,15 @@ function isEmpty(engine: PluginContext, part: SessionPart) {
     part.placeholders.value.length === 0 &&
     engine.managers.snapshot.state.entries.size === 0 &&
     part.passthrough.value.length === 0 &&
-    part.levels().every((l) => !l.session || l.session.items(l.checkpoint()).length === 0)
+    // a level as a cleared session has it (none for a list; the default palette) is empty
+    part
+      .levels()
+      .every((l) => !l.session || sameItems(l.session.items(l.checkpoint()), l.session.items(l.session.value([]))))
   );
+}
+
+function sameItems(a: readonly { id: string; value: unknown }[], b: readonly { id: string; value: unknown }[]) {
+  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Everything loaded removed, the story and the placeholders with it. */

@@ -291,7 +291,10 @@ export async function applySession(
     if (!d) continue;
     owned.add(d.kind);
     const node = child(root, d.kind);
-    if (!node) continue;
+    if (!node) {
+      if (d.absent) await level.restore(d.absent());
+      continue;
+    }
     const items = (node.children ?? [])
       .filter((n) => n.kind === d.item && n.id !== undefined)
       .map((n) => ({ id: d.refs ? reader.ref(n.id!) : n.id!, value: decodeValue(n.params?.[d.param] ?? null, ctx) }));

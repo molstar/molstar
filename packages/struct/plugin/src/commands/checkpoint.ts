@@ -35,6 +35,11 @@ export interface CheckpointSession {
   items(value: unknown): readonly SessionLevelItem[];
   /** Items as the level's value (what `restore` takes). */
   value(items: readonly SessionLevelItem[]): unknown;
+  /**
+   * The value an opened session without this level's node restores (the palette's legacy one, EC-316); none: the level
+   * stays as it is.
+   */
+  absent?(): unknown;
 }
 
 /** A level of the session the plugin keeps itself (named selections, sequences' edits): saved and restored with it. */
