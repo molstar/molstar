@@ -146,15 +146,34 @@ export class SnapshotsPanelModel {
     this.steps = snaps.steps;
     this.current = snaps.current;
     this.playing = snaps.playing;
-    this.rows = derive(snaps.steps, (steps) =>
-      steps.map((s, i) => ({
-        key: s.key,
-        number: i + 1,
-        title: s.title,
-        line: firstLine(s.description),
-        image: s.image,
-      })),
-    );
+    // a row the same as before is the same value: the list keeps its node (and the focus) when the steps are written
+    // again unchanged (an apply writes them), as `For` keeps an entry only for the same item (dom §5, `For`)
+    let previous = new Map<string, SnapshotRow>();
+    this.rows = derive(snaps.steps, (steps) => {
+      const next = new Map<string, SnapshotRow>();
+      const rows = steps.map((s, i) => {
+        const row: SnapshotRow = {
+          key: s.key,
+          number: i + 1,
+          title: s.title,
+          line: firstLine(s.description),
+          image: s.image,
+        };
+        const old = previous.get(s.key);
+        const kept =
+          old &&
+          old.number === row.number &&
+          old.title === row.title &&
+          old.line === row.line &&
+          old.image === row.image
+            ? old
+            : row;
+        next.set(s.key, kept);
+        return kept;
+      });
+      previous = next;
+      return rows;
+    });
     this.count = derive(snaps.steps, (s) => s.length);
     this.playable = derive(this.count, (n) => n > 1);
     const layout = host.plugin.models.settings.group('layout');

@@ -78,10 +78,14 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(button(panel(), 'Play the story')?.disabled).toBe(false);
   });
 
-  it('a click or Enter applies a row; the editor follows', async () => {
-    rows()[1].click();
+  it('a click or Enter applies a row; the editor follows; the row keeps its node and the focus', async () => {
+    const row = rows()[1];
+    row.focus();
+    row.click();
     await settle();
     expect(plugin.models.snapshots.current.value).toBe('site');
+    expect(rows()[1]).toBe(row);
+    expect(document.activeElement).toBe(row);
     key(rows()[2], 'Enter');
     await settle();
     expect(plugin.models.snapshots.current.value).toBe('ligand');
