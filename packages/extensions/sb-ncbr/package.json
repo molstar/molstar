@@ -29,6 +29,7 @@
       "import": "./lib/struct-viewer.js"
     },
     "./struct/section": null,
+    "./struct/charges-section": null,
     "./_test/*": null
   },
   "files": [
