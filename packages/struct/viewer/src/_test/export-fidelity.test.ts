@@ -20,7 +20,7 @@ import {
 } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
-// v5's screenshot and state controls and Prism's Export sections, each run where it is now (viewer › Export; the
+// v5's screenshot and state controls and the Export sections, each run where it is now (viewer › Export; the
 // slice's v5 fidelity: a row is a run, not a line in a table). v5's params are read from its source, so a param v5
 // gains is a row this file lacks.
 
@@ -173,7 +173,7 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
   });
 });
 
-describe("v5's state and Prism's Export sections → the Export tab's sections", () => {
+describe("v5's state and the Export sections → the Export tab's sections", () => {
   it('v5 Save state (.molj) and Save session (.molx) with Save Options → Session & state (.molsj, .molsx)', async () => {
     const m = new ExportFilesModel(plugin, ports);
     // v5's options: the levels (canvas3d and interactivity the scene's), image (a thumbnail); no duration here (a snapshot's)
@@ -211,7 +211,7 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
     expect(plugin.commands.get('export.geometry')).toBeUndefined();
   });
 
-  it("Prism's sections, in its order: Image & animation, Camera, Session & state, Upload, Geometry, Models", () => {
+  it('the sections, in their order: Image & animation, Camera, Session & state, Upload, Geometry, Models', () => {
     // the tab's order (export.test.tsx draws it); Animation only with an `export-output` part composed
     expect(image().mode.value).toBe('image');
     expect(outputsTitle([])).toBe('Image');

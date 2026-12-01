@@ -31,12 +31,6 @@
       "private": false
     },
     {
-      "name": "@molstar/prism-viewer-app",
-      "path": "apps/prism-viewer",
-      "kind": "app",
-      "private": true
-    },
-    {
       "name": "@molstar/struct-viewer-app",
       "path": "apps/struct-viewer",
       "kind": "app",
@@ -171,12 +165,6 @@
     {
       "name": "@molstar/bond-providers-example",
       "path": "examples/bond-providers",
-      "kind": "example",
-      "private": true
-    },
-    {
-      "name": "@molstar/minimal-prism-viewer-example",
-      "path": "examples/minimal-prism-viewer",
       "kind": "example",
       "private": true
     },
@@ -409,36 +397,6 @@
       "private": false
     },
     {
-      "name": "@molstar/ai",
-      "path": "packages/ai",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-ui",
-      "path": "packages/prism/ui",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-assistant",
-      "path": "packages/prism/assistant",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-stories",
-      "path": "packages/prism/stories",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-viewer",
-      "path": "packages/prism/viewer",
-      "kind": "library",
-      "private": true
-    },
-    {
       "name": "@molstar/plugin-headless",
       "path": "packages/plugin/headless",
       "kind": "library",
@@ -527,36 +485,6 @@
       "path": "packages/ui",
       "kind": "library",
       "private": false
-    },
-    {
-      "name": "@molstar/seq-core",
-      "path": "packages/sequences/core",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-viewer",
-      "path": "packages/sequences/viewer",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-nightingale",
-      "path": "packages/sequences/nightingale",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-scripts",
-      "path": "packages/sequences/scripts",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-storybook",
-      "path": "packages/sequences/storybook",
-      "kind": "storybook",
-      "private": true
     },
     {
       "name": "@molstar/seqx-core",

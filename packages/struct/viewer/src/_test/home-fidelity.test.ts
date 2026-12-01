@@ -160,7 +160,7 @@ describe("Home's wells are v5's actions, field by field", () => {
   });
 
   it("Download: the root's Download transformer (url, label, isBinary, asResponse, decompress); pasted data its own", () => {
-    // v5's and Prism's Download well is the `Download` transformer, not pasted data
+    // v5's Download well is the `Download` transformer, not pasted data
     const r = compare('data.download', {}, /^$/);
     expect(r.count).toBe(5);
     expect(r.missing).toEqual([]);

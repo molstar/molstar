@@ -494,7 +494,7 @@ async function pipeline(results: Record<string, StageResult>): Promise<void> {
     true,
   );
   await stage('component:polymer-derived', results, () => (c ? touchDerived(c) : undefined));
-  // a rigid move (`TransformStructureConformation`: superposition, Prism's structure move): the moved structure and its
+  // a rigid move (`TransformStructureConformation`: superposition, Struct*'s structure move): the moved structure and its
   // polymer component, made again at every move, and the inter-unit bonds their representations need
   const move = Mat4.fromRotation(Mat4(), Math.PI / 6, Vec3.create(0, 0, 1));
   let moved = s;

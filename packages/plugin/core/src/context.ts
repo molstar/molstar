@@ -91,7 +91,7 @@ const REMOVED_SPEC_KEYS = ['actions', 'animations', 'customFormats'] as const;
 
 /**
  * The entries `log.entries` keeps, the last ones: every evaluated transform logs its timing, so an unbounded log grew by
- * tens of MB over a long session (perf-audit-2 12/B3). The classic Log shows the last 10, Prism's Log keeps its own 300.
+ * tens of MB over a long session (perf-audit-2 12/B3). The classic Log shows the last 10.
  */
 const LogSize = 1000;
 

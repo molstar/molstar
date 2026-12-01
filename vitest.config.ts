@@ -43,7 +43,7 @@ const tags = [
 // half the run): the quick lane skips the files tagged medium or heavy as a whole, the medium lane takes the files that
 // name the tag in an array (`tags: ['medium']`: medium tags sit in the test's own file, never in a helper; a test file
 // imported by another runs its medium tests in its own file only, as `points.test.ts` in `renderer.test.ts`). The heavy
-// lane imports every file: helpers tag its tests (`itWithin`, Seq*'s smoke stories), and it runs nightly.
+// lane imports every file: helpers tag its tests (`itWithin`), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
 // a DOM environment (jsdom, happy-dom): its files share workers apart from the Node files
 const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
@@ -64,26 +64,18 @@ const files = globSync(include, {
   });
 
 // Files share their worker's module registry (`isolate: false`): each file importing the libraries again was most of
-// the run (Mol*'s quick files, M4, 2026-10-20: 672 CPU-s isolated, 423 shared; Seq* found the same,
-// packages/sequences/AGENTS.md). Two rules keep a file's result independent of the files before it in its worker:
+// the run (Mol*'s quick files, M4, 2026-10-20: 672 CPU-s isolated, 423 shared). Two rules keep a file's result independent of the files before it in its worker:
 // no `export *` inside an import cycle (`scripts/workspace/export-star-cycles.mjs`, in `pnpm lint`), and module state a
 // file changes it restores (`vitest.setup.ts` restores spies, stubbed globals and environment variables and real timers
 // after every file). A file that mocks or resets modules runs isolated, found by reading it; so do the files below,
 // which need a registry of their own (shuffled runs find more: `vitest run --sequence.shuffle.files --maxWorkers=3`).
 const Isolated = new Set([
-  // fake frame timers must not inherit a pending tick from another file's discarded clock
-  'packages/prism/ui/src/views/canvas/_test/hover-label-frames.test.tsx',
   // asserts which languages are registered: another file's import registers them too
   'packages/query-language/src/_test/compile.test.ts',
   // lists every registered provider: another file's registrations are listed too
   'cli/state-docs/src/_test/state-docs.test.ts',
   // spies on `Vec3.orthogonalize` before `curve-segment.ts` loads and keeps it in a constant
   'packages/graphics/src/repr/structure/visual/util/polymer/_test/cartoon-geometry.test.ts',
-  // registers a stand-in encoder in Mediabunny's registry, which has no unregister
-  'packages/ai/src/narration/_test/mediabunny-containers.test.ts',
-  // asserts a viewer reads only its spec's languages: other files register languages page-wide (the seed of every
-  // viewer), which has no unregister
-  'packages/prism/viewer/src/api/_test/language-param.test.ts',
 ]);
 const isolated = (f: (typeof files)[number]) => f.mocks || Isolated.has(f.path);
 
@@ -136,7 +128,7 @@ const Alone = new Set([
   'packages/seq/examples/src/_test/trna-scale.test.ts',
 ]);
 const setupFiles = [`${import.meta.dirname}/vitest.setup.ts`];
-// `--exclude` on the command line (the particles' and Prism's tests left out of a run): a project's own `exclude`
+// `--exclude` on the command line (the particles' tests left out of a run): a project's own `exclude`
 // replaces the root's, so the patterns given are read here and added to each project's
 const cliExclude = process.argv.flatMap((a, i, all) =>
   a === '--exclude' && all[i + 1] && !all[i + 1].startsWith('--')
@@ -145,13 +137,6 @@ const cliExclude = process.argv.flatMap((a, i, all) =>
       ? [a.slice('--exclude='.length)]
       : [],
 );
-
-// Seq* (`packages/sequences`, its AGENTS.md, Tests) runs here in two projects of its own, under the same rules. Never
-// matched: the browser folders, the heap guards (`*.heap.ts`, not `*.test.*`) and the benches; its opt-in tiers
-// (`test:perf`, `test:browser`, `test:heap`, `bench`) are the packages' own scripts (`sequences/vitest.shared.ts`, the shared
-// `test-harness/src/vitest.ts`).
-const seq = 'packages/sequences/';
-const seqBrowser = /^packages\/sequences\/[^/]+\/(_test\/(.*\/)?(canvas|dom|react)\/|bench\/)/;
 
 function lane(mode: string): Lane {
   if (mode === 'test') return 'quick';
@@ -171,7 +156,7 @@ function inLane(l: Lane, f: (typeof files)[number]) {
 // here. DOM tests opt in per file with `// @vitest-environment jsdom`.
 export default defineConfig(({ mode }) => {
   const l = lane(mode);
-  const selected = files.filter((f) => inLane(l, f) && !seqBrowser.test(f.path));
+  const selected = files.filter((f) => inLane(l, f));
   const project = (name: string, list: typeof selected, isolate: boolean, groupOrder = 0) => ({
     extends: true as const,
     test: {
@@ -185,8 +170,7 @@ export default defineConfig(({ mode }) => {
     },
   });
   const alone = l === 'heavy' ? selected.filter((f) => Alone.has(f.path)) : [];
-  const molstar = selected.filter((f) => !f.path.startsWith(seq) && !alone.includes(f));
-  const seqFiles = selected.filter((f) => f.path.startsWith(seq) && !alone.includes(f));
+  const molstar = selected.filter((f) => !alone.includes(f));
   return {
     resolve: { conditions: ['molstar-src', ...defaultClientConditions] },
     ssr: { resolve: { conditions: ['molstar-src', ...defaultServerConditions] } },
@@ -222,17 +206,6 @@ export default defineConfig(({ mode }) => {
             false,
           ),
           project('unit-isolated', molstar.filter(isolated), true),
-          project(
-            'sequences',
-            seqFiles.filter((f) => !isolated(f) && !f.dom),
-            false,
-          ),
-          project(
-            'sequences-dom',
-            seqFiles.filter((f) => !isolated(f) && f.dom),
-            false,
-          ),
-          project('sequences-isolated', seqFiles.filter(isolated), true),
           // after the other projects (`groupOrder` 0), one file at a time
           project('heavy-alone', alone, true, 1),
         ].filter((p) => p.test.include.length > 0),

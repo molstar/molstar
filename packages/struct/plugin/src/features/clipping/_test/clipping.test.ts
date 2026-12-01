@@ -240,7 +240,7 @@ describe('cuts (F-CLIP-1)', () => {
   });
 });
 
-describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
+describe('the area (plugin › Tools › Clipping)', () => {
   const v = (x: ArrayLike<number>) => Array.from(x).map((n) => Math.round(n * 1000) / 1000);
   const cutObject = () => clipOf(one.cartoon).objects[0];
 

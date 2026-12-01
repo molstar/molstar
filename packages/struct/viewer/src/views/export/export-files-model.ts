@@ -90,7 +90,7 @@ export const SessionParams = {
   }),
 };
 
-/** The Models section's options (Prism's): the format, and the selection only or every structure. */
+/** The Models section's options: the format, and the selection only or every structure. */
 export const ModelsParams = {
   format: PD.Select<'mmcif' | 'bcif'>(
     'mmcif',

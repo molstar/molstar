@@ -49,7 +49,7 @@ describe('the band laid out', () => {
     expect(sections).toHaveLength(1);
     const s = section();
     expect(s.section.blocks.map((b) => b.label)).toEqual(['A', 'B', 'C', 'D', 'E']);
-    // named as the inspector names them, with no label column in the band (Prism's): the data from the band's edge
+    // named as the inspector names them, with no label column in the band: the data from the band's edge
     expect(s.tracks.map((t) => t.track.label)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
     expect(s.tracks.map((t) => t.labelText)).toEqual(['', '', '']);
     expect(s.tracks[1].box.x).toBeLessThan(24);

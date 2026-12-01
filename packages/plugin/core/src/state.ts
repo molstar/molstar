@@ -166,8 +166,8 @@ class PluginState extends PluginComponent {
   private readonly customState = new Map<string, PluginState.CustomStateEntry>();
 
   /**
-   * Registers state owned by a component outside the plugin's own state (for example the sequence viewer of Prism,
-   * `'prism-viewer.sequence'`). `getSnapshot` writes `get()` of every registered key into `snapshot.custom`;
+   * Registers state owned by a component outside the plugin's own state (for example a viewer's sequence view,
+   * `'my-viewer.sequence'`). `getSnapshot` writes `get()` of every registered key into `snapshot.custom`;
    * `setSnapshot` calls `set` after the data tree is applied, with `undefined` when the snapshot has no value for the
    * key (reset to defaults). Transition frames do not apply it. Returns the unregister function; registering a key
    * twice throws.
@@ -530,8 +530,8 @@ namespace PluginState {
     transition?: StateTransition;
     onLoadMarkdownCommands?: Record<string, any>;
     /**
-     * Owner-keyed state registered with `PluginState.registerCustomState` (for example Prism's sequence viewer,
-     * `'prism-viewer.sequence'`). Keys nobody registered are kept as they are and ignored on restore.
+     * Owner-keyed state registered with `PluginState.registerCustomState` (for example a viewer's sequence view,
+     * `'my-viewer.sequence'`). Keys nobody registered are kept as they are and ignored on restore.
      */
     custom?: { [key: string]: unknown };
   }

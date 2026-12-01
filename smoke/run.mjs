@@ -566,7 +566,7 @@ const structOnly = () => mode === 'struct';
 const browserPages = () =>
   structOnly()
     ? ['/struct/']
-    : ['/viewer/', '/library/', '/prism/', '/struct/', '/classic/viewer.html', '/classic/mvs-stories.html'];
+    : ['/viewer/', '/library/', '/struct/', '/classic/viewer.html', '/classic/mvs-stories.html'];
 
 async function browserCheck() {
   if (!(await exists(structSingle)))
@@ -578,13 +578,7 @@ async function browserCheck() {
       fail(`Browser smoke prerequisite missing: ${relative(root, join(dist, artifact))}`);
   for (const artifact of structOnly()
     ? []
-    : [
-        'viewer/molstar.js',
-        'viewer/molstar.css',
-        'mvs-stories/mvs-stories.js',
-        'mvs-stories/mvs-stories.css',
-        'prism-viewer/prism-viewer.js',
-      ]) {
+    : ['viewer/molstar.js', 'viewer/molstar.css', 'mvs-stories/mvs-stories.js', 'mvs-stories/mvs-stories.css']) {
     if (!(await exists(join(packedDistribution, 'build', artifact))))
       fail(`Classic browser smoke prerequisite missing in the packed tarball: build/${artifact}`);
   }
@@ -604,9 +598,6 @@ async function browserCheck() {
       else if (pathname === '/library/') file = join(here, 'browser/library/index.html');
       else if (pathname === '/struct/') file = join(here, 'browser/struct/index.html');
       else if (pathname === '/struct/struct-viewer.js') file = structSingle;
-      else if (pathname === '/prism/') file = join(here, 'browser/prism/index.html');
-      else if (pathname === '/prism/prism-viewer.js')
-        file = join(packedDistribution, 'build/prism-viewer/prism-viewer.js');
       else if (pathname.startsWith('/build/esm/')) file = join(packedDistribution, pathname.slice(1));
       else if (pathname === '/classic/viewer.html') file = join(here, 'browser/classic/viewer.html');
       else if (pathname === '/classic/mvs-stories.html') file = join(here, 'browser/classic/mvs-stories.html');
@@ -705,12 +696,7 @@ async function browserCheck() {
       if (pagePath === '/viewer/') {
         assert((await page.locator('canvas').count()) > 0, 'Viewer did not create a render canvas');
       }
-      if (
-        pagePath === '/viewer/' ||
-        pagePath === '/library/' ||
-        pagePath === '/prism/' ||
-        pagePath.startsWith('/classic/')
-      ) {
+      if (pagePath === '/viewer/' || pagePath === '/library/' || pagePath.startsWith('/classic/')) {
         assert(
           await page.evaluate(() => (window.smokeResult?.representations ?? 0) > 0),
           `${pagePath} loaded data but created no structure representations`,

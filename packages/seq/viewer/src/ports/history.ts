@@ -5,7 +5,7 @@
  */
 
 // Seq*'s history port (_spec/README.md "Ports", History): Seq* owns no undo stack; the host does (a structure viewer,
-// Prism, a Mol* plugin keeps one stack for everything). The port has two faces, in Seq*'s own terms:
+// Struct*, a Mol* plugin keeps one stack for everything). The port has two faces, in Seq*'s own terms:
 //
 // - the participant (the host drives Seq*): `checkpoint()` is a commit, the spec's immutable root with its revision
 //   and parents (cheap by structural sharing); `restore(c)` moves the root back (no new commit) and drops a preview;
@@ -15,7 +15,7 @@
 //   resolves a revision older than the spec's recent roots, for a rebase.
 //
 // Only spec patches enter it. Adapters live in the composition roots: `@molstar/ui/history` (`uiHistory`,
-// `hostHistory`) for the standalone viewer and Prism; none headless.
+// `hostHistory`) for the standalone viewer and a host's; none headless.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';

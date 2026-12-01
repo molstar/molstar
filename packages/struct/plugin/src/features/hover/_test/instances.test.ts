@@ -17,7 +17,7 @@ import type { Granularity } from '../../../selection/types.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { atomLoci, click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
-// All instances (plugin › Interaction › Granularity; v5's and Prism's): the level in every instance of a structure of
+// All instances (plugin › Interaction › Granularity; v5's): the level in every instance of a structure of
 // several (1CBS's crystal mates), lit by the hover and selected by a click.
 let p: PointerTestPlugin;
 let mates: Structure;

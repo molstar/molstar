@@ -230,7 +230,7 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
     saved.length = 0;
     // an archive's zip needs a stream jsdom's Blob lacks: the plugin's session tests write one
     expect(await m.saveSession('tree')).toMatch(/^Saved .*\.molsj$/);
-    // Models' form: a Format select and a Selection switch (Prism's)
+    // Models' form: a Format select and a Selection switch
     m.models.set('format', 'bcif');
     expect(m.modelFormat.value).toBe('bcif');
     expect(await m.exportModels()).toBe('Saved 1CBS.bcif');

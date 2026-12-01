@@ -11,14 +11,14 @@ import { appendFileSync } from 'node:fs';
 import { GCProfiler, getHeapStatistics } from 'node:v8';
 import { expect } from 'vitest';
 
-// The scaling tier (`test:scaling`, packages/prism/AGENTS.md: bulk operations are one change), for every package (Prism's,
-// the AI package's; beside the quick and heap tiers' harness here): a bulk path (expand all,
+// The scaling tier (`test:scaling`: bulk operations are one change), for every package (beside the quick and heap
+// tiers' harness here): a bulk path (expand all,
 // a select of many, a preset over many structures, a filter over many commands) run at n and at `factor`·n, its time
 // and its allocation compared. Linear work grows by about the factor (n log n a little more); quadratic by its square.
 // The ratio must stay under `band` (twice the factor by default: 8 for 4×), robust to a machine's noise; the positive
 // control, a deliberately quadratic path, reads about 16 and is caught. Time is the fastest of `reps` runs (the noise is
 // all upward); allocation is the bytes allocated over the run, read from the collector's own accounts (`GCProfiler`:
-// what each collection freed counted back, as Seq*'s quick tier does, alloc.ts).
+// what each collection freed counted back, as the quick tier does, alloc.ts).
 
 /** A bulk path at a size: `setup` makes its state (untimed), `run` does the bulk operation on it (timed). */
 export interface BulkCase<S> {
