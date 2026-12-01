@@ -466,8 +466,7 @@ backends.
 
 The `preferWebgl1` option and the `prefer-webgl1` URL parameter of the Viewer and the Mesoscale Explorer are removed:
 `graphicsBackend: 'webgl1'` (`graphics-backend=webgl1`) asks for WebGL1. The default is `graphicsBackend: 'auto'`
-(WebGPU where it has the features of WebGL2, else WebGL2, then WebGL1). The Prism viewer's `renderer.preferWebgl1`
-option and `prefer-webgl1` URL parameter are removed as well (`graphics-backend=webgl1`).
+(WebGPU where it has the features of WebGL2, else WebGL2, then WebGL1).
 
 WebGL1 is asked for by listing only its backend, nothing else: `PluginFeatureDetection.preferWebGl1` (iOS and Safari
 15.1–15.3 no longer default to WebGL1), `PluginConfig.General.PreferWebGl1` (use
@@ -1057,9 +1056,9 @@ arguments, argument/value types, and selection-result types remain outside stand
 `MolScriptBuilder.re(pattern)` omits the absent flags argument instead of including `undefined`, so the result remains a
 valid expression after JSON serialization. Passing flags explicitly preserves the previous array shape.
 
-## Planned: with the classic UI's retirement (Prism)
+## Planned: with the classic UI's retirement
 
-Not made in v6: both remove public API, Prism ([its spec](../../packages/prism/viewer/_spec/README.md)) needs neither, and the
+Not made in v6: both remove public API, Struct\* ([its spec](../../packages/struct/plugin/_spec/README.md)) needs neither, and the
 UI-only maps are still filled and read by the classic UI and its extensions. They land when the classic UI is retired,
 each with a migration note.
 
@@ -1068,15 +1067,10 @@ each with a migration note.
   `PluginSpec.Action` (`packages/plugin/core/src/spec.ts`), a React component slot that nothing reads.
 - **UI-only maps leave core `PluginContext`.** `customStructureControls`, `customImportControls` and
   `genericRepresentationControls` (React component classes and UI callbacks in a non-UI package) move to the classic
-  UI's context, or go with it; Prism's contributions replace them. Extensions that fill them register with the UI they
+  UI's context, or go with it; Struct\*'s extension parts replace them. Extensions that fill them register with the UI they
   target instead.
-- **No `molstar.Viewer` in the Prism viewer.** The Prism single file (`prism-viewer.js`) is an ES module exporting
-  `createPrismViewer`, `FullPrismViewerSpec()` and the `<prism-viewer>` element; it has no classic-script global, no
-  `Viewer.create(id, options)` and no `PluginExtensions` (a `Viewer` shim is not trivial: v5's options and `load*`
-  signatures do not map one to one). Scripts move to `viewer.api` (the operations) or keep the classic viewer, which
-  ships beside it for a major version (parity.md §9 maps each member).
 
-Compatible core follow-ups made alongside Prism (a registry-changed event, richer `cell.stateUpdated`, settings events,
+Compatible core follow-ups made alongside the new viewers (a registry-changed event, richer `cell.stateUpdated`, settings events,
 a running-task behavior, string ids for `PluginCommands`) are additive and are not listed here.
 
 ## MVS selectors through model indices: the MolQL generator `element-schema`
@@ -1142,33 +1136,6 @@ through the indices of the model instead of a MolScript query on every atom for 
   `operator_name`. Annotation values given as text for numbers (and numbers for identifiers) in JSON annotations are
   converted to the type of the field.
 - The annotation color theme and the annotation tooltips already used these semantics for missing values before.
-
-## Prism UI: duplicates removed, strict command ids
-
-- `@molstar/prism-ui`: `StatusModel` is gone (use `NotificationsManager`, same class); `shell/status.ts` is removed.
-- `ShellModel.layout` and the `ShellLayout` type are gone; read `viewState.layout` (a `ViewLayout`) or save it with
-  `viewState.save()`/`restore()`, and `navigation.save()` for what is open. `ShellOptions.mode` and `setMode` take
-  `ViewLayout['mode']`.
-- `CommandManager.register` and `registerGroups` throw on an id that is already registered (or repeated in the call),
-  naming it, where the later command used to replace the earlier one silently. Override before registering.
-- The viewer's Structure tab has no inline preset or style lists: `StructureTab` loses `presets`, `quickStyles` and
-  `onAction`; Preset and Styles open the command menu through `openCommands`.
-
-## Prism UI: the shell's layout
-
-- `ViewLayout` has `hiddenTabs` (the tabs `ShellModel.hideTab` took out of view); a `ViewLayout` built by hand needs
-  it (`defaultViewLayout()` has it). A kept layout without it restores with none hidden.
-- The `embedded` mode is a layout of its own (shell.md §3): the compact rail, a floating right panel, nothing pinned,
-  and compact below `compactWidth` (it was the desktop layout under another name).
-
-## Seq\*: the system registry in core
-
-- `@molstar/seq-viewer` no longer exports `SystemRegistry`: the registry is core's (`@molstar/seq-core/translate`,
-  `SystemRegistry`, with no `version`); the viewer's `ctx.systems` is a `ViewerSystems` (core's registry plus the
-  reactive `version`, exported by the viewer). Code that named the viewer's class names `ViewerSystems`.
-- The `Coordinates` type is core's (`@molstar/seq-core/translate`); the viewer re-exports it and `isCoordinates` as
-  before.
-- Prism's saved sequence state (`prism-viewer.sequence`) is version 3 (adds `edits`); versions 1 and 2 still read.
 
 ## MVS loading: `UpdateTarget` builds a serialized tree (breaking)
 
@@ -1246,8 +1213,8 @@ longer list the `particle-*` color and size themes. `DefaultParticleRepresentati
 `ParticleRepresentations`). `@molstar/plugin/state/transforms/catalog` no longer imports the particle transformers.
 An application that reads particles composes `[...DefaultRegistry, ...ParticlesRegistry]`
 (`@molstar/plugin/particles-registry`), whose import also registers the particle transformers a session needs. The
-classic viewer (`apps/viewer`) composes it, so it reads particles as 5.12 did. Prism loads it with its lazy particles feature when a particle file,
-an mmCIF holding particles or a session with particles needs it. `looksLikeMmcifParticles` moved to
+classic viewer (`apps/viewer`) composes it, so it reads particles as 5.12 did; Struct\*'s particles feature registers
+it from its own chunk. `looksLikeMmcifParticles` moved to
 `@molstar/model/formats/particles/mmcif-sniff` (still re-exported by `.../mmcif`).
 
 ## The component manager's `clipObjects` no longer replace a representation's clip
@@ -1279,26 +1246,12 @@ now take another form (a BinaryCIF string column as indices into its distinct st
 values would have misread; a method also says that asking may decode (a BinaryCIF field decodes on first access).
 Readers in the repository were core's `Column` helpers and `sortAtomSite`.
 
-## Prism: each structure's sequence, track providers
-
-- `ViewerExtension.sequence` is `{ tracks?: SequenceTrackProvider[]; behaviors?: SequenceBehavior[] }`, where it was a
-  list of behaviors: an extension that brought a behavior writes `sequence: { behaviors: [b] }`. A track (data to show
-  along the sequence) is better a provider (sequence.md §3): the viewer then puts it in and takes it out per structure.
-- `SequenceShown.after` is optional (a document whose tracks were all removed has none; an insert without `after` goes
-  last).
-- Prism's saved sequence state (`prism-viewer.sequence`) is version 4: `edits` by structure ref
-  (`{ [ref]: { tracks?, chains? } }`); version 3's edits read as the followed structure's, versions 1 and 2 still read.
-- `SequenceViewer`'s track edits take the structure they are for (`setTrackHidden(track, hidden, of?)`), and
-  `SequenceTrack` has `removable`; `sequenceMenu`'s fourth argument is whether Edit in structure tree is offered (it was
-  the API: the menu has no track rows).
-
-## MVS and Seq\* value palettes in core
+## MVS value palettes in core
 
 - MolViewSpec's value palettes moved to `@molstar/core/util/color/value-palette` (spec → props:
   `valuePalettePropsFromSpec`, evaluation: `makeValuePaletteFunction`, named lists: `ValuePaletteLists`),
   `value-palette-params` (the param definitions, `SplitColorProp`, `MaybeFloatParamDefinition`) and `split-color`
-  (`SplitColor`). Seq\*'s copy is gone; its exports (`makePaletteFunction`, `categoricalList`, `paletteHash`,
-  `PaletteDefaults`, `ColorLists`, `ColorNames`, `Color`) read core's.
+  (`SplitColor`).
 - MVS's runtime keeps its names as aliases (`MVSCategoricalPaletteParams`, `SplitColorProp`, `SplitColor`,
   `MaybeFloatParamDefinition`, `MvsNamedColorLists`), and the `mvs-annotation` theme's params keep their shape (saved
   sessions load). `makeContinuousPaletteCheckpoints` (`@molstar/mvs/components/annotation-color-theme`) is removed:
@@ -1400,8 +1353,8 @@ layer (`Representation.State.layer` `'screen'`, `ScreenHelper`), without a camer
 (`{ name: 'off', params: {} }` for none), and a viewer shows the scale line unless set off. An app setting
 `camera.helper` with only `axes` gets the scale line too (the default fills it in): set
 `scale: { name: 'off', params: {} }` to keep it out. The axes are sized in CSS pixels as before. Exported images take
-the scale line as they take the axes, from an option of the export (`ViewportScreenshotHelper`'s `scale`, Prism's
-image and video export's `scale`), off by default, not from the canvas.
+the scale line as they take the axes, from an option of the export (`ViewportScreenshotHelper`'s `scale`, the
+video export's `scale`), off by default, not from the canvas.
 
 ## The component manager's options keep a representation's own values
 
@@ -1663,3 +1616,15 @@ Removed: the `core.card.canvas` part (it now opens Settings at its canvas groups
 `loadCanvasCard`, `DefaultStateTreeSpec`; card parts' `persistent` and `widthPx` are ignored. `StateTreePageId` is
 now `'core.tab.state-tree'` (the state tree a rail tab). Old ids resolve through `RetiredParts`. Why: every side panel
 docks in the side slot, and Settings is one tab (Struct\* slice-5, SHELL).
+
+## Prism, its AI assistant and the first Seq\* removed
+
+Removed before release (Struct\* slice-7): `@molstar/prism-ui`, `@molstar/prism-viewer`, `@molstar/prism-assistant`,
+`@molstar/prism-stories` (`packages/prism`), the `apps/prism-viewer` app (`@molstar/prism-viewer-app`, `prism/` on the
+deploy, `build/prism-viewer` in the `molstar` distribution), `examples/minimal-prism-viewer`, the agent harness
+`@molstar/ai` (`packages/ai`, and with it `pnpm test:live`) and the first Seq\* (`packages/sequences`:
+`@molstar/seq-core`, `-viewer`, `-nightingale`, `-scripts`, `-storybook`). The extensions' Prism entries went with them
+(`./prism-viewer`, `./prism-viewer-ui`, `./prism-viewer-stub`, `./prism-panel`, `./prism-viewer/console`, Model
+Archive's `./pae/ui` and `./pae/plot`). What replaces them: the Struct\* viewer (`@molstar/struct-plugin`,
+`@molstar/struct-viewer`, `apps/struct-viewer` at `struct/`) and each extension's `./struct-plugin` and
+`./struct-viewer` entries; Seq\* is `packages/seq`. Why: one v6 viewer; Struct\* carries v5's and Prism's features.

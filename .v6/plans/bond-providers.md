@@ -223,8 +223,7 @@ Perceiving bond orders (#1939) needs, besides the unit's bonds:
   Stored as `{ name, params }`. The options are the registry's providers applicable to the model, `'default'` first;
   each case's params are that provider's `getParams(model)` (Q5). Placing it in the common params keeps it in every
   mode (`model`, `assembly`, the symmetry modes), in the hierarchy presets that take `RootStructureDefinition` params,
-  and in Prism's `structure.assembly` and `symmetry` ops, which carry the common params over already
-  (`prism/viewer/src/api/structure.ts:484`).
+  and in Struct\*'s `structure.set-assembly` and `set-symmetry`, which carry the common params over.
 - `RootStructureDefinition.getParams(model, defaultValue, plugin?)`: without a plugin (`cli/state-docs`, data-less
   helpers) the select offers `'default'` only; without a model, every registered provider with `getParams(undefined)`.
   `StructureFromModel.params(a, plugin)` passes both.
@@ -241,26 +240,18 @@ Perceiving bond orders (#1939) needs, besides the unit's bonds:
   choice is per structure, made at apply.
 - `StructureFromTrajectory` gets the same optional `bonds` param (its first) and passes the instance to `ofTrajectory`.
 - Out of the state tree: the raw `Structure.ofModel(model)` callers (particle targets, json-cif, mesoscale) keep the
-  built-in bonds. Prism's sequence source is the exception (§4.1).
+  built-in bonds.
 - `atomic-detail.ts:63` decides "bonds given" from the format providers. With a non-default instance on the structure
   it counts bonds as given too (step 2).
 
-### 4.1 Prism
+### 4.1 Struct\*
 
-- **An API operation, `structure.bonds`** (`{ structure, provider, params? }`), next to `structure.assembly` and
-  `structure.symmetry` (`prism/viewer/src/api/structure.ts`; `_spec/operations.md`). It updates the
-  `StructureFromModel` node's `type.params.bonds` and keeps the rest; `commonTypeParams` (structure.ts:484) already
-  carries it over through `structure.assembly` and `symmetry`. An unknown or non-applicable provider is refused with a
-  message, not normalized silently, as the other operations refuse. Being an operation, it is in the history, the
-  journal and the agent's tools for free.
-- **A "Bonds" field in the source form** (`prism/viewer/src/sources/scene.ts`, `sourceForm` ~:1840): a select over
-  `plugin.bondProviders.options(model)`, hidden when only `'default'` is there (so a viewer without `DefaultBonds` or
-  extra providers looks as today). The chosen provider's params show under it from its `getParams(model)`. Edits go
-  through `sourceChanges` to `structure.bonds`, with the slider debounce the radius uses.
-- **The sequence source** (`prism/viewer/src/sequence/molstar/source.ts`) needs nothing: it builds structures from the
-  files for Seq*'s kernels (sequences, pLDDT, secondary structure), never shown and never reading bonds.
-- `DefaultPrismViewerSpec` gets `DefaultBonds` through `DefaultRegistry` (`sources/base.ts`), so nothing to add.
-- Spec: `_spec/operations.md` (the operation), `parity.md` (the row for structure source).
+- **A command, `structure.set-bonds`** (`{ structure, provider, params? }`), next to `structure.set-assembly` and
+  `structure.set-symmetry`: it updates the `StructureFromModel` node's `type.params.bonds` and keeps the rest; an
+  unknown provider is refused with its code (`struct.structure.no-bonds`), not normalized silently. Being a command, it
+  is a step of the history.
+- **The structure's `bonds` param** (plugin › Structure, F-STRUCT-3): the registry's providers for the model, in the
+  structure's params.
 
 ### 4.2 MolViewSpec
 
@@ -331,7 +322,7 @@ different instances (§2.2); only the selection needs to be serializable.
    and drops the distance ones, intra and inter; `'default'` is unchanged; each per-unit match kind, and a child of a
    matched
    unit.
-4. **Prism example, `examples/bond-providers`.** A Vite app modelled on `examples/minimal-prism-viewer`, added to
+4. **The example, `examples/bond-providers`** (two Struct\* viewers since slice-7: its README), added to
    `scripts/workspace/inventory.json` and the root `tsconfig.json` references.
    - **Composition:** the minimal spec plus `DefaultBonds` and the example's own providers, registered through
      `registry.structure.bondProviders` in the spec.
@@ -342,16 +333,15 @@ different instances (§2.2); only the selection needs to be serializable.
        that refines the built-in bonds, `intra` only.
    - **The page:**
      - a header with the entry field (default a ligand-rich entry, e.g. 1HSG);
-     - the provider is picked where a Prism user would pick it: the structure's "Bonds" field in the inspector (§4.1),
-       so the spec keeps the Structure feature's inspector;
-     - header buttons that run `structure.bonds` for the presets worth comparing: default, none, naive distance, naive
+     - the provider is picked in the page's header (§4.1: `structure.set-bonds`);
+     - header buttons that run `structure.set-bonds` for the presets worth comparing: default, none, naive distance, naive
        orders, and "By unit" (`'per-unit'`: naive orders for non-polymer entities, the default for the rest).
    - **Run-time registration:** a button adds and removes `'naive-orders'`, to show that the field follows the
      registry and that removing a provider falls back to `'default'` on the next update.
    - **Not shown:** Paul's perception code. It stays his PR, and can move onto this interface there.
-5. **Prism and MVS** (§4.1, §4.2): the `structure.bonds` operation, the "Bonds" field, the sequence source, `DefaultBonds`
-   in `DefaultPrismViewerSpec`; `molstar_bond_provider` in `structureProps`. Tests: the operation updates only `bonds`
-   and survives `structure.assembly`; the field is hidden with only `'default'`; an MVS file with the custom key builds
+5. **Struct\* and MVS** (§4.1, §4.2): the `structure.set-bonds` command, the structure's param, `DefaultBonds` in the
+   default registry; `molstar_bond_provider` in `structureProps`. Tests: the command updates only `bonds` and survives
+   `structure.set-assembly`; an MVS file with the custom key builds
    with that provider, and one without it builds as before.
 6. **Docs**: unit.md §1/§4, structure.md §2/§5, the plugin-composition design §3 and §5.3 (the new entry and
    `DefaultBonds`), CHANGELOG `[Unreleased]`, an entry file in `.v6/changelogs/`, and `breaking-v6-changes.md` if the
@@ -369,15 +359,13 @@ different instances (§2.2); only the selection needs to be serializable.
   pairs, struct_conn, chem_comp_bond) always load; only distance bonds are dropped (§2.4).
 - **Q7. Run-time add and remove**, as for representation providers (§3).
 
-- **Q8. Prism now**: an operation and a field in the source form (§4.1).
+- **Q8. In the viewer now**: a command and the structure's param (§4.1).
 - **Q9. MVS through `custom.molstar_bond_provider` only** (§4.2); a schema field when the interface has settled.
 
 ## 8. Deferred
 
 Each deferred item is an entry in the TODO of the area that needs it:
 
-- `packages/prism/TODO.md`: the "Bonds" field refreshes its options when the registry changes. None of the registries
-  has a change event today.
 - `.v6/plans/checklist.md`, "Remaining architecture and release work": a `bonds` field in the MVS schema in place of
   the custom key. The MVS packages have no TODO file, and the checklist holds their open items.
 
