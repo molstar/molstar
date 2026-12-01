@@ -63,10 +63,6 @@
     "single": {
       "entry": "src/single.ts",
       "filename": "struct-viewer.js"
-    },
-    "budgets": {
-      "index.js": 5060000,
-      "struct-viewer.js": 9030000
     }
   }
 }

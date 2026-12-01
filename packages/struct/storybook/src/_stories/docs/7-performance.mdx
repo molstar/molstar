@@ -26,8 +26,8 @@ The plugin's, as its spec lists them (measured in Node on an Apple M4, as of the
 | a preset's facts of a 1,000,000-atom structure          | ≤ 250 ms (off the frame); the catalog's builds ≤ 16 ms          |
 | the hover path, the plugin's part                       | about 32 B a move with no listener; plus its one event with one |
 
-The app's start (its entry and every chunk it imports statically) has a budget in bytes in its `package.json`
-(`molstar.budgets`): a production build over it fails. The scene follows the engine per changed cell, so one change at
+The app's start (its entry and every chunk it imports statically) has a budget in bytes in its `budgets.json` (one key
+per output file): a production build over it fails. The scene follows the engine per changed cell, so one change at
 10,000 cells derives in under a millisecond.
 
 Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struct/plugin/_spec/README.md › Scene`.

@@ -32,6 +32,14 @@ if (new Set(packages.map((pkg) => pkg.path)).size !== packages.length)
 for (const pkg of packages) {
   if (!pkg.name || !pkg.path || path.isAbsolute(pkg.path) || pkg.path.split(/[\\/]/).includes('..'))
     errors.push(`invalid package inventory entry: ${JSON.stringify(pkg)}`);
+  // `pinnedBy`: the packages whose tests pin this package's output (the merge checks add them to a touched package's scope)
+  if (pkg.pinnedBy !== undefined) {
+    if (!Array.isArray(pkg.pinnedBy) || pkg.pinnedBy.some((n) => typeof n !== 'string'))
+      errors.push(`${pkg.name}: pinnedBy must be an array of package names`);
+    else
+      for (const n of pkg.pinnedBy)
+        if (!byName.has(n)) errors.push(`${pkg.name}: pinnedBy names ${n}, which is not in the inventory`);
+  }
   const manifest = manifestFor(pkg);
   if (manifest && manifest.name !== pkg.name)
     errors.push(`${pkg.path}: manifest name ${manifest.name} != inventory name ${pkg.name}`);

@@ -490,7 +490,8 @@
       "name": "@molstar/seq-core",
       "path": "packages/seq/core",
       "kind": "library",
-      "private": true
+      "private": true,
+      "pinnedBy": ["@molstar/seq-storybook"]
     },
     {
       "name": "@molstar/struct-plugin",
@@ -508,7 +509,8 @@
       "name": "@molstar/seq-viewer",
       "path": "packages/seq/viewer",
       "kind": "library",
-      "private": true
+      "private": true,
+      "pinnedBy": ["@molstar/seq-storybook"]
     },
     {
       "name": "@molstar/seq-examples",
