@@ -558,35 +558,35 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
       </span>
     );
   const open = state(false);
-  let anchor: HTMLElement | undefined;
   const named = props.label;
   const label: ReadonlyState<string> =
     named === undefined ? new State(labels.steps) : typeof named === 'string' ? new State(named) : named;
   const close = (refocus?: boolean) => {
     open.set(false);
-    if (refocus !== false) anchor?.focus();
+    if (refocus !== false) anchor.focus();
   };
+  // ui's button (its look and tooltip), named for what it opens
+  const anchor = (
+    <Button
+      variant="ghost"
+      class={classes.barPosition}
+      aria-expanded={open}
+      aria-label={derive(tip, (t) => labels.goToStep(t))}
+      title={tip}
+      onClick={() => open.set(!open.value)}
+    >
+      <span aria-hidden="true">{position}</span>
+    </Button>
+  ) as HTMLElement;
+  anchor.setAttribute('aria-haspopup', 'dialog');
+  anchor.dataset.positionList = '';
   return (
     <>
-      <button
-        type="button"
-        class={classes.barPosition}
-        data-position-list=""
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={derive(tip, (t) => labels.goToStep(t))}
-        data-tip={tip}
-        ref={(el: HTMLElement) => {
-          anchor = el;
-        }}
-        onClick={() => open.set(!open.value)}
-      >
-        <span aria-hidden="true">{position}</span>
-      </button>
+      {anchor}
       {said}
       <Show when={open}>
         {() => (
-          <Popover anchor={anchor!} column={null} aria-label={label.value} onClose={(r) => close(r ?? false)}>
+          <Popover anchor={anchor} column={null} aria-label={label.value} onClose={(r) => close(r ?? false)}>
             <StepList
               model={{ count: sequence.count, index: sequence.index, titles, goTo: (i) => sequence.goTo(i) }}
               label={label}
