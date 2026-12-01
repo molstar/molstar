@@ -15,6 +15,7 @@ import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Markdown } from '../markdown/markdown.js';
+import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/playback.module.css.js';
@@ -263,9 +264,12 @@ function Dots(props: { model: StepperModel; label: ReadonlyState<string> }) {
   );
 }
 
-/** Many steps: their titles under the bar, filterable when long, the current one marked; a pick or Esc closes it. */
+/**
+ * Many steps: their titles (under the card's bar, or in the bar's position's popover), filterable when long (by title,
+ * or by a step's number), the current one marked; a pick or Esc closes it.
+ */
 function StepList(props: {
-  model: StepperModel;
+  model: Pick<StepperModel, 'count' | 'index' | 'titles' | 'goTo'>;
   label: ReadonlyState<string>;
   labels: PlaybackLabels;
   onClose(): void;
@@ -276,7 +280,9 @@ function StepList(props: {
     const q = f.trim().toLowerCase();
     const out: { title: string; index: number }[] = [];
     for (let index = 0; index < titles.length; index++)
-      if (!q || titles[index].toLowerCase().includes(q)) out.push({ title: titles[index], index });
+      // a number is its step too ("12": the twelfth, with the titles that say 12)
+      if (!q || titles[index].toLowerCase().includes(q) || String(index + 1) === q)
+        out.push({ title: titles[index], index });
     return out;
   });
   const current = new KeyedSelector(model.index);
@@ -494,7 +500,6 @@ function foldOf(props: PlaybackBarProps, sequence: PlaybackSequenceModel): Fold 
 /** Previous, play, next, where it is (the step's title in the tooltip). */
 function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
   const { sequence, labels } = props;
-  const position = derive([sequence.index, sequence.count], (i, n) => labels.barPosition(i + 1, n));
   return (
     <div class={classes.barGroup} role="group" aria-label={props.frames ? labels.frames : labels.steps}>
       <Button
@@ -519,24 +524,79 @@ function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
         title={props.frames ? labels.nextFrame : labels.next}
         onClick={() => sequence.next()}
       />
-      {props.frames ? null : (
-        // Where it is: focusable, so its tooltip (the step's title) shows by keyboard too; a polite live region, so a
-        // screen reader hears each move ("Step 3 of 8: Ligand"), its title included.
-        <span
-          class={classes.barPosition}
-          tabIndex={0}
-          role="status"
-          data-tip={derive([sequence.title ?? None, position], (t, p) => t ?? p)}
-        >
-          <span aria-hidden="true">{position}</span>
-          <span class={classes.barSr}>
-            {derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) =>
-              labels.barPositionSaid(i + 1, n, t),
-            )}
-          </span>
-        </span>
-      )}
+      {props.frames ? null : <BarPosition {...props} />}
     </div>
+  );
+}
+
+/**
+ * Where it is ("3 / 48"): focusable, so its tooltip (the step's title) shows by keyboard too; a polite live region, so a
+ * screen reader hears each move ("Step 3 of 8: Ligand"), its title included. With the steps' titles it is a button that
+ * opens their list in a popover, to go straight to any step.
+ */
+function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
+  const { sequence, labels } = props;
+  const position = derive([sequence.index, sequence.count], (i, n) => labels.barPosition(i + 1, n));
+  const tip = derive([sequence.title ?? None, position], (t, p) => t ?? p);
+  const said = (
+    <span class={classes.barSr} role="status">
+      {derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) =>
+        labels.barPositionSaid(i + 1, n, t),
+      )}
+    </span>
+  );
+  const titles = sequence.titles;
+  if (!titles)
+    return (
+      <span class={classes.barPosition} tabIndex={0} role="status" data-tip={tip}>
+        <span aria-hidden="true">{position}</span>
+        <span class={classes.barSr}>
+          {derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) =>
+            labels.barPositionSaid(i + 1, n, t),
+          )}
+        </span>
+      </span>
+    );
+  const open = state(false);
+  let anchor: HTMLElement | undefined;
+  const named = props.label;
+  const label: ReadonlyState<string> =
+    named === undefined ? new State(labels.steps) : typeof named === 'string' ? new State(named) : named;
+  const close = (refocus?: boolean) => {
+    open.set(false);
+    if (refocus !== false) anchor?.focus();
+  };
+  return (
+    <>
+      <button
+        type="button"
+        class={classes.barPosition}
+        data-position-list=""
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={derive(tip, (t) => labels.goToStep(t))}
+        data-tip={tip}
+        ref={(el: HTMLElement) => {
+          anchor = el;
+        }}
+        onClick={() => open.set(!open.value)}
+      >
+        <span aria-hidden="true">{position}</span>
+      </button>
+      {said}
+      <Show when={open}>
+        {() => (
+          <Popover anchor={anchor!} column={null} aria-label={label.value} onClose={(r) => close(r ?? false)}>
+            <StepList
+              model={{ count: sequence.count, index: sequence.index, titles, goTo: (i) => sequence.goTo(i) }}
+              label={label}
+              labels={labels}
+              onClose={() => close(true)}
+            />
+          </Popover>
+        )}
+      </Show>
+    </>
   );
 }
 

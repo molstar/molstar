@@ -218,6 +218,35 @@ describe('the playback bar', () => {
     expect(position.textContent).toContain('Step 2 of 3: Opening');
   });
 
+  it('with the titles, the position opens their list in a popover: filtered by title or a number, a pick goes there and closes it', async () => {
+    const s = new ReferenceStory({ steps: Array.from({ length: 48 }, (_, i) => ({ title: `Step ${i + 1}` })) });
+    stories.push(s);
+    s.goTo(2);
+    const titles = new State(Array.from({ length: 48 }, (_, i) => `Step ${i + 1}`));
+    const m = mount(() => <PlaybackBar sequence={{ ...s.sequence, titles }} label="Story" />);
+    const position = m.container.querySelector<HTMLButtonElement>('button[data-position-list]')!;
+    expect(position.textContent).toBe('3 / 48');
+    expect(position.getAttribute('aria-expanded')).toBe('false');
+    position.click();
+    flush();
+    expect(position.getAttribute('aria-expanded')).toBe('true');
+    const dialog = () => document.querySelector<HTMLElement>('[role=dialog]');
+    const rows = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('li button')];
+    expect(rows()).toHaveLength(48);
+    expect(rows()[2].getAttribute('aria-current')).toBe('step');
+    const filter = dialog()!.querySelector<HTMLInputElement>('input')!;
+    filter.value = '40';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect(rows().map((r) => r.textContent)).toEqual(['40Step 40']);
+    rows()[0].click();
+    flush();
+    expect(s.sequence.index.value).toBe(39);
+    expect(dialog()).toBeNull();
+    expect(position.textContent).toBe('40 / 48');
+    expect(document.activeElement).toBe(position);
+  });
+
   it('folds the clip behind the animation control: the steps and the control, unfolded by a press, told to the host', () => {
     const s = story();
     s.goTo(1);

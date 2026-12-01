@@ -296,8 +296,9 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   replaces. None without the prompt's model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
-  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. The
-  corner holds the story's bar first, else the playing frames' bar (Trajectory).
+  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. Its
+  position ("3 / 48", here and in the Story card) opens the steps' titles in a popover, to go straight to one (ui
+  playback, the position). The corner holds the story's bar first, else the playing frames' bar (Trajectory).
 - **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
   in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
