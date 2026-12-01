@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* Two parts of a view, a divider the person moves between them (styles §8.4): the part above takes the rest. */
+/* Two parts of a view, a divider the person moves between them (styles §8.4): one ratio of the room, each part's share
+   its grow factor (set by the script) over a zero basis, so what a part shows never moves the divider. */
 .split {
   display: flex;
   flex: 1 1 0;
@@ -13,6 +14,7 @@
   min-height: 0;
 }
 
+/* Each scrolls inside its part; a size container, so a list in it is capped by its height (`listHeight`). */
 .top,
 .bottom {
   display: flex;
@@ -21,14 +23,10 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  container-type: size;
 }
 
-/* Moved: its own height, the part above the rest. */
-.bottom[data-sized] {
-  flex: none;
-}
-
-/* The view's hairline (`ViewDivider`'s), across its width, with a hit area over it that lights while used. */
+/* The view's hairline (the footer's), across its width, with a hit area over it that lights while used. */
 .divider {
   position: relative;
   flex: none;

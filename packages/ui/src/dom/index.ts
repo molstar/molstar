@@ -37,6 +37,7 @@ export {
   menuKeys,
   rememberFocus,
   rovingFocus,
+  rovingOptions,
   rovingTabs,
   trapTab,
   uniqueId,

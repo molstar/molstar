@@ -207,20 +207,30 @@ describe("Scene's other rows", () => {
     expect(placeRow('stand.row.other')).toBeTruthy();
   });
 
-  it("the eye and Open run their commands; busy while one runs (a spinner in Open's place), then not", async () => {
+  it("the eye and Open run their commands; busy while one runs (the eye's spinner, the row aria-busy, a spinner in Open's place), then not", async () => {
     await open();
     let release!: () => void;
     log.gate = new Promise<void>((r) => (release = r));
     const row = placeRow('stand.row.other');
+    const eye = () => button(row, 'Show or hide Stand-in row')!;
     // the command waits on the gate: no settle until it is released (the plugin's settle waits for it)
     button(row, 'Open the stand-in plot')!.click();
     await microtasks(8);
-    expect(pings()).toEqual(['open']);
-    expect(row.querySelector('[data-tip="Working"]')).toBeTruthy();
-    expect(button(row, 'Open the stand-in plot')).toBeUndefined();
-    release();
+    try {
+      expect(pings()).toEqual(['open']);
+      // one row pattern (ui's `Pending`, styles §8.5): the eye shows the spinner, disabled; the row says it
+      expect(row.getAttribute('aria-busy')).toBe('true');
+      expect(eye().getAttribute('aria-busy')).toBe('true');
+      expect(eye().getAttribute('aria-disabled')).toBe('true');
+      expect(eye().querySelector('.msui-button-spin')).toBeTruthy();
+      expect(button(row, 'Open the stand-in plot')).toBeUndefined();
+    } finally {
+      release();
+    }
     await settle();
-    expect(row.querySelector('[data-tip="Working"]')).toBeNull();
+    expect(row.hasAttribute('aria-busy')).toBe(false);
+    expect(eye().hasAttribute('aria-disabled')).toBe(false);
+    expect(eye().querySelector('.msui-button-spin')).toBeNull();
     expect(button(row, 'Open the stand-in plot')).toBeTruthy();
     log.gate = undefined;
     on.eye.set(true);

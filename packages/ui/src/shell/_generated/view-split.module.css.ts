@@ -31,10 +31,7 @@ defineStyles('shell/view-split.module.css', `@layer msui.components {
   min-height: 0;
   display: flex;
   overflow: hidden;
-}
-
-.msui-shell-view-split-bottom[data-sized] {
-  flex: none;
+  container-type: size;
 }
 
 .msui-shell-view-split-divider {

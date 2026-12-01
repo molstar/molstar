@@ -1,7 +1,10 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 import * as Live from './live.stories';
+import { DocsCss } from './docs-style';
 
 <Meta title="Viewer/Docs/Concepts" />
+
+<style>{DocsCss}</style>
 
 # Concepts
 
@@ -45,6 +48,8 @@ Specs: `packages/struct/plugin/_spec/README.md › Composition › Built-in feat
 A command is one definition: an id (`<area>.<verb>`, `representation.color-by`), a title, params (checked before it
 runs), and what it may change, its **effect**:
 
+<div className="docs-scroll">
+
 | Effect      | What it may change                                           | Undo     |
 | ----------- | ------------------------------------------------------------ | -------- |
 | `commit`    | the document: what is loaded, its look                       | one step |
@@ -53,6 +58,8 @@ runs), and what it may change, its **effect**:
 | `read`      | nothing: it answers a question                               | none     |
 | `output`    | nothing in the scene: an image, a file, a video              | none     |
 | `history`   | the position in History (`history.undo`, `.redo`, `.go`)     | is undo  |
+
+</div>
 
 A command also says whether a link may run it (`safe`), what it needs (`needs: ['loaded-structure']`: greyed with
 "Nothing is loaded." until something is), and whether it can be cancelled. A run never throws: it returns an outcome,

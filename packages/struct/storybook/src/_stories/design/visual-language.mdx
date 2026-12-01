@@ -1,7 +1,10 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 import * as Live from './visual-language.stories';
+import { DocsCss } from '../docs/docs-style';
 
 <Meta title="Viewer/Design/Visual language" />
+
+<style>{DocsCss}</style>
 
 # Visual language
 
@@ -115,6 +118,8 @@ fold looks like an action.
 **Only `@molstar/ui`'s controls**: never a raw input, select, checkbox or button, never a control restyled in place. A
 control the viewer needs and `@molstar/ui` lacks is added there.
 
+<div className="docs-scroll">
+
 | Param                                   | Control                                                                                  |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- |
 | a choice among many, a few common       | a select of every choice (a params button beside it); the common ones as shortcuts above |
@@ -130,6 +135,8 @@ control the viewer needs and `@molstar/ui` lacks is added there.
 | text, a name                            | `TextInput`                                                                              |
 | a target, a query                       | the target field                                                                         |
 | a group, a choice of settings, a list   | the params form's folds and rows                                                         |
+
+</div>
 
 Controls are 20 in a 24 row; a strip of primary choices 32 segments in a 40 well; swatch tiles 32 × 24; toolbar buttons
 32; touch targets 44. **Disabled says why**: greyed with its reason in the tooltip, never hidden when it is the expected

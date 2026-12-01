@@ -19,6 +19,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock } from '@molstar/struct-plugin/testing';
 import { DefaultStructViewerSpec } from '../index.js';
 import { domView } from '@molstar/ui/dom';
+import { styleText } from '@molstar/ui/styles/registry';
 import { ligandsCif, microtasks, mountViewer } from './fixture.js';
 
 const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'));
@@ -191,6 +192,31 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     expect(home().querySelector('[data-section="ext.import.zenodo"]')?.textContent).toContain('Zenodo');
   });
 
+  it('a built-in well and an extension’s section are one row: the same header, the chevron at its end (ui styles §5)', async () => {
+    await open();
+    m.viewer.shell.registerSections([
+      { id: 'ext.import.zenodo', slot: 'home-import', title: 'Zenodo Import', render: domView(() => <p>Records</p>) },
+    ]);
+    await microtasks();
+    const builtIn = well('data.load-entry');
+    const extension = home().querySelector('[data-section="ext.import.zenodo"]') as HTMLElement;
+    // the same section element, header and parts: one row, whoever renders it
+    const shape = (el: HTMLElement) => {
+      const header = el.querySelector('[role="heading"] button') as HTMLElement;
+      return {
+        section: [el.className, el.getAttribute('data-variant'), el.hasAttribute('data-title-fixed')],
+        header: header.className,
+        parts: [...header.children].map((c) => c.getAttribute('class')),
+      };
+    };
+    expect(shape(extension)).toEqual(shape(builtIn));
+    expect(shape(builtIn).parts.at(-1)).toMatch(/chevron/);
+    // the chevron at the header's end whatever its title does: a fixed title (flex: none) leaves the room after it
+    const css = styleText();
+    const at = css.indexOf('.msui-expandable-chevron {');
+    expect(css.slice(at, css.indexOf('}', at))).toContain('margin-inline-start: auto');
+  });
+
   it('the footer opens the command menu (its rail item), and is not there without one', async () => {
     const spec = DefaultStructViewerSpec();
     await open({ ...spec, overrides: { 'core.rail.commands': null } });
@@ -225,12 +251,14 @@ describe('the wells' + ' look', () => {
       expect(title.textContent).toBe(plugin.models.loadActions.value[i].title);
       expect(w.hasAttribute('data-title-fixed')).toBe(true);
     }
-    // the rule: the title never cuts, the description ends in an ellipsis
+    // the rule: the description gives way first (a zero basis), ending in an ellipsis; the title only where the header
+    // is narrower than it, with an ellipsis too
     const css = readFileSync(
       resolve(import.meta.dirname, '../../../../ui/src/components/expandable/expandable.module.css'),
       'utf8',
     );
-    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: none/);
+    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: 0 1 auto;[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*flex: 1 1 0/);
     expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
     // the heading is the glass wordmark
     expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();

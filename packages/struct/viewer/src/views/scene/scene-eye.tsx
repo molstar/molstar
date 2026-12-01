@@ -23,6 +23,8 @@ export function Eye(props: {
   onClick(): void;
   /** Why it cannot be pressed now: disabled, the reason its tip (an unavailable row's: ui tree spec §4). */
   disabled?: ReadonlyState<string | undefined>;
+  /** Its run under way (ui's `Pending`, styles §8.5): a spinner in its place, disabled, `aria-busy`. */
+  busy?: ReadonlyState<boolean>;
 }) {
   const why = props.disabled;
   return (
@@ -33,6 +35,7 @@ export function Eye(props: {
       {...(why ? { disabled: derive(why, (r) => r !== undefined) } : {})}
       aria-label={props.label}
       rowState={derive(props.visible, (v) => !v)}
+      busy={props.busy}
       onClick={(e: MouseEvent) => {
         e.stopPropagation();
         props.onClick();

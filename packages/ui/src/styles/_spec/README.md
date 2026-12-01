@@ -131,10 +131,14 @@ Things that belong together visually share a column; each column is a token, so 
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
 - **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
-  start keeps its text; the description takes the room left, aligned to the end against the chevron (a gap before it,
-  never under it), muted, cut first with an ellipsis and whole in its tooltip. Why: the descriptions of a list of wells
-  line up on one edge instead of trailing each title at its own length (the author: "maybe the panel descriptions should
-  be right-aligned?").
+  start keeps its text (cut with an ellipsis only where the header is narrower than the title); the description takes
+  the room left, aligned to the end against the chevron (a gap before it, never under it), muted, cut first with an
+  ellipsis and whole in its tooltip. Why: the descriptions of a list of wells line up on one edge instead of trailing
+  each title at its own length (the author: "maybe the panel descriptions should be right-aligned?").
+- **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
+  title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
+  built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
+  sections at the edge (the author: "the top level ones should get the arrow all the way to the right").
 - **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
   level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
   the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
@@ -385,23 +389,22 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
   says it twice and costs a line. `SettingsView` and the forms apply it.
-- **Parts stacked in a view** (a tree over its inspector) are a `ViewDivider` apart: the footer's hairline across the
-  view's width, the part under it a step below it (its header on the inset). Why: the author, "maybe add border between
-  the scene tree and inspect? and adjust padding accordingly?"; one pattern for every view that stacks parts. A
-  resizable split is the shell's (its layout's splitters), but for two parts that each want the view's height (History's
-  steps over its Log): `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start), the divider's
-  hairline with a hit area, a focusable `separator` (its value, least and most said from the start) moved by drag,
-  ArrowUp/ArrowDown (16 px, Shift 64), Home/End, each part at least `min` (a kept height clamped to the panel, again as
-  it resizes), the lower part's height told once a gesture (`onResize`) for the app to keep. Why: the author, "the log
-  we should show together with history"; neither list fits its content. **A part is as tall as its content**
-  (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the last
-  part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a virtual tree over its inspector, kept at
-  the foot); `viewPart('rest')`, the last part under a list that fits (an inspector), takes the room the parts above
-  leave down to the bottom, at least `--msui-part-least` (a §4 size, 320 px), its basis zero (what it shows never moves
-  the list), a size container: a virtual list in its body is `listHeight` high (its rows, at most half the part, at
-  least seven rows; past that it scrolls itself), never a fixed number. Why: Scene's inspector at a fixed 320 px stopped
-  a third of the pane above its bottom, its body cut under a fade over a blank band (FIX-1). Why: a list of a few rows
-  filling its part left an empty band over its editor (Snapshots); the layout check's `part-gap` reads it.
+- **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
+  Scene, the state tree, Snapshots) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start);
+  any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's share,
+  half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
+  container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
+  part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel keeps the ratio;
+  the divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a
+  focusable `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16
+  px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel
+  shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`)
+  for the app to keep. Why: the author, "maybe add border between the scene tree and inspect?", "the log we should show
+  together with history"; neither list fits its content; a tree that hugged its rows moved the inspector under it as
+  rows folded (the author: "i would like to ratio between the tree and inspect to stay the same so it the ui doesn't
+  move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it
+  leave less), the room left under the last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a
+  list in a split's part). Why: a list of a few rows filling its part left an empty band over its editor (Snapshots).
 - **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
   colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
   a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.
@@ -445,16 +448,26 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
   read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
   list shows is a per-viewer preference.
-- **A row's actions show on hover** (or the keyboard's focus in the row, their menu open, or the row picked; always
-  without hover or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty
-  (opacity only, so nothing moves when they show). A control that says a state of the row (an eye showing it is hidden,
-  a mark that it has its own look) always shows: a button with `data-row-state`, or a mark that is not a button. What a
-  popover or a menu opened from the row holds (`role="dialog"`, `role="menu"` in the row's slot: a layer's color picker)
-  is not a row action and always shows: the rule reached the picker's swatches, which went blank after a pick. A drag
-  grip is an action too: in a `.msui-reorder` list a grip (`data-grip`) shows on its row's hover or focus and while the
-  row is dragged, its slot kept, always without hover (the foundations). Why: a list reads as its things, not as a
-  column of icons (the author: "also only show drag grips on hover too?"); a state must be seen without a pointer over
-  it; a touch has no hover, and the picked row is the one being acted on.
+- **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, Snapshots, layers, an
+  inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: Scene, the state
+  tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
+  or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty (opacity only, so
+  nothing moves when they show). Why: a list's few rows each read as something to act on (the author: "should the
+  controls be always visible?"), a tree of hundreds reads as its things. A control that says a state of the row (an eye
+  showing it is hidden, a mark that it has its own look) always shows: a button with `data-row-state`, or a mark that is
+  not a button. What a popover or a menu opened from the row holds (`role="dialog"`, `role="menu"` in the row's slot: a
+  layer's color picker) is not a row action and always shows: the rule reached the picker's swatches, which went blank
+  after a pick. A drag grip is an action too: in a `.msui-reorder` list a grip (`data-grip`) shows on its row's hover or
+  focus and while the row is dragged, its slot kept, always without hover (the foundations). Why: a tree reads as its
+  things, not as a column of icons, and a grip is a gesture's, not an action to read (the author: "also only show drag
+  grips on hover too?"); a state must be seen without a pointer over it; a touch has no hover, and the picked row is the
+  one being acted on.
+- **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
+  counted, DOM-free, held by the view's model), the row shows it: the control's `Button` `busy` (a spinner in its icon's
+  place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state), the row `aria-busy`
+  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (Scene's, the
+  extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author: "maybe some
+  "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.

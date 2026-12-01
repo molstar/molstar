@@ -198,7 +198,7 @@ export class DensityRows {
   toggleChannel(structure: Ref | undefined, ref: Ref, visible: boolean) {
     const c = this.channelOf(structure, ref).value;
     if (!structure || !c) return;
-    void this.setStreaming({ structure, channels: { [c.name]: { on: !visible } } });
+    return this.setStreaming({ structure, channels: { [c.name]: { on: !visible } } });
   }
 
   dispose() {

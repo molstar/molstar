@@ -93,7 +93,7 @@ describe('LayerList', () => {
     expect(rows()[0].textContent).toContain('#e5484d');
   });
 
-  it('after a pick the picker’s swatch rows are drawn: the row’s hover-only actions rule never reaches its popover', () => {
+  it('after a pick the picker’s swatch rows are drawn: the tree rows’ hover-only actions rule never reaches its popover', () => {
     const { items, rows } = setup();
     rows()[0].querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!.click();
     flush();
@@ -104,9 +104,13 @@ describe('LayerList', () => {
     const swatches = [...picker().querySelectorAll<HTMLElement>('[role=radiogroup] [role=radio]')];
     expect(swatches.length).toBe(16);
     for (const s of swatches) expect(s.style.background).not.toBe('');
-    // the rule that hides a row's actions until hover (styles §8.5), read from the generated CSS (jsdom draws nothing):
-    // the row's own Remove matches it, no swatch of the popover in the row's slot does
-    const hidden = /\n(\.msui-shell-view-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/.exec(viewCss)![1];
+    // the rule that hides a tree row's actions until hover (styles §8.5), read from the generated CSS (jsdom draws
+    // nothing), applied to this list as if its rows were a tree's (`treeitem`): the row's own Remove matches it, no
+    // swatch of the popover in the row's slot does
+    const hidden =
+      /\n(\.msui-shell-view-row\[role="treeitem"\] \.msui-shell-view-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/
+        .exec(viewCss)![1]
+        .replace('[role="treeitem"]', '');
     // the popover is not portaled: it is drawn in the row's trailing slot, where the rule reaches
     const trailing = rows()[0].querySelector('.msui-shell-view-rowTrailing')!;
     expect(picker().closest('.msui-shell-view-rowTrailing')).toBe(trailing);

@@ -65,11 +65,14 @@ function SectionBlock(p: {
     open.set(true);
     queueMicrotask(() => el?.scrollIntoView({ block: 'nearest' }));
   });
+  // a well's header as a host's own wells draw theirs (Home's load actions: `fixedTitle`, the chevron at the row's
+  // end), so a built-in section and an extension's are one row (styles §5)
   const block = (
     <Expandable
       title={section.heading ?? section.title}
       open={open}
       variant={p.props.variant}
+      fixedTitle={(p.props.variant ?? 'well') === 'well'}
       onToggle={(o) => shell.setSectionOpen(view, section.id, o)}
     >
       {() => <ViewHost renderer={section.render} ctx={ctx} />}

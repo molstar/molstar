@@ -46,10 +46,10 @@ export function historyActions(viewer: StructViewer) {
 /** The History tab's id (viewer › History and Log): the Log is its lower part. */
 export const HistoryTab = 'core.tab.history';
 
-/** The Log's kept height (px) in the `layout` store (`history.log`, a person's resize). */
-function keptLogHeight(plugin: StructViewContext['plugin']): number | undefined {
+/** The Log's kept share of the panel (0–1) in the `layout` store (`history.log`, a person's resize; a px of before: none). */
+function keptLogShare(plugin: StructViewContext['plugin']): number | undefined {
   const h = keptHistory(plugin).log;
-  return typeof h === 'number' && h > 0 ? h : undefined;
+  return typeof h === 'number' && h > 0 && h <= 1 ? h : undefined;
 }
 
 /** Keeps a part of History's (the Log's height, its filter) in the `layout` store, beside the rest. */
@@ -59,12 +59,12 @@ const keep = (viewer: StructViewContext['viewer'], plugin: StructViewContext['pl
 /**
  * History's panel (viewer › History and Log): the steps above (the running tasks while any, each with its parts and
  * Cancel: the status line's tasks, reporting's one Cancel; then the steps, Start at the top, the list opened at the
- * position), the Log below, a divider the person moves between them (`ViewSplit`), the Log's height kept in the
+ * position), the Log below, a divider the person moves between them (`ViewSplit`), the Log's share kept in the
  * `layout` store (`history.log`).
  */
 export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin } }) => {
   const layout = plugin.models.settings.group('layout');
-  const size = derive(layout, () => keptLogHeight(plugin));
+  const size = derive(layout, () => keptLogShare(plugin));
   const steps = (
     <div data-history-steps="" style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}>
       <Show when={derive(viewer.status.taskTree, (t) => t.length > 0)}>
@@ -88,7 +88,7 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
         bottom: (<LogPanel viewer={viewer} plugin={plugin} />) as HTMLElement,
         size,
         label: 'Resize the log',
-        onResize: (px) => keep(viewer, plugin, { log: px }),
+        onResize: (share) => keep(viewer, plugin, { log: share }),
       })}
     </div>
   );

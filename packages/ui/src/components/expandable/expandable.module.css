@@ -79,11 +79,13 @@
   outline-offset: -1px;
 }
 
-/* `fixedTitle`: the title keeps its text at the start; the trailing text (a description) takes the room left, aligned
+/* `fixedTitle`: the title keeps its text at the start (cut with an ellipsis only where the header is narrower than it,
+   whole in its tooltip); the trailing text (a description) takes the room left, aligned
    to the end against the chevron, muted, and gives way first with an ellipsis (its whole text in its tooltip); never
    under the chevron (styles §5, a header's description). */
 [data-title-fixed] .title {
-  flex: none;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
   mask-image: none;
   animation: none;
 }
@@ -112,9 +114,12 @@
   line-height: var(--msui-leading-sm);
 }
 
-/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. */
+/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. At the
+   header's end whatever the title does (styles §5, one section row): a fixed title (Home's wells) and a fading one (an
+   extension's section) put it on one column. */
 .chevron {
   flex: none;
+  margin-inline-start: auto;
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
 
@@ -198,6 +203,7 @@
 
   & .chevron {
     order: 1;
+    margin-inline-start: 0;
   }
 
   & .trailing {

@@ -181,6 +181,69 @@ describe('the panel (F-TREE-1)', () => {
   });
 });
 
+describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
+  it('Scene’s eye and the state tree’s, on a deferred command: a spinner in the eye’s place, disabled, aria-busy, until it settles', async () => {
+    await open();
+    // the visibility commands held until released (deferred), every other run as it is
+    const gates: (() => void)[] = [];
+    const commands = plugin.commands as unknown as { run(id: string, ...rest: unknown[]): Promise<unknown> };
+    const original = commands.run.bind(commands);
+    const spy = vi
+      .spyOn(commands, 'run')
+      .mockImplementation((id: string, ...rest: unknown[]) =>
+        id === 'scene.set-visibility' || id === 'state.set-visibility'
+          ? new Promise<void>((go) => gates.push(go)).then(() => original(id, ...rest))
+          : original(id, ...rest),
+      );
+    disposers.push(() => spy.mockRestore());
+    /** The eye of a row, and what the row and the eye say. */
+    const state = (row: HTMLElement) => {
+      const eye = row.querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!;
+      return {
+        row: row.getAttribute('aria-busy'),
+        eye: eye.getAttribute('aria-busy'),
+        disabled: eye.getAttribute('aria-disabled') === 'true',
+        spinner: !!eye.querySelector('.msui-button-spin'),
+        // the eye's own icon kept, hidden while the spinner is in its place
+        eyeHidden: !!eye.querySelector('span[hidden] svg'),
+      };
+    };
+    const idle = { row: null, eye: null, disabled: false, spinner: false, eyeHidden: false };
+    const busy = { row: 'true', eye: 'true', disabled: true, spinner: true, eyeHidden: true };
+    const cartoon = nodeOf('representation');
+
+    // one: Scene's row
+    await m!.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    const scene = () => m!.el.querySelector<HTMLElement>('[data-msui-view="core.tab.scene"]')!;
+    const sceneRow = () =>
+      scene().querySelector(`[data-scene-key="${cartoon.ref}"]`)!.closest<HTMLElement>('[role="treeitem"]')!;
+    expect(state(sceneRow())).toEqual(idle);
+    sceneRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    flush();
+    await microtasks();
+    expect(state(sceneRow())).toEqual(busy);
+
+    // two: the state tree's row, while Scene's still runs
+    await openPage({ node: cartoon.ref });
+    const treeRow = () => rowOf(page()!, cartoon.ref)!;
+    expect(state(treeRow())).toEqual(idle);
+    treeRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    flush();
+    await microtasks();
+    expect(state(treeRow())).toEqual(busy);
+
+    // released: each settles, and the row says so
+    expect(gates).toHaveLength(2);
+    for (const go of gates.splice(0)) go();
+    await settle();
+    expect(state(treeRow())).toEqual(idle);
+    await m!.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    expect(state(sceneRow())).toEqual(idle);
+  });
+});
+
 describe('the cell’s column (F-TREE-1)', () => {
   /** A holder at the root, opened at it. */
   async function holderPicked() {

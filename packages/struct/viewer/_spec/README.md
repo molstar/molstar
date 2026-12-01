@@ -481,15 +481,19 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 - **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark once pending past the wait (the busy
   overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
   own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
-  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's
-  `contents.set-visibility`), "…" (a node with a menu). A saccharide's row (a branched entity's leaf) draws its SNFG
-  symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the node's `saccharide`: the plugin maps the residue to its
-  symbol), its name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would
-  appreciate that". A hidden node's row dims. The pointer over a row runs
-  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
-  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
-  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
-  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
+  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's `contents.set-visibility`;
+  Density's and a channel's the stream's), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles
+  §8.5): from the eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy`
+  (the model's `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye
+  starts a load that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the
+  rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph`
+  from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
+  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
+  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
+  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
+  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
+  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
+  row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -592,14 +596,14 @@ row has them.
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
-  load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
-  `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
-  `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
-  Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
-  log (`struct.place.run-failed`, a warning). What a row keeps (its eye state, busy count) goes with the row; its eye
-  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
-  `<structure>/place:<id>`.
+  muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
+  row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
+  (`panel-right`, the `opens.title` its name; disabled while `opens.refused(on)` gives a reason, the reason its tip) and
+  the eye (`eye.shown`; a press runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while
+  hidden). A double-click runs `opens` (Enter picks the row). Open and the eye are drawn only while their command is
+  composed (as a menu row's); a run that throws is said in the log (`struct.place.run-failed`, a warning). What a row
+  keeps (its eye state, busy count) goes with the row; its eye state is asked again when a lazy part's loaded entry
+  takes its stub's place (the placeholder has no eye). Its key `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the extension's body right under it (`view`, its context the
   view's with `structure` and `edit`; no second fold titled with the row's label: the header is the row already, and a
   fold is the tree row's inline body's only), and the primary action (`ActionFooter`): `opens.label(on)` when given
@@ -622,18 +626,22 @@ row has them.
 
 ### Inspector
 
-- **Apart from the tree**: a `ViewDivider` between them (`@molstar/ui`'s hairline across the view, styles §8.4), the
-  inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
-  layout's, not a view's (the author asked for one only "if the shell has one").
-- **The room under the tree** down to the pane's bottom (ui's `viewPart('rest')`: at least 320 px, the tree shrinking to
-  scroll first; what it shows never moves the tree), one scroll for its body (ui's `PinnedHeader`); the picked node's,
-  else "Pick a row to see it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again
-  for another node and for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a
-  type or theme that loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin ›
-  Scene › Read a node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`:
-  a drag's transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme
-  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
-  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
+- **One ratio with the tree** (ui's `ViewSplit`, styles §8.4, as the state tree's, Snapshots' and History's): the tree
+  and the inspector keep one ratio of the pane below the toolbar (the tree's part 50 % by default), each scrolling
+  inside its part, so folding or opening rows, or what the inspector shows, never moves the divider; the inspector's
+  pinned header a step below it on the view's inset. The shared `ViewSplit` is resizable (a drag, ArrowUp and ArrowDown,
+  Home and End), so Scene's is (the author asked for one only "if the shell has one"): the inspector's share kept
+  (`keptSplit`, the `layout` store's `splits.scene`). Why: the tree hugged its rows, and the divider and the inspector
+  moved up and down as rows folded and opened (the author: "i would like to ratio between the tree and inspect to stay
+  the same so it the ui doesn't move").
+- **The part under the tree**, one scroll for its body (ui's `PinnedHeader`); the picked node's, else "Pick a row to see
+  it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again for another node and
+  for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a type or theme that
+  loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin › Scene › Read a
+  node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`: a drag's
+  transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme and Size
+  theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a
+  form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -1068,16 +1076,18 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     keyed by its ref (the list is the refs: a row's own edits never make it again, so its editor and its slider stay
     under the pointer), reading `models.clipping.cuts` (committed ⊕ pending: a value being dragged shows in the row, the
     handles and every reader at once), the shape's icon and name ("Plane 1"), what it cuts (a count past three; a
-    measurement named once with its value, "Distance 3.81 Å"), drawn in the scene (`clipping.show-cut`), remove (the
-    active one's tool ends first). The editor: cut away the other side (or the outside: an action inside the editor's
-    padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
-    cone's half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through:
-    every representation by its name, the representations field: one transaction from open to close,
+    measurement named once with its value, "Distance 3.81 Å"), Options (its editor), remove (the active one's tool ends
+    first), shown always (a list's row: ui styles §8.5). The editor: cut away the other side (or the outside: an action
+    inside the editor's padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion;
+    a box's depth; a cone's half-angle; a plane none: a slider), its Representations on the same label column (what it
+    cuts through: every representation by its name, the representations field: one transaction from open to close,
     `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
     beside the field, a cut keeps one, EC-97, nothing sent and the field put back), then folds closed at first: Kept
     whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,
-    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle), In the scene (while drawn: the
-    drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
+    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle); then **Show the plane** (a
+    `SwitchRow` named by the shape, "Show the sphere": drawn in the scene, `clipping.show-cut`; the author: "the 'draw
+    it in the scene' control to be option in the options instead so it's more obvious?") and In the scene (while drawn:
+    the drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
     once per cut and shape, kept while the cut is, and loaded in place from `models.clipping.cuts`; each row's edit is
     `models.clipping.edit(ref, field)` (`cut:<ref>/<field>`: a form path is a cut field or a part of one, a cylinder's
     diameter, height and across the scale's three, the one size the scale with the others kept in proportion to the
@@ -1271,7 +1281,7 @@ DOM-free (`snapshots-model.ts`, tested in Node). Every action is a `snapshot.*` 
 edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
-  snapshot to edit it here." with none), the lower part's height kept (`keptSplit`, `splits.snapshots`).
+  snapshot to edit it here." with none), the lower part's share kept (`keptSplit`, `splits.snapshots`).
 - **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
   editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
   until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
@@ -1444,10 +1454,10 @@ the plugin has `state.get`; a chunk loaded at its first open through `chunkView`
 Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
 first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
 it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
-`ViewSplit`): the toolbar and the tree above, the picked cell below, the lower part's height kept (`keptSplit`, the
-`layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had no rail icon.
-Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands do: not found
-and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
+`ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share kept
+(`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had
+no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands
+do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
 `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
 mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
 folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
@@ -1536,7 +1546,7 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
 ## History and Log
 
 `views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`): the steps above, the Log below,
-ui's `ViewSplit` between them (styles §8.4). The Log's height (the divider's release, a key) and the person's filter are
+ui's `ViewSplit` between them (styles §8.4). The Log's share (the divider's release, a key) and the person's filter are
 kept in the `layout` store (`history: { log, filter }`, `settings.set`); the filter is followed from the viewer's making
 (the store may load later), applied when the kept filter itself changes, never on another layout write (a Show's
 problems stay), checked (unknown kinds dropped). Why one panel: what happened and what was said are read together (the

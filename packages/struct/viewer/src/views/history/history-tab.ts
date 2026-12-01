@@ -13,7 +13,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { chunkView } from '../../places.js';
 
-/** What History keeps in the `layout` store (`history`): the Log's height (px) and the person's filter. */
+/** What History keeps in the `layout` store (`history`): the Log's share of the panel (0–1) and the person's filter. */
 export interface KeptHistory {
   readonly log?: number;
   readonly filter?: LogFilter;

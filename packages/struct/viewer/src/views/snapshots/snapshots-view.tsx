@@ -25,7 +25,7 @@ import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { domView, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
@@ -102,7 +102,6 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   return (
     <ViewRow
       role="option"
-      tabIndex={0}
       data-id={key}
       aria-selected={derive(model.picked, (c) => String(c === key))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
@@ -128,17 +127,6 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void model.pick(key);
-        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End') {
-          // through the rows (a list's arrows), the focus only: Enter picks
-          const rows = [
-            ...((e.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(':scope > [data-id]') ??
-              []),
-          ];
-          const i = rows.indexOf(e.currentTarget as HTMLElement);
-          const to = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : i + (e.key === 'ArrowUp' ? -1 : 1);
-          const row = rows[Math.max(0, Math.min(rows.length - 1, to))];
-          e.preventDefault();
-          row?.focus();
         } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
           e.preventDefault();
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -180,8 +168,12 @@ function List(props: { model: SnapshotsPanelModel }) {
       role="listbox"
       aria-label="Snapshots"
       data-snapshots-list=""
-      // the whole row is the handle past the click slop (a click still applies)
-      ref={(el: HTMLElement) => reorderRows(el, '[data-id]', (key, to) => void model.move(key, to))}
+      // the whole row is the handle past the click slop (a click still applies); one Tab stop, the arrows through the
+      // rows, the focus only: Enter picks (ui's `rovingOptions`; Retake and "…" are the row's menu's for the keyboard)
+      ref={(el: HTMLElement) => {
+        reorderRows(el, '[data-id]', (key, to) => void model.move(key, to));
+        onCleanup(rovingOptions(el));
+      }}
     >
       <For each={model.rows} by={(r) => r.key}>
         {(r) => <Row model={model} row={r} />}
@@ -596,7 +588,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
               </div>
             ) as HTMLElement,
             size: split.size,
-            onResize: (px) => split.onResize(px),
+            onResize: (share) => split.onResize(share),
             label: 'Resize the snapshot',
           })
         }

@@ -87,12 +87,11 @@ export class SceneVolumes {
     return row.kind === 'volume-representation' ? this.rows?.icon(row.id!) : undefined;
   }
 
-  /** A Density's eye or a channel's (the stream's); false for another row. */
-  toggle(row: SceneRow, shown: boolean): boolean {
-    if (row.type === 'density') void this.density?.toggle(row.structure!);
-    else if (row.kind === 'density-channel') this.density?.toggleChannel(this.#structureOf(row), row.id!, shown);
-    else return false;
-    return true;
+  /** A Density's eye or a channel's (the stream's): its run, to settle; false for another row. */
+  toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined | false {
+    if (row.type === 'density') return this.density?.toggle(row.structure!);
+    if (row.kind === 'density-channel') return this.density?.toggleChannel(this.#structureOf(row), row.id!, shown);
+    return false;
   }
 
   /** A Density's, a volume's (Add representation ›, before the tree's own) or a representation's "…". */

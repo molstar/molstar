@@ -1,7 +1,10 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 import * as Live from './live.stories';
+import { DocsCss } from './docs-style';
 
 <Meta title="Viewer/Docs/Embedding" />
+
+<style>{DocsCss}</style>
 
 # Embedding
 
@@ -47,6 +50,8 @@ The same option on the viewer story: [Viewer › Embedded](?path=/story/struct-v
 
 `StructHostOptions` are v5's `ViewerOptions`, by what they do here:
 
+<div className="docs-scroll">
+
 | Group                   | Options                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------- |
 | layout                  | `embedded`, `panel` (`hidden`, `collapsed`), `controls`, `expanded`, `theme`, `splash`            |
@@ -54,6 +59,8 @@ The same option on the viewer story: [Viewer › Embedded](?path=/story/struct-v
 | device (for this visit) | `pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference` |
 | canvas                  | `allowMajorPerformanceCaveat`, `illumination`, `backgroundColor`                                  |
 | diagnostics             | `debug`, `timing`                                                                                 |
+
+</div>
 
 **Host settings are overrides, never preferences.** The device options are the host's values for this run: they win over
 what the person kept, the person's own change in the run wins over them, and they are never written into the person's
@@ -65,6 +72,8 @@ defaults), and a host that wants a different UI passes a `viewerSpec`.
 `StructHostLoad` is v5's loading calls as data, each one a command run in order (a failure is the status line's, and the
 next load still runs):
 
+<div className="docs-scroll">
+
 | Load                               | v5                                                             | Runs                          |
 | ---------------------------------- | -------------------------------------------------------------- | ----------------------------- |
 | `{ kind: 'entry', source, ids }`   | `loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive` | `data.load-entry`             |
@@ -73,6 +82,8 @@ next load still runs):
 | `{ kind: 'snapshot-id', id }`      | `setRemoteSnapshot`                                            | `session.open` (state server) |
 | `{ kind: 'mvs', url }`, `mvs-data` | `loadMvsFromUrl`, `loadMvsData`                                | `data.load-mvs`               |
 | `{ kind: 'emdb', id }`             | `loadEmdb`                                                     | `data.load-volume`            |
+
+</div>
 
 v5's other calls are the plugin's API as it is: `loadStructureFromData` and `loadFiles` are `plugin.api.data.loadData`
 and `loadFiles`; `structureInteractivity` is `selection.set`, `highlight.*` and `focus.set`; `subscribe` is
@@ -110,6 +121,8 @@ The app reads v5's viewer URL parameters by name, so a v5 link opens in Struct\*
 in v5's order (the snapshot, a structure URL, MolViewSpec, the database ids, any URL), as origin `url`. A name the
 reader does not know, or a value it cannot read, is one warning in the log, never dropped silently.
 
+<div className="docs-scroll">
+
 | Parameter                                          | Does                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------ |
 | `pdb`, `pdb-ihm`, `afdb`, `model-archive`          | load entries by id (comma or space separated)                |
@@ -120,6 +133,8 @@ reader does not know, or a value it cannot read, is one warning in the log, neve
 | `hide-controls`, `collapse-left-panel`, `embedded` | the layout                                                   |
 | `pixel-scale`, `transparency`, `graphics-backend`  | the device, for this visit                                   |
 | `theme`, `illumination`, `debug-mode`              | the UI theme for this visit, the look, the log's debug lines |
+
+</div>
 
 The full table, with each parameter's v5 name and what it runs, is the spec's.
 

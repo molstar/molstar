@@ -114,6 +114,32 @@
   display: inline-flex;
 }
 
+/* A busy button's spinner in its icon's place (`busy`, styles §8.5: a row's async state): the icon kept, hidden. */
+.iconPart {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A busy button's spinner in its icon's place (`busy`, styles §8.5: a row's async state). */
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.7s;
+  }
+}
+
 /* A control on a drawing (`OverlayButton`: a box's ✕ on a plot, styles §8.5): a small round chip that reads over any
    pixels under it (a dark fill, a light ring, a white icon) whatever the theme; placed by its caller. */
 .overlay {

@@ -1,6 +1,9 @@
 import { Meta } from '@storybook/addon-docs/blocks';
+import { DocsCss } from '../docs/docs-style';
 
 <Meta title="Viewer/Design/UX principles" />
+
+<style>{DocsCss}</style>
 
 # UX principles
 
@@ -164,6 +167,8 @@ hierarchy, emphasis, controls, rows, surfaces and words: the
 The tasks a person does every day, with the default UI's steps (a step: a press, a key, or a typed field with Enter). A
 design that adds a step to one of them says why.
 
+<div className="docs-scroll">
+
 | Task                         | Steps | How                                                                              |
 | ---------------------------- | ----- | -------------------------------------------------------------------------------- |
 | Open a PDB entry             | 2     | Home's field (focused on an empty viewer): type the id, Enter                    |
@@ -175,10 +180,14 @@ design that adds a step to one of them says why.
 | Save and reopen              | 1 + 1 | Cmd/Ctrl+S saves the session file; Cmd/Ctrl+O opens one (or drop it)             |
 | Share what I see             | 2     | Share, Copy link (an entry and a view; a session stays a file)                   |
 
+</div>
+
 ## The interaction matrix
 
 What a person acts on, against the verbs: each cell is the gesture or key and the command, or **no** with why. A design
 that adds a surface or an action fills its row and column.
+
+<div className="docs-scroll">
 
 | What                                           | hover                                 | select                                      | extend                                                | add / remove                               | focus                     | clear / back                                                 | hide                           | menu                              | edit                                                                   |
 | ---------------------------------------------- | ------------------------------------- | ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ | ------------------------- | ------------------------------------------------------------ | ------------------------------ | --------------------------------- | ---------------------------------------------------------------------- |
@@ -194,6 +203,8 @@ that adds a surface or an action fills its row and column.
 | **a snapshot row**                             | —                                     | click or Enter applies it (viewing)         | —                                                     | —                                          | —                         | —                                                            | no: remove it                  | "…": Retake, Move up/down, Remove | name, key, description in its editor                                   |
 | **a level marker or curve point** (volume)     | lights the level                      | click picks it                              | —                                                     | click adds a point; double-click removes   | —                         | —                                                            | —                              | —                                 | drag, arrows; one step on release                                      |
 
+</div>
+
 **One gesture, one meaning**: Shift+click **extends** (from the last picked to this one), Cmd/Ctrl+click **toggles**
 (adds or removes), on every surface and in both modes; Interact mode keeps a plain click for focus and selects only with
 a modifier. Nothing a gesture does to the selection is lost for good: clearing it says "Selection cleared · Restore",
@@ -204,12 +215,16 @@ the camera's history.
 
 One meaning per row kind.
 
+<div className="docs-scroll">
+
 | Row kind                                                                                                               | Click                                                         | Double-click | Menu ("…", right-click)                    |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------ | ------------------------------------------ |
 | scene node (structure, component, representation, volume, entity, chain, measurement, style layer, an extension's row) | picks it: the inspector shows it; never changes the selection | focuses it   | its commands, including Select (its atoms) |
 | snapshot                                                                                                               | applies it (viewing, not undone)                              | —            | Retake, Move, Remove                       |
 | history step                                                                                                           | goes to it                                                    | —            | —                                          |
 | a selection history entry, a named selection, a recent file                                                            | restores, applies or opens it                                 | —            | Forget, Remove                             |
+
+</div>
 
 ## The atom menu
 
@@ -225,6 +240,8 @@ The menu offers the hovered residue, its chain and its entity, so "Color chain�
 
 ## Configuration
 
+<div className="docs-scroll">
+
 | Item                                 | Default                                                 | Why                                                                    |
 | ------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `config.interaction.clickMode`       | `interact` (a click focuses)                            | a first click looks at a structure; selecting is a decision            |
@@ -239,6 +256,8 @@ The menu offers the hovered residue, its chain and its entity, so "Color chain�
 | `viewerSpec.density.rowPx`           | 28 desktop, 44 compact                                  | one-line rows; touch targets                                           |
 | `viewerSpec.targets.minPx`           | 24 desktop, 44 compact                                  | WCAG 2.2 AA target size                                                |
 | `config.reporting.tasks.showAfterMs` | 500 ms                                                  | work past it is a task in the status with Cancel                       |
+
+</div>
 
 ## Open questions
 

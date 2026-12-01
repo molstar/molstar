@@ -180,10 +180,12 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
           visible={derive(node, (n) => !n?.hidden)}
           label={derive(label, (l) => `Show or hide ${l}`)}
           onClick={() => void model.toggleVisible(row.ref)}
+          busy={model.pending.busy(row.ref)}
         />
         <MoreButton model={model} ref={row.ref} label={label} />
       </span>
     ),
+    working: model.pending.busy(row.ref),
   };
 }
 
@@ -381,6 +383,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
                   visible={derive(node, (n) => !n?.hidden)}
                   label={derive(label, (l) => `Show or hide ${l}`)}
                   onClick={() => void model.toggleVisible(ref)}
+                  busy={model.pending.busy(ref)}
                 />
                 <MoreButton model={model} ref={ref} label={label} />
               </>
@@ -513,12 +516,12 @@ export const StateTreePage = domView<StructViewContext>(({ ctx }) => {
 
 /**
  * The panel's body over its model: the toolbar and the tree above, the cell below, split as Scene (`ViewSplit`; the
- * lower part `split.size` high, half the panel until moved). Mounted by the panel; a test or a host may mount it over a
+ * lower part `split.size` of it, half the panel until moved). Mounted by the panel; a test or a host may mount it over a
  * model of its own.
  */
 export function StateTreeBody(props: {
   model: StateTreePageModel;
-  split?: { readonly size: ReadonlyState<number | undefined>; onResize(px: number): void };
+  split?: { readonly size: ReadonlyState<number | undefined>; onResize(share: number): void };
 }) {
   const { model } = props;
   const split = props.split ?? { size: new State<number | undefined>(undefined), onResize: () => {} };
@@ -537,7 +540,7 @@ export function StateTreeBody(props: {
           </section>
         ) as HTMLElement,
         size: split.size,
-        onResize: (px) => split.onResize(px),
+        onResize: (share) => split.onResize(share),
         label: 'Resize the cell',
       })}
     </div>

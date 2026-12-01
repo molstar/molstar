@@ -10,6 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
+  deepActiveElement,
   insert,
   type MaybeReactive,
   observeResize,
@@ -44,6 +45,11 @@ export interface TreeRowView {
   readonly muted?: MaybeReactive<boolean>;
   /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
   readonly busy?: boolean;
+  /**
+   * Work the row's control started runs (styles §8.5, a row's async state: `Pending`): `aria-busy` while it does, the
+   * row still an item to pick; its control shows the spinner (`Button`'s `busy`).
+   */
+  readonly working?: ReadonlyState<boolean>;
 }
 
 export interface TreeProps<R> {
@@ -104,6 +110,32 @@ interface Motion {
   readonly wrap: HTMLElement;
   readonly block: HTMLElement[];
   readonly anims: Animation[];
+}
+
+/** A row's focused control, by what names it (its accessible name), else its place among the row's controls. */
+interface FocusAt {
+  readonly label: string | null;
+  readonly index: number;
+}
+
+const RowControls = 'button, [tabindex], input, select, textarea, a[href]';
+
+/** The focused control in a row (the row itself: index -1), if the focus is in it. */
+function focusIn(row: HTMLElement): FocusAt | undefined {
+  const active = deepActiveElement(row.ownerDocument);
+  if (!active || !row.contains(active)) return undefined;
+  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
+  return { label: active.getAttribute('aria-label'), index: controls.indexOf(active as HTMLElement) };
+}
+
+/** The focus back on the same control of a row made again: by its name, else its place, else the row. */
+function refocus(row: HTMLElement, at: FocusAt) {
+  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
+  const to =
+    (at.label !== null ? controls.find((c) => c.getAttribute('aria-label') === at.label) : undefined) ??
+    controls[at.index] ??
+    controls[0];
+  to?.focus({ preventScroll: true });
 }
 
 /** How long a toggle waits for its rows (a host that sets them a little later): past this, a change is not its fold. */
@@ -173,7 +205,7 @@ export function Tree<R>(props: TreeProps<R>) {
         aria-selected={props.selected ? derive(props.selected, (s) => String(s === key)) : undefined}
         aria-posinset={place ? String(place[0]) : undefined}
         aria-setsize={place ? String(place[1]) : undefined}
-        aria-busy={v.busy ? 'true' : undefined}
+        aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
         data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
         icon={
           open ? (
@@ -265,14 +297,26 @@ export function Tree<R>(props: TreeProps<R>) {
     let entry = next.get(key);
     if (entry) return entry;
     entry = entries.get(key);
+    // the same row made again for a new value (its node changed: Density turned on): the focus in it is kept on the
+    // same control of the new one (tree §1), never dropped to the page's body
+    let focus: FocusAt | undefined;
     if (entry && entry.item !== item) {
+      focus = focusIn(entry.el);
       entries.delete(key);
       drop(entry);
       entry = undefined;
     }
     if (entry) {
-      if (entry.el.parentElement !== parent) parent.append(entry.el);
-    } else entry = make(key, item, parent);
+      if (entry.el.parentElement !== parent) {
+        // a move takes the focus out of a row (a fold's clip and back): put back where it was
+        const at = focusIn(entry.el);
+        parent.append(entry.el);
+        if (at && !entry.el.contains(deepActiveElement(entry.el.ownerDocument) ?? null)) refocus(entry.el, at);
+      }
+    } else {
+      entry = make(key, item, parent);
+      if (focus) refocus(entry.el, focus);
+    }
     next.set(key, entry);
     return entry;
   };
@@ -315,11 +359,15 @@ export function Tree<R>(props: TreeProps<R>) {
     keep(next);
     // In screen order in the DOM too (what a screen reader walks; `next` is in it): only a row out of place moves (a
     // block just made).
+    // A move takes the focus out of the row (a row just made for a new value, its focus put back in `take`): kept.
+    const focused = [...next.values()].find((e) => focusIn(e.el));
+    const was = focused && focusIn(focused.el);
     let at: Node | null = box.firstChild;
     for (const entry of next.values()) {
       if (entry.el === at) at = at.nextSibling;
       else box.insertBefore(entry.el, at);
     }
+    if (focused && was && !focusIn(focused.el)) refocus(focused.el, was);
   };
   bind(
     derive([laid.asReadonly, list.range, rowHeight], (items, w, rh) => ({ items, w, rh })),

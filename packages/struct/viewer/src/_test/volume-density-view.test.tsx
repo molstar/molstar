@@ -292,4 +292,24 @@ describe('Density streaming in Scene', () => {
     // the Density picked again: the tests run in any order
     await pickDensity();
   });
+
+  it("the focus on Density's eye stays through its row made again (streaming off, then on: ui tree §1)", async () => {
+    const eye = () => row('Density').querySelector<HTMLButtonElement>('button[aria-label="Show or hide Density"]')!;
+    const density = row('Density');
+    eye().focus();
+    expect(document.activeElement).toBe(eye());
+    // off: the row's node goes, the row is made again for its new value; the focus on the new row's eye
+    eye().click();
+    flush();
+    await settle();
+    await until(() => row('Density') !== density);
+    expect(document.activeElement).toBe(eye());
+    // on again: the same
+    const off = row('Density');
+    eye().click();
+    flush();
+    await settle();
+    await until(() => row('Density') !== off && field('fo-fc(-ve)'));
+    expect(document.activeElement).toBe(eye());
+  });
 });

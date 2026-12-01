@@ -12,11 +12,12 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
+import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
-import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, For, onCleanup, rovingOptions, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
@@ -38,8 +39,8 @@ function targetIcon(t: ParticleTargetInfo): IconName {
   return t.state === 'loading' ? 'loader-circle' : t.state === 'failed' ? 'triangle-alert' : 'structure';
 }
 
-/** The targets (the quick section): each a row, the picked one's source under them. */
-function Targets(props: { i: ParticleListInspector }) {
+/** The targets (the quick section): each a row, the picked one's source under them (exported for its keyboard test). */
+export function Targets(props: { i: ParticleListInspector }) {
   const { i } = props;
   const pick = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -71,17 +72,44 @@ function Targets(props: { i: ParticleListInspector }) {
   field.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') void i.setSource();
   });
+  /** A target set from elsewhere goes back to the file's: its row's button, or its menu for the keyboard. */
+  const reset = (t: ParticleTargetInfo) => t.source.kind !== 'format';
+  const backToFile = (t: ParticleTargetInfo) => {
+    i.pick(t.id);
+    void i.reset();
+  };
+  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: { x: number; y: number }) =>
+    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, at, [
+      { id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) },
+    ]);
   const row = (t: ParticleTargetInfo) => (
     <ViewRow
       icon={targetIcon(t)}
       label={t.name}
       description={targetLineText(t)}
       role="option"
-      tabIndex={0}
       aria-selected={derive(i.picked, (p) => String(p?.id === t.id))}
       data-tip={t.error?.message}
       data-target={String(t.id)}
       onClick={() => i.pick(t.id)}
+      onContextMenu={(e: MouseEvent) => {
+        if (!reset(t)) return;
+        e.preventDefault();
+        menu(e.currentTarget as HTMLElement, t, { x: e.clientX, y: e.clientY });
+      }}
+      onKeyDown={(e: KeyboardEvent) => {
+        // the option's own keys (the arrows are the list's, `rovingOptions`): Enter and Space pick it; the menu key
+        // (or Shift+F10) opens its menu, the keyboard's way to its reset (its button is out of the Tab order)
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          i.pick(t.id);
+        } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && reset(t)) {
+          e.preventDefault();
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });
+        }
+      }}
       trailing={
         t.source.kind === 'format' ? undefined : (
           <Button
@@ -91,8 +119,7 @@ function Targets(props: { i: ParticleListInspector }) {
             icon={<Icon name="undo-2" />}
             onClick={(e: MouseEvent) => {
               e.stopPropagation();
-              i.pick(t.id);
-              void i.reset();
+              backToFile(t);
             }}
           />
         )
@@ -117,10 +144,19 @@ function Targets(props: { i: ParticleListInspector }) {
               )}
             >
               {() => (
-                <div class="msui-list" role="listbox" aria-label="Targets">
-                  <For each={i.shown} by={(t) => t}>
-                    {(t) => row(t)}
-                  </For>
+                <div style="display: grid;">
+                  {/* one Tab stop, the arrows through the targets (ui's `rovingOptions`); "Show all" after the
+                      listbox, not in it (a listbox holds options only) */}
+                  <div
+                    class="msui-list"
+                    role="listbox"
+                    aria-label="Targets"
+                    ref={(el: HTMLElement) => onCleanup(rovingOptions(el))}
+                  >
+                    <For each={i.shown} by={(t) => t}>
+                      {(t) => row(t)}
+                    </For>
+                  </div>
                   <Show
                     when={derive([i.targets, i.shown], (all, shown) => (all.length > shown.length ? all.length : 0))}
                   >

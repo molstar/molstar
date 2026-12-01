@@ -26,16 +26,9 @@ import { domView, For, on, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import {
-  PinnedHeader,
-  RowMore,
-  ViewDivider,
-  ViewEmpty,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { viewPart } from '@molstar/ui/shell/view-frame';
+import { ViewSplit } from '@molstar/ui/shell/view-split';
 import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
@@ -57,6 +50,7 @@ import { menuRows } from '../../places.js';
 import { sequenceOf } from '../sequence/sequence-band.js';
 import { rowParts } from './scene-places.js';
 import { placeOf } from './scene-other.js';
+import { keptSplit } from '../kept-split.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -134,7 +128,8 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
         <Eye
           visible={visible}
           label={derive(label, (l) => `Show or hide ${l}`)}
-          onClick={() => model.toggleVisible(row)}
+          onClick={() => void model.toggleVisible(row)}
+          busy={model.pending.busy(row.key)}
         />
       ) : null}
       {row.type === 'focus' && row.focus === 'current'
@@ -189,6 +184,8 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
     description: model.facts(row),
     muted: visible ? derive(visible, (v) => !v) : undefined,
     trailing,
+    // its eye's run under way: the row says so (`aria-busy`), the eye shows the spinner (styles §8.5)
+    working: visible ? model.pending.busy(row.key) : undefined,
   };
 }
 
@@ -245,7 +242,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       // Space shows or hides a row with an eye (ui tree §1); a row without one is picked
       onShowHide={(r) => {
         if (!model.visible(r)) return false;
-        model.toggleVisible(r);
+        void model.toggleVisible(r);
       }}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
@@ -284,7 +281,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   };
   return (
     <div
-      {...viewPart(false)}
+      {...viewPart(true)}
       ref={(el: HTMLElement) => (host = el)}
       onPointerOver={over}
       onPointerLeave={leave}
@@ -644,8 +641,8 @@ function LazyFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; ru
 }
 
 /**
- * The inspector, the room under the tree down to the pane's bottom (ui's `viewPart('rest')`): the picked node's, a hint
- * when none is; it closes when the node goes (EC-37).
+ * The inspector, the part under the tree (viewer › Scene › Inspector: ui's `ViewSplit`, one ratio of the pane): the
+ * picked node's, a hint when none is; it closes when the node goes (EC-37).
  */
 function Inspector(props: {
   model: SceneInspectorModel;
@@ -682,7 +679,7 @@ function Inspector(props: {
     </For>
   );
   return (
-    <section aria-label="Inspector" data-scene-inspector="" {...viewPart('rest')} style="box-sizing: border-box;">
+    <section aria-label="Inspector" data-scene-inspector="" {...viewPart(true)} style="box-sizing: border-box;">
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
@@ -700,7 +697,10 @@ export function pickSequenceRow(tree: SceneTreeModel, structure: string | undefi
   if (row) tree.pickNode(row.key);
 }
 
-/** The default Scene (a `rail-tab` part's view, `fill`: the tree as tall as its rows, shrinking to scroll; the inspector the room under it). */
+/**
+ * The default Scene (a `rail-tab` part's view, `fill`): the toolbar, then the tree and the inspector on one ratio of the
+ * pane (ui's `ViewSplit`, the inspector's share kept: `keptSplit`), each scrolling inside its part.
+ */
 export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
@@ -729,10 +729,15 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
   return (
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-scene-panel="">
       <SceneToolbar model={tree} ctx={ctx} />
-      <SceneTree model={tree} ctx={ctx} />
-      {/* the tree and the inspector apart: the shell's hairline, the inspector's header a step below it */}
-      <ViewDivider />
-      <Inspector model={inspector} tree={tree} ctx={ctx} run={run} />
+      {/* the tree and the inspector on one ratio of the pane (viewer › Scene › Inspector): folding or opening rows, or
+          what the inspector shows, never moves the divider (the author: "i would like to ratio between the tree and
+          inspect to stay the same so it the ui doesn't move") */}
+      {ViewSplit({
+        top: (<SceneTree model={tree} ctx={ctx} />) as HTMLElement,
+        bottom: (<Inspector model={inspector} tree={tree} ctx={ctx} run={run} />) as HTMLElement,
+        ...keptSplit(ctx, 'scene'),
+        label: 'Resize the inspector',
+      })}
     </div>
   );
 });

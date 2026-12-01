@@ -2,8 +2,11 @@ import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
 import * as Live from './live.stories';
 import helloSource from './hello-extension.tsx?raw';
 import helloLazySource from './hello-lazy.ts?raw';
+import { DocsCss } from './docs-style';
 
 <Meta title="Viewer/Docs/Extending" />
+
+<style>{DocsCss}</style>
 
 # Extending
 
@@ -87,6 +90,8 @@ A place is a slot in the UI with its own rules. A viewer part is a list of entri
 its view; the built-ins are entries too, so an override (`null` removes, an object patches) and the order lists (`tabs`,
 `cards`, `toolbar`, with `'...'` for every entry not named) treat a host's and an extension's the same.
 
+<div className="docs-scroll">
+
 | Place                                    | What goes there                                                                     |
 | ---------------------------------------- | ----------------------------------------------------------------------------------- |
 | `rail-tab`                               | a panel on the rail, optionally while a condition holds                             |
@@ -99,6 +104,8 @@ its view; the built-ins are entries too, so an override (`null` removes, an obje
 | `scene-row-part`, `scene-other-row`      | a part of each scene row (a badge), a row in a structure's Other group              |
 | `editor`                                 | a control for a param wherever a form draws it (the inspector, the state tree)      |
 | `home-import`, `*-section`               | a section in Home, Selection, Settings, Export, Canvas settings, an inspector       |
+
+</div>
 
 The plugin has places of its own, declared by the plugin part: command menu **prefixes** (a character that switches the
 menu to the extension's language: the command language's `pymol `, `vmd ` and `!`), **label lines** in the hover label,

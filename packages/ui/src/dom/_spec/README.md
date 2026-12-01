@@ -175,9 +175,12 @@ its sections (`dom §2.2`). The code is the truth for how.
   never only what has loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a
   panel showed only what had loaded before them.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
-  swaps ← and →; `rovingTabs` is it over tabs), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's
-  keyboard by its rows' model, roving focus), across shadow roots; `events.ts` for composed targets. A menu's
-  `aria-disabled` items take the focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
+  swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
+  control is focusable; `itemControls: 'out'` takes the controls inside an item out of the Tab order; `rovingTabs` is it
+  over tabs, `rovingOptions` over a listbox's options, the arrows stopping at its ends (`wrap: false`): Snapshots', the
+  particle targets'), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's keyboard by its rows' model,
+  roving focus), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus
+  (APG: their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 
