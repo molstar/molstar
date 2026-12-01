@@ -9,19 +9,19 @@ exports its helpers by a structure's cell, `StructConnInspection`). This spec is
 
 - **Lazy** (plugin › Extensions › Lazy): the stub declares v5's "Chemical Component" preset (a pure choice, so in the
   catalog from creation without the part) and the connections' commands; the loaded part is `src/struct/plugin.ts`.
-- **A CCD file** (a `chem_comp` with `chem_comp_atom` and `chem_comp_bond`, no `atom_site`) is read by the engine's
-  CCD format: its ideal and model coordinates are its two models (a load of every model, `models: 'structures'`: two
+- **A CCD file** (a `chem_comp` with `chem_comp_atom` and `chem_comp_bond`, no `atom_site`) is read by the engine's CCD
+  format: its ideal and model coordinates are its two models (a load of every model, `models: 'structures'`: two
   structures), its bonds (with their orders) and its atoms' formal charges the dictionary's. Why nothing of the
   extension: the engine reads them; v5's behavior only added the presets.
-- **The preset** (`ext:wwpdb-chemical-component`, v5's id an alias; Miscellaneous): the structure as one component
-  named by its coordinates ("Ideal", "Model"), ball and stick, aromatic bonds dashed (v5's `aromaticBonds`, on). Offered
-  for a small molecule that is not a PDB entry (the facts do not name the format; v5's test is the CCD format).
-  v5's hierarchy preset (both coordinate sets, superposed unless original coordinates are kept) is not ported: the
-  load's hierarchy presets are the plugin's three.
+- **The preset** (`ext:wwpdb-chemical-component`, v5's id an alias; Miscellaneous): the structure as one component named
+  by its coordinates ("Ideal", "Model"), ball and stick, aromatic bonds dashed (v5's `aromaticBonds`, on). Offered for a
+  small molecule that is not a PDB entry (the facts do not name the format; v5's test is the CCD format). v5's hierarchy
+  preset (both coordinate sets, superposed unless original coordinates are kept) is not ported: the load's hierarchy
+  presets are the plugin's three.
 - **Connections** (v5's `wwPDBStructConn` functions, by a structure's ref where v5's take an entry id):
   `wwpdb.connections { structure }` lists the file's `struct_conn` (v5's records, a read);
-  `wwpdb.inspect-connection { structure, id, keepExisting? }` shows its residues and atoms as components (v5's
-  visuals), puts the camera on them and hides the carbohydrate symbols (one step; the number of its atoms found);
+  `wwpdb.inspect-connection { structure, id, keepExisting? }` shows its residues and atoms as components (v5's visuals),
+  puts the camera on them and hides the carbohydrate symbols (one step; the number of its atoms found);
   `wwpdb.clear-connections { structure }` removes the inspections and shows the symbols again (one step).
 - **Not yet**: the design's Scene other row "Connections" (a searchable list with Inspect and Clear) and Home's
   "Chemical component" section: v5 has neither (its functions are a host's API), so the commands are the reach.

@@ -6,8 +6,8 @@ Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); 
 
 ## Plugin part
 
-- **Lazy** (plugin › Extensions › Lazy): the stub declares `zenodo.list` (a read) and `zenodo.load` (a step); the
-  loaded part is `src/struct/plugin.ts`.
+- **Lazy** (plugin › Extensions › Lazy): the stub declares `zenodo.list` (a read) and `zenodo.load` (a step); the loaded
+  part is `src/struct/plugin.ts`.
 - **`zenodo.list { record }`**: an id, a DOI (`10.5281/zenodo.<id>`) or a link to the record (v5's takes the id); the
   record read from Zenodo's records API through the run's asset manager (the read policy judges it); each file said
   readable as what (v5's `createImportParams`, by the plugin's formats, `models.formats`: a structure, also a
@@ -21,8 +21,7 @@ Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); 
 
 - **Home's import section** "Zenodo Import" (viewer › Places, `home-import`), its view a chunk (`section.tsx`) over a
   DOM-free model (`section-model.ts`, v5's `ZenodoImportUI` as states): the record's form (v5's "Zenodo ID.") with Load
-  Record (Enter runs it), then the record's line with its title quoted as text (EC-229) and Clear, then v5's import
-  form (Type: Structure, Trajectory with Topology and Coordinates, Volume, Compressed; each its files, `name (size)`)
-  with Import File, or "No supported files". Every action is a command run as the person's; a failure is the status
-  line's.
+  Record (Enter runs it), then the record's line with its title quoted as text (EC-229) and Clear, then v5's import form
+  (Type: Structure, Trajectory with Topology and Coordinates, Volume, Compressed; each its files, `name (size)`) with
+  Import File, or "No supported files". Every action is a command run as the person's; a failure is the status line's.
 - **Not yet** (the design's richer section): file rows with Load each, a pair picker; v5's form is kept as it was.
