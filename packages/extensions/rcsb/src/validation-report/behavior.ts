@@ -39,7 +39,7 @@ export const RCSBValidationReport = PluginBehavior.create<{ autoAttach: boolean;
         if (!this.params.showTooltip) return;
         return [geometryQualityLabel(loci), densityFitLabel(loci), randomCoilIndexLabel(loci)]
           .filter((l) => !!l)
-          .join('</br>');
+          .join('<br>');
       },
     };
 

@@ -146,7 +146,7 @@ export function densityFitLabel(loci: Loci): string | undefined {
     }
 
     if (summary.length) {
-      return summary.join('</br>');
+      return summary.join('<br>');
     }
   }
 }

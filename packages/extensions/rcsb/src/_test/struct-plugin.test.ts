@@ -7,6 +7,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { lineText } from '@molstar/struct-plugin/models/hover-labels';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Rcsb, RcsbCommandIds, ValidationThemes } from '../struct-plugin.js';
@@ -95,6 +96,14 @@ describe('RCSB validation report (Struct*)', () => {
     const line = ValidationLabel.line({} as never, { loci: () => loci as never } as never)?.text ?? '';
     expect(line).toContain('Geometry Quality <small>(1 Residue)</small>: rotamer-outlier, clash');
     expect(line).toContain('Real-Space R Z-score <small>(1 Residue)</small>: 1.50');
+    // the methionine's RSRZ and the heme's RSCC: two lines of the density fit, never run together as text
+    const both = {
+      kind: 'element-loci',
+      structure: data,
+      elements: data.units.map((u) => ({ unit: u, indices: Array.from(u.elements, (_, i) => i) })),
+    };
+    const two = ValidationLabel.line({} as never, { loci: () => both as never } as never)!;
+    expect(lineText(two)).toMatch(/: 1\.50 Real-Space Correlation Coefficient/);
   });
 
   it('v5’s presets where v5 offers them: the density fit for X-ray with a map, the random coil index for NMR', async () => {
