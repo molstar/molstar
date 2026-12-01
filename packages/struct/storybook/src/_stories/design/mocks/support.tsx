@@ -8,11 +8,11 @@
 
 // The stage of the design mocks (Struct*/Viewer/Design/Mocks/…): the walk's patterns drawn before they are built. A
 // mock page shows its places (the states: a view, empty, long text, narrow) in light and in dark (right to left is the
-// document's: the layout check's pass, Storybook's direction), then
+// document's: Storybook's direction), then
 // what it decides and what it asks, one line each. Inside a place only `@molstar/ui` draws, except the parts this file
 // draws as proposals (each `Proposed` where shown, its look in `proposedStyles`): the action bar, the concise fold, a
 // row's options, the toast's timer band. Stub models only, no plugin. The pages wrap to a phone's width (no frame of a
-// fixed width), so the layout check lays them out at 390 px as they are.
+// fixed width).
 
 import { Button, type ToolbarAction, ActionToolbar as UiActionToolbar } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
@@ -148,14 +148,11 @@ export function MockPage(props: {
 
 /**
  * A labelled place: a caption (the state it shows) over what it holds. Today's look, drawn for compare, is a
- * counter-example: the layout check skips it (`data-layout-skip`), as the do-and-don't pages.
+ * counter-example.
  */
 export function Place(props: { label: string; children: Child }) {
   return (
-    <figure
-      data-layout-skip={props.label.startsWith('Today') ? '' : undefined}
-      style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;"
-    >
+    <figure style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;">
       <figcaption style={headingStyle}>{props.label}</figcaption>
       {props.children}
     </figure>

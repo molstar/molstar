@@ -37,7 +37,6 @@ export const AtAGroup: Story = {
           const el = (
             <div
               data-pattern-stage=""
-              data-layout-frame=""
               style="position: relative; display: flex; width: 760px; height: 560px; background: var(--msui-surface-sunken); box-shadow: inset 0 0 0 1px var(--msui-line);"
             >
               <div style="flex: 1; min-width: 0;" />

@@ -30,7 +30,6 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
 | `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                                                                                                                 |
 | `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                                                                                                         |
-| `_layout/`          | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                                                                                                                    |
 
 ## Names
 
@@ -1070,29 +1069,29 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     together: the handles place it by eye, the numbers exactly (v5's transform).
   - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): on one `FormGroup` (one label
     column), the method (chains by sequence or TM-align, atoms, ligands, database) a select labelled "Method" (five
-    names, three of them over two words: a strip wrapped to a tall column, `strip-wrap`); a method that cannot be used
-    (fewer than two structures; by ligands, fewer than two with a ligand) stays listed and gives Apply its reason; the
-    Reference select labelled; folded under "Options" (closed, after the structures, as v5 folds them) C-alpha trace or
-    all atoms (`traceOnly`: chains, TM-align, database) and by chains "Pair residues by" Sequence alignment or Residue
-    order (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A
-    row per loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its
-    part and why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled
-    "Contributes" under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues",
-    or "Selection (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its
-    ligand residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section
-    is open (a survey of each structure) and sent as
-    `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands). By
-    atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
-    structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
-    partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
-    entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
-    picked" under `config.superposition.minAtoms`. By database every loaded structure takes part by its SIFTS mapping;
-    the plugin leaves out one with none and says so. The reference is a select over the structures taking part (the
-    first by default: `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part:
-    "Needs 2 structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with
-    Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
-    the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
-    stays the default.
+    names, three of them over two words: a strip wrapped to a tall column, L3); a method that cannot be used (fewer than
+    two structures; by ligands, fewer than two with a ligand) stays listed and gives Apply its reason; the Reference
+    select labelled; folded under "Options" (closed, after the structures, as v5 folds them) C-alpha trace or all atoms
+    (`traceOnly`: chains, TM-align, database) and by chains "Pair residues by" Sequence alignment or Residue order
+    (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A row per
+    loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its part and
+    why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled "Contributes"
+    under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues", or "Selection
+    (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its ligand
+    residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section is
+    open (a survey of each structure) and sent as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`;
+    the pick is kept per kind (chains, ligands). By atoms the single atoms picked (the selection's additions of one
+    atom, in the order picked: Measure's points) per structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔
+    CA · ILE 10 · A", a dash where a structure has no partner); Apply sends them as `atoms { <ref>: targets }` (the
+    plugin pairs them in that order, v5's one-atom history entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the
+    counts differ and "3 atoms per structure are needed, 2 picked" under `config.superposition.minAtoms`. By database
+    every loaded structure takes part by its SIFTS mapping; the plugin leaves out one with none and says so. The
+    reference is a select over the structures taking part (the first by default:
+    `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part: "Needs 2
+    structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with Put back
+    (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain, the atoms
+    of its history); a select reaches every chain and ligand without selecting it first, and the selection stays the
+    default.
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
@@ -1317,8 +1316,8 @@ tested in Node.
   are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
   in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
   tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
-  labelled rows of a section share one value column (the layout check's L2), and only forms in one group do. Both forms
-  are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
+  labelled rows of a section share one value column (Visual language › Layout, L2), and only forms in one group do. Both
+  forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
   (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
   never loses the framing.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
@@ -1630,52 +1629,36 @@ picks). Why: one gesture for every ordered list (the author: "should obviously g
 
 ### Layout
 
-Measured in Chrome, not in jsdom (which lays nothing out): `node packages/struct/viewer/_layout/check.mjs` builds the
-Storybook (or takes `--storybook <dir>`), serves it on 127.0.0.1 (any other origin refused, compared exactly; no service
-worker, no WebSocket), opens every `struct-viewer-*` story (not the `*-do-dont` pages, which draw breaks on purpose) at
-1280 and 390 px, light and dark, and right to left at 1280 light, and measures it (`analyze.mjs`): as it opens, with
-each fold opened in turn (every one: no cap, a page bounded by its time), with each kind of menu or popover its triggers
-open (`aria-haspopup`, one trigger of a kind), and with its hover-only parts' hover forced; `aria-hidden` and `inert`
-content is drawn, so measured. A story over the real plugin is laid out when its own settle resolves
-(`__molstarStorySettle`: the plugin's settle and the frames after, again while a round ran a command), a mock when its
-DOM is still; the fonts are awaited again after a fold, a popover or a resize. It exits 1 naming the story, width,
-theme, direction, rule and element, or when no story matches. A story's harness (`data-mock` banner, notes, controls;
-the commands-run strip) is not measured. Only a frame marked `data-layout-frame` (a desktop mock, an embedded host, a
-phone held sideways: its px width inline) widens the page, and such pages are listed at the end; a declared width alone
-never hides an overflow. The browser, the server and a Storybook it built go when it ends, however it ends (a throw,
-SIGINT, SIGTERM). Its fixtures (`fixtures/<rule>.fail[.<case>].html` caught, `<rule>.pass[.<case>].html` clean) run
-first. The rules:
+The rules a view's layout keeps, at 1280 and 390 px, light and dark, right to left: reviewed by the look as a view is
+added or changed, in the browser (jsdom lays nothing out). Code cites them by number (`L2`).
 
-- **L1 one inset** (`inset`): a section's parts start on its header's text column; a block ending on the trailing column
-  (a footer's actions) may start past it, never before. A field's help (its `?` opened as any fold) starts at its box,
-  as a control does: on the inset, never full-bleed to the card's edge.
-- **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
-  in a `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
+- **L1 one inset**: a section's parts start on its header's text column; a block ending on the trailing column (a
+  footer's actions) may start past it, never before. A field's help (its `?` opened as any fold) starts at its box, as a
+  control does: on the inset, never full-bleed to the card's edge.
+- **L2 shared columns**: a section's labelled rows on one value column (a form's subgrid, or several forms in a
+  `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.
-- **L3 strips** (`strip-uneven`, `strip-wrap`): a strip that wraps is an even grid (`strip-uneven`): one width (the
-  widest content's, `evenColumns`), wrapped lines on the first line's columns, the last left on them, never one segment
-  centred alone. A strip of names fits one line or is a `Select` (`strip-wrap`, ui's styles §5, when a strip fits): any
-  wrapped strip of names reports, however few its lines (Selection's Color | Transparency | Glow | Material wrapped
-  "Material" alone and passed the earlier cut, which took only more than two lines, many names or a long name). A row on
-  columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so, when its laid-out
-  tracks are the count it declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit
-  strip exempts nothing); swatches have no names and wrap on even lines (a last line one fewer at most: five and four,
-  never seven and two); under 180 px, the narrowest docked width, a strip wraps by design.
-- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
-  never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
-  characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
-  the wrong one; a description shrinks first, a narrow row may cut a name); no text past its box. A well's header
-  (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the chevron, never
-  under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
-- **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
-  clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
-  may).
-- **L6 no overlap** of siblings in a row (`overlap`); nothing in a table cell painted past it into the next column
-  (`cell-overlap`: a key cap that does not wrap); no empty band under a stacked part's content above its divider
-  (`part-gap`, but a `ViewPart fill`: ui styles §8.4).
-- **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
-- **L8 labelled fields** (`field-unlabelled`): a select or text input in a row has its label in the row's label column
-  (text of the row beside the control), never only an `aria-label` that shows the value alone.
+- **L3 strips**: a strip that wraps is an even grid: one width (the widest content's, `evenColumns`), wrapped lines on
+  the first line's columns, the last left on them, never one segment centred alone. A strip of names fits one line or is
+  a `Select` (ui's styles §5, when a strip fits): any wrapped strip of names is a break, however few its lines
+  (Selection's Color | Transparency | Glow | Material wrapped "Material" alone). A row on columns it declares
+  (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so, when its laid-out tracks are the count it
+  declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit strip exempts nothing);
+  swatches have no names and wrap on even lines (a last line one fewer at most: five and four, never seven and two);
+  under 180 px, the narrowest docked width, a strip wraps by design.
+- **L4 text**: a control's own label never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text
+  in its tooltip; a label (40 characters at most, a row's or a form's) never cut to under half its text in a row 240 px
+  wide or more (its place is the wrong one; a description shrinks first, a narrow row may cut a name); no text past its
+  box. A well's header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against
+  the chevron, never under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
+- **L5 nothing past its container**: no box past the nearest surface or clipping box; no panel, card, menu or overlay
+  scrolls sideways (a table or code in text, a sequence (`data-scroll-x`) may).
+- **L6 no overlap** of siblings in a row; nothing in a table cell painted past it into the next column (a key cap that
+  does not wrap); no empty band under a stacked part's content above its divider (but a `ViewPart fill`: ui styles
+  §8.4).
+- **L7 targets**: a press target at least a line of text (16 px) either way.
+- **L8 labelled fields**: a select or text input in a row has its label in the row's label column (text of the row
+  beside the control), never only an `aria-label` that shows the value alone.
 
 Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
 had passed.

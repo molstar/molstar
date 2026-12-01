@@ -24,7 +24,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Volume', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -110,9 +110,7 @@ function volumeStory(options: VolumeOptions, notes: readonly string[]): StoryObj
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="volume" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="volume" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({
             assets: () => ({ manager: new VolumeAssets() }),
@@ -123,7 +121,7 @@ function volumeStory(options: VolumeOptions, notes: readonly string[]): StoryObj
           viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
-          // Scene open first: its panel laid out before the loads (the layout check measures once the runs settle)
+          // Scene open first: its panel laid out before the loads
           await viewer.run('view.open', { view: 'scene' });
           const key = await build(r.plugin, options.scene);
           await r.plugin.settle();

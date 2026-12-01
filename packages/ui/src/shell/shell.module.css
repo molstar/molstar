@@ -611,8 +611,8 @@
 }
 
 /* The busy card's bar: the fill never leaves its track, either direction (a box past the track, clipped or not, is
-   measured past the card: the layout check). Determinate: its inline size a share of the track's, from the line's
-   start (logical: the right in RTL). Indeterminate: the fill spans the track, its band moving in its background. */
+   past the card). Determinate: its inline size a share of the track's, from the line's start (logical: the right in
+   RTL). Indeterminate: the fill spans the track, its band moving in its background. */
 .progress {
   height: var(--msui-space-1);
   border-radius: var(--msui-radius-sm);

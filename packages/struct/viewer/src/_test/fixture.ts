@@ -19,6 +19,7 @@ import { needFramesViews } from '../views/trajectory/frames-bar.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSceneOther } from '../views/scene/scene-other.js';
 import { loadFocusView } from '../views/scene/scene-view.js';
+import { loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
 
 export const defaultPlugin = () => testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
@@ -35,8 +36,9 @@ export async function load1cbs(plugin: StructPlugin): Promise<void> {
 
 /**
  * The viewer's chunks a test reaches through a view (the Selection panel, the stage panes' chrome, the frames' views,
- * Scene's other rows, the Focus inspector), loaded once a worker: a view that mounts after its chunk loads draws in the test's own settle,
- * however busy the machine (a dynamic import is real time; a test's settle counts microtasks).
+ * Scene's other rows, the Focus inspector, the sequence band over a loaded structure), loaded once a worker: a view that
+ * mounts after its chunk loads draws in the test's own settle, however busy the machine (a dynamic import is real time;
+ * a test's settle counts microtasks), and no import is left pending when a short file ends.
  */
 let chunks: Promise<unknown> | undefined;
 export const viewerChunks = () =>
@@ -46,6 +48,7 @@ export const viewerChunks = () =>
     needFramesViews(),
     loadSceneOther(),
     loadFocusView(),
+    loadSequenceBand(),
   ]));
 
 /** A viewer in a fresh host element, its chunks loaded; `close` disposes it and removes the element. */

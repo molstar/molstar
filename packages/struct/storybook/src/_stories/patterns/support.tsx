@@ -127,8 +127,7 @@ export function Place(props: { label: string; children: Child }) {
  */
 export function Page(props: { rules: readonly string[]; children: () => Child }) {
   return (
-    // a pattern page draws docked panels at their sizes: a frame the layout check measures at its width
-    <div data-layout-frame="" style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;">
       <div style="display: flex; flex-wrap: wrap; min-width: 0;">
         {(['light', 'dark'] as const).map((theme) => (
           <section data-msui-theme={theme} data-pattern-theme={theme} style={column} aria-label={`In ${theme}`}>

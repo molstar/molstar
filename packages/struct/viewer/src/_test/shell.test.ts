@@ -11,6 +11,7 @@ import { DomCounts, flush } from '@molstar/ui/dom';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
+import { loadExportPanel } from '../views/export/export-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
@@ -146,6 +147,8 @@ describe('the shell', () => {
     expect(railLabels(m.el)).toContain('Export');
     expect((await run('view.export')).ok).toBe(true);
     await microtasks();
+    // the tab asked for its chunk as it mounted: awaited here, never left pending when the file ends
+    await loadExportPanel();
     expect(findView(m.viewer.shell.layout.value, 'core.tab.export')).toBeTruthy();
     expect(m.viewer.shell.card.value).toBeUndefined();
     expect(plugin.commands.get('view.export')?.shortcut).toEqual({ key: 'e', mod: true });
