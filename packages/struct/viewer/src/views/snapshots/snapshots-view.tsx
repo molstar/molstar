@@ -37,13 +37,17 @@ import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } f
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
-/** A row's picture in the expanded view (an object URL of the step's image, revoked with the row). */
+/**
+ * A row's picture in the expanded view (an object URL of the step's image, revoked with the row); a step without one
+ * holds a tile with its number in its place (the whole row drags).
+ */
 function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const blob = props.model.picture(props.row.key);
   if (!blob)
     return (
-      <span data-grip="" data-tip="Drag to reorder">
-        <Icon name="grip-vertical" />
+      <span data-media-placeholder="" aria-hidden="true">
+        {/* a renumbered row is a new value: rendered anew (`For`) */}
+        {String(props.row.number)}
       </span>
     );
   const url = URL.createObjectURL(blob);

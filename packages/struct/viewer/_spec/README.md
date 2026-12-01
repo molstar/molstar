@@ -1254,13 +1254,15 @@ edits are saved, never undone (plugin › Session › Snapshots).
   (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
   (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
-  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
-  none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
-  unpicks (the scene stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone,
-  nothing is picked; Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
-  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
-  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
-  no row is made again.
+  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), a tile with the step's
+  number where it has none (ui's `data-media-placeholder`: the names on one column, never an empty one). A click or
+  Enter picks the row and shows it (`snapshot.apply`), the row's node and focus kept (a row unchanged is the same
+  value); a press moving under 4px is a click, not a drag (ui's `reorderRows`); on the picked row it unpicks (the scene
+  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked;
+  Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`,
+  the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the
+  focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made
+  again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.

@@ -98,6 +98,8 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     await settle();
     expect(rows()[0]).toBe(before);
     expect(before.getAttribute('data-size')).toBe('lg');
+    // no pictures (headless): a tile with each step's number holds the media slot
+    expect(rows().map((r) => r.querySelector('[data-media-placeholder]')?.textContent)).toEqual(['1', '2', '3']);
     expect(plugin.models.settings.group('layout').value.snapshots).toMatchObject({ view: 'expanded' });
     button(panel(), 'Compact: one line a snapshot')!.click();
     await settle();

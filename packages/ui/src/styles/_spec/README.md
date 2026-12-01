@@ -432,8 +432,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
-  compact row. Why: a 16 px thumbnail cannot be read, and a list of pictures (snapshots) needs them read; compact stays
-  the default, one line a thing. Which view a list shows is a per-viewer preference.
+  compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
+  for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
+  read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
+  list shows is a per-viewer preference.
 - **A row's actions show on hover** (or the keyboard's focus in the row, their menu open, or the row picked; always
   without hover or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty
   (opacity only, so nothing moves when they show). A control that says a state of the row (an eye showing it is hidden,
