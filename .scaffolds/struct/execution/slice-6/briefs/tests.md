@@ -29,16 +29,20 @@ tests cite.
    covers its behaviour; a folded one keeps its case as a case of the contract test.
 4. **The budget**: Struct* and Seq* (next) quick lanes under 30 s wall together, one package under 10 s. If a package
    can't get there without dropping coverage, stop and report what holds it.
-5. **The layout check's smoke tier**: one story per view, 1280 px, dark, no RTL, under a minute
-   (`check:layout -- --smoke` or the existing flags in `merge-checks.mjs`), documented in the check's header.
+5. **The layout check removed** (the author, 2026-12-01: "the layout checks in the current form were an overreaction and
+   should have just been an one-off run to fix things"; new UI is reviewed as it is added, by the look): delete
+   `packages/struct/viewer/_layout/` (the check, `analyze.mjs`, the fixtures, its tests), the root `check:layout` script,
+   and what exists only for it (a story hook such as `__molstarStorySettle` where nothing else reads it; comments that
+   cite the check, in code, stories and tests); keep what a story or a test needs for itself. The viewer's `_spec` row
+   and section on it removed or rewritten. Its 25 min a full run go with it; it stays in git's history for a one-off.
 6. **`merge-checks.mjs` prints the quick lane's wall time** against the budget (a breach is a line in its output, not a
    failure: the merge decides).
 
-**How**: no behaviour change (no source outside `_test/`, the test harness and the layout check's flags); each deleted or
+**How**: no behaviour change (no source outside `_test/`, the test harness and the layout check's removal); each deleted or
 folded test listed; the medium lane still green; the quick lane run three times, one shuffled (`--sequence.shuffle`).
 
 **Where**: a worktree at `.claude/worktrees/tests` (made by the orchestrator). Touches test files in scope, the layout
-check's options, `merge-checks.mjs` is the orchestrator's (say the change in your report). Headers per `AGENTS.md` on
+check and what cites it; `merge-checks.mjs` is the orchestrator's (its layout steps already removed). Headers per `AGENTS.md` on
 every file you modify. Hot files never staged: the lockfile, manifests, configs, `.v6/`, `.scaffolds/`. Never
 `git stash`. Write only in your worktree and your own temporary space. Never touch the network.
 
@@ -51,5 +55,5 @@ when** the budget is met and the checks are green, or a package can't meet it wi
 check failed twice after a fix, or a step is refused by the permission system (report it; don't work around it).
 
 **Report** (under 800 words): the before and after times per package; the classification's counts per package and
-kind; each deleted test with the test that covers it; the moves to medium; the smoke tier's time; each check with its
+kind; each deleted test with the test that covers it; the moves to medium; what the layout check's removal deleted and what it kept; each check with its
 exit code and count.

@@ -51,8 +51,10 @@ of truth (a live edit outside the manager is a review finding).
 ## Checks
 
 `node .scaffolds/struct/execution/merge-checks.mjs` (a lane: against its base; a merge: `--base HEAD^1`), with
-`--findings .scaffolds/struct/execution/slice-6/findings.md` where the slice-4 checks take it; the touched views' layout
-by `--filter`; `--full` once, at the slice's close. The perf tiers (ui `test:perf`, struct-plugin `test:perf` and
+`--findings .scaffolds/struct/execution/slice-6/findings.md` where the slice-4 checks take it; `--full` once, at the
+slice's close. No layout check (TESTS removes it; the author, 2026-12-01: "the layout checks in the current form were an
+overreaction and should have just been an one-off run to fix things"): a view's layout is proven by the look, at both
+widths and themes, controls used (B3). The perf tiers (ui `test:perf`, struct-plugin `test:perf` and
 `hover.quick`) when a lane touches their paths, alone, on a quiet machine (`uptime` under 3).
 
 ## Finalize

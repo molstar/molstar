@@ -9,7 +9,7 @@
 <!-- Stage 1: the tests, alone -->
 
 - [ ] **TESTS** (strong) every Struct* and Seq* (next) test file classified and acted on; the quick lane's budget measured
-      and recorded; the layout check's smoke tier; `merge-checks.mjs` printing the quick lane's time; no behaviour
+      and recorded; the layout check removed; `merge-checks.mjs` printing the quick lane's time; no behaviour
       change
 
 <!-- Stage 1: the review's fixes, two at a time -->

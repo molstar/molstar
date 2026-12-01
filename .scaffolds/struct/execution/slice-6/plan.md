@@ -25,7 +25,7 @@ First, alone, so every later lane runs fast:
 
 | Lane | Model | What |
 |---|---|---|
-| **TESTS** | strong | `review.md` › The test suites: every Struct* and Seq* (next) test file classified (contract, folded regression, scaffold, slow by waste, slow by nature) and acted on; the quick lane's budget (under 30 s together, a package under 10 s) measured and recorded; the layout check's smoke tier; `merge-checks.mjs` recording the quick lane's time. No behaviour changes. |
+| **TESTS** | strong | `review.md` › The test suites: every Struct* and Seq* (next) test file classified (contract, folded regression, scaffold, slow by waste, slow by nature) and acted on; the quick lane's budget (under 30 s together, a package under 10 s) measured and recorded; the layout check removed (the author, 2026-12-01: "an overreaction … should have just been an one-off run"); `merge-checks.mjs` recording the quick lane's time. No behaviour changes. |
 
 Then four lanes, two at a time (PATTERNS-2 with SCENE-FORMS; SEQUENCE-2 with PLAYBACK), each owning its entries whole:
 
