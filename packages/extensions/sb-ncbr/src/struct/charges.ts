@@ -16,6 +16,7 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Model } from '@molstar/model/model/structure';
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
+import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
 import { codedError, type StructCommand, type StructExtensionContext } from '@molstar/struct-plugin';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
@@ -96,15 +97,9 @@ function modelCell(engine: Engine, ref: string): StateTransform | undefined {
   return t;
 }
 
-/** The model's custom-properties node (a decorator right under it). */
+/** The model's properties node, through the decorators above it (every load's; none on an older tree). */
 function propertiesNode(engine: Engine, modelRef: string): StateTransform | undefined {
-  const tree = engine.state.data.tree;
-  let found: StateTransform | undefined;
-  tree.children.get(modelRef).forEach((c) => {
-    const t = tree.transforms.get(c);
-    if (t?.transformer.id === ModelPropertiesTransformer) found = t;
-  });
-  return found;
+  return propertiesNodeOf(engine, modelRef);
 }
 
 type PropertiesParams = { autoAttach: string[]; properties: Record<string, unknown> };

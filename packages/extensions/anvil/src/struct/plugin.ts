@@ -254,8 +254,9 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const data: MembraneInfo = {
         thickness: round(thicknessOf(m)),
         radius: round(m.radius),
-        normal: v3(m.normalVector, 3),
-        center: v3(m.centroid, 1),
+        // in the structure's frame: a moved one's (its conformation transform), where it is drawn
+        normal: v3(Vec3.transformDirection(Vec3(), m.normalVector, s.coordinateSystem.matrix), 3),
+        center: v3(Vec3.transformMat4(Vec3(), m.centroid, s.coordinateSystem.matrix), 1),
         embeddedResidues: embedded,
         settings: { ...MembraneOrientationProvider.props(s.root) },
       };

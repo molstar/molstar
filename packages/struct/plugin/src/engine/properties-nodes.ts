@@ -25,6 +25,27 @@ export function isPropertiesNode(t: StateTransform | undefined): boolean {
   return id === ModelPropertiesId || id === StructurePropertiesId;
 }
 
+/**
+ * A model's or a structure's properties node: its decorator child, looked for through the decorators above it (a
+ * conformation transform a move or a superposition inserted after it, taking the structure's children). None when the
+ * tree has none (MVS, an older session).
+ */
+export function propertiesNodeOf(engine: PluginContext, ref: string): StateTransform | undefined {
+  const tree = engine.state.data.tree;
+  let at = ref;
+  for (;;) {
+    if (!tree.transforms.has(at)) return undefined;
+    let next: string | undefined;
+    for (const c of tree.children.get(at).values()) {
+      const t = tree.transforms.get(c);
+      if (isPropertiesNode(t)) return t;
+      if (t.transformer.definition.isDecorator) next = c;
+    }
+    if (next === undefined) return undefined;
+    at = next;
+  }
+}
+
 type PropertiesParams = { readonly autoAttach: readonly string[]; readonly properties: Record<string, unknown> };
 type Provider = { readonly defaultParams: PD.Params; props(data: unknown): unknown };
 type Registry = { getParams(data?: unknown): { properties: { params: PD.Params } }; get(name: string): Provider };

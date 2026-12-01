@@ -14,6 +14,8 @@ import { type State, StateTransformer, type StateTransform } from '@molstar/core
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
+import { decoratedParent } from '@molstar/struct-plugin/engine/decorators';
+import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import { MembraneOrientation3D } from '../behavior.js';
 // the settings from `prop.ts`, never `algorithm.ts` first: the two import each other, the property's first
@@ -43,9 +45,13 @@ export const Engines = new WeakMap<object, EnginePart>();
 
 export const bump = (part: EnginePart) => part.revision.set(part.revision.value + 1);
 
-/** The structure a cell holds, if it holds one. */
+/**
+ * The structure a structure node draws: its last decorator's (a conformation transform's moved atoms; what the
+ * membrane under it is computed on), if it holds one.
+ */
 export function structureAt(engine: Engine, ref: string): Structure | undefined {
-  const obj = engine.state.data.cells.get(ref)?.obj;
+  if (!engine.state.data.cells.has(ref)) return undefined;
+  const obj = engine.state.data.cells.get(decoratedParent(engine, ref))?.obj;
   return obj?.type.name === 'Structure' ? (obj.data as Structure) : undefined;
 }
 
@@ -79,16 +85,8 @@ export function membraneRef(engine: Engine, ref: string): string | undefined {
   return subtree(engine.state.data.tree, ref).find((t) => t.transformer.id === MembraneOrientation3D.id)?.ref;
 }
 
-/** The structure's custom-properties node (a decorator right under it), which holds ANVIL's settings. */
-function propertiesNode(engine: Engine, ref: string): StateTransform | undefined {
-  const tree = engine.state.data.tree;
-  let found: StateTransform | undefined;
-  tree.children.get(ref).forEach((c) => {
-    const t = tree.transforms.get(c);
-    if (t?.transformer.id === PropertiesTransformer) found = t;
-  });
-  return found;
-}
+/** The structure's properties node, through the decorators above it (every load's; none on an older tree). */
+const propertiesNode = (engine: Engine, ref: string): StateTransform | undefined => propertiesNodeOf(engine, ref);
 
 type PropertiesParams = { autoAttach: string[]; properties: Record<string, unknown> };
 

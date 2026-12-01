@@ -2565,7 +2565,9 @@ host and a link load by one path, with one undo step and one result.
   engine recomputes what reads it; a node a load lacks (MVS, an older session) is inserted at the first set. A lazy part
   registers its property after the load: a checkpoint keeps the props of each registered property its nodes' params do
   not name, and a restore names them where the property reads other props now (`engine/properties-nodes.ts`); a stub's
-  `session.properties` loads its part for a session whose node names one. Then `structure.apply-preset` (when the look
+  `session.properties` loads its part for a session whose node names one. An extension finds a node with
+  `propertiesNodeOf` (`engine/properties-nodes.ts`), through the decorators above it: a move or a superposition inserts
+  its conformation transform between the structure and its properties node. Then `structure.apply-preset` (when the look
   is composed) with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at
   its transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than

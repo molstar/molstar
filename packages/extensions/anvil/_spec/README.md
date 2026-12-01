@@ -22,7 +22,9 @@ engine part (`algorithm.ts`, `prop.ts`, `representation.ts`, `behavior.ts`) is v
     shows it. The settings are a param update of the structure's properties node (every load's, plugin › Loading ›
     Hierarchy; inserted when a tree has none), the membrane's node under it: the engine places it again for new
     settings, an undo (the first fit's too: the defaults again) and a session.
-  - `anvil.info { structure }`: thickness, radius, normal, center, the residues in it, the settings.
+  - `anvil.info { structure }`: thickness, radius, normal, center (the last two in the structure's frame: a moved or
+    superposed one's, where it is drawn), the residues in it, the settings. The membrane is computed on the structure
+    the node draws (its last decorator's), its settings in the properties node found through the decorators.
   - `anvil.select-embedded { structure }`: v5's "Residues Embedded in Membrane", through `selection.set`.
   - `anvil.set { ref, path, value }`: one of the membrane node's params by its path (the inspector's form).
 - **Where it applies**: v5's `isApplicable` (atomic, a protein entity of 15 residues or more); elsewhere each command is
