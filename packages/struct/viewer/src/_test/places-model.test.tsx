@@ -71,7 +71,8 @@ describe('one places model', () => {
     const { model } = m.viewer.places;
     expect(model).toBeInstanceOf(PlacesModel);
     const at = { plugin, structure: structure() };
-    expect(owned(model.shown('scene-other-row', at))).toEqual(['stand:entry:stand.row.other']);
+    // the extension's rows (the viewer's Unit cell row shows once its part has loaded: by another test, in any order)
+    expect(owned(extensionRows(model.shown('scene-other-row', at)))).toEqual(['stand:entry:stand.row.other']);
     expect(owned(model.shown('atom-menu', { target: 'A:1' }))).toEqual(['stand:entry:stand.atom-menu.ping']);
     // the viewer's own parts are the model's too (the built-ins first)
     expect(owned(model.shown('rail-tab', m.viewer)).slice(0, 2)).toEqual([
@@ -80,7 +81,7 @@ describe('one places model', () => {
     ]);
     // a `when` that is a state is asked in the model, its state given to the caller (EC-40)
     on.other.set(false);
-    expect(model.shown('scene-other-row', at)).toEqual([]);
+    expect(extensionRows(model.shown('scene-other-row', at))).toEqual([]);
   });
 
   it('EC-221: a viewer part without its plugin part fails creation naming it; two parts with one id fail', async () => {
