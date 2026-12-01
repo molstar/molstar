@@ -54,6 +54,7 @@ import {
   type StructViewerHostInit,
 } from '@molstar/struct-viewer/host';
 import type { DomCanvasOptions } from '@molstar/struct-viewer';
+import { defineStructViewerElement } from '@molstar/struct-viewer/element';
 import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.js';
 
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
@@ -197,4 +198,15 @@ export async function composeApp(
     await plugin.dispose();
     throw e;
   }
+}
+
+/**
+ * Defines `<struct-viewer>` (or `tag`) over the app's composition (viewer › Hosts › The custom element): its attributes
+ * the URL's parameters. Once a page; returns whether this call defined it.
+ */
+export function defineElement(tag?: string): boolean {
+  return defineStructViewerElement({
+    ...(tag ? { tag } : {}),
+    defaultSpec: () => ({ plugin: appPluginSpec(), viewer: appViewerParts() }),
+  });
 }

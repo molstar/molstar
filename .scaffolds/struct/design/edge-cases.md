@@ -254,7 +254,7 @@ Columns: the id; the area; the situation; what the viewer does; the features it 
 | EC-242 | host | Headless | Operations that need a canvas, a page or storage fail `blocked` (`struct.command.needs-missing`) with the reason; page-only parts in overrides do not fail; saving skips the camera | F-API-1 |
 | EC-243 | host | Storage blocked, throwing, of another version or past its budget | Nothing breaks; values of another version or too large are dropped; a private window keeps nothing | F-STORE-1 |
 | EC-244 | host | URL parameters given twice, both MolViewSpec URL and data, invalid values | The first wins; both MolViewSpec forms is an error; invalid values ignored; `all-models` or `assembly` alone load nothing | F-URL-1, F-URL-2 |
-| EC-245 | host | The custom element's attributes changed after creation | An entry loads the new one; theme and controls read at creation only; a new spec remakes the viewer; moving the element keeps the viewer | F-API-6 |
+| EC-245 | host | The custom element's attributes changed after creation | A load's attribute loads what it names now (once); theme and the panel follow their attributes, the other options read at creation only; a new spec remakes the viewer; moving the element keeps the viewer | F-API-6 |
 | EC-246 | host | A settings patch with unknown keys or values out of range | Fails with the allowed keys or range; a form being typed is not overwritten | F-SET-2 |
 | EC-247 | host | The graphics context lost | Rendering continues on a fallback or restores; a representation that cannot draw is reported by its node | F-CANVAS-6 |
 

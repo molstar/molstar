@@ -775,9 +775,10 @@ export async function exampleApp() {
 ```
 
 - The app is a composition, never a place for features: anything it does a host can do with the same calls.
-- **The custom element** `<struct-viewer>` (F-API-6, in `@molstar/struct-viewer`): the default composition, a `spec`
-  property, `theme`, `entry` attributes, a `ready` promise and an `error` event; a changed spec remakes it, moving it
-  in the page keeps it (EC-245).
+- **The custom element** `<struct-viewer>` (F-API-6, `@molstar/struct-viewer/element`, built: viewer › Hosts): the
+  default composition (the app's `defineElement()` its own), a `spec` property (`{ plugin, viewer }`), the app's URL
+  parameters as attributes (`pdb`, `url`, `theme`, `hide-controls`, …), a `ready` promise and `error` event; a changed
+  spec remakes it, moving it in the page keeps it (EC-245).
 
 ## Defaults
 

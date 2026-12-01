@@ -11,4 +11,14 @@
 // or embeds viewers in its own elements (viewer › Hosts):
 //   const a = await createViewer('left', { options: { panel: 'hidden' }, loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }] });
 
-export { appPluginSpec, appPorts, appViewerParts, appViewerSpec, composeApp, createViewer } from './compose.js';
+//   defineElement(); // then <struct-viewer pdb="1cbs" hide-controls></struct-viewer>
+
+export {
+  appPluginSpec,
+  appPorts,
+  appViewerParts,
+  appViewerSpec,
+  composeApp,
+  createViewer,
+  defineElement,
+} from './compose.js';

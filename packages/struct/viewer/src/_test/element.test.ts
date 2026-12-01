@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush } from '@molstar/ui/dom';
+import { MinimalStructPluginSpec } from '@molstar/struct-plugin';
+import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { createStructViewerElementClass, defineStructViewerElement, type StructViewerElement } from '../element.js';
+import { createStructViewerHost, type StructViewerHostInit } from '../host.js';
+import { viewerChunks } from './fixture.js';
+
+// `<struct-viewer>` (viewer › Hosts › The custom element; F-API-6, EC-245): defined once; its attributes are v5's URL
+// parameters (options at creation, loads as they change); moved it keeps its viewer, removed it disposes it.
+
+const tag = 'struct-viewer-test';
+const made: StructViewerHostInit[] = [];
+const create = (target: HTMLElement, init: StructViewerHostInit) => {
+  made.push(init);
+  return createStructViewerHost(target, {
+    pluginSpec: MinimalStructPluginSpec(),
+    ...init,
+    ports: { assets: fixtureAssets(), clock: manualClock() },
+    canvasHost: null,
+  });
+};
+customElements.define(tag, createStructViewerElementClass({ create }));
+
+const live: HTMLElement[] = [];
+afterEach(async () => {
+  for (const el of live.splice(0)) {
+    const v = (el as StructViewerElement).viewer;
+    el.remove();
+    await v?.dispose();
+  }
+  made.length = 0;
+});
+
+async function element(attributes: Record<string, string>) {
+  await viewerChunks();
+  const el = document.createElement(tag) as StructViewerElement;
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  document.body.append(el);
+  live.push(el);
+  const host = await el.ready;
+  flush();
+  return { el, host };
+}
+
+/** The loads the element's viewer runs from now on, as `[args, origin]` (the plugin's `load` wrapped). */
+function loadsOf(el: StructViewerElement) {
+  const runs: unknown[] = [];
+  const host = el.viewer!;
+  const load = host.load;
+  (host as { load: typeof load }).load = (...l) => {
+    runs.push(...l);
+    return load(...l);
+  };
+  return runs;
+}
+
+describe('<struct-viewer>', () => {
+  it('is defined once: a second definition keeps the first', () => {
+    expect(defineStructViewerElement({ tag, create })).toBe(false);
+    expect(customElements.get(tag)).toBeDefined();
+  });
+
+  it('makes its viewer in itself with the attributes as options and loads; a load attribute changed loads it', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // ids no fixture holds: a load fails at once (the status line's), what it was asked is the point
+    const { el, host } = await element({ 'hide-controls': '', theme: 'dark', 'pixel-scale': '1.5', pdb: '9zzz' });
+    expect(el.querySelector('[data-struct-viewer]')).toBe(host.viewer.root);
+    expect(el.style.display).toBe('block');
+    expect(made[0].options).toEqual({ panel: 'hidden', theme: 'dark', pixelScale: 1.5 });
+    expect(host.viewer.shell.railShown.value).toBe(false);
+    expect(host.viewer.theme.value).toBe('dark');
+    expect(host.plugin.models.settings.get('device').pixelScale).toBe(1.5);
+
+    const loads = loadsOf(el);
+    el.setAttribute('pdb', '8zzz');
+    el.setAttribute('pdb', '8zzz');
+    el.setAttribute('pdb', '9zzz');
+    // the theme and the panel follow their attributes
+    el.setAttribute('theme', 'light');
+    el.removeAttribute('hide-controls');
+    await host.viewer.settle();
+    // the new id once; the first one, loaded already, not again
+    expect(loads).toEqual([{ kind: 'entry', source: 'pdb', ids: ['8zzz'] }]);
+    expect(host.viewer.theme.value).toBe('light');
+    expect(host.viewer.shell.railShown.value).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('moved within the page keeps its viewer; removed disposes it; a new spec makes it again', async () => {
+    const { el, host } = await element({});
+    const other = document.createElement('div');
+    document.body.append(other);
+    other.append(el);
+    await Promise.resolve();
+    expect(el.viewer).toBe(host);
+
+    el.spec = { plugin: MinimalStructPluginSpec() };
+    const again = await el.ready;
+    expect(again).not.toBe(host);
+    expect((await host.plugin.commands.run('view.open' as never, { view: 'scene' } as never)).ok).toBe(false);
+
+    el.remove();
+    other.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(el.viewer).toBeUndefined();
+    expect((await again.plugin.commands.run('view.open' as never, { view: 'scene' } as never)).ok).toBe(false);
+  });
+
+  it('a viewer that fails to make rejects ready and fires error', async () => {
+    const failing = `${tag}-failing`;
+    customElements.define(
+      failing,
+      createStructViewerElementClass({
+        create: async () => {
+          throw new Error('no viewer here');
+        },
+      }),
+    );
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const el = document.createElement(failing) as StructViewerElement;
+    const errors: unknown[] = [];
+    el.addEventListener('error', (e) => errors.push((e as CustomEvent).detail.error));
+    document.body.append(el);
+    live.push(el);
+    await expect(el.ready).rejects.toThrow('no viewer here');
+    expect(errors).toHaveLength(1);
+    spy.mockRestore();
+  });
+});

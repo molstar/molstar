@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Struct* Hosts</title>
+    <!-- The hosts' example (viewer › Hosts): two viewers made by a call (v5's `Viewer.create`), then the custom
+         element; both over the single file `struct-viewer.js`, sized by their elements. -->
+    <style>
+      body {
+        margin: 16px;
+        font: 14px system-ui, sans-serif;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .viewer,
+      struct-viewer {
+        position: relative;
+        width: 560px;
+        height: 420px;
+        border: 1px solid #888;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Struct* in a page</h1>
+      <h2>Two viewers by a call</h2>
+      <div class="row">
+        <div id="left" class="viewer"></div>
+        <div id="right" class="viewer"></div>
+      </div>
+      <p><button id="dispose-left" type="button">Dispose the left viewer</button></p>
+      <h2>The custom element</h2>
+      <struct-viewer pdb="1tqn" hide-controls theme="dark"></struct-viewer>
+      <p>
+        <label>PDB id <input id="pdb" value="1tqn" size="8" /></label>
+        <button id="set-pdb" type="button">Set the element's pdb</button>
+      </p>
+    </main>
+    <script type="module">
+      import { createViewer, defineElement } from './struct-viewer.js';
+      const left = await createViewer('left', {
+        options: { panel: 'collapsed' },
+        loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }],
+      });
+      const right = await createViewer(document.getElementById('right'), {
+        options: { panel: 'hidden', theme: 'dark' },
+        loads: [{ kind: 'entry', source: 'pdb', ids: ['4hhb'] }],
+      });
+      defineElement();
+      window.hosts = { left, right };
+      document.getElementById('dispose-left').onclick = () => left.dispose();
+      document.getElementById('set-pdb').onclick = () =>
+        document.querySelector('struct-viewer').setAttribute('pdb', document.getElementById('pdb').value);
+    </script>
+  </body>
+</html>

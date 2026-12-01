@@ -16,6 +16,7 @@ describe('the single-file entry (viewer › The app)', () => {
       'appViewerSpec',
       'composeApp',
       'createViewer',
+      'defineElement',
     ]);
   });
 });
