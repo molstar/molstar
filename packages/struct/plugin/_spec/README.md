@@ -2714,12 +2714,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   value, Seq\*'s `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band.
   The marks (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks
   of a tone in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary`
-  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the owner's mark `name`
-  ("Aligned range") in its legend, else "Marked (primary)" and "Marked (secondary)", each in its tone
-  (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again when a tone changes. A frame
-  rebinds; only a scene change (a structure added or removed) walks the structures again for an unlinked SeqViewSpec.
-  Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the
-  band) and 0.7 µs (back).
+  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the marks' `name` ("Aligned
+  range") in its legend when every mark of the tone carries the same one (owners that differ, or a mark with none: the
+  loci are all theirs), else "Marked (primary)" and "Marked (secondary)", each in its tone (`CanvasModel.markTones`, the
+  engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
+  structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
+  chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`) on the band's
   positions, and the same limits again on what reaches the structure, every copy counted (`lociOfTarget`: 100 positions
   of a row standing for 60 copies are 6,000 residues; past them whole chains, or nothing with `skip`). Why: the limit is
