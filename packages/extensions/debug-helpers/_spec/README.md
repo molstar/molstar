@@ -19,8 +19,8 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
 
 - **`debug-helpers.set { <option>? }`** (category Debug, effect `view`, no step): sets the named options, an absent one
   keeps its value. The eight options are v5's params by name (`sceneBoundingSpheres`, `visibleSceneBoundingSpheres`,
-  `objectBoundingSpheres`, `instanceBoundingSpheres`, `clipObjects`, `meshNormals`, `imageEdges`,
-  `directVolumeEdges`), off by default, never saved (a developer's tool, not part of a look or a session).
+  `objectBoundingSpheres`, `instanceBoundingSpheres`, `clipObjects`, `meshNormals`, `imageEdges`, `directVolumeEdges`),
+  off by default, never saved (a developer's tool, not part of a look or a session).
 - **The model** (`plugin.models.ext['debug-helpers'].debug`, `debugModelOf`): `options`, a state of the eight booleans.
 - **The engine hook** registers the five helpers on the debug registry of each canvas attached (a view's: again after a
   detach and an attach), writes the options to it as they change and asks the canvas to draw; undone with the extension

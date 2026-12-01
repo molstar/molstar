@@ -94,27 +94,29 @@ comments cite its sections.
   and corners, its handles with resize cursors) marks its aligned range `primary` (its outline, a bar on the left axis)
   and its scored range `secondary` (a bar on the top axis), each range also a segment of the diagonal ((i0, i0)–(i1, i1)
   and (j0, j0)–(j1, j1), the scored one outside the box by design: a range against itself), the aligned wide under the
-  scored narrow so both read where they overlap, each cased in a dark and a light outline so it reads on any cell, over the heat map and under the box and its handles; in the 3D view's
-  tones (`paeTones`: the look's `marking.markPrimaryColor` and `markSecondaryColor`, fuchsia and, in the app, red (the engine's brown), apart
-  from pLDDT's bands; following a look change; none fixed in the plot) by `highlight.mark` owned by the pane's id, so
-  the viewer clears them when the pane closes (EC-226), and the plot unmarks them when it goes (another structure, its
-  PAE gone). The marks carry the owner's names (`highlight.mark`'s `name`: "Aligned range", "Scored range"), which the band's legend shows. Select selects both ranges. **The box's hit test**: an edge is grabbed 6 px outside it and at most a third
-  of the box's side inside, the nearer of two opposite edges, so a small box keeps a middle that moves it (all four
-  edges at once collapsed it to a cell); a press off the box draws a new one, released without a drag it clears the box
-  (a box filling the plot leaves no room to draw: its ✕, Escape); Escape during a drag ends it, the box as it was. **Its
-  ✕** is `@molstar/ui`'s `OverlayButton` (a control on a drawing) just outside a corner of the box, the first of
-  top-right, bottom-right, top-left, bottom-left that fits in the plot, else inside the top-right corner: never over a
-  handle (a ✕ clamped into the plot at its edge covered the top-right one). Beside the plot (an image's content is
-  presentational), named "Clear the box"; it unmarks, as the summary's ✕ does. In 3D the two ranges are drawn in those
-  tones and stay while a hover (the plot's crosshair, a residue) is drawn over them (plugin › Interaction › Channels:
-  marks are their own channel); the sequence band lights them in the same tones (plugin › Sequence › Link). Keys in the
-  focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the pair, Escape clears the
-  box. `pae.show`'s residue puts the cursor there. Pointer input once a frame (EC-225).
+  scored narrow so both read where they overlap, each cased in a dark and a light outline so it reads on any cell, over
+  the heat map and under the box and its handles; in the 3D view's tones (`paeTones`: the look's
+  `marking.markPrimaryColor` and `markSecondaryColor`, fuchsia and, in the app, red (the engine's brown), apart from
+  pLDDT's bands; following a look change; none fixed in the plot) by `highlight.mark` owned by the pane's id, so the
+  viewer clears them when the pane closes (EC-226), and the plot unmarks them when it goes (another structure, its PAE
+  gone). The marks carry the owner's names (`highlight.mark`'s `name`: "Aligned range", "Scored range"), which the
+  band's legend shows. Select selects both ranges. **The box's hit test**: an edge is grabbed 6 px outside it and at
+  most a third of the box's side inside, the nearer of two opposite edges, so a small box keeps a middle that moves it
+  (all four edges at once collapsed it to a cell); a press off the box draws a new one, released without a drag it
+  clears the box (a box filling the plot leaves no room to draw: its ✕, Escape); Escape during a drag ends it, the box
+  as it was. **Its ✕** is `@molstar/ui`'s `OverlayButton` (a control on a drawing) just outside a corner of the box, the
+  first of top-right, bottom-right, top-left, bottom-left that fits in the plot, else inside the top-right corner: never
+  over a handle (a ✕ clamped into the plot at its edge covered the top-right one). Beside the plot (an image's content
+  is presentational), named "Clear the box"; it unmarks, as the summary's ✕ does. In 3D the two ranges are drawn in
+  those tones and stay while a hover (the plot's crosshair, a residue) is drawn over them (plugin › Interaction ›
+  Channels: marks are their own channel); the sequence band lights them in the same tones (plugin › Sequence › Link).
+  Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the pair, Escape
+  clears the box. `pae.show`'s residue puts the cursor there. Pointer input once a frame (EC-225).
 - **The toolbar button** (`model-archive.toolbar.pae`, "Predicted aligned error", the PAE glyph of `struct/glyph.ts`: a
   square split in four with a block on its diagonal; the pane, the row and the atom menu row carry it too): shown while
-  a model may have a PAE (before a fetch), pressed while the pane is open and shown (`viewer.panes` and `viewOpen`: a docked pane covered by another panel of its
-  group, Settings, stays open on the rail with its box and marks, and is not pressed); a press shows it (`pae.show`:
-  it returns with its box) or, shown, closes it.
+  a model may have a PAE (before a fetch), pressed while the pane is open and shown (`viewer.panes` and `viewOpen`: a
+  docked pane covered by another panel of its group, Settings, stays open on the rail with its box and marks, and is not
+  pressed); a press shows it (`pae.show`: it returns with its box) or, shown, closes it.
 - **The Scene other row** "PAE" (`model-archive.row.pae`): its line ("149 residues · 2 chains", "Not loaded · AlphaFold
   DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
