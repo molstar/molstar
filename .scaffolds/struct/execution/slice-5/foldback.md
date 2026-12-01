@@ -19,9 +19,10 @@ check, **L** the next loop file (and `_method/`).
    - Measured (2026-12-01): Struct* quick lane 2,243 tests, 29 s wall; Seq* 8.6k tests, 36 s wall (both trees); the
      layout sweep ~21 min.
    - Proposed:
-     - **Scoped checks** (L, C): a lane runs its touched packages and their importers (slice-4 B1) and `--filter`s the
-       touched views; the merge reruns what the lane's diff touches; the wide run (every package, the full layout sweep)
-       once, at a slice's close. The old Seq* only when touched.
+     - **Scoped checks** (L, C) — **applied from 2026-12-01** (the author: "Yes, from now on";
+       `execution/merge-checks.mjs`, `loop.md` › Checks): a lane runs its touched packages and their importers (slice-4
+       B1) and `--filter`s the touched views; the merge reruns what the lane's diff touches; the wide run (every
+       package, the full layout sweep) once, at a slice's close. The old Seq* only when touched.
      - **A time budget** (C): the quick lane's wall time for Struct* and Seq* (next) under 30 s, one package under 10 s;
        measured at each merge and recorded as the sizes are; a breach is a finding.
      - **Tests replace, not pile up** (P, L): a one-bug test extends its behaviour's contract test (citing the spec
@@ -32,3 +33,12 @@ check, **L** the next loop file (and `_method/`).
        waste, slow by nature) and acted on; slice-5's own prune is `review.md` › The test suites.
    - Where: `_method/` and the next loop file; the merge-check script; `principles` (the tests' rule); memory
      `tests-stay-fast`.
+
+2. **Development screenshots never become history.** (L, C)
+   - The author, 2026-12-01: "we should purge .scaffolds/struct/execution/slice-5/shots and other screenshots from git.
+     we don't want temp development screenshots to be permanent record for anyone who clones this."
+   - Why: 133 screenshots (~10 MB) committed under `.scaffolds/` (slice-5's review and feedback, foundations'
+     references), each kept by every clone once on master.
+   - Proposed: screenshots live in an ignored folder (`.scaffolds/**/shots/` in `.gitignore`), referenced by path from
+     the notes; removed from the branch before its squash merge; the branch never pushed while they are in its history
+     (a PR's head ref keeps the commits). Where: `.gitignore`, the method's notes rule, the finalize step.
