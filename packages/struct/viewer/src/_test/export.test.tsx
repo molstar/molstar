@@ -295,7 +295,7 @@ describe('the Export tab (viewer › Export)', () => {
     ]);
     const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
     const preview = image.querySelector<HTMLElement>('[data-export-preview]')!;
-    expect(image.querySelector('[data-export-autocrop] button')?.textContent).toBe('Auto-crop On');
+    expect(image.querySelector('[data-export-crop-controls] button')?.textContent).toBe('Auto-crop On');
     const buttons = [...image.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(buttons).toContain('Copy');
     expect(buttons).toContain('Download');
@@ -538,11 +538,24 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
     m.dispose();
   });
 
-  it('the tab: the switch, Crop and Reset crop agree with the box', async () => {
+  it('the tab: the controls a row under the well, never over the picture; the switch, Crop and Reset crop agree', async () => {
     await openTab();
     const image = el.querySelector<HTMLElement>('[data-section="image"]')!;
     const surface = image.querySelector<HTMLElement>('[data-export-preview]')!;
-    const row = image.querySelector<HTMLElement>('[data-export-autocrop]')!;
+    const row = image.querySelector<HTMLElement>('[data-export-crop-controls]')!;
+    // outside the picture (and its well), after it
+    expect(surface.contains(row)).toBe(false);
+    expect(surface.closest('[data-export-well]')!.contains(row)).toBe(false);
+    expect(
+      surface.closest('[data-export-well]')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(row.getAttribute('role')).toBe('toolbar');
+    const rowRule = styleText().match(/\[data-export-crop-controls\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rowRule).not.toMatch(/position: absolute/);
+    // the picture centred in its well
+    const well = styleText().match(/\[data-export-well\] \{[^}]*\}/)?.[0] ?? '';
+    expect(well).toMatch(/justify-content: center/);
+    expect(well).toMatch(/align-items: center/);
     const buttons = () => [...row.querySelectorAll<HTMLButtonElement>('button')];
     const named = (t: string) => buttons().find((b) => b.textContent?.trim() === t);
     const labels = () => buttons().map((b) => b.textContent?.trim());
