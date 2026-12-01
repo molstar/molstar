@@ -63,6 +63,8 @@ function loadContext(h: LoadHost, signal: AbortSignal, options: StructRunOptions
     signal,
     options,
     extensions: ctx.extensions,
+    // the look's catalog when composed: a load naming an extension's hierarchy preset runs it
+    ...(ctx.models.presets ? { presets: ctx.models.presets } : {}),
   };
 }
 

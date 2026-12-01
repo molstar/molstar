@@ -9,11 +9,27 @@
 // a connection inspected (its residues and atoms as components, the camera on them, carbohydrate symbols hidden: one
 // step) and the inspections cleared (one step). Imported only by the stub's `load`.
 
+import { MinimizeRmsd } from '@molstar/core/math/linear-algebra/3d/minimize-rmsd';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { codedError, type StructCommand, type StructExtension, type StructModels } from '@molstar/struct-plugin';
+import { CCDFormat } from '@molstar/model/formats/structure/mmcif';
+import type { Structure, Trajectory } from '@molstar/model/model/structure';
+import {
+  codedError,
+  type StructCommand,
+  type StructExtension,
+  type StructExtensionContext,
+  type StructModels,
+} from '@molstar/struct-plugin';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
+import { ChemicalComponentSuperposition } from '../ccd/representation.js';
 import { StructConnInspection, type StructConnStructureCell } from '../struct-conn/index.js';
 import {
+  type ChemicalComponentHierarchyValues,
+  ChemicalComponentPreset,
+  ChemicalComponentHierarchy,
+} from '../struct-plugin.js';
+import {
+  type ChemicalComponentHierarchyArgs,
   type Connection,
   type ConnectionsArgs,
   type InspectConnectionArgs,
@@ -23,6 +39,107 @@ import {
 
 type Engine = StructEngineContext['engine'];
 const Engines = new WeakMap<object, Engine>();
+
+type Ctx = StructExtensionContext;
+
+/**
+ * v5's CCD hierarchy preset (`ChemicalCompontentTrajectoryHierarchyPreset`) as the load's hierarchy: the ideal
+ * coordinates' structure (the trajectory's first model), the model coordinates' (its second), the second superposed on
+ * the first unless the originals are kept, each with the Chemical Component preset of its coordinates, the one not
+ * shown hidden. A trajectory of one model (a component without ideal or model coordinates): that one, by its type.
+ */
+function chemicalComponentHierarchy(ctx: Ctx): StructCommand<ChemicalComponentHierarchyArgs, { structures: string[] }> {
+  return {
+    id: Ids.chemicalComponentHierarchy,
+    title: 'Build a chemical component’s ideal and model coordinates',
+    category: 'Chemical components',
+    effect: 'commit',
+    params: () => ({
+      trajectory: PD.Text(''),
+      params: PD.Value<object | undefined>(undefined),
+      visuals: PD.Boolean(true),
+    }),
+    async run(args, _run, signal, options) {
+      const engine = Engines.get(ctx.models);
+      if (!engine) throw codedError('struct.extension.failed', 'The wwPDB part has no engine');
+      const cell = engine.state.data.cells.get(args.trajectory);
+      const trajectory = cell?.obj?.data as Trajectory | undefined;
+      if (!trajectory || !CCDFormat.is(trajectory.representative.sourceData))
+        throw codedError(
+          'struct.data.load-failed',
+          'Not a chemical component (a CCD file): no Chemical Component hierarchy',
+        );
+      const defaults = PD.getDefaultValues(ChemicalComponentHierarchy.params({} as never));
+      const v = { ...defaults, ...(args.params ?? {}) } as ChemicalComponentHierarchyValues;
+      const builder = engine.builders.structure;
+      const idealModel = await builder.createModel(args.trajectory, { modelIndex: 0 });
+      const ideal = await builder.createStructure(idealModel, { name: 'model', params: {} });
+      const sets: [string, CCDFormat.CoordinateType][] = [];
+      if (trajectory.frameCount !== 2) {
+        sets.push([ideal.ref, CCDFormat.CoordinateType.get(idealModel.obj!.data) ?? 'ideal']);
+      } else {
+        const modelModel = await builder.createModel(args.trajectory, { modelIndex: 1 });
+        const model = await builder.createStructure(modelModel, { name: 'model', params: {} });
+        if (!v.showOriginalCoordinates) {
+          const [a, b] = ChemicalComponentSuperposition.positions(
+            ideal.obj!.data as Structure,
+            model.obj!.data as Structure,
+          );
+          if (!a)
+            ctx.report({
+              severity: 'warning',
+              code: 'struct.data.load-failed',
+              message: 'Cannot align chemical components whose atom sets are disjoint.',
+            });
+          else
+            await ChemicalComponentSuperposition.transform(
+              engine,
+              model.cell!,
+              MinimizeRmsd.compute({ a, b }).bTransform,
+            );
+        }
+        sets.push([ideal.ref, 'ideal'], [model.ref, 'model']);
+      }
+      const structures = sets.map(([ref]) => ref);
+      if (args.visuals !== false) {
+        ctx.models.scene.deriveNow(structures);
+        const hidden = (type: CCDFormat.CoordinateType) =>
+          sets.length === 2 && v.shownCoordinateType !== 'both' && v.shownCoordinateType !== type;
+        const r = await ctx.commands.group(
+          'Chemical Component',
+          async (group) => {
+            for (const [ref, type] of sets) {
+              const done = await group.run('structure.apply-preset', {
+                target: { structures: [ref], select: { all: true } },
+                preset: ChemicalComponentPreset.id,
+                params: {
+                  ...v.representationPresetParams,
+                  aromaticBonds: v.aromaticBonds,
+                  coordinateType: type,
+                  isHidden: hidden(type),
+                },
+                mode: 'replace',
+              });
+              if (!done.ok) throw codedError('struct.data.load-failed', done.message);
+            }
+          },
+          undefined,
+          {
+            signal: options?.signal ?? signal,
+            ...(options?.origin ? { origin: options.origin } : {}),
+            ...(options?.scope ? { scope: options.scope } : {}),
+          },
+        );
+        if (!r.ok) throw codedError('struct.data.load-failed', r.message);
+      }
+      return {
+        data: { structures },
+        changed: true,
+        message: sets.length === 2 ? 'The ideal and model coordinates' : `The ${sets[0][1]} coordinates`,
+      };
+    },
+  };
+}
 
 function commands(models: StructModels): StructCommand[] {
   const of = (ref: string) => {
@@ -93,5 +210,5 @@ export const WwpdbLoaded: StructExtension = {
     Engines.set(models, engine);
     registrar.add(() => void Engines.delete(models));
   },
-  commands: (ctx) => commands(ctx.models),
+  commands: (ctx) => [...commands(ctx.models), chemicalComponentHierarchy(ctx) as StructCommand],
 };

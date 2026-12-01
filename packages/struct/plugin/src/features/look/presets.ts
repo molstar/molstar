@@ -91,6 +91,11 @@ export interface StructPreset<P extends PD.Params = PD.Params> {
   build?(facts: StructureFacts, values: PD.Values<P>): PresetResult;
   /** The rule of a preset that applies another (`auto`): the chosen preset's id and params. */
   choose?(facts: StructureFacts, values: PD.Values<P>): { readonly id: string; readonly params?: object };
+  /**
+   * An extension's hierarchy preset (`kind: 'hierarchy'`, plugin › Loading › Hierarchy): the command a load naming it
+   * runs, in the load's group, with `{ trajectory, params?, visuals }`, answering `{ structures }`; their look its own.
+   */
+  readonly command?: string;
   /** An engine preset applied for real: no preview, no dry run (`wrapped.ts`). */
   readonly wrapped?: boolean;
   /**
@@ -156,6 +161,9 @@ const carbon = (values: CommonPresetValues) => ({ carbonColor: { name: values.th
 
 /** The global theme, or none (each representation's default). */
 const theme = (values: CommonPresetValues) => values.theme.global || undefined;
+
+/** The common values as a pure preset's representation reads them (an extension's preset with v5's common params). */
+export const CommonPresetParts = { typeParams: common, theme, carbon } as const;
 
 export const EmptyPreset: StructPreset<typeof CommonPresetParams> = {
   id: 'empty',

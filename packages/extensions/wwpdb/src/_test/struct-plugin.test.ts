@@ -4,7 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import type { Structure } from '@molstar/model/model/structure';
+import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -81,8 +83,22 @@ type Outcome = { ok: boolean; message?: string; value?: unknown };
 const run = (p: StructPlugin, id: string, args: object) =>
   p.commands.run(id as never, args as never, { origin: 'person' } as never) as Promise<Outcome>;
 
+/** The engine, for reading what is drawn (a structure's transformed conformation is a cell under it). */
+let engine: any;
+const Probe: StructExtension = {
+  id: 'test-engine-probe',
+  title: 'The engine, for the test',
+  engineHook(ctx) {
+    engine = ctx.engine;
+  },
+};
+
 async function setup(data: string, options: object = {}) {
-  plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true, extensions: [Wwpdb] });
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [Wwpdb, Probe],
+  });
   const r = await plugin.api.data.loadData({ data, format: 'mmcif', ...options }, { origin: 'host' });
   if (!r.ok) throw new Error(r.message);
   await plugin.settle();
@@ -110,20 +126,63 @@ describe('wwPDB: chemical components (Struct*)', () => {
     expect([0, 1, 2, 3].map((i) => charges.value(i))).toEqual([0, 0, -1, 0]);
   });
 
-  it('v5’s Chemical Component preset: in the catalog before the part loads; applied, a named component in ball and stick', async () => {
+  it('v5’s Chemical Component preset: in the catalog before the part loads, applying to a CCD file only; applied, a named component', async () => {
     const { p, structures } = await setup(AcetateCcd);
     expect(state(p)).toBe('stub');
-    const preset = p.models.presets.get('preset-structure-representation-chemical-component');
+    const preset = p.models.presets.get('preset-structure-representation-chemical-component')!;
     expect(preset).toMatchObject({ id: 'ext:wwpdb-chemical-component', title: 'Chemical Component' });
+    expect(preset.applies!(p.models.presets.facts(structures[0]))).toBe(true);
+    // v5's params: the common ones beside its own
+    expect(Object.keys(preset.params(p.models.presets.facts(structures[0])))).toEqual(
+      expect.arrayContaining(['ignoreHydrogens', 'quality', 'theme', 'aromaticBonds', 'coordinateType', 'isHidden']),
+    );
     const r = await run(p, 'structure.apply-preset', {
       preset: 'ext:wwpdb-chemical-component',
       params: { coordinateType: 'model', aromaticBonds: false },
     });
     expect(r.ok, r.message).toBe(true);
     await p.settle();
-    const component = nodes(p, structures[0]).find((n) => n.kind === 'component');
-    expect(component?.label).toBe('Model');
-    expect(state(p)).toBe('stub');
+    expect(nodes(p, structures[0]).find((n) => n.kind === 'component')?.label).toBe('Model');
+    await p.dispose();
+    // a ligand-only mmCIF (or an SDF, a MOL2) is no CCD file: not applying
+    const other = await setup(hemeCif().replace(/^ATOM.*$/gm, ''));
+    const f = other.p.models.presets.facts(other.structures[0]);
+    expect(f.sourceFormat).toBe('mmCIF');
+    expect(other.p.models.presets.get('ext:wwpdb-chemical-component')!.applies!(f)).not.toBe(true);
+  });
+
+  it('v5’s CCD hierarchy as a load’s: the ideal and model coordinates two structures, labelled, the model hidden', async () => {
+    const { p, structures } = await setup(AcetateCcd, { hierarchy: 'ext:wwpdb-chemical-component-hierarchy' });
+    expect(structures).toHaveLength(2);
+    const labels = structures.map((s) => nodes(p, s).find((n) => n.kind === 'component')?.label);
+    expect(labels).toEqual(['Ideal', 'Model']);
+    const visible = structures.map((s) => p.models.scene.node(s).value?.visible);
+    expect(visible).toEqual([true, false]);
+    // the originals kept (v5's default): the model's coordinates where the file has them
+    expect(p.models.scene.structureData(structures[1])!.model.atomicConformation.x[0]).toBe(10);
+    // listed in the loads' Hierarchy choice by its title
+    expect(p.models.presets.get('preset-trajectory-ccd')?.id).toBe('ext:wwpdb-chemical-component-hierarchy');
+  });
+
+  it('superposed when the originals are not kept: the model’s atoms over the ideal’s', async () => {
+    const { p, structures } = await setup(AcetateCcd, {
+      hierarchy: {
+        id: 'ext:wwpdb-chemical-component-hierarchy',
+        params: { showOriginalCoordinates: false, shownCoordinateType: 'both' },
+      },
+    });
+    expect(structures).toHaveLength(2);
+    // what is drawn: the structure's own data, or its transformed conformation (the cell inserted under it)
+    const at = (ref: string) => {
+      const tree = engine.state.data.tree;
+      const under = [...tree.children.get(ref).values()].map((c: string) => engine.state.data.cells.get(c));
+      const moved = under.find((c: any) => c.transform.transformer.id.includes('transform-structure-conformation'));
+      const s: Structure = moved?.obj?.data ?? p.models.scene.structureData(ref)!;
+      return Array.from(s.units[0].conformation.position(s.units[0].elements[0], Vec3()));
+    };
+    const [ideal, model] = structures.map(at);
+    for (let i = 0; i < 3; i++) expect(Math.abs(ideal[i] - model[i])).toBeLessThan(0.01);
+    expect(structures.map((s) => p.models.scene.node(s).value?.visible)).toEqual([true, true]);
   });
 });
 

@@ -15,7 +15,15 @@ export const WwpdbCommandIds = {
   connections: 'wwpdb.connections',
   inspectConnection: 'wwpdb.inspect-connection',
   clearConnections: 'wwpdb.clear-connections',
+  chemicalComponentHierarchy: 'wwpdb.chemical-component-hierarchy',
 } as const;
+
+/** `wwpdb.chemical-component-hierarchy`: what a load gives an extension's hierarchy preset (plugin › Loading). */
+export interface ChemicalComponentHierarchyArgs {
+  readonly trajectory: Ref;
+  readonly params?: object;
+  readonly visuals?: boolean;
+}
 
 /** One partner (an atom) of a connection (v5's `StructConnPartner`). */
 export interface ConnectionPartner {

@@ -2543,10 +2543,12 @@ host and a link load by one path, with one undo step and one result.
   already, EC-50: said, nothing loads, no step, unless `copy: true`), `issues` (a partial success says the count and the
   first). `data.load-files` adds `opened` (what each file became).
 - **Structures**: the hierarchy the loads build (`default`: the first assembly, else the model; `model`; `all-models`,
-  or `models: 'structures'`, a structure per model, F-TRAJ-5); another is `struct.data.no-hierarchy`. Then
-  `structure.apply-preset` (when the look is composed) with `preset`, else `config.presets.defaultRepresentation`. A
-  load's engine updates reach the scene at its transaction's end, so the load derives its structures first
-  (`StructSceneModel.deriveNow`).
+  or `models: 'structures'`, a structure per model, F-TRAJ-5), or an extension's hierarchy preset (**Hierarchy**: a
+  catalog preset of `kind: 'hierarchy'` with a `command`, run in the load's group with `{ trajectory, params, visuals }`
+  and answering `{ structures }`, their look its own; listed in the loads' Hierarchy choice by its title: wwPDB's
+  Chemical Component); another is `struct.data.no-hierarchy`. Then `structure.apply-preset` (when the look is composed)
+  with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its
+  transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
   `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
   and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB

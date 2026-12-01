@@ -100,6 +100,17 @@ export function structureTypeParam(bonds?: PD.Any) {
   );
 }
 
+/** The hierarchy presets a load takes: the built-in ones, then the catalog's extension ones (a `command`), by title. */
+function hierarchyOptions(ctx: StructCommandContext): [string, string][] {
+  type Info = { id: string; kind: string; title: string; command?: string };
+  const presets = (ctx.models as { presets?: { catalog: { value: readonly Info[] } } }).presets;
+  const own = (presets?.catalog.value ?? []).filter((p) => p.kind === 'hierarchy' && p.command);
+  return [
+    ...HierarchyPresets.map((id): [string, string] => [id, id]),
+    ...own.map((p): [string, string] => [p.id, p.title]),
+  ];
+}
+
 /** The representation presets the plugin composes (the look's catalog), or none without the look. */
 function presetOptions(ctx: StructCommandContext): [string, string, string?][] {
   type Info = { id: string; kind: string; title: string; group?: string };
@@ -138,9 +149,10 @@ export function structureParams(
         ? PD.Value<string | { id: string; params?: object }>('default')
         : choice(
             v.hierarchy,
-            PD.Select('default', PD.arrayToOptions(HierarchyPresets), {
+            PD.Select('default', hierarchyOptions(ctx), {
               label: 'Hierarchy',
-              description: 'The first assembly (else the model), the first model, or every model.',
+              description:
+                "The first assembly (else the model), the first model, every model, or an extension's (Chemical Component).",
             }),
           ),
     ),
