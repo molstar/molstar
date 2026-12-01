@@ -72,4 +72,30 @@ describe('the draw gesture (viewer › Selection › Clipping, Draw)', () => {
     expect(await model.release([80, 80])).toBeUndefined();
     expect(runs).toEqual([]);
   });
+
+  it('the tool ended or switched mid-drag: the drag goes; re-armed, nothing stale (no outline, no add on a lone release)', async () => {
+    const { tool, model, runs } = host();
+    tool.set({ id: 'clip-draw', args: { shape: 'sphere', add: { everything: true } } });
+    model.press([10, 10]);
+    model.move([80, 80]);
+    tool.set({ id: 'measure', args: {} });
+    expect(model.drag.value).toBeUndefined();
+    tool.set({ id: 'clip-draw', args: { shape: 'sphere', add: { everything: true } } });
+    expect(model.drag.value).toBeUndefined();
+    model.move([90, 90]);
+    expect(model.drag.value).toBeUndefined();
+    expect(await model.release([120, 120])).toBeUndefined();
+    expect(runs).toEqual([]);
+  });
+
+  it('a box dragged as a line (one side within the slop) is a click: no cut, armed still', async () => {
+    const { tool, model, runs } = host();
+    tool.set({ id: 'clip-draw', args: { shape: 'cube', add: { everything: true } } });
+    model.press([10, 10]);
+    expect(await model.release([200, 12])).toBeUndefined();
+    expect(runs).toEqual([]);
+    model.press([10, 10]);
+    await model.release([200, 60]);
+    expect(runs.map((r) => r.id)).toEqual(['clipping.add', 'tool.set']);
+  });
 });

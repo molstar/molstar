@@ -407,7 +407,12 @@ function Sections(props: { model: SelectionPanelModel }) {
               <Show when={derive(model.showAction, (a) => a === 'component' || undefined)}>
                 {() => (
                   <FieldRow label="Name">
-                    <TextInput value={model.componentName} aria-label="Name" onInput={(v) => model.typeName(v)} />
+                    <TextInput
+                      value={model.componentName}
+                      placeholder={model.componentPlaceholder}
+                      aria-label="Name"
+                      onInput={(v) => model.typeName(v)}
+                    />
                   </FieldRow>
                 )}
               </Show>

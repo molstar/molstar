@@ -12,7 +12,7 @@
 // and a cone a circle from the press, a plane the line and an arrow to the side cut away), what will be cut away
 // dimmed. Release: one `clipping.add` with `drawn` (the press and the release, CSS px of the canvas: the plugin takes
 // the depth under the press), one step; the cut's handles after (the clip tool on it, which disarms Draw). A press
-// without a drag (within the click slop, `config.interaction.clickSlopPx`) makes nothing and stays armed; Esc cancels a
+// without a drag (within the click slop, `config.interaction.clickSlopPx`; a box on either side) makes nothing and stays armed; Esc cancels a
 // drag, a second ends the tool.
 
 import { derive, State } from '@molstar/core/reactive';
@@ -45,6 +45,8 @@ export class ClipDrawModel {
   readonly armed;
   readonly drag = new State<Drag | undefined>(undefined);
 
+  readonly #off: () => void;
+
   constructor(host: ClipDrawHost) {
     this.#host = host;
     this.armed = derive(host.plugin.models.tool, (t) =>
@@ -52,6 +54,16 @@ export class ClipDrawModel {
         ? { shape: (t.args.shape as string | undefined) ?? 'plane', add: (t.args.add as object | undefined) ?? {} }
         : undefined,
     );
+    // the tool ended or switched mid-drag (M, a command, an agent): the drag goes with it, so a re-arm starts clean
+    const sub = this.armed.subscribe((a) => {
+      if (!a) this.drag.set(undefined);
+    });
+    this.#off = () => sub.unsubscribe();
+  }
+
+  dispose() {
+    this.#off();
+    this.drag.set(undefined);
   }
 
   press(at: Point) {
@@ -79,7 +91,11 @@ export class ClipDrawModel {
     const armed = this.armed.value;
     this.drag.set(undefined);
     const slop = this.#host.plugin.config.interaction.clickSlopPx.pointer;
-    if (!d || !armed || Math.hypot(at[0] - d.from[0], at[1] - d.from[1]) <= slop) return undefined;
+    if (!d || !armed) return undefined;
+    const dx = Math.abs(at[0] - d.from[0]);
+    const dy = Math.abs(at[1] - d.from[1]);
+    // a click, not a drag (a box needs both sides past the slop: a line is no box)
+    if (armed.shape === 'cube' ? dx <= slop || dy <= slop : Math.hypot(dx, dy) <= slop) return undefined;
     const add = armed.add as { params?: object };
     const r = await this.#host.run('clipping.add', {
       ...add,
@@ -147,6 +163,7 @@ function Outline(props: { shape: string; drag: Drag }): Child {
 /** The layer over the stage while Draw is armed: it takes the pointer (the camera's drag off) and draws the outline. */
 export function ClipDrawLayer(props: { host: ClipDrawHost }): Child {
   const model = new ClipDrawModel(props.host);
+  onCleanup(() => model.dispose());
   return (
     <Show when={model.armed}>
       {(armed) => {
@@ -174,6 +191,8 @@ export function ClipDrawLayer(props: { host: ClipDrawHost }): Child {
             data-clip-draw=""
             ref={(e: HTMLElement) => {
               el = e;
+              // the capture lost without a release (another window, the element gone): the drag ends with it
+              e.addEventListener('lostpointercapture', () => model.cancel());
             }}
             style="position: absolute; inset: 0; cursor: crosshair; touch-action: none;"
             onPointerDown={(e: PointerEvent) => {

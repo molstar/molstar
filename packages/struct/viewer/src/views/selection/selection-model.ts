@@ -142,9 +142,13 @@ export class SelectionPanelModel {
    * (`representation.set`'s `replace`), or a New component of the selection shown as the type (None: none).
    */
   readonly showAction = new State<'add' | 'replace' | 'component'>('add');
-  /** The new component's name: the selection's words until typed over (`nameTyped`). */
+  /**
+   * The new component's name as typed: emptied, it stays empty (a field being edited is never refilled); the
+   * selection's words are its placeholder and the name at Apply. A new selection starts it empty again.
+   */
   readonly componentName = new State('');
-  #nameTyped = false;
+  /** The selection's words ("1TQN 8 residues"): the name when none is typed (never "Nothing selected"). */
+  readonly componentPlaceholder: ReadonlyState<string>;
 
   // Measure and label
   /** The Measure and label section (its own model: viewer › Selection › Panel, Measure and label). */
@@ -200,13 +204,18 @@ export class SelectionPanelModel {
         more: Math.max(0, parts.length - named),
       };
     });
-    // the new component's name follows the selection until typed over (no "Nothing selected" as a name)
-    const name = () => {
-      if (!this.#nameTyped) this.componentName.set(SelectionPanelModel.nameOf(this.summary.value));
-    };
-    name();
-    const following = this.summary.subscribe(name);
-    this.#off.push(() => following.unsubscribe());
+    // the new component's name: the selection's words unless typed; a new selection drops what was typed for the last
+    this.componentPlaceholder = derive(this.summary, (s) => SelectionPanelModel.nameOf(s));
+    const following = this.summary.subscribe(() => this.componentName.set(''));
+    // Show as's Type: None is a New component's only; leaving it, the type is a representation again (never a silent
+    // mapping at Apply)
+    const leaving = this.showAction.subscribe((a) => {
+      if (a !== 'component' && this.showType.value === 'none') this.showType.set('ball-and-stick');
+    });
+    this.#off.push(
+      () => following.unsubscribe(),
+      () => leaving.unsubscribe(),
+    );
     this.hint = derive([selection.summary, selection.mode], (s, mode) =>
       !s.empty
         ? undefined
@@ -245,13 +254,19 @@ export class SelectionPanelModel {
     this.reason = {
       color: ifNoAtoms('representation.color', 'Coloring'),
       'show-as': derive(
-        [ifNoAtoms('representation.set', 'Show as'), noAtoms, this.showAction, this.componentName],
-        (r, na, act, n) =>
+        [
+          ifNoAtoms('representation.set', 'Show as'),
+          noAtoms,
+          this.showAction,
+          this.componentName,
+          this.componentPlaceholder,
+        ],
+        (r, na, act, typed, words) =>
           act !== 'component'
             ? r
             : na
               ? na
-              : n.trim()
+              : typed.trim() || words
                 ? missing('component.add', 'Making a component')
                 : 'Name the component',
       ),
@@ -602,7 +617,7 @@ export class SelectionPanelModel {
       ? this.addComponent()
       : this.#run('representation.set', {
           target: 'selection',
-          type: this.showType.value === 'none' ? 'ball-and-stick' : this.showType.value,
+          type: this.showType.value,
           ...(this.showAction.value === 'replace' ? { replace: true } : {}),
         });
 
@@ -611,16 +626,15 @@ export class SelectionPanelModel {
    * component it makes named, shown as the type): one step (v5's "Create component of selection with representation").
    */
   addComponent(): Promise<StructResult> {
-    const label = this.componentName.value.trim();
+    const label = this.componentName.value.trim() || this.componentPlaceholder.value;
     const type = this.showType.value;
     if (type === 'none') return this.#run('component.add', { target: 'selection', label });
     return this.#run('representation.set', { target: 'selection', type, label });
   }
 
-  /** The name typed (over the selection's words, which it then no longer follows); emptied, it follows again. */
+  /** The name typed; emptied, it stays empty while edited (the selection's words its placeholder and the name). */
   typeName(name: string): void {
-    this.#nameTyped = name.trim().length > 0;
-    this.componentName.set(this.#nameTyped ? name : SelectionPanelModel.nameOf(this.summary.value));
+    this.componentName.set(name);
   }
 
   /** The selection's short words for a name ("1TQN 8 residues"): where, then how many; none while nothing is selected. */

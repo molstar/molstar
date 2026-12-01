@@ -323,8 +323,10 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(body.querySelector('[data-show-as-hint]')!.textContent).toContain('Scene');
     await pick('Action', 'New component');
     const name = body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
-    expect(name.value).not.toBe('');
-    expect(name.value).not.toMatch(/Nothing selected/);
+    // the selection's words as its placeholder (the name at Apply), the field itself the person's
+    expect(name.value).toBe('');
+    expect(name.placeholder).not.toBe('');
+    expect(name.placeholder).not.toMatch(/Nothing selected/);
     expect(button(body, 'Make component')).toBeDefined();
     body.querySelector<HTMLElement>('button[aria-label="Type"]')!.click();
     await settle();

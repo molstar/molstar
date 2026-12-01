@@ -253,6 +253,29 @@ describe('the sequence feature', () => {
     expect(StructureElement.Loci.size(after)).toBeGreaterThan(StructureElement.Loci.size(before));
   });
 
+  it('Shift held, a selection not of the hovered residue (a key, a header): Seq*’s own, never extended to the hover', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a] = proteins(v);
+    const ran: string[] = [];
+    const sub = q.events.command.subscribe((e: { id: string }) => ran.push(e.id));
+    await ok(q.commands.run('hover.shift', { on: true }));
+    const at = a.observed[0] + 30;
+    v.hover.setLocation(location({ parts: [{ system: a.address, ranges: [at, at + 1] }] }), { band: true });
+    for (let i = 0; i < 50 && !q.models.hover.on('sequence').value; i++) await new Promise((r) => setTimeout(r, 10));
+    // elsewhere: a range the hovered residue is not in
+    const there = location({ parts: [{ system: a.address, ranges: [at + 10, at + 13] }] });
+    v.selection.set({ ...v.selection.value.value, location: there, shown: there });
+    for (let i = 0; i < 100 && !ran.some((id) => id.startsWith('selection.')); i++)
+      await new Promise((r) => setTimeout(r, 10));
+    await q.settle();
+    sub.unsubscribe();
+    await ok(q.commands.run('hover.shift', { on: false }));
+    expect(ran.filter((id) => id.startsWith('selection.'))).toEqual(['selection.set']);
+    expect(firstResidue(q.models.selection.lociOf(ref)!)).toEqual([a.chain, at + 11]);
+  });
+
   it('a Seq* edit is a step of the plugin’s stack: undone by `history.undo`, redone by `history.redo`', async () => {
     const q = await make();
     await load1tup(q);

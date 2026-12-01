@@ -474,6 +474,8 @@ export class ClippingSectionModel {
         } else {
           hint = `Drag on the canvas to place a ${name} · Esc stops`;
           if (!canDraw) disabled ??= 'needs a canvas tool';
+          // a cone's outline on the screen would depend on the depth it opens through: placed, never drawn
+          if (shape === 'infiniteCone') disabled ??= 'is not for a cone: place it through the middle or around';
         }
         return { kind, label, icon, hint, ...(disabled ? { disabled } : {}) };
       });

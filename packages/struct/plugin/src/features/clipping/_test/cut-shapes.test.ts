@@ -10,6 +10,9 @@
 
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { InputObserver } from '@molstar/core/util/input/input-observer';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -26,7 +29,7 @@ import { Selection } from '../../selection/index.js';
 import { Tools } from '../../tools/index.js';
 import { ClippingConfigDefaults } from '../config.js';
 import { rotated } from '../cuts.js';
-import { type DrawFrame, drawnCut, onPlane } from '../draw.js';
+import { type DrawFrame, drawFrame, drawnCut, onPlane } from '../draw.js';
 import type { ClippableInfo, CutInfo } from '../index.js';
 import { Clipping } from '../index.js';
 
@@ -67,19 +70,59 @@ describe('a cut drawn on the view (plugin › Tools › Clipping, Draw)', () => 
     close(rotated(r, Vec3.create(1, 0, 0)), [1, 0, 0]);
   });
 
-  it('a plane: the dragged line with the view direction; a cylinder a shaft along the view; a cone toward you', () => {
+  it('a plane: the dragged line with the view direction; a cylinder a shaft along the view; a cone is not drawn', () => {
     const plane = drawnCut('plane', frame, [140, 100], drawn, placement);
     close(plane.position, [20, 20, 30]);
-    // a horizontal line: the plane is horizontal, its normal along the screen's up or down
-    expect(Math.abs(plane.normal![1])).toBeCloseTo(1, 5);
+    // dragged to the right: the side below the line (the screen's down) is cut away, as the outline's arrow shows
+    // (`clip-draw-layer.tsx`: the line turned a quarter clockwise on the screen)
+    close(plane.normal, [0, -1, 0]);
+    close(drawnCut('plane', frame, [60, 100], drawn, placement).normal, [0, 1, 0]);
     const shaft = drawnCut('cylinder', frame, [110, 100], drawn, placement);
     close(shaft.normal, [0, 0, 1]);
     expect(shaft.scale![0]).toBeCloseTo(10, 5);
     expect(shaft.scale![1]).toBeGreaterThan(2 * drawn.radius);
-    const cone = drawnCut('infiniteCone', frame, [110, 100], drawn, placement);
-    close(cone.normal, [0, 0, 1]);
-    expect(cone.angle).toBeGreaterThan(1);
-    expect(cone.angle).toBeLessThan(89);
+    expect(() => drawnCut('infiniteCone', frame, [110, 100], drawn, placement)).toThrow();
+  });
+});
+
+/** A canvas 400×300 looking down -Z from 50 Å; its pick answers `hit` (a position, visible) or nothing. */
+function standIn(hit: { position: Vec3; visible: boolean } | undefined): Canvas3D {
+  const camera = new Camera({ position: Vec3.create(0, 0, 50), target: Vec3(), up: Vec3.unitY });
+  camera.viewport = { x: 0, y: 0, width: 400, height: 300 };
+  camera.update();
+  const input = InputObserver.create();
+  Object.defineProperties(input, { width: { value: 400 }, height: { value: 300 }, pixelRatio: { value: 1 } });
+  return {
+    camera,
+    input,
+    asyncIdentify: () => ({ wait: async () => (hit ? { id: {}, position: hit.position } : undefined) }),
+    getLoci: () => ({ loci: {}, repr: { state: { visible: hit?.visible ?? true } } }),
+  } as unknown as Canvas3D;
+}
+
+describe('the press’s frame (drawFrame): the engine’s depth pick, else the plane through the middle', () => {
+  it('a hit: the anchor is the picked point; the axes the camera’s', async () => {
+    const f = await drawFrame(standIn({ position: Vec3.create(1, 2, 5), visible: true }), [200, 150], Vec3());
+    expect(f.picked).toBe(true);
+    close(f.anchor, [1, 2, 5]);
+    close(f.right, [1, 0, 0]);
+    close(f.up, [0, 1, 0]);
+    close(f.toward, [0, 0, 1]);
+    // nearer the camera than the middle: fewer Å a pixel
+    const far = await drawFrame(standIn(undefined), [200, 150], Vec3());
+    expect(f.perPixel).toBeLessThan(far.perPixel);
+  });
+
+  it('nothing under the press (or a hidden hit): on the camera-facing plane through the middle, under the press', async () => {
+    for (const c of [standIn(undefined), standIn({ position: Vec3.create(1, 2, 5), visible: false })]) {
+      const centre = await drawFrame(c, [200, 150], Vec3.create(3, 4, 0));
+      expect(centre.picked).toBe(false);
+      close(centre.anchor, [0, 0, 0]);
+      // to the right of the middle on the screen: along +X, still in the middle's plane (z = 0)
+      const right = await drawFrame(c, [300, 150], Vec3());
+      expect(right.anchor[0]).toBeGreaterThan(1);
+      expect(right.anchor[2]).toBeCloseTo(0, 5);
+    }
   });
 });
 

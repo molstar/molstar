@@ -147,6 +147,17 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
       const shape = place === 'slab' ? 'cube' : (p.shape ?? (place ? PlaceShapes[place] : 'plane'));
       checkParams(p);
       let given: CutParams = { ...p, shape: undefined };
+      if (args.drawn && shape === 'infiniteCone') {
+        throw codedError(
+          'struct.clipping.bad-params',
+          'A cone is placed, not drawn: draw another shape',
+          undefined,
+          undefined,
+          {
+            field: 'params.shape',
+          },
+        );
+      }
       if (args.drawn) {
         // the engine's depth pick under the press, else the plane through what is drawn (`draw.ts`)
         const canvas = ctx.engine.canvas3d;

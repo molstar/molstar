@@ -200,16 +200,17 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.showType.set('spacefill');
     expect((await model.showAs()).ok).toBe(true);
     expect(runs.at(-1)).toEqual({ id: 'representation.set', args: { target: 'selection', type: 'spacefill' } });
-    // the name follows the selection's words until typed over: never "Nothing selected"
+    // the name: the selection's words as its placeholder, never "Nothing selected"; emptied while edited it stays empty
+    model.typeName('x');
     model.typeName('');
-    expect(model.componentName.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
-    expect(model.componentName.value).not.toMatch(/Nothing selected/);
-    // another target than Show as's (the same target is the component Show as made: the existing one)
+    expect(model.componentName.value).toBe('');
+    expect(model.componentPlaceholder.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
+    expect(model.componentPlaceholder.value).not.toMatch(/Nothing selected/);
+    // a name typed does not stick to the next selection's component
+    model.typeName('Old name');
     await plugin.api.selection.set({ target: 'A:1-5' });
-    expect(model.componentName.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
+    expect(model.componentName.value).toBe('');
     model.typeName('My ligand');
-    await plugin.api.selection.set({ target: 'A:1-5' });
-    expect(model.componentName.value).toBe('My ligand');
     model.showType.set('ball-and-stick');
     model.showAction.set('component');
     const steps = plugin.models.history.steps.value.length;
@@ -225,10 +226,31 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const ref = listed.value!.find((c) => c.label === 'My ligand')!.ref;
     expect(plugin.models.scene.children(ref).value.map((n) => n.label)).toEqual([expect.stringMatching(/ball/i)]);
     model.typeName('');
-    model.componentName.set('');
-    expect(reason('show-as')).toBe('Name the component');
     model.showAction.set('add');
+  });
+
+  it('Show as: None is a New component’s; back to Add, the type is a representation again (no silent Ball & Stick)', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    model.showAction.set('component');
+    model.showType.set('none');
+    model.showAction.set('replace');
+    expect(model.showType.value).toBe('ball-and-stick');
+    // a type picked before stays
+    model.showType.set('spacefill');
+    model.showAction.set('component');
+    model.showAction.set('add');
+    expect(model.showType.value).toBe('spacefill');
+    // an empty name at Apply: the selection's words
+    model.showAction.set('component');
+    model.showType.set('none');
     model.typeName('');
+    const made = await model.showAs();
+    expect(made.ok, made.message).toBe(true);
+    expect(runs.at(-1)).toEqual({
+      id: 'component.add',
+      args: { target: 'selection', label: SelectionPanelModel.nameOf(model.summary.value) },
+    });
+    model.showAction.set('add');
   });
 
   it('v5’s fidelity: a layer on some types only; the measurement options; trace only', async () => {

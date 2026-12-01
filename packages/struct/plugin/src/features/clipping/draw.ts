@@ -9,7 +9,7 @@
 // the nearest drawn surface there, what `scene.pick` reports), else a camera-facing plane through the middle of what is
 // drawn. The rest is plain math in the camera's frame at that depth: a box the dragged rectangle extruded (the slab's
 // depth), a sphere a centre and a radius, a plane the dragged line with the view direction, a cylinder a shaft along the
-// view through everything, a cone opening toward the viewer from the press. A closed shape keeps what is inside it (as
+// view through everything; a cone is not drawn (its outline on the screen would depend on its depth). A closed shape keeps what is inside it (as
 // the gesture's outline shows: the rest dimmed, cut away); a plane cuts away the side its normal points to.
 
 import type { Sphere3D } from '@molstar/core/math/geometry';
@@ -116,21 +116,17 @@ export function drawnCut(
       const d = 2 * length;
       return { shape, invert: true, position: list(a), normal: list(frame.toward), scale: [d, reach, d] };
     }
-    case 'infiniteCone': {
-      // from the press toward the viewer, as wide at the camera's frame as the drag
-      const depth = Math.max(drawn.radius, 1);
-      const angle = Math.min(89, Math.max(1, (Math.atan2(length, depth) * 180) / Math.PI));
-      return { shape, invert: true, position: list(a), normal: list(frame.toward), angle };
-    }
+    case 'infiniteCone':
+      // a cone is not drawn: its outline on the screen depends on the depth it opens through (`clipping.add` refuses)
+      throw new Error('A cone is placed, not drawn');
   }
 }
 
-const DrawHints: Readonly<Record<CutShape, string>> = {
+const DrawHints: Readonly<Partial<Record<CutShape, string>>> = {
   plane: 'Drag a line across the canvas: the side its arrow points to is cut away',
   sphere: 'Drag from the centre outward: what is inside the sphere is kept',
   cube: 'Drag a rectangle: what is inside it, 12 Å deep, is kept',
   cylinder: 'Drag from the centre outward: a shaft along your view is kept',
-  infiniteCone: 'Drag from the tip outward: a cone opening toward you is kept',
 };
 
 /**
