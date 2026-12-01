@@ -9,7 +9,7 @@
 // tunnel's data, its shape, its representation), all in one step. v5's sources: PDB ids, UniProtKB accessions (AlphaFill's
 // models), a URL; a loaded structure's PDB entry (v5's preset).
 
-import { StateTransformer } from '@molstar/core/state';
+import { StateTransform, StateTransformer } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { distinctColors } from '@molstar/core/util/color/distinct';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -25,7 +25,7 @@ import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
 import type { ChannelsDBdata, Tunnel, TunnelDB } from '../tunnels/data-model.js';
 import { TunnelsServerConfig } from '../tunnels/props.js';
 import { TunnelFromRawData, TunnelShapeProvider } from '../tunnels/representation.js';
-import { Engines } from './charges.js';
+import { type Engine, Engines } from './charges.js';
 import { ChannelsDbUrl, type LoadedTunnels, type LoadTunnelsArgs, SbNcbrCommandIds as Ids } from './types.js';
 
 /** The engine's shape representation (reached by its id: the Struct* part imports no v5 plugin). */
@@ -43,6 +43,15 @@ export function tunnelsOf(answer: unknown): Tunnel[] {
   return out;
 }
 
+/** A tunnel's node carries its source's key: what makes `load-tunnels` idempotent. */
+const SourceTag = (key: string) => `sb-ncbr-tunnels-source:${key}`;
+
+/** Whether a source's tunnels are in the scene (a node tagged with its key). */
+function loaded(engine: Engine, key: string) {
+  const tag = SourceTag(key);
+  return engine.state.data.selectQ((q) => q.byRef(StateTransform.RootRef).subtree().withTag(tag)).length > 0;
+}
+
 const words = (text: string) => text.split(/[\s,]+/).filter((x) => x);
 
 export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
@@ -52,8 +61,12 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
     return e;
   };
 
-  /** The reads asked for: `[what, url]` each. */
-  const sourcesOf = (args: LoadTunnelsArgs): [string, string][] => {
+  /** The reads asked for: `[key, what, url]` each, once a key (`pdb:1tqn`, `alphafold:q8w3k0`, `url:<url>`). */
+  const sourcesOf = (args: LoadTunnelsArgs): [string, string, string][] => {
+    const seen = new Set<string>();
+    return readsOf(args).filter(([key]) => !seen.has(key) && !!seen.add(key));
+  };
+  const readsOf = (args: LoadTunnelsArgs): [string, string, string][] => {
     const server = (engineOf().config.get(TunnelsServerConfig.DefaultServerUrl) ?? ChannelsDbUrl).replace(/\/+$/, '');
     if (args.structure) {
       const s = ctx.models.scene.structureData(args.structure);
@@ -65,20 +78,21 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
           'ChannelsDB lists the tunnels of one model of a PDB entry',
         );
       const id = m.entryId.toLowerCase();
-      return [[id, `${server}/channels/pdb/${id}`]];
+      return [[`pdb:${id}`, id, `${server}/channels/pdb/${id}`]];
     }
     const source = args.source ?? 'pdb';
     if (source === 'url') {
       if (!args.url?.trim()) throw codedError('struct.data.invalid', 'Give the URL of the tunnels (ChannelsDB’s JSON)');
-      return [[args.url.trim(), args.url.trim()]];
+      const url = args.url.trim();
+      return [[`url:${url}`, url, url]];
     }
     const ids = words(args.id ?? '');
     if (!ids.length)
       throw codedError('struct.data.invalid', source === 'pdb' ? 'Give a PDB id' : 'Give a UniProtKB accession');
     return ids.map((id) =>
       source === 'pdb'
-        ? [id, `${server}/channels/pdb/${id}`]
-        : [id, `${server}/channels/alphafill/${id.toLowerCase()}`],
+        ? [`pdb:${id.toLowerCase()}`, id, `${server}/channels/pdb/${id}`]
+        : [`alphafold:${id.toLowerCase()}`, id, `${server}/channels/alphafill/${id.toLowerCase()}`],
     );
   };
 
@@ -119,31 +133,40 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
       structure: optional(PD.Text('')),
     }),
     async run(args, run) {
-      const sources = sourcesOf(args);
-      const all: Tunnel[] = [];
-      for (const [what, url] of sources) all.push(...(await read(run, what, url)));
-      const named = sources.map(([what]) => what).join(', ');
+      const engine = engineOf();
+      const asked = sourcesOf(args);
+      // a source already in the scene is not read again (its tunnels' nodes carry its key): idempotent, a preset
+      // applied twice adds nothing
+      const sources = asked.filter(([key]) => !loaded(engine, key));
+      const named = (list: typeof asked) => list.map(([, what]) => what).join(', ');
+      if (!sources.length)
+        return {
+          data: { tunnels: 0, sources: [] },
+          changed: false,
+          message: `The tunnels of ${named(asked)} are loaded already`,
+        };
+      const all: [string, Tunnel][] = [];
+      for (const [key, what, url] of sources) for (const t of await read(run, what, url)) all.push([key, t]);
       if (!all.length)
         return {
           data: { tunnels: 0, sources: [] },
           changed: false,
-          message: `ChannelsDB lists no tunnels for ${named}`,
+          message: `ChannelsDB lists no tunnels for ${named(sources)}`,
         };
-      const engine = engineOf();
       const colors = distinctColors(all.length);
       const b = engine.state.data.build();
-      all.forEach((data, i) => {
+      all.forEach(([key, data], i) => {
         b.toRoot()
-          .apply(TunnelFromRawData, { data })
+          .apply(TunnelFromRawData, { data }, { tags: [SourceTag(key)] })
           .apply(TunnelShapeProvider, { colorTheme: colors[i] } as never)
           .apply(StateTransformer.get(ShapeRepresentation) as never);
       });
       await b.commit({ revertOnError: true });
       const n = all.length;
       return {
-        data: { tunnels: n, sources: sources.map(([what]) => what) },
+        data: { tunnels: n, sources: sources.map(([, what]) => what) },
         changed: true,
-        message: `Loaded ${n} tunnel${n === 1 ? '' : 's'} of ${named}`,
+        message: `Loaded ${n} tunnel${n === 1 ? '' : 's'} of ${named(sources)}`,
       };
     },
   };

@@ -43,7 +43,10 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **Every tunnel of every list a shape** (v5's preset's: its data, its shape, its representation; v5's action showed the
   first only), a root of the scene with its eye, named "Tunnel <id>" with its type (a scene kind of the extension: the
   engine's shape is "Surface" for every one); colors distinct, in order (v5's were shuffled named colors). The shape's
-  params (color, mesh or spheres, sampling rate, radii) are its node's. All in one step.
+  params (color, mesh or spheres, sampling rate, radii) are its node's. All in one step. Idempotent a source: each
+  tunnel's node carries its source's key (`pdb:1tqn`, `alphafold:q8w3k0`, `url:<url>`), a source in the scene is not
+  read again ("The tunnels of … are loaded already"), an id given twice is read once; the preset applied again adds
+  nothing.
 - **The preset** `ext:sb-ncbr-tunnels` (v5's `sb-ncbr-preset-structure-tunnels` an alias): the automatic look, then the
   entry's tunnels; for one model of a PDB entry.
 - **Sessions**: the four tunnel transformers are the extension's session kinds (`sb-ncbr-tunnels:*`): a session holding

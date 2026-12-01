@@ -62,6 +62,20 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect(shapes(p)).toHaveLength(0);
   });
 
+  it('is idempotent a source: loaded again, nothing read or added; undone, read again', async () => {
+    const { p, assets } = await setup({ [Pdb('1tqn')]: channelsDbAnswer() });
+    expect((await run(p, 'sb-ncbr.load-tunnels', { id: '1tqn' })).ok).toBe(true);
+    const again = await run(p, 'sb-ncbr.load-tunnels', { id: '1TQN, 1tqn' });
+    expect(again.message).toBe('The tunnels of 1TQN are loaded already');
+    expect(assets.reads).toEqual([Pdb('1tqn')]);
+    expect(shapes(p)).toHaveLength(3);
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect((await run(p, 'sb-ncbr.load-tunnels', { id: '1tqn' })).ok).toBe(true);
+    expect(assets.reads).toEqual([Pdb('1tqn'), Pdb('1tqn')]);
+    expect(shapes(p)).toHaveLength(3);
+  });
+
   it('ChannelsDB lists none: said, nothing changed; a failed read names ChannelsDB', async () => {
     const { p } = await setup({ [Pdb('1abc')]: noTunnels() });
     const none = await run(p, 'sb-ncbr.load-tunnels', { id: '1abc' });
@@ -83,7 +97,7 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect((await run(p, 'sb-ncbr.load-tunnels', { source: 'alphafold', id: 'Q8W3K0' })).ok).toBe(true);
     expect((await run(p, 'sb-ncbr.load-tunnels', { source: 'pdb', id: '1tqn, 1tqn' })).ok).toBe(true);
     expect((await run(p, 'sb-ncbr.load-tunnels', { source: 'url', url })).ok).toBe(true);
-    expect(assets.reads).toEqual([af, Pdb('1tqn'), Pdb('1tqn'), url]);
+    expect(assets.reads).toEqual([af, Pdb('1tqn'), url]);
   });
 
   it("v5's preset on a PDB entry: the automatic look, then the entry's tunnels (one step); elsewhere greyed", async () => {
@@ -100,6 +114,11 @@ describe('SB NCBR tunnels (Struct*)', () => {
     expect(assets.reads).toEqual([Pdb('1abc')]);
     expect(shapes(p)).toHaveLength(3);
     expect(steps(p)).toBe(before + 1);
+    // applied again: the entry's tunnels are there, nothing read, nothing added
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-tunnels' })).ok).toBe(true);
+    await p.settle();
+    expect(assets.reads).toEqual([Pdb('1abc')]);
+    expect(shapes(p)).toHaveLength(3);
     await p.dispose();
     const { p: q } = await setup({});
     expect((await q.api.data.loadData({ data: chargesCif(), format: 'mmcif' }, { origin: 'host' })).ok).toBe(true);
