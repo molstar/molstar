@@ -4,22 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Home's state, with no DOM (viewer › Home): the session line, the wells (one per load action of the composition),
+// Home's state, with no DOM (viewer › Home): the session line (the plugin's summary), the wells (one per load action of the composition),
 // each well's form, wait and field check, and what a load from Home does next (Scene opens). The view only draws it.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { LoadAction, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { LoadAction, SessionSummary, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { BuiltInWells, type FieldCheck, formatSummary, type WellSpec } from './home-forms.js';
 
-/** The session line (F-HOME-1): what is loaded, as one line. */
-export interface HomeSession {
-  /** "1CBS · 3,624 atoms", "3 structures · 12,410 atoms". */
-  readonly text: string;
-  readonly structures: number;
-  /** Atoms of the structures, once counted. */
-  readonly atoms: number | undefined;
-}
+/** The session line (F-HOME-1): the plugin's session summary (plugin › Session, Summary), read as it is. */
+export type HomeSession = SessionSummary;
 
 /** One load action as a well (F-LOAD-9). */
 export interface HomeWell {
@@ -74,7 +68,6 @@ export async function readFiles(files: readonly File[]): Promise<{ name: string;
 export class HomeModel {
   readonly #host: HomeHost;
   readonly #wells = new State<readonly HomeWell[]>([]);
-  readonly #session = new State<HomeSession | undefined>(undefined);
   readonly #inflight = new State(0);
   /** Open files' wait: its well is made with the model's, drops on it and its picker share it. */
   readonly #filesBusy = new State(false);
@@ -82,10 +75,12 @@ export class HomeModel {
   /** What the person opened or folded, by well key (a well made again keeps it). */
   readonly #opened = new Map<string, boolean>();
   #stops: (() => void)[] = [];
-  #factStops: (() => void)[] = [];
 
-  /** The session line, absent while nothing is loaded (the wells are the empty state). */
-  readonly session: ReadonlyState<HomeSession | undefined> = this.#session.asReadonly;
+  /**
+   * The session line, absent while nothing is loaded (the wells are the empty state): `models.session.summary`, none
+   * in a composition without the session feature.
+   */
+  readonly session: ReadonlyState<HomeSession | undefined>;
   /** Every load action of the composition, in the registry's order, then the formats' changes folded in. */
   readonly wells: ReadonlyState<readonly HomeWell[]> = this.#wells.asReadonly;
   /** A load from Home is in flight. */
@@ -94,16 +89,15 @@ export class HomeModel {
   constructor(host: HomeHost) {
     this.#host = host;
     const { plugin } = host;
+    this.session = 'session' in plugin.models ? plugin.models.session.summary : new State(undefined).asReadonly;
     const refresh = () => this.#refreshWells();
     this.#stops.push(listen(plugin.models.loadActions, refresh), listen(plugin.models.formats, refresh));
-    this.#stops.push(listen(plugin.models.scene.roots, () => this.#refreshSession()));
     // A load a person made while Home is shown brings Scene up (F-HOME-3): not a no-op, not another origin.
     const loaded = plugin.events.loaded.subscribe((e) => {
       if (e.origin === 'person' && e.made.length && host.shows()) host.openScene();
     });
     this.#stops.push(() => loaded.unsubscribe());
     refresh();
-    this.#refreshSession();
   }
 
   #refreshWells(): void {
@@ -226,42 +220,8 @@ export class HomeModel {
     return formatSummary(this.#host.plugin);
   }
 
-  #refreshSession(): void {
-    const { scene } = this.#host.plugin.models;
-    for (const stop of this.#factStops) stop();
-    this.#factStops = [];
-    const roots = scene.roots.value;
-    const structures = roots.filter((r) => r.kind === 'structure');
-    const compute = () => {
-      if (!roots.length) return this.#session.set(undefined);
-      let atoms: number | undefined = 0;
-      for (const s of structures) {
-        const f = scene.facts(s.id).value;
-        if (f === 'pending') atoms = undefined;
-        else if (atoms !== undefined) atoms += f.atoms;
-      }
-      const others = roots.length - structures.length;
-      const head =
-        structures.length === 1
-          ? structures[0].label
-          : structures.length > 1
-            ? `${structures.length} structures`
-            : roots.length === 1
-              ? roots[0].label
-              : `${roots.length} items`;
-      const parts = [head];
-      if (structures.length && atoms !== undefined) parts.push(`${atoms.toLocaleString('en-US')} atoms`);
-      if (structures.length && others) parts.push(`${others} more`);
-      this.#session.set({ text: parts.join(' · '), structures: structures.length, atoms });
-    };
-    for (const s of structures) this.#factStops.push(listen(scene.facts(s.id), compute));
-    compute();
-  }
-
   dispose(): void {
     for (const stop of this.#stops) stop();
-    for (const stop of this.#factStops) stop();
     this.#stops = [];
-    this.#factStops = [];
   }
 }

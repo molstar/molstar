@@ -39,6 +39,7 @@ import type {
 import { SessionLevels } from './types.js';
 import type { Node } from '@molstar/core/repr/tree';
 import type { CheckpointLevel } from '../commands/checkpoint.js';
+import { followSummary, type SessionSummary } from './summary.js';
 
 /** What saving and opening run: loaded at the first save or open (the language, codecs, patches, the archive). */
 const io = () => import('./io.js');
@@ -68,6 +69,8 @@ export interface SessionModel {
   readonly placeholders: ReadonlyState<readonly Placeholder[]>;
   /** The last open's report. */
   readonly lastOpen: ReadonlyState<SessionOpenReport | undefined>;
+  /** What is loaded, as data and one line; absent while nothing is (plugin › Session, Summary). */
+  readonly summary: ReadonlyState<SessionSummary | undefined>;
 }
 
 /** The levels a step or a save may include, checked. */
@@ -293,6 +296,8 @@ export interface SessionPart {
   readonly passthrough: ReadonlyState<readonly Node[]>;
   setPassthrough(nodes: readonly Node[]): void;
   readonly passthroughRevision: () => number;
+  /** The summary, followed from the scene until the feature's disposal. */
+  readonly summary: ReturnType<typeof followSummary>;
 }
 
 function sessionPart(ctx: StructFeatureContext): SessionPart {
@@ -340,6 +345,7 @@ function sessionPart(ctx: StructFeatureContext): SessionPart {
       passthroughRevision++;
     },
     passthroughRevision: () => passthroughRevision,
+    summary: followSummary(ctx.models.scene),
   };
 }
 
@@ -385,6 +391,7 @@ export const SessionFormats: readonly StructFormat[] = [
 export const Session: StructFeature = {
   id: 'session',
   title: 'Session',
+  depends: ['scene'],
   formats: SessionFormats,
   models(ctx) {
     const part = sessionPart(ctx);
@@ -392,6 +399,7 @@ export const Session: StructFeature = {
     const model: SessionModel = {
       placeholders: part.placeholders,
       lastOpen: part.lastOpen.asReadonly,
+      summary: part.summary.summary,
     };
     return { session: model };
   },
@@ -413,6 +421,7 @@ export const Session: StructFeature = {
       restore: (saved) => part.setPassthrough(saved as readonly Node[]),
     });
     return () => {
+      part.summary.stop();
       offPassthrough();
       off();
       Parts.delete(ctx.config);
@@ -420,4 +429,4 @@ export const Session: StructFeature = {
   },
 };
 
-export type { SessionOpenReport, SavedFile };
+export type { SessionOpenReport, SavedFile, SessionSummary };

@@ -384,11 +384,10 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 `views/home/` (the `core.tab.home` part): the rail's head. `HomeModel` holds everything, with no DOM (tested in Node);
 the view draws it.
 
-- **The session line** (F-HOME-1): while the scene has roots, one line from `models.scene`: "1CBS · 1,213 atoms", "2
-  structures · N atoms" (atoms from `scene.facts`, left out while a count is pending), "· N more" for roots that are not
-  structures; none when empty (the wells are the empty state). **Clear** beside it runs
-  `session.clear { confirm: true }` as the person's: no dialog, the status line's Undo brings it back. Why: the plugin
-  has no `models.session.summary` yet (its design says it will), so Home reads the scene; the line moves there with it.
+- **The session line** (F-HOME-1): `models.session.summary`'s `text` (plugin › Session, Summary), read as it is: "1CBS ·
+  1,213 atoms", "2 structures · N atoms · 1 more"; none when empty (the wells are the empty state), none in a
+  composition without the session feature. **Clear** beside it runs `session.clear { confirm: true }` as the person's:
+  no dialog, the status line's Undo brings it back. Why the plugin's: a host's own panel shows the same line.
 - **The wells** (F-LOAD-9): one per `models.loadActions` entry, in its order, the first open, each titled by its action
   with its description muted. MolViewSpec and SeqViewSpec are formats of the file wells, not wells. A well's form is a
   `ParamsFormModel` drawn by `ParamsForm`. The seven built-ins' forms are `home-forms.ts`: each its command's own params

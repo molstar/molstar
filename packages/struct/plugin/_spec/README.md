@@ -2979,12 +2979,12 @@ list loads like any file through `data.load-*`.
 One tree in one language, `molstar-session` (`src/session/`), on `@molstar/core/repr`: levels `data`, `scene` (component
 options, interactivity, the look by view), `behaviors`, `sequences`, `selections`, `view` (cameras by view id, the
 current step), `snapshots`, `assets`. Committed: data, scene, behaviors, sequences, selections; saved, not undone: view,
-snapshots, assets. `plugin.models.session`: the placeholders, the last open's report. What saving and opening run (the
-language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`), loaded at the first
-save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The `session` feature
-brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks first,
-`struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry v5's
-`image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
+snapshots, assets. `plugin.models.session`: the placeholders, the last open's report, the summary. What saving and
+opening run (the language, codecs, patches, the archive) is `session/io.ts` (`@molstar/struct-plugin/session/io`),
+loaded at the first save or open: a plugin that never saves carries none of it (+13 kB eager, 110 kB lazy, gzipped). The
+`session` feature brings `session.save` (output), `session.open` and `session.clear` (commit: one undo step; clear asks
+first, `struct.session.confirm-required`); `sequences` and `selections` are written by their areas. A save may carry
+v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at most 1 MB, checked in the save's chunk:
 `struct.session.bad-thumbnail`) and `durationMs`, in the root as `thumbnail` and `duration-ms`. v5's `canvas3d` and
 `interactivity` are the `scene` level's; its `canvas3dContext` is not saved (the device is never the session's), nor
 `animation` (no animation yet).
@@ -2997,6 +2997,15 @@ brings `session.save` (output), `session.open` and `session.clear` (commit: one 
   own) and saved back unchanged (EC-141), one `struct.session.unknown-kind` issue each on open. `camera-views` (the
   camera's named views, with `camera`) and `sequence-bands` (the bands of the loaded structures, with `sequences`, ids
   the structures'). The looks stay on their own provider (`session/looks.ts`: TODO, a level like these).
+
+### Summary
+
+`models.session.summary` (`session/summary.ts`): what is loaded, from the scene's roots and their facts; `undefined`
+while nothing is. `title` (the one structure's label, else "N structures"; with none, the one root's label, else "N
+items"), `structures`, `atoms` (`undefined` while a structure's count is pending), `volumes`, `others` (roots that are
+not structures) and `text`, the line ("1CBS · 1,213 atoms", "2 structures · 4,523 atoms · 1 more"; the atoms left out
+while pending). Followed from the scene until the feature's disposal (the feature depends on `scene`). Why the plugin's:
+Home's line (viewer › Home) and a host's own panel read one value.
 
 ### Data
 

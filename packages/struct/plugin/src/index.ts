@@ -204,6 +204,8 @@ export type {
   V5Translator,
   V5TranslatorContext,
 } from './session/types.js';
+export type { SessionModel } from './session/index.js';
+export type { SessionSummary } from './session/summary.js';
 export {
   type AssetManagerProvider,
   type AssetReadSeam,
