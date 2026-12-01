@@ -134,4 +134,43 @@ describe('reorderRows', () => {
     expect(marks()).toEqual([null, null, null, null]);
     dispose();
   });
+
+  it('a whole row as the handle: a press released within the slop clicks what was pressed and focuses the row; past it, a drag', () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    const moves: [string, number][] = [];
+    const clicks: string[] = [];
+    let list!: HTMLElement;
+    const dispose = render(() => {
+      list = document.createElement('div');
+      ['a', 'b', 'c'].forEach((id, i) => {
+        const row = document.createElement('div');
+        row.dataset.id = id;
+        row.tabIndex = 0;
+        row.getBoundingClientRect = () => ({ top: i * 20, height: 20, bottom: i * 20 + 20 }) as DOMRect;
+        row.addEventListener('click', () => clicks.push(id));
+        const label = document.createElement('span');
+        row.append(label);
+        list.append(row);
+      });
+      reorderRows(list, '[data-id]', (id, index) => moves.push([id, index]));
+      return list;
+    }, box);
+    // the browser sends the click to the list, which holds the capture: the row's click is the gesture's
+    const label = list.querySelector('[data-id=b] span')!;
+    label.dispatchEvent(pointer('pointerdown', { x: 5, y: 25 }));
+    label.dispatchEvent(pointer('pointermove', { x: 7, y: 27 }));
+    expect([...list.children].some((c) => c.hasAttribute('data-drop'))).toBe(false);
+    label.dispatchEvent(pointer('pointerup', { x: 7, y: 27 }));
+    expect(clicks).toEqual(['b']);
+    expect(document.activeElement).toBe(list.querySelector('[data-id=b]'));
+    expect(moves).toEqual([]);
+    // past the slop: a drag, no click
+    label.dispatchEvent(pointer('pointerdown', { x: 5, y: 25 }));
+    label.dispatchEvent(pointer('pointermove', { x: 5, y: 55 }));
+    label.dispatchEvent(pointer('pointerup', { x: 5, y: 55 }));
+    expect(clicks).toEqual(['b']);
+    expect(moves).toEqual([['b', 2]]);
+    dispose();
+  });
 });

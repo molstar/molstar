@@ -162,7 +162,9 @@ Things that belong together visually share a column; each column is a token, so 
   without a slider").
 - **Reordering** (`components/reorder`, `reorderRows`): the list it drives gets `.msui-reorder`, and the foundations
   draw its marks: the row moved at half opacity, a 2px accent line on the text column where it would land; the handle is
-  the caller's (a grip, marked `data-grip`, or the row's picture). A grip is `ReorderGrip` (`reorder-grip.ts`): a button
+  the caller's (a grip, marked `data-grip`, the row's picture, or the whole row). A press is a drag only past a 4px
+  slop: released within it, it is a click on what was pressed, with the focus (the drag's pointer capture sends the
+  browser's own click to the list, so a row whose click picks it, or a button in it, would never see it). A grip is `ReorderGrip` (`reorder-grip.ts`): a button
   in the row's trailing actions, its ArrowUp and ArrowDown moving the row a place (its `aria-keyshortcuts`), the focus
   kept on the moved row's grip and where it went said ("2 of 3") by the lists' one polite live region, made with the
   first grip. A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
