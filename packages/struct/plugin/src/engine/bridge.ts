@@ -14,7 +14,7 @@ import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginState } from '@molstar/plugin/state';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { skip, type Subscription } from 'rxjs';
+import { from, skip, type Subscription } from 'rxjs';
 import { type CodedError, codedError, wrapEngineError } from './errors.js';
 
 /** What one engine state update changed in the data tree: written once per update. */
@@ -274,14 +274,15 @@ export class EngineBridge {
     }
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
     this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
-    // a resize (the current value replayed on subscribe is not one: a resize is an occurrence); the context's loss and
-    // restore, where the context reports them (a released view's too)
-    let following = false;
-    const resized = canvas3d.resized?.subscribe(() => {
-      if (following) this._canvas.next(Resized);
-    });
-    following = true;
-    if (resized) this.canvasSubs.push(resized);
+    // a resize (the current value replayed on subscribe skipped, as `followInput`'s: a resize is an occurrence; `from`
+    // takes a stand-in's subject too); the context's loss and restore, where the context reports them (a released
+    // view's too)
+    if (canvas3d.resized)
+      this.canvasSubs.push(
+        from(canvas3d.resized)
+          .pipe(skip(1))
+          .subscribe(() => this._canvas.next(Resized)),
+      );
     const context = this.engine.canvas3dContext;
     const lost = context?.contextLost?.subscribe(() => this._canvas.next(ContextLost));
     if (lost) this.canvasSubs.push(lost);

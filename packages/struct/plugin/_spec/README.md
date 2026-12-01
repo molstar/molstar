@@ -2804,28 +2804,29 @@ and SeqViewSpec loading work with no UI (a host, a test).
   given wins: a show (or clear) whose sources open after a later root was given (a show, a clear, a SeqViewSpec, a
   restore) sets nothing more. Why: a re-show out of band (a track's extension loaded, the secondary structure computed)
   ended after a later show and took the band back.
-- **Link** (`describe.ts`): a `StructureSide` per linked structure over Seq\*'s `linkStructure`. A table from Seq\*'s
-  units and positions to the engine's units and elements is joined once per structure (by `label_asym_id`, and the
-  operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;
-  a new version of the same units (a trajectory's frame: same ids, hierarchy and elements) rebinds it in place, never
-  rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as `hover.set` from the `sequence` surface, its
-  clicks on a residue or a feature as the `sequence` surface's click gesture (the composition's select behavior with
-  `clicks: 'pick'`, the side's `pick` with the modifiers held and the click's count: `input.gesture` with its atoms, so
-  the pointer input makes them a target at the selection's level and the bindings decide it as the canvas's, its double
-  click `sequence.dblclick`; Events › Bindings; Seq\*'s own double-click on a residue unbound, its own clicks never fall
-  back to a set), its unobserved residues inert (`selection.unobserved: inert`: no hover, no drag paint; nothing was
-  modeled there), what Seq\* selects itself (a drag, a key) as `selection.set` (`selection.clear` when it clears), its
-  jumps to a Location as `focus.set`, each run as `person`; into Seq\*: the hover model's current hover (not the
-  `sequence` surface's), the selection's atoms of the structure, the focus in it. Echoes are the link's to drop (by
-  value, Seq\*'s `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band.
-  The marks (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks
-  of a tone in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary`
-  (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the marks' `name` ("Aligned
-  range") in its legend when every mark of the tone carries the same one (owners that differ, or a mark with none: the
-  loci are all theirs), else "Marked (primary)" and "Marked (secondary)", each in its tone (`CanvasModel.markTones`, the
-  engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
-  structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
-  chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+- **Link** (`describe.ts`, the side `structure-side.ts`): a `StructureSide` per linked structure over Seq\*'s
+  `linkStructure`. A table from Seq\*'s units and positions to the engine's units and elements is joined once per
+  structure (by `label_asym_id`, and the operator when the unit names one; a unit's position `i` is `label_seq_id`
+  `start + i + 1`) and looked up per message; a new version of the same units (a trajectory's frame: same ids, hierarchy
+  and elements) rebinds it in place, never rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as
+  `hover.set` from the `sequence` surface, its clicks on a residue or a feature as the `sequence` surface's click
+  gesture (the composition's select behavior with `clicks: 'pick'`, the side's `pick` with the modifiers held and the
+  click's count: `input.gesture` with its atoms, so the pointer input makes them a target at the selection's level and
+  the bindings decide it as the canvas's, its double click `sequence.dblclick`; Events › Bindings; Seq\*'s own
+  double-click on a residue unbound, its own clicks never fall back to a set), its unobserved residues inert
+  (`selection.unobserved: inert`: no hover, no drag paint; nothing was modeled there), what Seq\* selects itself (a
+  drag, a key) as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run
+  as `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
+  structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
+  so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
+  the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
+  channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
+  a residue, as in 3D), named by the marks' `name` ("Aligned range") in its legend when every mark of the tone carries
+  the same one (owners that differ, or a mark with none: the loci are all theirs), else "Marked (primary)" and "Marked
+  (secondary)", each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again
+  when a tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the structures again
+  for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a
+  hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`) on the band's
   positions, and the same limits again on what reaches the structure, every copy counted (`lociOfTarget`: 100 positions
   of a row standing for 60 copies are 6,000 residues; past them whole chains, or nothing with `skip`). Why: the limit is
