@@ -16,6 +16,7 @@ import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { Expression } from '@molstar/query-language/language/expression';
 import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
+import { Model } from '@molstar/model/model/structure/model';
 import { PaeListing } from './struct/listing.js';
 import {
   ConfidenceTrackId,
@@ -76,9 +77,24 @@ export const ModelArchive: LazyStructExtension = {
       { id: Ids.setStrips, title: 'PAE confidence strips', category, effect: 'view' },
     ],
     areas: ['pae'],
+    // each offered where it applies, read cheaply before the part loads (its color theme's `isApplicable`)
     themes: [
-      { name: 'plddt-confidence', label: 'pLDDT Confidence', category: quality },
-      { name: 'qmean-score', label: 'QMEAN Score', category: quality },
+      {
+        name: 'plddt-confidence',
+        label: 'pLDDT Confidence',
+        category: quality,
+        applies: (s) =>
+          s.models.some(
+            (m) =>
+              hasLocalMetric(m, 'plddt') || (m.atomicConformation.B_iso_or_equiv.isDefined && !Model.isExperimental(m)),
+          ),
+      },
+      {
+        name: 'qmean-score',
+        label: 'QMEAN Score',
+        category: quality,
+        applies: (s) => s.models.some((m) => hasLocalMetric(m, 'qmean')),
+      },
     ],
     // v5's "Quality Assessment (pLDDT)" and "(QMEAN)": the automatic choice colored by the score
     presets: QualityPresets.map(([id, name, theme]) => ({
@@ -101,3 +117,22 @@ export const ModelArchive: LazyStructExtension = {
   },
   load: () => import('./struct/plugin.js').then((m) => m.ModelArchiveLoaded),
 };
+
+type Category = { _rowCount?: number; [k: string]: unknown } | undefined;
+type Column = { value(i: number): string; isDefined?: boolean } | undefined;
+
+/**
+ * Whether a model's ModelCIF declares a local QA metric named like `name` (`QualityAssessment.isApplicable`'s read, on
+ * the source data alone: the stub carries none of the part's code).
+ */
+function hasLocalMetric(m: Model, name: string): boolean {
+  const db = (m.sourceData as { data?: { db?: Record<string, Category> } }).data?.db;
+  const metric = db?.ma_qa_metric;
+  if (!metric || !((db?.ma_qa_metric_local?._rowCount ?? 0) > 0)) return false;
+  const mode = metric.mode as Column;
+  const names = metric.name as Column;
+  for (let i = 0; i < (metric._rowCount ?? 0); i++) {
+    if (mode?.value(i) === 'local' && names?.value(i).toLowerCase().includes(name)) return true;
+  }
+  return false;
+}

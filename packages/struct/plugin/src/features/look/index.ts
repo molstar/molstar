@@ -208,11 +208,13 @@ export async function lookCatalogDefinition(
   engine: Parameters<typeof catalogDefinition>[0],
   definition: Parameters<typeof catalogDefinition>[2],
   params: Parameters<typeof catalogDefinition>[3],
+  /** The data the representation draws: an unloaded choice is listed only where it applies. */
+  structure?: Parameters<typeof catalogDefinition>[4],
 ): Promise<CatalogDefinition> {
   const registry = Parts.get(config)?.registry;
   if (!registry) return { definition, pending: {} };
   // a chunk of its own, loaded at the first form's read: the start bundle carries none of the catalog's names
-  return (await import('./choices.js')).catalogDefinition(engine, registry, definition, params);
+  return (await import('./choices.js')).catalogDefinition(engine, registry, definition, params, structure);
 }
 
 export const Look: BuiltInFeature<LookOptions> = featureWithOptions<LookOptions>(

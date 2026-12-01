@@ -8,6 +8,7 @@
 // representation types and color themes beyond what the representations bring, each a chunk loaded by `import()` and
 // registered through the engine's `register`, taken out at disposal. Why: the minimal bundle carries none of them.
 
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 
@@ -99,6 +100,8 @@ export interface ExtensionTheme {
   readonly name: string;
   readonly label: string;
   readonly category: string;
+  /** Where it applies, read cheaply before its extension loads (none: offered everywhere, refused in words where not). */
+  readonly applies?: (structure: Structure) => boolean;
   readonly owner: string;
 }
 

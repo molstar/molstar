@@ -4,7 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { ensureLookNames } from '../../look/index.js';
+import { RepresentationApplies, SizeThemeApplies, ThemeApplies } from '../../look/choices.js';
+import { LazyRepresentations, LookRegistry } from '../../look/lazy.js';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import type { SceneNodeParams } from '../read-node.js';
 
@@ -41,8 +45,8 @@ describe('scene.read-node', () => {
     const def = r.data!.definition as unknown as Record<string, Mapped>;
     const names = (k: string) => def[k].select.options.map(([v]) => v);
     // v5's types, each listed though none is loaded yet
-    for (const t of ['putty', 'backbone', 'point', 'line', 'carbohydrate', 'ellipsoid', 'label', 'orientation'])
-      expect(names('type')).toContain(t);
+    // (Carbohydrate and Ellipsoid are absent: 1CBS has no sugar, no anisotropic B; see the next test)
+    for (const t of ['putty', 'backbone', 'point', 'line', 'label', 'orientation']) expect(names('type')).toContain(t);
     expect(names('type')).toEqual(expect.arrayContaining(['plane', 'gaussian-volume', 'molecular-surface']));
     expect(def.colorTheme.select.options).toContainEqual(['polymer-id', 'Polymer Chain Id', 'Chain Property']);
     expect(def.colorTheme.select.options).toContainEqual(['residue-name', 'Residue Name', 'Residue Property']);
@@ -66,6 +70,84 @@ describe('scene.read-node', () => {
     expect(values.type.params).toHaveProperty('sizeFactor');
     expect(after.data!.pending?.type ?? []).not.toContain('putty');
     expect(after.data!.pending?.colorTheme ?? []).not.toContain('hydrophobicity');
+  });
+
+  it('an unloaded choice is offered only where it applies: its cheap check is its provider’s `isApplicable` (1CBS: no carbohydrate, one model)', async () => {
+    type Mapped = { select: { options: [string, string, string?][] } };
+    const r = await p.run<SceneNodeParams>('scene.read-node', { node: one.cartoon });
+    const def = r.data!.definition as unknown as Record<string, Mapped>;
+    const names = (k: string) => def[k].select.options.map(([v]) => v);
+    expect(names('type')).not.toContain('carbohydrate');
+    expect(names('colorTheme')).not.toContain('carbohydrate-symbol');
+    expect(names('colorTheme')).not.toContain('trajectory-index');
+    expect(names('type')).not.toContain('ellipsoid');
+    expect(names('sizeTheme')).toContain('uncertainty');
+    // each check against its provider on this structure, once loaded
+    const structure = p.engine.state.data.cells.get(p.engine.state.data.cells.get(one.cartoon)!.transform.parent)!.obj!
+      .data as Structure;
+    await ensureLookNames(p.plugin.config, {
+      representations: Object.keys(RepresentationApplies),
+      colorThemes: Object.keys(ThemeApplies),
+      sizeThemes: Object.keys(SizeThemeApplies),
+    });
+    const s = p.engine.representation.structure;
+    for (const [name, check] of Object.entries(RepresentationApplies))
+      expect([name, check(structure)]).toEqual([name, s.registry.get(name).isApplicable(structure)]);
+    for (const [name, check] of Object.entries(ThemeApplies))
+      expect([name, check(structure)]).toEqual([
+        name,
+        s.themes.colorThemeRegistry.get(name).isApplicable({ structure }),
+      ]);
+    for (const [name, check] of Object.entries(SizeThemeApplies))
+      expect([name, check(structure)]).toEqual([
+        name,
+        s.themes.sizeThemeRegistry.get(name).isApplicable({ structure }),
+      ]);
+    expect(Object.keys(LazyRepresentations)).toEqual(expect.arrayContaining(Object.keys(RepresentationApplies)));
+  });
+
+  it('a pick that turns out not to apply is said plainly; one whose chunk fails says it could not load', async () => {
+    // registered, but not among this structure's choices (no carbohydrate in 1CBS)
+    await ensureLookNames(p.plugin.config, { colorThemes: ['carbohydrate-symbol'] });
+    await expect(
+      p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'carbohydrate-symbol' }),
+    ).rejects.toMatchObject({ message: expect.stringContaining("doesn't apply to this structure") });
+    const fail = vi.spyOn(LookRegistry.prototype, 'ensure').mockRejectedValue(new Error('chunk'));
+    try {
+      await expect(
+        p.run('representation.update', { ref: one.cartoon, path: 'type', value: { name: 'point', params: {} } }),
+      ).rejects.toMatchObject({ message: expect.stringContaining('could not be loaded') });
+    } finally {
+      fail.mockRestore();
+    }
+  });
+
+  it('the definition is the one now (a theme registered after the cell’s last update has its case); a whole pick keeps its params over the case’s defaults', async () => {
+    type Mapped = { map(n: string): { params: object } };
+    type Params = Record<string, { name: string; params: Record<string, unknown> }>;
+    const params = () => p.engine.state.data.cells.get(one.cartoon)!.transform.params as Params;
+    // names no other test here loads (the plugin is the file's)
+    await ensureLookNames(p.plugin.config, { colorThemes: ['molecule-type'] });
+    const r = await p.run<SceneNodeParams>('scene.read-node', { node: one.cartoon });
+    expect(r.data!.pending?.colorTheme ?? []).not.toContain('molecule-type');
+    expect(Object.keys((r.data!.definition.colorTheme as unknown as Mapped).map('molecule-type').params)).toContain(
+      'saturation',
+    );
+    // loaded meanwhile, picked with no params: its defaults
+    await p.run('representation.update', {
+      ref: one.cartoon,
+      path: 'colorTheme',
+      value: { name: 'molecule-type', params: {} },
+    });
+    expect(params().colorTheme).toMatchObject({ name: 'molecule-type', params: { saturation: 0, lightness: 0 } });
+    // an unloaded one picked with some params: kept, the rest its defaults
+    await p.run('representation.update', {
+      ref: one.cartoon,
+      path: 'type',
+      value: { name: 'point', params: { alpha: 0.5 } },
+    });
+    expect(params().type).toMatchObject({ name: 'point', params: { alpha: 0.5 } });
+    expect(Object.keys(params().type.params).length).toBeGreaterThan(5);
   });
 
   it('reads what an edit wrote', async () => {
