@@ -16,6 +16,12 @@ Entries as `feedback.md` › How to add an entry:
   header; the cause: `OtherInspector` (`views/scene/scene-other-rows.tsx` ~495) wraps every other row's body in an
   `Expandable` titled with the row's label (the tree row's fold, `rows.fold`), so every extension's row shows it too;
   the fold stays on the tree row's inline body only — minor — decision: open
+- Scene › the inspector (1RB8, Sequence picked) — saw: the inspector's body stops about a third of the pane above its
+  bottom: "Ruler" cut off under a fade, a blank band below it to the pane's end; the chains' list scrolls inside it
+  with its own bar; Style (Tracks | Text) not in view (scrolled out above the chains, or missing); the author: "the
+  scene panel still has broken layout :///" (still: slice-5's Scene layout entries) — expected: the inspector fills the
+  pane below the tree to its bottom, one scroll for its body (the chains' list grows with it, or is capped by a shared
+  rule, not a fixed height), its first row (Style) in view when picked — major — decision: open
 
 ### Sequence band
 
