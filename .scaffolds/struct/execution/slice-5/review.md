@@ -24,7 +24,9 @@ Entries as `feedback.md` › How to add an entry:
 ### Selection
 
 - Selection › Measure, the kind icons (distance, angle, dihedral, label, orientation, plane) — saw: small glyphs in
-  their buttons — expected: larger icons — minor — shots/review-measure-icons.png — decision: open
+  their buttons — expected: larger icons, the size of Clipping's Cut shapes (the author: "maybe same size as in
+  clipping?"; one shared icon-strip size) — shots/review-clipping-cut-icons.png as the reference — minor —
+  shots/review-measure-icons.png — decision: open
 
 ### PyMOL / VMD console
 
