@@ -57,3 +57,87 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   (the deploy's check) — decision: open
 
 ## The strong review
+
+REVIEW-STRONG (strong, a fresh agent, five area reviewers; every major re-checked in the code), 2026-12-01, on
+`612e329f9`. Ran: Struct*'s quick lane (251 files, 2,317 tests, 27 s); the built app (`?pdb=1cbs`: cartoon, band,
+data, no console errors). Paths are under `packages/struct/` unless named.
+
+### Major
+
+- `viewer/src/views/scene/scene-inspector.ts:428` (`scene-view.tsx:563`'s capture `pointerdown`) — saw: `beginGesture()`
+  replaces `#press` without ending the open press: a second pointer orphans its transactions (`editing` stays true,
+  `transactions.idle()` never resolves, `endGesture` twice) — expected: an open press ended or counted first — major —
+  source: review (ran) — decision: open
+- v5's Viewport settings (`packages/plugin/ui/src/left-panel.tsx:234`) against `plugin/src/features/canvas/device.ts:18`
+  — saw: canvas params labelled "device" (`look.ts:108`) that no form or command sets: postprocessing antialiasing and
+  enabled, `checkeredTransparentBackground`, `dpoitIterations`, `volumeResolutionScale`, `pickPadding`,
+  `pickingAlphaThreshold`, the camera reset's duration and easing, `manualReset`, the trackball's others, stereo's eye
+  separation and fov — expected: every v5 param reachable — major — source: review (read) — decision: open
+- `plugin/src/features/trajectory/index.ts:335` — saw: `trajectory.set-options` has `mode` and `secondsPerPass` only;
+  v5's direction and fps timing (`targetFps`, sequential `maxFps`) missing — expected: reachable — major — source:
+  review (read) — decision: open
+- `plugin/src/selection/keywords.ts` — saw: v5's `StructureSelectionQueries` trace, helix, sheet, rings, aromatic
+  rings, disulfide bridges, ligand with connected, covalently bonded, surroundings missing (aromatic rings in no
+  language) — expected: reachable — major — source: review (read) — decision: open
+- `plugin/src/features/look/lazy.ts:29` — saw: v5's BlobSurface and Polyhedron representations missing (the comment
+  claims v5's registry) — expected: reachable — major — source: review (read) — decision: open
+- `plugin/src/events/types.ts:62` — saw: `resized`, `context-lost`, `context-restored` declared, never emitted (EC-247)
+  — expected: emitted from the engine's context subjects through `bridge.ts`, or removed — major — source: review —
+  decision: open
+- `viewer/_spec/README.md:99` — saw: the default `tabs` list without `core.tab.state-tree` and `core.tab.animation`
+  (`viewer/src/spec.ts:474-486` has them) — expected: the spec as the code — major — source: review — decision: open
+
+### Minor
+
+- `plugin/src/features/snapshots/model.ts:318-333` — a removed step's image asset never deleted (overwrite, timeout,
+  clear, dispose) — leak — review (ran) — open
+- `plugin/src/commands/runner.ts:150` — `commands.group()` after `dispose()` opens a group and a transaction; expected
+  `struct.plugin.disposed` — review (ran) — open
+- `plugin/src/features/volume/density.ts:100-122`, `look/layers.ts:330` — per-structure entries not pruned at the
+  structure's removal (a stale streaming entry) — review — open
+- `plugin/src/features/camera/index.ts:205` — `config.camera.framePadding` applied headless only (TODO.md half wrong) —
+  review — open
+- `plugin/src/features/volume/index.ts:137` — v5's streaming box view with corners, camera-target `radius` and
+  `dynamicDetailLevel`, auto's `selectionDetailLevel` missing — review — open
+- `plugin/src/features/component/index.ts:165` — `component.add` always reuses a match; v5's `checkExisting` defaults
+  false; no recorded reason — review — open
+- `plugin/src/features/snapshots/index.ts:268` — the camera transition `ms` only; v5's easing missing — review — open
+- v5's Reset Axes (`packages/plugin/ui/src/viewport.tsx:195`) missing — review — open
+- `viewer/src/views/snapshots/snapshots-view.tsx:103`, `views/particles/particle-view.tsx:79` — every option a Tab stop
+  (hand-written arrows; particles none, buttons inside the listbox); expected ui's `rovingFocus` — review — open
+- The plugin spec's Configuration: five rows' paths not the code's (`selection.measureFrom`, `focus.radius`/`frame`,
+  `interaction.plot.click`, `data.entries`/`minIdLength`, `security.linkCommands`); `select.all` at `:1682` →
+  `selection.all`; an empty second `## Sequence` at `:3542` — review (script) — open
+- Code citing `.scaffolds` anchors (`§settings-as-set`: `look.ts:69`, `mark.ts:204`; `§ci-enforces` in 6 tests;
+  `biome.json:208,212` naming "packages.md") — review — open
+- Suspected, not confirmed: `features/sequence/runtime.ts` `show()` with no generation guard; `snapshots/model.ts:617`
+  `playbackTick` not skipping while `#inFlight`; `persistence/stores.ts:276` `writePreference` after dispose — review —
+  open
+
+### Polish
+
+- Stale spec citations naming no section (volume `run.ts:404`, `hover/index.ts:374`, "Scene › Edit" ×4, scene models,
+  `session/types.ts:109`, `engine/bridge.ts:50`, `events/*`, "viewer › Escape" ×4, "viewer › Over the canvas" ×2,
+  `sequence-band.ts:80`, `lazy-panels.test.ts:18`, `Console.stories.tsx:9`) — review (script) — open
+- Dead exports (`ForTests`, `presets-model.ts:38,219`, `refOfId`, `PaletteLevelState`, `cutUpdate`, `MoveKindIcons`,
+  `particleFramesKey`, the tab ids repeated as literals in `viewer/src/spec.ts:475`, `stateTree.splitBelowPx`) —
+  review — open
+- `commands/runner.ts:165` a group's finish signal never aborted; `views/sequence/band-view.ts:106` inline layout;
+  image quality 0.92 against v5's 0.9 (`features/export/index.ts:182`) — review — open
+
+### The open items, proposed
+
+- Config read by nothing: EC-269 TODO and the spec's line 1361 fixed; EC-316 fix, 317 TODO; EC-325 touch keys dropped
+  (TODO); also unread: `reporting.toast.minSeverity`/`holdMs`, `interaction.plot.click`, `labels.maxLines`,
+  `channels.*.color`, `granularity.lasso`, `canvas.contextRestoreTimeoutMs`, `canvas.frameBudgetMs`,
+  `particles.star.tomograms` (drop or TODO); `presets.defaultHierarchy` fix (`pipeline.ts:369`'s literal).
+- EC-247: emit, or narrow the type (above). EC-332/333: retag, add EC-333's test. EC-327: the row's wording (the chosen
+  numbering, the other bracketed) and a test on a fixture whose numberings differ. EC-165, EC-340: dropped, the rows'
+  Behavior updated. framePadding: apply on the canvas or record headless only; TODO corrected.
+
+### What held
+
+The runner (lanes, checkpoint restore, coalescing, stop, dispose); all-or-nothing creation; the bridge's subscriptions
+and rxjs confined; a load a commit; the viewer's listeners, observers and timers disposed; the features' paths checked;
+v5 fidelity for loads, measurements, superposition, selection operations, components, themes, quick styles, the look's
+canvas settings, Snapshots' basics, export; the budgets; ~150 spec citations resolve.

@@ -9,8 +9,7 @@ Slice-7 is closed. Slice-8's `plan.md`, `checklist.md`, `review.md` and `finding
 
 ## In progress
 
-- 2026-12-01: REVIEW-STRONG, strong (a fresh agent), read-only, `briefs/review.md`, worktree
-  `.claude/worktrees/review-8` (detached at the head).
+- 2026-12-01: the author's look (entries in `review.md`). REVIEW-STRONG done (7 major, 12 minor, polish).
 
 ## Next
 
