@@ -15,16 +15,18 @@ const Step = 16;
 const BigStep = 64;
 
 export interface ViewSplitProps {
-  /** The part above: takes the room the part below leaves. */
+  /** The part above: the share of the room the part below leaves. */
   readonly top: Node;
-  /** The part below: its height the person's (`size`), else half the view. */
+  /** The part below: its share of the room the person's (`size`), else `ratio`. */
   readonly bottom: Node;
-  /** The part below's height (px) as kept; undefined: half the view. */
+  /** The part below's share of the room (0–1) as kept; undefined: `ratio`. */
   readonly size: ReadonlyState<number | undefined>;
-  /** The person moved the divider (a drag's release, a key): the part below's new height, for the app to keep. */
-  onResize(px: number): void;
+  /** The person moved the divider (a drag's release, a key): the part below's new share, for the app to keep. */
+  onResize(share: number): void;
   /** The divider's accessible name ("Resize the log"). */
   readonly label: string;
+  /** The part below's share until the person moves the divider (0.5: half the room each). */
+  readonly ratio?: number;
   /** The least either part is (px; 64). */
   readonly min?: number;
   readonly class?: string;
@@ -32,15 +34,18 @@ export interface ViewSplitProps {
 
 /**
  * Two parts of a view stacked, a divider the person moves between them (styles §8.4, `ViewPart`s with a
- * `ViewDivider` that resizes): the part above takes the rest, the part below is `size` high (half the view until
- * moved), at least `min` each: a kept height from a taller panel is shown clamped, again as the panel resizes, and
- * comes back as it grows. The divider is a focusable `separator` (`aria-valuenow`, `-min`, `-max`: the part below's
- * height and its bounds, from the start): a drag moves it, ArrowUp and ArrowDown by 16 px (64 with Shift), Home and End
- * to its least and most; each release or key tells `onResize`, so the app keeps the height (written once a drag, not per
- * move). Fills its parent (a flex column).
+ * `ViewDivider` that resizes): **one ratio of the room** (the part below `size`, else `ratio`, half until moved), each
+ * part its share whatever it shows (each scrolls inside its part), so folding or opening what one holds never moves the
+ * divider, and a resized panel keeps the ratio. Each part is at least `min` px (a share shown clamped where the panel is
+ * short, again as it resizes, and back as it grows). The divider is a focusable `separator` (`aria-valuenow`, `-min`,
+ * `-max`: the part below's share in percent and its bounds, from the start): a drag moves it, ArrowUp and ArrowDown by
+ * 16 px (64 with Shift), Home and End to its least and most; each release or key tells `onResize` the share, so the app
+ * keeps it (written once a drag, not per move). Fills its parent (a flex column); each part a size container (a list in
+ * it capped by its height: `listHeight`).
  */
 export function ViewSplit(props: ViewSplitProps): HTMLElement {
   const min = props.min ?? 64;
+  const ratio = props.ratio ?? 0.5;
   const root = document.createElement('div');
   root.className = props.class ? `${classes.split} ${props.class}` : classes.split;
   const top = document.createElement('div');
@@ -52,7 +57,6 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   divider.setAttribute('role', 'separator');
   divider.setAttribute('aria-orientation', 'horizontal');
   divider.setAttribute('aria-label', props.label);
-  divider.setAttribute('aria-valuemin', String(min));
   divider.tabIndex = 0;
   const bottom = document.createElement('div');
   bottom.className = classes.bottom;
@@ -60,61 +64,72 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   bottom.append(props.bottom);
   root.append(top, divider, bottom);
 
-  /** The most the part below takes: what leaves the part above `min` (unmeasured: none). */
-  const max = () => {
-    const room = root.getBoundingClientRect().height - divider.getBoundingClientRect().height;
-    return room > 0 ? Math.max(min, room - min) : undefined;
+  /** The room the parts share (px; unmeasured: none). */
+  const room = () => {
+    const r = root.getBoundingClientRect().height - divider.getBoundingClientRect().height;
+    return r > 0 ? r : undefined;
   };
-  /** Within the view: at least `min`, at most `max` (unmeasured: as asked). */
-  const clamp = (px: number) => {
-    const most = max();
-    return Math.round(Math.min(most ?? Number.POSITIVE_INFINITY, Math.max(min, px)));
+  /** The part below's least and most share: what leaves each part `min` (unmeasured, or no room for both: all). */
+  const bounds = (): [number, number] => {
+    const r = room();
+    if (r === undefined || 2 * min > r) return [0, 1];
+    return [min / r, 1 - min / r];
   };
-  /**
-   * Shown at `px` clamped to the view, so both parts keep `min` (a kept height from a taller panel); undefined: half.
-   * The separator's value and bounds always said (`aria-valuenow`: the part below's height as shown).
-   */
-  const show = (px: number | undefined) => {
-    const at = px === undefined ? undefined : clamp(px);
-    setAttr(bottom, 'data-sized', at !== undefined);
-    bottom.style.height = at === undefined ? '' : `${at}px`;
-    const most = max();
-    setAttr(divider, 'aria-valuemax', most === undefined ? false : String(most));
-    const now = at ?? Math.round(bottom.getBoundingClientRect().height);
-    setAttr(divider, 'aria-valuenow', String(now));
+  /** Within the bounds, to a thousandth (a kept share stays a short number). */
+  const clamp = (share: number) => {
+    const [lo, hi] = bounds();
+    return Math.round(Math.min(hi, Math.max(lo, share)) * 1000) / 1000;
+  };
+  const pct = (share: number) => String(Math.round(share * 100));
+  /** Shown at `share` clamped to the panel, so both parts keep `min`; undefined: `ratio`. The separator says it. */
+  const show = (share: number | undefined) => {
+    const at = clamp(share ?? ratio);
+    setAttr(bottom, 'data-sized', share !== undefined);
+    // one ratio of the room (basis zero, the shares their grow factors): what a part shows never moves the divider
+    top.style.flexGrow = String(1 - at);
+    bottom.style.flexGrow = String(at);
+    const [lo, hi] = bounds();
+    setAttr(divider, 'aria-valuemin', pct(lo));
+    setAttr(divider, 'aria-valuemax', pct(hi));
+    setAttr(divider, 'aria-valuenow', pct(at));
   };
   effect(props.size, show);
-  // the panel resized: the kept height clamped again (it comes back as the panel grows)
+  // the panel resized: the share clamped again (it comes back as the panel grows)
   observeResize(root, () => show(props.size.value));
-  const current = () => clamp(props.size.value ?? bottom.getBoundingClientRect().height);
-  const commit = (px: number) => {
-    const next = clamp(px);
+  const current = () => clamp(props.size.value ?? ratio);
+  const commit = (share: number) => {
+    const next = clamp(share);
     show(next);
     props.onResize(next);
+  };
+  /** `px` of the room as a share (unmeasured: none). */
+  const share = (px: number) => {
+    const r = room();
+    return r === undefined ? 0 : px / r;
   };
 
   on<KeyboardEvent>(divider, 'keydown', (e) => {
     let next: number | undefined;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-      next = current() + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? BigStep : Step);
+      next = current() + (e.key === 'ArrowUp' ? 1 : -1) * share(e.shiftKey ? BigStep : Step);
     // Home: the part below at its least; End: at its most (the separator's own keys)
-    else if (e.key === 'Home') next = min;
-    else if (e.key === 'End') next = max() ?? current();
+    else if (e.key === 'Home') next = bounds()[0];
+    else if (e.key === 'End') next = bounds()[1];
     if (next === undefined) return;
     e.preventDefault();
     commit(next);
   });
-  drag<{ from: number; size: number; last: number }>(divider, {
+  drag<{ from: number; px: number; size: number; last: number }>(divider, {
     start: (e) => {
       if (e.button !== 0) return undefined;
       e.preventDefault();
       divider.setAttribute('data-dragging', '');
-      const size = bottom.getBoundingClientRect().height;
-      return { from: e.clientY, size, last: size };
+      const size = current();
+      return { from: e.clientY, px: size * (room() ?? 0), size, last: size };
     },
     move: (e, s) => {
       // up grows the part below
-      s.last = clamp(s.size - (e.clientY - s.from));
+      s.last = clamp(share(s.px - (e.clientY - s.from)));
       show(s.last);
     },
     end: (s, how) => {

@@ -6,16 +6,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, page, story, ThemePair } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { Tree } from '../../components/tree/tree.js';
-import { type Child, onCleanup } from '../../dom/index.js';
+import { type Child, For, onCleanup } from '../../dom/index.js';
 import { state } from '../../state.js';
+import { ViewSplit } from '../view-split.js';
 import { ViewRow } from '../view-frame.js';
 
-/** The row patterns every view shares (styles §8.5): where a row's actions show. */
+/** The row and part patterns every view shares (styles §8.4, §8.5): where a row's actions show, a view's split. */
 const meta: Meta = { title: 'Shell/Row patterns' };
 export default meta;
 
@@ -74,6 +76,57 @@ export const RowActions: StoryObj = {
               </div>
             </Panel>
           )}
+        </ThemePair>
+      </div>
+    )),
+};
+
+/**
+ * A tree over its inspector on one ratio (`ViewSplit`, styles §8.4): fold or open rows (Add rows, Fewer rows) and the
+ * divider stays; drag it or use the arrow keys, Home and End; the panel resized keeps the ratio. Light and dark.
+ */
+export const FixedSplit: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Adding or removing rows above never moves the divider; each part scrolls inside its share.</Note>
+        <ThemePair>
+          {() => {
+            const count = state(6);
+            const size = state<number | undefined>(undefined);
+            const rows = (
+              <div class="msui-list" style="overflow: auto; min-height: 0;">
+                <For each={derive(count, (n) => Array.from({ length: n }, (_, i) => i + 1))} by={(i) => i}>
+                  {(i) => <ViewRow icon="box" label={`Row ${i}`} />}
+                </For>
+              </div>
+            ) as HTMLElement;
+            const inspector = (
+              <div style="overflow: auto; min-height: 0;">
+                <Heading>Inspector</Heading>
+                <Note>The picked row's details.</Note>
+              </div>
+            ) as HTMLElement;
+            return (
+              <div class="msui-surface" style="width: 300px; height: 360px; display: flex; flex-direction: column;">
+                <div style="display: flex; gap: var(--msui-space-1); padding: var(--msui-space-1);">
+                  <Button size="sm" onClick={() => count.set(count.value + 6)}>
+                    Add rows
+                  </Button>
+                  <Button size="sm" onClick={() => count.set(Math.max(1, count.value - 6))}>
+                    Fewer rows
+                  </Button>
+                </div>
+                {ViewSplit({
+                  top: rows,
+                  bottom: inspector,
+                  size,
+                  onResize: (share) => size.set(share),
+                  label: 'Resize the inspector',
+                })}
+              </div>
+            );
+          }}
         </ThemePair>
       </div>
     )),

@@ -589,7 +589,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
               </div>
             ) as HTMLElement,
             size: split.size,
-            onResize: (px) => split.onResize(px),
+            onResize: (share) => split.onResize(share),
             label: 'Resize the snapshot',
           })
         }

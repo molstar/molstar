@@ -6,8 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `ViewSplit` (styles §8.4): two parts of a view, a divider the person moves by drag or key, the part below's height told
-// to the app once a gesture and shown from what the app keeps.
+// `ViewSplit` (styles §8.4): two parts of a view on one ratio, a divider the person moves by drag or key, the part
+// below's share told to the app once a gesture and shown from what the app keeps.
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(kept?: number, panel = 600) {
+function mount(kept?: number, panel = 601) {
   const size = new State<number | undefined>(kept);
   const told: number[] = [];
   const host = document.createElement('div');
@@ -67,9 +67,9 @@ function mount(kept?: number, panel = 600) {
         bottom,
         size,
         label: 'Resize the log',
-        onResize: (px) => {
-          told.push(px);
-          size.set(px);
+        onResize: (share) => {
+          told.push(share);
+          size.set(share);
         },
       }),
     host,
@@ -80,16 +80,18 @@ function mount(kept?: number, panel = 600) {
   root.getBoundingClientRect = () => rect(box.panel)();
   const divider = root.querySelector<HTMLElement>('[role="separator"]')!;
   divider.getBoundingClientRect = rect(1);
+  const upper = root.firstElementChild as HTMLElement;
   const lower = divider.nextElementSibling as HTMLElement;
-  lower.getBoundingClientRect = () => rect(Number.parseFloat(lower.style.height) || Math.floor((box.panel - 1) / 2))();
   // laid out: the observer's first call
   resized();
-  return { size, told, root, divider, lower, top, bottom, box };
+  /** The part below's share as drawn (its grow factor over the two). */
+  const shown = () => Number(lower.style.flexGrow) / (Number(lower.style.flexGrow) + Number(upper.style.flexGrow));
+  return { size, told, root, divider, upper, lower, top, bottom, box, shown };
 }
 
 describe('ViewSplit', () => {
   it('the parts in order, the divider a focusable separator; unmoved, the part below takes half', () => {
-    const { root, divider, lower, top, bottom } = mount();
+    const { root, divider, lower, top, bottom, shown } = mount();
     expect([...root.children].map((c) => c.contains(top) || c.contains(bottom) || c === divider)).toEqual([
       true,
       true,
@@ -100,25 +102,35 @@ describe('ViewSplit', () => {
     expect(divider.tabIndex).toBe(0);
     expect(divider.getAttribute('aria-orientation')).toBe('horizontal');
     expect(divider.getAttribute('aria-label')).toBe('Resize the log');
-    // the separator's value and bounds from the start: the part below's height, its least and most
-    expect(divider.getAttribute('aria-valuenow')).toBe('299');
-    expect(divider.getAttribute('aria-valuemin')).toBe('64');
-    expect(divider.getAttribute('aria-valuemax')).toBe('535');
+    // the separator's value and bounds from the start: the part below's share in percent, its least and most (64 of 600)
+    expect(divider.getAttribute('aria-valuenow')).toBe('50');
+    expect(divider.getAttribute('aria-valuemin')).toBe('11');
+    expect(divider.getAttribute('aria-valuemax')).toBe('89');
+    expect(shown()).toBeCloseTo(0.5);
     expect(lower.hasAttribute('data-sized')).toBe(false);
   });
 
-  it('shows the kept height and follows it', () => {
-    const { size, divider, lower } = mount(240);
-    expect(lower.style.height).toBe('240px');
+  it('one ratio of the room: the kept share shown and followed, kept as the panel resizes, whatever a part holds', () => {
+    const { size, divider, lower, box, shown, top, told } = mount(0.4);
+    expect(shown()).toBeCloseTo(0.4);
     expect(lower.hasAttribute('data-sized')).toBe(true);
-    expect(divider.getAttribute('aria-valuenow')).toBe('240');
-    size.set(180);
+    expect(divider.getAttribute('aria-valuenow')).toBe('40');
+    size.set(0.3);
     flush();
-    expect(lower.style.height).toBe('180px');
+    expect(shown()).toBeCloseTo(0.3);
+    // what a part shows never moves the divider: the shares are grow factors over a zero basis (the CSS's)
+    for (let i = 0; i < 50; i++) top.append(document.createElement('p'));
+    resized();
+    expect(shown()).toBeCloseTo(0.3);
+    // the panel twice as tall: the same ratio
+    box.panel = 1201;
+    resized();
+    expect(shown()).toBeCloseTo(0.3);
+    expect(told).toEqual([]);
   });
 
-  it('ArrowUp grows the part below by 16 (Shift: 64), ArrowDown shrinks it; each key told', () => {
-    const { divider, told } = mount(200);
+  it('ArrowUp grows the part below by 16 px (Shift: 64), ArrowDown shrinks it; each key told as a share', () => {
+    const { divider, told } = mount(0.5);
     const key = (k: string, shiftKey = false) =>
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true }));
     key('ArrowUp');
@@ -126,29 +138,30 @@ describe('ViewSplit', () => {
     key('ArrowDown');
     key('ArrowLeft');
     flush();
-    expect(told).toEqual([216, 280, 264]);
-    expect(divider.getAttribute('aria-valuenow')).toBe('264');
+    // of 600, each step from the share kept (to a thousandth): 0.5 + 16/600, + 64/600, - 16/600
+    expect(told).toEqual([0.527, 0.634, 0.607]);
+    expect(divider.getAttribute('aria-valuenow')).toBe('61');
   });
 
-  it('a drag moves it live and tells the height once, at the release, within the parts’ least', () => {
-    const { divider, lower, told } = mount(200);
+  it('a drag moves it live and tells the share once, at the release, within the parts’ least', () => {
+    const { divider, told, shown } = mount(0.5);
     divider.dispatchEvent(pointer('pointerdown', { x: 10, y: 400 }));
-    divider.dispatchEvent(pointer('pointermove', { x: 10, y: 350 }));
-    expect(lower.style.height).toBe('250px');
+    divider.dispatchEvent(pointer('pointermove', { x: 10, y: 340 }));
+    expect(shown()).toBeCloseTo(0.6);
     divider.dispatchEvent(pointer('pointermove', { x: 10, y: 0 }));
-    // the part above keeps its least (64 of 599)
-    expect(lower.style.height).toBe('535px');
+    // the part above keeps its least (64 of 600)
+    expect(shown()).toBeCloseTo(0.893);
     expect(told).toEqual([]);
     divider.dispatchEvent(pointer('pointerup', { x: 10, y: 0 }));
-    expect(told).toEqual([535]);
+    expect(told).toEqual([0.893]);
   });
 
-  it('a cancelled drag goes back to the kept height and tells nothing; lost releases leave nothing behind', () => {
-    const { divider, lower, told } = mount(200);
+  it('a cancelled drag goes back to the kept share and tells nothing; lost releases leave nothing behind', () => {
+    const { divider, told, shown } = mount(0.5);
     divider.dispatchEvent(pointer('pointerdown', { x: 10, y: 400 }));
     divider.dispatchEvent(pointer('pointermove', { x: 10, y: 300 }));
     divider.dispatchEvent(pointer('pointercancel', { x: 10, y: 300 }));
-    expect(lower.style.height).toBe('200px');
+    expect(shown()).toBeCloseTo(0.5);
     expect(told).toEqual([]);
     const r = lostReleases({
       target: () => divider,
@@ -160,34 +173,34 @@ describe('ViewSplit', () => {
     expect(r.worked).toBe(true);
   });
 
-  it('a kept height taller than the panel is shown clamped (both parts at least 64), again as the panel resizes', () => {
-    const { divider, lower, told, box } = mount(700, 400);
-    expect(lower.style.height).toBe('335px');
-    expect(divider.getAttribute('aria-valuenow')).toBe('335');
-    expect(divider.getAttribute('aria-valuemax')).toBe('335');
-    // the panel grows: the kept height back; shrinks: clamped again; nothing written
-    box.panel = 1000;
+  it('a share that leaves a part under its least on a short panel is shown clamped, again as the panel resizes', () => {
+    const { divider, told, box, shown } = mount(0.95, 401);
+    // of 400, the part above keeps 64: at most 0.84
+    expect(shown()).toBeCloseTo(0.84);
+    expect(divider.getAttribute('aria-valuemax')).toBe('84');
+    // the panel grows: the kept share back; shrinks: clamped again; nothing written
+    box.panel = 2001;
     resized();
-    expect(lower.style.height).toBe('700px');
-    box.panel = 300;
+    expect(shown()).toBeCloseTo(0.95);
+    box.panel = 301;
     resized();
-    expect(lower.style.height).toBe('235px');
+    expect(shown()).toBeCloseTo(0.787);
     expect(told).toEqual([]);
   });
 
   it('Home and End: the part below at its least and its most', () => {
-    const { divider, told } = mount(200);
+    const { divider, told } = mount(0.5);
     const key = (k: string) =>
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     key('Home');
     key('End');
-    expect(told).toEqual([64, 535]);
-    expect(divider.getAttribute('aria-valuenow')).toBe('535');
+    expect(told).toEqual([0.107, 0.893]);
+    expect(divider.getAttribute('aria-valuenow')).toBe('89');
   });
 
   it('its resize observer goes with it', () => {
     const before = disconnected;
-    mount(200);
+    mount(0.5);
     dispose?.();
     dispose = undefined;
     expect(disconnected).toBe(before + 1);

@@ -622,18 +622,22 @@ row has them.
 
 ### Inspector
 
-- **Apart from the tree**: a `ViewDivider` between them (`@molstar/ui`'s hairline across the view, styles §8.4), the
-  inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
-  layout's, not a view's (the author asked for one only "if the shell has one").
-- **The room under the tree** down to the pane's bottom (ui's `viewPart('rest')`: at least 320 px, the tree shrinking to
-  scroll first; what it shows never moves the tree), one scroll for its body (ui's `PinnedHeader`); the picked node's,
-  else "Pick a row to see it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again
-  for another node and for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a
-  type or theme that loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin ›
-  Scene › Read a node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`:
-  a drag's transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme
-  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
-  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
+- **One ratio with the tree** (ui's `ViewSplit`, styles §8.4, as the state tree's, Snapshots' and History's): the tree
+  and the inspector keep one ratio of the pane below the toolbar (the tree's part 50 % by default), each scrolling
+  inside its part, so folding or opening rows, or what the inspector shows, never moves the divider; the inspector's
+  pinned header a step below it on the view's inset. The shared `ViewSplit` is resizable (a drag, ArrowUp and ArrowDown,
+  Home and End), so Scene's is (the author asked for one only "if the shell has one"): the inspector's share kept
+  (`keptSplit`, the `layout` store's `splits.scene`). Why: the tree hugged its rows, and the divider and the inspector
+  moved up and down as rows folded and opened (the author: "i would like to ratio between the tree and inspect to stay
+  the same so it the ui doesn't move").
+- **The part under the tree**, one scroll for its body (ui's `PinnedHeader`); the picked node's, else "Pick a row to see
+  it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again for another node and
+  for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a type or theme that
+  loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin › Scene › Read a
+  node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`: a drag's
+  transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme and Size
+  theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a
+  form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -1269,7 +1273,7 @@ DOM-free (`snapshots-model.ts`, tested in Node). Every action is a `snapshot.*` 
 edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
-  snapshot to edit it here." with none), the lower part's height kept (`keptSplit`, `splits.snapshots`).
+  snapshot to edit it here." with none), the lower part's share kept (`keptSplit`, `splits.snapshots`).
 - **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
   editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
   until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
@@ -1442,10 +1446,10 @@ the plugin has `state.get`; a chunk loaded at its first open through `chunkView`
 Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
 first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
 it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
-`ViewSplit`): the toolbar and the tree above, the picked cell below, the lower part's height kept (`keptSplit`, the
-`layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had no rail icon.
-Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands do: not found
-and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
+`ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share kept
+(`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had
+no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands
+do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
 `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
 mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
 folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
@@ -1534,7 +1538,7 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
 ## History and Log
 
 `views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`): the steps above, the Log below,
-ui's `ViewSplit` between them (styles §8.4). The Log's height (the divider's release, a key) and the person's filter are
+ui's `ViewSplit` between them (styles §8.4). The Log's share (the divider's release, a key) and the person's filter are
 kept in the `layout` store (`history: { log, filter }`, `settings.set`); the filter is followed from the viewer's making
 (the store may load later), applied when the kept filter itself changes, never on another layout write (a Show's
 problems stay), checked (unknown kinds dropped). Why one panel: what happened and what was said are read together (the

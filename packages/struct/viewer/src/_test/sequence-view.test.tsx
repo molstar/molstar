@@ -443,9 +443,9 @@ describe('the Sequence node in Scene', () => {
     flush();
     await settle();
     const i = inspector();
-    // the inspector the room under the tree down to the pane's bottom (ui's rest part), no height of its own; the
+    // the inspector fills its part of the split (ui's `ViewSplit`, a size container), no height of its own; the
     // checklist as tall as its rows, capped by the inspector's height (ui's `listHeight`), never a fixed one
-    expect(i.getAttribute('data-view-part')).toBe('rest');
+    expect(i.getAttribute('data-view-part')).toBe('fill');
     expect(i.getAttribute('style') ?? '').not.toMatch(/(^|;)\s*height:/);
     expect(i.querySelector('[data-chain-list]')!.getAttribute('style')).toContain(`height: ${listHeight(1)};`);
     expect(i.textContent).toContain('Sequence');

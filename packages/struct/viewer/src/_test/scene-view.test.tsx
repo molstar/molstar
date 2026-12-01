@@ -176,15 +176,15 @@ describe('Scene', () => {
     expect(button(scene(), 'Open Home')).toBeDefined();
   });
 
-  it('F-SCENE-1: the tree: the structure with its facts, Entities, Sequence, Components and their representations; as tall as its rows, a hairline, the inspector under it', async () => {
+  it('F-SCENE-1: the tree: the structure with its facts, Entities, Sequence, Components and their representations; the inspector under it, a divider between', async () => {
     await open();
-    // the tree is as tall as its rows (a fit part that shrinks to scroll), the inspector under it, never a band between
+    // the tree fills its part of the split (it scrolls inside it), the inspector the part under it
     const tree = scene().querySelector('[role="tree"]')!.closest('[data-view-part]')!;
-    expect(tree.getAttribute('data-view-part')).toBe('fit');
-    // a hairline between the tree and the inspector (ui's ViewDivider), the inspector after it
-    const divider = scene().querySelector<HTMLElement>('[role="separator"]')!;
+    expect(tree.getAttribute('data-view-part')).toBe('fill');
+    // the divider between the tree and the inspector (ui's ViewSplit), the inspector after it
+    const divider = scene().querySelector<HTMLElement>('[role="separator"][aria-label="Resize the inspector"]')!;
     expect(divider).not.toBeNull();
-    expect(divider.nextElementSibling).toBe(inspector());
+    expect(divider.nextElementSibling!.contains(inspector())).toBe(true);
     expect(divider.previousElementSibling!.querySelector('[role="tree"]')).not.toBeNull();
     const labels = rows().map(rowText);
     expect(labels[0]).toMatch(/^1CBS/);
@@ -195,6 +195,35 @@ describe('Scene', () => {
     for (const t of ['Preset', 'Styles', 'Search the scene', 'Component options'])
       expect(button(scene(), t)).toBeDefined();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+
+  it('the tree and the inspector keep one ratio of the pane: folding Components keeps the divider where it is (viewer › Scene › Inspector)', async () => {
+    await open();
+    const divider = scene().querySelector<HTMLElement>('[role="separator"][aria-label="Resize the inspector"]')!;
+    const parts = () => [divider.previousElementSibling as HTMLElement, divider.nextElementSibling as HTMLElement];
+    /** Where the divider is: the parts' shares (their grow factors over a zero basis) and what it says. */
+    const offset = () => [...parts().map((p) => p.style.flexGrow), divider.getAttribute('aria-valuenow')];
+    // half the pane each by default
+    expect(offset()).toEqual(['0.5', '0.5', '50']);
+    const before = offset();
+    const components = row('Components');
+    expect(components.getAttribute('aria-expanded')).toBe('true');
+    const shown = rows().length;
+    await click(components.querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(row('Components').getAttribute('aria-expanded')).toBe('false');
+    expect(rows().length).toBeLessThan(shown);
+    expect(offset()).toEqual(before);
+    // opened again, and a row picked (the inspector filled): the same
+    await click(row('Components').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await click(row('Components'));
+    expect(offset()).toEqual(before);
+    // a person's move is kept as a share of the pane (the layout store's `splits.scene`)
+    divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    await settle();
+    const kept = (plugin.models.settings.group('layout').value.splits as Record<string, number>).scene;
+    expect(kept).toBeGreaterThan(0.5);
+    expect(kept).toBeLessThanOrEqual(1);
+    await m!.viewer.run('settings.set', { area: 'layout', values: { splits: {} } });
   });
 
   it('F-SCENE-6, F-SCENE-5: a row picked is inspected: its header, kind, the type strip, the swatches, the full form', async () => {
@@ -551,7 +580,7 @@ describe('Scene', () => {
     rows()[0].dispatchEvent(new Event('pointerover', { bubbles: true }));
     await settle();
     expect(ran.find((x) => x.id === 'hover.set')).toMatchObject({ args: { surface: 'scene' } });
-    rows()[0].parentElement!.closest('[data-scene-panel] > div')!.dispatchEvent(new Event('pointerleave'));
+    rows()[0].closest('[data-scene-panel] [data-view-part]')!.dispatchEvent(new Event('pointerleave'));
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'hover.clear' });
   });

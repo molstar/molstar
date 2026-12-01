@@ -189,22 +189,24 @@ describe('History (viewer › History and Log)', () => {
     expect(opened.at(-1)).toBe('core.tab.scene');
   });
 
-  it('the divider between the steps and the Log moves by key, its height kept in the layout store and shown again', async () => {
-    await run('settings.set', { area: 'layout', values: { history: { log: 200 } } });
+  it('the divider between the steps and the Log moves by key, its share kept in the layout store and shown again', async () => {
+    await run('settings.set', { area: 'layout', values: { history: { log: 0.3 } } });
     await openTab();
     const divider = panel().querySelector<HTMLElement>('[role="separator"][aria-label="Resize the log"]')!;
     expect(divider).toBeTruthy();
-    expect(divider.getAttribute('aria-valuenow')).toBe('200');
-    divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    expect(divider.getAttribute('aria-valuenow')).toBe('30');
+    divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
     await quiet();
-    expect((plugin.models.settings.group('layout').value.history as { log: number }).log).toBe(216);
-    expect(divider.getAttribute('aria-valuenow')).toBe('216');
-    // closed and opened again: at its kept height
+    // jsdom lays nothing out: the room unmeasured, End is all of it
+    expect((plugin.models.settings.group('layout').value.history as { log: number }).log).toBe(1);
+    expect(divider.getAttribute('aria-valuenow')).toBe('100');
+    // a share of before kept: closed and opened again, at it
+    await run('settings.set', { area: 'layout', values: { history: { log: 0.4 } } });
     await plugin.commands.run('view.open', { view: 'core.tab.scene' });
     await openTab();
     expect(
       panel().querySelector('[role="separator"][aria-label="Resize the log"]')!.getAttribute('aria-valuenow'),
-    ).toBe('216');
+    ).toBe('40');
   });
 
   it('the status line’s failure opens History at the Log’s problems (Show), the failure logged once', async () => {
