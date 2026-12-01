@@ -68,6 +68,10 @@ export const ViewerCss = `@layer msui.components {
     color: var(--msui-text);
     font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
   }
+  /* focused by script only, as the command menu closes with its opener gone (viewer › Command menu): no ring */
+  [${ViewerRoot}]:focus {
+    outline: none;
+  }
   [${ViewerRoot}] [data-struct-canvas] {
     position: absolute;
     inset: 0;

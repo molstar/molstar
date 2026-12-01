@@ -189,10 +189,7 @@ export async function createStructViewer(
     // what takes the focus when the command menu closes and what opened it is gone (viewer › Command menu): the root,
     // focusable by script only (no Tab stop, no ring), so the viewer's keys still reach it
     const focusRoot = () => {
-      if (!root.hasAttribute('tabindex')) {
-        root.tabIndex = -1;
-        root.style.outline = 'none';
-      }
+      if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
       return root;
     };
     root.classList.add('msui-root');

@@ -319,7 +319,15 @@ export interface CommandPreset {
  */
 export type FormatCheck =
   | { ok: true; value: string }
-  | { ok: false; message: string; hint?: string; unreadable?: boolean; notFound?: boolean };
+  | {
+      ok: false;
+      message: string;
+      hint?: string;
+      unreadable?: boolean;
+      notFound?: boolean;
+      /** A host's code for it (`struct.scene.not-found`): a host's run carries it as the outcome's `detail`. */
+      code?: string;
+    };
 
 export interface FormatCompletion {
   value: string;

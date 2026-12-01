@@ -602,6 +602,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
           field,
           message: r.message,
           ...(r.hint ? { hint: r.hint } : {}),
+          ...(r.code ? { detail: { code: r.code } } : {}),
         };
       // what the format made of it, as the menu's run gets (a structure's name as its ref; commands §4.6)
       args[field] = r.value;

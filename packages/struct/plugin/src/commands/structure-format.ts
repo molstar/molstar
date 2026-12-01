@@ -66,6 +66,7 @@ export const StructureFormat: CommandFormat<Ctx> = {
     return {
       ok: false,
       notFound: true,
+      code: 'struct.scene.not-found',
       message: `No structure “${Named.get(t) ?? t}”`,
       hint: all.length ? `Loaded: ${all.map((s) => s.name).join(', ')}.` : 'Nothing is loaded.',
     };
