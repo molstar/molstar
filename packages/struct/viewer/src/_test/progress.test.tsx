@@ -242,7 +242,7 @@ describe('a long pill keeps clear of the canvas’s bottom middle', () => {
     } finally {
       await m.close();
     }
-    plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    // the same plugin, a second viewer (the first plugin was left undisposed when made again here)
     const wide = await mountViewer(plugin, { ...DefaultStructViewerSpec(), bottomRow: { reservePx: 240 } });
     try {
       expect(
