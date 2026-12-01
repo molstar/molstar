@@ -37,6 +37,9 @@ export interface SnapshotsHost {
   applied?(key: string): void;
 }
 
+/** The most frames a step's transition holds (`snapshot.add-frame` refuses past it). */
+export const MaxTransitionFrames = 100;
+
 /** The engine's camera reset duration (ms; Canvas3D's `cameraResetDurationMs`): a step's camera ease without its own. */
 export const DefaultCameraMs = 250;
 
@@ -486,11 +489,18 @@ export class SnapshotsModel {
     const camera = this.engine.canvas3d
       ? { current: this.engine.canvas3d.camera.getSnapshot(), transitionStyle: 'instant' as const }
       : undefined;
-    const frame = {
-      durationInMs: durationMs,
-      data: this.engine.state.data.getSnapshot(),
-      ...(camera ? { camera } : {}),
-    };
+    if ((t?.frames.length ?? 0) >= MaxTransitionFrames)
+      throw codedError(
+        'struct.snapshot.bad-frames',
+        `A transition has at most ${MaxTransitionFrames} frames: "${key}" has them`,
+      );
+    // a frame is the document: transient cells (a drawing, a played animation's) are not in it, as in a step's
+    const data = this.engine.state.data.getSnapshot();
+    const cells = transientCells(this.engine.state.data);
+    const stored = cells
+      ? { ...data, tree: { ...data.tree, transforms: cells.withoutTransientSerialized(data.tree.transforms) } }
+      : data;
+    const frame = { durationInMs: durationMs, data: stored, ...(camera ? { camera } : {}) };
     this.setTransition(key, {
       autoplay: t?.autoplay ?? false,
       loop: t?.loop ?? false,

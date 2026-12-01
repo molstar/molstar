@@ -3191,9 +3191,10 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 - **A step's transition** (v5's frames, each a state of the data and the camera with its length):
   `snapshot.add-frame { key, durationMs? }` makes the scene as it is a frame (the first makes the transition),
   `snapshot.edit-transition { key, autoplay?, loop?, durations?, remove? }` sets autoplay and loop, each frame's length
-  (one per frame) or removes a frame (the last takes the transition away; `struct.snapshot.no-transition`,
-  `struct.snapshot.bad-frames`); `snapshot.set-transition` stays the whole object's. `SnapshotStep.frames`, `autoplay`
-  and `loop` read it.
+  (one per frame) or removes a frame (`durations` each 1 to 600,000 ms; the last frame removed takes the transition
+  away; a transition holds at most 100 frames, `add-frame` past it is `struct.snapshot.bad-frames`; a frame's state is
+  the data without transient cells; `struct.snapshot.no-transition`, `struct.snapshot.bad-frames`);
+  `snapshot.set-transition` stays the whole object's. `SnapshotStep.frames`, `autoplay` and `loop` read it.
 - **The story's keys are its commands' own** (`shortcut`, scope `canvas`; plugin › Keys): ← → `previous`, `next`; Space
   `toggle-play` (what plays stops; else the story plays, or a one-step story's animation from its time); `,` `.`
   `frame-back`, `frame-forward` (the animation a `transitionFrameMs` back or forward through `seek`). A key with nothing

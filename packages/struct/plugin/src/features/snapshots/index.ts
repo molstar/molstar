@@ -108,6 +108,9 @@ declare module '../../behaviors/types.js' {
 
 const key = () => PD.Text('');
 
+/** A transition frame's longest length (ms). */
+const MaxFrameMs = 600_000;
+
 /** A picture's bound (v5's image, small: 256 px a side is about 100 kB). */
 const ImageMaxBytes = 1_000_000;
 
@@ -157,11 +160,13 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     title: string,
     extra: () => object,
     run: (args: A) => Promise<{ changed?: boolean; message?: string }> | { changed?: boolean; message?: string },
+    check?: StructCommand<A>['check'],
   ): StructCommand<A> => ({
     ...view,
     id,
     title,
     when: some,
+    ...(check ? { check } : {}),
     params: () => ({ key: key(), ...extra() }),
     async run(args) {
       return run(args);
@@ -298,6 +303,18 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       model.editTransition(a.key, a)
         ? { message: `Transition of "${a.key}" edited` }
         : { changed: false, message: `Transition of "${a.key}" is so already` },
+    (args) => {
+      const bad = ((args as { durations?: readonly number[] }).durations ?? []).find(
+        (d) => !Number.isFinite(d) || d < 1 || d > MaxFrameMs,
+      );
+      return bad === undefined
+        ? undefined
+        : {
+            message: `A frame's length is 1 to ${MaxFrameMs} ms, not ${bad}`,
+            code: 'struct.snapshot.bad-frames',
+            field: 'durations',
+          };
+    },
   );
   const addFrame = byKey<{ key: string; durationMs?: number }>(
     'snapshot.add-frame',

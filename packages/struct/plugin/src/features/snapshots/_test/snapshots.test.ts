@@ -14,6 +14,9 @@ import { sessionCodecs } from '../../../session/io.js';
 import { translateV5 } from '../../../session/v5.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import { Keys } from '../../keys/index.js';
+import { setTransientCells } from '../../../engine/transient-cells.js';
+import { transientFilter } from '../../../engine/transient-filter.js';
+import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
 
 // The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,
 // on the clock port; the story's keys through the keymap (the keys feature composed).
@@ -417,6 +420,36 @@ describe('the story', () => {
     await p.run('snapshot.edit-transition', { key: 'moves', remove: 0 });
     expect(step().transition).toBe(false);
     await p.run('scene.set-visibility', { node: one.cartoon, visible: true });
+  });
+
+  it('a transition’s frames are bounded and clean: lengths 1 to 600,000 ms, at most 100 frames, no transient cells in a frame', async () => {
+    await p.run('snapshot.add', { title: 'bounded' });
+    await p.run('snapshot.add-frame', { key: 'bounded' });
+    for (const d of [[0], [600_001], [Number.NaN]])
+      await expect(p.run('snapshot.edit-transition', { key: 'bounded', durations: d })).rejects.toMatchObject({
+        code: 'struct.snapshot.bad-frames',
+      });
+    // a drawing in the tree is not stored in the frame
+    const engine = p.plugin.host.engine;
+    await engine
+      .build()
+      .to(one.cartoon)
+      .apply(CreateGroup, { label: 'drawing' }, { tags: ['drawing-test'] })
+      .commit();
+    setTransientCells(engine.state.data, transientFilter(['drawing-test']), 'test');
+    const stored = () =>
+      JSON.stringify(
+        engine.managers.snapshot.getEntry(engine.managers.snapshot.state.current)!.snapshot.transition!.frames.at(-1)!
+          .data,
+      );
+    await p.run('snapshot.add-frame', { key: 'bounded' });
+    setTransientCells(engine.state.data, undefined, 'test');
+    expect(stored()).not.toContain('"drawing"');
+    for (let i = 2; i < 100; i++) await p.run('snapshot.add-frame', { key: 'bounded' });
+    expect(p.models.snapshots.steps.value.find((x) => x.key === 'bounded')!.frames).toHaveLength(100);
+    await expect(p.run('snapshot.add-frame', { key: 'bounded' })).rejects.toMatchObject({
+      code: 'struct.snapshot.bad-frames',
+    });
   });
 
   it('play on load (v5’s option): a session saved with it plays its story when opened, one without it does not; v5’s `playback.isPlaying` too', async () => {
