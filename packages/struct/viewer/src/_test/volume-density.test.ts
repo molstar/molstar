@@ -143,6 +143,24 @@ describe('Density streaming', () => {
     expect(m.state.value).toMatchObject({ detail: 1 });
     expect(sent().at(-1)).toContain('detail=1');
 
+    // v5's Boxify: offered while streaming around the focus, refused with nothing focused, then the box stays fixed
+    expect(m.canBoxify.value).toBe(false);
+    form.set('view', 'selection');
+    await settled();
+    expect(m.canBoxify.value).toBe(true);
+    expect(await m.boxify()).toMatchObject({ ok: false, detail: { code: 'struct.volume.not-boxable' } });
+    // (the box made permanent is the plugin's test: a focus's loci are the engine's)
+    // the form offers the fixed box while it is the view, to leave
+    const boxed = m.formFor({ ...m.state.value!, view: 'box' }).params.view as { options?: [string, string][] };
+    expect(boxed.options).toContainEqual(['box', 'Fixed box']);
+    expect(m.formFor(m.state.value!).params.view).not.toMatchObject({
+      options: expect.arrayContaining([['box', 'Fixed box']]),
+    });
+    form.set('view', 'auto');
+    await settled();
+    expect(m.state.value).toMatchObject({ view: 'auto' });
+    expect(m.canBoxify.value).toBe(false);
+
     // a channel's params (v5's): its color, opacity, wireframe, its eye
     const channel = m.channelForm(m.state.value!.channels[0].name);
     channel.set('color', 0x112233);

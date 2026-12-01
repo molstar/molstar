@@ -148,6 +148,13 @@ export class DensityRows {
     return r;
   }
 
+  /** v5's Boxify (`volume.boxify-streaming`): the box around the focus made permanent; the state read again. */
+  async boxify(structure: Ref): Promise<StructResult> {
+    const r = await this.host.run('volume.boxify-streaming', { structure });
+    await this.read(structure);
+    return r;
+  }
+
   menu(structure: Ref): ContextMenuItem[] {
     const run = (args: object) => () => void this.setStreaming({ structure, ...args });
     if (this.failed(structure)) return [{ id: 'retry', label: 'Retry', icon: 'refresh-cw', run: run({ retry: true }) }];

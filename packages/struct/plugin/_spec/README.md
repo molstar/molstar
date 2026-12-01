@@ -1156,6 +1156,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.volume.no-server`                | failed    | No density server to stream from                                        | `volume.set-streaming` on, with `config.volume.streaming.server` null                                                                                           |
 | `struct.volume.no-density`               | failed    | {label} has no density to stream                                        | `volume.set-streaming` on a structure the engine judges has no map (`probablyHasDensityMap`)                                                                    |
 | `struct.volume.stream-failed`            | failed    | {label}'s density could not be read: {message}                          | `volume.set-streaming` whose server's header failed (Retry: `retry: true`)                                                                                      |
+| `struct.volume.not-boxable`              | failed    | {label}: the box cannot be made permanent: {message}                    | `volume.boxify-streaming` on a structure whose density is not streamed around the focus, or with nothing focused yet                                            |
 | `struct.particles.no-frames`             | failed    | {label} has no frames                                                   | `particles.set-frame` or `particles.play` on a list read without frames                                                                                         |
 | `struct.particles.no-frame`              | failed    | {label} has no frame {frame}                                            | `particles.set-frame` past the frames                                                                                                                           |
 | `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                                                    |
@@ -2879,6 +2880,11 @@ the cells again.
   is read for a new view, box, radius or detail only: a level, color or eye edit updates the behavior cell, whose query
   is answered by the engine's cache (25 entries) for the same box and detail, the visuals made again locally. It returns
   `plugin.models.density`'s value (committed ⊕ pending, Models › Overlay).
+- **`volume.boxify-streaming { structure }`** (a commit; v5's Boxify): the box the around-the-focus view holds now
+  (`selection`), grown by its radius, becomes the view `box` (`get-streaming`'s `view`): the density stays where it is
+  while the focus moves. Refused, `struct.volume.not-boxable`, when the density is not streamed, is not around the focus
+  or the focus has made no box yet. Why a command of its own: `view` names the engine's regions that follow something; a
+  box is a place, made from the one it replaces.
 - **`plugin.models.density`** (`DensityStreams`, `features/volume/density.ts`): each structure's streaming as
   `get-streaming` reads it, committed by every `get-streaming` and at the end of every `set-streaming` (read again after
   an engine change outside a run: Undo), an equal read keeping the value as it was. `edit(structure, channel, field)` a

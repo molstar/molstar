@@ -220,6 +220,11 @@ export const VolumeCodes = {
     message: "{label}'s density could not be read: {message}",
     when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
   },
+  'struct.volume.not-boxable': {
+    class: 'failed',
+    message: '{label}: the box cannot be made permanent: {message}',
+    when: '`volume.boxify-streaming` on a structure whose density is not streamed around a selection, or with nothing selected yet',
+  },
   'struct.particles.no-frames': {
     class: 'failed',
     message: '{label} has no frames',

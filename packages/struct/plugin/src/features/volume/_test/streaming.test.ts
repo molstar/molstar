@@ -174,6 +174,46 @@ describe('volume.set-streaming', () => {
     expect(off).toMatchObject({ ok: true, result: { changed: false } });
   });
 
+  it('boxify (v5’s Boxify) makes the selection box permanent: one step, the view becomes `box`, the focus no longer moves it', async () => {
+    const { q } = await make();
+    const structure = await load1cbs(q);
+    // not streamed, or streamed around the whole cell: refused with its code
+    expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.volume.not-boxable' },
+    });
+    await q.api.volume.setStreaming({ structure, view: 'cell' });
+    expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.volume.not-boxable' },
+    });
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    // nothing selected yet
+    expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.volume.not-boxable' },
+    });
+    const engine = q.host.engine;
+    const s = engine.state.data.cells.get(structure)!.obj!.data as Structure;
+    engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(StructureElement.Loci.all(s)));
+    await q.settle({ frames: false });
+    const steps = q.models.history.steps.value.length;
+    expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({ ok: true, result: { changed: true } });
+    expect(q.models.history.steps.value.length).toBe(steps + 1);
+    const state = await q.api.volume.getStreaming({ structure });
+    expect(state.ok && state.value).toMatchObject({ view: 'box' });
+    // the focus moves on: the box stays
+    const behavior = [...engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('streaming-behavior'),
+    )!;
+    const box = JSON.stringify((behavior.transform.params as VolumeStreaming.Params).entry.params.view);
+    engine.managers.structure.focus.clear();
+    await q.settle({ frames: false });
+    expect(JSON.stringify((behavior.transform.params as VolumeStreaming.Params).entry.params.view)).toBe(box);
+    // boxed already: refused (it is no longer a selection's box)
+    expect(await q.api.volume.boxifyStreaming({ structure })).toMatchObject({ ok: false });
+  });
+
   it('a header that fails is the run’s failure with Retry; no server is refused; no entry id streams nothing', async () => {
     const { q, assets } = await make();
     assets.header = false;

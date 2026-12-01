@@ -521,6 +521,8 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.volume.setIsovalue({ ref: 'v', value: 1 });
   // @ts-expect-error: a streaming view is auto, selection, camera-target or cell
   await plugin.api.volume.setStreaming({ structure: 's', view: 'everywhere' });
+  // @ts-expect-error: Boxify takes the structure
+  await plugin.api.volume.boxifyStreaming({ volume: 'v' });
   void plugin.models.volumes.value[0]?.stats.sigma;
   void plugin.models.volumes.value[0]?.levels[0]?.level?.sigma;
   await plugin.api.volume.setRepresentation({ ref: 'r', path: 'type.params.alpha', value: 0.5 });

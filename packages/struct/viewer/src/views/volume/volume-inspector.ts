@@ -443,6 +443,8 @@ export class DensityModel {
           ['selection', 'Around the focus'],
           ['camera-target', 'Around the camera'],
           ['cell', 'Whole cell'],
+          // the box a Make permanent fixed: no view to choose, only to leave
+          ...(s.view === 'box' ? [['box', 'Fixed box'] as [string, string]] : []),
         ],
         { label: 'View', description: 'Which region is streamed.' },
       ),
@@ -467,6 +469,16 @@ export class DensityModel {
       onChange: (next, changed) =>
         void this.rows.setStreaming({ structure: this.structure, [changed]: (next as Values)[changed] }),
     });
+  }
+
+  /** Whether the box around the focus can be made permanent (v5's Boxify): the stream is around the focus. */
+  get canBoxify(): ReadonlyState<boolean> {
+    return derive(this.state, (s) => s?.on === true && s.view === 'selection');
+  }
+
+  /** Makes the box around the focus permanent (`volume.boxify-streaming`). */
+  boxify(): Promise<StructResult> {
+    return this.rows.boxify(this.structure);
   }
 
   /** The channels by their values' histogram (2Fo-Fc; Fo-Fc's two levels; EM), with the server's statistics. */
