@@ -201,6 +201,11 @@ export const LookCodes = {
     message: '"{color}" is no color',
     when: '`structure.bounding-box` with a color that reads as none',
   },
+  'struct.animation.cannot': {
+    class: 'failed',
+    message: '{reason}',
+    when: '`animation.play` of an animation the engine says cannot play now (the interpolation with fewer than two snapshots)',
+  },
   'struct.theme.bad-palette': {
     class: 'invalid',
     message: 'No palette "{palette}"',

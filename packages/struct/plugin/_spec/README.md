@@ -354,7 +354,7 @@ live drawing's behaviors and draws again); a `view` run that changed only them c
 conformance; children's order is the document's). Why: the focus is transient, and a drawing restored from an old
 checkpoint or a step, or saved in a session, would outlive the focus it shows. Owned, not by tag: an engine behavior
 someone else composed is theirs, and the drawer stands aside. The walk is one pass over the tree per checkpoint while a
-filter is installed.
+filter is installed. Filters are kept by owner (the focus's, a played animation's): the readers see them as one.
 
 ## Engine bridge
 
@@ -1104,6 +1104,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.theme.not-applicable`            | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310)                                  |
 | `struct.effects.no-representation`       | failed    | Nothing shown there to apply it to                                      | `structure.explode`, `unwind` or `theme-strength` on structures with no representation                                                                          |
 | `struct.effects.bad-color`               | invalid   | "{color}" is no color                                                   | `structure.bounding-box` with a color that reads as none                                                                                                        |
+| `struct.animation.cannot`                | failed    | {reason}                                                                | `animation.play` of an animation the engine says cannot play now (the interpolation with fewer than two snapshots)                                              |
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                                                   |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                                                     |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                                                         |
@@ -2527,11 +2528,29 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 
 ### Animation
 
-Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
-Canvas3D. Until then a run that renders an animation (video export) plays the engine's animations through its engine
-hook on the held clock (Ports): `engine/animations.ts` lists the exportable ones no feature registers (Unwind assembly,
-Spin structure, Animate time) for that hook to register; it is a module of its own, in no bundle but its importer's
-chunk.
+The `animation` feature (`src/features/animation/`, in the default composition; its runs a chunk, `run.ts`): v5's state
+animations as commands, played on the engine's animation manager, whose frames the clock port steps (the same frames as
+the canvas's; headless, a settle with `frames` steps them).
+
+- **`animation.play { animation, durationMs?, loop?, structure?, axis?, origin? }`** (a view): `unwind` (v5's Unwind
+  assembly: `structure` one structure, default every one), `spin` (Spin structure: `axis` `a`, `b`, `c` (the principal
+  axes) or a vector, default `[0, 0, 1]`; `origin` a point, default the structure's center, v5's), `explode` (Explode
+  units) and `interpolate` (the engine's state interpolation between the snapshots, `durationMs` each; fewer than two
+  snapshots is `struct.animation.cannot`). `durationMs` is one cycle (default 3000; the interpolation's 2000); `loop`
+  (default true) false plays unwind and spin once and stops. What plays stops first (the engine has one state
+  animation); Spin structure is v5's with the transformer's axis and a loop that can end
+  (`struct.animate-structure-spin`, `run.ts`), the others v5's own.
+- **`animation.stop`** stops what `animation.play` started (the cells it made go with it); nothing playing is unchanged.
+- **`plugin.models.animation.playing`**: which of them plays now, `unwind`, `spin`, `explode` or `interpolate`, read
+  from the engine (`engineAnimation`, the bridge's): one that ends by itself (`loop: false`) is no longer playing.
+- **The cells are a drawing**: the representation-state cells an animation makes carry its own tags (`animate-*`) and
+  are transient (Engine › Transient cells) while it plays, so the run is no step and the document is what it was; the
+  filter is installed with the animation's start and removed with its stop. Why: the frames move a transformer's `t`,
+  and a step that kept them would restore a half-played state.
+- The effects' own cells (Effects) carry other tags: a played animation never takes a set effect away.
+- A run that renders an animation (video export) plays the engine's animations through its engine hook (Ports):
+  `engine/animations.ts` lists the exportable ones no feature registers for that hook; it is a module of its own, in no
+  bundle but its importer's chunk.
 
 ## Loading
 

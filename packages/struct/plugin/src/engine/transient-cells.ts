@@ -24,15 +24,47 @@ export interface TransientCells {
   restored?(): void;
 }
 
-const hooks = new WeakMap<State, TransientCells>();
+/** A state's filters by owner (the focus's surroundings, a played animation's cells): the readers see them as one. */
+const hooks = new WeakMap<State, Map<string, TransientCells>>();
+const composed = new WeakMap<State, { readonly of: readonly TransientCells[]; readonly cells: TransientCells }>();
 
-/** Installs (or with `undefined`, removes) a state's filter. */
-export function setTransientCells(state: State, cells: TransientCells | undefined): void {
-  if (cells) hooks.set(state, cells);
-  else hooks.delete(state);
+/** Installs (or with `undefined`, removes) a state's filter of `owner`; each owner's cells are the drawing's. */
+export function setTransientCells(state: State, cells: TransientCells | undefined, owner = 'focus'): void {
+  let owners = hooks.get(state);
+  if (cells) {
+    if (!owners) hooks.set(state, (owners = new Map()));
+    owners.set(owner, cells);
+  } else {
+    owners?.delete(owner);
+    if (owners && !owners.size) hooks.delete(state);
+  }
+}
+
+/** The filters as one: transient is what any says; a tree is stripped by each in turn. */
+function compose(all: readonly TransientCells[]): TransientCells {
+  const withoutTransient = (tree: StateTree) => all.reduce((t, f) => f.withoutTransient(t), tree);
+  return {
+    isTransient: (t) => all.some((f) => f.isTransient(t)),
+    withoutTransient,
+    // each stripped of every owner's cells, then the same document
+    sameDocument: (a, b) => a === b || all[0].sameDocument(withoutTransient(a), withoutTransient(b)),
+    withoutTransientSerialized: (transforms) => all.reduce((t, f) => f.withoutTransientSerialized(t), [...transforms]),
+    keepLive: (transforms, live) => all.reduce((t, f) => f.keepLive(t, live), [...transforms]),
+    restored: () => {
+      for (const f of all) f.restored?.();
+    },
+  };
 }
 
 /** A state's filter, when something draws transient cells in it. */
 export function transientCells(state: State): TransientCells | undefined {
-  return hooks.get(state);
+  const owners = hooks.get(state);
+  if (!owners?.size) return undefined;
+  const all = [...owners.values()];
+  if (all.length === 1) return all[0];
+  const had = composed.get(state);
+  if (had && had.of.length === all.length && had.of.every((f, i) => f === all[i])) return had.cells;
+  const cells = compose(all);
+  composed.set(state, { of: all, cells });
+  return cells;
 }

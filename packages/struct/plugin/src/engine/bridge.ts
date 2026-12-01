@@ -92,6 +92,7 @@ export class EngineBridge {
   private readonly _errors = new Subject<CodedError>();
   private readonly _canvas = new Subject<EngineCanvasEvent>();
   private readonly _transitions = new Subject<void>();
+  private readonly _animation = new State<string | undefined>(undefined);
   private readonly _snapshotApplied = new Subject<PluginState.Snapshot>();
   private readonly _representations = new Subject<string>();
 
@@ -117,6 +118,8 @@ export class EngineBridge {
    * once per start, for the story to take over on the plugin's clock (plugin › Session › Snapshots).
    */
   readonly transitions: Observable<void> = this._transitions.asObservable();
+  /** The name of the engine's state animation playing now (its own manager's: a snapshot's transition too), else none. */
+  readonly animation: ReadonlyState<string | undefined> = this._animation.asReadonly;
   /** Each snapshot the engine applied (`state.setSnapshot`): what tells a story's step shown from an edit of its list. */
   readonly snapshotApplied: Observable<PluginState.Snapshot> = this._snapshotApplied.asObservable();
   /**
@@ -178,6 +181,7 @@ export class EngineBridge {
         const on = animation.isAnimating && animation.isAnimatingStateTransition;
         if (on && !transitionOn) this._transitions.next();
         transitionOn = on;
+        this._animation.set(animation.isAnimating ? animation.current?.anim.name : undefined);
       }),
     );
 

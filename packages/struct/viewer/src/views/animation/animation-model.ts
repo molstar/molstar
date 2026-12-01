@@ -19,7 +19,88 @@ import type { TrajectoryState } from '@molstar/struct-plugin/default';
 import { ModeOptions } from '../trajectory/frames.js';
 
 /** What Play plays: the camera's spin and rock, a structure's frames, the snapshots. */
-export type AnimationId = 'spin' | 'rock' | 'frames' | 'snapshots';
+export type AnimationId =
+  | 'spin'
+  | 'rock'
+  | 'frames'
+  | 'snapshots'
+  | 'unwind'
+  | 'structure-spin'
+  | 'explode'
+  | 'interpolate';
+
+/** The ids `animation.play` plays (the plugin's state animations, v5's). */
+const StateAnimations = ['unwind', 'structure-spin', 'explode', 'interpolate'] as const;
+type StateAnimationId = (typeof StateAnimations)[number];
+const isStateAnimation = (id: AnimationId): id is StateAnimationId =>
+  (StateAnimations as readonly string[]).includes(id);
+
+/** v5's state animations' params: the duration, whether it loops, and each one's own (the structure, the axis). */
+function stateAnimationParams(plugin: StructPlugin, id: StateAnimationId): PD.Params {
+  const duration = (ms: number, label = 'Duration (ms)') =>
+    PD.Numeric(ms, { min: 100, max: 30000, step: 100 }, { label });
+  const loop = () => PD.Boolean(true, { label: 'Loop', description: 'Play again from the start; off plays once' });
+  switch (id) {
+    case 'unwind': {
+      const scene = plugin.models.scene;
+      const structures = scene.current.value.map((ref): [string, string] => [ref, scene.get(ref)?.label ?? ref]);
+      return {
+        durationMs: duration(3000),
+        loop: loop(),
+        structure: PD.Select<string>('', [['', 'All'], ...structures], { label: 'Structure' }),
+      };
+    }
+    case 'structure-spin':
+      return {
+        durationMs: duration(3000),
+        loop: loop(),
+        axis: PD.Select<'custom' | 'a' | 'b' | 'c'>(
+          'custom',
+          [
+            ['custom', 'Vector'],
+            ['a', 'Principal axis A'],
+            ['b', 'Principal axis B'],
+            ['c', 'Principal axis C'],
+          ],
+          { label: 'Axis' },
+        ),
+        axisVector: PD.Vec3([0, 0, 1] as never, {}, { label: 'Axis vector', hideIf: (p) => p.axis !== 'custom' }),
+        origin: PD.Select<'structure' | 'custom'>(
+          'structure',
+          [
+            ['structure', 'Structure center'],
+            ['custom', 'Point'],
+          ],
+          { label: 'Origin' },
+        ),
+        originVector: PD.Vec3([0, 0, 0] as never, {}, { label: 'Origin point', hideIf: (p) => p.origin !== 'custom' }),
+      };
+    case 'explode':
+      return { durationMs: duration(3000) };
+    case 'interpolate':
+      return { durationMs: duration(2000, 'Duration of each step (ms)') };
+  }
+}
+
+const Titles: Readonly<Record<StateAnimationId, string>> = {
+  unwind: 'Unwind assembly',
+  'structure-spin': 'Spin structure',
+  explode: 'Explode units',
+  interpolate: 'Interpolate snapshots',
+};
+
+/** A state animation's form as `animation.play`'s args. */
+function stateArgs(id: StateAnimationId, v: Record<string, unknown>): object {
+  const animation = { unwind: 'unwind', 'structure-spin': 'spin', explode: 'explode', interpolate: 'interpolate' }[id];
+  const args: Record<string, unknown> = { animation, durationMs: v.durationMs };
+  if ('loop' in v) args.loop = v.loop;
+  if (id === 'unwind' && v.structure) args.structure = v.structure;
+  if (id === 'structure-spin') {
+    args.axis = v.axis === 'custom' ? [...(v.axisVector as number[])] : v.axis;
+    if (v.origin === 'custom') args.origin = [...(v.originVector as number[])];
+  }
+  return args;
+}
 
 export interface AnimationChoice {
   readonly id: AnimationId;
@@ -57,6 +138,11 @@ function trackballParams(name: 'spin' | 'rock'): PD.Params {
   const animate = (DeviceParams as unknown as { animate: PD.Mapped<PD.NamedParams> }).animate;
   const group = animate.map(name) as PD.Group<PD.Params>;
   return group.params;
+}
+
+/** The plugin's name of a state animation as the panel's id. */
+function toId(name: string | undefined): AnimationId | undefined {
+  return name === 'spin' ? 'structure-spin' : (name as StateAnimationId | undefined);
 }
 
 export class AnimationModel {
@@ -101,17 +187,23 @@ export class AnimationModel {
         title: 'Snapshots',
         form: new ParamsFormModel({ restart: PD.Boolean(false, { label: 'From the first' }) }),
       });
+    if (plugin.commands.get('animation.play') && 'animation' in plugin.models)
+      for (const id of StateAnimations)
+        choices.push({ id, title: Titles[id], form: new ParamsFormModel(stateAnimationParams(plugin, id)) });
     this.choices = choices;
     this.picked = new State<AnimationId>('spin');
     const device = plugin.models.settings.device;
     const animate = derive(device, (d) => (d.animate as { name?: string } | undefined)?.name);
     const frames = models.trajectory ? derive(models.trajectory, (t) => t.playing !== undefined) : new State(false);
     const snaps = 'snapshots' in plugin.models ? plugin.models.snapshots.playing : new State(false);
-    this.allPlaying = derive([animate, frames, snaps], (a, f, s) => {
+    const state = (plugin.models as { animation?: { playing: ReadonlyState<string | undefined> } }).animation?.playing;
+    const stateId = state ? derive(state, toId) : new State<AnimationId | undefined>(undefined);
+    this.allPlaying = derive([animate, frames, snaps, stateId], (a, f, s, st) => {
       const all: AnimationId[] = [];
       if (a === 'spin' || a === 'rock') all.push(a);
       if (f) all.push('frames');
       if (s) all.push('snapshots');
+      if (st) all.push(st);
       return all as readonly AnimationId[];
     });
     this.playing = derive(this.allPlaying, (all): AnimationId | undefined => all[0]);
@@ -151,6 +243,8 @@ export class AnimationModel {
         }
         case 'snapshots':
           return this.#run('snapshot.play', { restart: !!values.restart });
+        default:
+          return this.#run('animation.play', stateArgs(c.id, values));
       }
     });
   }
@@ -173,6 +267,7 @@ export class AnimationModel {
   #stop(id: AnimationId): Promise<StructResult> {
     if (id === 'spin' || id === 'rock')
       return this.#run('settings.set', { area: 'device', values: { animate: { name: 'off', params: {} } } });
+    if (isStateAnimation(id)) return this.#run('animation.stop');
     return this.#run(id === 'frames' ? 'trajectory.stop' : 'snapshot.stop');
   }
 

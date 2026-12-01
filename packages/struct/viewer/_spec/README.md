@@ -1476,8 +1476,10 @@ run as the person's.
   plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
-- Not yet: v5's engine animations (Unwind assembly, Spin structure, Animate time, state interpolation) need the plugin's
-  animation commands (plugin › Canvas › Animation, F-ANIM-3); they join Play's choice then.
+- **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the
+  structure), Spin structure (the duration, Loop, the axis as a vector or a principal axis A, B or C, the origin as the
+  structure's center or a point), Explode units (the duration) and Interpolate snapshots (the duration of each step);
+  with the plugin's animation commands. They play and stop as the others: one at a time, Stop stops them too.
 
 ## Settings
 

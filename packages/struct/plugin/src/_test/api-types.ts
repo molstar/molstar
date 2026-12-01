@@ -112,6 +112,15 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: no 'size' strength
   await plugin.api.structure.themeStrength({ size: 0.5 });
   await plugin.api.structure.boundingBox({ radius: 0.1, color: '#00ff00' });
+  // the state animations (plugin › Canvas › Animation): a name from the four, the axis a principal axis or a vector
+  await plugin.api.animation.play({ animation: 'spin', axis: 'b', loop: false, durationMs: 1000 });
+  await plugin.api.animation.play({ animation: 'spin', axis: [0, 1, 0], origin: [0, 0, 0] });
+  // @ts-expect-error: no animation 'tumble'
+  await plugin.api.animation.play({ animation: 'tumble' });
+  // @ts-expect-error: a principal axis is a, b or c
+  await plugin.api.animation.play({ animation: 'spin', axis: 'd' });
+  await plugin.api.animation.stop();
+  void plugin.models.animation.playing.value;
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;
