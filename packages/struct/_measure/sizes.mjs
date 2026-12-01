@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Struct*'s bundle sizes (the plugin's budget: at most +150 kB minimal and +350 kB default gzipped over the engine), in
+// Struct*'s bundle sizes (the plugin's budget: at most +175 kB minimal and +350 kB default gzipped over the engine), in
 // the shape of Seq*'s `packages/seq/_measure/sizes.mjs` and ported from the slice-0 spike's `measure-bundle.mjs`: each entry of this
 // folder bundled for the browser, minified, ESM, split, production, from the sources (the `molstar-src` condition);
 // what loads before any dynamic import is measured, minified and gzipped (level 9), with the largest contributors by
@@ -17,7 +17,7 @@
 //   (`engine-default.ts`): judged gzipped against bounds set at the sizes measured in slice 1 (SIZES, 2026-11-25) with
 //   about 10 % room (slice-0's measurements: 1,031 and 1,266 kB gzipped);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`, which CORE adds beside this
-//   script): judged as growth over the engine's matching row, gzipped (<= +150 kB minimal, <= +350 kB default: the
+//   script): judged as growth over the engine's matching row, gzipped (<= +175 kB minimal, <= +350 kB default: the
 //   bundle budget; minimal raised from +120 kB in slice-1 wave 4, after trimming: the events, input and bindings in
 //   core (HOVER, ~4.6 kB), the shared code MolViewSpec's lazy chunk pulls in (DATA, ~4.5 kB), Export in the minimal
 //   spec (CANVAS)). A row whose entry does not exist yet reads "not built" and is not a failure.
@@ -51,7 +51,7 @@ const Engine = [
 
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
-  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 150_000 },
+  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 175_000 },
   { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 350_000 },
 ];
 

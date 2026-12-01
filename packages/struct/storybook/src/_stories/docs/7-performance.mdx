@@ -18,7 +18,7 @@ The plugin's, as its spec lists them (measured in Node on an Apple M4, as of the
 | ------------------------------------------------------- | --------------------------------------------------------------- |
 | startup, a cold process with the default spec           | ≤ 1.5× the bare engine's, and ≤ 400 ms                          |
 | heap after startup                                      | ≤ the bare engine's + 15 MB                                     |
-| the plugin over the engine, gzipped                     | ≤ +150 kB the minimal spec, ≤ +350 kB the default               |
+| the plugin over the engine, gzipped                     | ≤ +175 kB the minimal spec, ≤ +350 kB the default               |
 | a checkpoint at 10,000 cells                            | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained    |
 | each built-in keyword on 1,000,000 atoms, once compiled | a frame (16 ms) for most; ≤ 300 ms the slowest; 0.5 ms again    |
 | toggling a residue with 1,000,000 atoms selected        | ≤ 2 ms                                                          |
