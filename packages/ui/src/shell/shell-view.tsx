@@ -1482,10 +1482,14 @@ function Rail(props: { shell: ShellModel; hideable: boolean }) {
   return rail;
 }
 
-/** The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again. */
+/**
+ * The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again (compact:
+ * the sheet's bar).
+ */
 function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon: IconName }) {
   const { shell } = props;
-  const shown = derive([shell.railShown, props.compact, shell.expanded], (r, c, e) => !c && !r && !e);
+  // compact too: the bar hidden with the rail (v5's hidden controls), this is how they come back
+  const shown = derive([shell.railShown, shell.expanded], (r, e) => !r && !e);
   return (
     <Show when={shown}>
       {() => (
@@ -2137,7 +2141,13 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   return (
     <div class={classes.compact}>
       {props.main}
-      <div class={classes.sheet} data-open={derive(key, (k) => String(!!k))} data-tip-edge="">
+      {/* the controls hidden (the rail, shell §3.7): the sheet and its bar too, the rail's toggle brings them back */}
+      <div
+        class={classes.sheet}
+        data-open={derive(key, (k) => String(!!k))}
+        data-tip-edge=""
+        hidden={derive(shell.railShown, (r) => !r)}
+      >
         <div class={classes.sheetContent} hidden={derive(key, (k) => !k)}>
           <Show when={key}>
             {() => {

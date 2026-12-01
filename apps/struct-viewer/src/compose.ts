@@ -43,7 +43,6 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import {
   createStructViewer,
   DefaultStructViewerSpec,
-  domCanvasHost,
   domPorts,
   keepTheme,
   readStoredTheme,
@@ -51,7 +50,18 @@ import {
   type StructViewerSpec,
   type ThemeStorage,
 } from '@molstar/struct-viewer';
-import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
+import {
+  applyHostOptions,
+  createStructViewerHost,
+  hostCanvasHost,
+  hostPluginSpec,
+  hostViewerSpec,
+  type StructViewerHost,
+  type StructViewerHostInit,
+} from '@molstar/struct-viewer/host';
+import type { DomCanvasOptions } from '@molstar/struct-viewer';
+import { defineStructViewerElement } from '@molstar/struct-viewer/element';
+import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.js';
 
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
 const MarkSecondaryColor = 0xe5001a;
@@ -104,7 +114,16 @@ export function appPorts(): StructPluginOptions {
  * The app's viewer spec: the default one with the extensions' viewer parts, embedded by the URL's option only, and the
  * theme the browser kept (`localStorage`; the page's inline script has set the same one before the first paint).
  */
-export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): StructViewerSpec {
+export function appViewerSpec(url: Pick<UrlOptions, 'embedded'>, themeStorage?: ThemeStorage): StructViewerSpec {
+  const spec = appViewerParts();
+  // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
+  const theme = url.embedded ? undefined : readStoredTheme(themeStorage);
+  const themed = { ...spec, ...(theme ? { theme } : {}) };
+  return url.embedded ? { ...themed, layout: { ...themed.layout, mode: 'embedded' } } : themed;
+}
+
+/** The default viewer spec with the extensions' viewer parts: what every host of the app's composition shows. */
+export function appViewerParts(): StructViewerSpec {
   const base = DefaultStructViewerSpec();
   const extensions = [
     ...(base.extensions ?? []),
@@ -117,26 +136,35 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     AnvilViews,
     SbNcbrViews,
   ];
-  // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
-  const theme = url.embedded ? undefined : readStoredTheme(themeStorage);
-  const spec = { ...base, extensions, ...(theme ? { theme } : {}) };
-  return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
+  return { ...base, extensions };
+}
+
+/**
+ * The app's embedding call (viewer › Hosts › Embedding; v5's `molstar.Viewer.create(elementOrId, options)`): the app's
+ * composition in a host's element, sized by it, with v5's options and loads. It keeps nothing (no persist key, no kept
+ * theme), so several sit on one page; `dispose` leaves nothing of it.
+ */
+export function createViewer(
+  target: HTMLElement | string,
+  init: Omit<StructViewerHostInit, 'pluginSpec' | 'viewerSpec'> = {},
+): Promise<StructViewerHost> {
+  return createStructViewerHost(target, { ...init, pluginSpec: appPluginSpec(), viewerSpec: appViewerParts() });
 }
 
 export interface ComposeOptions {
   /** Ports a test swaps (the fixture assets, a manual clock); default the page's. */
   readonly ports?: StructPluginOptions;
   /** The canvas host for the stage; default the page's (`domCanvasHost`), `null` none (a test in jsdom). */
-  readonly canvasHost?: ((element: HTMLElement) => CanvasHost) | null;
+  readonly canvasHost?: ((element: HTMLElement, device: DomCanvasOptions) => CanvasHost) | null;
   /** Where the theme is kept; default the page's `localStorage` (a test's own). */
   readonly themeStorage?: ThemeStorage;
 }
 
 /**
- * Keeps the theme in the browser and the page's root in step with it (what body-mounted menus read; the early script's
- * values until the viewer is up): both stop with the viewer.
+ * Keeps the theme in the browser (unless `keep` is off: a theme the URL gave) and the page's root in step with it
+ * (what body-mounted menus read; the early script's values until the viewer is up): both stop with the viewer.
  */
-function followTheme(viewer: StructViewer, themeStorage: ThemeStorage | undefined) {
+function followTheme(viewer: StructViewer, themeStorage: ThemeStorage | undefined, keep: boolean) {
   const root = document.documentElement;
   const sync = (t: string) => {
     root.setAttribute('data-msui-theme', t);
@@ -144,7 +172,7 @@ function followTheme(viewer: StructViewer, themeStorage: ThemeStorage | undefine
   };
   sync(viewer.theme.value);
   const sub = viewer.theme.subscribe(sync);
-  const stopKeep = keepTheme(viewer.theme, themeStorage);
+  const stopKeep = keep ? keepTheme(viewer.theme, themeStorage) : () => {};
   const dispose = viewer.dispose;
   viewer.dispose = async () => {
     sub.unsubscribe();
@@ -153,23 +181,50 @@ function followTheme(viewer: StructViewer, themeStorage: ThemeStorage | undefine
   };
 }
 
-/** The app in `element`: the plugin, the viewer over it, then the URL's loads (after ready). */
+/**
+ * The app in `element`: the plugin and the viewer with the URL's options over the app's specs (viewer › Hosts ›
+ * Parameters), what the URL said that was not read in the log, then the URL's loads (after ready).
+ */
 export async function composeApp(
   element: HTMLElement,
   search: string,
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const plugin = await createStructPlugin(appPluginSpec(), options.ports ?? appPorts());
+  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts());
+  let viewer: StructViewer | undefined;
   try {
-    const canvasHost = options.canvasHost === undefined ? domCanvasHost : options.canvasHost;
-    const viewer = await createStructViewer(plugin, element, appViewerSpec(url, options.themeStorage), {
-      ...(canvasHost ? { canvasHost } : {}),
-    });
-    if (!url.embedded) followTheme(viewer, options.themeStorage);
+    const canvasHost = options.canvasHost === undefined ? hostCanvasHost(url.options) : options.canvasHost;
+    viewer = await createStructViewer(
+      plugin,
+      element,
+      hostViewerSpec(appViewerSpec(url, options.themeStorage), url.options),
+      canvasHost ? { canvasHost } : {},
+    );
+    // a theme the URL names is this visit's: the page follows it, the kept one stays as the person left it
+    if (!url.embedded) followTheme(viewer, options.themeStorage, !url.options.theme);
+    const releaseModes = await applyHostOptions(viewer, url.options);
+    const dispose = viewer.dispose;
+    viewer.dispose = async () => {
+      await dispose.call(viewer);
+      releaseModes();
+    };
+    reportUrl(plugin, url);
     return { plugin, viewer, loaded: runUrlLoads(plugin, url) };
   } catch (e) {
+    await viewer?.dispose();
     await plugin.dispose();
     throw e;
   }
+}
+
+/**
+ * Defines `<struct-viewer>` (or `tag`) over the app's composition (viewer › Hosts › The custom element): its attributes
+ * the URL's parameters. Once a page; returns whether this call defined it.
+ */
+export function defineElement(tag?: string): boolean {
+  return defineStructViewerElement({
+    ...(tag ? { tag } : {}),
+    defaultSpec: () => ({ plugin: appPluginSpec(), viewer: appViewerParts() }),
+  });
 }

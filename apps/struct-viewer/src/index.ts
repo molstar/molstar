@@ -8,6 +8,8 @@
 // headless; this only finds the element and hands the result to the page's console (`window.molstar`).
 
 import './index.html';
+// the hosts' example page (viewer › Hosts): two viewers by a call and the custom element, over `struct-viewer.js`
+import './embedded.html';
 import { composeApp } from './compose.js';
 
 async function start() {

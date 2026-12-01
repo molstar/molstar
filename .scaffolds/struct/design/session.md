@@ -367,9 +367,9 @@ Relink).
 - **The restore time is the plugin's** (`config.snapshot.restoreMs`): `snapshot.restore-removed` decides "too late"
   in a headless plugin, which has no viewer spec; the viewer writes `viewerSpec.restoreMs` into it, so one restore time
   holds.
-- **`plugin.models.session` is the open's state**: `placeholders` (what the last open could not make, saved back
-  unchanged) and `lastOpen` (its report); Home's summary (formats.md) joins it as `summary` with Home's view. Why: an
-  open needs the first two now; nothing reads a summary before Home.
+- **`plugin.models.session`**: `placeholders` (what the last open could not make, saved back unchanged), `lastOpen`
+  (its report) and `summary` (what is loaded, formats.md: Home's line reads it). Why one model: a host's panel reads
+  the session's state where Home does.
 
 ## Rejected alternatives
 

@@ -64,6 +64,12 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   not black. It resolves once per color, and again only on a theme switch around the stage (`onThemeChange`:
   `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own ink's), while the color is unresolved: a
   `var()` follows the theme, and a few style reads at a switch cost nothing between them.
+- **The canvas's keys** (`canvasLabel`, `canvasScope`, `canvasKeys`, `canvasRole`): an app whose canvas takes keys names
+  it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "3D view" by default, its name the
+  label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its keys (so a key pressed with the
+  focus on it runs the canvas's commands, as with the pointer over it) and `aria-keyshortcuts` those keys; its focus
+  ring is inside the stage, from the keyboard only. Unlabelled, the box takes no focus (an app whose canvas names
+  itself). Why: without it a keyboard never reached the canvas's keys (they ran only with the pointer over it).
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
   `pointer-events`, the hover label's, the status line's, wins whatever the order the styles load in): the canvas under
   it stays the app's everywhere the chrome draws nothing.

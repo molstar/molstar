@@ -87,10 +87,22 @@ const ids = (m: HomeModel, text: string) => {
 describe('the session line (F-HOME-1)', () => {
   it('none while nothing is loaded; "1CBS · N atoms" with one entry; the sum with several', async () => {
     const m = home();
+    // Home reads the plugin's session summary (plugin › Session, Summary), never a derivation of its own
+    expect(m.session).toBe(plugin.models.session.summary);
     expect(m.session.value).toBeUndefined();
     await ids(m, '1cbs').run();
     await plugin.settle();
-    expect(m.session.value).toMatchObject({ structures: 1, text: expect.stringMatching(/^1CBS · [\d,]+ atoms$/) });
+    // a subscriber gets the current value at once, as a state's
+    const seen: unknown[] = [];
+    plugin.models.session.summary.subscribe((v) => seen.push(v)).unsubscribe();
+    expect(seen).toEqual([expect.objectContaining({ title: '1CBS' })]);
+    expect(m.session.value).toMatchObject({
+      title: '1CBS',
+      structures: 1,
+      volumes: 0,
+      others: 0,
+      text: expect.stringMatching(/^1CBS · [\d,]+ atoms$/),
+    });
     // the counted atoms of the structure (the design's "3,624" was the mock's fake)
     const facts = plugin.models.scene.facts(plugin.models.scene.roots.value[0].id).value;
     expect(facts).not.toBe('pending');

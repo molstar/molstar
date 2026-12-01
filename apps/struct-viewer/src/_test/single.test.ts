@@ -9,6 +9,14 @@ import * as single from '../single.js';
 
 describe('the single-file entry (viewer › The app)', () => {
   it('exports the composition a page runs with no build step', () => {
-    expect(Object.keys(single).sort()).toEqual(['appPluginSpec', 'appPorts', 'appViewerSpec', 'composeApp']);
+    expect(Object.keys(single).sort()).toEqual([
+      'appPluginSpec',
+      'appPorts',
+      'appViewerParts',
+      'appViewerSpec',
+      'composeApp',
+      'createViewer',
+      'defineElement',
+    ]);
   });
 });

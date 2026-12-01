@@ -34,6 +34,12 @@
     opacity: 0;
   }
 
+  /* a canvas the keys reach (`canvasLabel`): its ring inside the stage, shown from the keyboard only */
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }

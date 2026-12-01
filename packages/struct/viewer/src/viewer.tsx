@@ -31,6 +31,7 @@ import {
   type StructView,
 } from '@molstar/struct-plugin';
 import { bindBand } from './bands.js';
+import type { DomCanvasOptions } from './dom-canvas-host.js';
 import { viewerExtension } from './commands.js';
 import { conditionalTabs, LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
@@ -80,7 +81,7 @@ export interface StructViewerOptions {
    * The canvas host for the stage's element (the page's `domCanvasHost`): attached once the stage is in the page,
    * unless the plugin has a view already. None: no canvas (a test, a host that attaches its own).
    */
-  readonly canvasHost?: (element: HTMLElement) => CanvasHost;
+  readonly canvasHost?: (element: HTMLElement, device: DomCanvasOptions) => CanvasHost;
   /** The timers the status's fade, the tasks' wait and the layout's write run on (a test's fake ones). */
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
@@ -680,7 +681,7 @@ export async function createStructViewer(
 
     // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
-      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl), xr));
+      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl, deviceCanvas(plugin)), xr));
       const attached = view;
       undo.push(() => plugin.detachCanvas(attached));
     }
@@ -720,6 +721,21 @@ const ThemeLabels: Readonly<Record<UiTheme, string>> = {
   blue: 'Blue',
   contrast: 'High contrast',
 };
+
+/**
+ * What the device settings say of the canvas to make (plugin › Canvas › Look and device: the backend and the power
+ * preference are the viewer's to apply), read once at attach; none without the canvas feature's device area.
+ */
+function deviceCanvas(plugin: StructPlugin): DomCanvasOptions {
+  if (!plugin.models.settings.ids.includes('device')) return {};
+  const d = plugin.models.settings.get('device') as { backend?: string; powerPreference?: string };
+  return {
+    ...(d.backend ? { backend: d.backend as DomCanvasOptions['backend'] } : {}),
+    ...(d.powerPreference && d.powerPreference !== 'default'
+      ? { powerPreference: d.powerPreference as DomCanvasOptions['powerPreference'] }
+      : {}),
+  };
+}
 
 /** Files dropped on the viewer: the one files dispatcher (F-LOAD-4), as the person's. */
 async function dropFiles(plugin: StructPlugin, files: File[]) {

@@ -57,6 +57,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     opacity: 0;
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }

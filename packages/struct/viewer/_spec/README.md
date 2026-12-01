@@ -30,6 +30,9 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
 | `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                                                                                                                 |
 | `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                                                                                                         |
+| `host-params.ts`    | `@molstar/struct-viewer/host-params`: `readHostParams`, v5's URL parameters by name into the hosts' options and loads (Hosts › Parameters)                                                                              |
+| `element.ts`        | `@molstar/struct-viewer/element`: `<struct-viewer>`, `defineStructViewerElement` (Hosts › The custom element)                                                                                                           |
+| `host.ts`           | `@molstar/struct-viewer/host`: `StructHostOptions` (v5's options), `StructHostLoad` (v5's loading calls), `createStructViewerHost` (Hosts)                                                                              |
 
 ## Names
 
@@ -384,11 +387,10 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 `views/home/` (the `core.tab.home` part): the rail's head. `HomeModel` holds everything, with no DOM (tested in Node);
 the view draws it.
 
-- **The session line** (F-HOME-1): while the scene has roots, one line from `models.scene`: "1CBS · 1,213 atoms", "2
-  structures · N atoms" (atoms from `scene.facts`, left out while a count is pending), "· N more" for roots that are not
-  structures; none when empty (the wells are the empty state). **Clear** beside it runs
-  `session.clear { confirm: true }` as the person's: no dialog, the status line's Undo brings it back. Why: the plugin
-  has no `models.session.summary` yet (its design says it will), so Home reads the scene; the line moves there with it.
+- **The session line** (F-HOME-1): `models.session.summary`'s `text` (plugin › Session, Summary), read as it is: "1CBS ·
+  1,213 atoms", "2 structures · N atoms · 1 more"; none when empty (the wells are the empty state), none in a
+  composition without the session feature. **Clear** beside it runs `session.clear { confirm: true }` as the person's:
+  no dialog, the status line's Undo brings it back. Why the plugin's: a host's own panel shows the same line.
 - **The wells** (F-LOAD-9): one per `models.loadActions` entry, in its order, the first open, each titled by its action
   with its description muted. MolViewSpec and SeqViewSpec are formats of the file wells, not wells. A well's form is a
   `ParamsFormModel` drawn by `ParamsForm`. The seven built-ins' forms are `home-forms.ts`: each its command's own params
@@ -1708,15 +1710,151 @@ added or changed, in the browser (jsdom lays nothing out). Code cites them by nu
 Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
 had passed.
 
+## Hosts
+
+How a page embeds Struct\*: one call, the custom element, the app's URL. All three read into one contract (`host.ts`,
+its own entry `@molstar/struct-viewer/host`: it composes the default plugin, which the root never imports), so an option
+or a load does the same from each.
+
+### Embedding
+
+- **`createStructViewerHost(target, init)`** (v5's `Viewer.create(elementOrId, options)`; the app's `createViewer`, the
+  same over its composition): `target` an element or its id (none: it rejects before anything is made); the plugin made
+  from `init.pluginSpec` (default `DefaultStructPluginSpec()`) with the options' configuration over it, on `init.ports`
+  (default `domPorts()`, no `persistKey`: a host keeps nothing unless it says so, and several share a page); the viewer
+  from `init.viewerSpec` with the options' layout over it; the canvas `domCanvasHost` with the options' backend and
+  caveat; then `applyHostOptions`; then `init.loads`, in order, as `host` (`loaded`). It returns
+  `{ plugin, viewer, options, loaded, load(...loads), loadAs(origin, ...loads), dispose }` (`load` as `host`, the host's
+  code; `loadAs('url', …)` for what markup or a link names). A creation that fails disposes what it made before it
+  rejects.
+- **Sized by its element**: the viewer's root fills it (`width`, `height` 100%); the canvas follows its container (Ports
+  › Canvas host). A page sizes the element; the viewer never sizes the page.
+- **Several on a page**: each its own plugin, viewer, keys (a focused viewer's) and Shift (the one under the pointer or
+  focused); one persist key a plugin (plugin › Persistence), so a host that keeps a layout gives each its own.
+- **Disposal** (`dispose`, twice is once): the viewer (its listeners on the window and the document, its root, its
+  canvas and loop), then the plugin. What the page installs once (the DOM runtime's delegated events) stays for the
+  next. Tested: two mounted, one disposed leaves none of its listeners, no root, a plugin that refuses runs; the other
+  keeps working (`host.test.ts`, no canvas: jsdom has none). The canvas host's own disposal (its canvas, observer, ratio
+  listener, context) is `domCanvasHost`'s test with stand-ins (`dom-canvas-host.test.ts`); the two together are not run
+  in jsdom.
+- **Options** (`StructHostOptions`, v5's `ViewerOptions` by what they do here): `hostPluginSpec` writes
+  `config.data.providers.pdb` (`pdbProvider`), `config.volume.streaming.server` (`volumeStreamingServer`),
+  `config.canvas.lookDefaults` (`illumination`, `backgroundColor`, over the spec's own), `config.settings.overrides`'
+  `device` (`pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference`: a host's
+  values for the run, over the person's kept values, never kept, plugin › Configuration), `config.reporting.log.debug`
+  (`debug`); `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
+  `backgroundColor`; `hostCanvasHost` v5's `webgl` backend and `allowMajorPerformanceCaveat`; `applyHostOptions`
+  `view.set-layout { panel, controls }` (v5's `layoutShowControls`, `collapseLeftPanel`, `layoutControlsDisplay`;
+  controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes
+  (`holdDebugModes`: the process's, every viewer's on the page, never one's; held while a host that set them lives, put
+  back as they were after the last one's disposal). Why the device as the run's overrides: a link's pixel scale is the
+  page's for this visit (v5's: applied, never kept); it wins over a kept value and is never written into the person's
+  preferences; what the person sets in the run wins over it.
+- **Loads** (`StructHostLoad`, v5's loading calls as data; `hostLoadCommand` the command of each, `runHostLoads` them in
+  order, each its own run, a failure the status line's and the next still runs; one that cannot be made, bad base64, is
+  that load's error in the log, never a rejection): `snapshot` (`loadSnapshotFromUrl`: `session.open { url }`, the bytes
+  tell the type), `snapshot-id` (`setRemoteSnapshot`: `<stateServer>/get/<id>`, v5's server by default), `url`
+  (`loadStructureFromUrl`, `loadUrl`: `data.load-url`, no format detected), `mvs` and `mvs-data` (`loadMvsFromUrl`,
+  `loadMvsData`; `.mvsx` text as base64 after `base64,`: `data.load-mvs`), `entry` (`loadPdb`, `loadPdbIhm`,
+  `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`), `emdb` (`loadEmdb`:
+  `data.load-volume { source: 'pdb-emd-ds' }` on `emdbProvider`'s server). v5's other calls are the plugin's API as they
+  are: `loadStructureFromData` and `loadFiles` (`plugin.api.data.loadData`, `loadFiles`), `loadTrajectory`
+  (`data.load-trajectory`), `loadVolumeFromUrl` (`data.load-volume { url }`), `handleResize` (none: the canvas follows
+  its element), `structureInteractivity` (`selection.set`, `highlight.*`, `focus.set`), `subscribe` (`plugin.events`,
+  the models).
+- **The device's backend and power preference** are applied when the canvas is made (`StructViewerOptions.canvasHost`
+  gets them from the device settings at attach; `domCanvasHost(container, options)`): a change takes effect at the next
+  canvas (a reload). `powerPreference: 'default'` keeps the engine's (`high-performance`, v5's).
+
+### The custom element
+
+`<struct-viewer>` (`element.ts`, its own entry; F-API-6, EC-245; Prism's `<prism-viewer>` the precedent):
+`defineStructViewerElement({ tag?, defaultSpec?, create? })` defines it once (a second call, or a page that defined the
+tag, keeps the first; it returns whether it defined it); the app's `defineElement()` over its composition.
+
+- **Itself the target**, no shadow root: the viewer's styles are adopted where its root is connected and its menus mount
+  on the page's body, both the page's. Its defaults (a block, `position: relative`, 320 px high) are a stylesheet of no
+  specificity (`:where(struct-viewer)`, once a document): any rule of the page wins, never an inline style.
+- **The attributes are the parameters** (Parameters: one reader, the same names as the app's URL): the options read when
+  the viewer is made; the loads run after it as origin `url` (the page's markup, as a link's parameters: an embedding's
+  hosts list and its refusal of the private network hold; a host's own call is `host`). A load's attribute changed
+  (`pdb`, `afdb`, `emdb`, `url` and its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that
+  this viewer has not run: the changes of one task load once, a microtask later (`url` then `url-format`: one load); a
+  load is known by its own source (an entry by each id, a URL by its address; never `assembly`, `all-models` or a
+  format), so only what is new loads; the loads run one after the other, in the order the changes came. `theme`,
+  `hide-controls` and `collapse-left-panel` follow their changes (`settings.set` of the theme, `view.set-layout`); the
+  other options are read at creation only. Set while the viewer is being made (between connect and `ready`), the
+  followed ones apply once it exists; one read at creation only is said in the log (it applies when made again). A value
+  it cannot read is a warning in the viewer's log. Only the reader's names are read: a page's `id`, `class`, `data-*`
+  are its own.
+- **`spec`** (a property: `{ plugin?, viewer? }`, default `defaultSpec()`, else the defaults): a new one makes the
+  viewer again. **`viewer`** the host (`StructViewerHost`) while made; **`ready`** resolves with it (a new promise after
+  the element comes back or the spec changes) or rejects as the **`error`** event fires (`detail.error`); **`ready`** is
+  also an event (`detail.viewer`).
+- **Moved within the page** (disconnected and connected in one task) it keeps its viewer; **removed**, a microtask
+  later, it disposes it; back, it makes a new one. Makes and disposals run one at a time, so a persist key a host gave
+  is free before the next viewer takes it. Tested in jsdom (`element.test.ts`).
+- **Example**: the app's `embedded.html` (`build/embedded.html`): two viewers by `createViewer`, one disposed by a
+  button, and the element whose `pdb` a field sets.
+
+### Accessibility
+
+A pass over the shell (axe in jsdom over its main states: Home at start, Scene with a structure, Settings, History,
+Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as `@molstar/ui` patterns:
+
+- **Landmarks**: the shell is `@molstar/ui`'s (`application` "Workspace"); its main area a named region ("Main area"),
+  never a `main` (the page that embeds it has its own); the rail a `nav` ("Views and tools") of named tab lists, its
+  tabs roving (one in the tab order); the panes' titles headings; the status line `role="status"`, polite.
+- **The canvas** (`StructStage`: ui's stage `canvasLabel`, stage §2): a `group` in the tab order, "3D view" its role's
+  description, named by what is loaded (the scene's roots: "1CBS", "2 structures"; "Nothing loaded" when empty; never
+  the facts, which are counted only when read), its keys the keymap's `canvas` scope (`data-msui-scope`), listed as
+  `aria-keyshortcuts`. The keyboard path: Tab to the canvas, then its keys (R reset, F frame, B back, mod+A all, the
+  story's arrows) as the pointer over it gives them; the engine reads no key off the canvas's box (only its own
+  `<canvas>`'s), so a key runs once.
+- **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
+  the focus where it was (Command menu).
+
+### Parameters
+
+`readHostParams(source)` (`host-params.ts`): v5's viewer URL parameters by name (`apps/viewer/src/index.html`) into
+`StructHostOptions` and `StructHostLoad`s; the app reads its query string with it (`url.ts`, through `queryParams`: as
+v5's `getParam`, the raw value `decodeURIComponent`d, so a `+` stays a `+`, names in any case), the custom element its
+attributes, so one name does the same in both. The first of a name given twice wins; a flag is on for `1`, `true`, `on`,
+`yes`, and empty only as an attribute present (`<struct-viewer hide-controls>`; a URL's empty `?illumination=` is off,
+v5's); a value it cannot read is left out and listed in `problems`, a name it does not know in `unknown` (each once).
+The app writes both as one warning in the log (source `url`): never dropped silently (EC-244). The loads in F-URL-1's
+order: the snapshot, the structure URL, MolViewSpec, the database ids (v5's order), any URL.
+
+| Parameter (v5's)                                                                                       | Here                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `snapshot-id`                                                                                          | `session.open { url: <state server>/get/<id> }` (v5's server)                                                                                                                       |
+| `snapshot-url`, `snapshot-url-type`                                                                    | `session.open { url }`; the type is read from the bytes (accepted, a wrong value listed)                                                                                            |
+| `structure-url`, `structure-url-format` (default `mmcif`), `structure-url-is-binary`                   | `data.load-url { url, format, binary }`                                                                                                                                             |
+| `mvs-url`, `mvs-data`, `mvs-format`                                                                    | `data.load-mvs { url }` or `{ data }` (`.mvsx` base64 after `base64,`); both given: neither, said (EC-244)                                                                          |
+| `pdb`, `pdb-ihm`, `pdb-dev` (v5's old name), `afdb`, `model-archive`                                   | `data.load-entry { source, ids }` (ids by comma or space; the plugin drops short ones, EC-53)                                                                                       |
+| `emdb`                                                                                                 | `data.load-volume { source: 'pdb-emd-ds', id }`, on `emdb-provider`'s server                                                                                                        |
+| `url`, `url-format`, `url-is-binary`                                                                   | `data.load-url`; no format: detected (v5 needed one)                                                                                                                                |
+| `assembly`, `all-models` (the app's)                                                                   | modify the entry and URL loads (`assembly`, `hierarchy: 'all-models'`); alone, said                                                                                                 |
+| `hide-controls`, `collapse-left-panel`                                                                 | `view.set-layout { panel: 'hidden' }`: every control (the rail, the panel, the compact bar; Show controls brings them back); `{ panel: 'collapsed' }` (the one panel is the rail's) |
+| `show-toggle-fullscreen`                                                                               | accepted: the toolbar's Fullscreen is always there (`core.toolbar.fullscreen`)                                                                                                      |
+| `pdb-provider`, `emdb-provider`, `map-provider`                                                        | `config.data.providers.pdb`; the EMDB load's `provider`; `config.volume.streaming.server` (v5's two servers)                                                                        |
+| `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`                                         | the device settings for the visit (`config.settings.overrides.device`: over the kept ones, never kept)                                                                              |
+| `graphics-backend` (the v6 viewers', not 5.x's), `prefer-webgl1` (5.x's: `webgl1`), `power-preference` | the device's backend and power preference (`webgl`: the canvas host's own)                                                                                                          |
+| `allow-major-performance-caveat`                                                                       | the canvas host's; off by default as in v5 (a slow, software context refused)                                                                                                       |
+| `illumination`                                                                                         | the look's illumination on in a new view (`config.canvas.lookDefaults`)                                                                                                             |
+| `debug-mode`, `timing-mode`                                                                            | the core's debug and timing modes; the log's debug lines                                                                                                                            |
+| `embedded`, `theme` (the app's)                                                                        | the embedded layout; the UI theme for this visit (the kept one untouched)                                                                                                           |
+| `pick-padding`                                                                                         | **not applied**, said: the engine's `pickPadding` is a device prop with no device setting here (a setting to add)                                                                   |
+
 ## The app
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
-`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
-only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?snapshot-url=`,
-a saved state opened first with `session.open { url }`: the Snapshots tab's share link, v5's; then `?pdb=` ids),
-`index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
-`build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
-imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,
-`node smoke/run.mjs struct`). The app holds no feature: what it does, a host does with the same calls. Measured at its
-first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB
-minified.
+`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec with the extensions' parts
+(`appViewerParts`), embedded by `?embedded=1` only; `composeApp`: the URL's options over them, Hosts; `createViewer`:
+the embedding call over the same composition, Hosts › Embedding), `url.ts` the URL (Hosts › Parameters: options, the
+loads after ready in F-URL-1's order as origin `url`, what was not read one warning in the log), `index.ts` the page
+(`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest: `build/struct-viewer.js`, one ES
+module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page imports it and calls
+`composeApp(element, search)`; its smoke page `smoke/browser/struct/`, `node smoke/run.mjs struct`). The app holds no
+feature: what it does, a host does with the same calls. Measured at its first build: the start (entry and its static
+chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB minified.

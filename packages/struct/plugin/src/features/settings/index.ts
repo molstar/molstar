@@ -40,6 +40,8 @@ export function createSettings(options: {
   storage?: StructStorage;
   persistKey?: string;
   config?: PersistConfig;
+  /** `config.settings.overrides`: a host's values for the run, by area. */
+  overrides?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   report?: (issue: StructIssue | StorageIssue) => void;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => () => void;
@@ -52,7 +54,12 @@ export function createSettings(options: {
     ...(options.now ? { now: options.now } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
   });
-  const settings = new SettingsModel([...(options.areas ?? []), LayoutArea, BehaviorsArea], stores, options.report);
+  const settings = new SettingsModel(
+    [...(options.areas ?? []), LayoutArea, BehaviorsArea],
+    stores,
+    options.report,
+    options.overrides,
+  );
   return {
     stores,
     settings,
@@ -114,6 +121,7 @@ export const Settings: StructFeature = {
       storage: ctx.storage,
       ...(ctx.persistKey !== undefined ? { persistKey: ctx.persistKey } : {}),
       config: ctx.config.persist,
+      overrides: ctx.config.settings.overrides,
       report: (issue) => ctx.report(issue as StructIssue),
     });
     Parts.set(ctx.config, part);

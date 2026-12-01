@@ -7,8 +7,9 @@
 // `plugin.models.settings` (`_spec/README.md`, Persistence › Privacy): the composition's settings by area (a
 // feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
 // fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
-// differs from the defaults is kept as a preference (`settings`, `layout` stores; the keys are a behavior's); a store another tab
-// wrote is re-read; forgetting a store resets its areas' running values.
+// the person set that differs from the params' defaults is kept as a preference (`settings`, `layout` stores; the keys
+// are a behavior's); a host's values for the run (`config.settings.overrides`) show over the kept ones, never kept,
+// under what the person sets in the run; a store another tab wrote is re-read; forgetting a store resets its areas.
 
 import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
@@ -72,7 +73,14 @@ function diff(values: Values, defaults: Values): Values {
 
 interface Area {
   readonly def: SettingsArea;
+  /** The params' own defaults: what the person's values are kept as a difference from. */
   readonly defaults: Values;
+  /** The host's values for this run (`config.settings.overrides`): over the kept ones, never kept. */
+  readonly host: Values | undefined;
+  /** The person's values: the defaults with what is kept and what was set this run over them. */
+  person: Values;
+  /** What the person set this run: over the host's values. */
+  set: Values;
   readonly state: State<Values>;
 }
 
@@ -88,11 +96,20 @@ export class SettingsModel {
     areas: readonly SettingsArea[],
     private readonly stores: StructStores,
     private readonly report: (issue: StructIssue) => void = () => {},
+    hostValues: Readonly<Record<string, Values>> = {},
   ) {
     for (const def of areas) {
       if (this.areas.has(def.id)) throw new Error(`Two settings areas are named "${def.id}"`);
       const defaults = def.params ? (PD.getDefaultValues(def.params) as Values) : {};
-      this.areas.set(def.id, { def, defaults, state: new State<Values>(defaults) });
+      this.areas.set(def.id, { def, defaults, host: undefined, person: defaults, set: {}, state: new State(defaults) });
+      // the host's values for this run (`config.settings.overrides`): checked as a patch, never kept
+      const host = hostValues[def.id];
+      if (host === undefined) continue;
+      const problem = this.check(def.id, host);
+      if (problem) throw problem;
+      const a: Area = { def, defaults, host, person: defaults, set: {}, state: new State(defaults) };
+      a.state.set(this.shown(a));
+      this.areas.set(def.id, a);
     }
     this.unlisten = stores.onExternalChange((store) => {
       if (store === 'settings' || store === 'keymap' || store === 'layout') void this.reload(store);
@@ -153,8 +170,11 @@ export class SettingsModel {
     const problem = this.check(area, values);
     if (problem) throw problem;
     const a = this.areas.get(area)!;
-    const next = a.def.params ? mergeArgs(a.def.params, { ...a.state.value }, values) : { ...a.state.value, ...values };
+    const set = this.merge(a, a.set, values);
+    const next = this.merge(a, a.state.value, values);
     if (same(next, a.state.value)) return { changed: false };
+    a.person = this.merge(a, a.person, values);
+    a.set = set;
     a.state.set(next);
     this.keep(a.def.store ?? 'settings');
     return { changed: true };
@@ -165,13 +185,28 @@ export class SettingsModel {
     for (const store of ['settings', 'keymap', 'layout'] as const) await this.reload(store);
   }
 
-  /** The areas kept in `store` back to their defaults: forgetting a store resets what is shown. */
+  /** The areas kept in `store` back to their defaults (the host's over them): forgetting a store resets what is shown. */
   reset(store: PreferenceStore): void {
-    for (const a of this.areas.values()) if ((a.def.store ?? 'settings') === store) a.state.set(a.defaults);
+    for (const a of this.areas.values())
+      if ((a.def.store ?? 'settings') === store) {
+        a.person = a.defaults;
+        a.set = {};
+        a.state.set(this.shown(a));
+      }
   }
 
   dispose(): void {
     this.unlisten();
+  }
+
+  private merge(a: Area, base: Values, patch: Values): Values {
+    return a.def.params ? mergeArgs(a.def.params, { ...base }, patch) : { ...base, ...patch };
+  }
+
+  /** What shows: the person's values, the host's over them, what the person set this run over both. */
+  private shown(a: Area): Values {
+    if (!a.host) return a.person;
+    return this.merge(a, this.merge(a, a.person, a.host), a.set);
   }
 
   private async reload(store: PreferenceStore) {
@@ -179,21 +214,15 @@ export class SettingsModel {
     for (const a of this.areas.values()) {
       if ((a.def.store ?? 'settings') !== store) continue;
       const v = kept?.[a.def.id];
-      if (v === undefined) {
-        a.state.set(a.defaults);
-        continue;
-      }
-      const problem = this.check(a.def.id, v);
-      if (problem) {
+      const problem = v === undefined ? undefined : this.check(a.def.id, v);
+      if (problem)
         this.report({
           code: 'struct.settings.dropped',
           severity: 'info',
           message: `The kept ${a.def.id} settings no longer fit (${problem.message}); the defaults are used`,
         });
-        a.state.set(a.defaults);
-        continue;
-      }
-      a.state.set(a.def.params ? mergeArgs(a.def.params, { ...a.defaults }, v) : { ...a.defaults, ...v });
+      a.person = v === undefined || problem ? a.defaults : this.merge(a, a.defaults, v);
+      a.state.set(this.shown(a));
     }
   }
 
@@ -201,7 +230,8 @@ export class SettingsModel {
     const kept: Record<string, Values> = {};
     for (const [id, a] of this.areas) {
       if ((a.def.store ?? 'settings') !== store) continue;
-      const d = diff(a.state.value, a.defaults);
+      // the person's values only: the host's never reach the store
+      const d = diff(a.person, a.defaults);
       if (Object.keys(d).length) kept[id] = d;
     }
     this.stores.writePreference(store, kept);
