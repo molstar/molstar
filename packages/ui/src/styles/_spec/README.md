@@ -509,3 +509,5 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   opens the row's "…" menu.
 - **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
   message or a costly step, held while hovered: status §1, §2.
+- **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
+  too, `StructPreset.icon`), never a colored thumbnail at a row's size.
