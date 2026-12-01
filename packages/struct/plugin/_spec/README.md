@@ -3225,13 +3225,15 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
-  into it); `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`, `toggle-play`, `frame-back`,
-  `frame-forward`, `seek` and `play-transition` are viewing and `safe`; `apply`, `next`, `previous`, `seek`,
-  `frame-back` and `frame-forward` declare `replacesData` (plugin › Commands › Effects). A step's on-load commands are
-  read through the link table, judged against the registered commands, run as `link` (a failure
-  `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
-  `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
-  follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
+  into it); a removal no longer restorable (a newer one, its time passed, read at the list's next change; `clear`;
+  dispose) deletes its picture's asset, as the engine's remove would have; `clear` asks first. `apply`, `next`,
+  `previous`, `play`, `stop`, `toggle-play`, `frame-back`, `frame-forward`, `seek` and `play-transition` are viewing and
+  `safe`; `apply`, `next`, `previous`, `seek`, `frame-back` and `frame-forward` declare `replacesData` (plugin ›
+  Commands › Effects). A step's on-load commands are read through the link table, judged against the registered
+  commands, run as `link` (a failure `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's
+  `tryExecute` never runs. `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its
+  body a chunk of its own) follows a visual's link: its step, else its commands the same way (a failure
+  `struct.snapshot.link-failed`).
 - **A step's picture** (v5's `image`): `snapshot.add { image }` or `snapshot.set-image { key, image }`, a PNG data URL
   of at most 1,000,000 bytes (`struct.session.bad-thumbnail` otherwise; empty removes it), kept as the step's asset and
   saved with a session; `snapshots.image(key)` reads it. A retake drops it (the engine's replace). The plugin takes no

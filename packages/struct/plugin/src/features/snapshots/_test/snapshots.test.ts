@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginCommands } from '@molstar/plugin/commands';
 import { checkConformance } from '../../../commands/conformance.js';
 import type { ManualClock } from '../../../engine/ports.js';
@@ -106,6 +106,39 @@ describe('the story', () => {
     await p.run('snapshot.restore-removed');
     expect(keys()).toEqual(['a', 'b', 'c']);
     await expect(p.run('snapshot.restore-removed')).rejects.toMatchObject({ code: 'struct.snapshot.nothing-removed' });
+  });
+
+  it('a removed step’s picture is deleted once it can no longer be restored: a newer removal, its time passed, a clear (dispose: the engine’s asset manager goes with it)', async () => {
+    const png = `data:image/png;base64,${OnePixel}`;
+    const assets = p.engine.managers.asset;
+    const pictures = () =>
+      assets.assets.filter((a) => a.asset.kind === 'file' && /-image\.png$/.test(a.asset.name)).length;
+    const before = pictures();
+    for (const t of ['a', 'b', 'c', 'd']) await p.run('snapshot.add', { title: t, image: png });
+    expect(pictures()).toBe(before + 4);
+    // removed: kept for its restore
+    await p.run('snapshot.remove', { key: 'a' });
+    expect(pictures()).toBe(before + 4);
+    // a newer removal: the one before can no longer be restored, its picture goes
+    await p.run('snapshot.remove', { key: 'b' });
+    expect(pictures()).toBe(before + 3);
+    await p.run('snapshot.restore-removed');
+    expect(pictures()).toBe(before + 3);
+    // past config.snapshot.restoreMs: let go at the list's next change
+    await p.run('snapshot.remove', { key: 'b' });
+    const now = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(now + p.plugin.config.snapshot.restoreMs + 1);
+    try {
+      expect((await p.run('snapshot.restore-removed')).changed).toBe(false);
+      expect(pictures()).toBe(before + 2);
+      expect(p.models.snapshots.lastRemoved.value).toBeUndefined();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    // a clear: the removed one's too
+    await p.run('snapshot.remove', { key: 'c' });
+    await p.run('snapshot.clear', { confirm: true });
+    expect(pictures()).toBe(before);
   });
 
   it('move, rename, describe, set a duration; a key renamed with its links in every description', async () => {
