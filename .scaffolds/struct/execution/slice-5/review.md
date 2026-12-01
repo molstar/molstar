@@ -99,7 +99,8 @@ Entries as `feedback.md` › How to add an entry:
 - The selection's color (1TQN amber, 1JJ2 violet) — the author: "what determines selection color? why is it yellow for
   1tqn and purple for 1jj2?"; then: "the selection and highlight color should be configurable options (this is a
   property on canvas), why are we changing them like this?" — **major, an unrecorded design choice** —
-  shots/review-mark-color-116.webp, -117.webp — decision: open (proposed: remove).
+  shots/review-mark-color-116.webp, -117.webp — decision: **an option** (the author, 2026-12-01: "for the adaptive
+  marking color: maybe make this an option again then?").
   - **The cause**: `selection/mark.ts` (lane SELECT-3, `2a6fae3e0`, 2026-11-27) samples the colors the selected atoms
     are drawn in and, when the canvas's select color's hue is within 60° of any of them, draws the mark in amber, sky
     blue, orange red or violet instead, over the canvas's props (`models.canvas.shownMark`, never saved). 1TQN's
@@ -109,9 +110,10 @@ Entries as `feedback.md` › How to add an entry:
   - **What is wrong**: the select color is the canvas's property (Settings › Marking), and the mark silently replaces
     it; a person who sets it doesn't get it. The edge color too (darkened from the replacement), and the tint is dropped
     on a colored selection.
-  - **Proposed**: remove the override (`resolveMark`, `shownMark` and its wiring); the mark is the canvas's
-    `selectColor`, `selectEdgeColor` and `highlightColor` as set. Contrast is the person's to set. Its tests and the
-    spec's Marks section go with it.
+  - **Decided: an option.** Adaptive marking becomes a setting beside the colors (Settings › Marking, e.g. "Adapt the
+    selection color to contrast"); off, the mark is the canvas's `selectColor`, `selectEdgeColor` and `highlightColor`
+    exactly as set. Proposed default: off, so a set color is what is drawn; the author to confirm. Through the look's
+    props, never beside them (`fixes-fit-architecture`); the spec's Marks section says so.
 
 ### The sequence band and the model: unobserved residues
 
@@ -151,6 +153,16 @@ Entries as `feedback.md` › How to add an entry:
   (a) message and Undo as one pill, the bar along the pill's bottom edge, under both; (b) no bar, the countdown as a
   thin ring or fill on the Undo button; (c) no countdown shown, the toast fading at its end. A shared `@molstar/ui`
   toast pattern, mocked before it is built.
+
+### Scene › Extras: Assembly symmetry
+
+- Scene › Extras › Assembly symmetry (an icosahedral entry, I) — saw: three states and three clicks: the row "From RCSB
+  PDB" with a Fetch line under it; picking it opens an inspector that says "show the axes, or fetch them now" with a
+  second Fetch; after fetching, "1 symmetry" with a Symmetry picker, still hidden; then the eye shows "I axes". Fetch is
+  misplaced (a line of its own under the row) and "too many states for this one" — expected: one action: the eye (or
+  "Show") fetches the data and shows the axes in one click, its description saying it will fetch; the Symmetry picker
+  once there is more than one — major — shots/review-assembly-symmetry-120.png, -121.png, -122.png — decision: open.
+  Revisits SHELL's item 9 ("PAE's compact body: the action alone") as applied here.
 
 ### PyMOL / VMD console
 
