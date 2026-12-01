@@ -16,3 +16,15 @@ Entries as `feedback.md` › How to add an entry:
   header; the cause: `OtherInspector` (`views/scene/scene-other-rows.tsx` ~495) wraps every other row's body in an
   `Expandable` titled with the row's label (the tree row's fold, `rows.fold`), so every extension's row shows it too;
   the fold stays on the tree row's inline body only — minor — decision: open
+
+### Sequence band
+
+- Sequence band › the ruler, the chain name — saw: "A" (bold, on the numbers' line since SEQUENCE-2) still a few px
+  from the band's left edge, in both Text and Tracks ("why is the A so close to the edge still") — expected: an inset
+  like the numbers' and the letters' (the band's own padding, one token), not flush with the edge — minor — decision:
+  open
+- Sequence band › a chain shown once for its copies ("A ×60 · copy 1", 1RB8-like assemblies) — saw: a hover or a
+  selection on the band marks only copy 1 on the structure (one small patch on a 60-copy capsid) — expected: when the
+  band collapses the copies into one row, its hover (and likely its selection: to decide) marks every copy it stands
+  for, through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
+  should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: open
