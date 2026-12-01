@@ -67,6 +67,9 @@ function trackListeners() {
   };
   const restore: (() => void)[] = [];
   for (const t of [window, document] as EventTarget[]) {
+    // put back as found: the document's are its prototype's, so the own ones are deleted (assigned back, they would
+    // shadow it, and a later file in the worker spying on `EventTarget.prototype` would not see the document's calls)
+    const own = Object.hasOwn(t, 'addEventListener');
     const add = t.addEventListener;
     const remove = t.removeEventListener;
     t.addEventListener = function (type: string, fn: any, o?: any) {
@@ -77,9 +80,6 @@ function trackListeners() {
       if (fn) live.delete(key(t, type, fn, o));
       return remove.call(this, type, fn, o);
     };
-    // the methods are the prototype's: put back by deleting the own ones (assigned back, they would shadow it, and a
-    // later file in the worker spying on `EventTarget.prototype` would not see the window's and the document's calls)
-    const own = Object.hasOwn(t, 'addEventListener');
     restore.push(() => {
       if (own) {
         t.addEventListener = add;
