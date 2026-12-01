@@ -54,6 +54,7 @@ export const HostParamNames = [
   'pick-padding',
   'transparency',
   'graphics-backend',
+  'prefer-webgl1',
   'allow-major-performance-caveat',
   'power-preference',
   'illumination',
@@ -84,7 +85,7 @@ export function queryParams(search: string): ParamSource {
     const name = decode(i < 0 ? part : part.slice(0, i)).toLowerCase();
     if (!values.has(name)) values.set(name, i < 0 ? '' : decode(part.slice(i + 1)));
   }
-  return { get: (name) => values.get(name) ?? null, keys: () => values.keys() };
+  return { get: (name) => values.get(name) ?? null, keys: () => values.keys(), empty: 'off' };
 }
 
 function decode(s: string): string {
@@ -96,20 +97,34 @@ function decode(s: string): string {
 }
 
 /** A source of parameters: a query string's, or an element's attributes. */
-export type ParamSource = URLSearchParams | { get(name: string): string | null; keys(): Iterable<string> };
+export type ParamSource =
+  | URLSearchParams
+  | {
+      get(name: string): string | null;
+      keys(): Iterable<string>;
+      /**
+       * What a flag given empty means: on for an attribute present (`<struct-viewer hide-controls>`), off for a URL's
+       * `?x=` (v5's: only a value turns one on).
+       */
+      readonly empty?: 'on' | 'off';
+    };
 
-const on = (v: string) => ['1', 'true', 'on', 'yes', ''].includes(v.trim().toLowerCase());
+const on = (v: string, empty: boolean) => {
+  const t = v.trim().toLowerCase();
+  return t === '' ? empty : ['1', 'true', 'on', 'yes'].includes(t);
+};
 
 /** Reads `source` (v5's names; the first of a name given twice wins: `URLSearchParams.get`). */
 export function readHostParams(source: ParamSource): HostParams {
   const problems: string[] = [];
+  const emptyOn = !('empty' in source) || source.empty !== 'off';
   const get = (name: string) => {
     const v = source.get(name);
     return v === null ? undefined : v.trim();
   };
   const flag = (name: string) => {
     const v = get(name);
-    return v === undefined ? undefined : on(v);
+    return v === undefined ? undefined : on(v, emptyOn);
   };
   const choice = <T extends string>(name: string, allowed: readonly T[]): T | undefined => {
     const v = get(name)?.toLowerCase();
@@ -151,8 +166,10 @@ export function readHostParams(source: ParamSource): HostParams {
   if (pickScale !== undefined) options.pickScale = pickScale;
   const transparency = choice('transparency', ['blended', 'wboit', 'dpoit'] as const);
   if (transparency) options.transparency = transparency;
+  // `graphics-backend` is the v6 viewers' (Struct*'s, Mol*'s v6 Viewer); 5.x's `prefer-webgl1` is its `webgl1`
   const backend = choice('graphics-backend', ['auto', 'webgpu', 'webgl', 'webgl2', 'webgl1'] as const);
   if (backend) options.graphicsBackend = backend;
+  else if (flag('prefer-webgl1')) options.graphicsBackend = 'webgl1';
   if (flag('allow-major-performance-caveat') !== undefined)
     options.allowMajorPerformanceCaveat = flag('allow-major-performance-caveat')!;
   const power = choice('power-preference', ['default', 'high-performance', 'low-power'] as const);

@@ -65,10 +65,10 @@ export interface StructHostOptions {
   readonly pickScale?: number;
   readonly transparency?: 'blended' | 'wboit' | 'dpoit';
   readonly resolutionMode?: 'auto' | 'scaled' | 'native';
-  /** v5's `graphicsBackend`, `powerPreference`: the device's, applied when the canvas is made. */
+  /** The v6 viewers' `graphicsBackend` (5.x's `preferWebgl1`: `webgl1`), v5's `powerPreference`: the device's. */
   readonly graphicsBackend?: 'auto' | 'webgpu' | 'webgl' | 'webgl2' | 'webgl1';
   readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
-  /** v5's `allowMajorPerformanceCaveat` (default on: a software context draws). */
+  /** v5's `allowMajorPerformanceCaveat`, its default off: a context the browser marks slow (software) is refused. */
   readonly allowMajorPerformanceCaveat?: boolean;
   /** v5's `illumination`: the look's illumination on in a new view (`config.canvas.lookDefaults`). */
   readonly illumination?: boolean;
@@ -165,7 +165,8 @@ export function hostCanvasHost(o: StructHostOptions): (element: HTMLElement, dev
       ...device,
       // v5's `webgl` (WebGL2, then WebGL1) is not a device choice: the option's own
       ...(o.graphicsBackend === 'webgl' ? { backend: 'webgl' } : {}),
-      ...(o.allowMajorPerformanceCaveat === false ? { failIfMajorPerformanceCaveat: true } : {}),
+      // v5's default: off, a slow (software) context refused
+      failIfMajorPerformanceCaveat: !(o.allowMajorPerformanceCaveat ?? false),
     });
 }
 

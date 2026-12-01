@@ -99,6 +99,9 @@ describe('the app', () => {
       timing: true,
     });
     expect(readUrlOptions('?collapse-left-panel=1').options.panel).toBe('collapsed');
+    // v5's flags: only a value turns one on (`?illumination=` is off); 5.x's `prefer-webgl1` is the WebGL1 backend
+    expect(readUrlOptions('?illumination=&hide-controls=').options).toEqual({});
+    expect(readUrlOptions('?prefer-webgl1=1').options).toEqual({ graphicsBackend: 'webgl1' });
   });
 
   it('EC-244: the first of a name wins; both MolViewSpec forms, bad values, modifiers alone and unknown names are said', () => {
