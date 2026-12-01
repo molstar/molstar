@@ -33,6 +33,8 @@ import { SessionWriter } from './write.js';
 
 export { sessionCodecs, translateV5 };
 
+/** v5's properties nodes' kinds: what names a lazy part's custom property (`engine/properties-nodes.ts`). */
+const PropertiesKinds = new Set(['custom-model-properties', 'custom-structure-properties']);
 /** Every plain-string `url` in a tree's params (a `download`'s, a `download-blob` source's): what an open reads. */
 export function plainUrls(root: Node): string[] {
   const out: string[] = [];
@@ -267,6 +269,12 @@ export async function openSession(
   const kinds = new Set<string>();
   visitTree(root, (n) => {
     kinds.add(n.kind);
+    // a properties node's properties: a lazy part's registers them (`property:<name>`, plugin › Session › Extensions)
+    const properties = PropertiesKinds.has(n.kind)
+      ? (n.params as { properties?: object } | undefined)?.properties
+      : undefined;
+    if (properties && typeof properties === 'object')
+      for (const name of Object.keys(properties)) kinds.add(`property:${name}`);
   });
   await part.ensure(kinds);
   const lang = languageOf(part);

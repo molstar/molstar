@@ -72,8 +72,8 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   structure's Other group (its label the engine's, "Global Symmetry"), not a root shape; its kind's `update` is
   `set-axes`, so Scene's inspector draws v5's params as the full form (plugin › Scene › Kinds). Why: the axes belong to
   their structure, beside the row that shows them.
-- **Sessions**: the axes' transformer is the stub's session kind (`ms-plugin:assembly-symmetry-3d`): a session holding
-  axes loads the extension first.
+- **Sessions**: the axes' transformer is the stub's session kind (`assembly-symmetry-3d`, the engine's transformer): a
+  session holding axes loads the extension first.
 
 ## Viewer part
 

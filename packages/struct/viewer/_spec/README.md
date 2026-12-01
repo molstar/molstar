@@ -693,7 +693,10 @@ row has them.
 - **The form's rows** are `@molstar/ui`'s: past two levels a group opens as a page with a way back (EC-251); a param no
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
-- **Contributed sections**: the `inspector-section` slot, the picked node the context's `subject`.
+- **Contributed sections**: the `inspector-section` slot, the picked node the context's `subject`. A section's
+  `when(on)` (`SectionOn`: the plugin, the subject now) is asked as the subject changes; a state answer is followed (a
+  fact computed off the frame), one a thing (cached: each state is followed while the viewer lives); one that throws
+  leaves it out, said once (`struct.place.when-threw`). SB NCBR's Charges: a file that carries charges.
 
 ## Volume
 

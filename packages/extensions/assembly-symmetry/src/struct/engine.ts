@@ -14,6 +14,7 @@ import { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
+import { propertiesNodeOf } from '@molstar/struct-plugin/engine/properties-nodes';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import { AssemblySymmetryData, AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, getAssemblySymmetryConfig } from '../transforms.js';
@@ -102,15 +103,9 @@ function subtree(tree: Tree, ref: string): StateTransform[] {
   return out;
 }
 
-/** The structure's custom-properties node (a decorator right under it), which holds the chosen symmetry. */
+/** The structure's properties node, through the decorators above it (every load's; none on an older tree). */
 export function propertiesNode(engine: Engine, ref: string): StateTransform | undefined {
-  const tree = engine.state.data.tree;
-  let found: StateTransform | undefined;
-  tree.children.get(ref).forEach((c) => {
-    const t = tree.transforms.get(c);
-    if (t?.transformer.id === PropertiesTransformer) found = t;
-  });
-  return found;
+  return propertiesNodeOf(engine, ref);
 }
 
 /** The axes' cell under the structure. */

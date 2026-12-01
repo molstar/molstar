@@ -32,6 +32,11 @@ export interface SessionKind {
   /** Namespaced by its owner. */
   readonly kind: string;
   readonly params?: Params;
+  /**
+   * A transformer's kind whose params are its input's (a shape representation's are its shape's): the names a saved
+   * cell has are not checked against those it has with no input (plugin › Session › Data).
+   */
+  readonly open?: boolean;
 }
 
 /** A v5 cell as the translator reads it. */

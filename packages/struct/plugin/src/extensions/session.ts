@@ -5,8 +5,8 @@
  */
 
 // The extensions' part of the session (plugin › Session › Extensions): each active extension's transformers, kinds and
-// v5 translators, and each lazy stub's declared kinds and v5 ids, so a session naming one loads its owner first
-// (EC-140). The language is rebuilt when the list changes (`revision`).
+// v5 translators, and each lazy stub's declared kinds, v5 ids and custom properties, so a session naming one loads its
+// owner first (EC-140). The language is rebuilt when the list changes (`revision`).
 
 import type { StateTransformer } from '@molstar/core/state';
 import type { FeatureSession, SessionKind, V5Translator } from '../session/types.js';
@@ -15,6 +15,11 @@ import type { FeatureSession, SessionKind, V5Translator } from '../session/types
 export interface StubSession {
   readonly kinds?: readonly string[];
   readonly v5?: readonly string[];
+  /**
+   * The custom properties its part registers (their descriptor names): a session whose properties node names one loads
+   * the part first, or the node's params for it are lost (plugin › Loading › Hierarchy).
+   */
+  readonly properties?: readonly string[];
 }
 
 export class SessionContributions {
@@ -67,6 +72,7 @@ export class SessionContributions {
     for (const [owner, stub] of this.#lazy) {
       if (this.#active.has(owner)) continue;
       if ((v5 ? stub.v5 : stub.kinds)?.some((k) => wanted.has(k))) out.push(owner);
+      else if (!v5 && stub.properties?.some((p) => wanted.has(`property:${p}`))) out.push(owner);
     }
     return out;
   }

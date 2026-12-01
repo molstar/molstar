@@ -34,7 +34,7 @@ export const CardDigests: Readonly<Record<string, string>> = {
   'complex/blocks-ring': 'd4e7852e',
   'complex/blocks-split': '0c83787e',
   'complex/blocks-stacked': 'd4e7852e',
-  'complex/blocks-stacked-split': '36535eef',
+  'complex/blocks-stacked-split': '2883f70d',
   'complex/complex-grid': '3d277734',
   'complex/confidence': '8cc2a604',
   'complex/contacts': '25b1824f',

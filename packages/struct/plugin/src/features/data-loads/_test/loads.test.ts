@@ -53,6 +53,44 @@ async function ok<T>(r: Promise<{ ok: boolean; value?: unknown; message?: string
 
 const structures = (q: StructPlugin) => q.models.scene.resolveStructures().refs;
 
+/**
+ * Each structure's chain up to its model, as transformer names: v5's hierarchy (plugin › Loading › Hierarchy) is the model,
+ * its properties node, the structure, its properties node; with whether the model's properties node is collapsed.
+ */
+function chainOf(q: StructPlugin, ref: string) {
+  const tree = (q as StructPluginInternals).host.engine.state.data.tree;
+  const names: string[] = [];
+  let collapsed: boolean | undefined;
+  let t = tree.transforms.get(ref);
+  const below = [...tree.children.get(ref).values()].map((c) => tree.transforms.get(c).transformer.definition.name);
+  while (t && t.transformer.definition.name !== 'model-from-trajectory') {
+    names.unshift(t.transformer.definition.name);
+    if (t.transformer.definition.name === 'custom-model-properties') collapsed = !!t.state?.isCollapsed;
+    t = tree.transforms.get(t.parent);
+  }
+  return { names: ['model-from-trajectory', ...names], below, collapsed };
+}
+
+describe("v5's properties nodes in every load", () => {
+  it("default, model and all-models: the model's and the structure's (all-models collapses the model's)", async () => {
+    const q = await make();
+    const v5 = ['model-from-trajectory', 'custom-model-properties', 'structure-from-model'];
+    for (const hierarchy of ['default', 'model', 'all-models'] as const) {
+      const r = await ok<LoadResult>(
+        q.api.data.loadData({ data: text('1grm_updated.cif'), format: 'mmcif', hierarchy, copy: true } as never),
+      );
+      expect(r.value.structures.length).toBeGreaterThan(0);
+      for (const s of r.value.structures) {
+        const c = chainOf(q, s);
+        expect(c.names, hierarchy).toEqual(v5);
+        // what hangs from the structure hangs from its properties node
+        expect(c.below, hierarchy).toEqual(['custom-structure-properties']);
+        expect(c.collapsed, hierarchy).toBe(hierarchy === 'all-models');
+      }
+    }
+  });
+});
+
 describe('formats', () => {
   it('PDB and GRO are the minimal composition’s: listed and loaded without the trajectory feature', async () => {
     const q = await make();

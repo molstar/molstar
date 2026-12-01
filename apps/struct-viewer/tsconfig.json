@@ -57,6 +57,18 @@
     },
     {
       "path": "../../packages/extensions/zenodo"
+    },
+    {
+      "path": "../../packages/extensions/anvil"
+    },
+    {
+      "path": "../../packages/extensions/dnatco"
+    },
+    {
+      "path": "../../packages/extensions/kinemage"
+    },
+    {
+      "path": "../../packages/extensions/sb-ncbr"
     }
   ]
 }

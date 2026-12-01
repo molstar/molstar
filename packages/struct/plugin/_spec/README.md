@@ -1421,7 +1421,8 @@ of a mapped param sets the param whole (its form path is the param's), and the c
 - **The built-ins** (`src/models/scene-kinds.ts`): a structure from a model or a trajectory (a root), a component (in
   its structure's Components), a structure representation (under its nearest node), measurements (roots), a volume and
   its representations, a particle list and its representations, a shape. Data, parse, trajectory, model, a conformation
-  transform, custom properties: plumbing.
+  transform, the model's and the structure's custom-properties nodes (every load's): plumbing, looked through (what
+  hangs from a structure hangs from its properties node); the State tree shows them as v5 does (decorators).
 - `parent` is a ref, `skip-to-parent` (the nearest ancestor that is a node) or undefined (a root);
   `CellView.structureRef` is the nearest structure-kind ancestor.
 - **An update command** (`update`, optional; the node's `update`): the command that edits a node's params by
@@ -1457,6 +1458,10 @@ the selection's structures (`connectCurrent`).
 - `facts(id)` is `'pending'` until computed; a read never computes: the pass (counts, chains, entities, ligands, one
   pass over the units) runs off the frame (`schedule`, a macrotask) and is cached by the node's version. 1,000,000
   atoms: the read under 1 ms, the pass about 20 ms (heavy).
+- `SceneFacts.polymerLengths` (when the structure has a polymer): the longest entity sequence of each polymer kind, the
+  presets' fact (Look) for a Scene other row's `when` (ANVIL's Membrane).
+- `SceneFacts.categories` (when the first model is mmCIF): its categories, the presets' fact (Look) for a section's
+  `when` (SB NCBR's Charges: a file that carries partial charges).
 - Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
   again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
@@ -2126,8 +2131,9 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   conversion; a click's too). A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
 - **Other picks**: a pick that is not atoms (a volume, an isosurface, a cell, a shape, a particle, any other kind) is
   the hover's `engineLoci`, as the engine gave it (compared by the engine's equality): no target; lit on the canvas as
-  it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each,
-  a volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
+  it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each
+  (every non-atom label is its maker's markup, v5's HTML: its breaks are parts, its tags dropped, plain text after), a
+  volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
   is a new hover for a volume, its value moved, and nothing for any other kind). A click on one runs no binding (v5's:
   nothing, or its link), never a click on nothing. Why: the author's "no hover label on volumes".
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).
@@ -2577,9 +2583,21 @@ host and a link load by one path, with one undo step and one result.
   or `models: 'structures'`, a structure per model, F-TRAJ-5), or an extension's hierarchy preset (**Hierarchy**: a
   catalog preset of `kind: 'hierarchy'` with a `command`, run in the load's group with `{ trajectory, params, visuals }`
   and answering `{ structures }`, their look its own; listed in the loads' Hierarchy choice by its title: wwPDB's
-  Chemical Component); another is `struct.data.no-hierarchy`. Then `structure.apply-preset` (when the look is composed)
-  with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its
-  transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
+  Chemical Component); another is `struct.data.no-hierarchy`. **v5's properties nodes** in every hierarchy, the
+  built-ins' and an extension's: the model's custom-properties decorator after each model (`all-models` and the CCD
+  hierarchy collapse it, v5's) and the structure's after each structure, v5's params; all the models' chains in one
+  engine build and one commit (v5's builder helpers commit each cell: 1CRN × 100 models all-models, about 43 ms either
+  way, the nodes free). Why: a custom property (ANVIL's settings, SB NCBR's charge set) is set as a param update of its
+  node, so its undo and a session are too, and the engine recomputes what reads it; a node a load lacks (MVS, an older
+  session) is inserted at the first set. A property a node's params do not name was never set through it, so it reads
+  its defaults: v5's two transformers (`plugin/core`) set one the params no longer name (an undo of its first set: a
+  lazy part's property is registered after the load, so the load's params never name it) or a node taken out names back
+  to its defaults, and skip one whose owner unmounted. A stub's `session.properties` loads its part for a session whose
+  node names one. An extension finds a node with `propertiesNodeOf` (`engine/properties-nodes.ts`), through the
+  decorators above it: a move or a superposition inserts its conformation transform between the structure and its
+  properties node. Then `structure.apply-preset` (when the look is composed) with `preset`, else
+  `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its transaction's end, so the load
+  derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
   `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
   and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB
@@ -3058,8 +3076,10 @@ brings `session.save` (output), `session.open` and `session.clear` (commit: one 
 - **The language is built at the first save or open** (`languageOf`), from the transformers the composition lists (the
   built-in features' in `session/transformers.ts`; a feature's `session.transformers` and `session.kinds`), never from
   the engine's process-wide registry. A kind is the transformer's id: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; its params
-  are the definition's names (values `any`: the engine checks and completes them on build). Checked by repr's
-  `defineLanguage`; no repr change.
+  are the definition's names (values `any`: the engine checks and completes them on build). A kind whose params are its
+  input's is open (`SessionKind.open`: the names a saved cell has are not checked, as a kind no transformer makes): the
+  engine's shape representation, the shape feature's (`shape-representation-3d`), its params its shape's, so a session's
+  shapes (a kinemage's, the tunnels') draw again. Checked by repr's `defineLanguage`; no repr change.
 - **Each cell is one node**, in the cells' order: kind, `id` the ref through the ref ↔ id map, params in the
   definitions' JSON spelling. The cell's state is the `cell:` namespace (`cell:hidden`, `collapsed`, `locked`, `ghost`,
   `hidden-parts`: the contents an eye hid, by their items, `tags`, `depends-on`). repr declares no param with a `:` and
@@ -3202,12 +3222,15 @@ diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts
 kinds, carbohydrates, polymer units, whether it is one model of a PDB entry (its id a PDB id), a confidence score
 (ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the first model's experiment
 (X-ray, NMR, a density map: the engine's reads of its methods) and source format (`sourceData.kind`: `CCD` a chemical
-component), the space group, the size class by the configured thresholds; computed once per version of the structure's
-node. The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`),
-then the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
-`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
-The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
-load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
+component), the longest entity sequence of each polymer kind (`polymerLengths`: protein, nucleic; a membrane is placed
+around a protein chain of 15 residues or more), the first model's mmCIF categories (`categories`: an annotation the file
+carries, NtC steps or partial charges, as an extension's `isApplicable` read it), the space group, the size class by the
+configured thresholds; computed once per version of the structure's node. The catalog: `auto`, then the ported presets
+(`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a
+`Look.with({ presets })` host's and the composed features' `presets`; `config.presets.omit` leaves ids out. The minimal
+spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`,
+`unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
+`struct.preset.not-applicable`.
 
 ### Apply
 
@@ -3783,8 +3806,10 @@ first `mount`. Why: a composition without extensions carries only the stub check
   is available: reload". A plugin disposed meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile:
   `struct.extension.unmounted`; either way what the load did is undone. Disposal never waits for a chunk.
 - **A loaded command's effect is its stub's** when the stub declares one, else `struct.extension.stub-mismatch`.
-- **Session kinds** a stub declares are names; a transformer's kind is its id with the first dot a colon (`stand.marker`
-  is `stand:marker`; plugin › Session › Data), checked so against the stub.
+- **Session kinds** a stub declares are names; a transformer's kind is the language's (`stand.marker` is `stand:marker`,
+  the engine's `ms-plugin.x` is `x`; plugin › Session › Data), checked so against the stub: the kind a session's node
+  has is the one that loads the part. Its `session.properties` (custom property names) load it for a session whose
+  properties node names one (plugin › Loading › Hierarchy).
 
 ### Mount
 

@@ -15,7 +15,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import type { SceneNode, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { domView } from '@molstar/ui/dom';
@@ -23,6 +23,7 @@ import {
   DefaultStructViewerSpec,
   type PlaceContribution,
   resolvePlaces,
+  type SectionPart,
   type StructViewerSpec,
   type ToolbarPart,
 } from '../index.js';
@@ -141,6 +142,55 @@ describe('the stand-in in every place', () => {
     await m.viewer.settle();
     await microtasks(8);
     expect(text(m.el.querySelector('[data-scene-inspector]'))).toContain('Stand-in inspector-section');
+  });
+
+  it("an inspector section's `when`: asked with the picked node, a state answer followed, a throw left out", async () => {
+    const flag = new State(false);
+    const part = (id: string, when: SectionPart['when']): SectionPart => ({
+      place: 'inspector-section',
+      id,
+      label: `Stand-in ${id}`,
+      view: domView(() => null),
+      when,
+    });
+    const m = await mount({
+      places: [
+        part('stand.when.structure', (on) => (on.subject as SceneNode | undefined)?.kind === 'structure'),
+        part('stand.when.flag', () => flag),
+        part('stand.when.throws', () => {
+          throw new Error('no');
+        }),
+      ],
+    });
+    await m.open('core.tab.scene');
+    const inspector = () => text(m.el.querySelector('[data-scene-inspector]'));
+    const pick = async (id: string) => {
+      const row = m.el.querySelector(`[data-scene-key="${id}"]`)?.closest<HTMLElement>('[role="treeitem"]');
+      row!.click();
+      flush();
+      await m.viewer.settle();
+      await microtasks(8);
+    };
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
+    await pick(structure.id);
+    expect(inspector()).toContain('Stand-in stand.when.structure');
+    expect(inspector()).not.toContain('Stand-in stand.when.flag');
+    expect(inspector()).not.toContain('Stand-in stand.when.throws');
+    flag.set(true);
+    flush();
+    await microtasks(8);
+    expect(inspector()).toContain('Stand-in stand.when.flag');
+    // a component: the structure's section goes, the flag's stays
+    const component = plugin.models.scene.children(structure.id).value.find((n) => n.kind === 'component')!;
+    await pick(component.id);
+    expect(inspector()).not.toContain('Stand-in stand.when.structure');
+    expect(inspector()).toContain('Stand-in stand.when.flag');
+    plugin.models.log.flush();
+    expect(
+      plugin.models.log.entries.value.filter(
+        (e) => e.code === 'struct.place.when-threw' && e.source === 'stand.when.throws',
+      ),
+    ).toHaveLength(1);
   });
 
   it("a corner's overlays stacked, the cap's rest behind N more; one whose `when` turns false goes (EC-40)", async () => {
