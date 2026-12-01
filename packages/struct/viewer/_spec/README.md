@@ -1789,10 +1789,11 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
   never a `main` (the page that embeds it has its own); the rail a `nav` ("Views and tools") of named tab lists, its
   tabs roving (one in the tab order); the panes' titles headings; the status line `role="status"`, polite.
 - **The canvas** (`StructStage`: ui's stage `canvasLabel`, stage §2): a `group` in the tab order, "3D view" its role's
-  description, named by what is loaded (`models.session.summary`'s line, "Nothing loaded" when empty), its keys the
-  keymap's `canvas` scope (`data-msui-scope`), listed as `aria-keyshortcuts`. The keyboard path: Tab to the canvas, then
-  its keys (R reset, F frame, B back, mod+A all, the story's arrows) as the pointer over it gives them; the engine reads
-  no key off the canvas's box (only its own `<canvas>`'s), so a key runs once.
+  description, named by what is loaded (the scene's roots: "1CBS", "2 structures"; "Nothing loaded" when empty; never
+  the facts, which are counted only when read), its keys the keymap's `canvas` scope (`data-msui-scope`), listed as
+  `aria-keyshortcuts`. The keyboard path: Tab to the canvas, then its keys (R reset, F frame, B back, mod+A all, the
+  story's arrows) as the pointer over it gives them; the engine reads no key off the canvas's box (only its own
+  `<canvas>`'s), so a key runs once.
 - **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
   the focus where it was (Command menu).
 

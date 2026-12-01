@@ -101,7 +101,7 @@ describe('landmarks, the canvas, the status', () => {
     expect(canvas.tabIndex).toBe(0);
     expect(canvas.getAttribute('role')).toBe('group');
     expect(canvas.getAttribute('aria-roledescription')).toBe('3D view');
-    expect(canvas.getAttribute('aria-label')).toBe(plugin.models.session.summary.value!.text);
+    expect(canvas.getAttribute('aria-label')).toBe('1CBS');
     expect(canvas.getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(expect.arrayContaining(['R', 'F', 'B']));
     // the keyboard path: the focus on the canvas, mod+A selects everything as a canvas key (R and F need a drawn view)
     const runs: string[] = [];

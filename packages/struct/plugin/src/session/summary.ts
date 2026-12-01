@@ -5,9 +5,10 @@
  */
 
 // The session's summary (plugin › Session, Summary): what is loaded as data, from the scene's roots and their facts,
-// absent while nothing is. Home's session line reads it (viewer › Home), as a host's own panel would.
+// absent while nothing is. Home's session line reads it (viewer › Home), as a host's own panel would. Lazy: the scene's
+// facts are counted on first read (plugin › Scene › Facts and lazy groups), so it follows the scene only while read.
 
-import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Listened, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { SceneModel } from '../models/scene-types.js';
 
 /** `plugin.models.session.summary`: the current session, as data and as one line. */
@@ -22,6 +23,49 @@ export interface SessionSummary {
   readonly others: number;
   /** The line: "1CBS · 1,213 atoms", "2 structures · 4,523 atoms · 1 more"; the atoms left out while pending. */
   readonly text: string;
+}
+
+/**
+ * The summary as a state that follows the scene only while something listens: a read of `value` with no listener
+ * counts once (it asks for the facts, as a reader does); nothing is counted while nobody reads it.
+ */
+export class LazySessionSummary extends Listened<SessionSummary | undefined> {
+  #following: ReturnType<typeof followSummary> | undefined;
+  #off: (() => void) | undefined;
+  #disposed = false;
+
+  constructor(private readonly scene: SceneModel) {
+    super();
+  }
+
+  get value(): SessionSummary | undefined {
+    if (this.#following) return this.#following.summary.value;
+    if (this.#disposed || !this.scene.roots.value.length) return undefined;
+    const once = followSummary(this.scene);
+    const v = once.summary.value;
+    once.stop();
+    return v;
+  }
+
+  protected override onFirst(): void {
+    if (this.#disposed) return;
+    const f = followSummary(this.scene);
+    this.#following = f;
+    this.#off = f.summary.listen((v) => this.emit(v));
+  }
+
+  protected override onLast(): void {
+    this.#off?.();
+    this.#following?.stop();
+    this.#off = undefined;
+    this.#following = undefined;
+  }
+
+  /** Stops following, whoever listens (the feature's disposal). */
+  dispose(): void {
+    this.#disposed = true;
+    this.onLast();
+  }
 }
 
 /** The summary of `scene`, followed until `stop`. */

@@ -3005,8 +3005,9 @@ v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at
 while nothing is. `title` (the one structure's label, else "N structures"; with none, the one root's label, else "N
 items"), `structures`, `atoms` (`undefined` while a structure's count is pending), `volumes`, `others` (roots that are
 not structures) and `text`, the line ("1CBS · 1,213 atoms", "2 structures · 4,523 atoms · 1 more"; the atoms left out
-while pending). Followed from the scene until the feature's disposal (the feature depends on `scene`). Why the plugin's:
-Home's line (viewer › Home) and a host's own panel read one value.
+while pending). It follows the scene only while something listens (a read with none counts once): the facts are counted
+when read (Scene › Facts), never because a plugin was made (the feature depends on `scene`). Why the plugin's: Home's
+line (viewer › Home) and a host's own panel read one value.
 
 ### Data
 

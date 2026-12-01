@@ -214,12 +214,17 @@ export function storyBarShown(viewer: StructViewer, storyOpen: ReadonlyState<boo
 }
 
 /**
- * The canvas's name for the keyboard and a reader (viewer › Hosts › Accessibility): what is loaded (the session's
- * summary line), else "Nothing loaded"; `aria-roledescription` says it is the 3D view.
+ * The canvas's name for the keyboard and a reader (viewer › Hosts › Accessibility): what is loaded by the scene's roots
+ * ("1CBS", "2 structures", "3 items"), else "Nothing loaded"; `aria-roledescription` says it is the 3D view. Never the
+ * facts: naming the canvas counts no atoms (plugin › Scene › Facts and lazy groups).
  */
-export function canvasLabel(plugin: StructPlugin): ReadonlyState<string> | string {
-  if (!('session' in plugin.models)) return 'Molecular structure';
-  return derive(plugin.models.session.summary, (s) => s?.text ?? 'Nothing loaded');
+export function canvasLabel(plugin: StructPlugin): ReadonlyState<string> {
+  return derive(plugin.models.scene.roots, (roots) => {
+    if (!roots.length) return 'Nothing loaded';
+    if (roots.length === 1) return roots[0].label;
+    const structures = roots.filter((r) => r.kind === 'structure').length;
+    return structures === roots.length ? `${structures} structures` : `${roots.length} items`;
+  });
 }
 
 /** The keys the canvas takes when focused (the keymap's `canvas` scope), in `aria-keyshortcuts`' syntax. */

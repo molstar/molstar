@@ -90,6 +90,8 @@ export class HomeModel {
     this.#host = host;
     const { plugin } = host;
     this.session = 'session' in plugin.models ? plugin.models.session.summary : new State(undefined).asReadonly;
+    // Home reads the line while it lives: the summary follows the scene (and counts the facts) while read
+    this.#stops.push(listen(this.session, () => {}));
     const refresh = () => this.#refreshWells();
     this.#stops.push(listen(plugin.models.loadActions, refresh), listen(plugin.models.formats, refresh));
     // A load a person made while Home is shown brings Scene up (F-HOME-3): not a no-op, not another origin.
