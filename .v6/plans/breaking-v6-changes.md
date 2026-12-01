@@ -1623,8 +1623,11 @@ Removed before release (Struct\* slice-7): `@molstar/prism-ui`, `@molstar/prism-
 `@molstar/prism-stories` (`packages/prism`), the `apps/prism-viewer` app (`@molstar/prism-viewer-app`, `prism/` on the
 deploy, `build/prism-viewer` in the `molstar` distribution), `examples/minimal-prism-viewer`, the agent harness
 `@molstar/ai` (`packages/ai`, and with it `pnpm test:live`) and the first Seq\* (`packages/sequences`:
-`@molstar/seq-core`, `-viewer`, `-nightingale`, `-scripts`, `-storybook`). The extensions' Prism entries went with them
-(`./prism-viewer`, `./prism-viewer-ui`, `./prism-viewer-stub`, `./prism-panel`, `./prism-viewer/console`, Model
-Archive's `./pae/ui` and `./pae/plot`). What replaces them: the Struct\* viewer (`@molstar/struct-plugin`,
+`@molstar/seq-core`, `-viewer`, `-nightingale`, `-scripts`, `-storybook`). The extensions' public Prism entries went
+with them: `./prism-viewer` (ANVIL, assembly symmetry, command language, geometry export, Kinemage, Model Archive, model
+export, video export, Zenodo), `./prism-viewer-stub` (video export, Zenodo), Kinemage's `./prism-panel` and
+`./prism-panel-model`, ANVIL's, assembly symmetry's and Kinemage's `./operations`, the command language's
+`./prism-viewer/*` modules and `./plugin/vmd-preset`, and Model Archive's `./pae/ui`, `./pae/plot`, `./pae/afdb`,
+`./pae/operations` and `./pae/fetch`. What replaces them: the Struct\* viewer (`@molstar/struct-plugin`,
 `@molstar/struct-viewer`, `apps/struct-viewer` at `struct/`) and each extension's `./struct-plugin` and
 `./struct-viewer` entries; Seq\* is `packages/seq`. Why: one v6 viewer; Struct\* carries v5's and Prism's features.
