@@ -15,7 +15,7 @@
 
 <!-- Stage 1: the review's fixes, two at a time -->
 
-- [ ] **PATTERNS-2** (strong) the grouped select menu; submenu aim; menus on press, instant tooltips after the first,
+- [x] **PATTERNS-2** (strong, `6b463e25e`) the grouped select menu; submenu aim; menus on press, instant tooltips after the first,
       arrow keys in lists, right-click = ⋯; the toast's border countdown on Undo and its duration; sticky search; a
       resize bar's double-click; one icon-strip size; the eye's column; a tree's minimum height and padding; Preset's
       standard icons
