@@ -26,7 +26,12 @@ about checked rows are here; the rest is in the code's comments and the styles s
 ## 3. Menus open on the press
 
 - `installMenuPress(root)` (the shell installs it): a pointer's press on a menu button (`aria-haspopup="menu"`: every
-  "…", a toolbar's menu) runs the button's click at once, so the menu opens under the pointer still down, that button
-  its anchor. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two clicks.
-  Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends the
-  press is eaten; a key's and a touch's clicks open as before. Why: the author's pick of Linear's menus.
+  "…", a view's menu) runs the button's click at once, so the menu opens under the pointer still down, that button its
+  anchor. The press lasts until its release: a menu that opens a moment later (its items read first: the State tree's
+  "…") is the press's too. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two
+  clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
+  the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
+  blur) is forgotten at once. Why: the author's pick of Linear's menus.
+- **Not a button with a press of its own** (`data-own-press`): a `Toolbar`'s, whose press is held for its menu and whose
+  click runs its action (a split button: Reset the camera, Orient). Why: a synthetic click on the press ran its action
+  and its held state was never cleared.

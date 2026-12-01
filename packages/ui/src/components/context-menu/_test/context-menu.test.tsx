@@ -561,6 +561,13 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
         expect(menus()).toBe(2);
         move(row(2), 50, 60);
         expect(menus(), 'switched on a turn away').toBe(1);
+        // opened again, a diagonal over Hide, then the pointer arrives in the flyout: it stays, however long
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        move(row(1), 80, 25);
+        root.querySelectorAll('[role="menu"]')[1].dispatchEvent(new PointerEvent('pointerenter'));
+        vi.advanceTimersByTime(1000);
+        expect(menus(), 'kept once arrived').toBe(2);
         close();
       }
     } finally {
@@ -571,7 +578,7 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
 });
 
 describe('menus open on the press', () => {
-  it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', () => {
+  it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
     const root = document.createElement('div');
     document.body.append(root);
     const uninstall = createRoot((dispose) => {
@@ -632,7 +639,35 @@ describe('menus open on the press', () => {
         expect(menus(), `${name}: closed by the run`).toBe(0);
       }
       expect(runs).toEqual(['more remove', 'tool remove']);
-      // a key's click opens as before
+      // a menu that opens a moment later (its items read first: the State tree's "…") is the press's too
+      const later = document.createElement('button');
+      later.setAttribute('aria-haspopup', 'menu');
+      later.onclick = () => void Promise.resolve().then(() => openContextMenu(root, { x: 0, y: 0 }, list('later')));
+      root.append(later);
+      down(later);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(menus(), 'opened a moment later').toBe(1);
+      expect(later.getAttribute('aria-expanded'), 'its anchor the button').toBe('true');
+      const rename = [...root.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === 'Rename')!;
+      up(rename, 30, 20);
+      click(root);
+      expect(runs).toEqual(['more remove', 'tool remove', 'later rename']);
+      // a press cancelled (lost to a frame): the next click anywhere is not eaten
+      await new Promise((r) => setTimeout(r, 0));
+      down(more);
+      window.dispatchEvent(new PointerEvent('pointercancel'));
+      const elsewhere = vi.fn();
+      const other = document.createElement('button');
+      other.onclick = elsewhere;
+      root.append(other);
+      click(other);
+      expect(elsewhere).toHaveBeenCalledTimes(1);
+      document
+        .querySelector('[role="menu"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      // a key's click opens as before, and is never eaten
+      await new Promise((r) => setTimeout(r, 0));
       more.click();
       expect(menus()).toBe(1);
     } finally {

@@ -10,7 +10,8 @@
 import { derive } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { showPopovers } from '../../../testing/popovers.js';
-import { delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
+import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
+import { installMenuPress } from '../../context-menu/context-menu.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
 import { countListeners, stubPointerCapture } from '../../../testing/gestures.js';
@@ -339,6 +340,50 @@ describe('Toolbar: the menu button pattern', () => {
     select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     vi.advanceTimersByTime(MenuHoldMs);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its own press where menus open on the press (the shell’s): a split button holds, a menu-only one waits', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const off = createRoot((dispose) => {
+      installMenuPress(t.container);
+      return dispose;
+    });
+    try {
+      const mouse = (el: Element, type: string) =>
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+      const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      // a split button (run and menu): the press runs nothing; held, its menu; the click that ends it runs nothing
+      const select = t.button('Select');
+      mouse(select, 'pointerdown');
+      expect(run, 'the press is the toolbar’s, not a click').not.toHaveBeenCalled();
+      vi.advanceTimersByTime(MenuHoldMs);
+      await settle();
+      expect(t.menu()).not.toBeNull();
+      mouse(select, 'pointerup');
+      click(select);
+      vi.advanceTimersByTime(1);
+      expect(run).not.toHaveBeenCalled();
+      // the next quick press runs once
+      mouse(select, 'pointerdown');
+      mouse(select, 'pointerup');
+      click(select);
+      vi.advanceTimersByTime(MenuHoldMs);
+      expect(run).toHaveBeenCalledTimes(1);
+      // a menu-only button: its press opens nothing by a synthetic click (no focus taken into a menu)
+      const only = mount({ groups: groups() });
+      const off2 = createRoot((dispose) => {
+        installMenuPress(only.container);
+        return dispose;
+      });
+      mouse(only.button('Select'), 'pointerdown');
+      await settle();
+      expect(only.menu()?.contains(document.activeElement) ?? false).toBe(false);
+      off2();
+    } finally {
+      off();
+    }
   });
 
   it("a badge on the corner follows its state, takes the mark's place and opens the menu", async () => {

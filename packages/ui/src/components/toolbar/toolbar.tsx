@@ -355,6 +355,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       class={classes.button}
       tabIndex={-1}
       data-toolbar-button=""
+      // its press is its own (held for its menu, its click its action): not the shared menu press (context-menu §3)
+      data-own-press=""
       data-captioned={item.caption ? '' : undefined}
       data-tip-side={ctx.tipSide}
       aria-haspopup={hasMenu ? 'menu' : undefined}

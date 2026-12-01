@@ -541,8 +541,11 @@ let releasing = false;
 /** The open menus by the button they opened from: a press on it again closes its menu. */
 const openByAnchor = new WeakMap<Element, () => void>();
 
-/** A menu button: one that says it opens a menu, and can be used now. */
-const MenuButton = 'button[aria-haspopup="menu"]:not(:disabled):not([aria-disabled="true"])';
+/**
+ * A menu button: one that says it opens a menu, and can be used now; not one with a press of its own (`data-own-press`:
+ * a toolbar's, whose press holds for its menu and whose click runs its action).
+ */
+const MenuButton = 'button[aria-haspopup="menu"]:not(:disabled, [aria-disabled="true"], [data-own-press])';
 
 /**
  * Menus open on the press (context-menu §3): in `root`, a pointer's press on a menu button (`aria-haspopup="menu"`: a
@@ -554,6 +557,11 @@ const MenuButton = 'button[aria-haspopup="menu"]:not(:disabled):not([aria-disabl
 export function installMenuPress(root: HTMLElement): () => void {
   let eaten: Element | undefined;
   let release: unknown;
+  const forget = () => {
+    DomHost.clearTimeout(release);
+    eaten = undefined;
+    activePress = undefined;
+  };
   const offs = [
     on<PointerEvent>(
       root,
@@ -567,12 +575,9 @@ export function installMenuPress(root: HTMLElement): () => void {
         const open = openByAnchor.get(button);
         if (open) open();
         else {
+          // kept until the press ends: a menu that opens a moment later (its items read first) is the press's too
           activePress = { x: e.clientX, y: e.clientY, anchor: button };
-          try {
-            button.click();
-          } finally {
-            activePress = undefined;
-          }
+          button.click();
         }
         // set after its own click ran: the click that ends the press is the one eaten
         eaten = button;
@@ -580,23 +585,26 @@ export function installMenuPress(root: HTMLElement): () => void {
       { capture: true },
     ),
     // the click that ends the press is the press's: eaten wherever it lands (a release on the button, or by the
-    // common ancestor of the button and a row)
+    // common ancestor of the button and a row); a key's click (detail 0) never is
     on<MouseEvent>(
       root,
       'click',
       (e) => {
-        if (!eaten || releasing) return;
+        if (!eaten || releasing || e.detail === 0) return;
         e.stopImmediatePropagation();
         e.preventDefault();
         eaten = undefined;
       },
       { capture: true },
     ),
-    // a press whose release made no click (released outside the root): forgotten after it
+    // the press ends: forgotten after its click (released outside the root: no click comes)
     on(window, 'pointerup', () => {
       DomHost.clearTimeout(release);
-      release = DomHost.setTimeout(() => (eaten = undefined), 0);
+      release = DomHost.setTimeout(forget, 0);
     }),
+    // a press that never ends in a release here (cancelled, lost to a frame or another window): forgotten now
+    on(window, 'pointercancel', forget),
+    on(window, 'blur', forget),
   ];
   return () => {
     for (const off of offs) off();
