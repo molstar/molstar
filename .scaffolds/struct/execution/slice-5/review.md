@@ -77,6 +77,13 @@ Entries as `feedback.md` › How to add an entry:
   changes. After a reload the chunk is cached and loads before the structure, so it catches the load's events. To be
   checked together with the form above: both read state that something else filled before they existed.
 
+### The sequence band
+
+- The sequence band, unobserved residues (1TQN, ~261–268, the dashed loop in the canvas) — saw: their columns are bare
+  black, which reads as a gap in the band rather than as residues — expected: a grey background on unobserved residues
+  (the author: "unobserved residues should have gray background maybe?"), as in Seq*'s own track conventions, so the
+  range stays readable and selectable — minor, question — shots/review-band-unobserved.webp — decision: open
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
