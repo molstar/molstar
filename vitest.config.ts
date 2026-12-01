@@ -45,7 +45,8 @@ const tags = [
 // imported by another runs its medium tests in its own file only, as `points.test.ts` in `renderer.test.ts`). The heavy
 // lane imports every file: helpers tag its tests (`itWithin`, Seq*'s smoke stories), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
-const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+jsdom\b/m;
+// a DOM environment (jsdom, happy-dom): its files share workers apart from the Node files
+const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),
 })
