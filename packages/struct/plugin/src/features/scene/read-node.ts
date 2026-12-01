@@ -56,7 +56,7 @@ export function readNodeCommand(
       if (!definition || !params) return { changed: false, data: null };
       // a structure representation's form lists the catalog, never only what has loaded (plugin › Themes › Catalog)
       if (cell.transform.transformer === StructureRepresentation3D) {
-        const wide = lookCatalogDefinition(config, engine, definition, params as Record<string, unknown>);
+        const wide = await lookCatalogDefinition(config, engine, definition, params as Record<string, unknown>);
         return { changed: false, data: { params, definition: wide.definition, pending: wide.pending } };
       }
       return { changed: false, data: { params, definition } };

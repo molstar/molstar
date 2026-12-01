@@ -3269,13 +3269,13 @@ Every representation type, color theme and size theme a form may offer, register
 the lazy types (`LazyRepresentations`: v5's registry beyond cartoon, ball and stick, spacefill — backbone, carbohydrate,
 ellipsoid, gaussian surface and volume, label, line, molecular surface, orientation, plane, point, putty), the lazy and
 engine color themes (`LazyThemes`, `EngineColorThemeNames`), a lazy extension's themes, the uncertainty size theme; each
-by the provider's own label and category, kept beside its loader so listing loads nothing (a test holds them to the
-providers'). `scene.read-node` of a structure representation lists them in its `type`, `colorTheme` and `sizeTheme`
-(`lookCatalogDefinition`: appended, their case an empty group until loaded, the current choice always listed though it
-no longer applies) and names them in `pending`; `representation.update` registers a pick (`ensureLookNames`) before its
-option is looked up, one picked before it loaded (its case empty) taking its case's defaults. Why: a form built from the
-engine's definition listed only what was registered then, so v5's types and most themes were never offered
-(§late-parts-read-now).
+by the provider's own label and category, kept beside its loader so listing loads no theme (`choices.ts`, a chunk of its
+own loaded at the first form's read; a test holds them to the providers'). `scene.read-node` of a structure
+representation lists them in its `type`, `colorTheme` and `sizeTheme` (`lookCatalogDefinition`: appended, their case an
+empty group until loaded, the current choice always listed though it no longer applies) and names them in `pending`;
+`representation.update` registers a pick (`ensureLookNames`) before its option is looked up, one picked before it loaded
+(its case empty) taking its case's defaults. Why: a form built from the engine's definition listed only what was
+registered then, so v5's types and most themes were never offered (§late-parts-read-now).
 
 ### Look
 

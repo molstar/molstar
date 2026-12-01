@@ -26,7 +26,7 @@ import { themeCommands } from './theme-commands.js';
 import { PaletteLevel, StructThemesModel } from './themes.js';
 import { EngineWrappedPresets, type WrappedPreset } from './wrapped.js';
 import { type LookNames, LookRegistry } from './lazy.js';
-import { type CatalogDefinition, catalogDefinition } from './choices.js';
+import type { CatalogDefinition, catalogDefinition } from './choices.js';
 
 export {
   CommonPresetParams,
@@ -203,14 +203,16 @@ export async function ensureLookNames(config: object, names: LookNames): Promise
  * the unloaded types and themes by name, label and category, the current one always; the definition as it is without
  * the look.
  */
-export function lookCatalogDefinition(
+export async function lookCatalogDefinition(
   config: object,
   engine: Parameters<typeof catalogDefinition>[0],
   definition: Parameters<typeof catalogDefinition>[2],
   params: Parameters<typeof catalogDefinition>[3],
-): CatalogDefinition {
+): Promise<CatalogDefinition> {
   const registry = Parts.get(config)?.registry;
-  return registry ? catalogDefinition(engine, registry, definition, params) : { definition, pending: {} };
+  if (!registry) return { definition, pending: {} };
+  // a chunk of its own, loaded at the first form's read: the start bundle carries none of the catalog's names
+  return (await import('./choices.js')).catalogDefinition(engine, registry, definition, params);
 }
 
 export const Look: BuiltInFeature<LookOptions> = featureWithOptions<LookOptions>(
