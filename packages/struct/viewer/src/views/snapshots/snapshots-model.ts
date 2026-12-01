@@ -48,6 +48,8 @@ export interface EditorValues {
   readonly showFor: number;
   /** Seconds the camera eases into it (v5's camera transition); none: the step keeps no camera. */
   readonly camera?: number;
+  /** How the camera eases into it (v5's camera transition's easing), with `camera`. */
+  readonly cameraEasing?: string;
 }
 
 /** The picked step's transition (v5's frames), as the editor shows it: each frame's length in seconds. */
@@ -210,7 +212,9 @@ export class SnapshotsPanelModel {
             key: s.key,
             description: s.description,
             showFor: (s.durationMs ?? delay) / 1000,
-            ...(s.cameraMs !== undefined ? { camera: s.cameraMs / 1000 } : {}),
+            ...(s.cameraMs !== undefined
+              ? { camera: s.cameraMs / 1000, cameraEasing: s.cameraEasing ?? 'linear' }
+              : {}),
           }
         : undefined;
     });
@@ -434,11 +438,15 @@ export class SnapshotsPanelModel {
     });
   }
 
-  /** Seconds the camera eases into the picked step (`snapshot.set-camera-transition`; 0: it jumps). */
-  setCamera(seconds: number) {
+  /** Seconds the camera eases into the picked step and how (`snapshot.set-camera-transition`; 0: it jumps). */
+  setCamera(seconds: number, easing?: string) {
     const key = this.picked.value;
     if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
-    return this.#run('snapshot.set-camera-transition', { key, ms: Math.round(seconds * 1000) });
+    return this.#run('snapshot.set-camera-transition', {
+      key,
+      ms: Math.round(seconds * 1000),
+      ...(easing ? { easing } : {}),
+    });
   }
 
   /** The scene as a frame of the picked step's transition (`snapshot.add-frame`; the first makes the transition). */

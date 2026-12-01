@@ -159,6 +159,30 @@ describe('Density streaming', () => {
     expect(m.state.value).toMatchObject({ view: 'auto' });
     expect(m.canBoxify.value).toBe(false);
 
+    // v5's view params, each shown for its view: auto's selection detail, around the camera its radius (of the field of
+    // view) and dynamic detail, a fixed box's corners
+    const shownFor = (view: string) =>
+      Object.entries(form.params)
+        .filter(([, p]) => !(p as { hideIf?: (v: object) => boolean }).hideIf?.({ ...form.values.value, view }))
+        .map(([k]) => k);
+    expect(shownFor('auto')).toEqual(['view', 'radius', 'detail', 'selectionDetail']);
+    expect(shownFor('camera-target')).toEqual(['view', 'cameraRadius', 'detail', 'dynamicDetail']);
+    expect(shownFor('box')).toEqual(['view', 'detail', 'bottomLeft', 'topRight']);
+    form.set('selectionDetail', 1);
+    await settled();
+    expect(m.state.value).toMatchObject({ view: 'auto', selectionDetail: 1 });
+    form.set('view', 'camera-target');
+    await settled();
+    const camera = m.formFor(m.state.value!);
+    expect(camera.values.value).toMatchObject({ cameraRadius: 0.5, dynamicDetail: 0 });
+    camera.set('cameraRadius', 0.3);
+    await settled();
+    camera.set('dynamicDetail', 1);
+    await settled();
+    expect(m.state.value).toMatchObject({ view: 'camera-target', radius: 0.3, dynamicDetail: 1 });
+    form.set('view', 'auto');
+    await settled();
+
     // a channel's params (v5's): its color, opacity, wireframe, its eye
     const channel = m.channelForm(m.state.value!.channels[0].name);
     channel.set('color', 0x112233);

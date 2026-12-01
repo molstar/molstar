@@ -44,6 +44,8 @@ declare module '../../commands/table.js' {
     'camera.reset': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
     'camera.back': Cmd<{ view?: string }>;
     'camera.orient': Cmd<{ view?: string; target?: TargetInput; durationMs?: number }>;
+    /** v5's Reset Axes: the Cartesian axes along the screen's (X right, Y up), the target and distance kept. */
+    'camera.reset-axes': Cmd<{ view?: string; durationMs?: number }>;
     'camera.set-projection': Cmd<{ view?: string; projection: 'perspective' | 'orthographic'; fov?: number }>;
     'camera.snapshot': Cmd<{ view?: string }, CameraState>;
     'camera.set': Cmd<{ view?: string; camera: Partial<CameraState>; durationMs?: number }>;
@@ -254,6 +256,24 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  // v5's Reset Axes beside Orient (its viewport's camera controls): the engine's `resetAxes`, eased as every move
+  const resetAxes: StructCommand<ViewArg & { durationMs?: number }> = {
+    id: 'camera.reset-axes',
+    title: 'Reset axes',
+    category: 'Camera',
+    effect: 'view',
+    view: true,
+    safe: true,
+    when,
+    params: () => ({
+      ...viewParam,
+      durationMs: optional(PD.Numeric(config.camera.transition.durationMs, { min: 0 })),
+    }),
+    async run(args) {
+      return move(args, () => engine.managers.camera.resetAxes(duration(args), ease()), 'Axes reset');
+    },
+  };
+
   const back: StructCommand<ViewArg> = {
     id: 'camera.back',
     title: 'Previous camera',
@@ -361,7 +381,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     () => SavedViews.has(ctx.config),
   );
 
-  return [frame, reset, back, orient, setProjection, snapshot, set, ...saveView];
+  return [frame, reset, back, orient, resetAxes, setProjection, snapshot, set, ...saveView];
 }
 
 /** The atoms a target selects in each of its structures. */

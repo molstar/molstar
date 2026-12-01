@@ -15,7 +15,7 @@ import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
-import type { ExportPlan, ImageRequest, ImageResult } from './plan.js';
+import { DefaultImageQuality, type ExportPlan, type ImageRequest, type ImageResult } from './plan.js';
 import { gridOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
@@ -171,7 +171,7 @@ async function encode(px: Uint8Array, w: number, h: number, req: ImageRequest): 
   c2d.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
   return canvas.convertToBlob({
     type: `image/${format}`,
-    ...(req.quality !== undefined ? { quality: req.quality } : {}),
+    quality: req.quality ?? DefaultImageQuality,
   });
 }
 

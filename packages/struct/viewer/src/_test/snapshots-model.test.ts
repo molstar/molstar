@@ -277,4 +277,25 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     expect(plugin.models.snapshots.steps.value[0].durationMs).toBeUndefined();
     m.dispose();
   });
+
+  it("the camera's ease and its easing (v5's camera transition): one run with both, the editor shows them", async () => {
+    await reset();
+    const m = model();
+    await plugin.commands.run('snapshot.add', { title: 'A' });
+    await m.pick('a');
+    // a step that keeps a camera, as a view captures it (v5's default: animate 250 ms, linear)
+    const entry = (
+      plugin.models.snapshots as unknown as { entry(k: string): { snapshot: Record<string, unknown> } }
+    ).entry('a');
+    entry.snapshot.camera = { current: {}, transitionStyle: 'animate', transitionDurationInMs: 250 };
+    plugin.models.snapshots.sync();
+    expect(m.editor.value).toMatchObject({ camera: 0.25, cameraEasing: 'linear' });
+    await m.setCamera(0.5, 'cubic-in-out');
+    expect(runs.at(-1)).toEqual({
+      id: 'snapshot.set-camera-transition',
+      args: { key: 'a', ms: 500, easing: 'cubic-in-out' },
+    });
+    expect(m.editor.value).toMatchObject({ camera: 0.5, cameraEasing: 'cubic-in-out' });
+    m.dispose();
+  });
 });

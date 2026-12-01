@@ -12,8 +12,8 @@ import type { DataType } from '@molstar/core/util/data-source';
 
 export { ccp4Map } from '../../../testing.js';
 
-/** A density server's header for an entry: one sampling, two channels (2Fo-Fc, Fo-Fc), one detail level. */
-export function densityHeader(n = 9) {
+/** A density server's header for an entry: one sampling, two channels (2Fo-Fc, Fo-Fc), `levels` detail levels (one). */
+export function densityHeader(n = 9, levels = 1) {
   const info = { mean: 0, min: -1, max: 1, sigma: 0.25 };
   return {
     formatVersion: '1.0.0',
@@ -25,7 +25,7 @@ export function densityHeader(n = 9) {
     valueType: 'float32',
     blockSize: 96,
     sampling: [{ byteOffset: 0, rate: 1, sampleCount: [n, n, n], valuesInfo: [info, info] }],
-    availablePrecisions: [{ precision: 0, maxVoxels: 1_000_000 }],
+    availablePrecisions: Array.from({ length: levels }, (_, i) => ({ precision: i, maxVoxels: 1_000_000 * 8 ** i })),
     isAvailable: true,
   };
 }

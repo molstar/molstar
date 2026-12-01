@@ -17,6 +17,7 @@ import { Keys } from '../../keys/index.js';
 import { setTransientCells } from '../../../engine/transient-cells.js';
 import { transientFilter } from '../../../engine/transient-filter.js';
 import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 
 // The story (plugin › Session › Snapshots): its list edits are saved, not undone; applying and playing are viewing,
 // on the clock port; the story's keys through the keymap (the keys feature composed).
@@ -159,6 +160,27 @@ describe('the story', () => {
     p.models.snapshots.sync();
     expect(p.models.snapshots.steps.value[0].cameraMs).toBe(250);
     await expect(p.run('snapshot.set-camera-transition', { key: 'eased', ms: -1 })).rejects.toThrow(/ms/);
+  });
+
+  it("the camera's easing into a step (v5's, linear by default): kept with its duration, applied by the engine", async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    try {
+      await p.run('snapshot.add', { title: 'eased' });
+      expect(p.models.snapshots.steps.value[0]).toMatchObject({ cameraMs: 250, cameraEasing: 'linear' });
+      await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 600, easing: 'cubic-in-out' });
+      expect(p.models.snapshots.steps.value[0]).toMatchObject({ cameraMs: 600, cameraEasing: 'cubic-in-out' });
+      // a duration alone keeps the easing
+      await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 500 });
+      expect(p.models.snapshots.steps.value[0]).toMatchObject({ cameraMs: 500, cameraEasing: 'cubic-in-out' });
+      await p.run('snapshot.apply', { key: 'eased' });
+      expect(standIn.moves.at(-1)).toMatchObject({ durationMs: 500, easing: 'cubic-in-out' });
+      await expect(
+        p.run('snapshot.set-camera-transition', { key: 'eased', ms: 500, easing: 'bouncy' }),
+      ).rejects.toThrow(/easing/);
+    } finally {
+      p.plugin.detachCanvas();
+    }
   });
 
   it('play steps on the clock: each step shows for its duration, then the next; stop ends it', async () => {

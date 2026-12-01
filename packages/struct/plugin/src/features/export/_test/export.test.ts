@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { inflate } from '@molstar/core/util/zip/zip';
 import type { SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
@@ -280,6 +280,35 @@ describe('one image path: export.image and StructView.image', () => {
     expect(progress).toContain('Rendering 4 of 9 tiles');
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.export.effects-off')).toHaveLength(1);
     expect(fake.props.at(-1)).toMatchObject({ postprocessing: { bloom: { name: 'off' } } });
+  });
+
+  it("JPEG and WebP encode at v5's quality, 0.9, unless the request gives one", async () => {
+    const asked: { type?: string; quality?: number }[] = [];
+    class Offscreen {
+      getContext() {
+        return { putImageData() {} };
+      }
+      async convertToBlob(o: { type?: string; quality?: number }) {
+        asked.push(o);
+        return new Blob([new Uint8Array(4)], { type: o.type });
+      }
+    }
+    class Data {}
+    vi.stubGlobal('OffscreenCanvas', Offscreen);
+    vi.stubGlobal('ImageData', Data);
+    try {
+      await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+      await p.run('export.image', { size: { width: 64, height: 64 }, format: 'jpeg' });
+      await p.run('export.image', { size: { width: 64, height: 64 }, format: 'webp', quality: 0.5 });
+      expect(asked).toEqual([
+        { type: 'image/jpeg', quality: 0.9 },
+        { type: 'image/webp', quality: 0.5 },
+      ]);
+      const params = p.command('export.image')!.params!() as { quality: { defaultValue: number } };
+      expect(params.quality.defaultValue).toBe(0.9);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('JPEG with no encoder on the platform (Node) fails with its code', async () => {

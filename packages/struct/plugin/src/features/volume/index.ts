@@ -93,9 +93,15 @@ export interface StreamingState {
   readonly kind?: string;
   readonly entry?: string;
   readonly server?: string;
-  readonly view?: NonNullable<SetStreamingArgs['view']> | 'off' | 'box';
+  readonly view?: NonNullable<SetStreamingArgs['view']> | 'off';
   readonly radius?: number;
   readonly detail?: number;
+  /** The static box's corners (`box`). */
+  readonly box?: { readonly min: readonly number[]; readonly max: readonly number[] };
+  /** Around the camera, the least detail inside the region. */
+  readonly dynamicDetail?: number;
+  /** `auto`'s detail around a selection. */
+  readonly selectionDetail?: number;
   /** The server's detail levels' words, by index. */
   readonly details: readonly string[];
   readonly channels: readonly StreamingChannel[];
@@ -138,11 +144,21 @@ export interface SetStreamingArgs {
   readonly structure: Ref;
   /** The Density row's eye; default on. */
   readonly on?: boolean;
-  readonly view?: 'auto' | 'selection' | 'camera-target' | 'cell';
-  /** Å around the selection or the target; default `config.volume.streaming.radius`. */
+  /** v5's views: `box` a static box (`box`'s corners; default the structure's bounds). */
+  readonly view?: 'auto' | 'selection' | 'camera-target' | 'cell' | 'box';
+  /**
+   * Å around the selection (`auto`, `selection`; default `config.volume.streaming.radius`); around the camera's target,
+   * v5's fraction of the field of view (0 to 1, default 0.5).
+   */
   readonly radius?: number;
   /** The server's detail level; default `config.volume.streaming.detail`. */
   readonly detail?: number;
+  /** v5's static box by its corners (`bottomLeft`, `topRight`, Å): the view becomes `box`. */
+  readonly box?: { readonly min: readonly number[]; readonly max: readonly number[] };
+  /** Around the camera: the least detail inside the region (v5's `dynamicDetailLevel`, default 0). */
+  readonly dynamicDetail?: number;
+  /** `auto`: the detail around a selection (v5's `selectionDetailLevel`, default 6, the server's highest at most). */
+  readonly selectionDetail?: number;
   readonly channels?: StreamChannels;
   /** Fetch again after a failure. */
   readonly retry?: boolean;
@@ -434,6 +450,15 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         ...commit,
         id: 'volume.set-streaming',
         title: 'Density streaming',
+        check: checks<SetStreamingArgs>((args) => {
+          const b = args.box;
+          if (b === undefined) return undefined;
+          const corner = (c: unknown) =>
+            Array.isArray(c) && c.length === 3 && c.every((x) => typeof x === 'number' && Number.isFinite(x));
+          if (corner(b.min) && corner(b.max) && b.min.every((x, i) => x <= b.max[i])) return undefined;
+          const code = 'struct.volume.bad-box';
+          return { message: codeMessage(code), code, field: 'box' };
+        }),
         // a channel's drag is one step (a transaction's sends carry one gesture, plugin › History)
         coalesce: 'volume.set-streaming',
         reshapesScene: true,
@@ -443,11 +468,16 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
           view: optional(
             PD.Select<NonNullable<SetStreamingArgs['view']>>(
               'auto',
-              PD.arrayToOptions(['auto', 'selection', 'camera-target', 'cell'] as const),
+              PD.arrayToOptions(['auto', 'selection', 'camera-target', 'cell', 'box'] as const),
             ),
           ),
           radius: optional(PD.Numeric(5, { min: 0, max: 50 })),
           detail: optional(PD.Numeric(3, { min: 0, step: 1 })),
+          box: optional(
+            PD.Value<{ min: readonly number[]; max: readonly number[] }>({ min: [0, 0, 0], max: [0, 0, 0] }),
+          ),
+          dynamicDetail: optional(PD.Numeric(0, { min: 0, step: 1 })),
+          selectionDetail: optional(PD.Numeric(6, { min: 0, step: 1 })),
           channels: optional(PD.Value<StreamChannels>({})),
           retry: optional(PD.Boolean(false)),
         }),

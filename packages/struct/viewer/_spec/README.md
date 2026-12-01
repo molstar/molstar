@@ -234,19 +234,19 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
   (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
   shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
-  Reset camera (Orient), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30), then More. Why
-  Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar shows only with a
-  selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask (2026-11-27). **More**
-  is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the button names it; a
-  divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its kinds: Distance,
-  Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools; Illumination, checked
-  while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an immersive session for the
-  canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it), checked while presenting,
-  `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence row picked, its inspector
-  below), then the layout (Layout modes, below). A More row keeps its toggle's check and its menu as a submenu; the rows
-  follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row appears, greys or ungreys as its
-  state changes, so nothing is decided before the shell is mounted (Fullscreen was greyed for good by the reason the
-  shell held before it knew). A row's run closes the menu.
+  Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30),
+  then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar
+  shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask
+  (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the
+  button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its
+  kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools;
+  Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an
+  immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
+  checked while presenting, `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence
+  row picked, its inspector below), then the layout (Layout modes, below). A More row keeps its toggle's check and its
+  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row
+  appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
+  greyed for good by the reason the shell held before it knew). A row's run closes the menu.
 - **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
   in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
   on, the canvas alone: v5's `expandToFullscreen`), Show controls or Hide controls (the rail and the panel,
@@ -772,6 +772,8 @@ person's.
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
+  v5's view params under View, each shown for its view: Auto's Selection detail, Around the camera's Radius (of the
+  field of view, 0 to 1) and Dynamic detail, a Fixed box's corners (Bottom left, Top right: `set-streaming { box }`).
 - **Every channel edit is a transaction** on `plugin.models.density` (`edit`, plugin › Volumes › Streaming): a marker's
   drag, a typed level, a color, each form row (a slider's press to release, ui params §2), one step each; the view reads
   the model, committed ⊕ pending, so the form, the markers and Scene's channel row ("2.10 σ") follow a drag in the same

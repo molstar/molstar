@@ -51,9 +51,33 @@ function detach() {
 describe('the camera commands', () => {
   it('need a view: without one each is blocked, `when` says why; `camera.frame` frames the pending camera', async () => {
     expect(p.plugin.commands.describe('camera.frame')).toMatchObject({ available: true });
-    for (const id of ['camera.reset', 'camera.back', 'camera.orient']) {
+    for (const id of ['camera.reset', 'camera.back', 'camera.orient', 'camera.reset-axes']) {
       expect(p.plugin.commands.describe(id)).toMatchObject({ available: false, reason: 'No view is attached' });
       expect(p.command(id)!.effect).not.toBe('commit');
+    }
+  });
+
+  it("reset axes (v5's): the Cartesian axes along the screen's, the target and distance kept, eased; Back undoes it", async () => {
+    const canvas = attach();
+    try {
+      // a turned camera: looking along x, z up
+      await p.run('camera.set', { camera: { position: [100, 5, 0], target: [0, 5, 0], up: [0, 0, 1] } });
+      const before = canvas.camera.getSnapshot();
+      const r = await p.run('camera.reset-axes');
+      expect(r.changed).toBe(true);
+      const after = canvas.camera.getSnapshot();
+      // X right, Y up: the camera looks down -z with y up, at the same target and distance
+      expect([...after.up].map((x) => Math.round(x))).toEqual([0, 1, 0]);
+      const dir = Vec3.normalize(Vec3(), Vec3.sub(Vec3(), after.target, after.position));
+      expect([...dir].map((x) => Math.round(x))).toEqual([0, 0, -1]);
+      expect(Vec3.distance(after.target, before.target)).toBeLessThan(1e-6);
+      expect(Vec3.distance(after.position, after.target)).toBeCloseTo(Vec3.distance(before.position, before.target));
+      expect(canvas.moves.at(-1)).toMatchObject({ durationMs: 250, easing: 'cubic-in-out' });
+      expect((await p.run('camera.reset-axes')).changed).toBe(false);
+      expect((await p.run('camera.back')).changed).toBe(true);
+      expect([...canvas.camera.getSnapshot().up].map((x) => Math.round(x))).toEqual([0, 0, 1]);
+    } finally {
+      detach();
     }
   });
 

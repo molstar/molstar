@@ -10,6 +10,7 @@
 // keys are its commands' own (`shortcut`, scope `canvas`: plugin › Keys): ← → a step, Space play or pause, `,` `.` the
 // animation a frame; the keys behavior's table changes them as every key.
 
+import { EasingParamDefinition, type EasingKind } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginState } from '@molstar/plugin/state';
 import type { Cmd, NoArgs } from '../../commands/table.js';
@@ -76,8 +77,8 @@ declare module '../../commands/table.js' {
     }>;
     /** The scene as it is now becomes a frame of the step's transition (`durationMs` long, default 1000). */
     'snapshot.add-frame': Cmd<{ key: string; durationMs?: number }>;
-    /** How long the camera eases into a step (ms; 0: it jumps; v5's camera transition). */
-    'snapshot.set-camera-transition': Cmd<{ key: string; ms: number }>;
+    /** How long and how the camera eases into a step (ms, 0: it jumps; v5's camera transition and its easing). */
+    'snapshot.set-camera-transition': Cmd<{ key: string; ms: number; easing?: EasingKind }>;
     'snapshot.clear': Cmd<{ confirm?: boolean }>;
     /** Its on-load commands, read through the link table, for the host to run as `link`. */
     'snapshot.apply': Cmd<{ key: string }, { onLoad: readonly LinkCommand[] }>;
@@ -265,12 +266,15 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     },
   };
   // `ms` outside 0–10,000 is refused by its param (`invalid`, naming it)
-  const setCameraTransition = byKey<{ key: string; ms: number }>(
+  const setCameraTransition = byKey<{ key: string; ms: number; easing?: EasingKind }>(
     'snapshot.set-camera-transition',
     'Set the camera transition',
-    () => ({ ms: PD.Numeric(250, { min: 0, max: 10000, step: 50 }) }),
+    () => ({
+      ms: PD.Numeric(250, { min: 0, max: 10000, step: 50 }),
+      easing: optional(EasingParamDefinition('linear')),
+    }),
     (a) =>
-      model.setCameraTransition(a.key, a.ms)
+      model.setCameraTransition(a.key, a.ms, a.easing)
         ? { message: a.ms > 0 ? `The camera eases into "${a.key}" in ${a.ms} ms` : `The camera jumps to "${a.key}"` }
         : { changed: false, message: `"${a.key}" keeps no camera` },
   );

@@ -220,6 +220,11 @@ export const VolumeCodes = {
     message: "{label}'s density could not be read: {message}",
     when: "`volume.set-streaming` whose server's header failed (Retry: `retry: true`)",
   },
+  'struct.volume.bad-box': {
+    class: 'invalid',
+    message: 'A box is two corners of three finite numbers, the first below the second',
+    when: "`volume.set-streaming` with a `box` that is not (v5's static box's corners)",
+  },
   'struct.volume.not-boxable': {
     class: 'failed',
     message: '{label}: the box cannot be made permanent: {message}',

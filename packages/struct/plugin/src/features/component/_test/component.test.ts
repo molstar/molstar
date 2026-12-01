@@ -40,11 +40,29 @@ describe('component.add: a component is a target', () => {
     expect(atoms(ref)).toBe(22);
   });
 
-  it('the same structure and target again returns the existing one, changed: false (EC-9)', async () => {
+  it('`checkExisting`: the same structure and target again returns the existing one, changed: false (EC-9)', async () => {
     const first = (await p.run<{ ref: string }>('component.add', { target: 'water' })).data!.ref;
-    const again = await p.run<{ ref: string }>('component.add', { target: { select: { keyword: 'water' } } });
+    const again = await p.run<{ ref: string }>('component.add', {
+      target: { select: { keyword: 'water' } },
+      checkExisting: true,
+    });
     expect(again).toMatchObject({ changed: false, data: { ref: first } });
     expect(p.models.scene.children(one.structure, 'components').value.filter((c) => c.id === first)).toHaveLength(1);
+  });
+
+  it("v5's default: without `checkExisting` the same target again is another component", async () => {
+    expect(
+      (p.command('component.add')!.params!() as { checkExisting: { defaultValue: boolean } }).checkExisting
+        .defaultValue,
+    ).toBe(false);
+    const first = (await p.run<{ ref: string }>('component.add', { target: 'water' })).data!.ref;
+    const again = await p.run<{ ref: string }>('component.add', { target: 'water' });
+    expect(again.changed).toBe(true);
+    expect(again.data!.ref).not.toBe(first);
+    const waters = p.models.scene
+      .children(one.structure, 'components')
+      .value.filter((c) => c.id === first || c.id === again.data!.ref);
+    expect(waters).toHaveLength(2);
   });
 
   it('reads a MolScript query, and `@<node>` names a component', async () => {
