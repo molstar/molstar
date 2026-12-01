@@ -17,6 +17,7 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Snapshots } from '../../snapshots/index.js';
 import { Animation } from '../index.js';
+import { Effects } from '../../effects/index.js';
 
 // v5's state animations as commands (plugin › Animation), stepped on a manual clock: the cells they make are a drawing
 // (not the document, never a step) and gone when they stop.
@@ -103,6 +104,31 @@ describe('animation.play and animation.stop (F-ANIM-3)', () => {
     expect(playing()).toBe('explode');
     expect(cells('spin-structure-representation-3d')).toHaveLength(0);
     await p.run('animation.stop', {});
+  });
+
+  it('a set effect is never driven: the same animation is refused, the effect’s t is as it was after play and stop', async () => {
+    const q = await sceneTestPlugin({ features: [...sceneFeatures(), Snapshots, Animation, Effects], clock });
+    const e1 = await load1cbs(q.engine);
+    await q.run('structure.explode', { t: 0.4 });
+    const cell = () =>
+      [...q.engine.state.data.cells.values()].find(
+        (c) => c.transform.transformer.definition.name === 'explode-structure-representation-3d',
+      )!;
+    await expect(q.run('animation.play', { animation: 'explode', durationMs: 400 })).rejects.toMatchObject({
+      code: 'struct.animation.effect-set',
+    });
+    expect(cell().transform.params).toEqual({ t: 0.4 });
+    // another animation plays beside it, and leaves it
+    await q.run('animation.play', { animation: 'spin', durationMs: 400 });
+    await q.run('animation.stop', {});
+    expect(cell().transform.params).toEqual({ t: 0.4 });
+    // nothing shown: nothing to animate, said
+    await q.run('representation.remove', { ref: e1.cartoon });
+    await q.run('structure.explode', { t: 0 }).catch(() => undefined);
+    await expect(q.run('animation.play', { animation: 'spin' })).rejects.toMatchObject({
+      code: 'struct.animation.cannot',
+    });
+    await q.dispose();
   });
 
   it('refuses what cannot play with its code: an unknown name, the interpolation of fewer than two snapshots', async () => {

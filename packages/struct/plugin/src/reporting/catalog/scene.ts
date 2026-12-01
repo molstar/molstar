@@ -201,6 +201,11 @@ export const LookCodes = {
     message: '"{color}" is no color',
     when: '`structure.bounding-box` with a color that reads as none',
   },
+  'struct.animation.effect-set': {
+    class: 'failed',
+    message: '{message}',
+    when: '`animation.play` of unwind or explode while the same effect is set (`structure.unwind`, `structure.explode`)',
+  },
   'struct.animation.cannot': {
     class: 'failed',
     message: '{reason}',

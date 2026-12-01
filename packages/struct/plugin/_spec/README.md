@@ -1106,6 +1106,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.theme.not-applicable`            | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310)                                  |
 | `struct.effects.no-representation`       | failed    | Nothing shown there to apply it to                                      | `structure.explode`, `unwind` or `theme-strength` on structures with no representation                                                                          |
 | `struct.effects.bad-color`               | invalid   | "{color}" is no color                                                   | `structure.bounding-box` with a color that reads as none                                                                                                        |
+| `struct.animation.effect-set`            | failed    | {message}                                                               | `animation.play` of unwind or explode while the same effect is set (`structure.unwind`, `structure.explode`)                                                    |
 | `struct.animation.cannot`                | failed    | {reason}                                                                | `animation.play` of an animation the engine says cannot play now (the interpolation with fewer than two snapshots)                                              |
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                                                   |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                                                     |
@@ -2561,7 +2562,10 @@ the canvas's; headless, a settle with `frames` steps them).
   are transient (Engine › Transient cells) while it plays, so the run is no step and the document is what it was; the
   filter is installed with the animation's start and removed with its stop. Why: the frames move a transformer's `t`,
   and a step that kept them would restore a half-played state.
-- The effects' own cells (Effects) carry other tags: a played animation never takes a set effect away.
+- The effects' own cells (Effects) carry other tags, and the animation never drives one: `animation.play` of unwind or
+  explode while that effect is set is `struct.animation.effect-set` (take the effect off first), so a stop never leaves
+  the document's cell at a frame's `t`. With no representation shown it is `struct.animation.cannot`, "Nothing shown to
+  animate".
 - A run that renders an animation (video export) plays the engine's animations through its engine hook (Ports):
   `engine/animations.ts` lists the exportable ones no feature registers for that hook; it is a module of its own, in no
   bundle but its importer's chunk.

@@ -18,7 +18,11 @@ import { AnimateAssemblyUnwind } from '@molstar/plugin/state/animation/built-in/
 import { AnimateUnitsExplode } from '@molstar/plugin/state/animation/built-in/explode-units';
 import { AnimateStateInterpolation } from '@molstar/plugin/state/animation/built-in/state-interpolation';
 import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { SpinStructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/animation';
+import {
+  ExplodeStructureRepresentation3D,
+  SpinStructureRepresentation3D,
+  UnwindStructureAssemblyRepresentation3D,
+} from '@molstar/plugin/state/transforms/structure/animation';
 import type { CommandRuns } from '../../commands/lazy.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
@@ -121,11 +125,36 @@ function engineAnimation(name: AnimationName, args: PlayAnimationArgs) {
   }
 }
 
+/** The transformer of the effect an animation would drive (Effects): such an effect and the animation exclude each other. */
+const EffectOf: Partial<Record<AnimationName, unknown>> = {
+  unwind: UnwindStructureAssemblyRepresentation3D,
+  explode: ExplodeStructureRepresentation3D,
+};
+
 export function animationRuns(ctx: StructFeatureContext): CommandRuns {
   const manager = () => ctx.engine.managers.animation;
   return {
     'animation.play': async (args: PlayAnimationArgs) => {
       const { anim, params } = engineAnimation(args.animation, args);
+      const state = ctx.engine.state.data;
+      // nothing shown, nothing to animate (the interpolation moves the tree's own params: it needs no representation)
+      if (
+        args.animation !== 'interpolate' &&
+        !state.selectQ((q) => q.ofType(PluginStateObject.Molecule.Structure.Representation3D)).length
+      )
+        throw codedError('struct.animation.cannot', 'Nothing shown to animate');
+      // a set effect (Effects) is the document's cell: the animation drives cells of its own, never that one
+      const effect = EffectOf[args.animation];
+      if (effect) {
+        const set = [...state.cells.values()].some(
+          (c) => c.transform.transformer === effect && c.transform.tags?.includes(`effect:${args.animation}`),
+        );
+        if (set)
+          throw codedError(
+            'struct.animation.effect-set',
+            `${anim.display.name} is set as an effect: take it off (structure.${args.animation} with t 0) to play it`,
+          );
+      }
       const can = anim.canApply?.(ctx.engine);
       if (can && !can.canApply) throw codedError('struct.animation.cannot', can.reason ?? 'Nothing for it to play on');
       // `play` stops what plays first (the engine's one animation), then starts: its cells made before it returns
