@@ -95,6 +95,11 @@ for (const s of steps) {
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
   const secs = ((Date.now() - t) / 1000).toFixed(0);
   console.log(`=== ${s.label}: exit ${r.status} · ${secs} s`);
+  // the quick lane's wall time against the budget (slice-6, TESTS): a breach is a line, not a failure; the merge decides
+  if (s.label.startsWith('unit')) {
+    const budget = 30;
+    console.log(`quick lane wall ${secs} s of a ${budget} s budget${Number(secs) > budget ? ' · OVER BUDGET' : ''}`);
+  }
   console.log(out.slice(-6).join('\n'));
   if (r.status !== 0) failed++;
 }

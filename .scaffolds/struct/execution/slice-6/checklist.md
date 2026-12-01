@@ -8,7 +8,8 @@
 
 <!-- Stage 1: the tests, alone -->
 
-- [ ] **TESTS** (strong) every Struct* and Seq* (next) test file classified and acted on; the quick lane's budget measured
+- [x] **TESTS** (strong, `1965a845b`: the layout check removed, two races fixed; the budget not met (a 28 s floor of
+      imports and jsdom), the medium moves dropped by the author; a second pass proposed) every Struct* and Seq* (next) test file classified and acted on; the quick lane's budget measured
       and recorded; the layout check removed; `merge-checks.mjs` printing the quick lane's time; no behaviour
       change
 
