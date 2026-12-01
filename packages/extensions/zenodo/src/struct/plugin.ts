@@ -131,12 +131,22 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       url: PD.Text(''),
       format: PD.Text(''),
       binary: PD.Boolean(false),
+      // a trajectory's two parts (`kind: 'trajectory'`): the topology's url, format and binary, the coordinates' url and format
+      topology: PD.Value<object | undefined>(undefined),
+      coordinates: PD.Value<object | undefined>(undefined),
     }),
     async run(args, _run, signal, options) {
-      // the plugin's own loads (v5's actions' counterparts) in a group of this run: its origin, its read scope, its step
+      // the plugin's own loads (v5's actions' counterparts) in a group of this run: its origin, its read scope, its step;
+      // each kind's args the load's own params (a trajectory's coordinates take no `binary`: their format says it)
       const [id, a] =
         args.kind === 'trajectory'
-          ? ['data.load-trajectory', { model: args.topology, coordinates: args.coordinates }]
+          ? [
+              'data.load-trajectory',
+              {
+                model: { url: args.topology.url, format: args.topology.format, binary: args.topology.binary },
+                coordinates: { url: args.coordinates.url, format: args.coordinates.format },
+              },
+            ]
           : args.kind === 'volume'
             ? ['data.load-volume', { url: args.url, format: args.format, binary: args.binary }]
             : args.kind === 'compressed'

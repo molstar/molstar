@@ -56,7 +56,12 @@ export interface ZenodoSource {
  */
 export type LoadArgs =
   | ({ readonly kind: 'structure' | 'volume' | 'compressed' } & ZenodoSource)
-  | { readonly kind: 'trajectory'; readonly topology: ZenodoSource; readonly coordinates: ZenodoSource };
+  | {
+      readonly kind: 'trajectory';
+      readonly topology: ZenodoSource;
+      /** No `binary`: a coordinates format says its own encoding (`data.load-trajectory`'s coordinates part). */
+      readonly coordinates: Omit<ZenodoSource, 'binary'>;
+    };
 
 /** A record id from what a person typed: digits, the DOI's or the link's trailing number; none: not one. */
 export function recordIdOf(text: string): string | undefined {

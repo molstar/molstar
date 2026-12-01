@@ -71,7 +71,8 @@ export function loadArgsOf(value: { name: string; params: unknown }): LoadArgs |
   const { name, params } = value;
   if (name === 'trajectory') {
     const p = params as { topology: string; coordinates: string };
-    return { kind: 'trajectory', topology: sourceOf(p.topology), coordinates: sourceOf(p.coordinates) };
+    const { binary: _, ...coordinates } = sourceOf(p.coordinates);
+    return { kind: 'trajectory', topology: sourceOf(p.topology), coordinates };
   }
   if (name === 'structure' || name === 'volume' || name === 'compressed')
     return { kind: name, ...sourceOf(params as string) };

@@ -7,6 +7,7 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { Zip } from '@molstar/core/util/zip/zip';
 import { afterEach, describe, expect, it } from 'vitest';
 import { recordIdOf, Zenodo, ZenodoCommandIds, type ZenodoListing } from '../struct-plugin.js';
 import { importParams, loadArgsOf, ZenodoSectionModel } from '../struct/section-model.js';
@@ -29,10 +30,49 @@ const Record = {
   files: [file('model.cif', 4096), file('traj.xtc', 1 << 20), file('notes.txt', 12), file('all.zip', 2048)],
 };
 
+/** 1TQN's eight fixture atoms over two frames, LAMMPS's text dump (a coordinates format of the plugin). */
+const lammps = () =>
+  [0, 1]
+    .map((t) =>
+      [
+        'ITEM: TIMESTEP',
+        `${t}`,
+        'ITEM: NUMBER OF ATOMS',
+        '8',
+        'ITEM: BOX BOUNDS pp pp pp',
+        '0 20',
+        '0 20',
+        '0 20',
+        'ITEM: ATOMS id type x y z',
+        ...Array.from({ length: 8 }, (_, i) => `${i + 1} 1 ${i * 1.5 + t} 0.0 0.0`),
+      ].join('\n'),
+    )
+    .join('\n');
+/** A Gaussian cube of 2×2×2 values (a volume format of the plugin, text). */
+const cube = () =>
+  [
+    'cube',
+    'test',
+    '1 0.0 0.0 0.0',
+    '2 1.0 0.0 0.0',
+    '2 0.0 1.0 0.0',
+    '2 0.0 0.0 1.0',
+    '1 0.0 0.0 0.0 0.0',
+    '0.1 0.2 0.3 0.4',
+    '0.5 0.6 0.7 0.8',
+    '',
+  ].join('\n');
+/** A ZIP of one mmCIF, made once. */
+let zipBytes: Uint8Array | undefined;
+const zipped = () => zipBytes;
+
 const served = () =>
   recordingAssets((url) => {
     if (url === Api) return JSON.stringify(Record);
     if (url === `${Api}/files/model.cif/content`) return hemeCif();
+    if (url === `${Api}/files/traj.lammpstrj/content`) return lammps();
+    if (url === `${Api}/files/map.cube/content`) return cube();
+    if (url === `${Api}/files/all.zip/content`) return zipped();
     return undefined;
   });
 
@@ -140,6 +180,40 @@ describe('Zenodo (Struct*)', () => {
     expect(model.importForm.value).toBeUndefined();
   });
 
+  it('each kind loads through its own load, one step each: a trajectory, a volume, an archive', async () => {
+    zipBytes = new Uint8Array(
+      (await Zip(
+        { 'inner.cif': new TextEncoder().encode(hemeCif()) as Uint8Array<ArrayBuffer> },
+        true,
+      ).run()) as ArrayBuffer,
+    );
+    const { p } = await setup();
+    const at = (name: string) => `${Api}/files/${name}/content`;
+    const steps = () => p.models.history.steps.value.length;
+    const cases: [string, object][] = [
+      [
+        'trajectory',
+        {
+          kind: 'trajectory',
+          topology: { url: at('model.cif'), format: 'mmcif', binary: false },
+          coordinates: { url: at('traj.lammpstrj'), format: 'lammpstrj' },
+        },
+      ],
+      ['volume', { kind: 'volume', url: at('map.cube'), format: 'cube', binary: false }],
+      ['compressed', { kind: 'compressed', url: at('all.zip'), format: 'zip', binary: true }],
+    ];
+    for (const [kind, args] of cases) {
+      const before = steps();
+      const r = await run(p, ZenodoCommandIds.load, args);
+      expect(r.ok, `${kind}: ${r.message}`).toBe(true);
+      await p.settle();
+      expect(steps(), kind).toBe(before + 1);
+    }
+    const kinds = p.models.scene.roots.value.map((n) => n.kind);
+    expect(kinds.filter((k) => k === 'structure').length).toBeGreaterThanOrEqual(2);
+    expect(kinds).toContain('volume');
+  });
+
   it('v5’s import types from the files: trajectory only with coordinates, none when nothing is readable', () => {
     const f = (name: string, kinds: string[], format?: string) =>
       ({ name, size: 1, url: `u/${name}`, kinds, format, binary: false }) as never;
@@ -151,7 +225,7 @@ describe('Zenodo (Struct*)', () => {
     ).toEqual({
       kind: 'trajectory',
       topology: { url: 'u/a.pdb', format: 'pdb', binary: false },
-      coordinates: { url: 'u/b.dcd', format: 'dcd', binary: true },
+      coordinates: { url: 'u/b.dcd', format: 'dcd' },
     });
     const none = importParams([f('n.txt', [])]);
     expect(none.type.defaultValue.name).toBe('');
