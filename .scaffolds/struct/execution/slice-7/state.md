@@ -6,7 +6,7 @@ Branch: `struct-viewer`   Head: `8edc5f09e`.
 
 Slice-6 is closed. Slice-7's `plan.md`, `checklist.md` and `findings.md` are written; Gate 0 passed (the two examples
 ported, `.v6`'s Prism and AI docs deleted, the fold-back merged; the lanes as planned: "we can finalize this slice and do
-the remove"). REMOVE runs alone.
+the remove"). REMOVE runs alone; RENAME starts on its merge (the author: "start RENAME after REMOVE merges"; briefed).
 
 ## In progress
 
