@@ -628,6 +628,41 @@ describe('the app: video export (lazy)', () => {
   });
 });
 
+describe('the app: the data extensions (PDBe, RCSB, wwPDB, Zenodo, G3D, backgrounds)', () => {
+  it('composes them: the lazy ones as stubs (their themes, presets, format and commands listed), the backgrounds’ styles offered, Home’s Zenodo section', async () => {
+    const ids = appPluginSpec().extensions?.map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining(['backgrounds', 'pdbe', 'rcsb', 'wwpdb', 'zenodo', 'g3d']));
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('zenodo');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const state = (id: string) => plugin.extensions.list.value.find((e) => e.id === id)?.state;
+      for (const id of ['pdbe', 'rcsb', 'wwpdb', 'zenodo', 'g3d']) expect(state(id), id).toBe('stub');
+      const themes = plugin.models.themes.catalog.value.map((t) => t.name);
+      expect(themes).toEqual(
+        expect.arrayContaining(['pdbe-structure-quality-report', 'rcsb-geometry-quality', 'rcsb-density-fit']),
+      );
+      const presets = plugin.models.presets.catalog.value.map((x) => x.id);
+      expect(presets).toEqual(expect.arrayContaining(['ext:rcsb-geometry-quality', 'ext:wwpdb-chemical-component']));
+      expect(plugin.models.formats.value.find((f) => f.id === 'g3d')).toMatchObject({ owner: 'g3d', state: 'lazy' });
+      for (const id of ['zenodo.list', 'zenodo.load', 'wwpdb.connections', 'rcsb.select-clashes', 'pdbe.domains'])
+        expect(plugin.commands.get(id as never), id).toBeDefined();
+      expect(plugin.models.canvas.backgroundStyles.value.map((s) => s.label)).toContain('Purple Nebula Skybox');
+      expect(viewer.shell.sections('home-import').value.map((s) => [s.id, s.title])).toEqual([
+        ['zenodo.home', 'Zenodo Import'],
+      ]);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});
+
 describe('the app: extensions’ icons', () => {
   type Iconed = { place: string; icon?: string };
   const places = () =>

@@ -91,7 +91,7 @@ export const WwpdbLoaded: StructExtension = {
   title: 'wwPDB',
   engineHook({ engine, registrar, models }) {
     Engines.set(models, engine);
-    registrar.add(() => Engines.delete(models));
+    registrar.add(() => void Engines.delete(models));
   },
   commands: (ctx) => commands(ctx.models),
 };

@@ -148,7 +148,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         async (group) => {
           const done = await group.run(id, a);
           if (!done.ok) throw codedError((done.detail?.code as never) ?? 'struct.data.load-failed', done.message);
-          said = done.message;
+          said = done.message ?? '';
           return done.value;
         },
         undefined,

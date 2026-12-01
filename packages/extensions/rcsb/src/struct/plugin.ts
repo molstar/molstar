@@ -176,7 +176,7 @@ export const RcsbLoaded: StructExtension = {
     engine.customModelProperties.register(ValidationReportProvider, false);
     registrar.add(() => engine.customModelProperties.unregister(ValidationReportProvider.descriptor.name));
     Engines.set(models, engine);
-    registrar.add(() => Engines.delete(models));
+    registrar.add(() => void Engines.delete(models));
   },
   commands,
   labels: [ValidationLabel],
