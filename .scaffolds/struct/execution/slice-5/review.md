@@ -28,6 +28,16 @@ Entries as `feedback.md` › How to add an entry:
   clipping?"; one shared icon-strip size) — shots/review-clipping-cut-icons.png as the reference — minor —
   shots/review-measure-icons.png — decision: open
 
+### The status toast
+
+- The status toast ("Loaded 1TQN", "Polymer shown as Molecular Surface", with Undo) — saw: the countdown bar under the
+  message runs right up to the Undo button, with no gap; it reads as an underline, out of step with the button —
+  expected: a better-styled section (the author: "wonder if there is a way to style this section better?") — minor,
+  question — shots/review-toast-bar-loaded.png, shots/review-toast-bar-shown-as.png — decision: open. Options to weigh:
+  (a) message and Undo as one pill, the bar along the pill's bottom edge, under both; (b) no bar, the countdown as a
+  thin ring or fill on the Undo button; (c) no countdown shown, the toast fading at its end. A shared `@molstar/ui`
+  toast pattern, mocked before it is built.
+
 ### PyMOL / VMD console
 
 - Console, `set transparency, 1.0, sele` and `set cartoon_transparency, 1, sele` (1TQN) — saw: "Made 164 atoms 0%
