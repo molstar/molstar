@@ -335,7 +335,8 @@ keeps its state (a canvas is not rebuilt).
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: the viewer's sequence band, back to what its content wants) does it; else the node takes the size the
   view measures (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
-  along the axis: a side panel wide enough for its labels), clamped as a resize.
+  along the axis: a side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows
+  rather than cuts), clamped as a resize.
 
 ### 3.4 Windows
 

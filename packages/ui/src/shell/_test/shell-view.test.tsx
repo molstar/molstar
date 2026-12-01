@@ -421,18 +421,20 @@ describe('ShellView: a resize bar’s double-click fits its pane (shell §3.3)',
     const node = m.groupNode(group.id)!;
     const bar = node.querySelector<HTMLElement>(':scope > [role="separator"]')!;
     expect(bar).toBeTruthy();
-    // a label cut by 160 px at the pane's least width (jsdom lays nothing out: the boxes stubbed)
+    // a label cut by 260 px at the pane's least width (jsdom lays nothing out: the boxes stubbed)
     const label = document.createElement('span');
     m.frame('home')!.append(label);
-    Object.defineProperty(label, 'scrollWidth', { get: () => 260 });
+    Object.defineProperty(label, 'scrollWidth', { get: () => 360 });
     Object.defineProperty(label, 'clientWidth', { get: () => 100 });
     const rect = vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 600 } as DOMRect);
     try {
       bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
       flush();
-      expect(railGroup(m.shell.layout.value)!.size).toBe(180 + 160);
+      expect(railGroup(m.shell.layout.value)!.size).toBe(180 + 260);
+      // never narrower than a column's default: a label cut by less gives the default (340)
+
       // its size put back for the read, then the layout's
-      expect(node.style.getPropertyValue('--msui-shell-size')).toBe('340px');
+      expect(node.style.getPropertyValue('--msui-shell-size')).toBe('440px');
       // a view that fits itself (a band following its content): its own fit, not the measure
       const fitted: string[] = [];
       const off = m.shell.setFitter('home', () => {

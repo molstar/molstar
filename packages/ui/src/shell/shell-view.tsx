@@ -52,6 +52,7 @@ import {
   DefaultGroupSize,
   DefaultWindowSize,
   findGroup,
+  DefaultColumnSize,
   MinGroupSize,
   MinPaneSize,
   findView,
@@ -996,7 +997,8 @@ function Splitter(props: { shell: ShellModel; id: string; dir: 'row' | 'column';
     const measured = fitSize(props.wrap, dir === 'row' ? 'width' : 'height', props.min, (px) =>
       props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
     );
-    shell.fit(id, measured);
+    // across: never narrower than a column's default (a form there reflows rather than cuts: its least would squeeze it)
+    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize));
   });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {
