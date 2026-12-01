@@ -21,4 +21,5 @@ SEQUENCE built; PLAYBACK what SHELL built (Snapshots): fresh agents, briefed fro
 
 1. Gate 0: the author's answers.
 2. TESTS' brief (`briefs/tests.md`), run alone; its merge with the budget recorded.
-3. PATTERNS-2 with SCENE-FORMS, then SEQUENCE-2 with PLAYBACK; Gate 1.
+3. On TESTS' merge, PATTERNS-2 and SCENE-FORMS start together (the author: "start PATTERNS-2 and SCENE-FORMS when
+   TESTS merges"; briefs written); then SEQUENCE-2 with PLAYBACK; Gate 1.
