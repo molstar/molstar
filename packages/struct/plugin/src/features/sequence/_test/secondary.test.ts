@@ -233,15 +233,16 @@ describe('copies', () => {
     expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [2, 12] }] }))).toBe(60);
     // a click on its residue selects it on every copy
     expect(await clickedUnits(q, ref, unit, 5)).toBe(60);
-    // every chain apart: a block a copy, each marking its own
+    // every chain apart: a section a chain (one here), its copies still one block marking them all
     const r = await q.commands.run('sequence.set-chains', { structure: ref, chains: 'all', apart: true });
     if (!r.ok) throw new Error(r.message);
     await q.settle();
-    const apart = nodes((q.models.sequence.current as SeqViewer).spec.root.value, 'unit');
-    expect(apart).toHaveLength(60);
-    expect(new Set(apart.map((n) => n.params?.operator)).size).toBe(60);
-    expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(1);
-    expect(await clickedUnits(q, ref, unit, 5)).toBe(1);
+    const apartRoot = (q.models.sequence.current as SeqViewer).spec.root.value;
+    const apart = nodes(apartRoot, 'unit');
+    expect(apart.map((n) => [n.params?.label, n.params?.operator])).toEqual([['A ×60', undefined]]);
+    expect(nodes(apartRoot, 'section').map((n) => n.id)).toEqual(['u0']);
+    expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(60);
+    expect(await clickedUnits(q, ref, unit, 5)).toBe(60);
   });
 
   it('twelve distinct chains of one entity (no assembly): a block each, named by its chain, never one ×12 block', async () => {

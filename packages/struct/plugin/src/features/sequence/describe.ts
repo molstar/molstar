@@ -58,15 +58,15 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
  * The copies of one polymer chain (its units under an assembly's operators) the band shows as one block when shown
  * together (plugin › Sequence, Band): its first copy's row standing for every copy, labelled with the count
  * (`A ×60`), naming no operator, so the link joins it to every copy and its hover and selection mark them all. Every
- * chain apart keeps a block a copy (each its own). Distinct chains of one entity stay blocks of their own.
+ * chain apart is a row a chain, its copies collapsed as together. Distinct chains of one entity stay blocks of their own.
  */
 export const CollapsedCopies = 10;
 
 /**
  * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
- * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. Shown
- * together, a chain of `CollapsedCopies` copies or more is one unit for them all (its first copy's row, its count, no
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. Together
+ * or apart, a chain of `CollapsedCopies` copies or more is one unit for them all (its first copy's row, its count, no
  * operator: the link joins every copy).
  */
 export function describeStructure(
@@ -85,7 +85,7 @@ export function describeStructure(
   const collapsed = new Set<string>();
   const units = all.filter((u) => {
     const c = chainOf(u);
-    if (band.apart || copies.get(c)! < CollapsedCopies) return true;
+    if (copies.get(c)! < CollapsedCopies) return true;
     if (collapsed.has(c)) return false;
     collapsed.add(c);
     return true;
