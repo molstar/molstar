@@ -9,6 +9,8 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import type { EngineLoop } from '../../../engine/loop.js';
+import type { ManualClock } from '../../../engine/ports.js';
 import type { CameraState } from '../index.js';
 
 let p: SceneTestPlugin;
@@ -169,6 +171,53 @@ describe('the camera model (plugin › Canvas › Camera)', () => {
       expect(model.view().value.target[0]).toBe(1);
     } finally {
       detach();
+    }
+  });
+});
+
+describe('the camera on a view the loop draws (a reset resolved at the next frame, as Canvas3D does)', () => {
+  it('after an idle gap, Reset then Orient each run a transition over the configured duration', async () => {
+    const standIn = standInCanvasHost(undefined, { deferredReset: true });
+    await p.plugin.attachCanvas(standIn.host);
+    const { clock, loop } = (p.plugin as unknown as { host: { clock: ManualClock; loop: EngineLoop } }).host;
+    const cam = standIn.canvas3d.camera;
+    const at = () => Vec3.clone(cam.state.position);
+    // a frame, and the next one the loop asks for while the canvas has work (after the frame's tick)
+    const step = async (ms: number) => {
+      clock.step(ms);
+      await loop.lastTick;
+    };
+    const drain = async () => {
+      for (let i = 0; i < 100 && clock.pendingFrames > 0; i++) await step(16);
+    };
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    const start = at();
+    const { durationMs } = p.plugin.config.camera.transition;
+    const ends: Vec3[] = [];
+    for (const id of ['camera.reset', 'camera.orient']) {
+      // the canvas idle for seconds: no frame asked for, the clock moves on
+      expect(clock.pendingFrames).toBe(0);
+      clock.step(5000);
+      const from = at();
+      await p.run(id);
+      // sampled across the duration: away from where it was, short of where it goes, until the duration is over
+      const samples: { d: number; moving: boolean }[] = [];
+      for (let t = 0; t <= durationMs + 50; t += 50) {
+        await step(50);
+        samples.push({ d: Vec3.distance(at(), from), moving: cam.transition.inTransition });
+      }
+      const to = at();
+      const total = Vec3.distance(to, from);
+      expect(total).toBeGreaterThan(1);
+      const during = samples.filter((x) => x.moving);
+      expect(during.length).toBeGreaterThanOrEqual(Math.floor(durationMs / 50) - 1);
+      for (let i = 1; i < during.length; i++) {
+        expect(during[i].d).toBeGreaterThan(during[i - 1].d);
+        expect(during[i].d).toBeLessThan(total);
+      }
+      expect(samples.at(-1)!.moving).toBe(false);
+      ends.push(to);
     }
   });
 });
