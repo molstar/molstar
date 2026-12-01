@@ -24,7 +24,7 @@ describe('heap: the control', () => {
     expect(controlCaught(refused)).toBe(true);
   });
 
-  it('passes on any other failure of the guard', () => {
+  it('rethrows any other failure of the guard', () => {
     const broken = () => {
       throw new Error('the fixture did not load');
     };

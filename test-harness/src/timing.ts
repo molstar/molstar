@@ -4,40 +4,39 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Wall-clock bounds, split over the lanes (AGENTS.md, Tests): a bounded test runs in the quick lane with no clock read,
-// its checks alone, and again in the heavy lane with its bounds, the best of a few runs (a run slowed by a burst on a
-// busy machine runs again, setup and all).
+// Wall-clock bounds over the lanes (AGENTS.md, Tests; _spec §6): a bounded test is registered once per lane. The quick
+// lane runs its checks with no clock read; the heavy lane checks its bounds too and passes when one of a few runs
+// holds them, a run slowed by a busy machine running again, setup and all.
 
 import { expect, it } from 'vitest';
 
-/** Runs `f` (a promise is awaited) and checks it took under `ms`; returns what `f` returned. */
+/** Runs `f` (awaiting a promise it returns) and checks it took under `ms`; returns what `f` returned. */
 export type Within = <T>(ms: number, f: () => T) => T;
 
-const unbounded: Within = (_ms, f) => f();
+/** The quick lane's: the clock is never read. */
+const free: Within = (_ms, f) => f();
 
-const bounded: Within = <T>(ms: number, f: () => T): T => {
-  const start = performance.now();
-  const check = () => expect(performance.now() - start, `under ${ms} ms`).toBeLessThan(ms);
-  const result = f();
-  if (result instanceof Promise) {
-    return result.then((value) => {
-      check();
-      return value;
-    }) as T;
+/** The heavy lane's: the time from the call to `f`'s result (a promise's settling) under `ms`. */
+const checked: Within = <T>(ms: number, f: () => T): T => {
+  const t0 = performance.now();
+  const assertBound = () => expect(performance.now() - t0, `took longer than its ${ms} ms bound`).toBeLessThan(ms);
+  const value = f();
+  if (!(value instanceof Promise)) {
+    assertBound();
+    return value;
   }
-  check();
-  return result;
+  return value.then((v) => (assertBound(), v)) as T;
 };
 
 /** Whether `within` checks its bounds (the heavy lane's run). */
-export const isBounded = (within: Within): boolean => within !== unbounded;
+export const isBounded = (within: Within): boolean => within !== free;
 
 /** Runs of a bounded test in the heavy lane: it passes if one of them holds its bounds. */
 export const BoundedTries = 3;
 
 /**
- * Registers `body` twice: in the quick lane with an unbounded `within`, and in the heavy lane, as
- * `<name>: within its time bounds`, with a bounded one, run up to `tries` times.
+ * Registers `body` for both lanes: as `name` with a free `within`, and as `<name>: within its time bounds` in the heavy
+ * lane with a checking one, run up to `tries` times.
  */
 export function itWithin(
   name: string,
@@ -45,43 +44,54 @@ export function itWithin(
   timeout?: number,
   options: { readonly tries?: number } = {},
 ): void {
-  it(name, { timeout }, () => body(unbounded));
   const retry = Math.max(0, (options.tries ?? BoundedTries) - 1);
-  it(`${name}: within its time bounds`, { tags: ['heavy'], timeout, retry }, () => body(bounded));
+  const lanes = [
+    { title: name, settings: { timeout }, within: free },
+    { title: `${name}: within its time bounds`, settings: { tags: ['heavy'], timeout, retry }, within: checked },
+  ];
+  for (const lane of lanes) it(lane.title, lane.settings, () => body(lane.within));
 }
 
-const elapsed = (f: () => unknown) => {
-  const start = performance.now();
+/** Milliseconds one call of `f` takes. */
+function timeOf(f: () => unknown): number {
+  const t0 = performance.now();
   f();
-  return performance.now() - start;
-};
+  return performance.now() - t0;
+}
 
-/** Checks `b` takes under `ratio` times `a`, the best of `rounds` alternating runs of each; runs each once unbounded. */
+/**
+ * Checks `b` runs in under `ratio` times what `a` takes, each timed at its best over `rounds` turns that alternate
+ * them; a free `within` runs each once, untimed.
+ */
 export function ratioWithin(within: Within, ratio: number, a: () => unknown, b: () => unknown, rounds = 5): void {
   if (!isBounded(within)) {
     a();
     b();
     return;
   }
-  let bestA = Number.POSITIVE_INFINITY;
-  let bestB = Number.POSITIVE_INFINITY;
-  for (let k = 0; k < rounds; k++) {
-    bestA = Math.min(bestA, elapsed(a));
-    bestB = Math.min(bestB, elapsed(b));
+  const best = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  const pair = [a, b];
+  for (let round = 0; round < rounds; round++) {
+    pair.forEach((f, k) => {
+      best[k] = Math.min(best[k], timeOf(f));
+    });
   }
-  expect(bestB, `best ${bestB.toFixed(3)} ms against ${ratio}× ${bestA.toFixed(3)} ms`).toBeLessThan(ratio * bestA);
+  const [bestA, bestB] = best;
+  const what = `${bestB.toFixed(3)} ms is not under ${ratio}× ${bestA.toFixed(3)} ms (each the best of ${rounds})`;
+  expect(bestB, what).toBeLessThan(ratio * bestA);
 }
 
-/** `within(ms, f)` held by any of `tries` runs (the last failure thrown); unbounded, `f` once. */
+/** `within(ms, f)` held by one of `tries` attempts, else the last attempt's failure; a free `within` calls `f` once. */
 export function bestOf<T>(within: Within, ms: number, f: () => T, tries = 3): T {
   if (!isBounded(within)) return f();
-  let failure: unknown;
-  for (let k = 0; k < tries; k++) {
+  const attempt = (left: number): T => {
     try {
       return within(ms, f);
     } catch (e) {
-      failure = e;
+      if (left <= 1) throw e;
+      return attempt(left - 1);
     }
-  }
-  throw failure;
+  };
+  if (tries < 1) throw new Error('bestOf needs at least one try');
+  return attempt(tries);
 }

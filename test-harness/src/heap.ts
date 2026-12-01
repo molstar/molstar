@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The heap tier's guards: what a run leaves on the heap once collected around it, and how that grows with the run's
+// The heap tier's guards (_spec §7): what a run leaves on the heap once collected around it, and how that grows with the run's
 // length. A measured run must see no collection (the heap config fixes a 64 MB young generation, `heapTests` in
 // `vitest.mjs`); one that does is run again, and refused the second time. `leak` is the positive control every guard
 // runs: a step that keeps one more small object proves the guard can see it.

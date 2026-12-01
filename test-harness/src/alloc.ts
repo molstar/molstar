@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Bytes of JavaScript objects one call of a step allocates, read from the collector's accounts (`gc-account.ts`), so
+// Bytes of JavaScript objects one call of a step allocates (_spec §1, §2), read from the collector's accounts, so
 // a window may hold collections and still add up. Compiled code grows other spaces and is counted apart: a window that
 // compiles is not yet warm. The reading's own cost (the statistics objects it builds) is measured once per process on
 // empty windows and taken off every window. Meant for the quick tier's flags (`perfTests` in `vitest.mjs`), correct

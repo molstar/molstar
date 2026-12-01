@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A case of the quick allocation tier (`perfTests` in `vitest.mjs`): its bytes a step, read against the package's
+// A case of the quick allocation tier (_spec §3; `perfTests` in `vitest.mjs`): its bytes a step, read against the package's
 // baseline, and a positive control (the same step plus a known leak) that the measurement must see. The control's leak
 // is `leak`'s 88 bytes for a step that allocates little and steadily; a step of kilobytes, or one whose windows
 // disagree by more than a few bytes, gets a leak scaled to it, or the leak would hide in its noise.
@@ -78,12 +78,30 @@ export interface QuickTask {
   meta: { alloc?: AllocRecord[] };
 }
 
-// `leak` optimized before any control runs, once a process
+// `leak` optimized once a process, before a control first runs it
 for (let k = 0; k < 20_000; k++) leak(k);
 
+/** The control of a case: its step plus a leak of `bytes` a step, measured from a cold start (_spec §3). */
+function measureControl(step: (i: number) => void, bytes: number, steps: number): Alloc {
+  const withLeak = bytes === LEAK_BYTES ? leaking(step) : leakingBytes(step, bytes);
+  const warm = Math.max(steps, 40);
+  return measureBytesPerStep(withLeak, { warmSteps: warm, steps, windows: 3, maxWarmSteps: warm });
+}
+
+/** The case's bytes a step within its baseline's allowance; a case without a baseline is new and passes. */
+function holdToBaseline(id: string, r: Alloc, baseline: number | undefined) {
+  if (baseline === undefined || inject('perfUpdate')) return;
+  const most = baseline + allowance(baseline, inject('perfThreshold'));
+  expect(
+    r.bytesPerStep,
+    `${id} allocates more than its baseline of ${baseline} B a step allows (${r.note})`,
+  ).toBeLessThanOrEqual(most);
+}
+
 /**
- * Measures `step`, records it as `id`, holds it to the baseline (unless updating) and checks that its control is seen:
- * at least three quarters of the control's leak over the case.
+ * Measures `step` as the case `id`: its bytes a step, held to the package's baseline unless updating, and its control,
+ * which must read at least three quarters of its leak above the case. The records go on the task first, so a failing
+ * case still shows in the report.
  */
 export function quickCase(
   task: QuickTask,
@@ -93,31 +111,22 @@ export function quickCase(
 ): { r: Alloc; c?: Alloc } {
   const r = measureBytesPerStep(step, options);
   const baseline = inject('perfBaseline')[id];
-  task.meta.alloc ??= [];
-  const records = task.meta.alloc;
+  const records = (task.meta.alloc ??= []);
   records.push({ id, bytesPerStep: r.bytesPerStep, baseline, note: r.note });
-
-  let c: Alloc | undefined;
-  let controlBytes = 0;
-  if (options.control !== false) {
-    const steps = options.steps ?? 1_000;
-    const warm = Math.max(steps, 40);
-    controlBytes = scaledBytes(r);
-    const control = controlBytes === LEAK_BYTES ? leaking(step) : leakingBytes(step, controlBytes);
-    c = measureBytesPerStep(control, { warmSteps: warm, steps, windows: 3, maxWarmSteps: warm });
-    const prefix = controlBytes === LEAK_BYTES ? '' : `${controlBytes} B control; `;
-    records.push({
-      id: `${id} +leak`,
-      bytesPerStep: c.bytesPerStep,
-      control: c.bytesPerStep - r.bytesPerStep,
-      note: prefix + c.note,
-    });
+  if (options.control === false) {
+    holdToBaseline(id, r, baseline);
+    return { r };
   }
 
-  if (!inject('perfUpdate') && baseline !== undefined) {
-    const bound = baseline + allowance(baseline, inject('perfThreshold'));
-    expect(r.bytesPerStep, `${id}: ${r.note}; baseline ${baseline}`).toBeLessThanOrEqual(bound);
-  }
-  if (c) expect(c.bytesPerStep - r.bytesPerStep, `${id} +leak: ${c.note}`).toBeGreaterThan(0.75 * controlBytes);
+  const leakBytes = scaledBytes(r);
+  const c = measureControl(step, leakBytes, options.steps ?? 1_000);
+  const seen = c.bytesPerStep - r.bytesPerStep;
+  const scaledNote = leakBytes === LEAK_BYTES ? '' : `scaled leak ${leakBytes} B; `;
+  records.push({ id: `${id} +leak`, bytesPerStep: c.bytesPerStep, control: seen, note: scaledNote + c.note });
+
+  holdToBaseline(id, r, baseline);
+  expect(seen, `${id}: the control's leak of ${leakBytes} B a step was not seen (${c.note})`).toBeGreaterThan(
+    0.75 * leakBytes,
+  );
   return { r, c };
 }

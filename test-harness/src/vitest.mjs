@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Config parts of the opt-in tiers, for a package's own Vitest config to spread: sources through `molstar-src`, the
+// Config parts of the opt-in tiers (_spec §4, §7), for a package's own Vitest config to spread: sources through `molstar-src`, the
 // heap tier (`*.heap.ts`, one fork at a time, a young generation large enough that a measured run sees no
 // collection) and the quick allocation tier (`*.quick.ts`, a 1 MB young generation and early tier-up so a step settles
 // in a few thousand calls, read against `<dir>/_test/perf-baseline.json`). Plain JavaScript: configs load it natively.
@@ -37,14 +37,15 @@ const QuickFlags = [
   '--minimum-invocations-after-ic-update=50',
 ];
 
-const nodeOnly = [...BROWSER_DIRS, '**/node_modules/**'];
+/** A fresh list a config, so one config editing its own leaves the others' alone. */
+const nodeOnly = () => [...BROWSER_DIRS, '**/node_modules/**'];
 
 /** The heap tier: `_test/**\/*.heap.ts`, files one after another, each fork under `GUARD_FLAGS`. */
 export const heapTests = () => ({
   ...SOURCES,
   test: {
     include: ['_test/**/*.heap.ts'],
-    exclude: nodeOnly,
+    exclude: nodeOnly(),
     passWithNoTests: true,
     pool: 'forks',
     fileParallelism: false,
@@ -66,7 +67,7 @@ export const perfTests = (dir) => {
     ...SOURCES,
     test: {
       include: ['_test/**/*.quick.ts'],
-      exclude: nodeOnly,
+      exclude: nodeOnly(),
       passWithNoTests: true,
       pool: 'forks',
       execArgv: flags ? flags.split(' ') : QuickFlags,

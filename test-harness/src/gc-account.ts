@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Allocation read from the collector's own books. Between two readings of a heap quantity, every collection the
+// Allocation read from the collector's own books (_spec §1). Between two readings of a heap quantity, every collection the
 // `GCProfiler` saw splits the span: what the quantity gained up to each collection was allocated, what the collection
 // freed was not. So a span with any number of collections still adds up exactly.
 

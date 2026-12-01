@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The quick tier's reporter: the records the cases left on their tests' meta (`quickCase` in `quick.ts`) as one table
+// The quick tier's reporter (_spec §4): the records the cases left on their tests' meta (`quickCase` in `quick.ts`) as one table
 // against the baseline, the cases that moved, and under `--update` the baseline written anew (controls never are).
 // Plain JavaScript, a Vitest reporter by shape: the configs load it natively.
 
@@ -13,7 +13,7 @@ import { dirname } from 'node:path';
 
 /** @typedef {{ id: string; bytesPerStep: number; baseline?: number; control?: number; note: string }} AllocRecord */
 
-/** A move this small (bytes a step), or under 2 % of the baseline, is not reported. */
+/** A move is reported from this many bytes a step, or from 2 % of a larger baseline; a smaller one is not. */
 const Warn = 1;
 
 /** @param {number | undefined} x */
@@ -43,30 +43,40 @@ export class PerfReporter {
     if (alloc) this.records.push(...alloc);
   }
 
+  /**
+   * The rows of the table, sorted by case, each with its delta to the baseline and its flag.
+   *
+   * @param {AllocRecord[]} records
+   */
+  rowsOf(records) {
+    return [...records]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((r) => {
+        const delta = r.baseline === undefined ? undefined : r.bytesPerStep - r.baseline;
+        return { r, delta, flag: this.flag(r, delta) };
+      });
+  }
+
   onTestRunEnd() {
-    if (!this.records.length) return;
-    const rows = [...this.records].sort((a, b) => a.id.localeCompare(b.id));
-    const width = Math.max(...rows.map((r) => r.id.length));
-    /** @type {string[]} */
-    const moved = [];
-    const lines = [
-      `${'case'.padEnd(width)}  ${'B/step'.padStart(9)} ${'baseline'.padStart(9)} ${'delta'.padStart(9)}  note`,
-    ];
-    for (const r of rows) {
-      const delta = r.baseline === undefined ? undefined : r.bytesPerStep - r.baseline;
-      const flag = this.flag(r, delta);
-      lines.push(
-        `${r.id.padEnd(width)}  ${cell(r.bytesPerStep)} ${cell(r.baseline)} ${cell(delta)}  ${flag} ${r.note}`,
-      );
-      if (flag === 'moved' || flag === 'FAIL') moved.push(`${r.id}: ${cell(delta).trim()} B/step`);
-    }
-    console.log(
-      `\nperf:quick (bytes allocated a step; fails over the baseline + ${this.threshold}, or + 10 % of a larger one)\n${lines.join('\n')}`,
+    if (this.records.length === 0) return;
+    const rows = this.rowsOf(this.records);
+    const width = rows.reduce((w, { r }) => Math.max(w, r.id.length), 0);
+    const header = `${'case'.padEnd(width)}  ${['B/step', 'baseline', 'delta'].map((h) => h.padStart(9)).join(' ')}  note`;
+    const body = rows.map(
+      ({ r, delta, flag }) =>
+        `${r.id.padEnd(width)}  ${[r.bytesPerStep, r.baseline, delta].map(cell).join(' ')}  ${flag} ${r.note}`,
     );
-    if (moved.length) {
-      console.log(`moved: ${moved.join('; ')}${this.update ? '' : ' (record an intended move with --update)'}`);
+    const title = `perf:quick (bytes allocated a step; fails over the baseline + ${this.threshold}, or + 10 % of a larger one)`;
+    console.log(['', title, header, ...body].join('\n'));
+
+    const moved = rows
+      .filter(({ flag }) => flag === 'moved' || flag === 'FAIL')
+      .map(({ r, delta }) => `${r.id}: ${cell(delta).trim()} B/step`);
+    if (moved.length > 0) {
+      const hint = this.update ? '' : ' (record an intended move with --update)';
+      console.log(`moved: ${moved.join('; ')}${hint}`);
     }
-    if (this.update) this.writeBaseline(rows);
+    if (this.update) this.writeBaseline(rows.map(({ r }) => r));
   }
 
   /**
