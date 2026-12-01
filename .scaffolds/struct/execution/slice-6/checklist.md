@@ -72,8 +72,8 @@
 
 - [ ] **the measurements** at full size with the edge cases' outcome column (carried since slice-4)
 - [ ] open for the author: ~~the PAE's secondary tone~~ (red kept: the author, "keep the PAE tone red"; the app's default, the engine's
-      untouched); ~~a docked PAE pane and Settings together~~ (docked kept: the author, "keep the PAE pane docked, no change"); an exported image on the look's background or the shown one (an engine
-      change); PDB in model export
+      untouched); ~~a docked PAE pane and Settings together~~ (docked kept: the author, "keep the PAE pane docked, no change"); ~~an exported image's background~~ (the shown one, no engine change: the author); ~~PDB in model export~~ (not now,
+      maybe later: the author)
 - [ ] `foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
       ignored folder like the shots (the author's call)
 - [ ] GATE: the author's look at the slice in the app; `review.md` sorted

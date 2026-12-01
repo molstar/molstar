@@ -2390,7 +2390,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
   by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
   shows again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer:
-  the picture is of the background shown (open: the look's needs the pass to honour `renderer.backgroundColor`).
+  the picture is of the background shown. Why: what the person sees is what they export, and the look's would need the
+  engine's pass to honour `renderer.backgroundColor`.
 - **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
   it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
   by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why

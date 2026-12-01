@@ -116,3 +116,5 @@
   Prism's) is not offered: a format of the built-in's or an extension's section, the author's call.
 - **Animation's v5 gaps** (SHELL, slice-5; F-ANIM-3): Unwind assembly, Spin structure and state interpolation need
   plugin `animation.*` commands.
+- **PDB in model export** (the author, 2026-12-01: "we don't need now; maybe later"): the design lists it; v5's export
+  offers mmCIF and BinaryCIF only.
