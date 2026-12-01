@@ -37,22 +37,58 @@ import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } f
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
+/** A picture's object URL, made once per file and revoked when the file is collected (a row may draw it again). */
+const urls = new WeakMap<Blob, string>();
+const revokeWhenGone = new FinalizationRegistry<string>((url) => URL.revokeObjectURL(url));
+function urlOf(blob: Blob): string {
+  let url = urls.get(blob);
+  if (!url) {
+    urls.set(blob, (url = URL.createObjectURL(blob)));
+    revokeWhenGone.register(blob, url);
+  }
+  return url;
+}
+
 /**
- * A row's picture in the expanded view (an object URL of the step's image, revoked with the row); a step without one
- * holds a tile with its number in its place (the whole row drags).
+ * A row's picture in the expanded view (an object URL of the step's image); a step without one holds a tile with its
+ * number in its place, until the picture arrives (the whole row drags).
  */
 function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
-  const blob = props.model.picture(props.row.key);
-  if (!blob)
-    return (
-      <span data-media-placeholder="" aria-hidden="true">
-        {/* a renumbered row is a new value: rendered anew (`For`) */}
-        {String(props.row.number)}
-      </span>
-    );
-  const url = URL.createObjectURL(blob);
-  onCleanup(() => URL.revokeObjectURL(url));
-  return <img src={url} alt="" draggable={false} data-grip="" />;
+  const { model } = props;
+  const key = props.row.key;
+  // the picture arrives a moment after Add (the view is captured): the tile stands until then
+  const has = derive(model.rows, (rows) => rows.find((r) => r.key === key)?.image ?? props.row.image);
+  const placeholder = () => (
+    <span data-media-placeholder="" aria-hidden="true">
+      {/* a renumbered row is a new value: rendered anew (`For`) */}
+      {String(props.row.number)}
+    </span>
+  );
+  return (
+    <Show when={has} fallback={placeholder}>
+      {() => {
+        const blob = model.picture(key);
+        return blob ? <img src={urlOf(blob)} alt="" draggable={false} data-grip="" /> : placeholder();
+      }}
+    </Show>
+  );
+}
+
+/** The row's icon: the picture (or its tile) when expanded, the grip where compact. */
+function RowIcon(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
+  const expanded = derive(props.model.listView, (v) => v === 'expanded');
+  return (
+    <Show
+      when={expanded}
+      fallback={() => (
+        <span data-grip="" data-tip="Drag to reorder">
+          <Icon name="grip-vertical" />
+        </span>
+      )}
+    >
+      {() => <Picture model={props.model} row={props.row} />}
+    </Show>
+  );
 }
 
 function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
@@ -69,19 +105,9 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       data-id={key}
       aria-selected={derive(model.picked, (c) => String(c === key))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
-      // compact: the slot kept, the grip in it; expanded: the picture, or the grip where there is none (every name on one
-      // column, viewer › Snapshots)
-      icon={
-        derive(model.listView, (v) =>
-          v === 'expanded' ? (
-            <Picture model={model} row={props.row} />
-          ) : (
-            <span data-grip="" data-tip="Drag to reorder">
-              <Icon name="grip-vertical" />
-            </span>
-          ),
-        ) as never
-      }
+      // compact: the slot kept, the grip in it; expanded: the picture, or its number's tile until there is one (every name
+      // on one column, viewer › Snapshots)
+      icon={(<RowIcon model={model} row={props.row} />) as never}
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
       onClick={() => void model.pick(key)}
@@ -429,9 +455,88 @@ function Editor(props: { model: SnapshotsPanelModel }) {
           >
             <ParamsForm form={form} units={{ showFor: 's', camera: 's' }} />
           </div>
+          <TransitionEditor model={model} />
         </ViewStack>
       </PinnedHeader>
     </section>
+  );
+}
+
+const transitionParams = (frames: readonly number[]): PD.Params => ({
+  autoplay: PD.Boolean(false, { label: 'Autoplay', description: 'Plays when the step is shown' }),
+  loop: PD.Boolean(false, { label: 'Loop', description: 'Plays again from the start when it ends' }),
+  ...Object.fromEntries(
+    frames.map((_, i) => [
+      `frame${i}`,
+      PD.Numeric(1, { min: 0.001, max: 600, step: 0.1 }, { label: `Frame ${i + 1}`, description: 'Its length' }),
+    ]),
+  ),
+});
+
+/** The form of a transition of `n` frames: its autoplay and loop, each frame's length in seconds. */
+function TransitionForm(props: { model: SnapshotsPanelModel; count: number }) {
+  const { model, count } = props;
+  const values = (t = model.transition.value) => ({
+    autoplay: t?.autoplay ?? false,
+    loop: t?.loop ?? false,
+    ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`frame${i}`, t?.frames[i] ?? 1])),
+  });
+  const form = new ParamsFormModel(transitionParams(Array.from({ length: count }, () => 0)), values() as never, {
+    onChange(v: Record<string, unknown>, changed) {
+      if (changed === 'autoplay' || changed === 'loop') void model.editTransition({ [changed]: v[changed] as boolean });
+      else void model.editTransition({ seconds: Array.from({ length: count }, (_, i) => v[`frame${i}`] as number) });
+    },
+  });
+  watch([model.transition], () => form.load(values() as never));
+  return (
+    <ParamsForm form={form} units={Object.fromEntries(Array.from({ length: count }, (_, i) => [`frame${i}`, 's']))} />
+  );
+}
+
+/**
+ * The picked step's transition (viewer › Snapshots): v5's frames, each a state of the scene with its length; a frame
+ * made from the scene as it is, its length, autoplay and loop edited, the last frame or the transition removed.
+ */
+function TransitionEditor(props: { model: SnapshotsPanelModel }) {
+  const { model } = props;
+  const count = derive(model.transition, (t) => t?.frames.length ?? 0);
+  const total = derive(model.transition, (t) => (t ? t.frames.reduce((a, b) => a + b, 0) : 0));
+  return (
+    <div data-snapshots-transition="">
+      <div class="msui-list">
+        <ViewRow
+          icon="clapperboard"
+          label="Transition"
+          description={derive([count, total], (n, s) =>
+            n ? `${n} frame${n === 1 ? '' : 's'} · ${Number(s.toFixed(2))} s` : 'None: add a frame from the scene',
+          )}
+        />
+      </div>
+      <For each={derive(count, (n) => (n ? [n] : []))} by={(n) => n}>
+        {(n) => <TransitionForm model={model} count={n} />}
+      </For>
+      <ViewToolbar label="Transition">
+        <Button variant="ghost" size="sm" icon={<Icon name="plus" />} onClick={() => void model.addFrame()}>
+          Add a frame
+        </Button>
+        <Show when={count}>
+          {() => (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void model.editTransition({ remove: model.transition.value!.frames.length - 1 })}
+              >
+                Remove the last frame
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => void model.removeTransition()}>
+                Remove the transition
+              </Button>
+            </>
+          )}
+        </Show>
+      </ViewToolbar>
+    </div>
   );
 }
 

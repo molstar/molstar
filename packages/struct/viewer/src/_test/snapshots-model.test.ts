@@ -94,6 +94,35 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     m.dispose();
   });
 
+  it('Add takes the view’s picture a moment later (the tile stands meanwhile); Retake takes it again; no view, no picture', async () => {
+    await reset();
+    let release: (png: string) => void = () => {};
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const m = model({ thumbnail: () => new Promise((resolve) => (release = resolve)) });
+    await m.add();
+    // the step is there, its picture not yet
+    expect(m.rows.value.map((r) => r.image)).toEqual([false]);
+    release(png);
+    await m.idle();
+    expect(m.rows.value.map((r) => r.image)).toEqual([true]);
+    expect(m.picture(m.rows.value[0].key)).toBeInstanceOf(Blob);
+    // a retake drops the old picture (the engine's replace) and takes a new one
+    const key = m.rows.value[0].key;
+    await m.retake(key);
+    expect(m.rows.value.map((r) => r.image)).toEqual([false]);
+    release(png);
+    await m.idle();
+    expect(m.rows.value.map((r) => r.image)).toEqual([true]);
+    m.dispose();
+    // headless: no view, no picture, nothing run for it
+    const none = model();
+    await none.add();
+    await none.idle();
+    expect(none.rows.value.map((r) => r.image)).toEqual([true, false]);
+    none.dispose();
+  });
+
   it('the list view is compact by default and kept in the layout store', async () => {
     await reset();
     const m = model();

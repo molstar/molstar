@@ -1273,11 +1273,12 @@ edits are saved, never undone (plugin › Session › Snapshots).
   number where it has none (ui's `data-media-placeholder`: the names on one column, never an empty one). A click or
   Enter picks the row and shows it (`snapshot.apply`), the row's node and focus kept (a row unchanged is the same
   value); a press moving under 4px is a click, not a drag (ui's `reorderRows`); on the picked row it unpicks (the scene
-  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked;
-  Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`,
-  the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the
-  focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made
-  again.
+  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked; A
+  step's picture is the view a moment after Add and Retake (`export.image`, 256 px on its long side, then
+  `snapshot.set-image`; none without a view): the tile stands until it arrives. Retake and "…" on hover ("…": Retake,
+  Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or Alt+↑/↓
+  moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the focus through the rows; a right-click
+  (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
@@ -1294,6 +1295,11 @@ edits are saved, never undone (plugin › Session › Snapshots).
   `snapshot.set-camera-transition`), Description in Markdown (`snapshot.set-description`). No Preview: the step is shown
   by picking it, and the Story shows its description. The key is checked as it is typed (EC-181: empty, not a key,
   another step's), said at the field, never set; the form follows the step unless a refused key is being typed.
+- **Transition** (v5's frames, under the editor's form): its summary ("n frames · s", or "None: add a frame from the
+  scene"); with frames, Autoplay and Loop and each frame's length in seconds (`snapshot.edit-transition`, one run a
+  change); Add a frame (`snapshot.add-frame`: the scene as it is now, 1 s; the first makes the transition), Remove the
+  last frame, Remove the transition (`snapshot.set-transition { transition: null }`). Why frames from the scene: a frame
+  is a state of the data, which only the scene can give.
 
 ## Story
 
@@ -1329,7 +1335,9 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 - **`inert`** (a preview): command and step links drawn, nothing run.
 - **Inline renderers** (an image whose `src` is a link): `color-swatch` (a tile of the text's size, a hairline edge),
   `color-palette-colors` (a bar, `-discrete` in steps); a color is a hex or a name, never an expression. Another engine
-  renderer is its alt text (EC-365). Refs that resolve to nothing (EC-362) are not yet marked inert.
+  renderer is its alt text (EC-365). A link whose refs (`focus-refs`, `highlight-refs`: scene node ids) resolve to
+  nothing is inert and muted, "Nothing named `lig` in this scene" on hover (EC-362); one with some resolving acts on
+  those.
 
 ## Export
 
@@ -1402,15 +1410,16 @@ tested in Node.
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
 - **Session & state**: one form (`SessionParams`): Name (a labelled row like the rest, its placeholder "From the loaded
   entries"), Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's) and Thumbnail (v5's image:
-  the view through `export.image`, 256 px, as a data URL); a line pointing to Snapshots to prepare the session (a
-  snapshot with the default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's
-  durationInMs is reached there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and
-  Save state (`'tree'`). No Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with
-  `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format
-  select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason;
-  else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select
-  (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not
-  strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
+  the view through `export.image`, 256 px, as a data URL) and Play on load (v5's: the story plays when the file is
+  opened, `session.save { playOnLoad }`); a line pointing to Snapshots to prepare the session (a snapshot with the
+  default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's durationInMs is reached
+  there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and Save state (`'tree'`). No
+  Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with `export.geometry` composed (the
+  geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
+  `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
+  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
+  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
+  field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

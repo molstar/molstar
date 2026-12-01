@@ -179,6 +179,7 @@ export async function saveSession(
     ...(args.title ? { title: args.title } : {}),
     ...(args.thumbnail ? { thumbnail: args.thumbnail } : {}),
     ...(args.durationMs !== undefined ? { durationMs: args.durationMs } : {}),
+    ...(args.playOnLoad ? { playOnLoad: true } : {}),
     placeholders: part.placeholders.value,
     config: config.session,
     levels: part.levels(),
@@ -313,5 +314,11 @@ export async function openSession(
       undefined,
       { issues },
     );
-  return { opened: true, cells: applied.cells, placeholders, issues };
+  return {
+    opened: true,
+    cells: applied.cells,
+    placeholders,
+    issues,
+    ...(applied.playOnLoad ? { playOnLoad: true } : {}),
+  };
 }

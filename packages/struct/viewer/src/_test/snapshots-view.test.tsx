@@ -193,6 +193,38 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(plugin.models.snapshots.current.value).toBe('site');
   });
 
+  it('the editor’s Transition (v5’s frames): a frame from the scene makes it, its lengths, Loop and Autoplay edit it, a frame or the whole goes', async () => {
+    const editor = () => panel().querySelector<HTMLElement>('[data-snapshots-editor] [data-snapshots-transition]')!;
+    const step = () => plugin.models.snapshots.steps.value.find((x) => x.key === 'site')!;
+    expect(editor().textContent).toContain('None: add a frame from the scene');
+    expect(button(editor(), 'Remove the transition')).toBeUndefined();
+    button(editor(), 'Add a frame')!.click();
+    await settle();
+    button(editor(), 'Add a frame')!.click();
+    await settle();
+    expect(step().frames).toEqual([1000, 1000]);
+    expect(editor().textContent).toContain('2 frames · 2 s');
+    expect(editor().textContent).toContain('Frame 1');
+    expect(editor().textContent).toContain('Frame 2');
+    // Loop: the checkbox of the form, one edit
+    ran.length = 0;
+    const loop = [
+      ...editor().querySelectorAll<HTMLElement>('[role="switch"], [role="checkbox"], input[type="checkbox"]'),
+    ];
+    expect(loop.length).toBeGreaterThanOrEqual(2);
+    loop[1].click();
+    await settle();
+    expect(ran).toContain('snapshot.edit-transition');
+    expect(step().loop).toBe(true);
+    button(editor(), 'Remove the last frame')!.click();
+    await settle();
+    expect(step().frames).toEqual([1000]);
+    button(editor(), 'Remove the transition')!.click();
+    await settle();
+    expect(step().transition).toBe(false);
+    expect(editor().textContent).toContain('None: add a frame from the scene');
+  });
+
   it('split as Scene: the list above, the editor below, a divider; a second click on the picked row unpicks it', async () => {
     expect(panel().querySelector('[role="separator"][aria-label="Resize the snapshot"]')).not.toBeNull();
     const picked = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true');

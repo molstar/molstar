@@ -121,6 +121,11 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.animation.play({ animation: 'spin', axis: 'd' });
   await plugin.api.animation.stop();
   void plugin.models.animation.playing.value;
+  // a step's picture (a PNG data URL) and v5's play on load
+  await plugin.api.snapshot.setImage({ key: 'a', image: 'data:image/png;base64,AAAA' });
+  // @ts-expect-error: the picture is text
+  await plugin.api.snapshot.setImage({ key: 'a', image: 1 });
+  await plugin.api.session.save({ playOnLoad: true });
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;

@@ -15,6 +15,8 @@ import { transientCells } from '../../engine/transient-cells.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
+import type { Asset } from '@molstar/core/util/assets';
+import { UUID } from '@molstar/core/util/uuid';
 import type { PluginStateSnapshotManager } from '@molstar/plugin/state/manager/snapshots';
 import type { StructClock } from '../../engine/ports.js';
 import { codeMessage } from '../../reporting/codes.js';
@@ -52,6 +54,10 @@ export interface SnapshotStep {
   readonly form: 'patch' | 'full';
   /** Whether it has a transition. */
   readonly transition: boolean;
+  /** Its transition's frames' lengths (ms), in order, with its autoplay and loop; none without a transition. */
+  readonly frames?: readonly number[];
+  readonly autoplay?: boolean;
+  readonly loop?: boolean;
   /** The camera's ease into it (ms; 0: it jumps); none: the step keeps no camera (v5's camera transition). */
   readonly cameraMs?: number;
 }
@@ -169,6 +175,13 @@ export class SnapshotsModel {
       include: meta.include,
       form: meta.form ?? this.config.session.stepForm,
       transition: !!e.snapshot.transition,
+      ...(e.snapshot.transition
+        ? {
+            frames: e.snapshot.transition.frames.map((f) => f.durationInMs),
+            autoplay: !!e.snapshot.transition.autoplay,
+            loop: !!e.snapshot.transition.loop,
+          }
+        : {}),
       // a duration missing (`instant`, an older session's `animate` without one) is the engine's camera reset's
       ...(e.snapshot.camera
         ? {
@@ -239,7 +252,25 @@ export class SnapshotsModel {
     return key;
   }
 
-  add(o: { title?: string; description?: string; include?: readonly SessionLevel[] }): string {
+  /**
+   * A step's picture (v5's `image`): a PNG data URL (none removes it); its file is the step's asset, the one it had
+   * deleted. A story's picture is the person's view at the step: the caller makes it (the viewer's Add).
+   */
+  setImage(key: string, image: string | undefined) {
+    const e = this.entry(key);
+    let asset: Asset | undefined;
+    if (image) {
+      const bin = atob(image.slice(image.indexOf(',') + 1));
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      asset = { kind: 'file', id: UUID.create22(), name: `${key}-image.png` };
+      this.engine.managers.asset.set(asset, new File([bytes as BlobPart], asset.name, { type: 'image/png' }));
+    }
+    if (e.image) this.engine.managers.asset.delete(e.image);
+    (e as { image?: Asset }).image = asset;
+    this.sync();
+  }
+
+  add(o: { title?: string; description?: string; include?: readonly SessionLevel[]; image?: string }): string {
     const include = o.include ?? this.config.snapshot.include;
     const key = this.#newKey(o.title);
     this.#manager.add({
@@ -250,6 +281,7 @@ export class SnapshotsModel {
       ...(o.description ? { description: o.description } : {}),
       _transientData: { step: { include } },
     });
+    if (o.image) this.setImage(key, o.image);
     this.sync();
     return key;
   }
@@ -406,6 +438,64 @@ export class SnapshotsModel {
     // a new snapshot object: the engine memoizes a transition's length by it
     e.snapshot = { ...e.snapshot, transition: transition ?? undefined };
     this.sync();
+  }
+
+  /**
+   * v5's transition of a step edited: its autoplay, its loop, each frame's length (`durations`, one per frame) or a
+   * frame removed (the last one takes the transition away). Whether it changed.
+   */
+  editTransition(
+    key: string,
+    patch: { autoplay?: boolean; loop?: boolean; durations?: readonly number[]; remove?: number },
+  ): boolean {
+    const t = this.entry(key).snapshot.transition;
+    if (!t)
+      throw codedError('struct.snapshot.no-transition', `"${key}" has no transition`, undefined, undefined, { key });
+    let frames = t.frames;
+    if (patch.durations) {
+      if (patch.durations.length !== frames.length)
+        throw codedError(
+          'struct.snapshot.bad-frames',
+          `"${key}" has ${frames.length} frames, not ${patch.durations.length}`,
+        );
+      if (frames.some((f, i) => f.durationInMs !== patch.durations![i]))
+        frames = frames.map((f, i) =>
+          f.durationInMs === patch.durations![i] ? f : { ...f, durationInMs: patch.durations![i] },
+        );
+    }
+    if (patch.remove !== undefined) {
+      if (!Number.isInteger(patch.remove) || patch.remove < 0 || patch.remove >= frames.length)
+        throw codedError('struct.snapshot.bad-frames', `"${key}" has no frame ${patch.remove}`);
+      frames = frames.filter((_, i) => i !== patch.remove);
+    }
+    const next = frames.length
+      ? { ...t, frames, autoplay: patch.autoplay ?? t.autoplay, loop: patch.loop ?? t.loop }
+      : null;
+    if (next && next.frames === t.frames && next.autoplay === t.autoplay && next.loop === t.loop) return false;
+    this.setTransition(key, next);
+    return true;
+  }
+
+  /**
+   * A frame of a step's transition taken from the scene as it is now (v5's transition frames: a state of the data, the
+   * camera where a view is attached), `durationMs` long; the step's first frame makes its transition.
+   */
+  addFrame(key: string, durationMs: number) {
+    const e = this.entry(key);
+    const t = e.snapshot.transition;
+    const camera = this.engine.canvas3d
+      ? { current: this.engine.canvas3d.camera.getSnapshot(), transitionStyle: 'instant' as const }
+      : undefined;
+    const frame = {
+      durationInMs: durationMs,
+      data: this.engine.state.data.getSnapshot(),
+      ...(camera ? { camera } : {}),
+    };
+    this.setTransition(key, {
+      autoplay: t?.autoplay ?? false,
+      loop: t?.loop ?? false,
+      frames: [...(t?.frames ?? []), frame],
+    });
   }
 
   clear() {

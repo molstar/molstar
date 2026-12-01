@@ -14,6 +14,7 @@ import type { ContextMenuItem } from '@molstar/ui/components/context-menu/contex
 import type { SessionLevel, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SnapshotStep } from '@molstar/struct-plugin/default';
 import { refToId } from '@molstar/struct-plugin/session/ref-id';
+import { viewThumbnail } from '../export/thumbnail.js';
 
 /** The list's two views (viewer › Snapshots): one line a snapshot, or the pictures. */
 export type ListView = 'compact' | 'expanded';
@@ -49,6 +50,13 @@ export interface EditorValues {
   readonly camera?: number;
 }
 
+/** The picked step's transition (v5's frames), as the editor shows it: each frame's length in seconds. */
+export interface TransitionValues {
+  readonly frames: readonly number[];
+  readonly autoplay: boolean;
+  readonly loop: boolean;
+}
+
 /** The last removal while it can be restored. */
 export interface Removed {
   readonly key: string;
@@ -58,6 +66,8 @@ export interface Removed {
 /** What the page gives the model: its runs, its files, the timers. */
 export interface SnapshotsHost {
   readonly plugin: StructPlugin;
+  /** The view as a PNG data URL, for a step's picture (default the view through `export.image`; none without a view). */
+  thumbnail?(): Promise<string | undefined>;
   run(id: string, args?: object): Promise<StructResult>;
   /** How long Restore stays after a removal (ms; `viewerSpec.restoreMs`, 8,000). */
   readonly restoreMs?: number;
@@ -114,6 +124,8 @@ export class SnapshotsPanelModel {
   readonly picked = new State<string | undefined>(undefined);
   /** The picked step, as the editor shows it; none: no editor. */
   readonly editor: ReadonlyState<EditorValues | undefined>;
+  /** The picked step's transition; none: it has none (a frame from the scene makes one). */
+  readonly transition: ReadonlyState<TransitionValues | undefined>;
   /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
   readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
   /** What runs now (a save, an open): its words. */
@@ -180,6 +192,16 @@ export class SnapshotsPanelModel {
     });
     this.#stopPicked = () => sub.unsubscribe();
     const delay = host.plugin.config.snapshot.playDelayMs;
+    this.transition = derive(
+      [snaps.steps, this.picked],
+      (steps, key): TransitionValues | undefined => {
+        const s = steps.find((x) => x.key === key);
+        return s?.frames
+          ? { frames: s.frames.map((ms) => ms / 1000), autoplay: !!s.autoplay, loop: !!s.loop }
+          : undefined;
+      },
+      (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    );
     this.editor = derive([snaps.steps, this.picked], (steps, key) => {
       const s = steps.find((x) => x.key === key);
       return s
@@ -230,8 +252,26 @@ export class SnapshotsPanelModel {
       const key = (r.value as { key: string }).key;
       this.picked.set(key);
       await this.#run('snapshot.apply', { key });
+      this.#capture(key);
     }
     return r;
+  }
+
+  /** The last picture being taken (a step shows its number's tile until it arrives): tests and `idle` wait for it. */
+  #capturing: Promise<void> = Promise.resolve();
+
+  /** Takes a step's picture from the view a moment after Add or Retake: the tile is there meanwhile (none without a view). */
+  #capture(key: string) {
+    this.#capturing = this.#capturing.then(async () => {
+      const image = await (this.#host.thumbnail?.() ?? viewThumbnail(this.#host.plugin)).catch(() => undefined);
+      // the step may have gone meanwhile
+      if (image && this.steps.value.some((s) => s.key === key)) await this.#run('snapshot.set-image', { key, image });
+    });
+  }
+
+  /** The pictures asked for are taken. */
+  idle(): Promise<void> {
+    return this.#capturing;
   }
 
   /** A step's picture (the expanded view's), none without one. */
@@ -250,7 +290,11 @@ export class SnapshotsPanelModel {
     this.picked.set(key);
     return this.apply(key);
   }
-  retake = (key: string) => this.#run('snapshot.retake', { key });
+  async retake(key: string) {
+    const r = await this.#run('snapshot.retake', { key });
+    if (r.ok) this.#capture(key);
+    return r;
+  }
   move = (key: string, to: number) => this.#run('snapshot.move', { key, to });
 
   /** A step up (-1) or down (1); at an end, nothing. */
@@ -372,6 +416,32 @@ export class SnapshotsPanelModel {
     const key = this.picked.value;
     if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
     return this.#run('snapshot.set-camera-transition', { key, ms: Math.round(seconds * 1000) });
+  }
+
+  /** The scene as a frame of the picked step's transition (`snapshot.add-frame`; the first makes the transition). */
+  addFrame(seconds = 1) {
+    const key = this.picked.value;
+    return key === undefined
+      ? undefined
+      : this.#run('snapshot.add-frame', { key, durationMs: Math.round(seconds * 1000) });
+  }
+
+  /** The picked step's transition edited: its autoplay, its loop, each frame's seconds, a frame removed. */
+  editTransition(patch: { autoplay?: boolean; loop?: boolean; seconds?: readonly number[]; remove?: number }) {
+    const key = this.picked.value;
+    if (key === undefined) return undefined;
+    const { seconds, ...rest } = patch;
+    return this.#run('snapshot.edit-transition', {
+      key,
+      ...rest,
+      ...(seconds ? { durations: seconds.map((s) => Math.max(1, Math.round(s * 1000))) } : {}),
+    });
+  }
+
+  /** The picked step's transition taken away. */
+  removeTransition() {
+    const key = this.picked.value;
+    return key === undefined ? undefined : this.#run('snapshot.set-transition', { key, transition: null });
   }
 
   // --- The session: Save, Open, share ---

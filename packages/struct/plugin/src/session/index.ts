@@ -100,6 +100,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       title: optional(PD.Text('')),
       thumbnail: optional(PD.Text('')),
       durationMs: optional(PD.Numeric(1500, { min: 0, max: 600_000, step: 100 })),
+      playOnLoad: optional(PD.Boolean(false)),
     }),
     check: (args: SessionSaveArgs) => {
       const bad = args.include?.find((l) => !SessionLevels.includes(l));
@@ -202,6 +203,9 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
       });
       for (const i of report.issues) ctx.report(i);
       part.lastOpen.set(report);
+      // v5's play on load: the story plays once the open is done (a story of two steps or more, with the story's commands)
+      if (report.playOnLoad && engine.managers.snapshot.state.entries.size > 1 && ctx.commands.get('snapshot.play'))
+        void ctx.runs.idle().then(() => ctx.commands.run('snapshot.play', {}, { origin: 'host' }));
       // a session applies its own camera: frame-on-load leaves it (`LoadEvent.camera`)
       if (before) {
         const made = { ...madeSince(engine, before), skipped: [], issues: report.issues };

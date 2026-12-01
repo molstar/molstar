@@ -11,6 +11,7 @@ import type { ManualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { sessionCodecs } from '../../../session/io.js';
+import { translateV5 } from '../../../session/v5.js';
 import { sessionFeatures, sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import { Keys } from '../../keys/index.js';
 
@@ -31,6 +32,7 @@ beforeEach(async () => {
   one = await load1cbs(p.engine);
 });
 
+const OnePixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const keys = () => p.models.snapshots.steps.value.map((s) => s.key);
 const hidden = () => !!p.engine.state.data.cells.get(one.cartoon)?.state.isHidden;
 
@@ -46,6 +48,28 @@ describe('the story', () => {
       include: ['data', 'scene', 'camera'],
     });
     expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
+  it('a step takes a picture (v5’s image): with Add or set after it; Retake drops it, an empty one removes it', async () => {
+    const png = `data:image/png;base64,${OnePixel}`;
+    await p.run('snapshot.add', { title: 'With picture', image: png });
+    await p.run('snapshot.add', { title: 'Later' });
+    expect(p.models.snapshots.steps.value.map((s) => s.image)).toEqual([true, false]);
+    expect(p.models.snapshots.image('with-picture')).toBeInstanceOf(Blob);
+    await p.run('snapshot.set-image', { key: 'later', image: png });
+    expect(p.models.snapshots.steps.value.map((s) => s.image)).toEqual([true, true]);
+    expect((await (p.models.snapshots.image('later') as Blob).arrayBuffer()).byteLength).toBeGreaterThan(20);
+    // the engine's replace drops the old picture: the view captures the new one
+    await p.run('snapshot.retake', { key: 'later' });
+    expect(p.models.snapshots.steps.value[1].image).toBe(false);
+    await p.run('snapshot.set-image', { key: 'with-picture', image: '' });
+    expect(p.models.snapshots.steps.value[0].image).toBe(false);
+    // not a PNG data URL: refused with the thumbnail's code
+    await expect(
+      p.run('snapshot.set-image', { key: 'later', image: 'data:image/jpeg;base64,AAAA' }),
+    ).rejects.toMatchObject({
+      code: 'struct.session.bad-thumbnail',
+    });
   });
 
   it('apply shows a step: viewing (no undo step), the step current', async () => {
@@ -363,6 +387,66 @@ describe('the story', () => {
     expect(p.models.snapshots.current.value).toBe('hidden');
     await p.run('snapshot.apply', { key: 'hidden' });
     expect(hidden()).toBe(true);
+  });
+
+  it('a step’s transition is edited (v5’s frames): a frame from the scene, its length, autoplay, loop, a frame removed', async () => {
+    await p.run('snapshot.add', { title: 'moves' });
+    const step = () => p.models.snapshots.steps.value[0];
+    expect(step().transition).toBe(false);
+    await expect(p.run('snapshot.edit-transition', { key: 'moves', loop: true })).rejects.toMatchObject({
+      code: 'struct.snapshot.no-transition',
+    });
+    await p.run('snapshot.add-frame', { key: 'moves', durationMs: 400 });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add-frame', { key: 'moves' });
+    expect(step()).toMatchObject({ transition: true, frames: [400, 1000], autoplay: false, loop: false });
+    expect(p.models.snapshots.transitionDuration.value).toBe(1400);
+    await p.run('snapshot.edit-transition', { key: 'moves', durations: [500, 700], autoplay: true, loop: true });
+    expect(step()).toMatchObject({ frames: [500, 700], autoplay: true, loop: true });
+    expect((await p.run('snapshot.edit-transition', { key: 'moves', durations: [500, 700], loop: true })).changed).toBe(
+      false,
+    );
+    await expect(p.run('snapshot.edit-transition', { key: 'moves', durations: [1] })).rejects.toMatchObject({
+      code: 'struct.snapshot.bad-frames',
+    });
+    await expect(p.run('snapshot.edit-transition', { key: 'moves', remove: 5 })).rejects.toMatchObject({
+      code: 'struct.snapshot.bad-frames',
+    });
+    await p.run('snapshot.edit-transition', { key: 'moves', remove: 0 });
+    expect(step().frames).toEqual([700]);
+    await p.run('snapshot.edit-transition', { key: 'moves', remove: 0 });
+    expect(step().transition).toBe(false);
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: true });
+  });
+
+  it('play on load (v5’s option): a session saved with it plays its story when opened, one without it does not; v5’s `playback.isPlaying` too', async () => {
+    await p.run('snapshot.add', { title: 'one' });
+    await p.run('snapshot.add', { title: 'two' });
+    const plain = (await p.run<SavedFile>('session.save')).data!;
+    const loud = (await p.run<SavedFile>('session.save', { playOnLoad: true })).data!;
+    expect(sessionCodecs.sexpr.print(await treeOf(loud.bytes))).toContain(':play-on-load true');
+    expect(sessionCodecs.sexpr.print(await treeOf(plain.bytes))).not.toContain('play-on-load');
+    for (const [file, plays] of [
+      [plain, false],
+      [loud, true],
+    ] as const) {
+      await p.run('session.clear', { confirm: true });
+      await p.run('session.open', { file: { name: file.name, bytes: file.bytes } });
+      await p.settle();
+      expect(p.models.snapshots.playing.value).toBe(plays);
+      await p.run('snapshot.stop');
+    }
+    // v5's state with `playback.isPlaying` (what its upload's "play on load" wrote) is translated to the same flag
+    const entry = (n: number) => ({
+      timestamp: n,
+      snapshot: p.engine.state.getSnapshot({ camera: false, canvas3d: false }),
+    });
+    const v5 = translateV5({
+      entries: [entry(0), entry(1)],
+      playback: { isPlaying: true, nextSnapshotDelayInMs: 1500 },
+    });
+    const story = v5.session.children!.find((c) => c.kind === 'snapshots')!;
+    expect(story.params).toMatchObject({ 'delay-ms': 1500, 'play-on-load': true });
   });
 
   it('a step whose patch no longer applies to its base is said stale', async () => {

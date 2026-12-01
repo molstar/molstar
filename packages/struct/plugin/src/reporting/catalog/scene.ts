@@ -350,6 +350,16 @@ export const SessionCodes = {
     message: 'No step "{key}"',
     when: 'a snapshot command naming a key not in the story',
   },
+  'struct.snapshot.no-transition': {
+    class: 'failed',
+    message: '"{key}" has no transition',
+    when: '`snapshot.edit-transition` of a step without a transition (`snapshot.add-frame` makes one)',
+  },
+  'struct.snapshot.bad-frames': {
+    class: 'invalid',
+    message: '{message}',
+    when: '`snapshot.edit-transition` with a list of lengths that is not one per frame, or a frame that is not there',
+  },
   'struct.snapshot.none': {
     class: 'blocked',
     message: 'No steps in the story',

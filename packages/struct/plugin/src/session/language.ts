@@ -179,7 +179,10 @@ export function buildSessionLanguage(
         { snapshot: any('The camera'), transition: any('How it moves') },
         'required',
       ),
-      snapshots: level('The story', ['session'], { 'delay-ms': { type: 'number', doc: 'A step without a duration' } }),
+      snapshots: level('The story', ['session'], {
+        'delay-ms': { type: 'number', doc: 'A step without a duration' },
+        'play-on-load': { type: 'boolean', doc: "The story plays when the session is opened (v5's play on load)" },
+      }),
       step: level(
         'A step of the story',
         ['snapshots'],

@@ -1075,6 +1075,8 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.session.v5.partial-camera`       | issue     | The camera lacks {fields}: the defaults used                            | v5: a camera with missing fields                                                                                                                                |
 | `struct.session.v5.dropped`              | issue     | {what} is not kept                                                      | v5: focus, selection bundles, host state no translator reads                                                                                                    |
 | `struct.snapshot.not-found`              | failed    | No step "{key}"                                                         | a snapshot command naming a key not in the story                                                                                                                |
+| `struct.snapshot.no-transition`          | failed    | "{key}" has no transition                                               | `snapshot.edit-transition` of a step without a transition (`snapshot.add-frame` makes one)                                                                      |
+| `struct.snapshot.bad-frames`             | invalid   | {message}                                                               | `snapshot.edit-transition` with a list of lengths that is not one per frame, or a frame that is not there                                                       |
 | `struct.snapshot.none`                   | blocked   | No steps in the story                                                   | a snapshot command that needs a step, with none                                                                                                                 |
 | `struct.snapshot.nothing-removed`        | blocked   | Nothing to restore                                                      | `snapshot.restore-removed` with no removal                                                                                                                      |
 | `struct.snapshot.invalid-key`            | failed    | "{key}" is not a key                                                    | `snapshot.set-key` to a word that is no id                                                                                                                      |
@@ -3127,6 +3129,19 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
   `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
   follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
+- **A step's picture** (v5's `image`): `snapshot.add { image }` or `snapshot.set-image { key, image }`, a PNG data URL
+  of at most 1,000,000 bytes (`struct.session.bad-thumbnail` otherwise; empty removes it), kept as the step's asset and
+  saved with a session; `snapshots.image(key)` reads it. A retake drops it (the engine's replace). The plugin takes no
+  picture itself: the view's is the viewer's (viewer › Snapshots), a headless caller gives its own.
+- **Play on load** (v5's `playback.isPlaying`): `session.save { playOnLoad }` writes `play-on-load` on the story; a
+  session that has it plays its story, from where it is, once `session.open` is done (two steps or more); a v5 state
+  saved with its play on load translates to the same. Why: a file opened from a URL plays as the one it was made as.
+- **A step's transition** (v5's frames, each a state of the data and the camera with its length):
+  `snapshot.add-frame { key, durationMs? }` makes the scene as it is a frame (the first makes the transition),
+  `snapshot.edit-transition { key, autoplay?, loop?, durations?, remove? }` sets autoplay and loop, each frame's length
+  (one per frame) or removes a frame (the last takes the transition away; `struct.snapshot.no-transition`,
+  `struct.snapshot.bad-frames`); `snapshot.set-transition` stays the whole object's. `SnapshotStep.frames`, `autoplay`
+  and `loop` read it.
 - **The story's keys are its commands' own** (`shortcut`, scope `canvas`; plugin › Keys): ← → `previous`, `next`; Space
   `toggle-play` (what plays stops; else the story plays, or a one-step story's animation from its time); `,` `.`
   `frame-back`, `frame-forward` (the animation a `transitionFrameMs` back or forward through `seek`). A key with nothing

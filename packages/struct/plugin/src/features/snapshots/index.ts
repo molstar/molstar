@@ -45,7 +45,13 @@ declare module '../../commands/types.js' {
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'snapshot.add': Cmd<{ title?: string; description?: string; include?: readonly SessionLevel[] }, { key: string }>;
+    /** `image`: a PNG data URL of at most 1,000,000 bytes, the step's picture (v5's image). */
+    'snapshot.add': Cmd<
+      { title?: string; description?: string; include?: readonly SessionLevel[]; image?: string },
+      { key: string }
+    >;
+    /** A step's picture (a PNG data URL; empty removes it): what the viewer captures a moment after Add and Retake. */
+    'snapshot.set-image': Cmd<{ key: string; image: string }>;
     'snapshot.retake': Cmd<{ key: string }>;
     'snapshot.remove': Cmd<{ key: string }>;
     'snapshot.restore-removed': Cmd<NoArgs>;
@@ -57,6 +63,19 @@ declare module '../../commands/table.js' {
     /** No `key`: the list's delay; `ms: null` returns a step to it. */
     'snapshot.set-duration': Cmd<{ key?: string; ms: number | null }>;
     'snapshot.set-transition': Cmd<{ key: string; transition: object | null }>;
+    /**
+     * v5's transition of a step edited: `autoplay`, `loop`, each frame's length (`durations`: one per frame, ms) or a
+     * frame removed (`remove`, its index; the last takes the transition away).
+     */
+    'snapshot.edit-transition': Cmd<{
+      key: string;
+      autoplay?: boolean;
+      loop?: boolean;
+      durations?: readonly number[];
+      remove?: number;
+    }>;
+    /** The scene as it is now becomes a frame of the step's transition (`durationMs` long, default 1000). */
+    'snapshot.add-frame': Cmd<{ key: string; durationMs?: number }>;
     /** How long the camera eases into a step (ms; 0: it jumps; v5's camera transition). */
     'snapshot.set-camera-transition': Cmd<{ key: string; ms: number }>;
     'snapshot.clear': Cmd<{ confirm?: boolean }>;
@@ -89,13 +108,26 @@ declare module '../../behaviors/types.js' {
 
 const key = () => PD.Text('');
 
+/** A picture's bound (v5's image, small: 256 px a side is about 100 kB). */
+const ImageMaxBytes = 1_000_000;
+
+/** What is wrong with a step's picture: a PNG data URL within the bound, or none. */
+function badImage(image: string | undefined) {
+  if (!image || (image.startsWith('data:image/png;base64,') && image.length <= ImageMaxBytes)) return undefined;
+  return {
+    message: `A thumbnail is a PNG data URL of at most ${ImageMaxBytes} bytes`,
+    code: 'struct.session.bad-thumbnail',
+    field: 'image',
+  };
+}
+
 export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsModel): StructCommand[] {
   const view = { category: 'Snapshots', effect: 'view' as const };
   const steps = () => model.steps.value;
   const some = () => (steps().length ? true : { message: 'No steps in the story', code: 'struct.snapshot.none' });
 
   const add: StructCommand<
-    { title?: string; description?: string; include?: readonly SessionLevel[] },
+    { title?: string; description?: string; include?: readonly SessionLevel[]; image?: string },
     { key: string }
   > = {
     ...view,
@@ -107,11 +139,12 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
       title: optional(PD.Text('')),
       description: optional(PD.Text('')),
       include: optional(PD.Value<readonly SessionLevel[]>([...ctx.config.snapshot.include])),
+      image: optional(PD.Text('')),
     }),
-    check: (args: { include?: readonly SessionLevel[] }) => {
+    check: (args: { include?: readonly SessionLevel[]; image?: string }) => {
       const bad = args.include?.find((l) => !SessionLevels.includes(l));
       return bad === undefined
-        ? undefined
+        ? badImage(args.image)
         : { message: `No level "${bad}"`, code: 'struct.session.unknown-level', field: 'include' };
     },
     async run(args) {
@@ -232,6 +265,47 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     (a) => {
       model.setTransition(a.key, a.transition as PluginState.StateTransition | null);
       return { message: `Transition of "${a.key}" set` };
+    },
+  );
+  const setImage: StructCommand<{ key: string; image: string }> = {
+    ...view,
+    id: 'snapshot.set-image',
+    title: 'Set the step picture',
+    when: some,
+    params: () => ({ key: key(), image: PD.Text('') }),
+    check: (args: { image: string }) => badImage(args.image),
+    async run(args) {
+      model.setImage(args.key, args.image || undefined);
+      return { message: args.image ? `"${args.key}" has a picture` : `"${args.key}" has no picture` };
+    },
+  };
+  const editTransition = byKey<{
+    key: string;
+    autoplay?: boolean;
+    loop?: boolean;
+    durations?: readonly number[];
+    remove?: number;
+  }>(
+    'snapshot.edit-transition',
+    'Edit the step transition',
+    () => ({
+      autoplay: optional(PD.Boolean(false)),
+      loop: optional(PD.Boolean(false)),
+      durations: optional(PD.Value<readonly number[]>([])),
+      remove: optional(PD.Numeric(0, { min: 0, step: 1 })),
+    }),
+    (a) =>
+      model.editTransition(a.key, a)
+        ? { message: `Transition of "${a.key}" edited` }
+        : { changed: false, message: `Transition of "${a.key}" is so already` },
+  );
+  const addFrame = byKey<{ key: string; durationMs?: number }>(
+    'snapshot.add-frame',
+    'Add a transition frame',
+    () => ({ durationMs: optional(PD.Numeric(1000, { min: 1, max: 600_000, step: 100 })) }),
+    (a) => {
+      model.addFrame(a.key, a.durationMs ?? 1000);
+      return { message: `A frame added to the transition of "${a.key}"` };
     },
   );
   const clear: StructCommand<{ confirm?: boolean }> = {
@@ -390,7 +464,10 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     setDescription,
     setDuration,
     setCameraTransition,
+    setImage,
     setTransition,
+    editTransition,
+    addFrame,
     clear,
     apply,
     followLink,

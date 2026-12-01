@@ -85,6 +85,8 @@ export interface WriteOptions {
   readonly thumbnail?: string;
   /** v5's durationInMs. */
   readonly durationMs?: number;
+  /** The story plays when the session is opened (v5's playOnLoad). */
+  readonly playOnLoad?: boolean;
   readonly placeholders: readonly Placeholder[];
   readonly config: SessionConfig['session'];
   /** The checkpoint levels: those with a `session` are written. */
@@ -143,7 +145,10 @@ export function writeSession(engine: PluginContext, w: SessionWriter, o: WriteOp
     const base = has('data') ? data : undefined;
     children.push({
       kind: 'snapshots',
-      params: { 'delay-ms': manager.state.nextSnapshotDelayInMs },
+      params: {
+        'delay-ms': manager.state.nextSnapshotDelayInMs,
+        ...(o.playOnLoad ? { 'play-on-load': true } : {}),
+      },
       children: entries.map((e, i) => stepNode(e, keys[i], base, w, o.config)),
     });
   }
@@ -167,6 +172,8 @@ export interface ApplyResult {
   readonly stale: number;
   /** The levels this composition lacks, kept opaque. */
   readonly passthrough: readonly Node[];
+  /** The story is to play now it is open (v5's playOnLoad). */
+  readonly playOnLoad: boolean;
 }
 
 /**
@@ -310,5 +317,5 @@ export async function applySession(
   if (camera?.params?.snapshot && engine.canvas3d) {
     engine.canvas3d.camera.setState(decodeValue(camera.params.snapshot, ctx) as never);
   }
-  return { cells, placeholders, stale, passthrough };
+  return { cells, placeholders, stale, passthrough, playOnLoad: snapshots?.params?.['play-on-load'] === true };
 }
