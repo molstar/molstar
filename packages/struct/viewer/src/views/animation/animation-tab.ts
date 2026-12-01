@@ -9,20 +9,13 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
+import { chunkView } from '../../places.js';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadAnimationPanel = () => import('./animation-view.js');
 
-export const AnimationView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx, scope) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadAnimationPanel().then((m) => {
-      if (!gone) unmount = m.AnimationPanel.mount(host, ctx, scope);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+// a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
+export const AnimationView: ViewRenderer<StructViewContext> = chunkView(
+  () => loadAnimationPanel().then((m) => m.AnimationPanel),
+  'The Animation panel',
+);
