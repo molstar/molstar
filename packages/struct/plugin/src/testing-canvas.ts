@@ -51,8 +51,9 @@ export function standInCanvasHost(
   // deferred, as Canvas3D's: the visible scene's focus under the request's snapshot; an empty scene, nothing
   const visible = Sphere3D.create(Vec3.create(0, 0, 0), 50);
   const resolveReset = (o: Reset) => {
-    if (visible.radius <= 0) return;
-    const focus = camera.getFocus(visible.center, visible.radius);
+    const sphere = (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible;
+    if (sphere.radius <= 0) return;
+    const focus = camera.getFocus(sphere.center, sphere.radius);
     camera.setState({ ...focus, ...o.snapshot }, o.durationMs ?? 0, { easing: o.easing as never });
   };
   let pendingReset: Reset | undefined;
@@ -69,9 +70,8 @@ export function standInCanvasHost(
     wake,
     didDraw: new BehaviorSubject(0),
     commited,
-    get boundingSphereVisible() {
-      return visible;
-    },
+    // a plain property: a test may give it the scene's own sphere
+    boundingSphereVisible: visible,
     get isIdle() {
       return idle;
     },
