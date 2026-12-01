@@ -11,7 +11,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
 import { flush } from '@molstar/ui/dom';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DebugHelpers } from '../struct-plugin.js';
 import { DebugHelpersViews, DebugSectionId, loadDebugSection } from '../struct-viewer.js';
 
@@ -85,12 +85,15 @@ describe('debug helpers (Struct* viewer part)', () => {
     expect(boxes.every((b) => b?.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(boxes).toHaveLength(8);
     boxes[5]!.click();
-    // the first switch turned on loads the part (a dynamic import: yielded to until it loaded)
-    for (let i = 0; i < 100 && state() !== 'loaded'; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      await viewer.settle();
-    }
-    expect(state()).toBe('loaded');
+    // the first switch turned on loads the part (a dynamic import: waited on until it loaded, the budget a busy
+    // machine's, testing rules §ci-enforces)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        expect(state()).toBe('loaded');
+      },
+      { timeout: 15_000, interval: 5 },
+    );
     await viewer.settle();
     await microtasks();
     const o = (plugin.models.ext['debug-helpers'] as { debug: { options: { value: Record<string, boolean> } } }).debug
