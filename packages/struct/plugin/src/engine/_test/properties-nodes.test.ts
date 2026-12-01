@@ -14,7 +14,8 @@ import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../models/_t
 import { propertiesNodeOf, StructurePropertiesId } from '../properties-nodes.js';
 
 // v5's properties nodes as the plugin relies on them (plugin › Loading › Hierarchy): a property set through the node
-// is a param update; one the params no longer name reads its defaults (an undo of its first set, a replay).
+// is a param update; one the params no longer name reads its defaults (an undo of its first set, a replay); one whose
+// owner unregistered is skipped, the rest attached.
 
 let p: SceneTestPlugin;
 let structure: string;
@@ -67,6 +68,27 @@ describe("v5's properties nodes", () => {
       expect(A.props(data()).source).toBe(1);
     } finally {
       p.engine.customStructureProperties.unregister(A.descriptor.name);
+    }
+  });
+
+  it('a property whose owner unregistered is skipped, never a throw; the rest attached', async () => {
+    const A = provider('test-properties-gone');
+    const B = provider('test-properties-kept');
+    p.engine.customStructureProperties.register(A, false);
+    p.engine.customStructureProperties.register(B, false);
+    try {
+      const was = node().params as Params;
+      const both = { ...was.properties, [A.descriptor.name]: { source: 3 }, [B.descriptor.name]: { source: 4 } };
+      await update({ ...was, properties: both });
+      const named = p.engine.state.data.tree;
+      await update({ ...was, properties: { ...both, [B.descriptor.name]: { source: 6 } } });
+      // A's owner unmounts; the tree that names it comes back (an undo)
+      p.engine.customStructureProperties.unregister(A.descriptor.name);
+      await restore(named);
+      expect(p.engine.state.data.cells.get(node().ref)?.status).toBe('ok');
+      expect(B.props(data()).source).toBe(4);
+    } finally {
+      p.engine.customStructureProperties.unregister(B.descriptor.name);
     }
   });
 });

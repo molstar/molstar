@@ -398,7 +398,7 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
     return Task.create('Custom Props', async (taskCtx) => {
       // the references are on the model they were added to (a new frame of another topology has its own properties)
       for (const name of oldParams.autoAttach) {
-        const property = ctx.customModelProperties.get(name);
+        const property = registered(ctx.customModelProperties, name);
         if (!property) continue;
         b.data.customProperties.reference(property.descriptor, false);
       }
@@ -459,7 +459,9 @@ async function attachModelProps(
   const propertyCtx = { runtime: taskCtx, assetManager: ctx.managers.asset, errorContext: ctx.errorContext };
   const { autoAttach, properties } = params;
   for (const name of Object.keys(properties)) {
-    const property = ctx.customModelProperties.get(name)!;
+    // its owner unmounted (an extension): skipped, the rest attached
+    const property = registered(ctx.customModelProperties, name);
+    if (!property) continue;
     const props = properties[name];
     if (autoAttach.includes(name) || property.isHidden) {
       try {
@@ -499,7 +501,7 @@ const CustomStructureProperties = PluginStateTransform.BuiltIn({
         b.data.customPropertyDescriptors.dispose();
       } else {
         for (const name of oldParams.autoAttach) {
-          const property = ctx.customStructureProperties.get(name);
+          const property = registered(ctx.customStructureProperties, name);
           if (!property) continue;
           a.data.customPropertyDescriptors.reference(property.descriptor, false);
         }
@@ -530,7 +532,9 @@ async function attachStructureProps(
   const propertyCtx = { runtime: taskCtx, assetManager: ctx.managers.asset, errorContext: ctx.errorContext };
   const { autoAttach, properties } = params;
   for (const name of Object.keys(properties)) {
-    const property = ctx.customStructureProperties.get(name)!;
+    // its owner unmounted (an extension): skipped, the rest attached
+    const property = registered(ctx.customStructureProperties, name);
+    if (!property) continue;
     const props = properties[name];
     if (autoAttach.includes(name) || property.isHidden) {
       try {
