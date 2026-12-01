@@ -46,6 +46,7 @@ import {
   SpecModel,
   sameIssues,
   StoreModel,
+  unobservedRanges,
   ViewModel,
 } from '@molstar/seqx-viewer/models';
 import type { AddressingBehavior, LinkRun } from '@molstar/seqx-viewer/behaviors';
@@ -313,6 +314,10 @@ export class SeqViewer extends ReactiveModel {
         acrossBreaks: config.selection.acrossBreaks,
         // a drag over nucleotides snaps to whole codons through the view's codon maps (EC-149)
         snap: snapOfCodons(() => view),
+        // a unit's unobserved positions, when the host keeps them inert (`selection.unobserved`)
+        ...(config.selection.unobserved === 'inert'
+          ? { inert: (system: string) => unobservedRanges(spec.model.value, system) }
+          : {}),
       },
     ));
     const emphasis = (this._emphasis = new ViewerEmphasis(this));

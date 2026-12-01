@@ -295,6 +295,8 @@ export interface SelectionOptions {
    * system with no codon map). Called on every move: it allocates nothing once warm.
    */
   readonly snap?: (system: string, position: number) => Snap | undefined;
+  /** Positions a drag never selects on a system (`[start, end, …]`: a unit's unobserved ones), or undefined. */
+  readonly inert?: (system: string) => readonly number[] | undefined;
 }
 
 /** What an extend keeps: the selection less the range the anchor is in, set when the anchor is. */
@@ -345,6 +347,7 @@ export class SelectionModel extends ReactiveModel {
   private readonly _scope: ExtendScope;
   private readonly _across: 'shown' | 'span';
   private readonly _snap: SelectionOptions['snap'];
+  private readonly _inert: SelectionOptions['inert'];
   /** The selection: an equal value tells nothing. */
   readonly value: ReadonlyState<Emphasized> = this._value.asReadonly;
   /** The keyboard cursor; an equal one tells nothing. */
@@ -364,6 +367,7 @@ export class SelectionModel extends ReactiveModel {
     this._scope = options.extendScope ?? 'range';
     this._across = options.acrossBreaks ?? 'shown';
     this._snap = options.snap;
+    this._inert = options.inert;
   }
 
   /** Where an extend starts: the last element or cell set, toggled or begun from (none after a clear). */
@@ -595,6 +599,9 @@ export class SelectionModel extends ReactiveModel {
     let loc = between(a.system, a, cur, axis, this._across, arc);
     // a split codon's intron is no part of it: out of what the drag selects (allocates only on a split codon)
     if (this._holes || this._anchorHoles) loc = this._withoutHoles(loc, a.system, this._anchorHoles, this._holes);
+    // positions the host keeps inert (a unit's unobserved ones): never painted by a drag
+    const inert = this._inert?.(a.system);
+    if (inert?.length) loc = subtractLocations(loc, rangesLocation(a.system, inert));
     switch (d.mode) {
       case 'replace':
         this._anchor = a;

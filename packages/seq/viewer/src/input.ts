@@ -59,9 +59,11 @@ import {
   type HitTarget,
   hitTarget,
   isNothing,
+  isUnobserved,
   nearestOffsetOf,
   cellOffset,
   offsetOf,
+  unobservedRanges,
 } from '@molstar/seqx-viewer/models';
 import type { SeqViewer } from './viewer.js';
 import { BridgeView } from '@molstar/seqx-viewer/models/bridge-hooks';
@@ -650,6 +652,15 @@ export class ViewerInput {
 
   /** What the hover model (and so the card and the data hover) takes of a hit: a rail's is the rail's own, none. */
   private _hoverable(hit: Hit | undefined): Hit | undefined {
+    // a unit's unobserved position the host keeps inert (`selection.unobserved`): no hover, no card
+    if (
+      hit &&
+      !hit.element &&
+      hit.position !== undefined &&
+      this.viewer.config.selection.unobserved === 'inert' &&
+      isUnobserved(unobservedRanges(this.viewer.spec.model.value, hit.system), Math.floor(hit.position))
+    )
+      return undefined;
     if (hit?.target !== 'window') return hit;
     const n = hit.navigator;
     return n === 'rail' || upright(n) ? undefined : hit;

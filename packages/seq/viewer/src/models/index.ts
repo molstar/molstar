@@ -13,4 +13,5 @@ export * from './projection.js';
 export * from './selection.js';
 export * from './spec.js';
 export * from './store.js';
+export * from './unobserved.js';
 export * from './view.js';

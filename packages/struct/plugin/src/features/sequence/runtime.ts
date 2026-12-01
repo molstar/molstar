@@ -170,6 +170,8 @@ export class SequenceRuntime {
           },
         ],
         [viewerItem('pointer.verticalWheel'), 'page'],
+        // no hover and no drag paint on an unobserved residue: nothing was modeled there (plugin › Sequence, Link)
+        [viewerItem('selection.unobserved'), 'inert'],
       ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
