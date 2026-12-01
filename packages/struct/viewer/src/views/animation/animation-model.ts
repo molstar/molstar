@@ -63,8 +63,10 @@ export class AnimationModel {
   readonly choices: readonly AnimationChoice[];
   /** The animation Play plays (its params under it). */
   readonly picked: State<AnimationId>;
-  /** What plays now, of the choices; none. */
+  /** What plays now, of the choices (the footer names the first); none. */
   readonly playing: ReadonlyState<AnimationId | undefined>;
+  /** Every choice playing now: the camera's and the frames may play together (one started elsewhere). */
+  readonly allPlaying: ReadonlyState<readonly AnimationId[]>;
   readonly wiggle = new ParamsFormModel(WiggleParams);
   /** A command in flight (Play, Stop, Apply, Clear): its buttons busy. */
   readonly busy = new State(false);
@@ -105,9 +107,14 @@ export class AnimationModel {
     const animate = derive(device, (d) => (d.animate as { name?: string } | undefined)?.name);
     const frames = models.trajectory ? derive(models.trajectory, (t) => t.playing !== undefined) : new State(false);
     const snaps = 'snapshots' in plugin.models ? plugin.models.snapshots.playing : new State(false);
-    this.playing = derive([animate, frames, snaps], (a, f, s) =>
-      a === 'spin' || a === 'rock' ? a : f ? 'frames' : s ? 'snapshots' : undefined,
-    );
+    this.allPlaying = derive([animate, frames, snaps], (a, f, s) => {
+      const all: AnimationId[] = [];
+      if (a === 'spin' || a === 'rock') all.push(a);
+      if (f) all.push('frames');
+      if (s) all.push('snapshots');
+      return all as readonly AnimationId[];
+    });
+    this.playing = derive(this.allPlaying, (all): AnimationId | undefined => all[0]);
   }
 
   /** The picked animation's choice. */
@@ -133,8 +140,7 @@ export class AnimationModel {
     const c = this.choice();
     const values = c.form.values.value as Record<string, unknown>;
     return this.#busy(async () => {
-      const now = this.playing.value;
-      if (now && now !== c.id) await this.#stop(now);
+      for (const now of this.allPlaying.value) if (now !== c.id) await this.#stop(now);
       switch (c.id) {
         case 'spin':
         case 'rock':
@@ -149,10 +155,19 @@ export class AnimationModel {
     });
   }
 
-  /** Stops what plays. */
+  /** Stops everything that plays (the camera's and the frames alike); the first refusal, else the last result. */
   stop(): Promise<StructResult | undefined> {
-    const now = this.playing.value;
-    return now ? this.#busy(() => this.#stop(now)) : Promise.resolve(undefined);
+    const all = this.allPlaying.value;
+    if (!all.length) return Promise.resolve(undefined);
+    return this.#busy(async () => {
+      let last: StructResult | undefined;
+      for (const id of all) {
+        const r = await this.#stop(id);
+        if (!r.ok) return r;
+        last = r;
+      }
+      return last;
+    });
   }
 
   #stop(id: AnimationId): Promise<StructResult> {

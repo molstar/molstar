@@ -78,6 +78,20 @@ describe('the Animation panel (viewer › Animation)', () => {
     expect(m.playing.value).toBeUndefined();
   });
 
+  it('Stop stops everything that plays: the camera spinning and the story played elsewhere alike', async () => {
+    const m = new AnimationModel(plugin);
+    await plugin.commands.run('snapshot.add', { title: 'One' });
+    await plugin.commands.run('snapshot.add', { title: 'Two' });
+    await plugin.commands.run('camera.spin', { on: true });
+    await plugin.commands.run('snapshot.play', {});
+    expect([m.playing.value, plugin.models.snapshots.playing.value]).toEqual(['spin', true]);
+    await m.stop();
+    expect(animate()).toBe('off');
+    expect(plugin.models.snapshots.playing.value).toBe(false);
+    expect(m.playing.value).toBeUndefined();
+    await plugin.commands.run('snapshot.clear', { confirm: true });
+  });
+
   it('Wiggle: Apply runs representation.wiggle with the mode (and the amplitude for Uncertainty); Clear clears', async () => {
     const m = new AnimationModel(plugin);
     ran = [];

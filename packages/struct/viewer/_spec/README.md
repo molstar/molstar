@@ -1407,8 +1407,9 @@ change a command run as the person's.
 - **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with the mode
   and seconds a pass, `trajectory.set-options` then `trajectory.play`, with the trajectory feature; Snapshots,
-  `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop stops what plays; Play stops
-  another first: one at a time); the footer says what plays.
+  `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop stops everything that plays,
+  the camera's and the frames alike, started here or elsewhere; Play stops the others first); the footer says what
+  plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - Not yet: v5's engine animations (Unwind assembly, Spin structure, Animate time, state interpolation) need the plugin's
