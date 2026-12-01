@@ -198,6 +198,8 @@ describe('lazy contents and facts', () => {
     expect(f.chains.map((c) => c.id)).toEqual(['A', 'A', 'A']);
     expect(f.entities.map((e) => e.kind).sort()).toEqual(['non-polymer', 'polymer', 'water']);
     expect(f.ligands).toEqual([{ name: 'REA', label: 'REA', count: 1 }]);
+    // the file's mmCIF categories (an extension's section's `when`: a file carrying its annotation)
+    expect(f.categories).toEqual(expect.arrayContaining(['atom_site', 'entity', 'struct_conf']));
     expect(scene().facts(one.structure).value).toBe(f);
   });
 

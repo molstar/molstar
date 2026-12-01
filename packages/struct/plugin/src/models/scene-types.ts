@@ -121,6 +121,8 @@ export interface SceneFacts {
    * placed around protein chains of 15 residues or more (an extension's row offered by it).
    */
   readonly polymerLengths?: { readonly protein: number; readonly nucleic: number };
+  /** The first model's mmCIF categories, when it has any: an annotation the file carries (an extension's section's `when`). */
+  readonly categories?: readonly string[];
 }
 
 export interface SceneGroupState {

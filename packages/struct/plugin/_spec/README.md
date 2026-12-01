@@ -1453,6 +1453,8 @@ the selection's structures (`connectCurrent`).
   atoms: the read under 1 ms, the pass about 20 ms (heavy).
 - `SceneFacts.polymerLengths` (when the structure has a polymer): the longest entity sequence of each polymer kind, the
   presets' fact (Look) for a Scene other row's `when` (ANVIL's Membrane).
+- `SceneFacts.categories` (when the first model is mmCIF): its categories, the presets' fact (Look) for a section's
+  `when` (SB NCBR's Charges: a file that carries partial charges).
 - Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
   again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows

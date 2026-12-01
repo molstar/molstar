@@ -109,10 +109,8 @@
 - **Stub-declared representations** (EXT-DATA, slice-6): a stub can't declare a representation, so RCSB's clashes are in
   the catalog only after RCSB loads (reachable meanwhile through its preset and `rcsb.show-clashes`); DNATCO's confal
   pyramids and NtC tube likewise (its presets and `dnatco.show`).
-- **An inspector section's `when`** (EXT-ANALYSIS, slice-6): the viewer's `SectionPart` has no `when(node)` (the
-  Inspector section place's contract), so SB NCBR's "Charges" section (its set select, its gradient legend) is not
-  built; the set is `sb-ncbr.set-charge-set` in the command menu. A drawing colored by the charges before an undo of the
-  set keeps its colors until drawn again.
+- **The charge set's undo** (EXT-ANALYSIS, slice-6): a drawing colored by the charges before an undo of the set keeps
+  its colors until drawn again (the properties node beside the structure; v5's hierarchy is the author's call).
 - **Kinemage's rail tab** (EXT-ANALYSIS, slice-6): the `.kin` format is composed; the conditional tab "Kinemage" (views,
   frames, masters, groups with eyes, Next frame) is not, so those are not reachable in the Struct\* viewer yet.
 - **The engine's shape representation in sessions** (EXT-ANALYSIS fix round, slice-6): no composition lists

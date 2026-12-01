@@ -7,7 +7,7 @@
 // SB NCBR's Struct* shapes (the package's `_spec`): ids, the commands' args and results, what the stub reads of a
 // structure; no engine code (the stub and the viewer part import this module only).
 
-import type { Ref } from '@molstar/struct-plugin';
+import type { Ref, SceneNode, StructPlugin } from '@molstar/struct-plugin';
 
 export const SbNcbrId = 'sb-ncbr';
 export const ChargeThemeName = 'sb-ncbr-partial-charges';
@@ -21,6 +21,17 @@ export const SbNcbrCommandIds = {
 
 /** Home's Tunnels section's id. */
 export const TunnelsSectionId = 'sb-ncbr.home.tunnels';
+
+/** The inspector's Charges section's id. */
+export const ChargesSectionId = 'sb-ncbr.inspector.charges';
+
+/** The structure a scene node is of: itself, or the structure above it (a component, a representation); none else. */
+export function structureOfNode(plugin: StructPlugin, node: SceneNode | undefined): Ref | undefined {
+  for (let n = node; n; n = n.parent ? plugin.models.scene.node(n.parent).value : undefined) {
+    if (n.kind === 'structure') return n.id;
+  }
+  return undefined;
+}
 
 /** ChannelsDB (v5's `TunnelsData.DefaultServerUrl`; the engine's `channelsdb-server` config item overrides it). */
 export const ChannelsDbUrl = 'https://channelsdb2.biodata.ceitec.cz/api';

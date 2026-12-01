@@ -50,6 +50,7 @@ export {
   type SceneOtherRowStub,
   type SceneRowPart,
   type ExportOutputContext,
+  type SectionOn,
   type SectionPart,
   type SectionPlace,
   type StagePanePart,

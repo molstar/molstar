@@ -97,7 +97,7 @@ export function polymerLengths(structure: Structure): PolymerLengths {
 const NoCategories: readonly string[] = [];
 
 /** The model's mmCIF categories, none for another format. */
-function categoriesOf(m: Model | undefined): readonly string[] {
+export function categoriesOf(m: Model | undefined): readonly string[] {
   return m && MmcifFormat.is(m.sourceData) ? m.sourceData.data.frame.categoryNames : NoCategories;
 }
 

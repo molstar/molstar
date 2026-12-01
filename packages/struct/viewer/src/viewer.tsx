@@ -35,7 +35,7 @@ import { viewerExtension } from './commands.js';
 import { conditionalTabs, LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces } from './places.js';
+import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -360,14 +360,18 @@ export async function createStructViewer(
       };
       undo.push(bindBand(plugin, shell, band, options.timers));
     }
+    // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)
+    const whens = places.sections.map((s) => (s.when ? sectionWhen(plugin, s.id, s.when.bind(s)) : undefined));
+    undo.push(() => whens.forEach((w) => w?.dispose()));
     undo.push(
       shell.registerSections(
-        places.sections.map((s) => ({
+        places.sections.map((s, i) => ({
           id: s.id,
           slot: s.place,
           title: s.label,
           ...(s.order !== undefined ? { order: s.order } : {}),
           ...(s.open !== undefined ? { open: s.open } : {}),
+          ...(whens[i] ? { when: whens[i].when, whenChanged: whens[i].whenChanged } : {}),
           render: wrap(s.view, viewer),
         })),
       ),

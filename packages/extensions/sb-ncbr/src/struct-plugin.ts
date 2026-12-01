@@ -38,6 +38,7 @@ export {
   type LoadTunnelsArgs,
   TunnelSessionKinds,
   TunnelsSectionId,
+  ChargesSectionId,
 } from './struct/types.js';
 
 const category = 'Partial charges';

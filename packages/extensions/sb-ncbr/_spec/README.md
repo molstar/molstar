@@ -28,9 +28,8 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
   node, inserted when it has none, so sessions carry it; what is colored by the charges drawn again). An undo takes the
   node's set back; the property follows the tree (`followSets`: the set a command changed read again at each engine
   update, v5's default set 1 without a node).
-- **Not yet**: the inspector section "Charges" (its set select and gradient legend) needs a `when` on the viewer's
-  sections (the Inspector section place's contract); the set is reached through the command menu meanwhile. A drawing
-  colored before an undo keeps its colors until it is drawn again.
+- **Not yet**: a drawing colored before an undo of the set keeps its colors until it is drawn again (the properties node
+  beside the structure, not between model and structure: the author's call on v5's hierarchy).
 
 ### Tunnels
 
@@ -57,5 +56,10 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **Home's "Tunnels" section** (viewer › Places, Home import section), its view a chunk loaded when it first shows: v5's
   form (Source: PDB, AlphaFold DB, URL; PDB Id(s) `1tqn` and UniProtKB AC(s) `Q8W3K0`, v5's examples, or the URL) and
   Load Tunnels (busy while it reads; the outcome in the status line).
+- **The inspector's "Charges" section** (viewer › Places, Inspector section) for a structure whose file carries charges
+  and what is under it: its `when` reads the scene's facts (`SceneFacts.categories`, nothing loaded to ask, one state a
+  structure); its view a chunk loaded when it first opens: "Charge set", the file's sets by method, the one read chosen;
+  a pick runs `sb-ncbr.set-charge-set`, and every command (an undo too) reads the sets again. The gradient legend is the
+  theme's help in the representation's inspector (viewer › Looks › Theme help), not repeated here.
 - **Not yet**: the Scene other row "Tunnels" (a list with label, type, color, eye, focus): the tunnels are the scene's
   root shapes, each with its own row and eye, as v5's are root nodes.
