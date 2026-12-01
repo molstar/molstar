@@ -31,25 +31,35 @@
 - [x] **PLAYBACK** (strong, `fccb05cc8`; the engine's transition fix A, the author) the camera's snapping transitions; Snapshots' row selection and ⋯; Play's transitions; Story's
       counter popover; the thumbnail placeholder; the state server out of the viewer; Preset's preview off; the
       console's `transparency, 1`; Enter on a tree row picks only
+- [x] **TESTS-2's follow-up** (`4de3deab8`) the shared document put back after each DOM file; a file waits for the
+      imports it started; four order-dependent tests fixed
 
 <!-- Gate 1 -->
 
-- [ ] GATE 1: the author looks at the fixed entries in the app (each look item's controls used, B3); new finds into
-      `review.md`
+- [x] GATE 1: the author's look (2026-12-01): 8 entries in `review.md`, all fixed by FIX-1; two of FIX-1's own finds
+      fixed in its round
+- [x] **FIX-1** (strong, SEQUENCE-2's agent, `bcdf63470`) Gate 1's review: Scene's inspector and other rows' fold; the
+      band's copies rows, ruler, tracks and hover mark; Export's crop as v5's; follow-up `5dd982ac9` (a Seq* story's
+      digest; the merge checks run Seq*'s stories)
 
 <!-- Stage 2: the extensions (all 12: the author, 2026-12-01: "Yes, all 12") -->
 
-- [ ] **EXT-DATA** (strong) PDBe, RCSB, wwPDB, Zenodo, G3D, backgrounds
-- [ ] **EXT-ANALYSIS** (strong) DNATCO, SB-NCBR, ANVIL, model export, kinemage
-- [ ] **EXT-PAE** (Sonnet) the PAE items (the secondary tone, the faint diagonal, the legend's names, the glyph); debug
+- [x] **EXT-DATA** (strong, `fefc827fe`; the experiment and source-format facts, v5's CCD hierarchy) PDBe, RCSB, wwPDB, Zenodo, G3D, backgrounds
+- [x] **EXT-ANALYSIS** (strong, `ed6cd8075`; v5's properties nodes back in every load, the author) DNATCO, SB-NCBR,
+      ANVIL, model export (already built), kinemage
+- [x] **EXT-PAE** (Sonnet, `954982a83`; the red tone open for the author) the PAE items (the secondary tone, the faint diagonal, the legend's names, the glyph); debug
       helpers
 
 <!-- Stage 3: the rest -->
 
-- [ ] **HOSTS** (strong) embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home
-- [ ] **V5-GAPS** (Sonnet) v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding
+- [x] **HOSTS** (strong, `fba902033`) embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home
+- [ ] **V5-GAPS** (Sonnet; built, in its fix round) v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding
       box, theme strength); Snapshots' gaps (a thumbnail on Add, play on load); Sequence's gaps; Animation's (Unwind,
       Spin, state interpolation)
+
+- [ ] the tests' waits too tight for a busy machine (compose, debug-helpers, home-view, looks, scene-view: timed out
+      at load 85, green alone): fixed (§ci-enforces)
+- [ ] a quick lane timing on a quiet machine after V5-GAPS merges (none clean since EXT-DATA: lanes ran three at once)
 
 <!-- Stage 4: the docs -->
 
@@ -60,6 +70,9 @@
 <!-- Last: measure, finalize -->
 
 - [ ] **the measurements** at full size with the edge cases' outcome column (carried since slice-4)
+- [ ] open for the author: the PAE's secondary tone (red, `#e5001a`) and the engine's default; a docked PAE pane and
+      Settings together (floating by default?); an exported image on the look's background or the shown one (an engine
+      change); PDB in model export
 - [ ] `foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
       ignored folder like the shots (the author's call)
 - [ ] GATE: the author's look at the slice in the app; `review.md` sorted
