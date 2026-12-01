@@ -14,7 +14,10 @@ at Gate 1.
 
 - STATE: merged (`60e3a53ba`; merge checks green: 6,448 tests, layout 915 pages 0).
 - PATTERNS: merged (`440c2c0f4`; merge checks green after two orchestrator fixes: 6,476 tests, layout 915 pages 0).
-- SELECTION, SHELL, COMMANDS (`briefs/`): starting (SHELL split in two: COMMANDS the command menu).
+- SELECTION, SHELL, COMMANDS (`briefs/`): running (SHELL split in two: COMMANDS the command menu). SELECTION's first
+  agent (PATTERNS') ran out of context after items 1, 2, 4, 6 (`d94b408cc`); a fresh agent continues 3, 5, 7, 8 on the
+  same branch (Move's closest component needs a component kind on `move.set`'s decorator: stop before an engine change).
+- LAYOUT-CHECK: merged (`f766eb3e9`): reloads about 1,000 → 624 a run; a page fails only after 120 s without progress.
 - SEQUENCE: merged (`9609a05a6`, one numbering `d15f2d555`; merge checks green: 6,452 + Seq* 8,943 tests, layout 915
   pages 0).
 
