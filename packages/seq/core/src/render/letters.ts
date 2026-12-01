@@ -78,6 +78,17 @@ export interface LettersPrep {
   readonly modified?: ModifiedStyle;
   readonly marks?: ModifiedIndex;
   readonly longMarks?: Uint8Array;
+  /** A unit's observed runs by its address (`letters.unobserved: missing` reads them on the axis's unit); none: all. */
+  readonly observedOf?: (system: string) => Int32Array | undefined;
+}
+
+/** Whether a unit's position is outside its observed runs (`[start, end, …]`, sorted). */
+function unobservedAt(runs: Int32Array, p: number): boolean {
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    if (p < runs[i]) return true;
+    if (p < runs[i + 1]) return false;
+  }
+  return true;
 }
 
 export interface LettersLay extends MoleculeLay {
@@ -219,6 +230,7 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
       code: code === 'one' || code === 'three' ? code : 'auto',
       ...(sectionSrc ? { sectionSrc } : {}),
       ...(genetic ? { genetic } : {}),
+      observedOf: (system) => model.molecular.units.get(system)?.observed,
     };
   },
 
@@ -337,6 +349,8 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
     if (lay.inks.size > 4096) lay.inks.clear();
     const datum = lay.datum;
     const missing = tokens.colors['seq-missing'];
+    // a unit's unobserved positions in the no-data grey, when the host asks (`letters.unobserved`)
+    const observed = config.letters.unobserved === 'missing' ? prep.observedOf?.(axis.system) : undefined;
     const read = readTiles(ctx, data, src, mergeNear(regions), 1);
     const tables = read.entries.map((e) => e.tables.letters).filter((t): t is LettersTable => !!t);
     tables.sort((a, b) => a.start - b.start);
@@ -390,6 +404,9 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
         const bad = !!own?.length && prep.through === 'codon' && !codonOk(src, own, p, ch, prep.genetic);
         const ink = inkOf(inkChannel, datum, fill, tokens, lay.inks);
         for (let k = 0; k + 1 < parts.length; k += 2) {
+          const off = !!observed && unobservedAt(observed, parts[k]);
+          const cellFill = off ? missing : fill;
+          const cellInk = off ? inkOf(undefined, datum, missing, tokens, lay.inks) : ink;
           axis.piecesIn(parts[k], parts[k + 1]);
           const ka = axis.ka;
           const kb = axis.kb;
@@ -409,8 +426,8 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
             }
             lay.pos[j] = p;
             lay.code[j] = code;
-            lay.fill[j] = fill;
-            lay.ink[j] = ink;
+            lay.fill[j] = cellFill;
+            lay.ink[j] = cellInk;
             // snapped here, not by a call: a number passed to a call that is not inlined is boxed
             lay.x0[j] = Math.round(axis.sx0 * dpr) / dpr;
             lay.x1[j] = Math.round(axis.sx1 * dpr) / dpr;
