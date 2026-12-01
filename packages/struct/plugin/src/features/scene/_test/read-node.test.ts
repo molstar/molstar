@@ -4,28 +4,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { ensureLookNames } from '../../look/index.js';
 import { RepresentationApplies, SizeThemeApplies, ThemeApplies } from '../../look/choices.js';
 import { LazyRepresentations, LookRegistry } from '../../look/lazy.js';
-import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import type { SceneNodeParams } from '../read-node.js';
 
 // `scene.read-node` (plugin › Scene › Read a node): a node's params and their definition, a read; no picked state.
 
+// A plugin a test: the look's catalog loads types and themes into the plugin's registry for good (a pick, a check of
+// every provider), and the tests read what is not loaded yet, in any order (`--sequence.shuffle`).
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
-beforeAll(async () => {
-  p = await sceneTestPlugin();
-});
-afterAll(() => p.dispose());
 beforeEach(async () => {
-  await clearScene(p.engine);
-  await p.settle();
+  p = await sceneTestPlugin();
   one = await load1cbs(p.engine);
   await p.settle();
 });
+afterEach(() => p.dispose());
 
 describe('scene.read-node', () => {
   it('a representation: its params and their definition; a read, no step, not recorded', async () => {
