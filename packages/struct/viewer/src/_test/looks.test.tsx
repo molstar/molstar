@@ -36,7 +36,8 @@ import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
 import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
-import { hemeCif } from '@molstar/struct-plugin/testing';
+import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 
 // The looks (viewer › Looks): the canvas settings card against v5's canvas params, the theme picker's painted tiles
 // (v5's theme list), the palette, the legends over the canvas, the menu's scope for the Preset and Styles rows.
@@ -608,14 +609,18 @@ describe('Preset and Styles act on the menu’s target', () => {
     expect('scope' in plugin.models.lookMenu).toBe(false);
   });
 
-  it('while a preset’s preview is drawn the menu steps aside (dimmed), the structure under it shows; back after', async () => {
+  it('Preset is a plain command bar by default: a resting row previews nothing (no dimming, no chip, no count)', async () => {
+    expect(plugin.config.presets.preview).toBe(false);
     await loadCommandMenu();
     viewer.menu.open({ group: 'preset' });
     await microtasks();
     flush();
     const layer = () => el.querySelector<HTMLElement>('[data-struct-menu-layer]')!;
-    expect(layer()).toBeTruthy();
-    expect(layer().hasAttribute('data-previewing')).toBe(false);
+    const host = document.createElement('div');
+    const dispose = render(() => <StageLooks plugin={plugin} spec={{ show: false }} />, host);
+    const row = plugin.commands.get('structure.apply-preset.polymer-cartoon')!;
+    expect(row.preview).toBeUndefined();
+    expect(row.count).toBeUndefined();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       plugin.commands.children('preset');
@@ -625,34 +630,55 @@ describe('Preset and Styles act on the menu’s target', () => {
       vi.useRealTimers();
     }
     flush();
-    expect(layer().hasAttribute('data-previewing')).toBe(true);
-    expect(ViewerCss).toContain('[data-struct-menu-layer][data-previewing] > *');
-    plugin.commands.browse(undefined);
-    flush();
+    expect(plugin.models.lookMenu.preview.value).toBeUndefined();
     expect(layer().hasAttribute('data-previewing')).toBe(false);
+    expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
+    plugin.commands.browse(undefined);
+    dispose();
     viewer.menu.close();
     flush();
   });
 
-  it("a resting preset row's chip says what is previewed; gone when the highlight moves", async () => {
+  it('with config.presets.preview on: a resting row previews, the menu steps aside (dimmed) and the chip says it; back after', async () => {
+    const on = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { presets: { preview: true } },
+    });
+    await load1cbs(on);
+    const m = await mountViewer(on);
     const host = document.createElement('div');
-    const dispose = render(() => <StageLooks plugin={plugin} spec={{ show: false }} />, host);
-    flush();
-    expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const dispose = render(() => <StageLooks plugin={on} spec={{ show: false }} />, host);
     try {
-      plugin.commands.children('preset');
-      plugin.commands.browse('structure.apply-preset.polymer-cartoon');
-      await vi.advanceTimersByTimeAsync(200);
+      await loadCommandMenu();
+      m.viewer.menu.open({ group: 'preset' });
+      await microtasks();
+      flush();
+      const layer = () => m.el.querySelector<HTMLElement>('[data-struct-menu-layer]')!;
+      expect(layer().hasAttribute('data-previewing')).toBe(false);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        on.commands.children('preset');
+        on.commands.browse('structure.apply-preset.polymer-cartoon');
+        await vi.advanceTimersByTimeAsync(200);
+      } finally {
+        vi.useRealTimers();
+      }
+      flush();
+      expect(layer().hasAttribute('data-previewing')).toBe(true);
+      expect(ViewerCss).toContain('[data-struct-menu-layer][data-previewing] > *');
+      expect(host.querySelector('[data-struct-preview-chip]')?.textContent).toBe('Preview: Polymer cartoon');
+      on.commands.browse(undefined);
+      flush();
+      expect(layer().hasAttribute('data-previewing')).toBe(false);
+      expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
+      m.viewer.menu.close();
+      flush();
     } finally {
-      vi.useRealTimers();
+      dispose();
+      await m.close();
+      await on.dispose();
     }
-    flush();
-    expect(host.querySelector('[data-struct-preview-chip]')?.textContent).toBe('Preview: Polymer cartoon');
-    plugin.commands.browse(undefined);
-    flush();
-    expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
-    dispose();
   });
 });
 

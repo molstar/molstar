@@ -7,7 +7,8 @@
 // The look's menu (plugin › Presets › Menu), the default spec's: the Preset and Styles groups Scene's toolbar opens the
 // command menu at. Preset: a row per representation preset (`structure.apply-preset.<id>`, generated from the registry
 // and the saved ones), each with its glyph (the icon registry's, `StructPreset.icon`) and description, greyed with its reason where it does not apply;
-// a pure one previews on its row's rest (a transient overlay, `PresetPreviewModel`) and counts what it makes; the mode
+// with `config.presets.preview` (off by default) a pure one previews on its row's rest (a transient overlay,
+// `PresetPreviewModel`) and counts what it makes, else a row runs on pick; the mode
 // (keep mine, replace all, add) is the group's shared argument. Styles: color by, color, palette, layers, the quick
 // styles (`structure.apply-style.<id>`) and wiggle. The rows act on the menu's target (its values: the family's, which
 // the viewer gives when it opens the menu), else the current structures.
@@ -140,7 +141,7 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
       // the presets first, the group's other rows (by target, from a file) below (plugin › Presets › Menu)
       order: -1,
       icon: presetIcon(info),
-      description: `${info.description ?? info.title}${info.adds ? ' Adds beside what is there.' : ''}${pure ? '' : ' Applies on click, no preview.'}`,
+      description: `${info.description ?? info.title}${info.adds ? ' Adds beside what is there.' : ''}${pure || !ctx.config.presets.preview ? '' : ' Applies on click, no preview.'}`,
       effect: 'view',
       queues: true,
       needs: ['loaded-structure'],
