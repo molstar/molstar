@@ -453,6 +453,48 @@ describe('the settings commands', () => {
     expect(msg(set, { area: 'behaviors', values: { 'camera.behavior.frame-on-load': 3 } })).toContain('takes {');
   });
 
+  it("a host's values for the run (config.settings.overrides) win over the kept ones and are never kept", async () => {
+    const area = new MemoryStorageArea();
+    // a visit before kept pixelScale 2
+    const before = part({ storage: memoryStorage({ area }), persistKey: 'hd-1' });
+    await before.load();
+    await run(before, 'settings.set', { area: 'viewer', values: { canvas: { pixelScale: 2 } } });
+    await before.stores.flush();
+    await before.dispose();
+    // a link's ?pixel-scale=2 (equal to the kept one), then a change of something else: the kept value survives
+    const same = part({
+      storage: memoryStorage({ area }),
+      persistKey: 'hd-1',
+      overrides: { viewer: { canvas: { pixelScale: 2 } } },
+    });
+    await same.load();
+    await run(same, 'settings.set', { area: 'viewer', values: { theme: 'dark' } });
+    await same.stores.flush();
+    expect(JSON.parse(area.values.get('hd-1/settings/v1')!).value).toEqual({
+      viewer: { theme: 'dark', canvas: { pixelScale: 2 } },
+    });
+    await same.dispose();
+    // a link's ?pixel-scale=1.5: shown for the visit over the kept 2, never kept; what the person sets wins over it
+    const link = part({
+      storage: memoryStorage({ area }),
+      persistKey: 'hd-1',
+      overrides: { viewer: { canvas: { pixelScale: 1.5 } } },
+    });
+    await link.load();
+    expect(link.settings.get('viewer')).toMatchObject({ theme: 'dark', canvas: { pixelScale: 1.5 } });
+    await run(link, 'settings.set', { area: 'viewer', values: { historyLimit: 20 } });
+    await link.stores.flush();
+    expect(JSON.parse(area.values.get('hd-1/settings/v1')!).value).toEqual({
+      viewer: { historyLimit: 20, theme: 'dark', canvas: { pixelScale: 2 } },
+    });
+    await run(link, 'settings.set', { area: 'viewer', values: { canvas: { pixelScale: 3 } } });
+    expect(link.settings.get('viewer')).toMatchObject({ canvas: { pixelScale: 3 } });
+    // forgotten: the defaults with the host's over them
+    await run(link, 'storage.forget', { store: 'settings' });
+    expect(link.settings.get('viewer')).toMatchObject({ theme: 'light', canvas: { pixelScale: 1.5 } });
+    expect(() => part({ overrides: { viewer: { theme: 'blue' } } })).toThrow(/theme/);
+  });
+
   it('F-SET-2: "already so" changes nothing and keeps nothing', async () => {
     const p = part({ storage: memoryStorage() });
     const r = await run(p, 'settings.set', { area: 'viewer', values: { theme: 'light' } });

@@ -202,8 +202,8 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
 | Download | `data.load-data` | data (text or base64), format | binary, label |
 
 - **The session summary** (`plugin.models.session.summary`, session.md): the current session as data, absent while nothing is loaded:
-  its title, the counts (structures, atoms, volumes) and the line Home shows ("1CBS · 3,624 atoms", "3 structures ·
-  12,410 atoms"). Clear (`session.clear`) shows only while it exists; it asks nothing (Undo in the status line).
+  `{ title, structures, atoms, volumes, others, text }`, `text` the line Home shows ("1CBS · 1,213 atoms", "3 structures ·
+  12,410 atoms · 1 more"; atoms left out while counting). Clear (`session.clear`) shows only while it exists; it asks nothing (Undo in the status line).
 - **The annotation offer** (F-LOAD-12, `plugin.models.annotations`): after a person's load, a structure carrying an
   annotation beyond the built-ins (a confidence score, validation, an extension's provider whose `applies` holds) is
   offered once per structure in the run: "1CBS has validation data" with Show (`annotation.apply`, one step) and

@@ -73,6 +73,14 @@ export interface CoreConfig {
     /** 8: a chain of behaviors' runs stops this deep from one occurrence (EC-387). */
     maxDepth: number;
   };
+  settings: {
+    /**
+     * A host's values of the settings areas for this run, by area (`{ device: { pixelScale: 2 } }`: a link's
+     * `?pixel-scale=`): over the person's kept values, under what the person sets in the run, never kept; checked as a
+     * `settings.set` (an invalid one fails creation); an area the composition lacks is ignored. None by default.
+     */
+    overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  };
   /** The descriptions' items (plugin › Markdown), whichever feature reads them. */
   markdown: {
     /** 32 MB: the largest audio a description's link plays, read whole through the policy (plugin › Models › Audio). */
@@ -135,6 +143,7 @@ export function CoreConfigDefaults(): CoreConfig {
     preview: { maxAtoms: 500_000 },
     commands: { checkEffects: !isProductionMode },
     behaviors: { maxDepth: 8 },
+    settings: { overrides: {} },
     markdown: { maxAudioBytes: 32 * 1024 * 1024 },
     reporting: {
       tasks: { showAfterMs: 500 },

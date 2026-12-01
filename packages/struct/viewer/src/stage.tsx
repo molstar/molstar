@@ -14,6 +14,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import { ariaKeyShortcut, isMac } from '@molstar/ui/commands/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
@@ -212,6 +213,40 @@ export function storyBarShown(viewer: StructViewer, storyOpen: ReadonlyState<boo
   );
 }
 
+/**
+ * The canvas's name for the keyboard and a reader (viewer › Hosts › Accessibility): what is loaded by the scene's roots
+ * ("1CBS", "2 structures", "3 items"), else "Nothing loaded"; `aria-roledescription` says it is the 3D view. Never the
+ * facts: naming the canvas counts no atoms (plugin › Scene › Facts and lazy groups).
+ */
+export function canvasLabel(plugin: StructPlugin): ReadonlyState<string> {
+  return derive(plugin.models.scene.roots, (roots) => {
+    if (!roots.length) return 'Nothing loaded';
+    if (roots.length === 1) return roots[0].label;
+    const structures = roots.filter((r) => r.kind === 'structure').length;
+    return structures === roots.length ? `${structures} structures` : `${roots.length} items`;
+  });
+}
+
+/** The keys the canvas takes when focused (the keymap's `canvas` scope), in `aria-keyshortcuts`' syntax. */
+export function canvasKeys(plugin: StructPlugin): ReadonlyState<string> | string {
+  if (!('keys' in plugin.models)) return '';
+  const mac = isMac();
+  return derive(plugin.models.keys.keymap, (k) =>
+    k.bindings
+      .filter((b) => b.scope === 'canvas')
+      .flatMap((b) => b.keys.map((id) => ariaKeyShortcut(chordOfId(id), mac)))
+      .join(' '),
+  );
+}
+
+/** A canonical chord id (`alt+arrowleft`, `mod+a`) as a chord. */
+function chordOfId(id: string) {
+  const parts = id.split('+');
+  // a chord on `+` itself ends in an empty part
+  const key = parts.at(-1) === '' ? '+' : parts.pop()!;
+  return { key, mod: parts.includes('mod'), alt: parts.includes('alt'), shift: parts.includes('shift') };
+}
+
 /** The stage over the plugin, with its chrome. */
 export function StructStage(props: StructStageProps) {
   const { viewer, stage } = props;
@@ -237,6 +272,9 @@ export function StructStage(props: StructStageProps) {
       emptyMark={props.splash ? GlassEmptyMark : undefined}
       top={props.top()}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
+      canvasLabel={canvasLabel(plugin)}
+      canvasScope="canvas"
+      canvasKeys={canvasKeys(plugin)}
       lead={lead}
       status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
       corner={column(

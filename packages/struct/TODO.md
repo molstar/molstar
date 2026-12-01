@@ -71,8 +71,6 @@
   needs one there first.
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
   configuration item): load after `ready`, idle.
-- **`models.session.summary`** with Home (FIX-B: the design follows the built `{placeholders, lastOpen}` until then;
-  slice-4).
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
 - **Markdown link hover (enter, leave)** with the viewer's markdown host (FIX-B: click only now).
 - **A root-only probe outside the package's program** (PUBLIC's review): `src/_test/api-root.ts` is checked inside the
