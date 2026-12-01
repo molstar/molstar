@@ -27,6 +27,7 @@ const repositoryPath = path.join(deployDir, 'molstar.github.io');
 const buildPaths = {
   viewer: path.join(root, 'distributions/molstar/build/viewer'),
   prismViewer: path.join(root, 'distributions/molstar/build/prism-viewer'),
+  structViewer: path.join(root, 'apps/struct-viewer/build'),
   stories: path.join(root, 'distributions/molstar/build/mvs-stories'),
   mesoscale: path.join(root, 'apps/mesoscale-explorer/build'),
   storybook: path.join(root, 'storybook'),
@@ -40,6 +41,7 @@ const buildPaths = {
 const prefixes = {
   viewer: 'viewer',
   prism: 'prism',
+  struct: 'struct',
   storybook: 'ui-storybook',
   mesoscale: 'me/viewer',
   stories: `stories-viewer/v${MVS_STORIES_VERSION}`,
@@ -81,6 +83,14 @@ function copyPrismViewer() {
   addAnalytics(path.join(target, 'index.html'));
 }
 
+/** The Struct* viewer (v6): its page at `struct/` (`--struct-prefix`); the app and its single-file build. */
+function copyStructViewer() {
+  console.log(`\n### copy Struct* viewer files (${prefixes.struct}/)`);
+  const target = path.join(localPath, prefixes.struct);
+  fsExtra.copySync(buildPaths.structViewer, target, { overwrite: true });
+  addAnalytics(path.join(target, 'index.html'));
+}
+
 /** The UI Storybook (`storybook/`), its static build at `ui-storybook/` (`--storybook-prefix`); its paths are relative. */
 function buildStorybook() {
   console.log(`\n### build UI Storybook (${prefixes.storybook}/)`);
@@ -113,6 +123,7 @@ function copyFiles() {
   console.log('\n### copy apps and demos');
   copyViewer();
   copyPrismViewer();
+  copyStructViewer();
   copyMesoscale();
   copyMVSStories();
   copyDemo('lighting');

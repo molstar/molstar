@@ -133,13 +133,13 @@ model.
 ## Deploying the apps (GitHub Pages)
 
 `pnpm deploy:local` builds the workspace (`pnpm build`) and prepares the Git-ignored `deploy/data` folder as
-[molstar.github.io](https://github.com/molstar/molstar.github.io) serves it: `viewer/`, `prism/` (the Prism viewer app),
+[molstar.github.io](https://github.com/molstar/molstar.github.io) serves it: `viewer/`, `prism/` (the Prism viewer app), `struct/` (the Struct* viewer app),
 `me/viewer/` (Mesoscale Explorer), `stories-viewer/v<version>/`, `demos/{lighting,alpha-orbitals,mvs-stories}/` and
 `ui-storybook/` (the static build of `storybook/`). Every entry uses relative paths, so a static server checks it
-(`npx http-server deploy/data`, then `/prism/` and `/ui-storybook/`). `pnpm deploy:remote` does the same, then commits
+(`npx http-server deploy/data`, then `/prism/`, `/struct/` and `/ui-storybook/`). `pnpm deploy:remote` does the same, then commits
 the folder into a clone in `deploy/molstar.github.io` and pushes it (maintainers only); `node scripts/deploy.js
 --dry-run` prepares the folder from the existing builds and prints what it would push. `--<app>-prefix <folder>` puts an
-app elsewhere (`viewer`, `prism`, `storybook`, `mesoscale`, `stories`, `demos`): `pnpm deploy:remote -- --prism-prefix
+app elsewhere (`viewer`, `prism`, `struct`, `storybook`, `mesoscale`, `stories`, `demos`): `pnpm deploy:remote -- --prism-prefix
 prism-preview` serves the Prism viewer at `/prism-preview/`; `--help` lists the defaults. The script is
 `pnpm deploy:remote`, not `deploy`, because `pnpm deploy` is a pnpm command.
 

@@ -14,7 +14,7 @@ fold-back merged into the method and the principles (2026-12-01).
 |---|---|---|
 | slice-1 … slice-5 | the plugin, the views, the first extensions, two fix rounds | built |
 | **slice-6** (this) | the review fixed, the extensions complete | the review's entries in bundled lanes; v5's remaining extensions on Struct*; hosts; `models.session.summary`; the TODOs' v5 gaps; the sequence loci (designed first) |
-| slice-7 | Prism and its packages removed | `packages/ai`, `packages/sequences`, `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, and the Prism parts of the extensions (`prism-panel`, `prism-viewer-ui`, their `@molstar/prism-*` dependencies); the inventory, the docs, Storybook's registrations |
+| slice-7 | Prism and its packages removed | `packages/ai`, `packages/sequences`, `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, and the Prism parts of the extensions (`prism-panel`, `prism-viewer-ui`, their `@molstar/prism-*` dependencies); the inventory, the docs, Storybook's registrations; Prism out of the deploy (`scripts/deploy.js`'s `prism/`) |
 
 `packages/ai` and the old Seq* (`packages/sequences`) are used only by Prism (checked 2026-12-01), so slice-7 removes
 them with it. Slice-6 ports every extension that has a Prism part to Struct* first, so slice-7 only deletes.

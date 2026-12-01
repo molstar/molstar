@@ -47,7 +47,7 @@ pnpm test:medium           # the medium lane; `pnpm test:native -- medium` with 
 pnpm test:heavy            # the heavy lane (after `npx tsc -b`: its CLIs run built)
 pnpm test:live             # live agent runs on real models (opt in: keys in .env.local; costs money)
 pnpm check:workspace       # package boundaries, exports, imports, the inventory
-pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, prism/, ui-storybook/)
+pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, prism/, struct/, ui-storybook/)
 npx tsc -b                 # every project, by references
 ```
 
