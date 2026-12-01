@@ -470,19 +470,23 @@ export function chunkView<C>(load: () => Promise<ViewRenderer<C>>, what: string)
     mount(host, ctx, scope) {
       let gone = false;
       let unmount: (() => void) | undefined;
-      load().then(
-        (r) => {
-          if (!gone) unmount = r.mount(host, ctx, scope);
-        },
-        (e) => {
-          if (gone) return;
-          const line = host.ownerDocument.createElement('p');
-          line.className = 'msui-block msui-muted';
-          line.setAttribute('role', 'status');
-          line.textContent = `${what} could not load (${e instanceof Error ? e.message : String(e)}): reload the page.`;
-          host.replaceChildren(line);
-        },
-      );
+      const failed = (e: unknown) => {
+        if (gone) return;
+        const line = host.ownerDocument.createElement('p');
+        line.className = 'msui-block msui-muted';
+        line.setAttribute('role', 'status');
+        line.textContent = `${what} could not load (${e instanceof Error ? e.message : String(e)}): reload the page.`;
+        host.replaceChildren(line);
+      };
+      load().then((r) => {
+        if (gone) return;
+        // a mount that throws is a view that could not load too: one line, never an unhandled rejection
+        try {
+          unmount = r.mount(host, ctx, scope);
+        } catch (e) {
+          failed(e);
+        }
+      }, failed);
       return () => {
         gone = true;
         unmount?.();
