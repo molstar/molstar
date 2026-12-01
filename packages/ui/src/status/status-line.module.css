@@ -204,37 +204,48 @@
   }
 }
 
-/* A line that goes on its own (status §2, the toast's band): a thin band at its foot draining to its close, from the
-   start (mirrored right to left); held with the line's hover or focus, as its timer; still under reduced motion. */
-.band {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: currentcolor;
-  opacity: 0.4;
-  transform-origin: left center;
-  pointer-events: none;
-  animation: drain var(--msui-countdown, 5s) linear forwards;
+/* A line that goes on its own (status §2): its time a subtle ring running around its first action (Undo), from full
+   to none, held with the line's hover or focus as its timer; still (full) under reduced motion. No bar under the
+   message: it read as an underline out of step with the button. */
+.timed {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
 
-  &:dir(rtl) {
-    transform-origin: right center;
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+
+  & rect {
+    width: calc(100% - 1.5px);
+    height: calc(100% - 1.5px);
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.5;
+    stroke-dasharray: 100;
+    stroke-linecap: round;
+    opacity: 0.45;
+    animation: drain var(--msui-countdown, 3s) linear forwards;
   }
 
   /* held as the timer is (`data-held`, set with `onHold`), never by CSS's own :hover (sticky after a touch) */
-  .pill[data-held] & {
+  .pill[data-held] & rect {
     animation-play-state: paused;
   }
 }
 
 @keyframes drain {
   from {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
   }
 
   to {
-    transform: scaleX(0);
+    stroke-dashoffset: 100;
   }
 }
 
@@ -270,7 +281,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .band {
+  .ring rect {
     animation: none;
   }
 

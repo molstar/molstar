@@ -29,6 +29,9 @@ export const BusyAfterMs = 1000;
 
 const Recorded = new Set(['commit', 'output']);
 
+/** The steps costly to redo (a load, a removal): their messages stay longer (ui's status §1, `costly`). */
+const Costly = /^data\.load|\.(remove|clear|delete)\b/;
+
 type ListedTask = StructPlugin['models']['tasks']['list']['value'][number];
 
 /** What a root task says of its work for its pill and the overlay: a share done and the words beside it. */
@@ -133,7 +136,7 @@ function within(list: readonly ListedTask[], x: ListedTask, rootId: string): boo
 }
 
 /** How long a message stays, in seconds (Settings › Appearance; styles §8.5): its least, most and default. */
-export const MessageSeconds = { min: 2, max: 15, default: 5 } as const;
+export const MessageSeconds = { min: 2, max: 15, default: 3 } as const;
 
 /** A message's seconds from the `layout` settings: the kept value in range, else the default. */
 export function messageSeconds(layout: Record<string, unknown>): number {
@@ -207,7 +210,11 @@ export function statusBridge(
               ]
             : []),
         ];
-        status.post(r.message, undo ? 'success' : skipped.length ? 'info' : 'success', { actions });
+        // a load or a removal is costly to redo: its message stays longer (ui's status §1)
+        status.post(r.message, undo ? 'success' : skipped.length ? 'info' : 'success', {
+          actions,
+          ...(Costly.test(e.id) ? { costly: true } : {}),
+        });
       }
       return;
     }

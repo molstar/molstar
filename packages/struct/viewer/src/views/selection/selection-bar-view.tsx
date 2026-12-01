@@ -92,12 +92,13 @@ function SelectionBar(props: { model: SelectionBarModel }) {
           kind === 'bar' ? (
             <Toolbar groups={groups} elevated grouping="separators" menuSide="above" aria-label="Selection" />
           ) : (
-            // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a band held on hover and focus
+            // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a ring around it held on hover
+            // and focus
             <StatusPill
               icon={<Icon name="mouse-pointer-click" />}
               text="Selection cleared"
               actions={[{ label: 'Restore', icon: 'undo-2', run: () => void model.restore() }]}
-              band={model.restoreMs}
+              countdown={model.restoreMs}
               onHold={(on) => model.holdRestore(on)}
             />
           )

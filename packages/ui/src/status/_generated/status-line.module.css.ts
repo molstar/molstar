@@ -11,7 +11,6 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'action': 'msui-status-status-line-action',
   'announce': 'msui-status-status-line-announce',
-  'band': 'msui-status-status-line-band',
   'button': 'msui-status-status-line-button',
   'chip': 'msui-status-status-line-chip',
   'chipMain': 'msui-status-status-line-chipMain',
@@ -25,9 +24,11 @@ export const classes = {
   'pill': 'msui-status-status-line-pill',
   'pill-in': 'msui-status-status-line-pill-in',
   'progress': 'msui-status-status-line-progress',
+  'ring': 'msui-status-status-line-ring',
   'spin': 'msui-status-status-line-spin',
   'status': 'msui-status-status-line-status',
   'text': 'msui-status-status-line-text',
+  'timed': 'msui-status-status-line-timed',
   'words': 'msui-status-status-line-words',
 } as const;
 
@@ -214,34 +215,44 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   }
 }
 
-.msui-status-status-line-band {
-  inset-inline: 0;
-  opacity: .4;
-  transform-origin: 0;
-  pointer-events: none;
-  height: 2px;
-  animation: msui-status-status-line-drain var(--msui-countdown, 5s) linear forwards;
-  background: currentColor;
-  border-radius: 1px;
-  position: absolute;
-  bottom: 0;
+.msui-status-status-line-timed {
+  flex: none;
+  display: inline-flex;
+  position: relative;
+}
 
-  &:dir(rtl) {
-    transform-origin: 100%;
+.msui-status-status-line-ring {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+
+  & rect {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5px;
+    stroke-dasharray: 100;
+    stroke-linecap: round;
+    opacity: .45;
+    width: calc(100% - 1.5px);
+    height: calc(100% - 1.5px);
+    animation: msui-status-status-line-drain var(--msui-countdown, 3s) linear forwards;
   }
 
-  .msui-status-status-line-pill[data-held] & {
+  .msui-status-status-line-pill[data-held] & rect {
     animation-play-state: paused;
   }
 }
 
 @keyframes msui-status-status-line-drain {
   from {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
   }
 
   to {
-    transform: scaleX(0);
+    stroke-dashoffset: 100px;
   }
 }
 
@@ -276,7 +287,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .msui-status-status-line-band, .msui-status-status-line-spin {
+  .msui-status-status-line-ring rect, .msui-status-status-line-spin {
     animation: none;
   }
 }

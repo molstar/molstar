@@ -17,11 +17,13 @@ right); the views are standalone.
 - **Messages**: `post(text, kind, { detail })` shows a message (`current`), says it (`spoken`) and writes it into its
   log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them); `log: false` shows
   and says it only (what failed wrote it already, a cancel logs nothing), its id below zero, its time the log's clock.
-  It fades after `fadeMs` (5000, `setFadeMs`: the app's setting, the viewer's Settings › Appearance › Messages); **an
-  error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade never hides a newer
-  message (`dismiss(id)`). `hold(id, on)` pauses its fade while the pointer or the focus is on its line and resumes it
-  with the time left. Why 5 s and a setting: a message with an action (Undo) must stay long enough to reach, and how
-  long is the reader's call.
+  It fades after its time (`StatusMessage.ms`, `messageMs`): `fadeMs` (`DefaultFadeMs`, 3000; `setFadeMs`: the app's
+  setting, the viewer's Settings › Appearance › Messages), twice it for a step costly to redo (`post(…, { costly })`: a
+  load, a removal), more for a long message (40 ms a character past 60), at most three times `fadeMs`; **an error never
+  fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade never hides a newer message
+  (`dismiss(id)`). `hold(id, on)` pauses its fade while the pointer or the focus is on its line and resumes it with the
+  time left. Why about 3 s: most actions are read at a glance; one whose Undo matters more stays longer, and hovering
+  holds any.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
@@ -62,10 +64,11 @@ right); the views are standalone.
   never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
   polite region says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
   words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
-  muted text. A message that fades shows its time as a band at the line's foot (`band`, the model's `fadeMs`: 2 px, the
-  line's ink, draining toward the end; mirrored in RTL), paused while the pointer or the focus is on the line (`onHold`,
-  the model's `hold`); an error has none. Under reduced motion the band stands still, full, and the time still runs.
-  With `autoDismiss` (ms) the line keeps its own timer, the same band (the scope's `restartable`: paused with hidden UI,
+  muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
+  `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
+  none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
+  the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
+  With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI,
   gone with the line). An action may carry an icon (`StatusAction.icon`) before its label.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the

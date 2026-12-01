@@ -259,26 +259,26 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
-  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
-  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing; a
-  gesture's runs (`e.gesture`, a drag's sends) say the same words once. Its messages go into `plugin.models.log` as
-  Messages (no source), once: a run that threw is the runner's entry already, a cancel is not logged
-  (`post(…, { log: false })`). A click on the message opens History, its Log under the steps. Running root tasks past
-  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
-  (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
-  over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
-  part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a megabyte) for bytes,
-  else the share ("42 %"). The engine's words are read in one place (`messageKind`: "Downloading..." bytes, "Downloading
-  files..." files, pinned by a test); a download with no total says its line ("1.20 MB", the size alone: the label
-  already says it downloads; a compressed body's length is unknown, so only its bytes so far are, in the engine task's
-  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
-  no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's label and its words; an engine
-  part is `listOnly` (the list's, never a part in the pill), never the engine's own step names: the tasks list names an
-  engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never
-  shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where
-  the canvas draws the camera helper's scale line, so a long pill is cut (its label first, its words whole) before it
-  runs under it.
+  cancelled run ("Cancelled … · nothing changed"); a load's or a removal's message stays longer (`costly`, ui's status
+  §1); the viewer's own `view.*` succeed silently, their failures show; a quiet run (`e.quiet`, plugin › Reporting ›
+  Tasks: the Export preview's, a session's thumbnail) says nothing; a gesture's runs (`e.gesture`, a drag's sends) say
+  the same words once. Its messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the
+  runner's entry already, a cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its
+  Log under the steps. Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its
+  parts, progress and Cancel (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its
+  lead part's progress** (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse
+  part never takes the bar over, and a second download leads once it starts; else the latest download of files, "3 of 12
+  files"; else the latest part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a
+  megabyte) for bytes, else the share ("42 %"). The engine's words are read in one place (`messageKind`:
+  "Downloading..." bytes, "Downloading files..." files, pinned by a test); a download with no total says its line ("1.20
+  MB", the size alone: the label already says it downloads; a compressed body's length is unknown, so only its bytes so
+  far are, in the engine task's `message`); one that says nothing is a spinner. Why: the engine's download is a part of
+  the load, and its root reports no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's
+  label and its words; an engine part is `listOnly` (the list's, never a part in the pill), never the engine's own step
+  names: the tasks list names an engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not
+  listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
+  (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
+  its words whole) before it runs under it.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -1449,7 +1449,7 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
   open; cleared, the person's own open state returns.
 - **Groups** (preferences, `settings.set`, no undo step), folded: Appearance (`layout`: Theme, Legends, Messages: a
-  status message's seconds, 2–15, 5 by default, `followMessageSeconds`), Camera controls (not the canvas's Camera),
+  status message's seconds, 2–15, 3 by default, `followMessageSeconds`), Camera controls (not the canvas's Camera),
   Performance, Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither
   undone nor saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one
   row shown (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.

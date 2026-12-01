@@ -49,7 +49,7 @@ describe('the grouped forms (viewer › Settings)', () => {
     const status = new StatusModel();
     const stop = followMessageSeconds(plugin, status);
     expect(group('appearance').form.values.value.messageSeconds).toBe(MessageSeconds.default);
-    expect(status.fadeMs).toBe(5000);
+    expect(status.fadeMs).toBe(3000);
     group('appearance').form.set('messageSeconds', 8);
     await settle();
     expect(plugin.models.settings.group('layout').value.messageSeconds).toBe(8);
