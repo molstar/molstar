@@ -21,6 +21,11 @@ Entries as `feedback.md` › How to add an entry:
 - Scene, the tree's section — saw: the last row (Unit cell) flush against the divider above the inspector — expected:
   padding at the bottom of the tree — polish — shots/review-scene-extras-eye.png — decision: open
 
+### Selection
+
+- Selection › Measure, the kind icons (distance, angle, dihedral, label, orientation, plane) — saw: small glyphs in
+  their buttons — expected: larger icons — minor — shots/review-measure-icons.png — decision: open
+
 ### PyMOL / VMD console
 
 - Console, `set transparency, 1.0, sele` and `set cartoon_transparency, 1, sele` (1TQN) — saw: "Made 164 atoms 0%
