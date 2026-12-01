@@ -11,7 +11,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [ ] **Stage A**
   - [ ] **UI-3** (strong) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
         actions (the cut's draw an option), docs' code wrap, `rovingFocus`; the viewer spec's Inspector
-  - [ ] **V5-3** (strong) R2, R3, R4, R5, R9: v5's canvas params, trajectory options, selection queries, BlobSurface and
+  - [x] **V5-3** (strong, `a00fcafc8`) R2, R3, R4, R5, R9: v5's canvas params, trajectory options, selection queries, BlobSurface and
         Polyhedron, streaming params, the camera's easing, Reset Axes, `checkExisting`, image quality
 - [ ] **CLEAN-ROOM** (strong; added 2026-12-01, the author: "let's schedule a lane for this right now") the 15
       files of its brief (test-harness, model-archive, model-export, kinemage) re-implemented, `briefs/clean-room.md`

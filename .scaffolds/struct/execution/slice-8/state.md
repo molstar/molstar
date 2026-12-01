@@ -11,8 +11,8 @@ external dependency, a spec decision not in the sort.
 
 ## In progress
 
-- 2026-12-01: Stage A: UI-3 (strong, `briefs/ui-3.md`, `.claude/worktrees/ui-3`) and V5-3 (strong, `briefs/v5-3.md`,
-  `.claude/worktrees/v5-3`).
+- 2026-12-01: Stage A: UI-3 (strong, `briefs/ui-3.md`, `.claude/worktrees/ui-3`), its review's fix round. V5-3 merged
+  (`a00fcafc8`).
 
 - 2026-12-01: CLEAN-ROOM (strong, `briefs/clean-room.md`, `.claude/worktrees/clean-room`), started at once beside
   stage A (the author: "let's schedule a lane for this right now").
