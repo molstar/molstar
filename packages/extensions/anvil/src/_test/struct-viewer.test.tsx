@@ -104,12 +104,15 @@ describe("ANVIL's Scene other row", () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     dashed.click();
     flush();
+    // a second field within the wait: both kept (the edit carries the whole form)
+    control(body()!, 'Rims').click();
+    flush();
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
     await settle();
     expect(control(body()!, 'Dashed rims').getAttribute('aria-checked')).toBe('true');
     const look = (plugin!.models.ext.anvil as { membrane: MembraneModel }).membrane.row(structure()).value.look;
-    expect(look).toMatchObject({ dashed: true, planes: true, rims: true });
+    expect(look).toMatchObject({ dashed: true, planes: true, rims: false });
     // Fit… opens `anvil.fit`'s form in the command menu, its values the membrane's settings
     expect(button(body()!, 'Fit…')).toBeDefined();
     // the eye hides it: Off, its thickness kept

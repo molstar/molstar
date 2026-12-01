@@ -2122,8 +2122,9 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
   conversion; a click's too). A pick's target is exact atoms (`bundle`, `structureHash`) of its structure's scene ref.
 - **Other picks**: a pick that is not atoms (a volume, an isosurface, a cell, a shape, a particle, any other kind) is
   the hover's `engineLoci`, as the engine gave it (compared by the engine's equality): no target; lit on the canvas as
-  it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each,
-  a volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
+  it is; labelled in the engine's words for any loci (v5's label manager's default, `lociLabel`), its parts a line each
+  (a data loci's label is its maker's markup, v5's HTML: its breaks are parts, its tags dropped, plain text after), a
+  volume's value at the point under the pointer beside them (in the picked instance's frame; a move over the same loci
   is a new hover for a volume, its value moved, and nothing for any other kind). A click on one runs no binding (v5's:
   nothing, or its link), never a click on nothing. Why: the author's "no hover label on volumes".
 - **Order**: the state first, then `current`, then the `hover` channel, then the event (plugin › Events).

@@ -85,6 +85,19 @@ describe('a pick that is not atoms', () => {
     });
   }
 
+  it("a data loci's own markup (DNATCO's steps): its breaks parts, its tags dropped, never shown as markup", async () => {
+    const step = DataLoci(
+      'step',
+      {},
+      [0],
+      undefined,
+      () => '<b>B</b> | <b>DC 23 DG 24</b><br /><i>NtC:</i> BA05 &amp; more',
+    );
+    at(step);
+    await p.settle();
+    expect(p.models.hover.current.value!.lines.map((l) => l.text)).toEqual(['B', 'DC 23 DG 24', 'NtC: BA05 & more']);
+  });
+
   it('a volume’s value follows the point over the same isosurface, in the picked instance’s frame', async () => {
     // a 2×2×2 grid whose value is its x index, the instance moved 10 Å along x
     const space = Tensor.Space([2, 2, 2], [0, 1, 2]);
