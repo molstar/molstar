@@ -529,6 +529,23 @@ describe("the app's Model Archive (lazy)", () => {
         'primary',
         'secondary',
       ]);
+      // Settings opened over the docked pane: open on the rail, its box and marks kept, covered, so the toolbar's
+      // button is not pressed (a press brings the pane back instead of closing it)
+      const marks = () => plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.length;
+      const boxShown = () => el.querySelector('[data-pae-box]')?.getAttribute('visibility');
+      expect(boxShown()).toBe('visible');
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      expect((await viewer.run('view.open', { view: 'core.tab.settings', section: 'canvas' })).ok).toBe(true);
+      await settle();
+      expect(viewer.panes.value).toContain('model-archive.pane.pae');
+      expect(marks()).toBe(2);
+      expect(tool()?.getAttribute('aria-pressed')).toBe('false');
+      tool()!.click();
+      await settle();
+      expect(viewer.panes.value).toContain('model-archive.pane.pae');
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      expect(boxShown()).toBe('visible');
+      expect(marks()).toBe(2);
     } finally {
       await viewer.dispose();
       await plugin.dispose();
