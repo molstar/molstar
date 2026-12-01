@@ -2402,9 +2402,16 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (v5's group: mode, level, flicker, occlusion reuse), sharpening (its params), hierarchical-Z culling (its group),
   illumination's budget and pace (renders per frame, target frame rate), the trackball's spin or rock (`animate`,
   `camera.spin`: the toolbar's Spin), the camera helper (axes, scale bar), the controls' speeds, stereo; reduced motion
-  makes camera moves cuts. Every item of v5's canvas settings is the look's or the device's (a test reads v5's params).
-  The backend, power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes
-  the canvas and runs the loop).
+  makes camera moves cuts. The rest of v5's Viewport, each the engine's param with its default: postprocessing on and
+  its antialiasing, the checkered transparent background, depth peeling's passes, the volumes' resolution, pick padding
+  and alpha threshold, the interaction release time, the engine's own camera reset (duration, easing, trajectory: a
+  reset Canvas3D asks for without a duration; the plugin's moves ease by `config.camera.transition`, Camera), manual
+  reset, the trackball's other params, stereo's eyes (`stereoCamera`, while `stereo` is on), the interaction helper, the
+  renderer's device items (`rendering`), the viewport, the XR pointer and XR's scene (`xrView`). Every engine prop of
+  the device side has a device setting that reaches it, every look prop is read into the look and written back
+  (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until routed). The backend, power
+  preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs
+  the loop).
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`). Why: the canvas settings card draws every item with the

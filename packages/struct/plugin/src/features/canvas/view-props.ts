@@ -150,18 +150,42 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     transparency: d.transparency,
   });
   const p = canvas3d.props;
-  const stereo =
-    (p.camera.stereo.name === 'on') === d.stereo
-      ? p.camera.stereo
-      : d.stereo
-        ? { name: 'on' as const, params: onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo) as never }
-        : { name: 'off' as const, params: {} };
+  const stereoOn = {
+    ...onDefaults((Canvas3DParams.camera as PD.Group<any>).params.stereo),
+    ...(d.stereoCamera as object),
+  };
+  const stereo = d.stereo ? { name: 'on' as const, params: stereoOn as never } : { name: 'off' as const, params: {} };
+  const reset = d.cameraReset as DeviceSettings['cameraReset'];
   canvas3d.setProps({
-    camera: { ...p.camera, stereo, helper: { ...p.camera.helper, ...(d.cameraHelper as object) } },
+    camera: {
+      ...p.camera,
+      stereo,
+      helper: { ...p.camera.helper, ...(d.cameraHelper as object) },
+      manualReset: d.manualReset,
+    },
     multiSample: { ...p.multiSample, ...(d.multiSample as object) },
     illumination: { ...p.illumination, maxIterations: d.illuminationBudget, ...(d.illuminationPace as object) },
-    trackball: { ...p.trackball, rotateSpeed: d.rotateSpeed, zoomSpeed: d.zoomSpeed, animate: d.animate as never },
+    trackball: {
+      ...p.trackball,
+      ...(d.trackball as object),
+      rotateSpeed: d.rotateSpeed,
+      zoomSpeed: d.zoomSpeed,
+      animate: d.animate as never,
+    },
     hiZ: { ...p.hiZ, ...(d.hiZ as object) },
-    postprocessing: { ...p.postprocessing, sharpening: d.sharpening as never },
+    postprocessing: { ...p.postprocessing, ...(d.postprocessing as object), sharpening: d.sharpening as never },
+    renderer: { ...p.renderer, ...(d.rendering as object), pickingAlphaThreshold: d.pickingAlphaThreshold },
+    checkeredTransparentBackground: d.checkeredTransparentBackground,
+    dpoitIterations: d.dpoitIterations,
+    volumeResolutionScale: d.volumeResolutionScale,
+    pickPadding: d.pickPadding,
+    userInteractionReleaseMs: d.userInteractionReleaseMs,
+    cameraResetDurationMs: reset.durationMs,
+    cameraResetEasing: reset.easing,
+    cameraResetTrajectory: reset.trajectory,
+    interaction: { ...p.interaction, ...(d.interaction as object) },
+    viewport: d.viewport as never,
+    pointer: { ...p.pointer, ...(d.pointer as object) },
+    xr: { ...p.xr, ...(d.xrView as object) },
   });
 }
