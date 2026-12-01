@@ -46,14 +46,14 @@ function rulerLays(f: Frame): RulerLay[] {
   return s.lays.filter((_, k) => k % bands === 0).map((l) => l[0].lay as RulerLay);
 }
 
-/** The labels pass's texts: `[text, y]`. */
-const texts = (f: Frame): [string, number][] =>
+/** The labels pass's texts: `[text, y, font]`. */
+const texts = (f: Frame): [string, number, string][] =>
   recordDrawLists(f.lists, ['labels'])
     .split('\n')
     .filter((l) => l.startsWith('text '))
     .map((l) => {
-      const m = /^text "((?:[^"\\]|\\.)*)" ([-\d.]+) ([-\d.]+)/.exec(l)!;
-      return [m[1], Number(m[3])];
+      const m = /^text "((?:[^"\\]|\\.)*)" ([-\d.]+) ([-\d.]+) \w+ "([^"]*)"/.exec(l)!;
+      return [m[1], Number(m[3]), m[4]];
     });
 
 describe('block labels on the ruler line', () => {
@@ -86,6 +86,12 @@ describe('block labels on the ruler line', () => {
     const drawn = texts(f).filter(([t]) => t === 'Heavy chain' || t === 'Light chain');
     expect(drawn.map(([t]) => t)).toEqual(['Heavy chain', 'Light chain']);
     expect(new Set(drawn.map(([, y]) => y)).size).toBe(1);
+    // on the numbers' baseline, in their size and bold: one line of names and numbers, the names the stronger
+    const numbers = texts(f).filter(([t]) => /^\d+$/.test(t));
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(drawn[0][1]).toBe(numbers[0][1]);
+    expect(drawn.map(([, , font]) => font)).toEqual(['bold 10px sans', 'bold 10px sans']);
+    expect(numbers[0][2]).toMatch(/^10px /);
     const before = row.layout.sections[0].placement as BlockPlacement;
     expect(p.contentHeight).toBeLessThan(before.contentHeight);
   });

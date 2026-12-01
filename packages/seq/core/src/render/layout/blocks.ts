@@ -141,9 +141,9 @@ export function fitBlockLabel(
   block: ResolvedBlock,
   w: number,
   prefix = '',
+  font = config.labelFont,
 ): string {
   const l = labelParts(block, config.axis.directionMark !== 'none');
-  const font = config.labelFont;
   if (text.measure(font, l.whole) <= w) return l.whole;
   if (l.word && text.measure(font, l.word) <= w) return l.word;
   const short = shortBlockLabel(block, config, prefix);
@@ -166,13 +166,13 @@ function thinLabels(
   config: RenderConfig,
   prefix: string,
   inset = 0,
+  font = config.labelFont,
 ): void {
   const strips = p.strips;
   const n = strips.n;
   let hidden = 0;
   for (let i = 0; i < n; i++) if (p.strideable[i] && !p.shown[i]) hidden++;
   if (!hidden) return;
-  const font = config.labelFont;
   const end = p.row.x0 + p.row.width;
   const want = (i: number) => {
     const b = blocks[strips.block[i]];
@@ -744,12 +744,17 @@ function drawsRuler(layers: ResolvedSection['tracks'][number]['layers']): boolea
 
 /** The px a label on the ruler's line keeps from its block's start. */
 const RulerLabelInset = 2;
+/**
+ * A block's name on the ruler's line: the ruler's figures' size, bold (the author, 2026-12-01: "smaller and bold"), so
+ * the name and the numbers read as one line, the name the stronger.
+ */
+export const RulerNameFont = 'bold 10px sans';
 
 /**
  * The labels on the first track's ruler line (`blocks.labels: ruler`): that band's top and each shown label's x span,
  * which the ruler's numbers clear (layer `ruler`, `fit`).
  */
-function rulerLabelSpans(p: BlockPlacement, text: TextMetrics, config: RenderConfig): void {
+function rulerLabelSpans(p: BlockPlacement, text: TextMetrics): void {
   const strips = p.strips;
   if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
   let n = 0;
@@ -759,7 +764,7 @@ function rulerLabelSpans(p: BlockPlacement, text: TextMetrics, config: RenderCon
     if (!label || strips.chip[i]) continue;
     const x = strips.axes[i].x0 + RulerLabelInset;
     p.rulerLabels[2 * n] = x;
-    p.rulerLabels[2 * n + 1] = x + text.measure(config.labelFont, label);
+    p.rulerLabels[2 * n + 1] = x + text.measure(RulerNameFont, label);
     n++;
   }
   p.rulerLabelN = n;
@@ -923,7 +928,9 @@ export function placeBlocks(
         ? fitLabel(ctx.text, config, label, Math.min(a.width, slots[b]))
         : inRun
           ? ''
-          : fitBlockLabel(ctx.text, config, block, onRuler ? a.width - RulerLabelInset : a.width, prefix);
+          : onRuler
+            ? fitBlockLabel(ctx.text, config, block, a.width - RulerLabelInset, prefix, RulerNameFont)
+            : fitBlockLabel(ctx.text, config, block, a.width, prefix);
       p.labelRoom[i] = a.width;
       p.strideable[i] = chip || inRun || p.stacked ? 0 : 1;
       strips.top[i] = rowTop;
@@ -948,8 +955,16 @@ export function placeBlocks(
       }
     }
   if (!p.stacked && (p.labelRow || onRuler))
-    thinLabels(p, blocks, ctx.text, config, prefix, onRuler ? RulerLabelInset : 0);
-  if (onRuler && strips.n) rulerLabelSpans(p, ctx.text, config);
+    thinLabels(
+      p,
+      blocks,
+      ctx.text,
+      config,
+      prefix,
+      onRuler ? RulerLabelInset : 0,
+      onRuler ? RulerNameFont : config.labelFont,
+    );
+  if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
   // past its cap its tracks scroll (_spec/README.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
@@ -1103,7 +1118,7 @@ export function blockChrome(
     g[2] = 0;
     g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? RulerLabelInset : 0));
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
-    out.textArgs(label, AnchorStart, s.config.labelFont);
+    out.textArgs(label, AnchorStart, onRuler && !strips.chip[i] ? RulerNameFont : s.config.labelFont);
   }
 }
 
