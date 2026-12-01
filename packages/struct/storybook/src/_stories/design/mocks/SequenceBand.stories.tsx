@@ -300,7 +300,7 @@ const bandDecides = [
   'the band scrolls only past its height; a plain vertical wheel over it is the page’s otherwise (Text scrolls its lines inside about the tracks’ height: one scrollbar).',
 ];
 
-/** Answered at the review (built so): the wells’ tint is text at 8 % (no token); the label beside the pointer under the band. */
+/** Answered at the review (built so): the wells’ tint is text at the theme’s well mix (`@molstar/ui`'s `--msui-surface-well`: light 8 %, dark 14 %); the label beside the pointer under the band. */
 const bandQuestions: readonly string[] = [];
 
 export const Band1TQN: Story = {

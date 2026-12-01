@@ -146,21 +146,43 @@ export class SequenceRuntime {
       behaviors: [
         { provider: HoverProvider },
         { provider: NavigateProvider },
-        { provider: SelectProvider },
+        // a click on a residue is the plugin's to decide (`clicks: 'pick'`, told to the side's `pick`): one click model
+        // for the canvas and the band (plugin › Events › Bindings); drags and keys stay Seq*'s
+        { provider: SelectProvider, params: { clicks: 'pick' } },
         { provider: AddressingProvider },
         { provider: EditingProvider },
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,
+      // a double click on a residue is the plugin's too (its second click a pick, `sequence.dblclick`): Seq*'s own
+      // (a jump to it) unbound there, so one double click focuses once
+      bindings: {
+        overrides: [
+          (['cell', 'item', 'row', 'column', 'track'] as const).map((target) => ({
+            gesture: 'double-click' as const,
+            target,
+            action: null,
+          })),
+        ],
+      },
       // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
       // chains named on the ruler's line, one compact row of names and numbers; the rail, its only zoom control, shown
-      // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height)
+      // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height); a chain's
+      // unobserved residues on the no-data grey (they read as residues, never as a gap)
       config: [
         [
           SeqCoreConfig.render,
-          { labelWidth: 0, labelGap: 0, blocks: { labels: 'ruler' }, navigator: { rail: { atFit: 'shown' } } },
+          {
+            labelWidth: 0,
+            labelGap: 0,
+            blocks: { labels: 'ruler' },
+            navigator: { rail: { atFit: 'shown' } },
+            letters: { unobserved: 'missing' },
+          },
         ],
         [viewerItem('pointer.verticalWheel'), 'page'],
+        // no hover and no drag paint on an unobserved residue: nothing was modeled there (plugin › Sequence, Link)
+        [viewerItem('selection.unobserved'), 'inert'],
       ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
@@ -676,22 +698,26 @@ export class SequenceRuntime {
     const hasHover = 'hover' in ctx.models;
     const loci = (t: Location) => lociOfTarget(table, t);
     const person = { origin: 'person' as const };
-    let hovered: StructureElement.Loci | undefined; // under the band's pointer: a click's atoms (its hover is first)
     return {
       highlight: (t) => {
         if (!hasHover) return;
-        const l = (hovered = (t && loci(t)) || undefined);
+        const l = t && loci(t);
         if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
+      pick: (t, m, count) => {
+        // the band's click (plugin › Sequence, Link): a gesture of the `sequence` surface with its atoms, so the
+        // pointer input makes them a target at the selection's level and the bindings decide it as they decide the
+        // canvas's (plugin › Events › Bindings: a click toggles, Shift extends, Cmd/Ctrl toggles; a double click's
+        // second, its count 2, `sequence.dblclick`)
+        const l = loci(t);
+        if (!l) return;
+        const modifiers = { shift: m.shift, control: m.mod, meta: false, alt: m.alt };
+        ctx.input.gesture({ surface: 'sequence', gesture: 'click', loci: l, modifiers, count });
+      },
       select: (t) => {
-        // the band's one click path. Shift+click on a residue: extended to it (plugin › Selection › Extend); the
-        // clicked residue is the hovered one (Seq*'s hover reaches the side at once, its selection a frame later, a
-        // range from Seq*'s own anchor that holds it). Shift on anything else (a header, a key) stays Seq*'s own.
+        // what Seq* selects itself (a drag, a key): the band's part of the selection; a click is `pick`'s
         const l = t && loci(t);
-        const clicked = hovered && l && StructureElement.Loci.isSubset(l, hovered) ? hovered : undefined;
-        if (clicked && (ctx.models.hover as HoverModel).shift.value)
-          return void run('selection.extend', { target: bundleTarget(ref, clicked) }, person);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
         else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);

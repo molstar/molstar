@@ -143,6 +143,12 @@ export interface RenderConfig {
     readonly maxPx: number;
     /** The label face's cap height over the mono face's, per em: measured by the host (the canvas); 1 when it has none. */
     readonly capRatio: number;
+    /**
+     * A unit's unobserved positions (outside its `observed` runs): `plain` (the default) drawn as the others, `missing`
+     * their cells in `seq-missing` (the theme's grey for no data), the letters kept: a structure's host showing what was
+     * not modeled.
+     */
+    readonly unobserved: 'plain' | 'missing';
   };
   /** How far past its max width a text fades out, CSS px. */
   readonly fade: number;
@@ -510,7 +516,7 @@ export const DefaultRenderConfig: RenderConfig = {
   labelFont: '12px sans',
   itemFont: '10px sans',
   labels: { minChars: 4 },
-  letters: { modifiedMark: { shape: 'dot', size: 3 }, maxPx: 0, capRatio: 1 },
+  letters: { modifiedMark: { shape: 'dot', size: 3 }, maxPx: 0, capRatio: 1, unobserved: 'plain' },
   fade: 12,
   squircleRatio: 1 / 3,
   squircleMax: 8,
@@ -660,6 +666,7 @@ export function renderConfig(over: RenderConfigOverrides = {}): RenderConfig {
       modifiedMark: { ...DefaultRenderConfig.letters.modifiedMark, ...over.letters?.modifiedMark },
       maxPx: over.letters?.maxPx ?? DefaultRenderConfig.letters.maxPx,
       capRatio: over.letters?.capRatio ?? DefaultRenderConfig.letters.capRatio,
+      unobserved: over.letters?.unobserved ?? DefaultRenderConfig.letters.unobserved,
     },
     values: {
       ...DefaultRenderConfig.values,

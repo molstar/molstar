@@ -12,13 +12,14 @@
 import { State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { EmptyLocation, type Location, location, locationsEqual } from '@molstar/seqx-core/query';
+import { EmptyLocation, type Location, location, locationsEqual, unionLocations } from '@molstar/seqx-core/query';
 import { seqToValue } from '@molstar/seqx-core/data';
 import { atomsSystemOf, nodeAddress } from '@molstar/seqx-core/resolve';
 import type { RangesLay } from '@molstar/seqx-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type ChannelLook, type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
+import type { PickModifiers } from '../models/selection.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 import {
@@ -225,6 +226,59 @@ describe('linkStructure', () => {
     dispose();
     expect(v.highlight.names.value).toEqual([]);
     expect(emit).toBeUndefined();
+  });
+
+  it("a host's clicks (`clicks: 'pick'`): told at once with the modifiers, on units; Seq*'s selection unchanged", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    frames = installFrames();
+    const spec = DefaultSeqViewerSpec();
+    const behaviors = spec.behaviors!.map((b) =>
+      b.provider.name === 'select' ? { ...b, params: { ...b.params, clicks: 'pick' as const } } : b,
+    );
+    const v = createSeqViewer({ ...spec, behaviors, ui: undefined });
+    viewer = v;
+    await v.load(p53Structure());
+    v.resize(800);
+    await v.settle();
+    frames.flush();
+    const side = recordingSide();
+    const picks: { target: StructureTarget; shift: boolean; mod: boolean; count: number }[] = [];
+    Object.assign(side, {
+      pick: (target: StructureTarget, m: PickModifiers, count: number) => picks.push({ target, ...m, count }),
+    });
+    linkStructure(v, side);
+    const select = v.behaviors.get('select');
+    const hit = { system: Up, position: EntStart + 12.5, section: UpSection, layer: 'letters' };
+    const none = { shift: false, mod: false, alt: false, space: false };
+    expect(select.click(UpSection, hit, none)).toBe(true);
+    expect(select.click(UpSection, hit, { ...none, shift: true })).toBe(true);
+    expect(picks.map((x) => [x.shift, x.mod])).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    expect(same(picks[0].target, onChains(12, 13))).toBe(true);
+    // the selection is the side's to send back: nothing selected here, nothing sent
+    frames.flush();
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    expect(side.told).toEqual([]);
+    // a click on nothing stays the grammar's (clears)
+    expect(select.click(UpSection, undefined, none)).toBe(true);
+    expect(picks).toHaveLength(2);
+    // a double-click's second click: told with its count (the side's double-click decides it)
+    expect(select.click(UpSection, hit, none, 2)).toBe(true);
+    expect(picks.map((x) => x.count)).toEqual([1, 1, 2]);
+    // a group's label (features grouped when zoomed out): its members' union, as a pick; never Seq*'s own set
+    const member = (at: number) => ({ ...hit, position: EntStart + at + 0.5 });
+    const group = { ...hit, target: 'group' as const, members: [member(20), member(30)] };
+    expect(select.click(UpSection, group, none)).toBe(true);
+    expect(same(picks[3].target, unionLocations(onChains(20, 21), onChains(30, 31)))).toBe(true);
+    // an item with no extent: its position, a pick too
+    const bare = { ...hit, element: { owner: 'x', key: 1 }, extent: EmptyLocation };
+    expect(select.click(UpSection, bare, none)).toBe(true);
+    expect(picks).toHaveLength(5);
+    frames.flush();
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    expect(side.told).toEqual([]);
   });
 
   it('selection in: set and revealed, never sent back; a null clears it', async () => {

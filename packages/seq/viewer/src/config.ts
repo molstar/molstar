@@ -75,6 +75,12 @@ export interface ViewerConfig {
      * default: what is selected is what is seen), or `span`, the hidden stretches too (a gene's whole span to export).
      */
     readonly acrossBreaks: 'shown' | 'span';
+    /**
+     * A unit's unobserved positions (outside its `observed` runs): `live` (the default) hovered and selected as any;
+     * `inert` no hover (no box, no card) and never in what a drag selects (a structure's host: nothing was modeled
+     * there, so there is nothing to light).
+     */
+    readonly unobserved: 'live' | 'inert';
   };
   readonly highlight: {
     /** A highlight channel's color when `colors` names none: a hex literal or `token:<name>` (`token:cat-5`). */
@@ -346,7 +352,7 @@ export const DefaultViewerConfig: ViewerConfig = {
   bindings: { preset: 'default' },
   store: { cacheBytes: 64 * 1024 * 1024, inFlight: 6, tileBins: 1024 },
   hover: { projectLinked: true, closeCodons: true, card: true, cardItems: 8, tooltipLines: 3 },
-  selection: { holdNodes: true, extendScope: 'range', acrossBreaks: 'shown' },
+  selection: { holdNodes: true, extendScope: 'range', acrossBreaks: 'shown', unobserved: 'live' },
   highlight: {
     color: 'token:cat-5',
     // the search's channels: apart from the links' (cat-5) and the accent (data and chrome never share a role)

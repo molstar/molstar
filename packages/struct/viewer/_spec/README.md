@@ -842,21 +842,24 @@ code: `@molstar/struct-plugin/testing-picks`).
   `blocks.labels: ruler`, the plugin's viewer's config), the ruler on top, then the residues, a box each with its letter
   where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues and
   Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence node's
-  inspector. Hover, selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter. Its code
-  is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the
-  canvas stays clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is
-  the agreed one (the author), kept in a section of its own above the canvas rather than over it.
+  inspector. Hover, selection (the canvas's click model: a click adds, one on a selected residue removes it, Shift
+  extends; plugin › Events › Bindings) and focus are linked by the plugin's adapter. Its code is a chunk
+  (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays
+  clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one
+  (the author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
-  (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and that color tinted by the theme's text
-  (`WellTint`, 8 %) as `--seq-track` (Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the
-  text, accent and residue colors of that theme); Seq\* reads its token table from them at the mount and again at each
-  ink. Why a tint, not a token: the well is the canvas's color a little lifted, whatever the background (the author,
-  Gate 1: text at 8 %).
+  (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and `@molstar/ui`'s well on content's own color as
+  `--seq-track` (`--msui-surface-well`: that color under the theme's text at its `--msui-well-mix`, light 8 %, dark 14
+  %; Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the text, accent and residue colors
+  of that theme); Seq\* reads its token table from them at the mount and again at each ink. Why a tint of the canvas's
+  color: the well is that color a little lifted, whatever the background (the author, Gate 1: text at 8 %); why the mix
+  a token of the surfaces: a dark theme needs more (the author, 2026-12-01: dark wells "really bad").
 - **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
   split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
-  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). The splitter
-  between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage ›
-  Split › Sequence Overlay).
+  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). Its element fills
+  its pane however tall it is resized (it grows, never shrinks): one background, the band's, below its tracks too. The
+  splitter between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is
+  (`@molstar/ui`'s Stage › Split › Sequence Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
   the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
@@ -872,12 +875,14 @@ code: `@molstar/struct-plugin/testing-picks`).
   over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
   and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll
   past a height only).
-- **Text** (the Sequence node's Style: Tracks, Text, Compact; the row's "…" Style too): the text wraps whole groups of
-  10 across the band's width, its column centred, and fills the band's height as it is resized (its pane's height less
-  its inset and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar,
-  Seq\*'s; a text shorter than the room is its own height (one line, one line's). Compact is the same text in Seq\*'s
-  compact density (shorter lines). The inset is read at the mount and at each ink, never a frame; the legend row takes
-  no room while off.
+- **Text** (the Sequence node's Style: Tracks, Text; the row's "…" Style too): the text wraps whole groups of 10 across
+  the band's width, its column centred, and fills the band's height as it is resized (its pane's height less its inset
+  and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar, Seq\*'s; a
+  text shorter than the room is its own height (one line, one line's). Compact, Text's option (a switch under Text in
+  the inspector, an item right under Text in the "…" Style while Text is the style; style `compact`; kept across another
+  style and back to Text, never saved), is the same text in Seq\*'s compact density (shorter lines). Why an option: two
+  kinds of band, the author (2026-12-01): "should be option of text, not a separate category". The inset is read at the
+  mount and at each ink, never a frame; the legend row takes no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
   (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.
@@ -890,15 +895,15 @@ code: `@molstar/struct-plugin/testing-picks`).
   with Every chain apart, Follow automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`,
   unpicked when the structure goes, EC-37).
 - **The inspector** (`SequenceInspectorModel`, the chunk `inspectors.ts` loaded at the first pick): its header
-  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's), Letters (a select: Plain,
-  Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names, ui's styles §5), Chains (All or None
-  as a strip, its value "2 of 4" while picked by hand; a search by chain id, label or author; the checklist, virtual,
-  seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
-  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
-  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
-  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
-  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
-  list: a structure of 1,000 chains is usable.
+  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's; under Text its Compact
+  switch), Letters (a select: Plain, Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names,
+  ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
+  or author; the checklist, virtual, seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`;
+  Every chain apart) through one `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and
+  Legend (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order),
+  an eye each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one
+  `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2).
+  Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
@@ -953,8 +958,8 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 - **Shift, one gesture everywhere** (plugin › Selection, The Shift gesture is one): the viewer tells the plugin when
   Shift is held or let go over it (focused or under the pointer, never a key from a field; let go or the window left
   ends it: `hover.shift`), so the canvas, the band and any row light what a Shift+click would add (the span from the
-  last pick to the hovered atoms) and the click extends to it; the band's click path (`select` of the sequence runtime's
-  side) extends with Shift held.
+  last pick to the hovered atoms) and the click extends to it; the band's click is the canvas's gesture (the sequence
+  runtime's side `pick`, through the pointer bindings), so Shift extends there as on the canvas.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):

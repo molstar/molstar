@@ -102,7 +102,7 @@ describe('the pointer input', () => {
     p.plugin.input.gesture({ surface: 'sequence', gesture: 'click', target });
     expect(seen).toEqual(['2 focus.set']);
     await p.settle();
-    expect(seen).toEqual(['2 focus.set', '1 selection.set']);
+    expect(seen).toEqual(['2 focus.set', '1 selection.toggle']);
   });
 });
 

@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { BandMaxShare } from '../bands.js';
 import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
+import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { crowdedCif, defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -95,6 +96,8 @@ describe('the band', () => {
     expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
     expect(el.style.getPropertyValue('--seq-track')).toBe(inkProperties(ink)['--seq-track']);
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
+    // its pane one background, the band's, however tall it is resized: the element grows to fill it, never shrinks
+    expect([el.style.flexGrow, el.style.flexShrink]).toEqual(['1', '0']);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
     for (let i = 0; i < 100 && !extend.mock.results.length; i++) await microtasks(4);
@@ -193,7 +196,8 @@ describe('the band', () => {
     m.viewer.stage.setBackground('#102030');
     await settle();
     expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
-    expect(el.style.getPropertyValue('--seq-track')).toContain('#102030');
+    // the wells: `@molstar/ui`'s well on the element's own `--msui-bg` (the new color), at its theme's mix
+    expect(el.style.getPropertyValue('--seq-track')).toBe('var(--msui-surface-well)');
     expect(el.getAttribute('data-msui-theme')).toBe('dark');
     expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
     m.viewer.stage.setBackground('#fafafa');
@@ -443,7 +447,34 @@ describe('the Sequence node in Scene', () => {
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
     // Style and Chains are modes flipped (strips); Letters a scheme of long names, a select (ui styles §5)
     const strips = [...i.querySelectorAll('[role="radiogroup"]')].map((g) => g.textContent);
-    expect(strips).toEqual(['TracksTextCompact', 'AllNone']);
+    expect(strips).toEqual(['TracksText', 'AllNone']);
+    // Compact is Text's option, under it only (the menu's too): Text picked, it shows; on, the compact text; off, Text
+    const switchOf = () => inspector().querySelector<HTMLElement>('[role="switch"][aria-label="Compact"]');
+    const hasCompact = () => !!switchOf();
+    expect(hasCompact()).toBe(false);
+    const styleMenu = () => sequenceMenu(plugin, m!.viewer.run, plugin.models.sequence.structure.value!)[1].items!;
+    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'None']);
+    [...i.querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Text')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('text');
+    expect(hasCompact()).toBe(true);
+    expect(styleMenu().map((x) => x.label)).toEqual(['Tracks', 'Text', 'Compact', 'None']);
+    switchOf()!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('compact');
+    // Text stays the style shown; Tracks takes Compact away
+    expect(inspector().querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe('Text');
+    [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Tracks')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('tracks');
+    expect(hasCompact()).toBe(false);
+    // back to Text: Compact as it was
+    [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find((r) => r.textContent === 'Text')!.click();
+    await settle();
+    expect(plugin.models.sequence.style.value).toBe('compact');
+    expect(switchOf()?.getAttribute('aria-checked')).toBe('true');
+    await m!.viewer.run('sequence.set-style', { style: 'tracks' });
+    await settle();
     const letters = i.querySelector<HTMLButtonElement>('button[aria-label="Letters"]')!;
     expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
     expect(letters.textContent).toContain('Plain');

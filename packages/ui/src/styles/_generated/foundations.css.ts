@@ -44,6 +44,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-4: 13%;
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
+    --msui-well-mix: 8%;
   }
 
   [data-msui-theme="dark"] {
@@ -63,6 +64,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-4: 19%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="blue"] {
@@ -82,6 +84,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-4: 19%;
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="contrast"] {
@@ -101,6 +104,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-4: 32%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
+    --msui-well-mix: 20%;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -121,6 +125,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
       --msui-step-4: 19%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
+      --msui-well-mix: 14%;
     }
   }
 
@@ -128,6 +133,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-surface-sunken: var(--msui-bg);
     --msui-surface: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-1));
     --msui-surface-raised: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-2));
+    --msui-surface-well: color-mix(in srgb, var(--msui-text) var(--msui-well-mix), var(--msui-bg));
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
     --msui-control-active: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));

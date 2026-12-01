@@ -61,12 +61,14 @@ describe('the band laid out', () => {
     expect(s.tracks).toHaveLength(3);
   });
 
-  it('the ink: the canvas color under the view, its wells that color tinted by the text, so no card of its own', () => {
-    expect(inkProperties(inkForColor('#000000'))).toEqual({
-      '--msui-bg': '#000000',
-      '--seq-track': 'color-mix(in srgb, var(--msui-text) 8%, #000000)',
-    });
-    expect(inkProperties(inkForColor('white'))['--seq-track']).toBe('color-mix(in srgb, var(--msui-text) 8%, white)');
+  it("the ink: the canvas color under the view, its wells @molstar/ui's well on that color, so no card of its own", () => {
+    // the well is the surfaces' token read where `--msui-bg` is the canvas's color: that color under the text at the
+    // theme's well mix (a dark theme's larger)
+    for (const color of ['#000000', 'white'])
+      expect(inkProperties(inkForColor(color))).toEqual({
+        '--msui-bg': color,
+        '--seq-track': 'var(--msui-surface-well)',
+      });
   });
 });
 

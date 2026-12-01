@@ -28,6 +28,7 @@ import {
   toUnits,
 } from '@molstar/seqx-core/structure';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
+import type { PickModifiers } from '@molstar/seqx-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 export type { StructureBinding, StructureTarget, SyncLimits };
@@ -43,6 +44,12 @@ export interface StructureSide {
   /** Seq\*'s hover, selection and jumps, as targets on units (`null`: cleared). */
   highlight(target: StructureTarget | null): void;
   select(target: StructureTarget | null): void;
+  /**
+   * A click the side decides (the `select` behavior's `clicks: 'pick'`): what it picks on units, the modifiers held and
+   * the click's count (2: a double-click's second, for the side's double-click), at once; Seq*'s selection unchanged,
+   * the side's own back through `onSelect`.
+   */
+  pick?(target: StructureTarget, modifiers: PickModifiers, count: 1 | 2): void;
   focus(target: StructureTarget, options: { readonly durationMs: number }): void;
   /** The structure viewer's own events, translated by the host; each returns its unsubscribe. */
   /**
@@ -204,6 +211,16 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
         // a drag moves it every pointer event: one message a frame
         if (selectionDue !== undefined) return;
         selectionDue = requestFrameCallback(sendSelection);
+      }),
+    );
+
+  // a click the side decides: told at once, on units (nothing when it names no unit)
+  if (out(options.select) && side.pick)
+    offs.push(
+      viewer.selection.picked.listen((p) => {
+        if (disposed || !p) return;
+        const t = onUnits(p.shown, selectLimits);
+        if (t) side.pick!(t, p.modifiers, p.count);
       }),
     );
 

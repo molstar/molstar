@@ -101,6 +101,11 @@ export class SequenceInspectorModel {
     return this.#run('sequence.set-style', { style });
   }
 
+  /** Text's option: its compact lines on or off (a style of Text only). */
+  setCompact(on: boolean) {
+    return this.setStyle(on ? 'compact' : 'text');
+  }
+
   setColors(theme: string) {
     return this.#run('sequence.set-colors', { structure: this.structure, theme });
   }

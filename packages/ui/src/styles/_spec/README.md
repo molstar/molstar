@@ -15,6 +15,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   gets consistent shades, and a host restyles by setting a few tokens.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
+- **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
+  set to that color): the base under the text at the theme's `--msui-well-mix` (light 8 %, dark and blue 14 %, contrast
+  20 %), in sRGB so it reads on any color. Why a token and the larger dark mix: the wells hardly stood apart on a dark
+  canvas at light's mix (the author, 2026-12-01: "the contrast on the wells in the dark mode is really bad").
 - The accent is for actions and the picked item only; separation is by surface first, hairlines second.
 - The Mol\* logo's colors are tokens (`--msui-logo-1` … `-4`, lighter on a dark scheme by `light-dark()`): the
   wordmark's gradient and its glass read them, and a host may set them.

@@ -45,5 +45,6 @@ export { checkSeqSpec, createSeqSpec } from '@molstar/seqx-core/lang';
 export { BuiltInRenderRegistry } from '@molstar/seqx-core/context/default';
 export { SeqCoreConfig } from '@molstar/seqx-core/context';
 export { viewerItem } from './config.js';
+export type { PickModifiers } from './models/selection.js';
 export type { RenderConfigOverrides } from '@molstar/seqx-core/render';
 export { type Archive, archiveReader, readArchive, SeqRuntime } from '@molstar/seqx-core/data';
