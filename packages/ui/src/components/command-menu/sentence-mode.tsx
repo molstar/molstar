@@ -113,6 +113,8 @@ export function SentenceMode(props: {
       size={1}
       onInput={(e) => invocation.type(e.currentTarget.value)}
       onKeyDown={(e) => {
+        // an IME's keys compose the text: none is the sentence's (Enter takes the composition, not the run)
+        if (e.isComposing || e.key === 'Process') return;
         if (formKeys?.(e) || fieldKeys?.(e)) {
           e.preventDefault();
           return;

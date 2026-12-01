@@ -71,7 +71,12 @@ export function markPopups() {
   let n = 0;
   for (const el of document.querySelectorAll('[aria-haspopup]:not([aria-haspopup="false"])')) {
     if (el.getAttribute('aria-expanded') === 'true' || el.matches(':disabled, [aria-disabled="true"]')) continue;
-    if (el.closest('[data-layout-skip], [data-mock="banner"], [data-mock="notes"], [data-mock="controls"]')) continue;
+    if (
+      el.closest(
+        '[data-layout-skip], [data-mock="banner"], [data-mock="notes"], [data-mock="controls"], [role="tooltip"], [class*="status-line-status"]',
+      )
+    )
+      continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -90,20 +95,29 @@ export function markPopups() {
  * but its record of what ran and its notes (their tag, attributes but `style` and the check's own `data-layout-*`, and
  * own text), where the focus is (blurred
  * first: a closed popup gives the focus back to its trigger, which is no change), and the popovers and dialogs open.
- * An FNV-1a hash of that text. Run in the page.
+ * Hover and notice state is no page state: tooltips (shown on the pointer the pass left over a trigger) and the status
+ * line's notices (a toast on every command) are left out, as are a closed trigger's `aria-expanded=false` and a roving `tabindex`. An FNV-1a hash of that text (with `lines`, the lines themselves, to see what differs). Run in the page.
  */
-export function pageSignature() {
+export function pageSignature(lines = false) {
   document.activeElement?.blur?.();
   const root = document.querySelector('#storybook-root') ?? document.body;
   const parts = [];
   for (const el of [root, ...root.querySelectorAll('*')]) {
     // a story's own record of what ran and its notes are a log, not the page's state (what a run changed shows in the
     // page itself)
-    if (el.closest('svg *, [data-real="ran"], [data-mock="notes"], [data-mock="banner"], [data-mock="controls"]'))
+    if (
+      el.closest(
+        'svg *, [data-real="ran"], [data-mock="notes"], [data-mock="banner"], [data-mock="controls"], [role="tooltip"], [class*="status-line-status"]',
+      )
+    )
       continue;
     let line = el.tagName;
     for (const a of el.attributes) {
       if (a.name === 'style' || a.name.startsWith('data-layout-')) continue;
+      // a closed trigger with `aria-expanded=false` and one without it are the same page
+      if (a.name === 'aria-expanded' && a.value === 'false') continue;
+      // a roving tabindex follows the focus (tracked below), it is no state of its own
+      if (a.name === 'tabindex') continue;
       line += ` ${a.name}=${a.value}`;
     }
     for (const n of el.childNodes) if (n.nodeType === 3) line += ` "${n.data.trim()}"`;
@@ -119,6 +133,7 @@ export function pageSignature() {
     // a DOM without the popover API (jsdom)
   }
   parts.push(`open ${open} ${document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"]').length}`);
+  if (lines) return parts;
   const text = parts.join('\n');
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -713,4 +728,21 @@ export function analyzeLayout(options) {
   }
 
   return findings;
+}
+
+/**
+ * `work`, or an error when it makes no progress in `max` ms: `budget.at`, the time of its last step (a load, a fold, a
+ * popup), set by the work as it goes. A page that is slow (a loaded machine, a story still fetching, a reload) is not
+ * a page that hangs: the limit is for one step, not the sum of the page's.
+ */
+export function withinBudget(work, budget, max, tick = 1000) {
+  budget.at = Date.now();
+  let timer;
+  const hang = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      if (Date.now() - budget.at > max) reject(new Error(`not measured in ${max / 1000} s`));
+    }, tick);
+    timer.unref();
+  });
+  return Promise.race([work, hang]).finally(() => clearInterval(timer));
 }

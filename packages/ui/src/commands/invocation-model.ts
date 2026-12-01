@@ -29,7 +29,7 @@ import {
 } from './sentence.js';
 import { readTail } from './tail.js';
 import { refusalOf } from './validate.js';
-import { withControl } from './format.js';
+import { formatLabel, withControl } from './format.js';
 import type { CommandArgs, CommandDefinition, CommandFormat, CommandValues, FormatControl } from './types.js';
 
 /** The active field's second control (commands §2.2): its format's, for the text as it is, and the value picked. */
@@ -127,10 +127,11 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     const sValues = slice('values');
     const sField = slice('field');
     const sParams = slice('params');
+    // a format's value reads as its label (a ref as its structure's name): read again as the context changes
     this.sentence = derive(
-      [sParams, sFields, sValues, sField, slice('proposed'), slice('error')],
-      (params, fields, values, field, proposed, error) =>
-        sentenceFields(params, fields, values, field, proposed, error),
+      [sParams, sFields, sValues, sField, slice('proposed'), slice('error'), context],
+      (params, fields, values, field, proposed, error, ctx) =>
+        sentenceFields(params, fields, values, field, proposed, error, (f, v) => formatLabel(this.formatOf(f), v, ctx)),
     );
     // The active field's own value: a set of another field (or an option) does not list the choices again.
     const sValue = derive([sValues, sField], (values, field) => (field === undefined ? undefined : values[field]));

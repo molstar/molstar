@@ -99,6 +99,8 @@ export const ViewerRoot = 'data-struct-viewer';
  * only: the components and tokens draw everything else (viewer › Visual language). The sequence band's pane joins the
  * canvas seamlessly (viewer › Sequence, Join): no hairline on either side of it, no active-pane line on it or its split's
  * other panes, no panel surface, shadow or padding (by the band's element, whatever the panes' order).
+ * The root takes no focus ring: it is focused by script only, as the command menu closes with its opener gone (viewer ›
+ * Command menu).
  */
 export const ViewerCss = `@layer msui.components {
   [${ViewerRoot}] {
@@ -112,6 +114,9 @@ export const ViewerCss = `@layer msui.components {
     background: var(--msui-bg);
     color: var(--msui-text);
     font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+  }
+  [${ViewerRoot}]:focus {
+    outline: none;
   }
   [${ViewerRoot}] [data-struct-canvas] {
     position: absolute;

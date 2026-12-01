@@ -26,7 +26,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { analyzeLayout, markFolds, markHoverOnly, markPopups, openFold, pageSignature, popupOpen } from './analyze.mjs';
+import {
+  analyzeLayout,
+  markFolds,
+  markHoverOnly,
+  markPopups,
+  openFold,
+  pageSignature,
+  popupOpen,
+  withinBudget,
+} from './analyze.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../../..');
@@ -59,7 +68,7 @@ const SettleMaxMs = 10000;
 const FoldQuietMs = 250;
 /** A page that keeps changing (an animation, a playing story) is measured as it is after this long. */
 const FoldMaxMs = 1500;
-/** A page not measured in this long is reported as an error (a hang), and the run goes on. */
+/** A page that makes no progress (a load, a fold, a popup) in this long is reported as an error (a hang), and the run goes on. */
 const PageMaxMs = 120000;
 /** A popover's or a fold's transition, under reduced motion still a frame or two. */
 const OpenMs = 50;
@@ -70,6 +79,8 @@ const framed = new Set();
 const MaxReloads = 6;
 /** Pages laid out anew after a popup's pass changed them (`pageSignature`), counted for the summary. */
 let reloads = 0;
+/** `LAYOUT_DEBUG_SIGNATURE=1`: log what differed in the signature at each reload. */
+const DebugSignature = !!process.env.LAYOUT_DEBUG_SIGNATURE;
 
 const mime = {
   '.html': 'text/html',
@@ -235,17 +246,33 @@ async function keepRtl(page) {
  * then its hover-only parts with hover forced. The findings of all, once each. Every fold is opened: a page with more
  * takes longer (bounded by `PageMaxMs`), never fewer checked.
  */
-async function measure(page, url, width, shot, dir) {
+async function measure(page, url, width, shot, dir, budget = { at: 0 }) {
+  const t0 = Date.now();
+  // a step done: the page's limit (`withinBudget`) counts from here
+  const progress = () => {
+    budget.at = Date.now();
+  };
+  const lap = (what) =>
+    DebugSignature &&
+    console.error(`  ${Date.now() - t0} ms ${what} ${url.slice(url.indexOf('id='), url.indexOf('&'))}`);
   await open(page, url, width, dir);
+  progress();
+  lap('open');
   const findings = new Map();
   const add = (list) => {
     for (const f of list) findings.set(`${f.rule}|${f.selector}|${f.text}`, f);
   };
   add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
-  await foldPass(page, async (i) => {
-    add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
-    if (shot) await page.screenshot({ path: `${shot}-fold${i}.png`, fullPage: true });
-  });
+  await foldPass(
+    page,
+    async (i) => {
+      add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
+      if (shot) await page.screenshot({ path: `${shot}-fold${i}.png`, fullPage: true });
+    },
+    progress,
+  );
+  progress();
+  lap('folds');
   // the menus and popovers: each kind of trigger opened by a press, measured, closed (Escape, or the trigger again).
   // A pass that leaves the page changed (a recorder still listening, a field typed into, a popover left open: its
   // signature, `pageSignature`, differs from before it) makes the next pass start from a page laid out anew, as the
@@ -261,7 +288,10 @@ async function measure(page, url, width, shot, dir) {
   for (let i = 0; i < popups; i++) {
     const trigger = page.locator(`[data-layout-popup="${i}"]`);
     if (!(await trigger.isVisible().catch(() => false))) continue;
+    progress();
+    lap(`popup ${i}`);
     const before = await page.evaluate(pageSignature);
+    const beforeLines = DebugSignature ? await page.evaluate(pageSignature, true) : [];
     if (
       !(await trigger.click({ timeout: 2000 }).then(
         () => true,
@@ -280,11 +310,26 @@ async function measure(page, url, width, shot, dir) {
     if (steady && pageReloads < MaxReloads && (await page.evaluate(pageSignature)) !== before) {
       reloads++;
       pageReloads++;
+      if (DebugSignature) {
+        const now = await page.evaluate(pageSignature, true);
+        const was = new Set(beforeLines);
+        const is = new Set(now);
+        const diff = [
+          ...now.filter((l) => !was.has(l)).map((l) => `+ ${l}`),
+          ...beforeLines.filter((l) => !is.has(l)).map((l) => `- ${l}`),
+        ];
+        console.error(
+          `RELOAD ${url} popup ${i}\n${diff
+            .slice(0, 12)
+            .map((l) => `   ${l.slice(0, 220)}`)
+            .join('\n')}`,
+        );
+      }
       // what the pass kept goes too (a search, a keys editor's mode, kept in the page's storage and read back at the
       // load: the Help flake's second half), so the page loads as it first did
       await page.evaluate(forgetStorage).catch(() => {});
       await open(page, url, width, dir);
-      await foldPass(page);
+      await foldPass(page, undefined, progress);
       popups = await page.evaluate(markPopups);
     }
   }
@@ -369,7 +414,7 @@ async function open(page, url, width, dir) {
 }
 
 /** Each fold opened in turn, with the folds it holds; `each(i)` once a fold is laid out (none: a replay). */
-async function foldPass(page, each) {
+async function foldPass(page, each, progress) {
   const folds = await page.evaluate(markFolds, { from: 0 });
   for (let i = 0; i < folds; i++) {
     if (!(await page.evaluate(openFold, i))) continue;
@@ -382,6 +427,7 @@ async function foldPass(page, each) {
     await laidOut(page, FoldQuietMs, FoldMaxMs);
     if (await page.evaluate(markFolds, { from: 0, within: i })) await laidOut(page, FoldQuietMs, FoldMaxMs);
     await each?.(i);
+    progress?.();
   }
 }
 
@@ -512,12 +558,8 @@ async function main() {
         try {
           const shot = shots && path.join(shots, `${job.id}@${job.width}-${job.theme}-${job.dir}`);
           if (shots) fs.mkdirSync(shots, { recursive: true });
-          const findings = await Promise.race([
-            measure(page, url, job.width, shot, job.dir),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error(`not measured in ${PageMaxMs / 1000} s`)), PageMaxMs).unref(),
-            ),
-          ]);
+          const budget = { at: 0 };
+          const findings = await withinBudget(measure(page, url, job.width, shot, job.dir, budget), budget, PageMaxMs);
           results.push({ ...job, findings });
         } catch (e) {
           results.push({ ...job, findings: [], error: String(e?.message ?? e).split('\n')[0] });

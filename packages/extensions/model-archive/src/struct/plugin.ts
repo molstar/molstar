@@ -41,6 +41,7 @@ import { QualityAssessmentProvider } from '../quality-assessment/prop.js';
 import { AfdbError, type AfdbEntry, afdbApiUrl, afdbEntryOf, readAfdbPae } from './afdb.js';
 import { carriesPae, cifMatrix, jsonMatrix, ownMatrix, paeMetrics } from './matrix.js';
 import { QualityLabel, QualityQuerySymbols } from './quality.js';
+import { PaeListing } from './listing.js';
 import { confidenceLayer } from './track.js';
 import {
   ConfidenceTrackId,
@@ -474,6 +475,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
   const fetch: StructCommand<FetchArgs> = {
     id: Ids.fetch,
     title: 'Fetch the PAE',
+    ...PaeListing.fetch,
     category: 'Model quality',
     effect: 'read',
     params: () => ({ structure: PD.Text('') }),
@@ -491,6 +493,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
   const show: StructCommand<ShowArgs> = {
     id: Ids.show,
     title: 'Open the PAE plot',
+    ...PaeListing.show,
     category: 'Model quality',
     effect: 'view',
     params: () => ({
