@@ -16,4 +16,6 @@ code: code and specs cite the packages' `_spec/` sections).
   by `tsc -b`.
 - **A new code joins a part of `plugin/src/reporting/catalog/`** and the spec's catalog; a test asserts it.
 - **rxjs only in `plugin/src/engine/bridge.ts`**; the plugin imports no view layer (`biome.json` enforces both).
+- **v5's structure is kept where code relies on it** (the state tree's transformer chain, a load's properties nodes); a
+  departure is a recorded decision in the spec. Why: a dropped decorator broke two extensions' undo (slice-6).
 - **Open items** are [TODO.md](TODO.md).

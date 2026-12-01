@@ -87,6 +87,10 @@ From `findings.md` and `review.md`.
 - The author's decisions in one line each, recorded where they apply (the brief, the spec, the TODO).
 - The scoped checks: the quick lane 19–35 s on a quiet machine after TESTS-2 and the flakes fix (budget 40 s).
 
-## D. Decisions for the author
+## D. Decisions (the author, 2026-12-01)
 
-Each of B1–B9: apply (where), change, or drop.
+"rest we can use, be concise as always"; B3 changed: "with the 3 lanes: it's only when we run all the perf etc tests for
+everything at once". Applied: B1 the rule in `packages/struct/AGENTS.md`, its check (a tree parity test) a slice-7
+item; B2 a slice-7 item (`pinnedBy` in the inventory); B3 as "one wide test run at a time" (`_method/loop.md`); B4, B5,
+B7, B8, B9 in `_method/loop.md`; B6 in `_method/loop.md` (the lane's own commit), the budgets file a slice-7 item; the
+counted waits in `testing/rules.md`.

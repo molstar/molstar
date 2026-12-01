@@ -19,7 +19,8 @@ Test tiers, application-level checks, CI, and the conformance library.
   pinned shapes.
 - Tests replace, not pile up: a one-bug test folds into its contract test; each close prunes; the quick lane's time is a
   budget (§tests-replace).
-- Wait on conditions, never fixed sleeps; size load budgets for a busy machine; a lane's "gate green" is re-run.
+- Wait on conditions, never fixed sleeps or counted turns; size load budgets for a busy machine; a lane's "gate green"
+  is re-run.
 - Evals sit next to the code as their own tier, run N of M times with near-miss cases for anything that acts unasked,
   results in `.tmp/`, scored over time. Apps are headless and their state reconstructible, so an eval viewer can show the
   UI where an agent's run left it (§replay-in-ui; aimed at, not built).

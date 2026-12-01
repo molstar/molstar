@@ -39,8 +39,12 @@ the lockfile, `storybook/packages.ts`, `vitest.config.ts`).
 
 | Lane | Model | What |
 |---|---|---|
-| **REMOVE** | strong | Delete `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, `packages/ai`, `packages/sequences`; the extensions' Prism parts (their `prism-*` files and exports, `@molstar/prism-*` dependencies, their tests and stories); `examples/bond-providers` and `examples/mvs-stories` ported to the struct viewer first (Gate 0: what each shows, kept, on `@molstar/struct-viewer`; their look in the built example), then Prism deleted; Prism out of `scripts/deploy.js`, `storybook/packages.ts`, CI, the inventory, the references, `vitest.config.ts` (the `packages/prism/**` filter and anything only Prism used), Biome's blocks; the docs site's Prism pages and `AGENTS.md`'s rows; `.v6/` plans that describe Prism marked historical, not rewritten; a `.v6/plans/breaking-v6-changes.md` entry (the packages gone). Checks: the whole quick and medium lanes, `check:workspace`, `npx tsc -b`, `pnpm build`, `pnpm deploy:local` (the deploy without `prism/`) |
+| **REMOVE** | strong | Delete `packages/prism/*`, `apps/prism-viewer`, `examples/minimal-prism-viewer`, `packages/ai`, `packages/sequences`; the extensions' Prism parts (their `prism-*` files and exports, `@molstar/prism-*` dependencies, their tests and stories); `examples/bond-providers` and `examples/mvs-stories` ported to the struct viewer first (Gate 0: what each shows, kept, on `@molstar/struct-viewer`; their look in the built example), then Prism deleted; Prism out of `scripts/deploy.js`, `storybook/packages.ts`, CI, the inventory, the references, `vitest.config.ts` (the `packages/prism/**` filter and anything only Prism used), Biome's blocks; the docs site's Prism pages and `AGENTS.md`'s rows; `.v6/` designs and plans that describe Prism and the AI harness deleted (Gate 0), links to them fixed; a `.v6/plans/breaking-v6-changes.md` entry (the packages gone). Checks: the whole quick and medium lanes, `check:workspace`, `npx tsc -b`, `pnpm build`, `pnpm deploy:local` (the deploy without `prism/`) |
 | **RENAME** | Sonnet | `@molstar/seqx-*` → `@molstar/seq-*` in each package (core, viewer, ext-rondo, examples, storybook: the x dropped), every import, export map, inventory entry and reference; Storybook's `Seq* (next)` group → `Seq*` (`storybook/packages.ts`, `preview.ts`'s sort, the docs pages' titles and links, the docs test's story ids); `packages/seq`'s AGENTS.md and specs' names; the test command's excludes that named the old Seq*. Checks: as REMOVE's |
+
+After RENAME, **CHECKS** (Sonnet): the fold-back's checks: a v5 tree parity test (a load's transformer chain in v5's
+plugin and Struct*'s, compared by kind and order); `pinnedBy` in `inventory.json` read by `merge-checks.mjs` (a
+package's stories and pins run when it changes); the app's byte budgets in a file per entry a lane adds to.
 
 Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time, the record.
 
@@ -49,8 +53,9 @@ Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time,
 1. The lanes as listed: REMOVE, then RENAME.
 2. ~~`examples/bond-providers` and `examples/mvs-stories`~~: ported to the struct viewer (the author, 2026-12-01: "Port
    to struct viewer").
-3. The `.v6/` designs and plans that describe Prism and the AI harness: keep as history (marked) or delete?
-4. Slice-6's fold-back merged into the method (B1–B9) before REMOVE starts.
+3. ~~The `.v6/` designs and plans that describe Prism and the AI harness~~: deleted (the author, 2026-12-01: "delete
+   them").
+4. ~~Slice-6's fold-back~~: merged (2026-12-01).
 
 ## Not in slice-7
 

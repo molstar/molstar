@@ -31,7 +31,12 @@ two heavy test runs at once.
   a pure split, a fast review) runs on the fast model; a lane that builds a design's core (<the language, the model,
   runtimes on untrusted input>) and its independent review keep the strong one. The brief names the model, the
   findings row records it; the orchestrator's look and checks gate both alike.
-- **One agent in the browser pane at a time**; a hidden pane is read by text.
+- **One agent in the browser pane at a time**; a hidden pane is read by text. A lane opens one tab and closes it at its
+  report; the orchestrator closes a lane's tabs at its merge. Why: finished lanes' tabs filled the pane (slice-6).
+- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator.
+  Why: wide runs together reached load 85 and timed tests out (slice-6).
+- **A report may predate a message**: after a SendMessage, a lane's answer is its next notification. Why: two
+  approvals crossed a report (slice-6).
 - **Owners resumed while warm**: a lane in an area someone built goes to that agent (a new brief, worktree and branch,
   reset first) only while its cache is warm (last turn within about an hour, or a small context); a cold owner's area
   gets a fresh agent briefed from its records; the queue runs an owner's lanes and an area's follow-ups back to back;
@@ -53,7 +58,10 @@ two heavy test runs at once.
    (its rule in the design or `_spec` it belongs to, a sweep test over every case the rule covers, briefed to a strong
    lane), never a new line per instance.
 3. **Brief**: every lane has its brief in `briefs/` ([brief.md](brief.md)), its base set to <the integration branch>'s
-   head and the files it names checked to still exist.
+   head and the files it names checked to still exist. An item that changes existing behaviour quotes the spec line it
+   changes and the author's words; the rest stays as the spec says (a brief's wording made a regression, slice-6). A
+   lane commits its manifests, references, lockfile and lint blocks in one commit of their own, listed in its report
+   with any rule it broke.
 4. **Start the lane** in a worktree the orchestrator made and installed, with the dependencies its brief names already
    added (a lane never edits a manifest or installs), on `<prefix>/<lane>` cut from <the integration branch>,
    the brief its whole instructions and the model it names. Its first step is `git reset --hard <the integration
@@ -86,7 +94,8 @@ two heavy test runs at once.
      are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
      jsdom alone. A look item names its controls, and the look uses each in a fresh tab of the built app; reading the
      code or the tests never proves one (two "done" items were broken, Struct* slice-5).
-   - **review**: a separate reviewer **in a worktree of its own**, given the diff, the designs and the screenshots,
+   - **review**: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
+     once on the parent (a "red on parent" checked, not read), given the diff, the designs and the screenshots,
      never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
      touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
      read finds, leaving looks,
