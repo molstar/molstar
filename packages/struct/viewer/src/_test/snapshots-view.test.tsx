@@ -122,6 +122,22 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     await settle();
   });
 
+  it('one Tab stop (ui’s `rovingOptions`): the focused row, else the picked one; the rows’ own buttons out of the Tab order', async () => {
+    const stops = () =>
+      [...panel().querySelectorAll<HTMLElement>('[data-snapshots-list] [tabindex]')].filter((t) => t.tabIndex >= 0);
+    // the focused row (Site, focused above; Ligand applied by its key) is the list's one stop; Retake and "…" are its
+    // menu's for the keyboard
+    expect(stops()).toEqual([rows()[1]]);
+    expect(
+      [...panel().querySelectorAll<HTMLButtonElement>('[data-snapshots-list] button')].map((b) => b.tabIndex),
+    ).toEqual(rows().flatMap(() => [-1, -1]));
+    // the arrows move the stop with the focus
+    rows()[1].focus();
+    key(rows()[1], 'ArrowDown');
+    expect(document.activeElement).toBe(rows()[2]);
+    expect(stops()).toEqual([rows()[2]]);
+  });
+
   it('Alt+↑ moves a row up and keeps its focus; ↑/↓ move the focus; "…" and a right-click offer Retake, Move up, Move down, Remove', async () => {
     rows()[2].focus();
     key(rows()[2], 'ArrowUp', { altKey: true });
@@ -134,7 +150,10 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(document.activeElement).toBe(rows()[2]);
     key(rows()[2], 'Home');
     expect(document.activeElement).toBe(rows()[0]);
+    // the shared list keys (ui's `rovingOptions`): ↑ at the first wraps to the last, End and Home jump
     key(rows()[0], 'ArrowUp');
+    expect(document.activeElement).toBe(rows()[2]);
+    key(rows()[2], 'Home');
     expect(document.activeElement).toBe(rows()[0]);
     expect(ran.length).toBe(before);
     expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);

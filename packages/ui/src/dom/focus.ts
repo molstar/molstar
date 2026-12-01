@@ -156,6 +156,11 @@ export interface RovingFocusOptions {
   preferred?(items: readonly HTMLElement[]): HTMLElement | undefined;
   /** Attributes whose change can move the Tab stop (besides items added, removed or `hidden`). */
   attributes?: readonly string[];
+  /**
+   * `out`: the controls inside an item (a row's trailing buttons) out of the Tab order, so the group stays one Tab stop;
+   * a pointer still presses them, the keyboard reaches what they do from the item (its menu, its own keys).
+   */
+  itemControls?: 'out';
 }
 
 /**
@@ -176,11 +181,16 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
     last = current;
     for (const t of all) {
       const v = t === current ? 0 : -1;
-      if (t.tabIndex !== v) t.tabIndex = v;
+      // the attribute, not the property: an item that is no control (a listbox's option) reads -1 without one, and
+      // only the attribute makes it focusable
+      if (t.getAttribute('tabindex') !== String(v)) t.tabIndex = v;
+      if (options.itemControls === 'out')
+        for (const c of t.querySelectorAll<HTMLElement>(Focusable)) if (c.tabIndex !== -1) c.tabIndex = -1;
     }
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented) return;
+    // a modified arrow is the item's own (Alt+↑ moves a row)
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const all = items();
     const at = all.indexOf(e.target as HTMLElement);
     if (at < 0) return;
@@ -233,6 +243,22 @@ export function rovingTabs(list: HTMLElement): () => void {
     axis: 'both',
     preferred: (all) => all.find((t) => t.getAttribute('aria-selected') === 'true'),
     attributes: ['aria-selected'],
+  });
+}
+
+/**
+ * A listbox's options as one Tab stop (`rovingFocus`: the focused option, else the selected one, else the first), the
+ * arrows (↑ ↓, Home, End) moving between them, the controls inside an option out of the Tab order (`itemControls`). The
+ * options' own keys (Enter, Space, a menu key) stay the host's. Bind as `ref={(el) => onCleanup(rovingOptions(el))}`, in
+ * a scope; it follows options added, removed and selected.
+ */
+export function rovingOptions(list: HTMLElement): () => void {
+  return rovingFocus(list, {
+    items: '[role="option"]',
+    axis: 'vertical',
+    preferred: (all) => all.find((t) => t.getAttribute('aria-selected') === 'true'),
+    attributes: ['aria-selected'],
+    itemControls: 'out',
   });
 }
 

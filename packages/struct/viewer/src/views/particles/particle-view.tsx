@@ -16,7 +16,7 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
-import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, For, onCleanup, rovingOptions, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
@@ -38,8 +38,8 @@ function targetIcon(t: ParticleTargetInfo): IconName {
   return t.state === 'loading' ? 'loader-circle' : t.state === 'failed' ? 'triangle-alert' : 'structure';
 }
 
-/** The targets (the quick section): each a row, the picked one's source under them. */
-function Targets(props: { i: ParticleListInspector }) {
+/** The targets (the quick section): each a row, the picked one's source under them (exported for its keyboard test). */
+export function Targets(props: { i: ParticleListInspector }) {
   const { i } = props;
   const pick = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -77,11 +77,16 @@ function Targets(props: { i: ParticleListInspector }) {
       label={t.name}
       description={targetLineText(t)}
       role="option"
-      tabIndex={0}
       aria-selected={derive(i.picked, (p) => String(p?.id === t.id))}
       data-tip={t.error?.message}
       data-target={String(t.id)}
       onClick={() => i.pick(t.id)}
+      onKeyDown={(e: KeyboardEvent) => {
+        // the option's own keys (the arrows are the list's, `rovingOptions`): Enter and Space pick it
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        i.pick(t.id);
+      }}
       trailing={
         t.source.kind === 'format' ? undefined : (
           <Button
@@ -117,10 +122,19 @@ function Targets(props: { i: ParticleListInspector }) {
               )}
             >
               {() => (
-                <div class="msui-list" role="listbox" aria-label="Targets">
-                  <For each={i.shown} by={(t) => t}>
-                    {(t) => row(t)}
-                  </For>
+                <div class="msui-list">
+                  {/* one Tab stop, the arrows through the targets (ui's `rovingOptions`); "Show all" after the
+                      listbox, not in it (a listbox holds options only) */}
+                  <div
+                    role="listbox"
+                    aria-label="Targets"
+                    style="display: contents;"
+                    ref={(el: HTMLElement) => onCleanup(rovingOptions(el))}
+                  >
+                    <For each={i.shown} by={(t) => t}>
+                      {(t) => row(t)}
+                    </For>
+                  </div>
                   <Show
                     when={derive([i.targets, i.shown], (all, shown) => (all.length > shown.length ? all.length : 0))}
                   >
