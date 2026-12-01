@@ -160,8 +160,11 @@ describe('wwPDB: chemical components (Struct*)', () => {
     expect(visible).toEqual([true, false]);
     // the originals kept (v5's default): the model's coordinates where the file has them
     expect(p.models.scene.structureData(structures[1])!.model.atomicConformation.x[0]).toBe(10);
-    // listed in the loads' Hierarchy choice by its title
+    // v5's id names it; the loads' Hierarchy choice lists it by its title (the catalog's with its command)
     expect(p.models.presets.get('preset-trajectory-ccd')?.id).toBe('ext:wwpdb-chemical-component-hierarchy');
+    const def = p.commands.get('data.load-url' as never) as { params(ctx: object, v: object): Record<string, any> };
+    const options = def.params({ models: p.models }, {}).hierarchy.options as [string, string][];
+    expect(options).toContainEqual(['ext:wwpdb-chemical-component-hierarchy', 'Chemical Component']);
   });
 
   it('superposed when the originals are not kept: the model’s atoms over the ideal’s', async () => {
