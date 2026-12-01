@@ -62,6 +62,10 @@ Entries as `feedback.md` › How to add an entry:
 
 ### State tree
 
+- State tree › the picked node's inspector (1TQN, Molecular Surface) — saw: the Parameters well starts right under the
+  node's header ("Molecular Surface representation"), with no gap between them — expected: the header's spacing as in
+  Scene's inspector, a gap before the well — polish — shots/review-state-tree-inspector-gap.png — decision: open. Its
+  Type menu does list Molecular Surface: this form reads the cell as it is now, unlike Scene's (see the entry above).
 - State tree, the first open after the app starts (1TQN loaded) — saw: the panel empty; after a page reload it shows the
   tree — expected: the tree on the first open — major — decision: open. The author: "do we have a problem with lazy
   loading things?" Lead (not yet reproduced): the panel is a lazy chunk (`loadStateTreePage`, `state-tree-view.ts:14`).
