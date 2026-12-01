@@ -251,12 +251,14 @@ describe('the wells' + ' look', () => {
       expect(title.textContent).toBe(plugin.models.loadActions.value[i].title);
       expect(w.hasAttribute('data-title-fixed')).toBe(true);
     }
-    // the rule: the title never cuts, the description ends in an ellipsis
+    // the rule: the description gives way first (a zero basis), ending in an ellipsis; the title only where the header
+    // is narrower than it, with an ellipsis too
     const css = readFileSync(
       resolve(import.meta.dirname, '../../../../ui/src/components/expandable/expandable.module.css'),
       'utf8',
     );
-    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: none/);
+    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: 0 1 auto;[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*flex: 1 1 0/);
     expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
     // the heading is the glass wordmark
     expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();

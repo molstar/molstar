@@ -131,10 +131,10 @@ Things that belong together visually share a column; each column is a token, so 
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
 - **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
-  start keeps its text; the description takes the room left, aligned to the end against the chevron (a gap before it,
-  never under it), muted, cut first with an ellipsis and whole in its tooltip. Why: the descriptions of a list of wells
-  line up on one edge instead of trailing each title at its own length (the author: "maybe the panel descriptions should
-  be right-aligned?").
+  start keeps its text (cut with an ellipsis only where the header is narrower than the title); the description takes
+  the room left, aligned to the end against the chevron (a gap before it, never under it), muted, cut first with an
+  ellipsis and whole in its tooltip. Why: the descriptions of a list of wells line up on one edge instead of trailing
+  each title at its own length (the author: "maybe the panel descriptions should be right-aligned?").
 - **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
   title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
   built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
