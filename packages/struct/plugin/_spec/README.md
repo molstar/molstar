@@ -2835,10 +2835,17 @@ and SeqViewSpec loading work with no UI (a host, a test).
   Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no part
   provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`, a
   warning; EC-123); the band and its other tracks are kept.
+- **Everything** (v5's mode of that name; `sequence.set-everything { structure?, on }`, a `commit`,
+  `SequenceBand. everything`, off by default): the structure's ligands, ions, water and branched sugars described as
+  Seq\* molecules (`class` `ligand`, `ion` for single-atom residues, `water`, `branched`: its residues the unit's
+  component codes in order), a unit each (its chain, its author chain, its operator where the chain has copies), shown
+  in the complex's section with `classes` `polymer`, `branched`, `ligand`, `ion`, `water`; the chains checklist is the
+  polymers' and leaves them alone. Linked as a polymer is (`describe.ts`): a molecule's position is its unit's residue
+  in order, so hovering or selecting its chip lights its atoms and the atoms' residue is its chip. Why a band option and
+  not a mode: the chains shown, apart and tracks are the polymers' and stay; v5's Chain and Polymers are `set-chains`.
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
-  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
-  the description, the `sequences` session level's save and open (the `sequence-bands` level is saved and opened, with
-  `sequences`: the bands of the structures loaded).
+  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, the `sequences` session level's
+  save and open (the `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
 
 ## Volumes
 

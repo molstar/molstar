@@ -907,11 +907,12 @@ code: `@molstar/struct-plugin/testing-picks`).
   ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
   or author; the checklist, virtual, as tall as its rows up to half the inspector (ui's `listHeight`, at least seven
   rows), a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
-  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
-  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
-  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
-  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
-  list: a structure of 1,000 chains is usable.
+  `sequence.set-chains { structure, chains, apart }`, then Ligands and water (v5's Everything,
+  `sequence.set-everything`: a chip each for the ligands, ions, water and sugars, beside the chains; also the menu's
+  Chains row); then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's
+  order (the built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end,
+  `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks,
+  colors) are steps of the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).

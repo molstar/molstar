@@ -126,6 +126,10 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: the picture is text
   await plugin.api.snapshot.setImage({ key: 'a', image: 1 });
   await plugin.api.session.save({ playOnLoad: true });
+  // v5's Everything in the sequence band
+  await plugin.api.sequence.setEverything({ on: true });
+  // @ts-expect-error: on is a boolean
+  await plugin.api.sequence.setEverything({ on: 'yes' });
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;

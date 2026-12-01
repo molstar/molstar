@@ -199,6 +199,12 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
           run: run('sequence.set-chains', { structure, chains, apart: !band.apart }),
           ...(band.apart ? { checked: true } : {}),
         },
+        {
+          id: 'chains:everything',
+          label: 'Ligands and water',
+          run: run('sequence.set-everything', { structure, on: !band.everything }),
+          ...(band.everything ? { checked: true } : {}),
+        },
       ],
     },
     {

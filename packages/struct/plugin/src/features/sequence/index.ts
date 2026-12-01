@@ -101,6 +101,8 @@ declare module '../../commands/table.js' {
     'sequence.edit': Cmd<{ label: string; edit: number }>;
     /** The Sequence node's chain checklist: the chains shown (`label_asym_id`), each apart or together. */
     'sequence.set-chains': Cmd<SequenceChains>;
+    /** v5's Everything: the band shows the ligands, ions, water and sugars too (a chip each), or polymers only. */
+    'sequence.set-everything': Cmd<{ structure?: Ref; on: boolean }>;
     /** `sequence.behavior.follow` on or off: the band follows the focus and a load. */
     'sequence.follow': Cmd<{ on: boolean }>;
     'sequence.set-legend': Cmd<{ visible: boolean }>;

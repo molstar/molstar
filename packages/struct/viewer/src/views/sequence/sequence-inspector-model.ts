@@ -49,6 +49,8 @@ export class SequenceInspectorModel {
   /** "2 of 4" while picked by hand; empty otherwise (a segment says it). */
   readonly chainsCount: ReadonlyState<string>;
   readonly apart: ReadonlyState<boolean>;
+  /** v5's Everything: the ligands, ions, water and sugars shown too. */
+  readonly everything: ReadonlyState<boolean>;
   /** The search's text over the chain ids (label and author). */
   readonly query = new State('');
   /** The checklist's rows: the chains the search keeps. */
@@ -82,6 +84,7 @@ export class SequenceInspectorModel {
       m === 'some' ? `${s.size.toLocaleString('en-US')} of ${a.size.toLocaleString('en-US')}` : '',
     );
     this.apart = derive(this.band, (b) => b.apart);
+    this.everything = derive(this.band, (b) => b.everything === true);
     this.rows = derive([this.query, this.chains], (q, chains) => {
       const t = q.trim().toLowerCase();
       if (!t) return chains;
@@ -131,6 +134,11 @@ export class SequenceInspectorModel {
 
   setApart(apart: boolean) {
     return this.#run('sequence.set-chains', { structure: this.structure, chains: this.band.value.chains, apart });
+  }
+
+  /** Ligands, ions, water and sugars in the band too (`sequence.set-everything`). */
+  setEverything(on: boolean) {
+    return this.#run('sequence.set-everything', { structure: this.structure, on });
   }
 
   #setChains(chains: 'all' | readonly string[]) {

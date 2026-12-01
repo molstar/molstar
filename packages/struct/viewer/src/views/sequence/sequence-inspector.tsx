@@ -182,6 +182,12 @@ export function SequenceInspector(props: {
             </VirtualList>
           </div>
           <SwitchRow label="Every chain apart" on={model.apart} onChange={(on) => void model.setApart(on === true)} />
+          <SwitchRow
+            label="Ligands and water"
+            description="a chip each, beside the chains (v5's Everything)"
+            on={model.everything}
+            onChange={(on) => void model.setEverything(on === true)}
+          />
         </ViewStack>
         <ViewStack gap="blocks">
           <SwitchRow
