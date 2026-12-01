@@ -135,6 +135,11 @@ const Alone = new Set([
   'packages/seq/examples/src/_test/trna-scale.test.ts',
 ]);
 const setupFiles = [`${import.meta.dirname}/vitest.setup.ts`];
+// `--exclude` on the command line (the particles' and Prism's tests left out of a run): a project's own `exclude`
+// replaces the root's, so the patterns given are read here and added to each project's
+const cliExclude = process.argv.flatMap((a, i, all) =>
+  a === '--exclude' && all[i + 1] ? [all[i + 1]] : a.startsWith('--exclude=') ? [a.slice('--exclude='.length)] : [],
+);
 
 // Seq* (`packages/sequences`, its AGENTS.md, Tests) runs here in two projects of its own, under the same rules. Never
 // matched: the browser folders, the heap guards (`*.heap.ts`, not `*.test.*`) and the benches; its opt-in tiers
@@ -167,7 +172,7 @@ export default defineConfig(({ mode }) => {
     test: {
       name,
       include: list.map((f) => f.path),
-      exclude,
+      exclude: [...exclude, ...cliExclude],
       isolate,
       ...(isolate ? {} : { setupFiles }),
       sequence: { groupOrder },
