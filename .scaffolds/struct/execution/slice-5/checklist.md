@@ -48,6 +48,6 @@
       author's decision; the record; `state.md`'s closing line; slice-6's plan
 - [x] Screenshots out of git (done 2026-12-01: ignored, purged from the history, the old refs deleted) (the author,
       2026-12-01: "we don't want temp development screenshots to be permanent record for anyone who clones this"):
-      `slice-5/shots` (126 files) and `foundations/references` (7) removed before the branch's squash merge;
+      `slice-5/shots` (126 files) removed from the history; `foundations/references` (7 design references) still tracked, carried to slice-6;
       `struct-viewer` has no remote yet, so the squash leaves no trace on master; never pushed before they are gone (a
       pushed PR's head ref keeps its commits)
