@@ -6,8 +6,8 @@
 
 // A structure as PDB text: coordinate records only (ATOM, HETATM, TER, END) in the fixed columns of PDB v3.3. Every
 // atomic unit is written in order, symmetry copies with their own coordinates; a coarse unit has no PDB record and is
-// left out. What the columns cannot hold (long chain ids and residue names, wide numbers, serials past 99,999) is
-// written as best it can and said in `warnings`.
+// left out. A value that does not fit its columns (a long chain id or residue name, a wide number, a serial past
+// 99,999) is shortened to fit, and each kind of loss is listed once in `warnings`.
 
 import { type Structure, StructureElement, StructureProperties as P, Unit } from '@molstar/model/model/structure';
 
@@ -17,21 +17,25 @@ export interface PdbText {
 }
 
 const Warning = {
-  coarse: 'Coarse parts (spheres, gaussians) have no PDB records: they were left out.',
-  chain: 'Chain ids longer than one character were cut to their first.',
-  fourLetterName: 'Four-character residue names replaced their atoms’ alternate locations.',
-  longName: 'Residue names longer than four characters were cut.',
-  seqNumber: 'Residue numbers beyond 4 digits were cut to their last ones.',
-  serial: 'More than 99,999 atoms: the serial numbers start again from 0.',
-  width: 'Values too wide for their PDB columns (large coordinates, B-factors) were cut: use mmCIF.',
+  coarse: 'Left out the coarse-grained elements (spheres and gaussians): PDB has no record for them.',
+  chain: 'Kept only the first character of multi-character chain ids.',
+  fourLetterName:
+    'Wrote the first letter of four-letter residue names in the altLoc column, over alternate location ids.',
+  longName: 'Shortened residue names of five or more characters to three.',
+  seqNumber: 'Kept only the last four characters of residue numbers that do not fit.',
+  serial: 'Atom serial numbers wrap to 0 after 99,999.',
+  width:
+    'Some numbers did not fit their columns (huge coordinates or B-factors) and lost leading characters; mmCIF keeps them whole.',
 } as const;
 
-/** `s` in `n` columns, aligned left: padded on the right, or its first `n` characters. */
-const left = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s.padEnd(n));
-/** `s` in `n` columns, aligned right: padded on the left, or its last `n` characters. */
-const right = (s: string, n: number) => (s.length > n ? s.slice(s.length - n) : s.padStart(n));
+/** `n` columns from the start of `s`, blanks after it. */
+const head = (s: string, n: number) => s.padEnd(n).slice(0, n);
+/** `n` columns from the end of `s`, blanks before it. */
+const tail = (s: string, n: number) => s.padStart(n).slice(-n);
 /** The first character of `s`, or a blank. */
 const one = (s: string) => (s.length ? s[0] : ' ');
+/** Columns 79–80: the magnitude (at most 9), then the sign; blank for none. */
+const chargeColumns = (c: number) => (c ? String(Math.min(Math.abs(c), 9)) + '-+'[Number(c > 0)] : '  ');
 
 /** The residue a TER record names: the last polymer residue written. */
 interface Residue {
@@ -53,14 +57,14 @@ class Writer {
 
   private nextSerial() {
     this.serial++;
-    return right(String(this.serial % 100_000), 5);
+    return tail(String(this.serial % 100_000), 5);
   }
 
   /** A number with `digits` decimals in `width` columns; a wider one keeps its last digits and is said. */
   number(x: number, digits: number, width: number) {
     const s = x.toFixed(digits);
     if (s.length > width) this.warn(Warning.width);
-    return right(s, width);
+    return tail(s, width);
   }
 
   /** Ends the open polymer chain with a TER record, if one is open. */
@@ -68,7 +72,7 @@ class Writer {
     const r = this.open;
     if (!r) return;
     this.open = undefined;
-    this.lines.push(`TER   ${this.nextSerial()}      ${right(r.name, 3)} ${r.chain}${r.seq}${r.insCode}`);
+    this.lines.push(`TER   ${this.nextSerial()}      ${tail(r.name, 3)} ${r.chain}${r.seq}${r.insCode}`);
   }
 
   atom(l: StructureElement.Location) {
@@ -98,16 +102,15 @@ class Writer {
 
     const seqId = P.residue.auth_seq_id(l);
     if (seqId > 9999 || seqId < -999) this.warn(Warning.seqNumber);
-    const seq = right(String(seqId), 4);
+    const seq = tail(String(seqId), 4);
     const insCode = one(P.residue.pdbx_PDB_ins_code(l));
 
     const atomName = P.atom.auth_atom_id(l);
     // a one-letter element starts in column 14, so its name lines up with the element's column
     const atomColumns =
-      atomName.length >= 4 ? atomName.slice(0, 4) : left(element.length === 1 ? ` ${atomName}` : atomName, 4);
+      atomName.length >= 4 ? atomName.slice(0, 4) : head(element.length === 1 ? ` ${atomName}` : atomName, 4);
 
-    const c = P.atom.pdbx_formal_charge(l);
-    const charge = c ? `${Math.min(9, Math.abs(c))}${c > 0 ? '+' : '-'}` : '  ';
+    const charge = chargeColumns(P.atom.pdbx_formal_charge(l));
 
     if (!polymer) this.closeChain();
     const serial = this.nextSerial();
@@ -118,7 +121,7 @@ class Writer {
         ' ' +
         atomColumns +
         altLoc +
-        right(name, 3) +
+        tail(name, 3) +
         ' ' +
         chain +
         seq +
@@ -130,7 +133,7 @@ class Writer {
         this.number(P.atom.occupancy(l), 2, 6) +
         this.number(P.atom.B_iso_or_equiv(l), 2, 6) +
         ' '.repeat(10) +
-        right(element, 2) +
+        tail(element, 2) +
         charge,
     );
     if (polymer) this.open = { name, chain, seq, insCode };
