@@ -77,7 +77,8 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     ModelArchiveViews,
     VideoExportViews,
   ];
-  const theme = readStoredTheme(themeStorage);
+  // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
+  const theme = url.embedded ? undefined : readStoredTheme(themeStorage);
   const spec = { ...base, extensions, ...(theme ? { theme } : {}) };
   return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
 }
@@ -89,6 +90,27 @@ export interface ComposeOptions {
   readonly canvasHost?: ((element: HTMLElement) => CanvasHost) | null;
   /** Where the theme is kept; default the page's `localStorage` (a test's own). */
   readonly themeStorage?: ThemeStorage;
+}
+
+/**
+ * Keeps the theme in the browser and the page's root in step with it (what body-mounted menus read; the early script's
+ * values until the viewer is up): both stop with the viewer.
+ */
+function followTheme(viewer: StructViewer, themeStorage: ThemeStorage | undefined) {
+  const root = document.documentElement;
+  const sync = (t: string) => {
+    root.setAttribute('data-msui-theme', t);
+    root.style.background = 'var(--msui-bg)';
+  };
+  sync(viewer.theme.value);
+  const sub = viewer.theme.subscribe(sync);
+  const stopKeep = keepTheme(viewer.theme, themeStorage);
+  const dispose = viewer.dispose;
+  viewer.dispose = async () => {
+    sub.unsubscribe();
+    stopKeep();
+    await dispose.call(viewer);
+  };
 }
 
 /** The app in `element`: the plugin, the viewer over it, then the URL's loads (after ready). */
@@ -104,7 +126,7 @@ export async function composeApp(
     const viewer = await createStructViewer(plugin, element, appViewerSpec(url, options.themeStorage), {
       ...(canvasHost ? { canvasHost } : {}),
     });
-    keepTheme(viewer.theme, options.themeStorage);
+    if (!url.embedded) followTheme(viewer, options.themeStorage);
     return { plugin, viewer, loaded: runUrlLoads(plugin, url) };
   } catch (e) {
     await plugin.dispose();

@@ -17,7 +17,8 @@ import {
   type ThemeStorage,
   ThemeStorageKey,
 } from '@molstar/struct-viewer';
-import { appViewerSpec } from '../compose.js';
+import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { appViewerSpec, composeApp } from '../compose.js';
 import { readUrlOptions } from '../url.js';
 
 // The kept theme (viewer › Themes): the viewer side over a throwing storage, and the page's inline script (read by
@@ -108,5 +109,48 @@ describe('the page’s early theme script', () => {
       throw new Error('blocked');
     });
     expect(run).not.toThrow();
+  });
+});
+
+describe('the app follows the theme', () => {
+  const root = document.documentElement;
+  afterEach(() => {
+    root.removeAttribute('data-msui-theme');
+    root.style.background = '';
+  });
+  const compose = async (search: string, storage: ThemeStorage) => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const app = await composeApp(el, search, {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-theme-test' },
+      canvasHost: null,
+      themeStorage: storage,
+    });
+    return { ...app, el };
+  };
+
+  it('keeps <html> in step with each change, the key written, nothing after the viewer is disposed', async () => {
+    const storage = memory({ [ThemeStorageKey]: 'blue' });
+    const { viewer, plugin, el } = await compose('', storage);
+    expect(root.getAttribute('data-msui-theme')).toBe('blue');
+    await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'contrast' } }, { origin: 'person' });
+    expect(root.getAttribute('data-msui-theme')).toBe('contrast');
+    expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
+    await viewer.dispose();
+    await plugin.dispose();
+    el.remove();
+    root.setAttribute('data-msui-theme', 'x');
+  });
+
+  it('an embedded viewer neither reads nor writes the shared key, nor touches <html>', async () => {
+    const storage = memory({ [ThemeStorageKey]: 'blue' });
+    const { viewer, plugin, el } = await compose('?embedded=1', storage);
+    expect(viewer.theme.value).not.toBe('blue');
+    await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'contrast' } }, { origin: 'person' });
+    expect(storage.map.get(ThemeStorageKey)).toBe('blue');
+    expect(root.hasAttribute('data-msui-theme')).toBe(false);
+    await viewer.dispose();
+    await plugin.dispose();
+    el.remove();
   });
 });
