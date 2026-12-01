@@ -554,12 +554,17 @@
 }
 
 /* A search or filter field leading a view's scrolling body (Settings' search; any view's toolbar that starts with a
-   field): it stays at the top while the content scrolls under it (styles §10), on the view's surface, over the body's
-   top padding. */
+   field): it stays at the top while the content scrolls under it (styles §10), on the view's surface. */
 .bodyContent .toolbar:first-child:has(> input) {
   position: sticky;
-  top: calc(-1 * var(--msui-space-1));
+  top: 0;
   z-index: 1;
-  box-shadow: 0 calc(-1 * var(--msui-space-1)) 0 var(--msui-surface);
   background: var(--msui-surface);
+}
+
+/* Such a body fades its bottom edge only: the field sits at the top, where the fade would dim it. */
+/* (`:has` does not nest: the field as the toolbar's first child) */
+.body:has(.bodyContent .toolbar:first-child > input:first-child) > * {
+  animation-name: msui-fade-scroll-bottom;
+  animation-range: calc(100% - 24px) 100%;
 }

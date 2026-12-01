@@ -495,11 +495,15 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {
-  top: calc(-1 * var(--msui-space-1));
   z-index: 1;
-  box-shadow: 0 calc(-1 * var(--msui-space-1)) 0 var(--msui-surface);
   background: var(--msui-surface);
   position: sticky;
+  top: 0;
+}
+
+.msui-shell-view-body:has(.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child > input:first-child) > * {
+  animation-name: msui-fade-scroll-bottom;
+  animation-range: calc(100% - 24px) 100%;
 }
 }
 `);
