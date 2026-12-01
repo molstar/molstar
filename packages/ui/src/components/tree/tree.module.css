@@ -16,6 +16,12 @@
   min-height: calc(5 * var(--msui-row) + var(--msui-space-2));
 }
 
+/* The part holds that least too: a part shrinks to nothing under a part that fills (a short bottom sheet), or the tree
+   would overflow it, under the next part. */
+[data-view-part="fit"]:has(> .tree) {
+  min-height: calc(5 * var(--msui-row) + var(--msui-space-2));
+}
+
 /* As tall as all the rows; only the window's rows are in it, each placed by its own transform (tree §1). No skeleton:
    a fold's rows are made before it plays (tree §3), so nothing stands in for a row. */
 .content {

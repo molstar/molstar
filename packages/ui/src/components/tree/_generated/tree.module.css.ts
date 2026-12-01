@@ -29,6 +29,10 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   flex: 0 auto;
 }
 
+[data-view-part="fit"]:has( > .msui-tree-tree) {
+  min-height: calc(5 * var(--msui-row) + var(--msui-space-2));
+}
+
 .msui-tree-content {
   contain: strict;
   box-sizing: content-box;

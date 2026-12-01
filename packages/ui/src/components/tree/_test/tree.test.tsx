@@ -285,6 +285,8 @@ describe('a tree in a fit part (Scene’s) and in a fill part (the State tree’
   it('in a fit part: its rows’ height (an auto basis), shrinking to scroll, at least five rows', () => {
     expect(rule('[data-view-part="fit"] > .msui-tree-tree')).toMatch(/flex: 0 (1 )?auto/);
     expect(rule('[data-view-part="fit"] > .msui-tree-tree')).toContain('min-height: calc(5 * var(--msui-row)');
+    // and the part holds it (a short sheet shrank the part to nothing, the tree under the next part)
+    expect(rule('[data-view-part="fit"]:has( > .msui-tree-tree)')).toContain('min-height: calc(5 * var(--msui-row)');
   });
   it('in either: a step of padding below its last row, on top of the rows’ height', () => {
     const content = rule('.msui-tree-content {');
