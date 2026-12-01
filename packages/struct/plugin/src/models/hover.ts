@@ -233,9 +233,9 @@ function volumePoint(volume: Volume, loci: Loci, position: Vec3): Vec3 {
  */
 function otherLines(loci: Loci, position: Vec3 | undefined): LabelLine[] {
   const raw = lociLabel(loci, { htmlStyling: false });
-  // a data loci's label is its maker's markup (v5 showed it as HTML: DNATCO's steps): its breaks are parts, its tags
-  // dropped, its references decoded (plain text, never markup)
-  const text = loci.kind === 'data-loci' ? lineText({ text: raw.replace(/<br\s*\/?>/gi, ' | '), format: 'html' }) : raw;
+  // every non-atom label is its maker's markup (v5 showed it as HTML: DNATCO's steps, assembly symmetry's axes'
+  // <small>): its breaks are parts, its tags dropped, its references decoded (plain text, never markup)
+  const text = lineText({ text: raw.replace(/<br\s*\/?>/gi, ' | '), format: 'html' });
   const lines: LabelLine[] = text
     .split(' | ')
     .filter((t) => t)
