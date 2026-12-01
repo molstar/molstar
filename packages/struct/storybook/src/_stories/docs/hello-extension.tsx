@@ -15,7 +15,10 @@ import type { StructViewContext, StructViewerExtension } from '@molstar/struct-v
 import { Button } from '@molstar/ui/components/button/button';
 import { domView } from '@molstar/ui/dom';
 
-/** The plugin part: `hello.count`, a read that says what is loaded. Headless: no view, no DOM. */
+/**
+ * The plugin part: `hello.count`, a read that says what is loaded. Headless: no view, no DOM. Eager: its code is in the
+ * start bundle (`hello-lazy.ts` is the same part, lazy).
+ */
 export const Hello: StructExtension = {
   id: 'hello',
   title: 'Hello',
@@ -44,7 +47,7 @@ function HelloOverlay(props: { ctx: StructViewContext }) {
   const count = derive(plugin.models.scene.roots, (r) => `${r.length} in the scene`);
   const run = async () => {
     const r = await viewer.run('hello.count');
-    said.set(r.ok ? (r.message ?? '') : `${r.code}: ${r.message}`);
+    said.set(r.ok ? (r.message ?? '') : `${r.detail?.code ?? r.code}: ${r.message}`);
   };
   return (
     <div style="display: grid; gap: var(--msui-space-1); padding: var(--msui-space-2); background: var(--msui-surface); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-md, 6px);">

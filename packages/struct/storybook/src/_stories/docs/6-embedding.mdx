@@ -93,8 +93,8 @@ Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`.
 - **The attributes are the URL parameters**, by the same names and the same reader. Loads named by attributes run as
   origin `url`, the way a link's parameters do. Changing a load's attribute (`pdb`, `afdb`, `url`, …) loads what is new;
   `theme`, `hide-controls` and `collapse-left-panel` follow their changes; the rest are read when the viewer is made.
-- **No shadow root**: the element is the viewer's target; its defaults (a block, 320 px high) are a stylesheet of no
-  specificity, so any rule of the page wins.
+- **No shadow root**: the viewer mounts straight into the element. Its default look (a block, 320 px high) is written so
+  that it never outranks the page: any rule the page writes for `struct-viewer` takes over.
 - **`spec`** (a property: `{ plugin?, viewer? }`) changes the composition and makes the viewer again; **`viewer`** is
   the host while made; **`ready`** is a promise and an event, **`error`** an event.
 - **Moved** within the page it keeps its viewer; **removed**, it disposes it a microtask later.
@@ -128,8 +128,8 @@ Specs: `packages/struct/viewer/_spec/README.md › Hosts › Parameters`,
 
 ## Sizing, several viewers, and disposal
 
-- **Sized by its element.** The viewer fills the element it is given, and the canvas follows its container. A page sizes
-  the element; the viewer never sizes the page.
+- **Sized by its element.** The viewer fills the element it is given, and the canvas follows its container. Give the
+  element a size and the viewer takes it; it never resizes anything outside it.
 - **Several on a page.** Each has its own plugin, viewer, keys (only the focused viewer reacts) and history. An
   embedding keeps nothing by default: no layout or preference is written unless the host gives a persist key, one per
   viewer.

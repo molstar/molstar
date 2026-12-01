@@ -9,8 +9,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
+import { manualClock, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { describe, expect, it } from 'vitest';
+import { Hello } from '../src/_stories/docs/hello-extension.js';
+import { HelloLazy } from '../src/_stories/docs/hello-lazy.js';
 import { type LiveExample, LiveExamples, type LiveOpened } from '../src/_stories/docs/live.js';
 
 // The Docs pages (Struct*/Viewer/Docs): every page they link exists (a docs page by its `<Meta title>`, a story by its
@@ -67,8 +69,14 @@ const read = new Map<string, { level: number; title: string }[]>();
 function headings(path: string): { level: number; title: string }[] {
   const known = read.get(path);
   if (known) return known;
+  let fenced = false;
   const hs = readFileSync(join(repo, path), 'utf8')
     .split('\n')
+    // a line in a code fence is never a heading (a shell comment, a Markdown sample)
+    .filter((l) => {
+      if (/^\s*(```|~~~)/.test(l)) fenced = !fenced;
+      return !fenced;
+    })
     .map((l) => /^(#{1,6}) (.+)$/.exec(l))
     .filter((m): m is RegExpExecArray => !!m)
     .map((m) => ({ level: m[1].length, title: m[2].trim() }));
@@ -119,13 +127,19 @@ describe('the Docs pages', () => {
 
   it('every ?path=/story/struct-… on a page names a story that exists', () => {
     const ids = new Set<string>();
+    const unread: string[] = [];
     for (const f of all.filter((x) => /\.stories\.tsx?$/.test(x))) {
       const src = readFileSync(f, 'utf8');
       const title = /const meta: Meta = \{\s*title:\s*'([^']+)'/.exec(src)?.[1];
-      if (!title) continue;
+      // a story file whose meta this reader misses would make its links read as dead (or hide a dead one): said
+      if (!title) {
+        unread.push(f.slice(storybook.length));
+        continue;
+      }
       for (const m of src.matchAll(/^export const (\w+)\s*(?::[^=]+)?=/gm))
         ids.add(`${sanitize(`${TitlePrefix}/${title}`)}--${sanitize(storyName(m[1]))}`);
     }
+    expect(unread).toEqual([]);
     expect(ids.has('struct-viewer-home--empty')).toBe(true);
     const dead: string[] = [];
     let found = 0;
@@ -149,6 +163,15 @@ describe('the Docs pages', () => {
       }
     expect(found).toBeGreaterThan(30);
     expect(bad).toEqual([]);
+    // every mention of a spec file is a citation the pattern reads: none skipped silently
+    const unparsed: string[] = [];
+    for (const f of pages) {
+      const t = text(f);
+      const mentions = t.match(/_spec\/README\.md/g)?.length ?? 0;
+      const cites = [...t.matchAll(/`([\w/.-]+\/_spec\/README\.md) › ([^`]+)`/g)].length;
+      if (mentions !== cites) unparsed.push(`${f}: ${mentions} mentions, ${cites} citations read`);
+    }
+    expect(unparsed).toEqual([]);
   });
 
   it('embed only stories the live file exports', () => {
@@ -166,7 +189,26 @@ describe('the Docs pages', () => {
   });
 });
 
-describe('the live examples', () => {
+// The quick lane's representative: the Extending page's extension, eager and lazy, composed headless (no viewer).
+describe("the Extending page's extension", () => {
+  it.each([
+    ['eager', Hello],
+    ['lazy', HelloLazy],
+  ] as const)('%s: composes, and its command says what is loaded', async (_, extension) => {
+    const plugin = await testStructPlugin({ extensions: [extension] });
+    try {
+      expect(await plugin.commands.run('hello.count' as never, {} as never)).toMatchObject({
+        ok: true,
+        message: 'Nothing is loaded',
+      });
+    } finally {
+      await plugin.dispose();
+    }
+  });
+});
+
+// Each opens a whole viewer (the first, the viewer's modules cold, over two seconds): the medium lane.
+describe('the live examples', { tags: ['medium'] }, () => {
   // the file the stories read, served by its location (jsdom's `import.meta.url` is no file: the fixture port cannot)
   const bcif = new Uint8Array(readFileSync(join(repo, 'data', 'examples', '1cbs_full.bcif')));
   const assets = () => recordingAssets((url) => (url === 'fixture:1cbs_full.bcif' ? bcif : undefined));

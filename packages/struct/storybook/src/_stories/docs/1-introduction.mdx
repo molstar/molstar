@@ -5,9 +5,10 @@ import * as Live from './live.stories';
 
 # Struct\*
 
-Struct\* is Mol\*'s **structure module**: a headless plugin over the Mol\* engine, a default UI over that plugin, and an
-app that puts the two together. It loads structures, volumes and sessions, draws them, and lets a person (or a program)
-select, color, measure, animate, tell a story and export, all through one set of commands.
+Struct\* is Mol\*'s **structure module**: a headless plugin over the Mol\* engine (Mol\*'s library that reads, models
+and draws molecules: `@molstar/plugin` and the packages under it), a default UI over that plugin, and an app that puts
+the two together. It loads structures, volumes and sessions, draws them, and lets a person (or a program) select, color,
+measure, animate, tell a story and export, all through one set of commands.
 
 It is built in three layers, and each one can be used without the ones above it:
 
@@ -45,13 +46,13 @@ Struct\* is written for three kinds of reader, and they all reach it the same wa
 
 ## The packages
 
-| Package                     | What                                                                                                     |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@molstar/struct-plugin`    | the headless plugin: features, commands, history, the scene and selection models, sessions, extensions   |
-| `@molstar/struct-viewer`    | the default UI over a plugin, the hosts (`createStructViewerHost`, `<struct-viewer>`), v5's URL reader   |
-| `apps/struct-viewer`        | the app: the default composition with Mol\*'s extensions, the URL, a single-file build                   |
-| `@molstar/*-extension`      | the extensions (Assembly symmetry, Model Archive, Video export, …), each a plugin part and a viewer part |
-| `@molstar/struct-storybook` | these pages, the viewer's stories, the design pages                                                      |
+| Package                     | What                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@molstar/struct-plugin`    | the headless plugin: features, commands, history, the scene and selection models, sessions, extensions                                                 |
+| `@molstar/struct-viewer`    | the default UI over a plugin, the hosts (`createStructViewerHost`, `<struct-viewer>`), v5's URL reader                                                 |
+| `apps/struct-viewer`        | the app: the default composition with Mol\*'s extensions, the URL, a single-file build                                                                 |
+| `@molstar/*-extension`      | the extensions (Assembly symmetry, Model Archive, Video export, …), a plugin part each, and a viewer part where it shows something (8 of the app's 16) |
+| `@molstar/struct-storybook` | these pages, the viewer's stories, the design pages                                                                                                    |
 
 The plugin sits on Mol\*'s library packages (`@molstar/core`, `model`, `graphics`, `@molstar/plugin`) and on
 `@molstar/ui`'s headless models (commands, history, log). The viewer is built from `@molstar/ui`'s shell, stage and

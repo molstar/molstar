@@ -1,6 +1,7 @@
 import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
 import * as Live from './live.stories';
 import helloSource from './hello-extension.tsx?raw';
+import helloLazySource from './hello-lazy.ts?raw';
 
 <Meta title="Viewer/Docs/Extending" />
 
@@ -41,6 +42,14 @@ const viewer = await createStructViewer(
   { canvasHost: domCanvasHost },
 );
 ```
+
+**Hello is eager**: its code is in the start bundle, and `extensions: [Hello]` activates it when the plugin is made. To
+make it lazy, its `commands` move into a `stub` (as data: the id, title, category and effect, no `run`) and a `load()`
+imports the eager part, which becomes a chunk fetched when `hello.count` first runs
+([Lazy parts and their stubs](#lazy-parts-and-their-stubs) below). Composed as `extensions: [HelloLazy]`, it lists and
+runs the same way:
+
+<Source code={helloLazySource.replace(/^(\/\*\*[\s\S]*?\*\/\s*)+/, '')} language="ts" dark />
 
 What the example shows:
 

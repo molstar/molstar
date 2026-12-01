@@ -58,7 +58,8 @@ A command also says whether a link may run it (`safe`), what it needs (`needs: [
 "Nothing is loaded." until something is), and whether it can be cancelled. A run never throws: it returns an outcome,
 `ok` with one line for the person and data for a program, or a class (`invalid`, `blocked`, `not-found`, `aborted`,
 `failed`) with a stable code (`struct.theme.not-applicable`) a host can branch on. Every run carries an **origin**
-(`person`, `host`, `url`, `file`, `link`, `script`), which the read policy judges and History shows.
+(`person`, `host`, `url`, `file`, `link`, `script`; a script's reads are judged as a person's), which the read policy
+judges and History shows.
 
 Targets are data too: `'ligand'`, `'A 10-17'`, `'resn REA'`, `'vmd: resname REA'`, `'selection'`, `'@<node>'`. One
 reader turns text into a target, the same for the command menu, a script and a host.

@@ -36,8 +36,8 @@ Specs: `packages/struct/plugin/_spec/README.md › Commands › Results`,
 Each command declares what it may change, and that decides how undo treats it:
 
 - **A change to the document** (what is loaded, its representations, their colors, the canvas's look) is one step in
-  History, taken in one engine transaction. Undo puts back everything the step changed; a step that fails puts back
-  everything it had started.
+  History, taken in one engine transaction (one update of the engine's state tree, applied whole or reverted whole).
+  Undo puts back everything the step changed; a step that fails puts back everything it had started.
 - **A gesture is one step.** Dragging a slider or a handle makes many runs and one step, so one Undo takes back the
   whole drag.
 - **Viewing is not a step.** The camera, the selection, the open panel and the hover are how you look at the document,
@@ -59,7 +59,10 @@ Undo restores come with them, the look does not.
 The plugin also renders headless: in Node, with no GPU, a view can draw an image
 (`@molstar/struct-plugin/testing-canvas` in tests, `headlessCanvasHost` for real pictures).
 
-Specs: `packages/struct/plugin/_spec/README.md › Packages`, `packages/struct/viewer/_spec/README.md › Composition`.
+Specs: `packages/struct/plugin/_spec/README.md › Packages`; each view's DOM-free model is in its own section, as
+`packages/struct/viewer/_spec/README.md › Home`, `packages/struct/viewer/_spec/README.md › Scene`,
+`packages/struct/viewer/_spec/README.md › Selection`, `packages/struct/viewer/_spec/README.md › Settings`,
+`packages/struct/viewer/_spec/README.md › Help`.
 
 ## Composition is data, and you pay for what you compose
 
@@ -68,10 +71,11 @@ itself on import and there is no global registry: what a spec does not list is n
 the minimal one are fresh values a host edits (leave a feature out, rename a command, change a gesture) instead of
 copying them. A typo in a composition fails where it is written, with a code that names it.
 
-Extensions follow the same rule and go further: a **lazy** extension composes as a small stub that declares its
-commands, formats and menu entries, and its code loads only when something first uses it. The app composes sixteen
-extensions, most of them lazy: at start it carries their stubs, not their code. The viewer's panels are chunks too:
-Settings, History, Help, Snapshots, Export and the Selection panel load when first opened.
+Extensions follow the same rule and go further: a **lazy** extension composes as a small **stub** (a declaration, as
+data, of its commands, formats and menu entries: enough to list and bind them), and its code loads only when something
+first uses it. The app composes sixteen extensions, most of them lazy: at start it carries their stubs, not their code.
+The viewer's panels are **chunks** too (code split off the start, fetched when first needed): Selection, Snapshots,
+Animation, Export, Settings, History, Help, the state tree and the Story load when first opened.
 
 Specs: `packages/struct/plugin/_spec/README.md › Composition`,
 `packages/struct/plugin/_spec/README.md › Extensions › Lazy`. Where to see it:
