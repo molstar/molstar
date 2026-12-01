@@ -3265,10 +3265,10 @@ load on first use (`lazy.ts`), listed before by name, label and category (applyi
 loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded
 (§late-parts-read-now, ui dom §7): see Catalog.
 
-- **Applies** per structure, by the provider's `isApplicable`: `all`, `{ some: n }` or `none`. `choices(target)` is a
-  form's list (a choice's own `when`): every-structure themes first, then some-structure ones (hidden when
-  `config.themes.someApplicable` is `hidden`), none-structure ones absent. ui's params form has no per-choice `when`
-  yet: the list is the model's.
+- **Applies** per structure, by the provider's `isApplicable` (a lazy extension's theme before it loads: its stub's
+  `applies`, so the pickers offer it): `all`, `{ some: n }` or `none`. `choices(target)` is a form's list (a choice's
+  own `when`): every-structure themes first, then some-structure ones (hidden when `config.themes.someApplicable` is
+  `hidden`), none-structure ones absent. ui's params form has no per-choice `when` yet: the list is the model's.
 - `representation.color-by({ target, theme, params? })`: the target's representations (a node's, the components of the
   same normalized target, or every one for `all`) recolored in one edit, where the theme applies; what it skipped is in
   the message (EC-310); none applying is `struct.theme.not-applicable` (`data.field: 'theme'`).

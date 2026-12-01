@@ -106,10 +106,15 @@ describe('PDBe (Struct*)', () => {
     expect(row).toMatchObject({ label: 'Structure Quality Report', category: 'Validation' });
     const applies = PDBe.stub.themes!.find((t) => t.name === QualityThemeName)!.applies!;
     expect(applies(p.models.scene.structureData(structure)!)).toBe(true);
+    // the pickers' choices read the stub's `applies` (plugin › Themes › Catalog): offered before the part loads
+    const offered = (q: StructPlugin, s: string) =>
+      q.models.themes.choices({ structures: [s] }).some((t) => t.name === QualityThemeName);
+    expect(offered(p, structure)).toBe(true);
     expect(state(p)).toBe('stub');
     await p.dispose();
     const { p: q, structure: s } = await setup(hemeCif());
     expect(applies(q.models.scene.structureData(s)!)).toBe(false);
+    expect(offered(q, s)).toBe(false);
   });
 
   it('colored by it: the part loads, the report is fetched for the entry, the hover line is v5’s', async () => {

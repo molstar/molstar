@@ -306,15 +306,19 @@ export class StructThemesModel {
 
   /**
    * Whether `name` applies to each structure: all, some (counted), none (EC-310). A lazy theme not loaded yet answers
-   * `all` (its `isApplicable` is unknown until then; a run loads it and asks again).
+   * `all` (its `isApplicable` is unknown until then; a run loads it and asks again); a lazy extension's, its stub's
+   * `applies` (plugin › Themes › Catalog), so the pickers offer it before the extension loads.
    */
   appliesNow(structures: readonly Ref[], name: string): ThemeApplies {
     const provider = this.provider(name);
-    if (!provider) return LazyThemes[name] ? 'all' : 'none';
+    // a lazy extension's theme before it loads: its stub's cheap `applies` (none: everywhere), as the catalog reads it
+    const stub = provider ? undefined : this.lazy.extensionThemes.find((t) => t.name === name);
+    if (!provider && !stub) return LazyThemes[name] ? 'all' : 'none';
     let n = 0;
     for (const s of structures) {
       const structure = this.scene.structureData(s);
-      if (structure && provider.isApplicable({ structure })) n++;
+      if (!structure) continue;
+      if (provider ? provider.isApplicable({ structure }) : (stub!.applies?.(structure) ?? true)) n++;
     }
     return n === 0 ? 'none' : n === structures.length ? 'all' : { some: n };
   }
