@@ -18,7 +18,6 @@ import type { Target } from '../component/target.js';
 /** A structure's size class, by the configured thresholds (`config.presets.auto.sizeThresholds`). */
 export type StructureSize = 'small' | 'medium' | 'large' | 'huge' | 'gigantic';
 
-/** What a pure `build` reads: a structure's facts, computed once per structure version and cached. */
 /** The longest entity sequence of each polymer kind, in residues (0: none). */
 export interface PolymerLengths {
   readonly protein: number;
@@ -26,6 +25,7 @@ export interface PolymerLengths {
   readonly nucleic: number;
 }
 
+/** What a pure `build` reads: a structure's facts, computed once per structure version and cached. */
 export interface StructureFacts {
   readonly atoms: number;
   readonly residues: number;
