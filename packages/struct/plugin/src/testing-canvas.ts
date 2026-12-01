@@ -47,6 +47,7 @@ export function standInCanvasHost(
     camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) }, durationMs, {
       easing: o.easing as never,
     });
+
   let pendingReset: Reset | undefined;
   const wake = new Subject<void>();
   const commited = new BehaviorSubject(0);
@@ -104,7 +105,7 @@ export function standInCanvasHost(
     precompile: () => {},
     requestDraw: () => {},
     cancelAnimationFrame: () => {},
-    dispose: () => {},
+    dispose: () => commited.complete(),
   } as unknown as Canvas3D;
   // the context's input: no element, its settings only (the click slop the bridge gives it)
   const input = InputObserver.create();

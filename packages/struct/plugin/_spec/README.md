@@ -2393,7 +2393,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step. Canvas3D resolves a
   move at its next frame's commit (where the scene's bounds are known), so a move the command cannot see settled is
   remembered at that commit, if it moved the camera, and reports `changed` (its "already there" is known only then; a
-  canvas idle after the request applied it at once); two moves before a frame keep the first one's camera.
+  canvas idle after the request applied it at once); two moves before a frame keep the first one's camera, per view; a
+  move waiting on a canvas that ends or is replaced is dropped, so the next view's moves are remembered.
 - **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
   radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.

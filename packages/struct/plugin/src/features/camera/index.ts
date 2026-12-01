@@ -106,21 +106,27 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     reduced() ? 0 : (args.durationMs ?? config.camera.transition.durationMs);
   /** How every move a command makes eases (plugin › Canvas › Camera, Transitions). */
   const ease = () => ({ easing: config.camera.transition.easing });
-  /** A move requested and not yet resolved by the canvas: its camera before (one per view, the first move's). */
-  let unresolved: { readonly done: () => void } | undefined;
+  /**
+   * The moves requested and not yet resolved by their canvas, per view: the first one's camera before is what the
+   * commit compares with. Gone at the commit, when the canvas's subject ends, or when another canvas is attached.
+   */
+  const unresolved = new Map<string, { readonly canvas: object; readonly done: () => void }>();
   /**
    * Runs a move, remembered for `camera.back` when the camera moved. Canvas3D resolves a move at its next frame's commit
-   * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if it moved the
-   * camera (plugin › Canvas › Camera, History).
+   * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if the camera
+   * it settles to is not the one before (plugin › Canvas › Camera, History).
    */
   const move = (args: ViewArg, f: () => void, message: string): StructCommandReturn<unknown> => {
     const c = canvas(args);
     const id = viewId(args);
     const before = c.camera.getSettledSnapshot();
     const { near, far } = c.camera;
+    // another canvas attached since a move was asked of the one before: that one never resolves here
+    const stale = unresolved.get(id);
+    if (stale && stale.canvas !== c) stale.done();
     f();
     if (!sameSnapshot(before, c.camera.getSettledSnapshot())) {
-      unresolved?.done();
+      unresolved.get(id)?.done();
       model.remember(id, before, near, far);
       model.sync(id, c.camera);
       return { changed: true, message };
@@ -128,23 +134,33 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     // nothing left for a frame (a canvas that applied the move at once): the camera did not move
     if (c.isIdle) return Unchanged('The camera is already there');
     // a frame's commit resolves it: the first one after this (the subject replays its last value at once)
-    if (!unresolved) {
+    if (!unresolved.has(id)) {
       let replay = true;
-      const sub = c.commited.subscribe(() => {
-        if (replay) return;
-        watch.done();
-        if (sameSnapshot(before, c.camera.getSettledSnapshot())) return;
-        model.remember(id, before, near, far);
-        model.sync(id, c.camera);
-      });
-      replay = false;
+      let sub: { unsubscribe(): void } | undefined;
+      let ended = false;
       const watch = {
+        canvas: c as object,
         done: () => {
-          sub.unsubscribe();
-          if (unresolved === watch) unresolved = undefined;
+          ended = true;
+          sub?.unsubscribe();
+          if (unresolved.get(id) === watch) unresolved.delete(id);
         },
       };
-      unresolved = watch;
+      unresolved.set(id, watch);
+      sub = c.commited.subscribe({
+        next: () => {
+          if (replay) return;
+          watch.done();
+          if (sameSnapshot(before, c.camera.getSettledSnapshot())) return;
+          model.remember(id, before, near, far);
+          model.sync(id, c.camera);
+        },
+        complete: () => watch.done(),
+        error: () => watch.done(),
+      });
+      replay = false;
+      // ended while subscribing (a subject already complete)
+      if (ended) sub.unsubscribe();
     }
     return { changed: true, message };
   };
