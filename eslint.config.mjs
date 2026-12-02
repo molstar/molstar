@@ -109,4 +109,10 @@ export default defineConfig([{
         "@typescript-eslint/prefer-namespace-keyword": "warn",
         "@typescript-eslint/semi": ["off", null],
     },
+}, {
+    // Node scripts (ES modules): `import.meta`, top-level `await`, `?.`; Node >= 22 runs them as they are
+    files: ["**/*.mjs"],
+    languageOptions: {
+        ecmaVersion: "latest",
+    },
 }]);
