@@ -19,7 +19,7 @@ It currently supports the following features:
 - Group and subgroup hierarchy with buttons to control visibility
 - @pointmaster lists controlling visibility of points
 - animate/2animate: First entry turned on to start, changing visibility of Animate button cycles through them
-- In Struct\* (`struct-plugin.ts`, `struct/`): the `kinemage` commands and the Kinemage panel
+- In Struct\* (`struct-plugin.ts`, `struct/`): the `kinemage.*` commands (views, frames, masters, groups)
   ([_spec](../_spec/README.md))
 
 Currently unsupported features include:

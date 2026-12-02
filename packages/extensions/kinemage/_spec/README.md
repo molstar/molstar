@@ -6,9 +6,9 @@
 
 ## Plugin part
 
-- **Lazy** (plugin › Extensions › Lazy): the stub declares the format (`KIN`, the engine reader's name; text, category
-  `other`: its reader's visuals, not the structure presets); a `.kin` file opened through Home's Open files or a drop
-  loads the part (EC-54), then is read. The loaded part is `src/struct/plugin.ts`.
+- **Lazy** (plugin › Extensions › Lazy): the stub declares the commands (Commands) and the format (`KIN`, the engine
+  reader's name; text, category `other`: its reader's visuals, not the structure presets); a `.kin` file opened through
+  Home's Open files or a drop loads the part (EC-54), then is read. The loaded part is `src/struct/plugin.ts`.
 - **A file with no kinemage fails the load** (its message "The file holds no kinemage"): v5's parser makes a kinemage of
   any text and its reader succeeds with nothing; the part's reader counts the lists and fails without one.
 - **Sessions**: its transformers (`sb-kinemage.*`) are its session kinds (`sb-kinemage:*`), declared by the stub: a
@@ -17,6 +17,38 @@
 - **The engine hook** registers v5's reader (`KINFormatProvider`: the parse, a visibility controller per kinemage, a
   shape per list kind: dots, vectors, ribbons, balls), undone with the part. Each shape is a root of the scene, with its
   eye.
-- **Not yet** (the viewer part): the conditional rail tab "Kinemage" (views, frames, masters, groups with eyes, Next
-  frame) is the next slice's; until then the groups' and masters' visibility and the views are not reachable from the
-  Struct\* viewer.
+- **Its model** (`plugin.models.ext.kinemage.kinemages`): the loaded kinemages (each visibility controller), read again
+  at each change of the engine's tree: title (`@pdbfile`, else the caption's first line), views, frame sequences
+  (`animate`, `2animate`: their groups, the frame shown), masters (`listed`: used by a list, a point or a group, v5's
+  panel's rule), groups (`listed`: not `nobutton`; a frame's sequence) with their subgroups (`listed`: not `nobutton`,
+  not a dominant group's) and the subgroups of no group, each shown or not.
+
+## Commands
+
+`kinemage.*`, declared by the stub (title, category, effect, icon, aliases: `KinemageCommandListing`, the loaded
+commands' own), typed in `StructCommandTable` (`struct/types.ts`; probes in `src/_test/api-types.ts`, in the package's
+`tsconfig` `files`). A `kinemage` arg names one by ref, number (from 1) or title; absent, the first. Blocked while none
+is loaded (`when`).
+
+- **`list`** (read): the model's list.
+- **`go-to-view`** (view): the camera at the view's snapshot (the parse's: orthographic, at its center, span and
+  orientation) through `camera.set`, so its check, transition and history are the camera's; never a step, as the
+  camera's moves. v5 also set the background black and the scene radius factor: not here, the look is the person's
+  (Looks).
+- **`next-frame`**, **`previous-frame`** (wrapping), **`set-frame`** (by group name or number): the frame's group shown,
+  the sequence's others hidden, the frame kept (`activeAnimateGroup`, `2`); a step.
+- **`set-master`** (`on`), **`set-group`** (a group by name, a subgroup by `Group:Subgroup` or its own name when one has
+  it): a step.
+- **One write a step**: each is one update of the kinemage's visibility controller's params; its shape providers read
+  the controller's data and are made again under the same nodes (v5's `setKinemageVisibility` and `animateKinemage`
+  deleted and rebuilt the shapes: new nodes, and the scene's rows, at every toggle). Already so: `changed: false`, no
+  step.
+- **Failures**: an unknown kinemage, view, frame, master or group, or a sequence it has none of, is
+  `struct.scene.not-found` (`data.what`: `kinemage`, `view`, `frame`, `frames`, `master`, `group`), its message naming
+  what there is.
+
+## Viewer part
+
+- **Not yet**: the conditional rail tab "Kinemage" (Next frame; a tree a kinemage: Views, Frames with eyes, Masters,
+  top-level groups) is the next lane's; until then the commands reach the views, frames, masters and groups (the command
+  menu, a host).
