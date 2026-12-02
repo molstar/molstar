@@ -28,6 +28,7 @@
       "types": "./lib/struct-viewer.d.ts",
       "import": "./lib/struct-viewer.js"
     },
+    "./struct/panel-view": null,
     "./_test/*": null
   },
   "files": [
