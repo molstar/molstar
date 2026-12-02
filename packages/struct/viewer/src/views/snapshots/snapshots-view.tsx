@@ -77,10 +77,9 @@ function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
 }
 
 /**
- * The row's icon: the picture (or its tile) when expanded; compact, the slot kept empty, so the titles start on the
- * text column under the toolbar's labels. The grip is the shared one, among the row's trailing actions (styles §5,
- * reordering), as every reorderable list's (the author: "maybe we should show the grip on the right too like in other
- * places of the app? so the default view looks aligned?").
+ * The row's icon: the picture (or its tile) when expanded; compact rows are plain (no slot). The grip is the shared
+ * one, among the row's trailing actions (styles §5, reordering), as every reorderable list's (the author: "maybe we
+ * should show the grip on the right too like in other places of the app? so the default view looks aligned?").
  */
 function RowIcon(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const expanded = derive(props.model.listView, (v) => v === 'expanded');
@@ -100,8 +99,10 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       data-id={key}
       aria-selected={derive(model.picked, (c) => String(c === key))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
-      // compact: the slot kept, empty; expanded: the picture, or its number's tile until there is one (every name on one
-      // column, viewer › Snapshots)
+      // compact: no icon slot, the titles at the inset under Add (the author: "the left padding could now go then in
+      // the compact version"); expanded: the picture's slot
+      plain={derive(model.listView, (v) => v !== 'expanded')}
+      // expanded: the picture, or its number's tile until there is one (every name on one column, viewer › Snapshots)
       icon={(<RowIcon model={model} row={props.row} />) as never}
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
@@ -425,7 +426,7 @@ function Editor(props: { model: SnapshotsPanelModel }) {
         header={
           <div class="msui-list">
             <ViewRow
-              icon="camera"
+              icon="layers"
               label={derive([model.rows, model.picked], (rows, c) => {
                 const r = rows.find((x) => x.key === c);
                 return r ? r.title || r.key : '';
@@ -497,6 +498,19 @@ function TransitionForm(props: { model: SnapshotsPanelModel; count: number }) {
   );
 }
 
+/** The transition toolbar's menu: the last frame removed, or the whole transition. */
+function transitionMenu(model: SnapshotsPanelModel): ContextMenuItem[] {
+  return [
+    {
+      id: 'remove-frame',
+      label: 'Remove the last frame',
+      icon: 'minus',
+      run: () => void model.editTransition({ remove: model.transition.value!.frames.length - 1 }),
+    },
+    { id: 'remove', label: 'Remove the transition', icon: 'trash-2', run: () => void model.removeTransition() },
+  ];
+}
+
 /**
  * The picked step's transition (viewer › Snapshots): v5's frames, each a state of the scene with its length; a frame
  * made from the scene as it is, its length, autoplay and loop edited, the last frame or the transition removed.
@@ -525,18 +539,21 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
         </Button>
         <Show when={count}>
           {() => (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void model.editTransition({ remove: model.transition.value!.frames.length - 1 })}
-              >
-                Remove the last frame
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void model.removeTransition()}>
-                Remove the transition
-              </Button>
-            </>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="ellipsis" />}
+              title="Remove frames"
+              aria-label="Remove frames"
+              aria-haspopup="menu"
+              // the removes in the toolbar's menu, as the list's Save and Open: three labelled buttons ran past a
+              // narrow inspector's edge (the author: "one more UI overflow issue in the snapshot inspector")
+              onClick={(e: MouseEvent) => {
+                e.stopPropagation();
+                const button = e.currentTarget as HTMLElement;
+                openMenuBelow(rootOf(button), button, transitionMenu(model));
+              }}
+            />
           )}
         </Show>
       </ViewToolbar>

@@ -338,6 +338,14 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   flex: 1 1 0;
 }
 
+.msui-shell-view-row[data-plain] {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  & > .msui-slot {
+    display: none;
+  }
+}
+
 .msui-shell-view-row[data-size="lg"] {
   --msui-row-media-width: calc(16 * var(--msui-unit));
   --msui-row-media-height: calc(11 * var(--msui-unit));

@@ -194,7 +194,9 @@ export function DefaultParts(): PlaceContribution[] {
       place: 'rail-tab',
       id: 'core.tab.scene',
       label: 'Scene',
-      icon: 'layers',
+      // a thing in 3D: what is loaded and shown (Snapshots took the stack, the author: "maybe use the icon we have for
+      // scene for snapshots and pick new one for scene?")
+      icon: 'box',
       fill: true,
       view: SceneView,
     },
@@ -211,7 +213,8 @@ export function DefaultParts(): PlaceContribution[] {
       place: 'rail-tab',
       id: 'core.tab.snapshots',
       label: 'Snapshots',
-      icon: 'camera',
+      // a stack: the steps of a story, one over another (a camera reads as a screenshot, the author's)
+      icon: 'layers',
       // the list its rows' height, the editor under it at its own (viewer › Snapshots)
       fill: true,
       view: SnapshotsView,

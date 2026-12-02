@@ -27,6 +27,10 @@ The loop is slice-8's.
   - [x] A view toolbar's labelled button's icon in the rows' icon slot (Scene's Preset over the chevrons)
         (`335eae146`)
   - [x] Snapshots' grip the shared one, on the right; the titles on the text column (`220300f9f`)
+  - [x] The sequence band's wells 8px from its edges, as the toolbar's (`5f7987b99`); the shell's main area the
+        canvas's color (`7da43467e`)
+  - [x] Snapshots: compact rows plain (`ViewRow`'s `plain` a state); the transition's removes in a ⋯ menu (they ran
+        past the inspector); the rail's Snapshots icon the stack, Scene's a box (the camera read as a screenshot)
 - [x] **SEQ-LIGANDS** (strong, `86ae56c6a`; the author: "defaults are fine, go ahead"): ligands in the sequence band by
       default, each kind turned on and off from Scene's Sequence row menu and its inspector, `briefs/seq-ligands.md`;
       a fresh review, a fix round (chips follow the chains and collapse, labels told apart, old sessions keep their

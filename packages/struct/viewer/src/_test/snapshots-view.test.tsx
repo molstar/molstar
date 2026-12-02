@@ -121,10 +121,10 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(rows()[0].querySelector('[data-media-placeholder]')?.textContent).toBe('1');
     button(panel(), 'Compact: one line a snapshot')!.click();
     await settle();
-    // compact: the icon slot kept empty (the titles on the text column), the grip at the row's end, before Retake;
-    // its ArrowDown moves the row one place
+    // compact: plain (no icon slot: the titles at the inset), the grip at the row's end, before Retake; its ArrowDown
+    // moves the row one place
     const first = rows()[0];
-    expect(first.querySelector('.msui-slot')?.childElementCount ?? 0).toBe(0);
+    expect(first.hasAttribute('data-plain')).toBe(true);
     const grip = first.querySelector<HTMLButtonElement>('button[data-grip]')!;
     expect(grip.nextElementSibling?.getAttribute('aria-label')).toMatch(/^Retake /);
     const moved = first.getAttribute('data-id');
@@ -254,7 +254,8 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     const editor = () => panel().querySelector<HTMLElement>('[data-snapshots-editor] [data-snapshots-transition]')!;
     const step = () => plugin.models.snapshots.steps.value.find((x) => x.key === 'site')!;
     expect(editor().textContent).toContain('None: add a frame from the scene');
-    expect(button(editor(), 'Remove the transition')).toBeUndefined();
+    // the removes in the toolbar's ⋯ menu (three labelled buttons ran past a narrow inspector), shown with a frame
+    expect(button(editor(), 'Remove frames')).toBeUndefined();
     button(editor(), 'Add a frame')!.click();
     await settle();
     button(editor(), 'Add a frame')!.click();
@@ -273,10 +274,17 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     await settle();
     expect(ran).toContain('snapshot.edit-transition');
     expect(step().loop).toBe(true);
-    button(editor(), 'Remove the last frame')!.click();
+    const removeItem = (label: string) => {
+      button(editor(), 'Remove frames')!.click();
+      flush();
+      return [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')].find(
+        (i) => i.textContent?.trim() === label,
+      )!;
+    };
+    removeItem('Remove the last frame').click();
     await settle();
     expect(step().frames).toEqual([1000]);
-    button(editor(), 'Remove the transition')!.click();
+    removeItem('Remove the transition').click();
     await settle();
     expect(step().transition).toBe(false);
     expect(editor().textContent).toContain('None: add a frame from the scene');

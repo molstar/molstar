@@ -396,8 +396,11 @@ export function ViewRow(
      * column and shrinks with it, its own sides the row's; `label` still names the row for a reader.
      */
     content?: Child;
-    /** No icon slot (`.msui-row-plain`): a list of facts, its text on the column; a list of things keeps the slot. */
-    plain?: boolean;
+    /**
+     * No icon slot (`.msui-row-plain`): a list of facts, its text on the column; a list of things keeps the slot. A state
+     * switches it in place (`data-plain`: a list whose compact view has no icons, its expanded view a picture).
+     */
+    plain?: boolean | ReadonlyState<boolean>;
     /**
      * `md` (default): one line, a row high (24). `lg`: a list's expanded view (styles §8.5), two rows high (48): a media
      * slot (64 × 44, a picture at its aspect, clipped to the small radius; kept when empty) in place of the icon slot,
@@ -410,16 +413,18 @@ export function ViewRow(
   } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
 ) {
   const { icon, label, description, trailing, content, plain, size, level, class: cls, ...rest } = props;
-  const base = plain ? `msui-row msui-row-plain ${classes.row}` : `msui-row ${classes.row}`;
+  const fixedPlain = plain === true;
+  const base = fixedPlain ? `msui-row msui-row-plain ${classes.row}` : `msui-row ${classes.row}`;
   return (
     <div
       {...rest}
       class={cls ? `${base} ${cls}` : base}
       data-tip-row=""
       data-size={size === 'md' ? undefined : size}
+      data-plain={typeof plain === 'object' ? derive(plain, (p) => (p ? '' : undefined)) : undefined}
       style={level ? `--msui-level: ${level}` : undefined}
     >
-      {plain ? null : (
+      {fixedPlain ? null : (
         <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconRef} /> : (icon ?? null)}</span>
       )}
       {content !== undefined ? (

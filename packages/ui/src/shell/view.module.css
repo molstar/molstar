@@ -369,6 +369,15 @@
 /* An expanded row (`size: 'lg'`, styles §8.5): two rows high, a media slot (64 × 44: a picture at its aspect, the
    small radius, kept when empty so every name starts on one column) in place of the icon slot, the label over the
    description, each one line and fading where it is cut off; what trails stays centred on the trailing column. */
+/* A row whose plain-ness is a state (`ViewRow`'s `plain`): plain, as `.msui-row-plain` (no slot, its text at the inset). */
+.row[data-plain] {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  & > .msui-slot {
+    display: none;
+  }
+}
+
 .row[data-size="lg"] {
   --msui-row-media-width: calc(16 * var(--msui-unit)); /* 64 */
   --msui-row-media-height: calc(11 * var(--msui-unit)); /* 44: the picture's aspect (10 : 7) */
