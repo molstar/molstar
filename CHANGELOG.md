@@ -10,6 +10,7 @@ here.
 
 ## [Unreleased]
 
+- Keep molecular files selectable in the mobile Safari file picker.
 - Fix `SimpleBuffer.fromUint8Array` and `FileHandle.fromBuffer` ignoring the `byteOffset` of a `Uint8Array` view (e.g.,
   a CCP4 map read from a zip archive)
 - `cameraClipping.near` (`Camera.Snapshot.clipNear`, default on), as `far`: off, the clipping radius moves only the far

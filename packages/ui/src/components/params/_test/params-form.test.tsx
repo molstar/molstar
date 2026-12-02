@@ -5,10 +5,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color/color';
 import { render } from '../../../dom/index.js';
@@ -109,6 +110,26 @@ describe('ParamsForm', () => {
     await flush();
     expect((form.values.value as any).files).toBeNull();
     expect(pick.textContent).toContain('Select files…');
+  });
+
+  it('keeps molecular files selectable in Safari without dropping MIME filters', () => {
+    vi.stubGlobal('navigator', {
+      userAgent: '(iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1',
+      maxTouchPoints: 5,
+    });
+    try {
+      const form = new ParamsFormModel({
+        model: PD.File({ accept: '.pdb,.gro' }),
+        coordinates: PD.FileList({ accept: '.xtc' }),
+        image: PD.File({ accept: 'image/*' }),
+      });
+      const container = mount(form);
+      const filters = [...container.querySelectorAll('input[type=file]')].map((input) => input.getAttribute('accept'));
+      expect(filters).toEqual([null, null, 'image/*']);
+      container.remove();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows an on/off mapped param as a switch; on, its settings open behind the sliders button', async () => {
