@@ -23,7 +23,15 @@ import { SecondaryStructureType } from '@molstar/model/model/structure/model/typ
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seq-viewer/headless';
 import type { SequenceTrackLayer } from '../../spec.js';
-import { type BandTrack, BandTracks, BuiltInTrackLabels, DefaultBand, type SequenceBand } from './band.js';
+import {
+  type BandTrack,
+  BandKinds,
+  BandTracks,
+  bandKinds,
+  BuiltInTrackLabels,
+  DefaultBand,
+  type SequenceBand,
+} from './band.js';
 import type { SequenceSyncLimits } from './config.js';
 
 type SpecBuilder = ReturnType<typeof createSeqSpec>;
@@ -57,7 +65,7 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 
 /**
  * The atomic units of what is not a sequence's polymer (ligands, ions, water, branched sugars), in the structure's order:
- * what Everything adds to the band (v5's mode of that name).
+ * what the band's kinds add to it (plugin › Sequence, Band, Kinds).
  */
 function otherUnits(structure: Structure): Unit.Atomic[] {
   const out: Unit.Atomic[] = [];
@@ -135,14 +143,58 @@ export function describeStructure(
     }
     entities.set(e, b.data.sequence(`e${e}`, { alphabet: alphabetOf(seq), letters: letters.join('') }));
   }
-  // Everything (v5's mode): the ligands, ions, water and sugars as molecules, each unit one chip over its residues
-  const others = band.everything ? otherUnits(structure) : [];
+  // the band's kinds (plugin › Sequence, Band, Kinds): its ligands, ions, water and sugars as molecules, each unit one
+  // chip over its residues; a unit of a kind not shown left out, and one of a chain not shown: a unit follows the
+  // polymer chains of its author chain (as apart sections it), one of an author chain with no polymer (water of no
+  // chain) shows while any chain does
+  const classes = new Set<string>(bandKinds(band).map((k) => BandKinds[k]));
+  const polymerAuth = new Set(shown ? polymerUnits(structure).map(authChainOf) : []);
+  const shownAuth = new Set(all.map(authChainOf));
+  const chainShown = (u: Unit.Atomic) => {
+    if (!shown) return true;
+    const auth = authChainOf(u);
+    return shownAuth.has(auth) || (!polymerAuth.has(auth) && all.length > 0);
+  };
+  const listed: { u: Unit.Atomic; m: ReturnType<typeof otherResidues> }[] = [];
+  if (classes.size)
+    for (const u of otherUnits(structure)) {
+      if (!chainShown(u)) continue;
+      const m = otherResidues(u);
+      if (classes.has(m.class)) listed.push({ u, m });
+    }
+  // an assembly's copies of a chip's chain collapse as a polymer chain's do: its first copy alone, its count, no
+  // operator (the link joins every copy)
   const otherCopies = new Map<string, number>();
-  for (const u of others) otherCopies.set(chainOf(u), (otherCopies.get(chainOf(u)) ?? 0) + 1);
-  const molecules = others.map((u, i) => {
-    const m = otherResidues(u);
-    return b.data.molecule(`h${i}`, { class: m.class, residues: m.residues });
+  for (const { u } of listed) otherCopies.set(chainOf(u), (otherCopies.get(chainOf(u)) ?? 0) + 1);
+  const otherCollapsed = new Set<string>();
+  const kept = listed.filter(({ u }) => {
+    const c = chainOf(u);
+    if (otherCopies.get(c)! < CollapsedCopies) return true;
+    if (otherCollapsed.has(c)) return false;
+    otherCollapsed.add(c);
+    return true;
   });
+  const others = kept.map((k) => k.u);
+  const otherClasses = kept.map((k) => k.m);
+  // a chip named by its component (REA, ZN, HOH) where its residues are one, else by its chain; a component on more
+  // than one chip of the band named with its chain too (`ZN · F`), the copies' count after (`REA · B ×60`)
+  const componentOf = (m: ReturnType<typeof otherResidues>) =>
+    m.residues.every((r) => r === m.residues[0]) ? m.residues[0] : undefined;
+  const components = new Map<string, number>();
+  for (const m of otherClasses) {
+    const c = componentOf(m);
+    if (c !== undefined) components.set(c, (components.get(c) ?? 0) + 1);
+  }
+  const otherLabel = (u: Unit.Atomic, m: ReturnType<typeof otherResidues>) => {
+    const chain = chainOf(u);
+    const c = componentOf(m);
+    const name = c === undefined ? chain : components.get(c)! > 1 ? `${c} · ${chain}` : c;
+    return otherCollapsed.has(chain) ? `${name} ×${otherCopies.get(chain)}` : name;
+  };
+  const molecules = others.map((_, i) =>
+    b.data.molecule(`h${i}`, { class: otherClasses[i].class, residues: otherClasses[i].residues }),
+  );
+  const otherAddresses: ReturnType<ComplexBuilder['unit']>[] = [];
   const addresses: ReturnType<ComplexBuilder['unit']>[] = [];
   const complex = b.data.complex('structure', { name }, (c) => {
     units.forEach((u, i) => {
@@ -161,12 +213,15 @@ export function describeStructure(
     });
     others.forEach((u, i) => {
       const chain = chainOf(u);
-      c.unit(`h${i}`, {
+      otherAddresses[i] = c.unit(`h${i}`, {
         of: molecules[i],
         chain,
         auth_chain: authChainOf(u),
-        label: chain,
-        ...((otherCopies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        label: otherLabel(u, otherClasses[i]),
+        // a collapsed chip names no operator: the link joins it to every copy (`buildLinkTable`)
+        ...(!otherCollapsed.has(chain) && (otherCopies.get(chain) ?? 0) > 1
+          ? { operator: u.conformation.operator.name }
+          : {}),
       });
     });
   });
@@ -236,17 +291,42 @@ export function describeStructure(
   const sections = (v: ViewBuilder) => {
     // the complex on one row (plugin › Sequence, Band): a block a chain, named by its chain id (copies of a molecule
     // each their own, never one `×N` block), the ruler over them all
-    const classes = band.everything ? { classes: ['polymer', 'branched', 'ligand', 'ion', 'water'] as never } : {};
-    if (!band.apart) v.section('structure', { of: complex, copies: 'each', ...classes }, tracks);
+    // the kinds shown after the polymers, in Seq*'s order (`branched`, `ligand`, `ion`, then `water`, which Seq*'s
+    // default leaves out): only the shown kinds' units are in the complex
+    const shownClasses = others.length ? { classes: ['polymer', 'branched', 'ligand', 'ion', 'water'] as never } : {};
+    if (!band.apart) v.section('structure', { of: complex, copies: 'each', ...shownClasses }, tracks);
     // every chain apart: a section each, its chain a block of it so its name is on its ruler's line as together (a
-    // section of a unit alone is a strip, unnamed)
-    else
+    // section of a unit alone is a strip, unnamed), the chips of its author chain after it; chips of an author chain
+    // the band shows no polymer of, a section of their own after the chains
+    else {
+      const byAuth = new Map<string, number[]>();
+      others.forEach((u, i) => {
+        const list = byAuth.get(authChainOf(u));
+        if (list) list.push(i);
+        else byAuth.set(authChainOf(u), [i]);
+      });
+      const chips = (s: SectionBuilder, list: readonly number[]) => {
+        for (const i of list) s.block(`h${i}`, { of: otherAddresses[i] });
+      };
       addresses.forEach((a, i) =>
         v.section(`u${i}`, { of: a }, (s) => {
           s.block('chain', { of: a });
+          const auth = authChainOf(units[i]);
+          const list = byAuth.get(auth);
+          if (list) {
+            chips(s, list);
+            byAuth.delete(auth);
+          }
           tracks(s);
         }),
       );
+      const rest = [...byAuth.values()].flat().sort((x, y) => x - y);
+      if (rest.length)
+        v.section('others', {}, (s) => {
+          chips(s, rest);
+          tracks(s);
+        });
+    }
   };
   // the band's two styles are two views of one description (plugin › Sequence, Band): tracks, and lines of letters;
   // the style shows one (`TextView`), the view's choice, so a style is never a change of the document. The text view

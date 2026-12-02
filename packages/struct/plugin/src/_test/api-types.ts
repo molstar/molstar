@@ -141,6 +141,14 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.sequence.setEverything({ on: true });
   // @ts-expect-error: on is a boolean
   await plugin.api.sequence.setEverything({ on: 'yes' });
+  // the band's kinds: ligands, ions, water, sugars
+  await plugin.api.sequence.setKinds({ kinds: ['ligands', 'water'] });
+  await plugin.api.sequence.setKinds({ structure: 'x', kinds: [] });
+  // @ts-expect-error: a kind is one of the four
+  await plugin.api.sequence.setKinds({ kinds: ['proteins'] });
+  // @ts-expect-error: kinds are a list
+  await plugin.api.sequence.setKinds({ kinds: 'ligands' });
+  void plugin.models.sequence.band('x').kinds;
   // v5's AddTrajectory: a model and coordinates of the tree, by ref
   await plugin.api.data.addTrajectory({ model: 'm', coordinates: 'c', label: 'Again' });
   // @ts-expect-error: coordinates are needed

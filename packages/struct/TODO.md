@@ -85,6 +85,13 @@
   viewer has no state server: the author).
 - **Sequence's gaps** (SEQ-BAND, slice-2; V5-GAPS, slice-6): one Sequence node for an ensemble group (EC-349: Scene has
   no group row for an ensemble yet).
+- **The band's ligands: atoms and contacts** (SEQ-LIGANDS, slice-9): a ligand is one chip; Seq\*'s per-atom form
+  (`block.form: atoms`, a position a heavy atom) needs the molecule described with its atoms and the link table joined
+  per atom, not per residue. Seq\*'s contact arcs (a ligand to the residues within 4 Å) are not drawn: Seq\* draws a
+  `pairs` node given to it, but the band has no contacts to give: the plugin would compute them (the engine's lookup per
+  ligand atom, made once a structure and kept per its data), describe a `pairs` node a ligand over the complex's units
+  and draw it as a track of its own (`contacts`, off by default, in the tracks list, not a kind: arcs across a row of
+  many chains read as clutter by default). Measure the description's cost on a large structure first.
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
   from the band's pane; `@molstar/ui`'s shell should offer a seamless `top` view and a HoverLabel over more than one
   area, replacing both.

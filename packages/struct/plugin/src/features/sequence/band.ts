@@ -36,14 +36,51 @@ export interface SequenceBand {
   readonly apart: boolean;
   /** The tracks, in order. */
   readonly tracks: readonly string[];
-  /** v5's Everything: the ligands, ions, water and sugars too, a chip each (default off). */
+  /**
+   * The non-polymer kinds shown, a chip a unit, in `BandKinds`' order. A new structure's band has `DefaultKinds` (the
+   * ligands); a band without it (an older session's or step's) shows none, as it did; one saying `everything` every
+   * kind (`bandKinds`).
+   */
+  readonly kinds?: readonly BandKind[];
+  /** v5's Everything, as an older session saved it: every kind shown. Never written: `kinds` says it. */
   readonly everything?: boolean;
   /** The letters' color scheme (Seq*'s, by name) and its params; none: the alphabet's default. */
   readonly colors?: { readonly theme: string; readonly params?: object };
 }
 
+/**
+ * The non-polymer kinds the band can show (plugin › Sequence, Band, Kinds), in their order, each with the Seq* molecule
+ * class it is described as: ligands, ions (a single-atom residue), water and the branched sugars.
+ */
+export const BandKinds = { ligands: 'ligand', ions: 'ion', water: 'water', sugars: 'branched' } as const;
+export type BandKind = keyof typeof BandKinds;
+export const BandKindList = Object.keys(BandKinds) as readonly BandKind[];
+/** The kinds' words (a menu's rows, a message). */
+export const BandKindLabels: Readonly<Record<BandKind, string>> = {
+  ligands: 'Ligands',
+  ions: 'Ions',
+  water: 'Water',
+  sugars: 'Sugars',
+};
+/** A new structure's band: the ligands only (what binds is what a sequence is read beside); the rest on request. */
+export const DefaultKinds: readonly BandKind[] = ['ligands'];
+const NoKinds: readonly BandKind[] = [];
+
+/**
+ * The kinds a band shows: `everything` (an older session's) every kind, else its `kinds`, else none: a band saved
+ * before the kinds showed the polymers alone and keeps its look (the default is a new structure's, `DefaultBand`).
+ */
+export function bandKinds(band: SequenceBand): readonly BandKind[] {
+  return band.everything ? BandKindList : (band.kinds ?? NoKinds);
+}
+
 /** Every built-in track shown, in their order (plugin › Sequence, Band: the ruler, the residues, the secondary structure). */
-export const DefaultBand: SequenceBand = { chains: 'all', apart: false, tracks: ['ruler', 'letters', 'secondary'] };
+export const DefaultBand: SequenceBand = {
+  chains: 'all',
+  apart: false,
+  tracks: ['ruler', 'letters', 'secondary'],
+  kinds: DefaultKinds,
+};
 
 /** `sequence.set-chains`: the structure (default the band's), its chains shown, apart or together. */
 export interface SequenceChains {
@@ -275,18 +312,54 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
+  /** The kinds written (an older band's `everything` dropped: `kinds` says it), in `BandKinds`' order. */
+  const writeKinds = (ref: Ref, kinds: readonly BandKind[], message?: string) => {
+    const current = host().band(ref);
+    const next = BandKindList.filter((k) => kinds.includes(k));
+    // the same kinds read (an older band without `kinds`, the default): no step
+    if (sameValue(next, bandKinds(current))) return Unchanged('The band shows these kinds already');
+    const { everything: _, ...band } = current;
+    const words = next.map((k) => BandKindLabels[k].toLowerCase());
+    return write(
+      ref,
+      { ...band, kinds: next },
+      message ??
+        (next.length
+          ? `The band shows ${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]} too`
+          : 'The band shows polymers only'),
+    );
+  };
+
+  const setKinds: StructCommand<{ structure?: Ref; kinds: readonly BandKind[] }> = {
+    ...base,
+    id: 'sequence.set-kinds',
+    title: 'Sequence: ligands, ions, water, sugars',
+    params: () => ({ ...structureParam, kinds: PD.Value<readonly BandKind[]>(DefaultKinds) }),
+    check: (args) => {
+      const kinds = args.kinds as unknown;
+      if (!Array.isArray(kinds)) return `Kinds are a list (${BandKindList.join(', ')})`;
+      const unknown = kinds.filter((k) => !(BandKindList as readonly unknown[]).includes(k));
+      return unknown.length
+        ? `No kind ${unknown.map((k) => `'${k}'`).join(', ')} (${BandKindList.join(', ')})`
+        : undefined;
+    },
+    async run(args) {
+      return writeKinds(structureOf(args.structure), args.kinds);
+    },
+  };
+
+  // v5's Everything: every kind on, or none (v5's Polymers), one step of `kinds` as `set-kinds` writes it
   const setEverything: StructCommand<{ structure?: Ref; on: boolean }> = {
     ...base,
     id: 'sequence.set-everything',
-    title: 'Sequence: ligands and water',
+    title: 'Sequence: everything',
     params: () => ({ ...structureParam, on: PD.Boolean(true) }),
     async run(args) {
       const ref = structureOf(args.structure);
-      const { everything: _, ...band } = host().band(ref);
-      return write(
+      return writeKinds(
         ref,
-        args.on ? { ...band, everything: true } : band,
-        args.on ? 'The band shows ligands, ions and water too' : 'The band shows polymers only',
+        args.on ? BandKindList : [],
+        args.on ? 'The band shows ligands, ions, water and sugars too' : 'The band shows polymers only',
       );
     },
   };
@@ -364,5 +437,5 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
-  return [setChains, setEverything, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
+  return [setChains, setKinds, setEverything, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
 }

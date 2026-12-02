@@ -924,20 +924,22 @@ code: `@molstar/struct-plugin/testing-picks`).
 - **The Sequence node** (Scene's `sequence` group row): its facts on its row ("3 tracks · auto": the tracks shown,
   `auto` while `sequence.behavior.follow` is on, "whole chains" past the gate), its eye the band (`sequence.show` this
   structure or none; from style `none`, `tracks` first), its "…" F-SEQ-3's menu (Add track, Style, Letter colors, Chains
-  with Every chain apart, Follow automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`,
-  unpicked when the structure goes, EC-37).
+  with Every chain apart, Ligands and water: a toggle a kind, `menuitemcheckbox`, Ligands, Ions, Water, Sugars, each
+  `sequence.set-kinds` with the band's kinds with or without it, then Everything, `sequence.set-everything`; Follow
+  automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`, unpicked when the structure goes,
+  EC-37).
 - **The inspector** (`SequenceInspectorModel`, the chunk `inspectors.ts` loaded at the first pick): its header
   (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's; under Text its Compact
   switch), Letters (a select: Plain, Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names,
   ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
   or author; the checklist, virtual, as tall as its rows up to half the inspector (ui's `listHeight`, at least seven
   rows), a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
-  `sequence.set-chains { structure, chains, apart }`, then Ligands and water (v5's Everything,
-  `sequence.set-everything`: a chip each for the ligands, ions, water and sugars, beside the chains; also the menu's
-  Chains row); then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's
-  order (the built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end,
-  `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks,
-  colors) are steps of the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
+  `sequence.set-chains { structure, chains, apart }`; then the kinds, a switch each (Ligands, Ions, Water, Sugars:
+  `sequence.set-kinds`, a chip a unit after the chains; the ligands on by default; Everything is the menu's); then
+  Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's order (the
+  built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end, `remove-track`), "N
+  hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of
+  the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).

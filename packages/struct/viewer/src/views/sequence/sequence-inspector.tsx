@@ -8,9 +8,10 @@
 
 // The Sequence node's inspector (viewer › Sequence, Inspector): its header (Sequence, the facts muted, the eye), then
 // the style, the letters and the chains (All or None as a strip, the checklist searched by chain id, virtual for a
-// structure of 1,000 chains, and Every chain apart), then follow and the legend, then the tracks (an eye each,
-// "N hidden", Show all). Every control a command through `SequenceInspectorModel`. In the group inspectors' chunk
-// (`inspectors.ts`): loaded at the first pick of a Sequence row.
+// structure of 1,000 chains, and Every chain apart), the kinds (Ligands, Ions, Water, Sugars), then follow and the
+// legend, then the tracks (an eye each, "N hidden", Show all). Every control a command through
+// `SequenceInspectorModel`. In the group inspectors' chunk (`inspectors.ts`): loaded at the first pick of a Sequence
+// row.
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -28,6 +29,7 @@ import { Eye } from '../scene/scene-eye.js';
 import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
 import {
   bandShownFor,
+  KindOptions,
   LetterSchemes,
   type StyleKind,
   StyleOptions,
@@ -182,13 +184,20 @@ export function SequenceInspector(props: {
             </VirtualList>
           </div>
           <SwitchRow label="Every chain apart" on={model.apart} onChange={(on) => void model.setApart(on === true)} />
-          <SwitchRow
-            label="Ligands and water"
-            description="a chip each, beside the chains (v5's Everything)"
-            on={model.everything}
-            onChange={(on) => void model.setEverything(on === true)}
-          />
         </ViewStack>
+        {/* the band's non-polymers, a chip each after the chains: a switch a kind (the ligands on by default) */}
+        <section aria-label="Ligands and water" data-kinds="">
+          <ViewStack gap="blocks">
+            {KindOptions.map(([kind, label]) => (
+              <SwitchRow
+                label={label}
+                data-kind={kind}
+                on={derive(model.kinds, (k) => k.includes(kind))}
+                onChange={() => void model.toggleKind(kind)}
+              />
+            ))}
+          </ViewStack>
+        </section>
         <ViewStack gap="blocks">
           <SwitchRow
             label="Follow"

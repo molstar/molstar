@@ -2932,14 +2932,30 @@ and SeqViewSpec loading work with no UI (a host, a test).
   Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no part
   provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`, a
   warning; EC-123); the band and its other tracks are kept.
-- **Everything** (v5's mode of that name; `sequence.set-everything { structure?, on }`, a `commit`,
-  `SequenceBand. everything`, off by default): the structure's ligands, ions, water and branched sugars described as
-  Seq\* molecules (`class` `ligand`, `ion` for single-atom residues, `water`, `branched`: its residues the unit's
-  component codes in order), a unit each (its chain, its author chain, its operator where the chain has copies), shown
-  in the complex's section with `classes` `polymer`, `branched`, `ligand`, `ion`, `water`; the chains checklist is the
-  polymers' and leaves them alone. Linked as a polymer is (`describe.ts`): a molecule's position is its unit's residue
-  in order, so hovering or selecting its chip lights its atoms and the atoms' residue is its chip. Why a band option and
-  not a mode: the chains shown, apart and tracks are the polymers' and stay; v5's Chain and Polymers are `set-chains`.
+- **Kinds** (`SequenceBand.kinds`, `bandKinds`): the non-polymer kinds the band shows, each on or off: `ligands`,
+  `ions`, `water`, `sugars` (`BandKinds`). A new structure's band shows the ligands (`DefaultKinds`), the others off.
+  Why: what binds is what a sequence is read beside (the author, 2026-12-02: "showing ligands in the sequence bar");
+  hundreds of waters and ions say nothing on an axis, a click away. A band without `kinds` (an older session's or
+  step's) shows none, `everything: true` every kind; the next kinds change writes `kinds` and drops `everything`. Why:
+  an older session keeps the look it was saved with. A shown kind's units are described as Seq\* molecules (`class`
+  `ligand`, `ion` for single-atom residues, `water`, `branched`: its residues the unit's component codes in order), a
+  unit each (its chain, its author chain, its operator where the chain has copies), a chip, shown in the complex's
+  section after the polymers in Seq\*'s class order (`branched`, `ligand`, `ion`, `water`). **They follow the chains
+  shown**: a unit shows while a polymer chain of its author chain shows; a unit of an author chain with no polymer
+  (water of no chain) while any chain does; chains None, none. **Copies collapse as a chain's do**: a chip's chain of
+  `CollapsedCopies` copies or more is one chip, its first copy's, naming no operator (the link joins every copy: its
+  hover and selection reach them all), its count after its label (`HEM ×60`). **Its label**: its component where its
+  residues are one (`REA`), with its chain where that component is on more than one chip of the band (`ZN · F`), else
+  its chain. Why: three `ZN` side by side cannot be told apart, one `REA` needs no chain. Every chain apart, a chain's
+  chips (its author chain's) follow it in its section, the rest a last section (`others`).
+  `sequence.set-kinds { structure?, kinds }` (a `commit`, one step; the list in `BandKinds`' order, duplicates dropped;
+  the kinds read already: no step; an unknown kind or a non-list: `invalid`). Why a list and not a kind and its switch:
+  one shape with `set-tracks`, and a menu's toggle is the list with or without its kind. v5's Everything is
+  `sequence.set-everything { structure?, on }`: every kind on, or none (v5's Polymers), written as `kinds`. Linked as a
+  polymer is (`describe.ts`): a molecule's position is its unit's residue in order, so hovering or selecting its chip
+  lights its atoms and the atoms' residue is its chip. Why a band option and not a mode: the chains shown, apart and
+  tracks are the polymers' and stay; v5's Chain and Polymers are `set-chains`. A chip per heavy atom (Seq\*'s `atoms`
+  form) and the contacts' arcs are not built (`packages/struct/TODO.md`).
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, the `sequences` session level's
   save and open (the `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
