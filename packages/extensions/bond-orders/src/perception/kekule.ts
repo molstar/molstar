@@ -10,7 +10,7 @@
  * algorithm are not described in the paper ("The actual kekule form assignment algorithm is complex").
  * Labute (2005) "On the Perception of Molecules from 3D Atomic Coordinates" describes a maximum weighted matching
  * algorithm, which is loosely implemented here (used only at certain steps, not for the entire bipartite graph matching).
- * - kekulizaton of aromatic rings
+ * - kekulization of the aromatic sets Hückel left without doubles (above 60 atoms: `huckel.ts` kekulizes the others)
  * - assignment of carbonyls (C=O) by distance
  * - kekulization of remaining sp2 centers in all rings
  * - assignment of localized multiple bonds (sp/sp, sp2/sp2, sp/terminal, sp2/terminal)
@@ -492,7 +492,7 @@ function assignStrandedToTerminal(state: State) {
 }
 
 export function assignBondOrders(state: State) {
-  // step 8: kekulize the genuine (Hückel-flagged) aromatic rings first
+  // step 8: kekulize the aromatic sets left without doubles by `perceiveAromaticRings` (above 60 atoms, no search there)
   matchDoubleBondsBy(state, isSp2OrAmbiguousDoubleDemand, canAcceptDouble, isAromaticBond);
 
   // step 8b: place distance-confirmed terminal carbonyl-type doubles before the "any ring" kekulé.

@@ -167,17 +167,18 @@ function isAromaticCandidate(state: State, atoms: number[]): boolean {
 }
 
 /**
- * Original Sayle (2001) algorithm considers only single aromatic rings (vs aromatic systems). The
- * resolution of the 4n+2 rule depends on the total degree of freedom coming from ambiguous atom types.
- * This cannot be resolved by a greedy single-atom choice, so the algorithm is extended to consider the
- * whole ring system as a unit.
+ * Original Sayle (2001) algorithm considers only single aromatic rings (vs aromatic systems), and resolves the ambiguous
+ * atoms greedily (steps 8b and 8c: the first ambiguous N, the first ambiguous C). In a ring system the choice matters:
+ * the 4n+2 count does not tell which N is pyrrole-like, the Kekulé structure does. So the ambiguous atoms are resolved
+ * together: the assignments are tried by the number of atoms taking their alternative (fewest first, Sayle's single
+ * flip included), and the first one that reaches 4n+2 and has a Kekulé structure is kept, with its matching.
  */
 function resolveAromaticDOF(
   state: State,
   atoms: number[],
   ringSet: Set<number>,
   ringAtomTypes: RingAtomType[],
-): RingAtomType[] | null {
+): { typed: RingAtomType[]; doubles: [number, number][] } | null {
   const ambIdx: number[] = [];
   let sumFixed = 0;
   for (let i = 0; i < atoms.length; i++) {
@@ -185,58 +186,84 @@ function resolveAromaticDOF(
     else sumFixed += ringAtomTypes[i].electrons;
   }
   const k = ambIdx.length;
-  if (k === 0 || k > 16) return null; // nothing to search or too large
-
   const altElectrons = (i: number) => (ringAtomTypes[i].ambiguous === 'N' ? 2 : 0); // N contributes 1e or 2e, C contributes 1e or 0e
+  const electrons = atoms.map((_, i) => ringAtomTypes[i].electrons);
+  for (const i of ambIdx) electrons[i] = 1;
 
-  for (let mask = 0; mask < 1 << k; mask++) {
-    const electrons = atoms.map((_, i) => (ringAtomTypes[i].ambiguous ? 1 : ringAtomTypes[i].electrons));
-    let total = sumFixed;
-    for (let j = 0; j < k; j++) {
-      const count = mask & (1 << j) ? altElectrons(ambIdx[j]) : 1;
-      electrons[ambIdx[j]] = count;
-      total += count;
+  // the subsets of `flips` ambiguous atoms taking their alternative, from `from` on; at most 2^16 tries in all
+  let budget = 1 << 16;
+  let winning: number[] = [];
+  const tryFlips = (flips: number, from: number, total: number): [number, number][] | null => {
+    if (flips === 0) {
+      if (total % 4 !== 2 || budget-- <= 0) return null;
+      const doubles = feasibleRingKekule(state, atoms, ringSet, electrons);
+      if (doubles) winning = electrons.slice();
+      return doubles;
     }
-    if (total % 4 !== 2) continue;
-    if (!feasibleRingKekule(state, atoms, ringSet, electrons)) continue;
-    return atoms.map((_, i) => ({ electrons: electrons[i], ambiguous: null }));
+    for (let j = from; j <= k - flips; j++) {
+      const i = ambIdx[j];
+      const alt = altElectrons(i);
+      electrons[i] = alt;
+      const found = tryFlips(flips - 1, j + 1, total - 1 + alt);
+      electrons[i] = 1;
+      if (found) return found;
+    }
+    return null;
+  };
+  for (let flips = 0; flips <= k && budget > 0; flips++) {
+    const doubles = tryFlips(flips, 0, sumFixed + k);
+    if (!doubles) continue;
+    return { typed: winning.map((electrons) => ({ electrons, ambiguous: null })), doubles };
   }
   return null;
 }
 
 /**
- * Each atom that contributes 1 electron to the ring must be perfectly matched with another such atom over ring bonds.
+ * Each atom that contributes 1 electron to the ring and has no multiple bond yet must be perfectly matched with another
+ * such atom over the ring bonds not assigned: the matching (pairs of atoms, the ring's doubles) or null. A 1e atom with
+ * no valence left has no Kekulé structure. Above 60 such atoms, no search: an empty matching, step 8 of `kekule.ts`
+ * places the doubles.
  */
-function feasibleRingKekule(state: State, atoms: number[], ringSet: Set<number>, electrons: number[]): boolean {
+function feasibleRingKekule(
+  state: State,
+  atoms: number[],
+  ringSet: Set<number>,
+  electrons: number[],
+): [number, number][] | null {
   const idxOf = new Map<number, number>();
   atoms.forEach((a, idx) => idxOf.set(a, idx));
-  const needsDouble = (k: number) =>
-    electrons[k] === 1 && state.open[atoms[k]] > 0 && !hasMultipleBond(state, atoms[k]);
   const demand: number[] = [];
-  for (let k = 0; k < atoms.length; k++) if (needsDouble(k)) demand.push(k);
-  if (demand.length % 2 !== 0) return false;
-  if (demand.length > 60) return true; // safety valve: assume feasible, let the matcher decide
+  for (let k = 0; k < atoms.length; k++) {
+    if (electrons[k] !== 1 || hasMultipleBond(state, atoms[k])) continue;
+    if (state.open[atoms[k]] === 0) return null;
+    demand.push(k);
+  }
+  if (demand.length % 2 !== 0) return null;
+  if (demand.length > 60) return []; // safety valve: the matcher of kekule.ts decides
+  const inDemand = new Set(demand);
 
   const adj = new Map<number, number[]>(); // acceptors for each demand atom
   for (const i of demand) {
     const nbrs: number[] = [];
+    const u = state.unitIndices[atoms[i]];
     for (const v of state.heavyNeighbours[atoms[i]]) {
       if (!ringSet.has(v)) continue;
       const j = idxOf.get(v);
-      if (j !== undefined && needsDouble(j)) nbrs.push(j);
+      if (j === undefined || !inDemand.has(j) || isAssignedBond(state, u, state.unitIndices[v])) continue;
+      nbrs.push(j);
     }
-    if (nbrs.length === 0) return false; // stranded demand atom
+    if (nbrs.length === 0) return null; // stranded demand atom
     adj.set(i, nbrs);
   }
 
-  const matched = new Set<number>();
+  const mate = new Map<number, number>();
   const rec = (): boolean => {
     let pick = -1,
       pickDeg = Infinity;
     for (const i of demand) {
-      if (matched.has(i)) continue;
+      if (mate.has(i)) continue;
       let d = 0;
-      for (const j of adj.get(i)!) if (!matched.has(j)) d++;
+      for (const j of adj.get(i)!) if (!mate.has(j)) d++;
       if (d < pickDeg) {
         pickDeg = d;
         pick = i;
@@ -245,16 +272,19 @@ function feasibleRingKekule(state: State, atoms: number[], ringSet: Set<number>,
     if (pick === -1) return true; // all matched
     if (pickDeg === 0) return false; // stranded demand atom
     for (const j of adj.get(pick)!) {
-      if (matched.has(j)) continue;
-      matched.add(pick);
-      matched.add(j);
+      if (mate.has(j)) continue;
+      mate.set(pick, j);
+      mate.set(j, pick);
       if (rec()) return true;
-      matched.delete(pick);
-      matched.delete(j);
+      mate.delete(pick);
+      mate.delete(j);
     }
     return false;
   };
-  return rec();
+  if (!rec()) return null;
+  const doubles: [number, number][] = [];
+  for (const [i, j] of mate) if (i < j) doubles.push([atoms[i], atoms[j]]);
+  return doubles;
 }
 
 function perceiveAromaticSet(state: State, atoms: number[]): boolean {
@@ -291,56 +321,41 @@ function perceiveAromaticSet(state: State, atoms: number[]): boolean {
   }
   let sum = typed.reduce((s, t) => s + t.electrons, 0);
 
-  // Sayle (2001) step 8b: count ≡ 1 (mod 4) and an ambiguous N → set it to pyrrole-like (1→2)
-  if (sum % 4 === 1) {
-    const t = typed.find((t) => t.ambiguous === 'N');
-    if (t) {
-      t.electrons = 2;
-      t.ambiguous = null;
-      sum++;
-    }
-  }
-
-  // Sayle (2001) step 8c: count ≡ 3 (mod 4) and an ambiguous C → set to keto (1→0)
-  if (sum % 4 === 3) {
-    const t = typed.find((t) => t.ambiguous === 'C');
-    if (t) {
-      t.electrons = 0;
-      t.ambiguous = null;
-      sum--;
-    }
-  }
-
-  // Sayle (2001) step 8d: count ≡ 3 (mod 4) after 8c and the ring holds an uncharged pyrrole-like N → charge it to a
-  // pyridinium (2→1 electron).
-  if (sum % 4 === 3) {
-    const i = typed.findIndex(
+  // Sayle (2001) step 8d: count ≡ 3 (mod 4), no ambiguous C to take the keto form, and the ring holds an uncharged
+  // pyrrole-like N → charge it to a pyridinium (2→1 electron). Undone if the set is not aromatic after all.
+  let charged = -1;
+  if (sum % 4 === 3 && !typed.some((t) => t.ambiguous === 'C')) {
+    const k = typed.findIndex(
       (t, k) =>
         t.ambiguous === null && t.electrons === 2 && state.el[atoms[k]] === Elements.N && state.charge[atoms[k]] === 0,
     );
-    if (i > -1) {
-      typed[i].electrons = 1;
-      state.charge[atoms[i]] = 1;
+    if (k > -1) {
+      typed[k].electrons = 1;
+      charged = atoms[k];
+      state.charge[charged] = 1;
+      computeOpenValence(state);
       sum--;
     }
   }
 
-  // In ring systems, multiple combinations of ambiguous atom assignments may exist to reach 4n+2.
-  if (sum % 4 !== 2) {
-    const resolved = resolveAromaticDOF(state, atoms, ringSet, typed);
-    if (!resolved) return false; // no assignment reaches 4n+2 with a valid Kekulé → not aromatic
-    sum = 0;
-    for (let i = 0; i < atoms.length; i++) {
-      typed[i] = resolved[i];
-      sum += typed[i].electrons;
+  // Sayle (2001) steps 8b and 8c, for a ring system: the ambiguous atoms resolved together, checked by a Kekulé structure
+  const resolved = resolveAromaticDOF(state, atoms, ringSet, typed);
+  if (!resolved) {
+    if (charged >= 0) {
+      state.charge[charged] = 0;
+      computeOpenValence(state);
     }
+    return false; // no assignment reaches 4n+2 with a valid Kekulé → not aromatic
+  }
+  sum = 0;
+  for (let i = 0; i < atoms.length; i++) {
+    typed[i] = resolved.typed[i];
+    sum += typed[i].electrons;
   }
 
-  // Sayle (2001) step 8e: Hückel 4n+2 → flag every intra-set ring bond as perceived-aromatic. A plain perceivable single
-  // bond is (re)set to single so the aromatic Kekulé pass (`matchDoubleBondsBy(isAromaticBond)`) can
-  // place the doubles freely; a double already placed by a functional group (e.g. guanidine's in-ring
-  // C=N) or an authoritative order is kept, so the matcher fills only the rest around it. Exocyclic
-  // doubles (e.g. carbonyls) are never touched - this loop only visits ring bonds.
+  // Sayle (2001) step 8e: Hückel 4n+2 → flag every intra-set ring bond as perceived-aromatic, its order kept (a double
+  // placed by a functional group, e.g. guanidine's in-ring C=N, or an authoritative order). Exocyclic doubles (e.g.
+  // carbonyls) are never touched - this loop only visits ring bonds.
   isDebugMode &&
     console.log('Aromatic set ', atoms.map((a) => atomId(state.unit, state.unitIndices[a])).join('-'), ' π=', sum);
   for (const i of atoms) {
@@ -353,14 +368,12 @@ function perceiveAromaticSet(state: State, atoms: number[]): boolean {
     }
   }
 
-  // Enforce the typings with 0 Degree Of Freedom, before yielding to the kekulization procedure.
-  // Each atom can contribute 0, 1 or 2 π-electrons to the ring system.
-  // The cases of 0 (Carbonyl) or 2 (lone-pair donor: pyrrole N / furan O / thiophene S) are unambiguous,
-  // and constrain the ring bonds to be single.
-  // Remaining atoms accept a ring double and are resolved by the kekulization procedure.
+  // Enforce the typing. Each atom contributes 0, 1 or 2 π-electrons to the ring system.
+  // The cases of 0 (Carbonyl) or 2 (lone-pair donor: pyrrole N / furan O / thiophene S) constrain the ring bonds to be
+  // single. The 1e atoms take the doubles of the Kekulé structure found with the typing.
   for (let k = 0; k < atoms.length; k++) {
     const t = typed[k];
-    if (t.electrons === 1) continue; // double bond to be placed by kekulization
+    if (t.electrons === 1) continue; // its double is in the Kekulé structure
     const i = atoms[k];
     const u = state.unitIndices[i];
     for (const j of ringNeighbours(i)) {
@@ -375,6 +388,11 @@ function perceiveAromaticSet(state: State, atoms: number[]): boolean {
       if (o !== undefined) setBond(state.bonds, u, state.unitIndices[o], 2, 0, state.assignedBonds);
     }
   }
+  // the Kekulé structure found for the typing: the ring's doubles
+  for (const [i, j] of resolved.doubles) {
+    setBond(state.bonds, state.unitIndices[i], state.unitIndices[j], 2, BondType.Flag.Aromatic, state.assignedBonds);
+  }
+  computeOpenValence(state);
   return true;
 }
 
