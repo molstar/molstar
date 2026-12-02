@@ -21,6 +21,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { guard, vitestSummary } from './guard.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const argv = process.argv.slice(2);
@@ -41,15 +42,26 @@ const log = path.join(os.tmpdir(), `molstar-test-memory-${process.pid}.jsonl`);
 fs.rmSync(log, { force: true });
 const bin = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vitest.cmd' : 'vitest');
 const started = Date.now();
+// Vitest's output passed through as it comes, and kept: its summary closes the report
 const child = spawn(bin, ['run', ...vitestArgs], {
   cwd: root,
-  stdio: 'inherit',
+  stdio: ['inherit', 'pipe', 'pipe'],
   env: {
     ...process.env,
     MOLSTAR_MEMORY_LOG: log,
     ...(gc ? { MOLSTAR_MEMORY_GC: '1' } : {}),
     ...(maxHeap !== undefined ? { MOLSTAR_MEMORY_CONFIRM: String(maxHeap) } : {}),
   },
+});
+
+let output = '';
+child.stdout.on('data', (d) => {
+  process.stdout.write(d);
+  output += d;
+});
+child.stderr.on('data', (d) => {
+  process.stderr.write(d);
+  output += d;
 });
 
 // the RSS of Vitest's process tree (the main process and its workers), every half second; `ps` reports kilobytes
@@ -143,16 +155,18 @@ list("By the file's own RSS growth (MB, end - start)", (r) => r.end.rss - r.star
 list("By how far the file raised its worker's peak RSS (MB)", (r) => r.end.peak - r.start.peak);
 
 let failed = code;
+let verdict;
 if (maxHeap !== undefined) {
-  const over = records.filter((r) => r.end.heap > maxHeap);
-  say(`\n## Guard: a worker's heap at a file's end under ${maxHeap} MB: ${over.length ? 'FAILED' : 'passed'}`);
-  for (const r of over) say(row(r, r.end.heap));
-  if (over.length) failed ||= 1;
+  verdict = guard(records, maxHeap);
+  say(`\n## Guard: a worker's heap at a file's end under ${maxHeap} MB: ${verdict.label}`);
+  for (const r of verdict.over) say(row(r, r.end.heap));
+  if (verdict.failed) failed ||= 1;
 }
-// the last line: what a caller that shows only the tail (merge-checks) needs
+// the last lines, for a caller that shows only the tail (merge-checks): the memory, then Vitest's summary
 say(
-  `\nmemory: tree ${peakSample ? sum(peakSample) : '?'} MB at most, a worker ${pct(0)} MB, a file's end heap ${Math.max(0, ...heaps)} MB; vitest exit ${code}, ${wall} s${maxHeap !== undefined ? `; guard (${maxHeap} MB) ${failed && !code ? 'FAILED' : 'passed'}` : ''}`,
+  `\nmemory: tree ${peakSample ? sum(peakSample) : '?'} MB at most, a worker ${pct(0)} MB, a file's end heap ${Math.max(0, ...heaps)} MB; vitest exit ${code}, ${wall} s${verdict ? `; guard (${maxHeap} MB) ${verdict.label}` : ''}`,
 );
+for (const l of vitestSummary(output)) say(l);
 
 const report = lines.join('\n');
 console.log(`\n${report}`);

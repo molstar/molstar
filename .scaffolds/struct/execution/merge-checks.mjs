@@ -101,7 +101,10 @@ let failed = 0;
 for (const s of steps) {
   const t = Date.now();
   const r = spawnSync(s.cmd[0], s.cmd.slice(1), { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+  // the quick lane's script ends its stdout on the memory and Vitest's summary (its failed files, Test Files, Tests);
+  // Vitest's stderr, appended, would push them out of the tail
+  const unit = s.label.startsWith('unit');
+  const out = (unit ? (r.stdout ?? '') : `${r.stdout ?? ''}${r.stderr ?? ''}`).trim().split('\n');
   const secs = ((Date.now() - t) / 1000).toFixed(0);
   console.log(`=== ${s.label}: exit ${r.status} · ${secs} s`);
   // the quick lane's wall time against the budget (slice-6, TESTS): a breach is a line, not a failure; the merge decides
@@ -109,7 +112,7 @@ for (const s of steps) {
     const budget = 40; // the author, 2026-12-01: "Accept 40 s for now" (TESTS-2 reached 37–41 s; 30 needs cheaper fixtures)
     console.log(`quick lane wall ${secs} s of a ${budget} s budget${Number(secs) > budget ? ' · OVER BUDGET' : ''}`);
   }
-  console.log(out.slice(-6).join('\n'));
+  console.log(out.slice(unit ? -10 : -6).join('\n'));
   if (r.status !== 0) failed++;
 }
 console.log(failed ? `${failed} step(s) failed` : 'all green');

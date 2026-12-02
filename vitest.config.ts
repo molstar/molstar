@@ -6,10 +6,10 @@
  */
 
 import { globSync, readFileSync } from 'node:fs';
-import { availableParallelism, totalmem } from 'node:os';
 import { basename } from 'node:path';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { memoryBounds } from './scripts/test-memory/bounds.mjs';
 
 const include = ['**/*.test.{ts,tsx,mjs}'];
 // as `exclude`: these folders at any depth, these at the root
@@ -151,14 +151,7 @@ const cliExclude = process.argv.flatMap((a, i, all) =>
 // share of the memory affords at that peak each (five on 16 GB: the quick lane's tree at 5.3 GB, two runs fit; Struct*'s
 // files 26 s, 22 s at nine). `--maxWorkers` overrides it. No recycle: Vitest's (`vmMemoryLimit`) is the VM pools' only,
 // and the workers do not creep (about 1 MB a file). The heavy lane keeps its two workers and V8's limit (its full-size
-// fixtures).
-const WorkerHeapMB = 1024;
-const WorkerPeakBytes = 1.25 * 1024 ** 3;
-const MemoryShare = 0.4;
-const memoryWorkers = Math.max(
-  1,
-  Math.min(availableParallelism() - 1, Math.floor((totalmem() * MemoryShare) / WorkerPeakBytes)),
-);
+// fixtures); `--mode all`, which runs them, keeps V8's limit and the default workers (`scripts/test-memory/bounds.mjs`).
 
 function lane(mode: string): Lane {
   if (mode === 'test') return 'quick';
@@ -212,8 +205,8 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
-      // The other lanes bounded by memory as well as cores (below)
-      ...(l === 'heavy' ? {} : { maxWorkers: memoryWorkers, execArgv: [`--max-old-space-size=${WorkerHeapMB}`] }),
+      // quick, medium and pr bounded by memory as well as cores (above)
+      ...memoryBounds(l),
       // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
       // and environment) for the next file only if that file's environment is the same, so a project of mixed files
       // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.

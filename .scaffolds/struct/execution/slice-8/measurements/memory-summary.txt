@@ -8,7 +8,7 @@ quick lane  tree peak RSS   7,344 MB (main 1,435 MB)              5,358 MB
             wall            84 s whole repo                       73 s (65-88 s over runs); Struct* files 26 s (22 s at 9)
 medium lane tree peak RSS   6,333 MB                              4,304 MB
             worker peak     1,032 MB max                          1,161 MB max
-            wall            24 s                                  34 s
+            wall            24 s                                  23-34 s over 4 runs; alone, twice each: 27 and 22 s at 5, 21 and 20 s at 9 (the cap costs 2-6 s; 34 s was noise)
 
 # What a worker keeps (collected before each reading, retained-*.txt): at most 401 MB (quick) and 309 MB (medium)
 # before, 433 MB after (five workers, more files each); a worker's floor creeps about 1 MB a file. No file keeps more
@@ -30,3 +30,6 @@ medium lane tree peak RSS   6,333 MB                              4,304 MB
     3  284->287 packages/seq/storybook/src/_stories/support/_test/dropped-file.test.ts
   109  188->297 packages/struct/viewer/src/_test/selection-view.test.tsx
     4  328->332 packages/extensions/assembly-symmetry/src/_test/struct-viewer.test.tsx
+
+# Native GL suite (pnpm test:native -- medium) under the cap: unmeasured (gl is not installed in this worktree and
+# installing it needs the network).

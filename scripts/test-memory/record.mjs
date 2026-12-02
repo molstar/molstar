@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The memory recorder of `scripts/test-memory.mjs`: a setup file the root `vitest.config.ts` puts first in every
+// The memory recorder of `scripts/test-memory/run.mjs`: a setup file the root `vitest.config.ts` puts first in every
 // project when `MOLSTAR_MEMORY_LOG` names a file. Each test file appends one line to it: its worker's pid, the file, and
 // the worker's memory when the file starts and when it ends (after `vitest.setup.ts`'s cleanup: hooks run as a stack, so
 // this file's `afterAll` runs last). `MOLSTAR_MEMORY_GC=1` collects before each reading: the heap then is what the
@@ -13,7 +13,7 @@
 // left: a run pays for no collection unless a worker comes near the bound, and garbage alone never fails the guard.
 
 import { appendFileSync } from 'node:fs';
-import { setFlagsFromString } from 'node:v8';
+import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { afterAll, beforeAll } from 'vitest';
 
@@ -38,6 +38,8 @@ function read(collected = collect) {
     external: Math.round(m.external / MB),
     // the worker's peak so far (kilobytes)
     peak: Math.round(process.resourceUsage().maxRSS / 1024),
+    // the worker's heap limit (`--max-old-space-size`, or V8's own)
+    limit: Math.round(getHeapStatistics().heap_size_limit / MB),
   };
 }
 
