@@ -26,7 +26,7 @@ import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
-import { ViewerRoot } from './theme.js';
+import { ViewerRoot } from './root.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
 import { hexOf as hex } from './views/volume/volume-words.js';

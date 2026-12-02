@@ -49,15 +49,8 @@ import {
 } from './spec.js';
 import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { followMessageSeconds, statusBridge } from './status.js';
-import {
-  defineViewerStyles,
-  nextTheme,
-  setTheme,
-  themeKind,
-  themeState,
-  ViewerRoot,
-  viewerStylesElement,
-} from './theme.js';
+import { defineViewerStyles, nextTheme, setTheme, themeKind, themeState, viewerStylesElement } from './theme.js';
+import { ViewerRoot } from './root.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import {
   legendsShown,

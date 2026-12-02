@@ -17,6 +17,7 @@ import { defineElements } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { ViewerRoot } from './root.js';
 import { type UiTheme, UiThemes } from './spec.js';
 
 /** The theme after `theme` in the rail's cycle (`view.next-theme`). */
@@ -91,8 +92,7 @@ export function keepTheme(theme: ReadonlyState<UiTheme>, storage?: ThemeStorage)
   return () => sub.unsubscribe();
 }
 
-/** The root's attribute: the viewer's styles reach no element outside it. */
-export const ViewerRoot = 'data-struct-viewer';
+export { ViewerRoot } from './root.js';
 
 /**
  * The viewer's own CSS: layered (`msui.components`, under every unlayered host rule) and scoped to its root. Layout

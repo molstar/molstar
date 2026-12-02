@@ -7,6 +7,9 @@
  */
 
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { styleText } from '@molstar/ui/styles/registry';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultStructViewerSpec } from '../index.js';
 import { loadHelpPanel } from '../views/help/help-tab.js';
@@ -26,6 +29,20 @@ describe('the status badge (viewerSpec.badge)', () => {
     const badge = m.el.querySelector('[data-struct-badge]');
     expect(badge?.textContent).toBe('Beta');
     await m.close();
+  });
+
+  it('is scoped to the viewer root, read before the spec’s import cycle closes', () => {
+    // `ViewerRoot` lives in `root.ts` (no imports): read from `theme.ts`, inside theme → spec → views, it was still
+    // unset when the app's entry loaded the views, and the badge's rule was `[undefined] [data-struct-badge]`.
+    expect(styleText()).not.toContain('[undefined]');
+    const src = join(process.cwd(), 'packages/struct/viewer/src');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+      (f) => /\.tsx?$/.test(f) && !f.includes('_test'),
+    );
+    const fromTheme = files.filter((f) =>
+      /import \{[^}]*\bViewerRoot\b[^}]*\} from '[./]+theme\.js'/.test(readFileSync(join(src, f), 'utf8')),
+    );
+    expect(fromTheme).toEqual([]);
   });
 
   it('is not drawn by the default spec', async () => {

@@ -14,7 +14,7 @@ import type { MarkdownHost, MarkdownLinkHandler, MarkdownLinkState } from '@mols
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type LinkCommand, parseLinkArgs, readLink } from '@molstar/struct-plugin/features/snapshots/links';
-import { ViewerRoot } from './theme.js';
+import { ViewerRoot } from './root.js';
 
 // The inline renderers' look (viewer › Markdown): a swatch a squircle tile of the text's size with a hairline edge, a
 // palette a bar a little longer, on the text's baseline.

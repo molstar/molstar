@@ -26,7 +26,7 @@ import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { ExportOutputContext, StructViewContext } from '../../spec.js';
-import { ViewerRoot } from '../../theme.js';
+import { ViewerRoot } from '../../root.js';
 import { Choice } from '../field-row.js';
 import { browserPorts } from './browser-ports.js';
 import {

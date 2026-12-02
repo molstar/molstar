@@ -37,7 +37,7 @@ import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';
 import { keptSplit } from '../kept-split.js';
-import { ViewerRoot } from '../../theme.js';
+import { ViewerRoot } from '../../root.js';
 import { Eye } from '../scene/scene-eye.js';
 import { scenePickedCell } from '../scene/scene-picked.js';
 import { type ApplyDraft, type CellDraft, RootRef, type StateRow, StateTreePageModel } from './state-tree-model.js';
