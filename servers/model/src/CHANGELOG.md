@@ -1,4 +1,4 @@
-# Unreleased
+# 0.10.0
 
 - update documentation for transformation matrix format
 - fix the structure cache leaking every entry (molstar#1816): expired entries stayed in memory, each cache hit added a
