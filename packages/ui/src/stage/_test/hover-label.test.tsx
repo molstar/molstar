@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, DomHost, render } from '../../dom/index.js';
@@ -281,5 +283,23 @@ describe('hover label frames', () => {
     expect(queue.length).toBe(0);
     expect(shown()).toBe(false);
     expect(label.isConnected).toBe(false);
+  });
+});
+
+describe('a long label', () => {
+  // jsdom lays nothing out: what cuts, fades and ignores the pointer is the stylesheet's, read as text
+  const css = readFileSync(resolve(import.meta.dirname, '../hover-label.module.css'), 'utf8');
+  const rule = (selector: string) =>
+    new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+  it('is cut at a width with a fade over its last lines, and takes no pointer (EC-80)', () => {
+    expect(rule('.label')).toMatch(/max-width:\s*calc\(70 \* var\(--msui-unit\)\)/);
+    expect(rule('.label')).toMatch(/pointer-events:\s*none/);
+    const body = /\{[^}]*mask-image:[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(body).toMatch(/overflow:\s*hidden/);
+    expect(body).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(body).toMatch(
+      /mask-image:\s*linear-gradient\(to bottom, #000 calc\(var\(--cap\) - 2\.5em\), transparent var\(--cap\)\)/,
+    );
   });
 });

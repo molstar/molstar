@@ -74,6 +74,22 @@ describe('pointer bindings', () => {
     expect(selectedAtoms()).toBeGreaterThan(1);
   });
 
+  it('turning Select off keeps the selection; the next click focuses (EC-77)', async () => {
+    await p.run('selection.set-mode', { mode: 'select' });
+    click(p.engine, atomLoci(p.structure, 200));
+    await p.settle();
+    const kept = p.models.selection.summary.value.count.atoms;
+    expect(kept).toBeGreaterThan(1);
+    expect(focused()).toBeUndefined();
+    await p.run('selection.set-mode', { mode: 'interact' });
+    expect(p.models.selection.summary.value.count.atoms).toBe(kept);
+    click(p.engine, atomLoci(p.structure, 400));
+    await p.settle();
+    expect(clicks.at(-1)).toMatchObject({ command: 'focus.set' });
+    expect(focused()).toBeDefined();
+    expect(p.models.selection.summary.value.count.atoms).toBe(kept);
+  });
+
   it('Shift+click extends and Cmd/Ctrl+click toggles, in both modes; a click on nothing clears in Select', async () => {
     click(p.engine, atomLoci(p.structure, 300), { control: true });
     await p.settle();

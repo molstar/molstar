@@ -137,6 +137,24 @@ describe('the scene tree', () => {
     expect(m.visible(find(m, 'Entities'))).toBeUndefined();
   });
 
+  it('the Other group has no eye: showing all would start fetches (EC-45)', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const structure = m.rows.value.find((r) => r.kind === 'structure')!;
+    const other = {
+      type: 'group',
+      group: 'other',
+      structure: structure.id,
+      key: 'other',
+      level: 1,
+    } as unknown as SceneRow;
+    expect(m.visible(other)).toBeUndefined();
+    // the groups with an eye are the Components' and the sequence's
+    expect(m.visible(find(m, 'Components'))).toBeDefined();
+    expect(m.visible(find(m, 'Entities'))).toBeUndefined();
+  });
+
   it('an eye at work (ui’s `Pending`): a row’s entry kept while it shows, released when the row goes', async () => {
     const m = make();
     await load1cbs(plugin);

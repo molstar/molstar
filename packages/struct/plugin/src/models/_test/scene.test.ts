@@ -85,6 +85,23 @@ describe('the scene model: derived from the engine tree', () => {
     for (const off of offs) off();
   });
 
+  it('a structure hidden while a component is shown: nothing of it draws, the component’s own eye is unchanged and applies again when the structure shows (EC-267)', async () => {
+    const hidden = (ref: string) => !!p.engine.state.data.cells.get(ref)?.state.isHidden;
+    await p.run('scene.set-visibility', { node: one.structure, visible: false });
+    expect(scene().get(one.structure)?.visible).toBe(false);
+    // the component's and its representation's own eyes were not written: they are what they were
+    expect(hidden(one.polymer)).toBe(false);
+    expect(hidden(one.cartoon)).toBe(false);
+    expect(scene().get(one.polymer)?.visible).toBe(true);
+    // the person hides the component's representation meanwhile: it stays so when the structure shows
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    expect(hidden(one.cartoon)).toBe(true);
+    await p.run('scene.set-visibility', { node: one.structure, visible: true });
+    expect(scene().get(one.structure)?.visible).toBe(true);
+    expect(hidden(one.cartoon)).toBe(true);
+    expect(hidden(one.polymer)).toBe(false);
+  });
+
   it("a node's version moves with its cell; an unchanged write keeps it", () => {
     const v = scene().get(one.cartoon)!.version;
     p.engine.state.data.updateCellState(one.cartoon, { isHidden: false });
