@@ -33,10 +33,151 @@
         position: absolute;
         inset: 0;
       }
+      /* The splash (\`splash.ts\`): the Mol* wordmark on the theme's background over the app while it is composed, so
+         no half-made frame shows; it fades in after a moment (a quick load shows none) and out once the viewer has
+         painted. The theme as the early script sets it (\`data-msui-theme\`), else the system's. */
+      html {
+        background: #f1efea;
+      }
+      #splash {
+        --splash-bg: #f1efea;
+        --s0: #7a4f2f;
+        --s1: #e0ae2c;
+        --s2: #6f9a80;
+        --s3: #3f86ad;
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-items: center;
+        background: var(--splash-bg);
+        transition: opacity 240ms ease-out;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-msui-theme]),
+        html[data-msui-theme='auto'] {
+          background: #121419;
+        }
+        html:not([data-msui-theme]) #splash,
+        html[data-msui-theme='auto'] #splash {
+          --splash-bg: #121419;
+          --s0: #d29a68;
+          --s1: #f5d36b;
+          --s2: #a8d8bc;
+          --s3: #79bfe6;
+        }
+      }
+      html[data-msui-theme='dark'] #splash,
+      html[data-msui-theme='blue'] #splash,
+      html[data-msui-theme='contrast'] #splash {
+        --s0: #d29a68;
+        --s1: #f5d36b;
+        --s2: #a8d8bc;
+        --s3: #79bfe6;
+      }
+      html[data-msui-theme='dark'] #splash {
+        --splash-bg: #121419;
+      }
+      html[data-msui-theme='blue'] #splash {
+        --splash-bg: #2c3d4f;
+      }
+      html[data-msui-theme='contrast'] #splash {
+        --splash-bg: #000;
+      }
+      #splash svg {
+        width: 112px;
+        height: auto;
+        opacity: 0;
+        animation: splash-in 320ms ease-out 150ms forwards;
+      }
+      #splash stop:nth-child(1) {
+        stop-color: var(--s0);
+      }
+      #splash stop:nth-child(2) {
+        stop-color: var(--s1);
+      }
+      #splash stop:nth-child(3) {
+        stop-color: var(--s2);
+      }
+      #splash stop:nth-child(4) {
+        stop-color: var(--s3);
+      }
+      #splash.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @keyframes splash-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash,
+        #splash svg {
+          transition: none;
+          animation: none;
+          opacity: 1;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="splash" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="-1 -1 57 22"
+        fill="none"
+        stroke="url(#splash-g)"
+        stroke-width="1.5"
+        stroke-linejoin="miter"
+      >
+        <defs>
+          <linearGradient id="splash-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="55" y2="0">
+            <stop offset="0" stop-color="#7a4f2f" />
+            <stop offset="0.35" stop-color="#e0ae2c" />
+            <stop offset="0.6" stop-color="#6f9a80" />
+            <stop offset="1" stop-color="#3f86ad" />
+          </linearGradient>
+        </defs>
+        <path d="M0.5 1.5 3.5 1.5 8.5 10.5 13.5 1.5 16.5 1.5 16.5 19.5 13.5 19.5 13.5 7.68 8.5 16.68 3.5 7.68 3.5 19.5 0.5 19.5Z" />
+        <rect x="19.5" y="6.5" width="11" height="13" rx="5" />
+        <rect x="22.5" y="9.5" width="5" height="7" rx="2.5" />
+        <path
+          d="M46.5 3.5 49.5 3.5 49.5 6.38 51.54 4.34 53.66 6.46 51.62 8.5 54.5 8.5 54.5 11.5 51.62 11.5 53.66 13.54 51.54 15.66 49.5 13.62 49.5 16.5 46.5 16.5 46.5 13.62 44.46 15.66 42.34 13.54 44.38 11.5 36.5 11.5 36.5 19.5 33.5 19.5 33.5 0.5 36.5 0.5 36.5 8.5 44.38 8.5 42.34 6.46 44.46 4.34 46.5 6.38Z"
+        />
+      </svg>
+    </div>
+    <!-- The splash goes when the app says it is up (\`struct-viewer:ready\` on the document, sent by \`index.ts\` also when
+         the viewer could not be made) or a script fails: after two frames (the viewer's first paint under it), a fade,
+         then it is removed; with reduced motion at once. All here, so the page needs nothing of the app for it. -->
+    <script id="splash-script">
+      (function () {
+        var splash = document.getElementById('splash');
+        if (!splash) return;
+        var gone = false;
+        function remove() {
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }
+        function reveal() {
+          if (gone) return;
+          gone = true;
+          var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              if (reduce) return remove();
+              splash.classList.add('done');
+              splash.addEventListener('transitionend', remove, { once: true });
+              // the fade's length when no end is reported (a background tab)
+              setTimeout(remove, 340);
+            });
+          });
+        }
+        document.addEventListener('struct-viewer:ready', reveal, { once: true });
+        window.addEventListener('error', reveal, { once: true });
+        window.addEventListener('unhandledrejection', reveal, { once: true });
+      })();
+    </script>
     <script type="module" src="./index.js"></script>
     <!-- __MOLSTAR_ANALYTICS__ -->
   </body>

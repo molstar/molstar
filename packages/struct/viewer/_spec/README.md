@@ -1662,6 +1662,12 @@ why, where the browser offers no session).
   app keeps `<html>` in step with each change (what body-mounted menus read) and stops with the viewer; an embedded
   viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and
   the first paint cannot wait for the app.
+- **The splash** (the app's page): `index.html` draws the Mol\* wordmark on the theme's background (the light or dark
+  palette by `data-msui-theme`, else the system's) over `#app` before any script, fading in after 150 ms so a quick load
+  shows none; its inline script fades it out and removes it after two frames once the app sends `struct-viewer:ready` on
+  the document (`index.ts`, also when the viewer could not be made) or a script fails; at once with reduced motion. The
+  page needs nothing of the app for it. Why: the blank page showed a half-made frame (a dot at the top left) while the
+  app composed.
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
   every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
   the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's

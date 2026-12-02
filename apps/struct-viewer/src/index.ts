@@ -18,7 +18,14 @@ import { composeApp } from './compose.js';
 async function start() {
   const app = document.getElementById('app');
   if (!app) return;
-  const { plugin, viewer, loaded } = await composeApp(app, location.search);
+  let composed: Awaited<ReturnType<typeof composeApp>>;
+  try {
+    composed = await composeApp(app, location.search);
+  } finally {
+    // the page's splash goes once the viewer is up, and when it could not be made (what it says is not hidden)
+    document.dispatchEvent(new Event('struct-viewer:ready'));
+  }
+  const { plugin, viewer, loaded } = composed;
   (window as unknown as { molstar: object }).molstar = { plugin, viewer };
   await loaded;
 }
