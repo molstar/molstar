@@ -10,7 +10,7 @@
 import * as argparse from 'argparse';
 import { ObjectKeys } from '../../mol-util/type-helpers';
 import { VOLUME_SERVER_HEADER } from './server/version';
-import { IdNormalizations, isIdNormalization } from './server/id-mapping';
+import { IdNormalizations, parseIdNormalizations } from '../common/pdb-id';
 import * as fs from 'fs';
 
 const DefaultServerConfig = {
@@ -152,11 +152,7 @@ function validateServerConfig() {
     if (!ServerConfig.idMap || ServerConfig.idMap.length === 0) {
         throw new Error(`Please provide 'idMap' configuration. See [-h] for available options.`);
     }
-    for (const [type, mode] of ServerConfig.idNormalization ?? []) {
-        if (!isIdNormalization(mode)) {
-            throw new Error(`Invalid 'idNormalization' mode '${mode}' for type '${type}', expected one of: ${IdNormalizations.join(', ')}.`);
-        }
-    }
+    parseIdNormalizations(ServerConfig.idNormalization);
 }
 
 const DefaultLimitsConfig = {

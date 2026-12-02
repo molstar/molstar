@@ -1,5 +1,6 @@
-# Unreleased
+# 0.9.14
 * update documentation for transformation matrix format
+* add `idNormalization` config prop to serve requests by legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the same storage
 
 # 0.9.13
 * /surroundingLigands: honor `omit_water=true|false` for REST GET requests (boolean parser previously coerced both to `false`)
