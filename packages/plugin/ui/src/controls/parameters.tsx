@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Lukáš Polák <admin@lukaspolak.cz>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import * as React from 'react';
@@ -11,6 +12,7 @@ import { Mat4, type Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Volume } from '@molstar/model/model/volume';
 import { Script } from '@molstar/model/script/script';
 import { Asset } from '@molstar/core/util/assets';
+import { is_iOS } from '@molstar/core/util/browser';
 import { Color } from '@molstar/core/util/color';
 import type { ColorListEntry } from '@molstar/core/util/color/color';
 import {
@@ -1408,6 +1410,11 @@ export class UrlControl extends SimpleParam<PD.UrlParam> {
   }
 }
 
+function pickerAccept(accept: string | undefined) {
+  // Mobile Safari can disable molecular file extensions it does not recognise.
+  return is_iOS() && /Version\/.*\bSafari\//.test(navigator.userAgent) ? undefined : accept;
+}
+
 export class FileControl extends React.PureComponent<ParamProps<PD.FileParam>> {
   state = { showHelp: false };
 
@@ -1432,7 +1439,7 @@ export class FileControl extends React.PureComponent<ParamProps<PD.FileParam>> {
           onChange={this.onChangeFile}
           type="file"
           multiple={false}
-          accept={this.props.param.accept}
+          accept={pickerAccept(this.props.param.accept)}
         />
       </div>
     );
@@ -1492,7 +1499,7 @@ export class FileListControl extends React.PureComponent<ParamProps<PD.FileListP
           onChange={this.onChangeFileList}
           type="file"
           multiple={true}
-          accept={this.props.param.accept}
+          accept={pickerAccept(this.props.param.accept)}
         />
       </div>
     );
