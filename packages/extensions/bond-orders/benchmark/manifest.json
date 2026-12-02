@@ -1,6 +1,7 @@
 {
   "known": {
     "A1IPL": "CCD inconsistency: tetrahedral boronate B (4 bonds) stated neutral, so its InChI has no /q-1 (tier 0)",
+    "A1L": "CCD standardization: the azide is written as its resonance form N7(-)-N8(+)#N9, where the CCD's other azides (about 140) are N=[N+]=[N-] as perceived. With the charges removed, both forms are charged by valence with H instead of N(-), so the InChIs differ in where the H goes",
     "1AAQ_PSI": "Labute 2005 (v5 skipBonds): C5-O4: GEOMETRY: terminal methyl-ester carbonyl C5=O4 missed. C5 is pyramidal, and C5-O distance is 1.47A. Missed in Labute (2005) too for same reasons.",
     "1AQB_RTL": "Labute 2005 (v5 skipBonds): C13-C14: PLANARITY: both C13/C14 are Trigonal but step-9d isBondPlanar rejects the bond. C14's only non-double heavy neighbour is C15 (sp3 CH2OH, free rotation), so the reference torsion C12-C13-C14-C15=161.9 is ~18 off 180 (> 12 tol). Compounded by C13 ~10 pyramidal (angles 131.4/101.4/117.2 sum 350, methyl C20 bent). Terminal polyene double rejected because its planarity reference is a freely-rotating sp3 substituent.",
     "1BZM_MZM": "Labute 2005 (v5 skipBonds): C2-N4: Aromatic + protonated form forced; C2-N2: Aromatic + protonated form forced",

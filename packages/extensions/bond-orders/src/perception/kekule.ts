@@ -15,6 +15,7 @@
  * - kekulization of remaining sp2 centers in all rings
  * - assignment of localized multiple bonds (sp/sp, sp2/sp2, sp/terminal, sp2/terminal)
  * - final pass over ambiguous cases to recover planar double bonds (sp2/sp2, sp2/ambiguous)
+ * - last pass: stranded sp/sp2 atoms bonded to a terminal atom
  */
 
 import { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
@@ -451,6 +452,45 @@ function bondHasSingleGeometricViolation(state: State, i: number, j: number) {
   return noAmbiguous ? true : distSq(state, i, j) <= (multipleBondMaxSq(el[i], el[j], 2, 0.05) ?? 0);
 }
 
+/**
+ * Last pass: an sp or sp2 atom left stranded (open valence, no multiple bond) takes a multiple bond to a terminal
+ * neighbour across a bond not assigned yet, with relaxed length condition: step 9c's length test failed for it.
+ * The threshold is based on labute's weighting scheme that favors bonds shorder than single bond reference by 0.11 Å.
+ * An sp2 nitrogen is skipped: left without a multiple bond, it may be conjugated instead (an amide or a ring's NH, its
+ * lone pair in the pi system). A conjugation check could bring it back later. So is an sp2 atom with two neighbours: its
+ * geometry rests on one angle, ambiguous (a chain CH2 in model coordinates). 
+ * Ring atoms have been considered at previous steps and are skipped during this pass.
+ */
+function assignStrandedToTerminal(state: State) {
+  computeOpenValence(state);
+  const { n, geometry, heavyNeighbours, open, unitIndices, bonds, assignedBonds } = state;
+  for (let i = 0; i < n; i++) {
+    const g = geometry[i];
+    if (g !== AtomGeometry.Linear && g !== AtomGeometry.Trigonal) continue;
+    if (g === AtomGeometry.Trigonal && (state.el[i] === Elements.N || state.degree[i] < 3)) continue;
+    if (state.inRing[i] !== 0) continue;
+    if (open[i] === 0 || hasMultipleBond(state, i)) continue;
+    let partner = -1,
+      partnerDistSq = Infinity;
+    for (const j of heavyNeighbours[i]) {
+      if (geometry[j] !== AtomGeometry.Terminal || open[j] === 0 || hasMultipleBond(state, j)) continue;
+      if (isAssignedBond(state, unitIndices[i], unitIndices[j])) continue;
+      const d = distSq(state, i, j);
+      if (d < partnerDistSq) {
+        partnerDistSq = d;
+        partner = j;
+      }
+    }
+    if (partner < 0) continue;
+    // Apply Labute weighting threshold for "higher order" bonds (single bond threshold - 0.11)
+    const t = getUnambiguousSingleBondThreshold(getElementIdx(state.el[i]), getElementIdx(state.el[partner])) - 0.11;
+    if (t < 0 || partnerDistSq > t * t) continue;
+    const order = g === AtomGeometry.Linear && open[i] >= 2 && open[partner] >= 2 ? 3 : 2;
+    setBond(bonds, unitIndices[i], unitIndices[partner], order, 0, assignedBonds);
+    computeOpenValence(state);
+  }
+}
+
 export function assignBondOrders(state: State) {
   // step 8: kekulize the genuine (Hückel-flagged) aromatic rings first
   matchDoubleBondsBy(state, isSp2OrAmbiguousDoubleDemand, canAcceptDouble, isAromaticBond);
@@ -467,4 +507,7 @@ export function assignBondOrders(state: State) {
 
   // step 9d: planar fallback for any non-ring / stretched conjugated doubles.
   recoverPlanarDoubleBonds(state);
+
+  // last pass: stranded sp/sp2 atoms take their multiple bond from a terminal neighbour
+  assignStrandedToTerminal(state);
 }

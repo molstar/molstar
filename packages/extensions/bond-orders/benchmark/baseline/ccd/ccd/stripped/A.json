@@ -5,8 +5,9 @@
   "hydrogens": "stripped",
   "components": 52190,
   "counts": {
-    "pass": 47726,
-    "fail": 3084,
-    "excluded": 1380
+    "pass": 47880,
+    "fail": 2929,
+    "excluded": 1380,
+    "known": 1
   }
 }
