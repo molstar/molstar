@@ -10,6 +10,8 @@ here.
 
 ## [Unreleased]
 
+- VolumeServer: add `idNormalization` config prop (`pdb-extended`, `pdb-legacy`) to serve requests by legacy (`1abc`)
+  and extended (`pdb_00001abc`) PDB ids from the same storage (#2085)
 - `cameraClipping.near` (`Camera.Snapshot.clipNear`, default on), as `far`: off, the clipping radius moves only the far
   plane, so a scene can be cut behind a plane with its front intact (#2067)
 - Fix unit transforms (Unwind Assembly, Explode) not moving the representations whose symmetry groups are not the
