@@ -2965,7 +2965,10 @@ and SeqViewSpec loading work with no UI (a host, a test).
 The `volume` feature (`src/features/volume/`, in the default composition, not the minimal one): the engine's map readers
 (CCP4/MRC, DSN6, Cube, DX, density-server CIF), the volume representations (isosurface, direct volume, slice, dots,
 segments) and their themes, and the volume and streaming transforms, registered by `init` from a chunk of their own; the
-runs from another, at the first run. Why: the minimal composition carries none of it.
+runs from another, at the first run. Why: the minimal composition carries none of it. The readers' and volume
+transforms' definitions are the feature's `session.transformers` (plugin › Session › Data), so a session holding a map
+opens again; their parsers come with them into the feature's eager part (+26 kB gzip on the default composition), a lazy
+session language being a TODO.
 
 - **`data.load-volume`**: exactly one source (EC-244): `{ source, id }` (`config.data.volume.sources`: `xray`, `emdb`;
   an unknown source is `struct.data.unknown-source`), `url`, `file` or `data`; one step, the load's result and `loaded`.

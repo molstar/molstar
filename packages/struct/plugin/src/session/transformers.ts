@@ -32,8 +32,8 @@ const isTransformer = (v: unknown): v is StateTransformer =>
   typeof (v as StateTransformer).id === 'string' &&
   typeof (v as StateTransformer).definition?.apply === 'function';
 
-/** Every transformer a module exports. */
-function transformersOf(...modules: object[]): StateTransformer[] {
+/** Every transformer a module exports (a feature's `session.transformers` from its modules). */
+export function transformersOf(...modules: object[]): StateTransformer[] {
   const out = new Set<StateTransformer>();
   for (const m of modules) for (const v of Object.values(m)) if (isTransformer(v)) out.add(v);
   return [...out];

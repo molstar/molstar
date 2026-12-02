@@ -131,3 +131,8 @@
 - **`helix` and `sheet` on synchronous paths** (V5-3, slice-8): commands attach the secondary structure first
   (`targets.prepare`); the synchronous reads (a command's `check`, hover, layers, measurements, code's `resolveLoci`)
   select nothing on a structure nothing attached it to. Attach on those paths' first read (an async refresh).
+- **Formats in the session's language** (CI, 2026-12-02): Volume lists its readers' and transforms' definitions eagerly
+  (`session.transformers`, +26 kB gzip on the default composition) so a session with a map opens again; a lazy language
+  (a feature naming its kinds, its chunk loaded before the tree is read, as a stub's `session.kinds`) would keep them in
+  the chunk. Structure formats other than mmCIF (PDB, GRO, …) are probably not in the language either (not checked: the
+  built-in list has only mmCIF's; v5's test expects `trajectory-from-pdb` dropped): a test, then the same fix.

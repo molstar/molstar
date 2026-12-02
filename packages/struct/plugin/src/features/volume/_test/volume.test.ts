@@ -213,3 +213,27 @@ describe('EC-352: a map past `config.data.volume.maxBytes` is never loaded whole
     }
   });
 });
+
+describe('a session with a volume', () => {
+  it('opens again: its format’s cells are in the language, its map read from the archive', async () => {
+    // the session's language lists Volume's format transformers (`parse-ccp4` was "not in this composition"), and the
+    // map, held in the archive, is a view inside the unzipped bytes: the reader keeps to the view (`SimpleBuffer`)
+    const r = await p.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
+    expect(r.ok).toBe(true);
+    const levels = p.models.volumes.value[0].levels.length;
+    const saved = (await p.commands.run('session.save', {})) as {
+      ok: boolean;
+      value?: { name: string; bytes: Uint8Array };
+    };
+    expect(saved.ok).toBe(true);
+    await p.commands.run('session.clear', { confirm: true });
+    expect(p.models.volumes.value).toEqual([]);
+    const opened = await p.commands.run('session.open', { file: saved.value! });
+    expect(opened).toMatchObject({ ok: true });
+    expect((opened as { value?: { placeholders: number } }).value?.placeholders).toBe(0);
+    await p.settle();
+    expect(p.models.volumes.value).toHaveLength(1);
+    expect(p.models.volumes.value[0].levels).toHaveLength(levels);
+    await p.commands.run('session.clear', { confirm: true });
+  });
+});

@@ -29,6 +29,13 @@ import { DensityRegionsModel, type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import type { StructSceneModel } from '../../models/scene.js';
 import { securityPartOf } from '../security/index.js';
+import * as Ccp4Format from '@molstar/plugin/state/formats/volume/ccp4';
+import * as CubeFormat from '@molstar/plugin/state/formats/volume/cube';
+import * as DscifFormat from '@molstar/plugin/state/formats/volume/density-server';
+import * as Dsn6Format from '@molstar/plugin/state/formats/volume/dsn6';
+import * as DxFormat from '@molstar/plugin/state/formats/volume/dx';
+import * as VolumeOps from '@molstar/plugin/state/transforms/volume/ops';
+import { transformersOf } from '../../session/transformers.js';
 
 export type { IsoLevel } from './config.js';
 export type { VolumeInfo, VolumeLevelInfo } from './model.js';
@@ -569,6 +576,9 @@ export const Volume: StructFeature = {
   id: 'volume',
   title: 'Volumes',
   depends: ['data-loads', 'scene'],
+  // the cells a volume's load makes (its format's parse and volume transformers, the ops), so a session holding one
+  // opens again (plugin › Session › Data: the language lists what the composition lists)
+  session: { transformers: transformersOf(Ccp4Format, CubeFormat, DscifFormat, Dsn6Format, DxFormat, VolumeOps) },
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
     const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
