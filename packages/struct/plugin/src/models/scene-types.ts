@@ -13,7 +13,7 @@ import type { AssetManager } from '@molstar/core/util/assets';
 /** A scene node's id: the engine cell's ref. */
 export type Ref = string;
 
-/** A report tied to a node (plugin › Reporting's issue shape). */
+/** A report tied to a node (plugin › Reporting). */
 export interface SceneIssue {
   readonly code: `struct.${string}`;
   readonly severity: 'info' | 'warning' | 'error';

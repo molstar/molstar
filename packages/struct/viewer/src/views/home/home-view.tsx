@@ -24,9 +24,6 @@ import { ViewFooter, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/v
 import type { StructViewContext } from '../../spec.js';
 import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.js';
 
-/** Home's own place in the rail (the spec's `layout.start` names the same part). */
-export const HomeId = 'core.tab.home';
-
 /**
  * One load action as a well: its title (its description the header's tooltip: a header has no room for it), opened its
  * description a short muted line over its form, then its action. Open files takes drops.

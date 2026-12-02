@@ -9,7 +9,6 @@
 // checkpoint and a session restore; the scene's palette is a level of its own (plugin › Themes › Palette).
 
 import { InternalTagPrefix } from './scene.js';
-import type { PaletteValue } from './look-config.js';
 import type { Ref } from './scene-types.js';
 import type { Target } from '../features/component/target.js';
 
@@ -109,9 +108,4 @@ export function parseLayerRef(ref: Ref): { structure: Ref; id: string } | undefi
   const i = ref.lastIndexOf('/looks/');
   if (i <= 0) return undefined;
   return { structure: ref.slice(0, i), id: ref.slice(i + '/looks/'.length) };
-}
-
-/** The scene's palette: the `looks` level of a checkpoint and of a session's scene. */
-export interface PaletteLevelState {
-  readonly palette: PaletteValue;
 }

@@ -446,8 +446,6 @@ export interface StructViewerSpec {
   readonly bottomRow?: { readonly reservePx?: number };
   /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
   readonly overlay?: { readonly maxPerCorner?: number };
-  /** @deprecated The state tree is a docked panel split as Scene (viewer › State tree): ignored. */
-  readonly stateTree?: { readonly splitBelowPx?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';

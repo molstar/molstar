@@ -34,7 +34,7 @@ export interface LayoutKeeperOptions {
   readonly ephemeral?: boolean;
   readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
-  /** The stage's corners something already shows in (the legends' top right, viewer › Over the canvas). */
+  /** The stage's corners something already shows in (the legends' top right, viewer › Stage). */
   readonly occupied?: () => readonly AreaCorner[];
   /** Px the bands over the canvas take at the main area's top (viewer › Stage, Bands): a pane opens below them. */
   readonly top?: () => number;

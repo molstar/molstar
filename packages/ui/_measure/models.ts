@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The headless models `@molstar/struct-plugin` imports (packages.md, Layers): the command manager, registry, keymap and
+// The headless models `@molstar/struct-plugin` imports (the plugin's imports of `@molstar/ui` are these models only): the command manager, registry, keymap and
 // invocation, the history, the log, the status line's model and the params form model. Measured by `sizes.mjs`.
 
 export * from '../src/commands/index.js';

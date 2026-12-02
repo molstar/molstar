@@ -69,7 +69,7 @@ export class CameraModel {
   }
 
   /**
-   * Mirrors the engine's camera, compared in place: a still frame allocates nothing (plugin › Canvas › Performance);
+   * Mirrors the engine's camera, compared in place: a still frame allocates nothing (plugin › Performance);
    * a new state only when it moved.
    */
   sync(id: string | undefined, source: CameraSource) {

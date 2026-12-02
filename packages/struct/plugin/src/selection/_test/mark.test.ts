@@ -78,7 +78,7 @@ async function loadIn(color: Color) {
 const shown = () => p.models.canvas.shownMark.value;
 
 describe('the mark on the canvas (models.canvas.shownMark)', () => {
-  it('off by default (§settings-as-set): the look’s colors exactly as set; on, a green cartoon marks in sky blue, a blue one in the look’s green', async () => {
+  it('off by default (plugin › Selection › Marks): the look’s colors exactly as set; on, a green cartoon marks in sky blue, a blue one in the look’s green', async () => {
     const ref = await loadIn(Color(0x2ee81a));
     expect(p.models.canvas.look().value.marking.adaptive).toBe(false);
     await p.run('selection.set', { target: { structures: [ref], select: { address: 'A:10' } } });

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The animation runs (plugin › Animation): v5's state animations played on the engine's animation manager, whose frames
+// The animation runs (plugin › Canvas › Animation): v5's state animations played on the engine's animation manager, whose frames
 // the clock port steps. Unwind assembly, Explode units and the interpolation are v5's own; Spin structure is v5's with
 // the axis and the loop its transformer had (v5's animation fixed the axis to `[0, 0, 1]` and never ended).
 

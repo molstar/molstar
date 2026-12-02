@@ -43,9 +43,6 @@ export function historyActions(viewer: StructViewer) {
   };
 }
 
-/** The History tab's id (viewer › History and Log): the Log is its lower part. */
-export const HistoryTab = 'core.tab.history';
-
 /** The Log's kept share of the panel (0–1) in the `layout` store (`history.log`, a person's resize; a px of before: none). */
 function keptLogShare(plugin: StructViewContext['plugin']): number | undefined {
   const h = keptHistory(plugin).log;

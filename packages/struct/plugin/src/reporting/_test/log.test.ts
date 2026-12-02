@@ -44,7 +44,7 @@ describe('the log (plugin › Reporting › Log)', () => {
     });
   });
 
-  it('EC-333: a repeated entry in one run is one entry with its count; another run’s is a new one', () => {
+  it('EC-332: a repeated entry in one run is one entry with its count; another run’s is a new one', () => {
     const l = log();
     for (let i = 0; i < 3; i++)
       l.write({ text: 'Skipped', kind: 'warning', code: 'struct.test.skip', context: { run: 7 } });
@@ -89,6 +89,19 @@ describe('the log (plugin › Reporting › Log)', () => {
     l.report({ code: 'struct.test.b', severity: 'error', message: 'B', hint: 'Try another' });
     expect(l.issues.value.map((i) => i.code)).toEqual(['struct.test.b']);
     expect(l.entries.value[1]).toMatchObject({ context: { open }, detail: 'Try another' });
+  });
+
+  it('EC-333: an open with many issues, then another open: the first’s stay in the Log, `issues` (what "Show issues" lists) is the second’s only', () => {
+    const l = log();
+    for (let i = 0; i < 20; i++)
+      l.report({ code: 'struct.test.a', severity: 'warning', message: `Skipped residue ${i}`, source: '1cbs' });
+    expect(l.issues.value).toHaveLength(20);
+    l.beginOpen();
+    l.report({ code: 'struct.test.b', severity: 'error', message: 'Another', source: '2abc' });
+    expect(l.issues.value.map((i) => i.message)).toEqual(['Another']);
+    // the first open's issues are entries still
+    expect(l.entries.value).toHaveLength(21);
+    expect(l.entries.value.filter((e) => e.context?.open === 0)).toHaveLength(20);
   });
 
   it('bounded by `config.reporting.log.max`', () => {

@@ -52,9 +52,9 @@ like any other; what it needs that the root lacks is the plugin's to add.
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
-  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`, `badge`,
-  `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places), `stateTree` (State tree). The
-  default is a fresh value.
+  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
+  `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default is a fresh
+  value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.compose.duplicate-id` (the places
@@ -89,29 +89,29 @@ like any other; what it needs that the root lacks is the plugin's to add.
 when it passes none; spread it to change a part); an item its spec leaves out takes the default below. The plugin's own
 are `config.<area>.<item>` (plugin › Configuration).
 
-| Item                                                                 | Default                                                                                                          | Where                      |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                            | Layout                     |
-| `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                         | Layout, Stage              |
-| `layout.start`                                                       | none: Home when nothing is loaded                                                                                | Layout                     |
-| `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                         | Themes                     |
-| `backgroundFollowsTheme`                                             | on                                                                                                               | Themes                     |
-| `splash`                                                             | on: the glass empty mark                                                                                         | Stage                      |
-| `badge`                                                              | none; the app sets "Beta": a mark beside the name (Home's heading, Help's top)                                    | Home, Help                 |
-| `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, Snapshots, Export, `'...'`, History, Settings, Help; `'...'`; none | Composition, Places        |
-| `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                            | Stage › Playback, Story    |
-| `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                           | Command menu               |
-| `selection.summary.namedStructures`, `oneOpen`, `superposeReference` | 3; on; `first`                                                                                                   | Selection                  |
-| `restoreMs`                                                          | 8,000                                                                                                            | Selection › Bar, Snapshots |
-| `markdown.maxImageHeight`                                            | 320 px                                                                                                           | Markdown, Story            |
-| `legends.show`, `max`                                                | off; 3                                                                                                           | Looks                      |
-| `hoverLabel`                                                         | `bottom-right`; `top-right`, `cursor`, `auto`                                                                    | Stage                      |
-| `settings.behaviorsFirst`                                            | the focus's surroundings                                                                                         | Settings                   |
-| `export.frame.maxWaitMs`                                             | 2,000                                                                                                            | Export                     |
-| `busy.showAfterMs`                                                   | 1,000                                                                                                            | Stage                      |
-| `bottomRow.reservePx`                                                | 160                                                                                                              | Stage                      |
-| `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                          | Places                     |
-| `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                  | Layout                     |
+| Item                                                                 | Default                                                                                                                                 | Where                      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
+| `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
+| `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
+| `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
+| `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
+| `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
+| `badge`                                                              | none; the app sets "Beta": a mark beside the name (Home's heading, Help's top)                                                          | Home, Help                 |
+| `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, State tree, Snapshots, Animation, Export, `'...'`, History, Settings, Help; `'...'`; none | Composition, Places        |
+| `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                                                   | Stage › Playback, Story    |
+| `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                                                  | Command menu               |
+| `selection.summary.namedStructures`, `oneOpen`, `superposeReference` | 3; on; `first`                                                                                                                          | Selection                  |
+| `restoreMs`                                                          | 8,000                                                                                                                                   | Selection › Bar, Snapshots |
+| `markdown.maxImageHeight`                                            | 320 px                                                                                                                                  | Markdown, Story            |
+| `legends.show`, `max`                                                | off; 3                                                                                                                                  | Looks                      |
+| `hoverLabel`                                                         | `bottom-right`; `top-right`, `cursor`, `auto`                                                                                           | Stage                      |
+| `settings.behaviorsFirst`                                            | the focus's surroundings                                                                                                                | Settings                   |
+| `export.frame.maxWaitMs`                                             | 2,000                                                                                                                                   | Export                     |
+| `busy.showAfterMs`                                                   | 1,000                                                                                                                                   | Stage                      |
+| `bottomRow.reservePx`                                                | 160                                                                                                                                     | Stage                      |
+| `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                                                 | Places                     |
+| `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                                         | Layout                     |
 
 ## Layout
 
@@ -405,14 +405,14 @@ the view draws it.
   (URL, format with Zip and Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s
   (`source`: files, its default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the
   command's own part params, a format v5's first of its kind with Auto an added option; a file the part's kind's;
-  nothing beside the source: the periodic box is Open files', an `.xsc` opened after the trajectory, as in v5); Download data
-  the root's `Download` transformer's (URL with its example, Label, Is Binary while As Response is off, As Response,
-  Decompress: `data.download`, the data node only); Paste data `data.load-data` (data, format, Options), named for what
-  it takes. An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions); a test
-  compares each well with v5's action over the same engine, field by field (`home-fidelity.test.ts`; a model's bond
-  providers are v5's too), and source by source: what a well adds beside v5's is only the plugin's own options, never a
-  field of another source. An extension's action takes its command's own params. A well is made again only when the
-  formats it lists change, keeping what was typed. Extensions' own sections go in the `home-import` slot, under the
+  nothing beside the source: the periodic box is Open files', an `.xsc` opened after the trajectory, as in v5); Download
+  data the root's `Download` transformer's (URL with its example, Label, Is Binary while As Response is off, As
+  Response, Decompress: `data.download`, the data node only); Paste data `data.load-data` (data, format, Options), named
+  for what it takes. An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions);
+  a test compares each well with v5's action over the same engine, field by field (`home-fidelity.test.ts`; a model's
+  bond providers are v5's too), and source by source: what a well adds beside v5's is only the plugin's own options,
+  never a field of another source. An extension's action takes its command's own params. A well is made again only when
+  the formats it lists change, keeping what was typed. Extensions' own sections go in the `home-import` slot, under the
   wells.
 - **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
   line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
@@ -1583,9 +1583,9 @@ is DOM-free (`help-model.ts`, tested in Node). `help.show` (the `viewer` extensi
 opens it. The body is `@molstar/ui`'s `HelpView` (ui commands §6.6) over a `KeysModel` on the plugin's command manager;
 its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays while the keys scroll).
 
-- **The status line of Basics**: with `viewerSpec.badge` (the app's "Beta") a line over the Basics says Struct* is new and
-  still tested, feedback welcome, v5's viewer available; none without. Why: the status is the spec's, one field every
-  place that names the app reads (`views/status-badge.tsx`).
+- **The status line of Basics**: with `viewerSpec.badge` (the app's "Beta") a line over the Basics says Struct* is new
+  and still tested, feedback welcome, v5's viewer available; none without. Why: the status is the spec's, one field
+  every place that names the app reads (`views/status-badge.tsx`).
 - **Basics** (`HelpBasics`): load, select, focus, color, show as, image (v5's help sections), commands, undo; each a
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).

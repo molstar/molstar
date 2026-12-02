@@ -631,8 +631,8 @@ describe("the app's Model Archive (lazy)", () => {
       viewer.shell.setArea(1200, 800);
       const { loadPaneChrome } = await import('@molstar/struct-viewer/panes');
       await loadPaneChrome();
-      // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (testing rules
-      // §ci-enforces; 50 macrotasks were too few under load)
+      // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (a wait is a generous budget:
+      // CI is slower than a laptop; 50 macrotasks were too few under load)
       await vi.waitFor(
         async () => {
           await settle();

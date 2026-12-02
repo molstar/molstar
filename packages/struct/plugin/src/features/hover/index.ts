@@ -371,7 +371,7 @@ export const Hover: StructFeature = {
   labels: CoreLabels,
   models(ctx) {
     const config = ctx.config.interaction;
-    // the providers' budget timed on the clock port (plugin › Hover › Label lines): a test's manual clock bounds nothing
+    // the providers' budget timed on the clock port (plugin › Interaction › Labels): a test's manual clock bounds nothing
     const labels = new LabelRegistry(
       [...ctx.labels, engineLabels(ctx.engine)],
       config.labels,

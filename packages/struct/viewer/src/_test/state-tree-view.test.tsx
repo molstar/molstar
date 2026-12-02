@@ -77,7 +77,7 @@ const click = async (el: HTMLElement) => {
   flush();
   await settle();
 };
-// waited on, a busy machine's budget (testing rules §ci-enforces), not 50 macrotasks
+// waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 50 macrotasks
 const until = (test: () => boolean) =>
   vi.waitFor(
     () => {

@@ -13,7 +13,7 @@ import { DomProbe, flush, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { ParamsForm } from '../params-form.js';
 
-// The form's performance representative (packages.md, The params form): a representation's full form, about 60 params at
+// The form's performance representative (the params form): a representation's full form, about 60 params at
 // three levels (the top, a group, a group in it), renders, and an edit re-renders the changed field only.
 
 let rendered = 0;

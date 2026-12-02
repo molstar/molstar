@@ -21,7 +21,7 @@ import type { StructTargetReader } from '../../../selection/reader.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { atomLoci, click, hover, Leave, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
-// The marks on the canvas (plugin › Engine bridge › What it gives the engine; plugin › Interaction › Granularity): the
+// The marks on the canvas (plugin › Engine bridge; plugin › Interaction › Granularity): the
 // canvas picks a representation's atoms, a component's substructure; the hover is lit, the selection marked, a click
 // runs its command with a target on the scene's structure.
 let p: PointerTestPlugin;

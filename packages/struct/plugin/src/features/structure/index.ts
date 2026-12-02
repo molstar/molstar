@@ -535,7 +535,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
   ];
 }
 
-/** A unit cell's path edit refuses as a representation's does (plugin › Scene › Edit). */
+/** A unit cell's path edit refuses as a representation's does (plugin › Scene › Commands). */
 const UnitCellPathCodes = {
   noPath: 'struct.representation.no-path',
   badValue: 'struct.representation.bad-value',

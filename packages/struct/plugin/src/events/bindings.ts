@@ -150,7 +150,7 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
       if (g.surface === 'canvas' && (ctx.models as { tool?: { value: unknown } }).tool?.value) return undefined;
       const selection = (ctx.models as { selection?: { mode: { value: string } } }).selection;
       const command = bindingFor(table, g, selection?.mode.value ?? 'interact');
-      // a double click on nothing runs not again what its first click ran (plugin › Events › A double click)
+      // a double click on nothing runs not again what its first click ran (plugin › Events › Pointer)
       if (!command || command === g.ran) return undefined;
       const args = argsOf(command, g);
       if (!args) return undefined;

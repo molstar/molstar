@@ -16,7 +16,7 @@
 
 import { type Column, isColumn, type Value } from '@molstar/core/repr/tree';
 import type { Asset } from '@molstar/core/util/assets';
-import { idToRef, refToId } from './ref-id.js';
+import { refToId } from './ref-id.js';
 
 export const AssetKey = '_asset';
 
@@ -94,8 +94,3 @@ export function decodeValue(v: Value, ctx: DecodeContext): unknown {
 
 /** A param name as the session writes it (its key escaped as a record's). */
 export const paramKey = escapeKey;
-
-/** The ref an id names on open: the decoded one, else a new one from `fresh`. */
-export function refOfId(id: string, fresh: () => string): string {
-  return idToRef(id) ?? fresh();
-}

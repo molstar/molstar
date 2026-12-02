@@ -110,7 +110,7 @@ function containsComposed(outer: Element, inner: Element | undefined): boolean {
 }
 
 /**
- * Whether the key comes from what keeps its own Escape: a text field (it may clear itself; viewer › Escape: what has the
+ * Whether the key comes from what keeps its own Escape: a text field (it may clear itself; viewer › Command menu, Escape's one order: what has the
  * focus first), or a surface the layer was not opened from (a window, another dialog or floating layer), found along the
  * composed path (a shadow root's too). A layer opened from a dialog (a select in a popover) still takes the Escape from
  * it.

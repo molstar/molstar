@@ -54,7 +54,7 @@ const click = async (el: HTMLElement) => {
 
 /** The chunk loaded (its first import compiles it: a while in the test's module runner). */
 async function until(found: () => unknown) {
-  // waited on, a busy machine's budget (testing rules §ci-enforces), not 2 s
+  // waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 2 s
   await vi.waitFor(
     () => {
       flush();

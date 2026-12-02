@@ -109,7 +109,7 @@ export interface ParamPathCodes {
 }
 
 /**
- * `params` with the value at `path` (dot-separated) replaced (plugin › Scene › Edit): each segment one of the params'
+ * `params` with the value at `path` (dot-separated) replaced (plugin › Scene › Commands): each segment one of the params'
  * own keys (`Object.hasOwn`: never a prototype's), a mapped param's `name` one of its choices, its `params` then the
  * new choice's defaults; the leaf checked against its definition where the cell has one (a number in its range, a
  * select's option, a color, …). Why one helper: every update by path (representations, volumes, particles, an
