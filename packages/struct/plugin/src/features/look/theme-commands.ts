@@ -98,7 +98,7 @@ export function themeCommands(
       }
     }
     if (found === 0) throw codedError('struct.theme.no-representation', 'Nothing shown there to color');
-    if (changed) await commitChecked(engine, b, { updated });
+    if (changed) await commitChecked(engine, b, { updated }, provider.label);
     const note = skipped ? ` (skipped ${skipped} structure${skipped === 1 ? '' : 's'} it does not apply to)` : '';
     if (!changed) return Unchanged(`Already colored by ${provider.label}${note}`);
     // the step says what was done to what (plugin › History, Step labels); its row's target is in the label

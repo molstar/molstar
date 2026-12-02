@@ -11,6 +11,7 @@ import type { StateObjectCell } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { CommandResult } from '@molstar/ui/commands/types';
+import { codeMessage } from '../reporting/codes.js';
 import { type CodedError, codedError } from '../reporting/errors.js';
 import type { StructSceneModel } from './scene.js';
 import type { Ref, SceneNode, SceneNodeKind } from './scene-types.js';
@@ -52,41 +53,72 @@ export function setCellVisible(engine: PluginContext, ref: Ref, visible: boolean
 export async function updateCellParams(engine: PluginContext, ref: Ref, params: object): Promise<boolean> {
   const cell = cellOf(engine, ref);
   if (sameValue(cell.transform.params, params)) return false;
-  await commitChecked(engine, engine.build().to(ref).update(params), { updated: [ref] });
+  await engine.build().to(ref).update(params).commit();
+  return true;
+}
+
+/**
+ * `updateCellParams` for a write that can fail on a property the cell needs (a representation's theme, a component's
+ * query): a cell that failed fails the run (`commitChecked`). The other writers (trajectory frames, models and
+ * assemblies, volume streaming) keep the unchecked one: a failure there is not a property's.
+ */
+export async function updateCellParamsChecked(
+  engine: PluginContext,
+  ref: Ref,
+  params: object,
+  label?: string,
+): Promise<boolean> {
+  const cell = cellOf(engine, ref);
+  if (sameValue(cell.transform.params, params)) return false;
+  await commitChecked(engine, engine.build().to(ref).update(params), { updated: [ref] }, label);
   return true;
 }
 
 /**
  * Commits `b`, then checks the cells it touched (plugin › Reporting › Errors: a failed cell fails the run): the engine
  * logs a cell that failed (a theme's property fetch that rejected, a visual that threw) and the commit resolves, so
- * the command would end "done". A cell of `updated` or `created` in error fails with `struct.properties.failed`
- * carrying its error text, after the commit is undone by hand: each updated cell gets its params back (re-made) and
- * each created one is deleted, so the previous look stays (`revertOnError` drops the cells' error text with the
- * revert; the text is read first here).
+ * the command would end "done". A cell of `updated` or `created` that was fine before and is in error after fails
+ * with `struct.properties.failed` ("<label>" failed: its error text; `label` the theme's, else the cell's). Inside a
+ * state transaction (a lane run's) that is all: the transaction reverts its updates and history restores its
+ * checkpoint. Outside one the commit is undone by hand (updated cells get the params they had when this began, made
+ * again; created ones are deleted: `revertOnError` drops the error text with the revert).
  */
 export async function commitChecked(
   engine: PluginContext,
   b: { commit(): Promise<unknown> },
   touched: { readonly updated?: readonly Ref[]; readonly created?: readonly Ref[] },
+  label?: string,
 ): Promise<void> {
-  const cells = engine.state.data.cells;
+  const data = engine.state.data;
+  const cells = data.cells;
+  const refs = [...(touched.updated ?? []), ...(touched.created ?? [])];
+  // read as late as there is a hook: after the caller's awaits, as the commit starts
   const old = new Map<Ref, object>();
-  for (const ref of touched.updated ?? []) {
-    const params = cells.get(ref)?.transform.params;
-    if (params) old.set(ref, params as object);
+  const faulty = new Set<Ref>();
+  const labels = new Map<Ref, string>();
+  for (const ref of refs) {
+    const cell = cells.get(ref);
+    if (!cell) continue;
+    if (cell.status === 'error') faulty.add(ref);
+    if (cell.obj?.label) labels.set(ref, cell.obj.label);
+    if ((touched.updated ?? []).includes(ref) && cell.transform.params) old.set(ref, cell.transform.params as object);
   }
   await b.commit();
-  const failed = [...old.keys(), ...(touched.created ?? [])].filter((r) => cells.get(r)?.status === 'error');
+  const failed = refs.filter((r) => cells.get(r)?.status === 'error' && !faulty.has(r));
   if (failed.length === 0) return;
-  const text = cells.get(failed[0])?.errorText ?? 'a step failed';
-  const undo = engine.build();
-  for (const ref of failed) {
-    const params = old.get(ref);
-    if (params) undo.to(ref).update(params as never);
-    else undo.delete(ref);
+  const first = failed[0];
+  const text = (cells.get(first)?.errorText ?? 'a step failed').replace(/^Error: /, '');
+  const what = label ?? labels.get(first) ?? cells.get(first)?.transform.transformer.definition.display.name ?? first;
+  if (!data.isInTransaction) {
+    const undo = engine.build();
+    for (const ref of failed) {
+      const params = old.get(ref);
+      if (params) undo.to(ref).update(params as never);
+      else undo.delete(ref);
+    }
+    await undo.commit();
   }
-  await undo.commit();
-  throw codedError('struct.properties.failed', text.replace(/^Error: /, ''));
+  throw codedError('struct.properties.failed', codeMessage('struct.properties.failed', { label: what, message: text }));
 }
 
 export async function removeCell(engine: PluginContext, ref: Ref) {

@@ -214,11 +214,14 @@ describe('RCSB validation report (Struct*)', () => {
         .filter((c: any) => c.transform.transformer.id.endsWith('structure-representation-3d'))
         .map((c: any) => c.transform.params.colorTheme.name);
     const before = colorThemes();
+    const steps = p.models.history.steps.value.length;
     expect(before.length).toBeGreaterThan(0);
     const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/Not served/);
     await p.settle();
     expect(colorThemes()).toEqual(before);
+    // no step is left for the failed run
+    expect(p.models.history.steps.value.length).toBe(steps);
   });
 });

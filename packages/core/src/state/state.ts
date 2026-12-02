@@ -322,6 +322,10 @@ class State {
   }
 
   private inTransaction = false;
+  /** Whether a `transaction` is open: its end reverts the updates made inside it when one failed. */
+  get isInTransaction() {
+    return this.inTransaction;
+  }
   private inTransactionError = false;
 
   /** Apply series of updates to the state. If any of them fail, revert to the original state. */

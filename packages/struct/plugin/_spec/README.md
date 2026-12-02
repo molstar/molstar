@@ -1232,11 +1232,14 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 - **Engine errors are wrapped at the bridge** (`bridge.run(code, work, message)`, `wrapEngineError`): a coded error with
   the plugin's code and message, the engine's message as `detail`, the original as `cause`; a coded error passes through
   unchanged. An engine error log line is `struct.engine.error`; a cell that failed, `struct.engine.cell-failed`.
-- **A commit's failed cell fails the run** (`commitChecked`, `models/scene-edit.ts`; `updateCellParams`, `color-by`,
-  `representation.set`'s new representation): the engine logs a cell that failed and the commit resolves, so the command
-  checks the cells it touched, undoes the commit by hand (updated cells get their params back, created ones are deleted;
-  `revertOnError` drops the error text with the revert) and throws `struct.properties.failed` with the text. Why: a pill
-  "Colored by …" over a 503 says the opposite of what happened.
+- **A commit's failed cell fails the run** (`commitChecked`, `models/scene-edit.ts`; `color-by`, `representation.set`
+  and `.update`, the shape and component writes through `updateCellParamsChecked`; trajectory frames, models and
+  assemblies and volume streaming keep the unchecked `updateCellParams`: their failures are not a property's): the
+  engine logs a cell that failed and the commit resolves, so the command checks the cells it touched (those already in
+  error before are not blamed) and throws `struct.properties.failed` through the catalog's message ("<theme or cell>"
+  failed: the error text). In a lane run's state transaction that is all (the transaction reverts, history restores its
+  checkpoint: two tree updates); outside one the commit is undone by hand (params back, created cells deleted;
+  `revertOnError` drops the error text). Why: a pill "Colored by …" over a 503 says the opposite of what happened.
 - **Cancellation is `aborted`** (`abortedError`), never a failure.
 
 ### Security
