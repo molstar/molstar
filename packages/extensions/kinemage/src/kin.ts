@@ -2,6 +2,7 @@
  * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author ReliaSolve <russ@reliasolve.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { RuntimeContext, Task } from '@molstar/core/task';
@@ -21,7 +22,7 @@ import { Shape } from '@molstar/model/model/shape';
 import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import type { KinemageVisibilityState } from '@molstar/kinemage-extension/behavior';
+import type { KinemageVisibilityState } from '@molstar/kinemage-extension/model';
 
 export type KinData = {
   source: Kinemage;

@@ -111,7 +111,7 @@ export const Imported = story({ step: 'imported' }, [
 /** Fetching: the service never answers here. */
 export const Fetching = story({ step: 'listed', mode: 'never' }, [
   ...section,
-  "check: Load Record busy with the record read; the stage's status pill shows the read.",
+  'check: Load Record busy (a spinner) and the stage\'s status pill "List a Zenodo record\'s files" with a spinner and a cancel.',
 ]);
 
 /** The service failing: the status line names it. */
@@ -123,7 +123,7 @@ export const Failed = story({ step: 'listed', mode: 'fails' }, [
 /** A record that does not exist. */
 export const Unknown = story({ step: 'listed', record: '1' }, [
   ...section,
-  'check: the stage\'s status pill: "Zenodo has no record 1", with Show; the form kept.',
+  'check: the stage\'s status pill in the danger color: "Zenodo has no record 1", with Retry and Show; the form kept with the id.',
 ]);
 
 /** Narrow: the sheet. */

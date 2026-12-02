@@ -161,13 +161,13 @@ export const TunnelsLoaded = tunnelStory('loaded', 'answers', [
 /** Reading: ChannelsDB never answers here. */
 export const TunnelsFetching = tunnelStory('loaded', 'never', [
   ...home,
-  "check: Load Tunnels busy; the stage's status pill shows the read.",
+  'check: the stage\'s status pill "Load tunnels" with a spinner while ChannelsDB is awaited; no tunnel drawn.',
 ]);
 
 /** ChannelsDB failing: the status pill names it. */
 export const TunnelsFailed = tunnelStory('loaded', 'fails', [
   ...home,
-  'check: the stage\'s status pill in the danger color: "ChannelsDB has no tunnels for …: 503 Service Unavailable", with Retry; no tunnel drawn.',
+  'check: the stage\'s status pill in the danger color: "ChannelsDB has no tunnels for 1tqn: 503 Service Unavailable", with Retry and Show; no tunnel drawn.',
 ]);
 
 /** The inspector's Charges for a structure with partial charges: the charge set. */

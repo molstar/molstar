@@ -26,7 +26,7 @@ const toCanvas = async (c: ExtensionContext) => {
 
 /** Settings › Canvas › Background: the presets. */
 export const Presets = extensionStory({ entry, load: { fixture: '1cbs_full.bcif' }, steps: toCanvas }, [
-  "check: Canvas › Background open, its Presets listing Off, Light Radial Gradient, Normal Cells Image and Purple Nebula Skybox beside the background's own params.",
+  'check: Canvas › Background open: Color, Transparent and Presets (reading "Off", Environment "Off"); the Presets menu lists Off, Light Radial Gradient, Normal Cells Image and Purple Nebula Skybox.',
 ]);
 
 /** A style applied: the Purple Nebula skybox behind the structure. */

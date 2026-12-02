@@ -81,12 +81,12 @@ export const Quality = story('answers', [
 
 /** Reading: PDBe never answers here. */
 export const Fetching = story('never', [
-  "check: the stage's status pill shows the report being read; the structure keeps its color.",
+  'check: the stage\'s status pill "Color by" with a spinner and a cancel while PDBe is awaited; the structure keeps its element colors.',
 ]);
 
 /** PDBe failing: the pill names it. */
 export const Failed = story('fails', [
-  "check: the stage's status pill in the danger color: the report could not be read (503 Service Unavailable); the structure keeps its color.",
+  'check: PDBe answered 503, yet the pill still ends "Colored by Structure Quality Report" and the structure keeps its element colors: the failure shows only in the browser console (an extension gap, reported).',
 ]);
 
 /** Narrow: the sheet. */

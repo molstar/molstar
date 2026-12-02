@@ -16,8 +16,8 @@ import { State } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
-import { ConfidenceTrackId, ModelArchive } from '@molstar/model-archive-extension/struct-plugin';
-import { ModelArchiveViews, PaePlaceIds } from '@molstar/model-archive-extension/struct-viewer';
+import { ConfidenceTrackId } from '@molstar/model-archive-extension/struct-plugin';
+import { PaePlaceIds } from '@molstar/model-archive-extension/struct-viewer';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import {
   createStructViewer,
@@ -29,6 +29,7 @@ import {
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewEmpty } from '@molstar/ui/shell/view-frame';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
@@ -227,7 +228,10 @@ function story(options: Options, notes: readonly string[]): StoryObj {
         queueMicrotask(async () => {
           const r = await createRealPlugin({
             assets: afdbAssets(options.service ?? 'answers'),
-            spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), ModelArchive] }),
+            spec: (base) => ({
+              ...base,
+              extensions: [...(base.extensions ?? []), ExtensionEntries.modelArchive.plugin],
+            }),
           });
           if (gone) return void r.dispose();
           made = r;
@@ -235,7 +239,7 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           const spec = {
             ...base,
             places: [...base.places, ...(options.twoPanes ? [OtherPane] : [])],
-            extensions: [ModelArchiveViews],
+            extensions: [ExtensionEntries.modelArchive.viewer],
             stagePane: { ...base.stagePane, floating: { width: 420, height: 420, inset: 12 } },
           };
           viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });

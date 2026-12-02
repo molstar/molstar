@@ -27,7 +27,7 @@ async function toTheRow(ctx: ExtensionContext, pick: boolean) {
 }
 
 const row = [
-  'check: Other, opened: "Membrane" with the layers icon and an eye at its end; nothing is computed until it is shown.',
+  'check: Other, opened: "Membrane" with the layers icon, its line "Loads when opened" until the part loads; nothing is computed until it is shown.',
 ];
 
 /** The row of a protein structure, the part not yet loaded. */
@@ -61,8 +61,19 @@ export const Shown = extensionStory(
   ],
 );
 
-/** Narrow: the sheet. */
+/** Narrow: the sheet (the tree shows three rows at a time there, so the membrane is placed by the command). */
 export const Narrow = extensionStory(
-  { entry, load: { fixture: '1cbs_full.bcif' }, width: '380px', height: '720px', steps: (c) => toTheRow(c, true) },
-  [...row, 'check: at 380 px the row and the inspector fit; nothing overflows.'],
+  {
+    entry,
+    load: { fixture: '1cbs_full.bcif' },
+    width: '380px',
+    height: '720px',
+    steps: async (c) => {
+      await c.viewer.run('view.open', { view: 'scene' });
+      await c.plugin.extensions.load('anvil');
+      await c.viewer.run('anvil.show', { structure: c.structure() });
+      await c.tick();
+    },
+  },
+  ['check: at 380 px the Scene sheet and the canvas fit, the membrane drawn about the protein; nothing overflows.'],
 );

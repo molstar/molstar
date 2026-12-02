@@ -97,7 +97,9 @@ export const ChemicalComponent = extensionStory({ entry, load: ccd(), steps: (c)
 /** The model superposed on the ideal: both shown. */
 export const Superposed = extensionStory(
   { entry, load: ccd({ showOriginalCoordinates: false, shownCoordinateType: 'both' }), steps: (c) => c.tick() },
-  ["check: the model's atoms over the ideal's (superposed, both shown): the two drawings coincide."],
+  [
+    'check: one acetate drawing ("2 structures · 8 atoms", the pill "Loaded data (2)"): the model\'s atoms coincide with the ideal\'s, both shown.',
+  ],
 );
 
 const inspect = async (c: ExtensionContext) => {

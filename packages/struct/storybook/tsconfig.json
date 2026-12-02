@@ -8,10 +8,7 @@
     "noEmit": true,
     "rootDir": "../../..",
     "types": ["node", "webxr", "vite/client"],
-    "jsxImportSource": "@molstar/ui/dom",
-    // Kinemage's sources reach v5's React controls (`ui.tsx`), which this project's JSX runtime cannot check: its entry
-    // is read from the built declarations (`tsc -b` first), as a consumer reads it.
-    "paths": { "@molstar/kinemage-extension/struct-plugin": ["../../extensions/kinemage/lib/struct-plugin.d.ts"] }
+    "jsxImportSource": "@molstar/ui/dom"
   },
   "include": ["src/**/*", "_test/**/*"]
 }

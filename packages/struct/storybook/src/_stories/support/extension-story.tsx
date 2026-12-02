@@ -48,7 +48,7 @@ export type ServiceMode = 'answers' | 'fails' | 'never';
 
 /**
  * A stand-in service in the asset manager: the URLs `answer` knows (by their text) are read from its bodies as a
- * service would send them; fixtures and every other location go on as the stories' manager reads them.
+ * service would send them; fixtures and the other schemes go on as the stories' manager reads them, any other http(s) address fails.
  */
 export function standInService(
   mode: ServiceMode,
@@ -61,14 +61,21 @@ export function standInService(
       type: T,
       options?: boolean | AssetManager.ResolveOptions,
     ): Task<Asset.Wrapper<T>> {
-      if (!Asset.isUrl(asset) || !prefixes.some((p) => asset.url.startsWith(p)))
+      if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
+      if (!prefixes.some((p) => asset.url.startsWith(p))) {
+        // a public address the stand-in does not serve is never read: a story reaches no network
+        if (/^https?:/i.test(asset.url))
+          return Task.create(`Read ${asset.url}`, async () => {
+            throw new Error(`Not served: ${asset.url} (a story reaches no network)`);
+          });
         return super.resolve(asset, type, options);
+      }
       const url = asset.url;
       return Task.create(`Read ${url}`, async (rt) => {
         if (mode === 'never') await new Promise(() => {});
         if (mode === 'fails') throw new Error('503 Service Unavailable');
         const body = answer(url);
-        if (body === undefined) throw new Error(`Not served: ${url}`);
+        if (body === undefined) throw new Error(`404 Not Found: ${url}`);
         return super.resolve(Asset.File(new File([body as BlobPart], 'answer')), type, options).runInContext(rt);
       });
     }
@@ -151,25 +158,38 @@ export function extensionStory(options: ExtensionStoryOptions, notes: readonly s
         let viewer: StructViewer | undefined;
         let made: RealPlugin | undefined;
         let gone = false;
+        // the plugin is disposed exactly once, whichever of the cleanup and the setup comes first: the setup disposes it
+        // itself when the story went away before the viewer was made (cleanup leaves what is being built to it)
+        let disposed = false;
+        const disposePlugin = async () => {
+          if (disposed || !made) return;
+          disposed = true;
+          await made.dispose();
+        };
         onCleanup(() => {
           gone = true;
-          void viewer?.dispose().then(() => made?.dispose());
-          if (!viewer) void made?.dispose();
+          if (viewer) void viewer.dispose().finally(disposePlugin);
         });
         const host = (<div data-real={options.entry.id} style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({
-            ...(options.assets ? { assets: options.assets } : {}),
+            // no stand-in given: the fixtures only, any public address refused (a story reaches no network)
+            assets: options.assets ?? standInService('answers', () => undefined, []),
             ...(options.config ? { config: options.config } : {}),
             spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), ...parts.plugin] }),
           });
-          if (gone) return void r.dispose();
           made = r;
+          if (gone) return void disposePlugin();
           const base = DefaultStructViewerSpec();
           const withParts = { ...base, extensions: [...(base.extensions ?? []), ...parts.viewer] };
           const spec = options.viewerSpec ? options.viewerSpec(withParts) : withParts;
-          viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });
-          if (gone) return void viewer.dispose().then(() => r.dispose());
+          try {
+            viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });
+          } catch (e) {
+            await disposePlugin();
+            throw e;
+          }
+          if (gone) return void viewer.dispose().finally(disposePlugin);
           real.set(r);
           if (options.load) await loadFirst(r, options.load);
           await r.plugin.settle();

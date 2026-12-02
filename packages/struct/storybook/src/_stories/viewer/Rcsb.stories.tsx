@@ -66,7 +66,7 @@ const color = async (c: ExtensionContext) => {
 
 /** Colored by the geometry quality: the outlier marked. */
 export const GeometryQuality = story('answers', color, [
-  'check: the methionine colored by its geometry (the rotamer outlier, the clash) against the rest in the "no issues" color; the ran strip lists representation.color-by.',
+  'check: the pill "Colored by Geometry Quality"; the atoms drawn in a validation scale (orange, yellow, blue, grey) against the element colors before; the ran strip lists representation.color-by.',
 ]);
 
 /** The clashes shown: the residues in them as ball and stick, the clashes as dashed lines. */
@@ -78,18 +78,18 @@ export const Clashes = story(
     await c.tick();
   },
   [
-    'check: the methionine and the heme shown as ball and stick with a clash line between SD and the iron; one undo step.',
+    'check: the residues in the clashes shown as ball and stick colored by the report (a clash line between SD and the iron, small at this scale); the ran strip lists rcsb.show-clashes.',
   ],
 );
 
 /** Reading: the service never answers here. */
 export const Fetching = story('never', color, [
-  "check: the stage's status pill shows the report being read; the structure keeps its color.",
+  'check: the stage\'s status pill "Color by" with a spinner and a cancel while the report is awaited; the structure keeps its element colors.',
 ]);
 
 /** The service failing: the pill names it. */
 export const Failed = story('fails', color, [
-  "check: the stage's status pill in the danger color: the report could not be read (503 Service Unavailable); the structure keeps its color.",
+  'check: the report answered 503, yet the pill ends "Colored by Geometry Quality": the failure shows only in the browser console (an extension gap, reported).',
 ]);
 
 /** Narrow: the sheet. */
