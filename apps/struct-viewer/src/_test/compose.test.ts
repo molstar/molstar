@@ -895,3 +895,9 @@ describe('the app: extensions’ icons', () => {
     expect(pae[0]![1].icon?.startsWith('<')).toBe(true);
   });
 });
+
+describe('the app: status', () => {
+  it('is beta: its viewer spec carries the badge Home and Help show (viewer › Home)', () => {
+    expect(appViewerSpec({ embedded: false }).badge).toBe('Beta');
+  });
+});

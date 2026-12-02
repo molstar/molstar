@@ -52,7 +52,7 @@ like any other; what it needs that the root lacks is the plugin's to add.
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
-  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
+  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`, `badge`,
   `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places), `stateTree` (State tree). The
   default is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
@@ -97,6 +97,7 @@ are `config.<area>.<item>` (plugin › Configuration).
 | `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                         | Themes                     |
 | `backgroundFollowsTheme`                                             | on                                                                                                               | Themes                     |
 | `splash`                                                             | on: the glass empty mark                                                                                         | Stage                      |
+| `badge`                                                              | none; the app sets "Beta": a mark beside the name (Home's heading, Help's top)                                    | Home, Help                 |
 | `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, Snapshots, Export, `'...'`, History, Settings, Help; `'...'`; none | Composition, Places        |
 | `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                            | Stage › Playback, Story    |
 | `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                           | Command menu               |
@@ -1582,6 +1583,9 @@ is DOM-free (`help-model.ts`, tested in Node). `help.show` (the `viewer` extensi
 opens it. The body is `@molstar/ui`'s `HelpView` (ui commands §6.6) over a `KeysModel` on the plugin's command manager;
 its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays while the keys scroll).
 
+- **The status line of Basics**: with `viewerSpec.badge` (the app's "Beta") a line over the Basics says Struct* is new and
+  still tested, feedback welcome, v5's viewer available; none without. Why: the status is the spec's, one field every
+  place that names the app reads (`views/status-badge.tsx`).
 - **Basics** (`HelpBasics`): load, select, focus, color, show as, image (v5's help sections), commands, undo; each a
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).

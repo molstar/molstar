@@ -290,7 +290,7 @@ export async function createStructViewer(
         (t, i): ShellViewDef => ({
           id: t.id,
           title: t.label,
-          ...(t.heading ? { heading: t.heading } : {}),
+          ...(t.heading ? { heading: () => t.heading!(viewer) } : {}),
           icon: t.icon,
           order: i,
           place: t.dock ?? 'strip',

@@ -62,7 +62,7 @@ export interface RailTabPart extends PartBase {
   readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
   readonly fill?: boolean;
   /** Its header when it differs from its label: a view (Home's wordmark). */
-  readonly heading?: () => Child;
+  readonly heading?: (viewer: StructViewer) => Child;
 }
 
 /**
@@ -395,6 +395,11 @@ export interface StructViewerSpec {
    * Settings still wins; default on.
    */
   readonly backgroundFollowsTheme?: boolean;
+  /**
+   * A status mark by the app's name ("Beta"): Home's heading and Help show it; none by default, the app sets it
+   * (viewer › Composition).
+   */
+  readonly badge?: string;
   /** The glass empty mark (the only splash); default on. */
   readonly splash?: boolean;
   /** The one list of contributions: the built-ins' parts and extensions'. */

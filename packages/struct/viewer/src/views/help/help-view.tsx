@@ -20,6 +20,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, For, onCleanup, watch } from '@molstar/ui/dom';
 import { PinnedHeader, ViewHeading, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
+import { StatusBadge } from '../status-badge.js';
 import { type HelpBasic, HelpModel, type HelpReaders } from './help-model.js';
 
 /** The keys that work everywhere in the viewer (its Escape ladder, the focus's Tab). */
@@ -94,6 +95,12 @@ export const helpPanel = (readers: HelpReaders) =>
             introMatches={derive(model.basics, (b) => b.length > 0)}
             intro={() => (
               <section aria-label="Basics">
+                {viewer.spec.badge ? (
+                  <div class="msui-block" data-help-badge="">
+                    <StatusBadge text={viewer.spec.badge} /> Struct* is new and still being tested: feedback is welcome,
+                    and Mol*’s v5 viewer stays available.
+                  </div>
+                ) : null}
                 <ViewHeading>Basics</ViewHeading>
                 <For each={model.basics} by={(b) => b.id}>
                   {(b) => <Basic model={model} basic={b} />}

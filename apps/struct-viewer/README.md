@@ -1,5 +1,8 @@
 # Struct\* viewer
 
+**Beta**: Struct\* is new and still being tested; feedback is welcome, and Mol\*'s v5 viewer stays available. The app
+sets `viewerSpec.badge` ("Beta"), which Home's heading and Help show.
+
 The Struct\* app: `@molstar/struct-plugin` and its default UI, built by `scripts/esbuild/app.mjs`.
 
 ## Byte budgets
