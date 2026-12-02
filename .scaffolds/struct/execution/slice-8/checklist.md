@@ -15,7 +15,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
         Polyhedron, streaming params, the camera's easing, Reset Axes, `checkExisting`, image quality
 - [x] **CLEAN-ROOM** (strong, `04c98fe7d`; added 2026-12-01, the author: "let's schedule a lane for this right now") the 15
       files of its brief (test-harness, model-archive, model-export, kinemage) re-implemented, `briefs/clean-room.md`
-- [ ] **MEMORY** (added 2026-12-01, the author: "we need to figure out what tests take 15+GB of memory like currently
+- [x] **MEMORY** (`0005626d7`; added 2026-12-01, the author: "we need to figure out what tests take 15+GB of memory like currently
       running and fix these!"; "make the memory fix a lane after the measurement"): the quick lane's heap per file
       measured, then a lane fixes what holds the memory
 - [ ] **Stage B**

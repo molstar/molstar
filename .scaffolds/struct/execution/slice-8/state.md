@@ -11,14 +11,9 @@ external dependency, a spec decision not in the sort.
 
 ## In progress
 
-- 2026-12-01: Stage A: UI-3 (strong, `briefs/ui-3.md`, `.claude/worktrees/ui-3`), its review's fix round. V5-3 merged
-  (`a00fcafc8`).
-
-- 2026-12-01: CLEAN-ROOM (strong, `briefs/clean-room.md`, `.claude/worktrees/clean-room`), started at once beside
-  stage A (the author: "let's schedule a lane for this right now").
-
-- 2026-12-01: MEMORY briefed (`briefs/memory.md`; the quick lane's heap in `measurements/heap-quick.txt`); it starts when
-  CLEAN-ROOM merges (two lanes at once; it reads `test-harness`). Lanes run tests with `--maxWorkers=3` until it lands.
+- 2026-12-02: Stage A merged (UI-3, V5-3); CLEAN-ROOM, PLUGIN-FIXES, MEMORY merged. EXT-STORIES (Sonnet,
+  `briefs/ext-stories.md`) in its review's fix round; TESTS-3 (Sonnet, `briefs/tests-3.md`) runs; DOCS-2 after
+  EXT-STORIES merges (both touch Struct*'s docs pages). Lanes run tests at the config's memory cap (MEMORY).
 
 ## Held
 
