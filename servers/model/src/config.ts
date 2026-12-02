@@ -3,15 +3,17 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
+ * @author Jose Duarte <jose.duarte@rcsb.org>
  */
 
 import * as argparse from 'argparse';
 import * as v8 from 'v8';
 import { ObjectKeys } from '@molstar/core/util/type-helpers';
-import { interpolateIdPath, validateIdPathTemplate } from '@molstar/core/util/string';
 import { VERSION } from '@molstar/model-server/version';
 import * as fs from 'fs';
 import type { ModelPropertyProviderConfig } from '@molstar/model-server/property-provider';
+import { createSourceMapper } from '@molstar/model-server/server/id-mapping';
+import { IdNormalizations } from '@molstar/common-server/pdb-id';
 
 const DefaultModelServerConfig = {
   /**
@@ -122,6 +124,14 @@ const DefaultModelServerConfig = {
     ['pdb-cif', 'e:/test/quick/${id}_updated.cif'],
     // ['pdb-bcif', 'e:/test/quick/${id}.bcif'],
   ] as ([string, string] | [string, string, ModelServerFetchFormats])[],
+
+  /**
+   * Rewrites request ids of a source before they are mapped by `sourceMap`, as [source, mode] pairs:
+   * - `pdb-extended`: `1ABC` -> `pdb_00001abc`, for files named by extended PDB ids
+   * - `pdb-legacy`: `pdb_00001abc` -> `1abc`, for files named by legacy PDB ids
+   * Other ids, and ids of sources without an entry, are used as given.
+   */
+  idNormalization: [] as [string, string][],
 
   /**
    * Optionally point to files. The service health-check will assert that all are readable and fail otherwise.
@@ -243,6 +253,22 @@ function addServerArgs(parser: argparse.ArgumentParser) {
       `Supported formats: ${ModelServerFetchFormats.join(', ')}. Supported protocols: http://, https://, gs://`,
     ].join('\n'),
   });
+  parser.add_argument('--idNormalization', {
+    nargs: 2,
+    action: 'append',
+    metavar: ['SOURCE', 'MODE'] as any,
+    help: [
+      'Rewrite request `id`s of a `source` before they are mapped to a path by `sourceMap`.',
+      'Example: pdb-bcif pdb-extended',
+      `Supported modes: ${IdNormalizations.join(', ')}.`,
+      'pdb-extended: legacy PDB ids become extended ids (1ABC -> pdb_00001abc), so that files named by extended ids',
+      "serve requests by either id. Use with e.g. pdb-bcif '/data/${id.substr(9, 2)}/${id}.bcif'.",
+      'pdb-legacy: extended ids with a legacy equivalent become legacy ids (pdb_00001abc -> 1abc), so that files',
+      'named by legacy ids serve requests by either id.',
+      'Rewritten ids are lowercase; other ids are used as given, as without this option.',
+      'Can be specified multiple times.',
+    ].join('\n'),
+  });
   parser.add_argument('--healthCheckPath', {
     default: DefaultModelServerConfig.healthCheckPath,
     action: 'append',
@@ -310,17 +336,8 @@ function validateConfigAndSetupSourceMap() {
     throw new Error(`Please provide 'sourceMap' configuration. See [-h] for available options.`);
   }
 
-  const sourceEntries = new Map<string, { pathTemplate: string; format?: ModelServerFetchFormats }>();
-  for (const [source, path, format] of ModelServerConfig.sourceMap) {
-    validateIdPathTemplate(path);
-    sourceEntries.set(source.toLowerCase(), { pathTemplate: path, format });
-  }
-
-  mapSourceAndIdToFilename = (source, id) => {
-    const entry = sourceEntries.get(source.toLowerCase());
-    if (!entry) return void 0 as any;
-    return [interpolateIdPath(entry.pathTemplate, id), entry.format] as [string, ModelServerFetchFormats];
-  };
+  const mapper = createSourceMapper(ModelServerConfig.sourceMap, ModelServerConfig.idNormalization);
+  mapSourceAndIdToFilename = (source, id) => mapper(source, id) as [string, ModelServerFetchFormats];
 }
 
 function parseConfigArguments() {

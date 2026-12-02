@@ -1,5 +1,7 @@
 # Unreleased
 
+- add `idNormalization` config prop to serve requests by legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the
+  same storage
 - update documentation for transformation matrix format
 - fix the structure cache leaking every entry (molstar#1816): expired entries stayed in memory, each cache hit added a
   duplicate, and the size limit undercounted until the heap ran out; entries are now freed on expiry, evicted until a

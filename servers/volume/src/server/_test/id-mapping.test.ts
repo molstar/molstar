@@ -5,62 +5,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  createIdToPathMapper,
-  isExtendedPdbId,
-  isLegacyPdbId,
-  normalizeId,
-  toExtendedPdbId,
-  toLegacyPdbId,
-} from '../id-mapping.js';
+import { createIdToPathMapper, normalizeId } from '../id-mapping.js';
 
 describe('volume server id mapping', () => {
-  describe('PDB id recognition', () => {
-    it('recognizes legacy ids', () => {
-      for (const id of ['1abc', '1ABC', '9zzz', '1a2b']) expect(isLegacyPdbId(id)).toBe(true);
-      for (const id of ['0abc', 'abcd', '1ab', '1abcd', '1ab_', 'pdb_00001abc', ''])
-        expect(isLegacyPdbId(id)).toBe(false);
-    });
-
-    it('recognizes extended ids', () => {
-      for (const id of ['pdb_00001abc', 'PDB_00001ABC', 'pdb_00012abc']) expect(isExtendedPdbId(id)).toBe(true);
-      for (const id of [
-        'pdb_1abc',
-        'pdb_0001abc',
-        'pdb_000001abc',
-        'pdb-00001abc',
-        'xpdb_00001abc',
-        '1abc',
-        'emd-1234',
-      ]) {
-        expect(isExtendedPdbId(id)).toBe(false);
-      }
-    });
-  });
-
-  describe('conversion', () => {
-    it('converts legacy to extended', () => {
-      expect(toExtendedPdbId('1ABC')).toBe('pdb_00001abc');
-      expect(toExtendedPdbId('1cbs')).toBe('pdb_00001cbs');
-      expect(toExtendedPdbId('PDB_00001CBS')).toBe('pdb_00001cbs');
-      expect(toExtendedPdbId('pdb_00012abc')).toBe('pdb_00012abc');
-      expect(toExtendedPdbId('emd-1234')).toBeUndefined();
-    });
-
-    it('converts extended to legacy only for the 4-character era', () => {
-      expect(toLegacyPdbId('pdb_00001abc')).toBe('1abc');
-      expect(toLegacyPdbId('PDB_00001ABC')).toBe('1abc');
-      expect(toLegacyPdbId('1CBS')).toBe('1cbs');
-      expect(toLegacyPdbId('pdb_00012abc')).toBeUndefined();
-      expect(toLegacyPdbId('pdb_00000abc')).toBeUndefined();
-      expect(toLegacyPdbId('emd-1234')).toBeUndefined();
-    });
-
-    it('round-trips', () => {
-      for (const id of ['1abc', '4hhb', '9zzz']) expect(toLegacyPdbId(toExtendedPdbId(id)!)).toBe(id);
-    });
-  });
-
   describe('normalizeId', () => {
     it('only lowercases without a normalization', () => {
       expect(normalizeId('1ABC', undefined)).toBe('1abc');
