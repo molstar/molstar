@@ -116,7 +116,10 @@ Things that belong together visually share a column; each column is a token, so 
   edge. A surface pads its sides by `--msui-surface-pad` (4px, so a hovered row keeps off its edge); what is in it pads
   the rest (`--msui-inner`).
 - **Icon slots** (`--msui-icon-slot`): a row's icon has a fixed slot, kept when empty (`.msui-slot` without content), so
-  the text after it starts in one column with or without an icon. A list without icons uses `.msui-row-plain`.
+  the text after it starts in one column with or without an icon. A labelled button in a view toolbar puts its icon in
+  the same slot, centred: its icon on the centre line of the rows' icons and chevrons under it, its label on their text
+  column (the author: "the chevron on the left and the button icon over it should also line up"). A list without icons
+  uses `.msui-row-plain`.
 - **A tree's level is a step** (`--msui-tree-indent`, 12px, as a form level; `--msui-level`): a child's chevron sits a
   step right of its parent's, not under its text. Why: a tree goes several levels deep in a narrow panel, and a slot a
   level (20px) pushed the deep rows' text off it. `--msui-indent` (slot + gap, 20px) stays for what lines up under an

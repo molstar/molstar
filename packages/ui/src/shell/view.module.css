@@ -262,6 +262,15 @@
     padding-inline-start: 0;
   }
 
+  /* A labelled button's icon in a row's icon slot (`--msui-icon-slot`), the icon centred in it: the toolbar's first
+     icon and the tree's chevrons under it share a centre line, and its label starts on the rows' text column (styles §5,
+     icon slots). Why: a 12px icon at the slot's start sat left of the rows' 16px slots (the author: "the chevron on the
+     left and the button icon over it should also line up"). */
+  & > button:not([data-icon-only]) > :global(.msui-button-icon) {
+    justify-content: center;
+    inline-size: var(--msui-icon-slot);
+  }
+
   &:has(> :is(input, textarea):last-child) {
     padding-inline-end: 0;
   }

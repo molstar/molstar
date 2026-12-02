@@ -251,6 +251,11 @@ defineStyles('shell/view.module.css', `@layer msui.components {
     padding-inline-start: 0;
   }
 
+  & > button:not([data-icon-only]) > .msui-button-icon {
+    inline-size: var(--msui-icon-slot);
+    justify-content: center;
+  }
+
   &:has( > :is(input, textarea):last-child) {
     padding-inline-end: 0;
   }
