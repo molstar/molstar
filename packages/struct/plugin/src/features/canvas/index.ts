@@ -243,7 +243,10 @@ export const CanvasFeature: StructFeature = {
     };
     const applyDeviceNow = () => {
       const v = ctx.views.value[0];
-      if (v) void viewProps(({ applyDevice }) => applyDevice(v.canvas.canvas3d, v.canvas.context, device()));
+      if (v)
+        void viewProps(({ applyDevice }) =>
+          applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
+        );
     };
     const offs: (() => void)[] = [
       ctx.settle.add({

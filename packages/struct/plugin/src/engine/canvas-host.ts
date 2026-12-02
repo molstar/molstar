@@ -24,6 +24,11 @@ export interface HostedCanvas {
   readonly context: Canvas3DContext;
   /** The headless renderer, for images (the image path). */
   readonly renderer?: HeadlessScreenshotHelper;
+  /**
+   * Whether it draws text: the engine's labels need a 2D canvas for their font atlas, which Node has not (a headless
+   * view's scale bar is kept off there). Default true.
+   */
+  readonly text?: boolean;
   dispose(): void;
 }
 
@@ -64,6 +69,8 @@ export function headlessCanvasHost(options?: HeadlessCanvasHostOptions): CanvasH
         canvas3d: renderer.canvas3d,
         context,
         renderer,
+        // a 2D canvas for the font atlas: a browser's (a headless view in a page), none in Node
+        text: typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined',
         dispose() {
           renderer.canvas3d.dispose();
           context.dispose();

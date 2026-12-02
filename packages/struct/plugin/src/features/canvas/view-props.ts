@@ -141,8 +141,11 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
   return lookOf(applyProps(PD.getDefaultValues(Canvas3DParams), props as PartialCanvas3DProps));
 }
 
-/** What of the device's settings the engine takes, applied to a view's canvas and its context. */
-export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings) {
+/**
+ * What of the device's settings the engine takes, applied to a view's canvas and its context. `text` false (a headless
+ * view in Node, `HostedCanvas.text`): the scale bar off, its label needing a 2D canvas there is none of.
+ */
+export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings, text = true) {
   context?.setProps({
     pixelScale: d.pixelScale,
     resolutionMode: d.resolutionMode,
@@ -160,7 +163,11 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     camera: {
       ...p.camera,
       stereo,
-      helper: { ...p.camera.helper, ...(d.cameraHelper as object) },
+      helper: {
+        ...p.camera.helper,
+        ...(d.cameraHelper as object),
+        ...(text ? {} : { scale: { name: 'off' as const, params: {} } }),
+      },
       manualReset: d.manualReset,
     },
     multiSample: { ...p.multiSample, ...(d.multiSample as object) },

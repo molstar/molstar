@@ -2595,6 +2595,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 
 - A view in Node is `attachCanvas(headlessCanvasHost({ width, height }))` (plugin › Lifetime): the same commands and
   models; the image is the same path, its PNG the same encoder.
+- Its canvas says whether it draws text (`HostedCanvas.text`): the engine's labels need a 2D canvas for their font
+  atlas, which Node has not, so a headless view there keeps the scale bar off (`applyDevice`). Why: its label threw from
+  the font atlas, outside any command.
 - Not built yet: waiting for a lost context's restore before an image; an image while the context is lost fails as the
   engine's read does (TODO).
 
