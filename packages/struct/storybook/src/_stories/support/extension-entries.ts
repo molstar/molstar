@@ -23,6 +23,7 @@ import { Dnatco } from '@molstar/dnatco-extension/struct-plugin';
 import { G3d } from '@molstar/g3d-extension/struct-plugin';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { Kinemage } from '@molstar/kinemage-extension/struct-plugin';
+import { KinemageViews } from '@molstar/kinemage-extension/struct-viewer';
 import { ModelArchive } from '@molstar/model-archive-extension/struct-plugin';
 import { ModelArchiveViews } from '@molstar/model-archive-extension/struct-viewer';
 import { PDBe } from '@molstar/pdbe-extension/struct-plugin';
@@ -85,7 +86,14 @@ export const ExtensionEntries = {
   dnatco: { name: 'DNATCO', id: 'dnatco', plugin: Dnatco, commands: ['dnatco.show', 'dnatco.hide'] },
   g3d: { name: 'G3D', id: 'g3d', plugin: G3d },
   geoExport: { name: 'Geometry export', id: 'geo-export', plugin: GeometryExport },
-  kinemage: { name: 'Kinemage', id: 'kinemage', plugin: Kinemage },
+  kinemage: {
+    name: 'Kinemage',
+    id: 'kinemage',
+    plugin: Kinemage,
+    viewer: KinemageViews,
+    commands: ['kinemage.go-to-view', 'kinemage.next-frame', 'kinemage.set-master', 'kinemage.set-group'],
+    places: ['rail-tab'],
+  },
   modelArchive: {
     name: 'PAE',
     id: 'model-archive',

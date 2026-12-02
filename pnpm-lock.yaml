@@ -2286,6 +2286,12 @@ importers:
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
