@@ -23,7 +23,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
         `framePadding`, the suspected three, config read or dropped
   - [x] **EXT-STORIES** (Sonnet, `956cb7cda`) A3: an entry for each extension with a Struct* part
 - [ ] **Stage C**
-  - [ ] **DOCS-2** (Sonnet) A1, A2, A6, A10, R7, R11, O2: "aims to replace", beta, Download data, specs, citations, dead
+  - [x] **DOCS-2** (Sonnet, `4bebdc2db`) A1, A2, A6, A10, R7, R11, O2: "aims to replace", beta, Download data, specs, citations, dead
         code, the edge cases' rows
   - [ ] **TESTS-3** (Sonnet) O3, O4, O5, O6: the recurring failure, the counted waits, `typecheck:storybook` into CI,
         the untested edge cases
