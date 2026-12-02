@@ -257,7 +257,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       h,
       {
         id: 'data.download',
-        title: 'Download',
+        title: 'Download data',
         description: describe('data.download'),
         primary: ['url'],
         // v5's `Download` transformer at the tree's root: url, label, isBinary, asResponse, decompress
