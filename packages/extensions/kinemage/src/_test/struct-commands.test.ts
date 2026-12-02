@@ -23,7 +23,7 @@ const Crambin = readFileSync(
 );
 
 /** The engine, for the tests only: the shapes' provider nodes. */
-type Cell = { transform: { transformer: { id: string } }; obj?: { data: unknown } };
+type Cell = { transform: { transformer: { id: string }; ref: string; parent: string }; obj?: { data: unknown } };
 let engine: { state: { data: { cells: Map<string, Cell> } } } | undefined;
 const Probe: StructExtension = {
   id: 'test-engine-probe',
@@ -36,6 +36,14 @@ const linesData = () =>
   [...engine!.state.data.cells.values()].find((c) =>
     c.transform.transformer.id.endsWith('sb-kinemage-shape-lines-provider'),
   )?.obj?.data;
+
+/** The lines drawn: the groups of the representation under the lines' provider. */
+const linesDrawn = () => {
+  const cells = [...engine!.state.data.cells.values()];
+  const provider = cells.find((c) => c.transform.transformer.id.endsWith('sb-kinemage-shape-lines-provider'))!;
+  const repr = cells.find((c) => c.transform.parent === provider.transform.ref);
+  return (repr?.obj?.data as { repr: { groupCount: number } }).repr.groupCount;
+};
 
 let plugin: StructPlugin | undefined;
 afterEach(async () => {
@@ -121,12 +129,15 @@ describe('Kinemage commands (Struct*)', () => {
     const p = await open();
     const roots = p.models.scene.roots.value.map((n) => n.id);
     const lines = linesData();
+    const drawn = linesDrawn();
     expect((await run(p, 'kinemage.set-master', { name: 'sidechain', on: false })).ok).toBe(true);
     expect(first(p).masters.find((m) => m.name === 'sidechain')?.on).toBe(false);
     // the shapes follow the controller (made again under the same nodes)
     expect(p.models.scene.roots.value.map((n) => n.id)).toEqual(roots);
     expect(linesData()).toBeDefined();
     expect(linesData()).not.toBe(lines);
+    // and drawn so: the representation keeps the getter it was made with, the visibility read from its data
+    expect(linesDrawn()).toBeLessThan(drawn);
     expect((await run(p, 'kinemage.set-group', { name: 'SG dots', visible: false })).ok).toBe(true);
     expect(first(p).groups.find((g) => g.name === 'SG dots')?.visible).toBe(false);
     // a subgroup by its own name, when only one has it
