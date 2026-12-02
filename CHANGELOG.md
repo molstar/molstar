@@ -10,6 +10,8 @@ here.
 
 ## [Unreleased]
 
+- Fix `SimpleBuffer.fromUint8Array` and `FileHandle.fromBuffer` ignoring the `byteOffset` of a `Uint8Array` view (e.g.,
+  a CCP4 map read from a zip archive)
 - `cameraClipping.near` (`Camera.Snapshot.clipNear`, default on), as `far`: off, the clipping radius moves only the far
   plane, so a scene can be cut behind a plane with its front intact (#2067)
 - Fix unit transforms (Unwind Assembly, Explode) not moving the representations whose symmetry groups are not the
