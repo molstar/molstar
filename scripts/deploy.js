@@ -39,7 +39,7 @@ const buildPaths = {
  */
 const prefixes = {
   viewer: 'viewer',
-  struct: 'struct',
+  struct: 'struct-viewer',
   storybook: 'ui-storybook',
   mesoscale: 'me/viewer',
   stories: `stories-viewer/v${MVS_STORIES_VERSION}`,
@@ -73,7 +73,7 @@ function copyViewer() {
   fsExtra.copySync(path.join(dataDir, 'pwa'), viewerDeployPath, { overwrite: true });
   addVersion(path.join(viewerDeployPath, 'sw.js'));
 }
-/** The Struct* viewer (v6): its page at `struct/` (`--struct-prefix`); the app and its single-file build. */
+/** The Struct* viewer (v6): its page at `struct-viewer/` (`--struct-prefix`); the app and its single-file build. */
 function copyStructViewer() {
   console.log(`\n### copy Struct* viewer files (${prefixes.struct}/)`);
   const target = path.join(localPath, prefixes.struct);

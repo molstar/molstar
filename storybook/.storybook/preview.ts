@@ -17,19 +17,6 @@ const preview: Preview = {
       // One group per registered package group (packages.ts).
       storySort: {
         order: [
-          'UI',
-          [
-            'Introduction',
-            'Foundations',
-            ['Color', 'Type', 'Spacing', 'Icons', 'Shape', 'Alignment', 'Motion'],
-            'Brand',
-            'Components',
-            'Views',
-            ['Settings', 'Help', 'History', 'Log'],
-            'Shell',
-            'Stage',
-            ['Stage', 'Split', 'Status', 'Toolbar', 'Hover label'],
-          ],
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
           [
@@ -55,6 +42,19 @@ const preview: Preview = {
               'Performance and limits',
             ],
             'Design',
+          ],
+          'UI',
+          [
+            'Introduction',
+            'Foundations',
+            ['Color', 'Type', 'Spacing', 'Icons', 'Shape', 'Alignment', 'Motion'],
+            'Brand',
+            'Components',
+            'Views',
+            ['Settings', 'Help', 'History', 'Log'],
+            'Shell',
+            'Stage',
+            ['Stage', 'Split', 'Status', 'Toolbar', 'Hover label'],
           ],
         ],
       },

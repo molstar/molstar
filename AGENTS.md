@@ -44,7 +44,7 @@ pnpm test                  # lint and the quick lane
 pnpm test:medium           # the medium lane; `pnpm test:native -- medium` with the native GL backend
 pnpm test:heavy            # the heavy lane (after `npx tsc -b`: its CLIs run built)
 pnpm check:workspace       # package boundaries, exports, imports, the inventory
-pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, struct/, ui-storybook/)
+pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, struct-viewer/, ui-storybook/)
 npx tsc -b                 # every project, by references
 ```
 
