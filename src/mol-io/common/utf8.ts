@@ -1,9 +1,10 @@
 /**
- * Copyright (c) 2017-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Adapted from https://github.com/rcsb/mmtf-javascript
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import { ChunkedBigString, MAX_STRING_LENGTH, StringLike } from './string-like';
@@ -11,7 +12,9 @@ import { ChunkedBigString, MAX_STRING_LENGTH, StringLike } from './string-like';
 
 export function utf8Write(data: Uint8Array, offset: number, str: string) {
     for (let i = 0, l = str.length; i < l; i++) {
-        const codePoint = str.charCodeAt(i);
+        // A surrogate pair is one code point
+        const codePoint = str.codePointAt(i)!;
+        if (codePoint > 0xffff) i++;
 
         // One byte of UTF-8
         if (codePoint < 0x80) {
@@ -122,7 +125,9 @@ export function utf8ReadLong(data: Uint8Array, offset: number = 0, length: numbe
 export function utf8ByteCount(str: string) {
     let count = 0;
     for (let i = 0, l = str.length; i < l; i++) {
-        const codePoint = str.charCodeAt(i);
+        // A surrogate pair is one code point
+        const codePoint = str.codePointAt(i)!;
+        if (codePoint > 0xffff) i++;
         if (codePoint < 0x80) {
             count += 1;
             continue;

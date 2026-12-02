@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -23,6 +23,17 @@ describe('string-builder', () => {
     check('writeFloat', sb => SB.writeFloat(sb, 1.123, 100), '1.12');
     check('writeFloatPadLeft', sb => SB.writeFloatPadLeft(sb, 1.123, 100, 6), '  1.12');
     check('writeFloatPadRight', sb => SB.writeFloatPadRight(sb, -1.123, 100, 6), '-1.12 ');
+
+    it('sizes in UTF-16 code units and in UTF-8 bytes', () => {
+        const sb = SB.create(2);
+        // 'ü' 2 bytes, '—' 3 bytes, the emoji a surrogate pair (2 code units) of 4 bytes
+        for (const s of ['a', 'ü', '—', '😀', 'b']) SB.write(sb, s);
+        expect(SB.getSize(sb)).toBe(6);
+        expect(SB.getByteSize(sb)).toBe(11);
+        // the same before and after the current chunk is flushed
+        SB.getChunks(sb);
+        expect(SB.getByteSize(sb)).toBe(new TextEncoder().encode(SB.getString(sb)).length);
+    });
 
     it('chunks', () => {
         const sb = SB.create(2);

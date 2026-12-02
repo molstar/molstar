@@ -11,11 +11,11 @@ import * as express from 'express';
 import { ModelServerConfig as Config, ModelServerConfig, mapSourceAndIdToFilename } from '../config';
 import { ConsoleLogger } from '../../../mol-util/console-logger';
 import { resolveJob } from './query';
-import { JobEntry, JobRunner, createJob, Job, JobDefinition, ResultWriterParams } from './jobs';
+import { checkEncodingSupported, JobEntry, JobRunner, createJob, webSourceId, Job, JobDefinition, ResultWriterParams } from './jobs';
 import { QueryDefinition, normalizeRestQueryParams, normalizeRestCommonParams, QueryList } from './api';
 import { getApiSchema, shortcutIconLink } from './api-schema';
 import { swaggerUiAssetsHandler, swaggerUiIndexHandler } from '../../common/swagger-ui';
-import { MultipleQuerySpec, getMultiQuerySpecFilename } from './api-web-multiple';
+import { getMultiQuerySpecFilename, parseMultipleQuerySpec } from './api-web-multiple';
 import { SimpleResponseResultWriter, WebResutlWriter, TarballResponseResultWriter } from '../utils/writer';
 import { splitCamelCase } from '../../../mol-util/string';
 import { healthCheck } from '../../common/util';
@@ -109,18 +109,20 @@ function mapQuery(app: express.Express, queryName: string, queryDefinition: Quer
                 entryId,
                 queryName,
             };
+            const entries = [
+                JobEntry({
+                    sourceId: webSourceId(commonParams.data_source, ModelServerConfig.defaultSource),
+                    entryId,
+                    queryName: queryName as any,
+                    queryParams: getQueryParams(),
+                    modelNums: commonParams.model_nums,
+                    copyAllCategories: !!commonParams.copy_all_categories,
+                    transform: commonParams.transform,
+                }),
+            ];
+            checkEncodingSupported(entries, commonParams.encoding!);
             definition = {
-                entries: [
-                    JobEntry({
-                        sourceId: commonParams.data_source || ModelServerConfig.defaultSource,
-                        entryId,
-                        queryName: queryName as any,
-                        queryParams: getQueryParams(),
-                        modelNums: commonParams.model_nums,
-                        copyAllCategories: !!commonParams.copy_all_categories,
-                        transform: commonParams.transform,
-                    }),
-                ],
+                entries,
                 writer: createResultWriter(res, resultWriterParams),
                 options: { binary: commonParams.encoding === 'bcif', encoding: commonParams.encoding },
             };
@@ -176,42 +178,25 @@ function serveStatic(req: express.Request, res: express.Response) {
     });
 }
 
-function createMultiJob(spec: MultipleQuerySpec, res: express.Response) {
-    if (!spec || typeof spec !== 'object' || !Array.isArray(spec.queries)) {
-        res.status(400).send(`query-many expects { queries: [...] }.`);
-        return;
-    }
-
-    const writer = spec.asTarGz
-        ? new TarballResponseResultWriter(getMultiQuerySpecFilename(), res)
-        : createResultWriter(res, { encoding: spec.encoding!, download: !!spec.download, filename: spec.filename });
-
-    if (spec.queries.length > ModelServerConfig.maxQueryManyQueries) {
-        writer.doError(400, `query-many queries limit (${ModelServerConfig.maxQueryManyQueries}) exceeded.`);
-        return;
-    }
-
-    let entries: JobEntry[];
+function createMultiJob(spec: unknown, res: express.Response) {
+    let definition: JobDefinition;
     try {
-        entries = spec.queries.map((q) =>
-            JobEntry({
-                sourceId: q.data_source || ModelServerConfig.defaultSource,
-                entryId: q.entryId,
-                queryName: q.query,
-                queryParams: q.params || {},
-                modelNums: q.model_nums,
-                copyAllCategories: !!q.copy_all_categories,
-            }),
-        );
+        const { entries, encoding, asTarGz, download, filename } = parseMultipleQuerySpec(spec, {
+            maxQueries: ModelServerConfig.maxQueryManyQueries,
+            defaultSource: ModelServerConfig.defaultSource,
+        });
+        definition = {
+            entries,
+            writer: asTarGz
+                ? new TarballResponseResultWriter(getMultiQuerySpecFilename(filename), res)
+                : createResultWriter(res, { encoding, download, filename }),
+            options: { binary: encoding === 'bcif', encoding, tarball: asTarGz },
+        };
     } catch (e) {
-        writer.doError(400, '' + e);
+        badRequest(res, e);
         return;
     }
-
-    enqueue(
-        { entries, writer, options: { binary: spec.encoding?.toLowerCase() === 'bcif', tarball: spec.asTarGz } },
-        res,
-    );
+    enqueue(definition, res);
 }
 
 export function initWebApi(app: express.Express) {
@@ -225,7 +210,7 @@ export function initWebApi(app: express.Express) {
             res.status(400).send('Missing the query parameter.');
             return;
         }
-        let params: MultipleQuerySpec;
+        let params: unknown;
         try {
             params = JSON.parse(decodeURIComponent(query[1]));
         } catch (e) {

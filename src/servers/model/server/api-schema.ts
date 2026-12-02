@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import { VERSION } from '../version';
-import { QueryParamInfo, QueryParamType, QueryDefinition, CommonQueryParamsInfo, QueryList } from './api';
+import { QueryParamInfo, QueryParamType, QueryDefinition, CommonQueryParamsInfo, Encodings, QueryList } from './api';
 import { ModelServerConfig as ServerConfig } from '../config';
 import { MultipleQuerySpec } from './api-web-multiple';
 
@@ -48,7 +49,8 @@ function getPaths() {
         ret[`${ServerConfig.apiPrefix}/v1/{id}/${name}`] = getQueryInfo(definition);
     }
 
-    const queryManySummary = 'Executes multiple queries at the same time and writes them as separate data blocks.';
+    const queryManySummary =
+        'Executes multiple queries at the same time and writes them as separate data blocks, or as the files of a tar.gz archive (asTarGz).';
     const queryManyExample: MultipleQuerySpec = {
         queries: [
             { entryId: '1cbs', query: 'residueInteraction', params: { atom_site: [{ label_comp_id: 'REA' }], radius: 5 } },
@@ -56,6 +58,70 @@ function getPaths() {
         ],
         encoding: 'cif',
         asTarGz: false
+    };
+    const ligandsExample: MultipleQuerySpec = {
+        // the four HEM instances of 4hhb, by label_asym_id
+        queries: ['E', 'G', 'H', 'J'].map((asym) => ({
+            entryId: '4hhb',
+            query: 'ligand',
+            params: { atom_site: { label_asym_id: asym, label_comp_id: 'HEM' } },
+            filename: `4hhb_HEM_${asym}.sdf`,
+        })),
+        encoding: 'sdf',
+        asTarGz: true,
+        filename: '4hhb_ligands',
+    };
+    const specSchema = {
+        type: 'object',
+        required: ['queries'],
+        properties: {
+            queries: {
+                type: 'array',
+                minItems: 1,
+                maxItems: ServerConfig.maxQueryManyQueries,
+                items: {
+                    type: 'object',
+                    required: ['entryId', 'query'],
+                    properties: {
+                        entryId: { type: 'string' },
+                        query: { type: 'string', enum: QueryList.map((q) => q.name) },
+                        params: { type: 'object', description: `The query's JSON parameters, as in the body of its POST.` },
+                        data_source: { type: 'string' },
+                        model_nums: { type: 'array', items: { type: 'integer' } },
+                        copy_all_categories: { type: 'boolean', default: false },
+                        filename: {
+                            type: 'string',
+                            description:
+                                "The name of the query's file in the archive (asTarGz): reduced to A-Z a-z 0-9 . _ -, given the encoding's extension and made unique. Default: <n>_<entry>_<query>.<encoding>.",
+                        },
+                    },
+                },
+            },
+            encoding: {
+                type: 'string',
+                enum: [...Encodings],
+                default: 'cif',
+                description: `One for all the queries; 'sdf', 'mol' and 'mol2' for 'ligand' queries only. Without asTarGz, an sdf or mol2 file has a record per query, a mol file one molecule.`,
+            },
+            asTarGz: { type: 'boolean', default: false, description: 'One file per query, in a tar.gz archive.' },
+            download: { type: 'boolean', default: false },
+            filename: {
+                type: 'string',
+                description: `The name of the result, forces the download; an archive's gets '.tar.gz' unless it ends so.`,
+            },
+        },
+    };
+    const queryManyResponses = {
+        200: {
+            description: 'Separate data blocks with the results, or a tar.gz archive with a file per query (asTarGz)',
+            content: {
+                'text/plain': {},
+                'application/octet-stream': {},
+                'application/tar+gzip': {},
+            },
+        },
+        400: { description: 'An invalid spec' },
+        503: { description: 'The server is busy (see Retry-After) or shutting down' },
     };
     ret[`${ServerConfig.apiPrefix}/v1/query-many`] = {
         get: {
@@ -65,7 +131,7 @@ function getPaths() {
             parameters: [{
                 name: 'query',
                 in: 'query',
-                description: 'URI encoded JSON object with the query definiton.',
+                description: 'URI encoded JSON object with the query definition (the same as the body of the POST).',
                 required: true,
                 schema: {
                     type: 'string',
@@ -73,15 +139,7 @@ function getPaths() {
                 example: JSON.stringify(queryManyExample),
                 style: 'simple'
             }],
-            responses: {
-                200: {
-                    description: 'Separate CIF data blocks with the result',
-                    content: {
-                        'text/plain': {},
-                        'application/octet-stream': {},
-                    }
-                }
-            }
+            responses: queryManyResponses
         },
         post: {
             tags: ['General'],
@@ -91,20 +149,15 @@ function getPaths() {
             requestBody: {
                 content: {
                     'application/json': {
-                        schema: { type: 'object' },
-                        example: queryManyExample
+                        schema: specSchema,
+                        examples: {
+                            blocks: { summary: 'Data blocks', value: queryManyExample },
+                            ligands: { summary: 'The instances of a ligand, as SDF files in a tar.gz', value: ligandsExample },
+                        }
                     }
                 }
             },
-            responses: {
-                200: {
-                    description: 'Separate CIF data blocks with the result',
-                    content: {
-                        'text/plain': {},
-                        'application/octet-stream': {},
-                    }
-                }
-            }
+            responses: queryManyResponses
         }
     };
 
