@@ -477,7 +477,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
   inspector right under it.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
-  search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
+  search too); shown in full, a "Show fewer" row after it folds it back (the author: "now ability to collapse subtree
+  once show more was clicked"). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows,
+  drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.

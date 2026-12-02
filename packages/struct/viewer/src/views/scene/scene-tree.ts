@@ -74,6 +74,8 @@ export interface SceneRow {
   /** Show all: the list's key and its length. */
   readonly list?: string;
   readonly count?: number;
+  /** The row after a list shown in full: Show fewer, back to its first few. */
+  readonly fewer?: boolean;
   /** A Focus row (viewer › Scene › Focus): what is focused, the Recent fold, a recent focus. */
   readonly focus?: 'current' | 'recent-fold' | 'recent';
   readonly recent?: RecentFocus;
@@ -262,10 +264,24 @@ export class SceneTreeModel {
     /** A list under `key`, its first few unless shown in full, each node and what is under it. */
     const list = (key: string, nodes: readonly SceneNode[], level: number, under: (n: SceneNode) => void) => {
       name(nodes);
-      const limit = this.#showAll.has(key) ? nodes.length : (this.host.showAllAfter ?? 8);
+      const first = this.host.showAllAfter ?? 8;
+      const all = this.#showAll.has(key);
+      const limit = all ? nodes.length : first;
       for (let i = 0; i < nodes.length && i < limit; i++) under(nodes[i]);
       if (nodes.length > limit)
         row({ type: 'show-all', key: `${key}:all`, level, expandable: false, list: key, count: nodes.length });
+      // shown in full: the way back to its first few (the author: "now ability to collapse subtree once show more was
+      // clicked")
+      else if (all && nodes.length > first)
+        row({
+          type: 'show-all',
+          key: `${key}:fewer`,
+          level,
+          expandable: false,
+          list: key,
+          count: nodes.length,
+          fewer: true,
+        });
     };
     const node = (n: SceneNode, level: number) => {
       if (n.kind === 'representation') this.#askTypes(n.id);
@@ -419,6 +435,12 @@ export class SceneTreeModel {
     this.#flatten();
   }
 
+  /** Show fewer: a list shown in full back to its first few. */
+  showFewer(list: string) {
+    if (!this.#showAll.delete(list)) return;
+    this.#flatten();
+  }
+
   search(text: string) {
     if (text === this.query.value) return;
     this.query.set(text);
@@ -440,8 +462,10 @@ export class SceneTreeModel {
       if (toggle && id === this.#picked.value) return this.unpick();
       this.pickNode(id);
       if (row.type === 'place') this.other.rows?.picked(row);
-    } else if (row.type === 'show-all') this.showAll(row.list!);
-    else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
+    } else if (row.type === 'show-all') {
+      if (row.fewer) this.showFewer(row.list!);
+      else this.showAll(row.list!);
+    } else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
       // the focused row: its options in the inspector, the camera to it again
@@ -594,7 +618,7 @@ export class SceneTreeModel {
     if (row.type === 'focus') return this.focus!.label(row);
     if (row.type === 'group') return new State(GroupLabels[row.group!]);
     if (row.type === 'section') return new State(SectionLabels[row.section!]);
-    if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
+    if (row.type === 'show-all') return new State(row.fewer ? 'Show fewer' : `Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
     if (row.type === 'density') return new State('Density');
     if (row.type === 'place' || row.type === 'place-body') return new State(row.place!.entry.label ?? '');

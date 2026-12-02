@@ -300,7 +300,7 @@ describe('the scene tree', () => {
     expect(plugin.models.scene.roots.value.map((n) => n.label)).toEqual(['1CBS', '1CBS']);
   });
 
-  it('EC-35, the crowded case: 2,000 chains list their first 8 and "Show all (2,000)"; Show all lists them', async () => {
+  it('EC-35, the crowded case: 2,000 chains list their first 8 and "Show all (2,000)"; Show all lists them, Show fewer folds them back', async () => {
     const m = make();
     const r = await plugin.api.data.loadData({ data: crowdedCif(2000), format: 'mmcif' }, { origin: 'host' });
     expect(r.ok, r.message).toBe(true);
@@ -315,7 +315,15 @@ describe('the scene tree', () => {
     expect(m.label(more).value).toBe('Show all (2,000)');
     m.pick(more);
     expect(m.rows.value.filter((x) => x.kind === 'chain').length).toBe(2000);
-    expect(m.rows.value.some((x) => x.type === 'show-all' && x.list !== 'section:focus')).toBe(false);
+    const fewer = m.rows.value.find((x) => x.type === 'show-all' && x.list !== 'section:focus')!;
+    expect(m.label(fewer).value).toBe('Show fewer');
+    // after the last chain
+    expect(m.rows.value.indexOf(fewer)).toBeGreaterThan(m.rows.value.findLastIndex((x) => x.kind === 'chain'));
+    m.pick(fewer);
+    expect(m.rows.value.filter((x) => x.kind === 'chain').length).toBe(8);
+    expect(m.label(m.rows.value.find((x) => x.type === 'show-all' && x.list !== 'section:focus')!).value).toBe(
+      'Show all (2,000)',
+    );
   });
 
   it('EC-37: the picked node goes, the pick goes with it', async () => {
@@ -392,7 +400,8 @@ describe('the scene tree', () => {
     m.search('x');
     m.closeSearch();
     expect(m.rows.value.length).toBe(shown);
-    expect(m.rows.value.some((x) => x.type === 'show-all' && x.list !== 'section:focus')).toBe(false);
+    // still in full: no Show all, its Show fewer
+    expect(m.rows.value.some((x) => x.type === 'show-all' && !x.fewer && x.list !== 'section:focus')).toBe(false);
   });
 
   it('an entity row: its node and eye, read from its list (no scene model node)', async () => {
