@@ -111,7 +111,13 @@ export {
   type WiggleMode,
 } from './features/look/menu.js';
 export {
+  type BandKind,
+  BandKindLabels,
+  BandKindList,
+  BandKinds,
   BandTracks,
+  bandKinds,
+  DefaultKinds,
   type LoadSvsArgs,
   type SequenceBand,
   type SequenceChain,

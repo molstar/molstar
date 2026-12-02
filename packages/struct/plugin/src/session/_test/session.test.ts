@@ -8,6 +8,7 @@ import { hashNode } from '@molstar/core/repr/tree';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { StructFeature } from '../../spec.js';
+import { bandKinds } from '../../features/sequence/band.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import type { SavedFile, SessionOpenReport } from '../index.js';
@@ -57,6 +58,24 @@ describe('save and open', () => {
     expect(a.models.sequence.band(one.structure).chains).toEqual(['A']);
     await a.run('history.undo');
     expect(a.models.savedViews.value.map((v) => v.name)).toEqual(['Other']);
+  });
+
+  it("a band of an older session saying `everything` (v5's Everything) opens as every kind", async () => {
+    const one = await load1cbs(a.engine);
+    await a.settle();
+    // the band as an older session saved it: `everything`, no `kinds`
+    const { kinds: _, ...band } = a.models.sequence.band(one.structure);
+    const model = a.models.sequence as unknown as { setBands(b: ReadonlyMap<string, object>): void };
+    model.setBands(new Map([[one.structure, { ...band, everything: true }]]));
+    const file = await save(a);
+    await a.run('session.clear', { confirm: true });
+    await clearScene(a.engine);
+    await open(a, file);
+    expect(bandKinds(a.models.sequence.band(one.structure))).toEqual(['ligands', 'ions', 'water', 'sugars']);
+    // a kinds change writes `kinds`, the older word dropped
+    await a.run('sequence.set-kinds', { structure: one.structure, kinds: ['ligands'] });
+    expect(a.models.sequence.band(one.structure)).toMatchObject({ kinds: ['ligands'] });
+    expect(a.models.sequence.band(one.structure).everything).toBeUndefined();
   });
 
   it('EC-141: a band and a named view saved by the default spec, opened by the minimal and saved again, equal by value', async () => {

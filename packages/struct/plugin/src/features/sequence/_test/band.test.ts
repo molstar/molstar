@@ -118,7 +118,7 @@ describe("Everything (v5's mode): ligands, ions and water in the band", () => {
     const before = steps(q);
     await ok(q.commands.run('sequence.set-everything', { on: true }));
     expect(steps(q)).toBe(before + 1);
-    expect(q.models.sequence.band(ref).everything).toBe(true);
+    expect(q.models.sequence.band(ref).kinds).toEqual(['ligands', 'ions', 'water', 'sugars']);
     const all = chains(q);
     expect(all.slice(0, 5)).toEqual(polymers);
     // 1TUP's zinc ions and its water: units of their own chains
@@ -127,7 +127,7 @@ describe("Everything (v5's mode): ligands, ions and water in the band", () => {
     expect((await ok(q.commands.run('sequence.set-everything', { on: true }))).result?.changed).toBe(false);
     await ok(q.commands.run('sequence.set-everything', { on: false }));
     expect(chains(q)).toEqual(polymers);
-    expect(q.models.sequence.band(ref).everything).toBeUndefined();
+    expect(q.models.sequence.band(ref).kinds).toEqual([]);
     await ok(q.commands.run('history.undo'));
     expect(chains(q)).toEqual(all);
   });

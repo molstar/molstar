@@ -28,6 +28,7 @@ import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
 import {
+  type BandKind,
   bandCommands,
   bandTracks,
   defaultBand,
@@ -40,8 +41,14 @@ import {
 } from './band.js';
 
 export {
+  type BandKind,
+  BandKindLabels,
+  BandKindList,
+  BandKinds,
   BandTracks,
+  bandKinds,
   DefaultBand,
+  DefaultKinds,
   type SequenceBand,
   type SequenceChain,
   type SequenceChains,
@@ -101,7 +108,9 @@ declare module '../../commands/table.js' {
     'sequence.edit': Cmd<{ label: string; edit: number }>;
     /** The Sequence node's chain checklist: the chains shown (`label_asym_id`), each apart or together. */
     'sequence.set-chains': Cmd<SequenceChains>;
-    /** v5's Everything: the band shows the ligands, ions, water and sugars too (a chip each), or polymers only. */
+    /** The non-polymer kinds the band shows, a chip a unit (ligands, ions, water, sugars; none: polymers only). */
+    'sequence.set-kinds': Cmd<{ structure?: Ref; kinds: readonly BandKind[] }>;
+    /** v5's Everything: every kind on (`set-kinds` with all four), or off (none: polymers only). */
     'sequence.set-everything': Cmd<{ structure?: Ref; on: boolean }>;
     /** `sequence.behavior.follow` on or off: the band follows the focus and a load. */
     'sequence.follow': Cmd<{ on: boolean }>;
