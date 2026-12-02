@@ -17,6 +17,8 @@ const preview: Preview = {
       // One group per registered package group (packages.ts).
       storySort: {
         order: [
+          // the Mol* introduction opens the Storybook
+          'Introduction',
           // Struct*: the viewer's docs pages first (in reading order), then the design pages and the stories
           'Struct*',
           [
