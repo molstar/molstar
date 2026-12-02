@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
@@ -96,12 +97,36 @@ fn getBlurSums(coords: vec2<f32>) -> vec4<f32> {
     return sums;
 }
 
+#if defined(dDofPass_alpha)
+    // Premultiplied color and coverage must be blurred with the same weights.
+    fn getBlurRgba(coords: vec2<f32>, fallback: vec4<f32>) -> vec4<f32> {
+        let texelSize = 1.0 / uObject.uTexSize;
+        var sums = vec4<f32>(0.0);
+        var weights = 0.0;
+        for (var x = 0; x < oBlurSize; x++) {
+            for (var y = 0; y < oBlurSize; y++) {
+                let uv = coords + vec2<f32>(sampleOffset(x), -sampleOffset(y)) * texelSize * uObject.uBlurSpread;
+                let weight = smoothstep(0.0, 1.0, abs(getCOC(uv)));
+                sums += read_tColor(uv) * weight;
+                weights += weight;
+            }
+        }
+        if (weights > 0.0) {
+            return sums / weights;
+        }
+        return fallback;
+    }
+#endif
+
 // simplification from https://catlikecoding.com/unity/tutorials/advanced-rendering/depth-of-field/
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = fragmentUv(in.position, uObject.uTexSize);
     #if defined(dDofPass_horizontal)
         return getBlurSums(uv);
+    #elif defined(dDofPass_alpha)
+        let color = read_tColor(uv);
+        return mix(color, getBlurRgba(uv, color), smoothstep(0.0, 1.0, abs(getCOC(uv))));
     #else
         let color = read_tColor(uv);
         let sums = getBlurSums(uv);

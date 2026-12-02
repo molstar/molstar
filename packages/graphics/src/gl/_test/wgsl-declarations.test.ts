@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -516,6 +517,7 @@ describe('compute wgsl', () => {
     ['shadows', shadows_wgsl, { dOrthographic: 0, dSteps: 8, dLightCount: 2 }],
     ['shadows', shadows_wgsl, { dOrthographic: 1, dSteps: 8, dLightCount: 0 }],
     ['dof', dof_wgsl, { dOrthographic: 0, dBlurSize: 9 }],
+    ['dof', dof_wgsl, { dOrthographic: 0, dBlurSize: 9, dDofPass: 'alpha' }],
     [
       'fxaa',
       fxaa_wgsl,

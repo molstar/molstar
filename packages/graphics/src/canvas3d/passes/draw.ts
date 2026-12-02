@@ -2,6 +2,7 @@
  * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
@@ -910,6 +911,7 @@ export class DrawPass {
         this.depthTextureTransparent,
         dof.params,
         scene.boundingSphereVisible,
+        props.transparentBackground,
       );
       const last = toBuffer && !antialiasingEnabled && !overlayEnabled;
       this.dof.render(b, camera.viewport, last ? undefined : this.dof.target);

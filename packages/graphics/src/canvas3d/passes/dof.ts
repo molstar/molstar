@@ -3,6 +3,7 @@
  *
  * @author Ludovic Autin <autin@scripps.edu>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -54,7 +55,9 @@ export class DofPass {
   private readonly horizontalRenderable: DofRenderable | undefined;
   /** 'vertical' after the rows' sums, else 'single' */
   private readonly renderable: DofRenderable;
+  private readonly alphaRenderable: DofRenderable;
   private readonly renderables: DofRenderable[];
+  private transparentBackground = false;
 
   constructor(targets: PassTargets, width: number, height: number) {
     const graphics = (this.graphics = targets.graphics);
@@ -63,6 +66,8 @@ export class DofPass {
     const nullTexture = createNullTexture();
     // the target's size, not the null texture's: `setSize` updates it only when the size changes
     const size = [width, height] as const;
+    // The alpha path averages all four channels and needs a separate weight sum.
+    this.alphaRenderable = getDofRenderable(graphics, nullTexture, nullTexture, nullTexture, 'alpha', size);
     // the blur separates (its weights are per sample): 2 x blurSize samples instead of blurSize^2, where the sums of
     // the rows can be kept in half floats
     if (graphics.capabilities.halfFloatRenderTarget) {
@@ -99,6 +104,8 @@ export class DofPass {
       for (const r of this.renderables) {
         ValueCell.update(r.values.uTexSize, Vec2.set(r.values.uTexSize.ref.value, width, height));
       }
+      const size = this.alphaRenderable.values.uTexSize;
+      ValueCell.update(size, Vec2.set(size.ref.value, width, height));
     }
   }
 
@@ -109,7 +116,13 @@ export class DofPass {
     depthTransparent: Texture,
     props: DofProps,
     sphere: Sphere3D,
+    transparentBackground = false,
   ) {
+    this.transparentBackground = transparentBackground;
+    if (transparentBackground) {
+      this.updateRenderable(this.alphaRenderable, camera, input, depthOpaque, depthTransparent, props, sphere);
+      return;
+    }
     for (const renderable of this.renderables) {
       this.updateRenderable(renderable, camera, input, depthOpaque, depthTransparent, props, sphere);
     }
@@ -180,14 +193,14 @@ export class DofPass {
   }
 
   render(b: PassBuilder, viewport: Viewport, target: undefined | RenderTarget) {
-    if (this.blurTarget && this.horizontalRenderable) {
+    if (!this.transparentBackground && this.blurTarget && this.horizontalRenderable) {
       b.begin(this.blurTarget, { label: 'dof horizontal' });
       if (b.drawing) this.updateState(viewport);
       b.quad(this.horizontalRenderable, RenderState.Default);
     }
     b.begin(target ?? 'drawing-buffer', { label: 'dof' });
     if (b.drawing) this.updateState(viewport);
-    b.quad(this.renderable, RenderState.Default);
+    b.quad(this.transparentBackground ? this.alphaRenderable : this.renderable, RenderState.Default);
   }
 }
 
@@ -200,7 +213,7 @@ export const DofSchema = {
   tColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tBlur: TextureSpec('texture', 'rgba', 'fp16', 'nearest', undefined, { usedIf: ['dDofPass_vertical'] }),
   uTexSize: UniformSpec('v2'),
-  dDofPass: DefineSpec('string', ['single', 'horizontal', 'vertical']),
+  dDofPass: DefineSpec('string', ['single', 'horizontal', 'vertical', 'alpha']),
 
   uProjection: { ...UniformSpec('m4'), depthRange: 'projection' as const },
   uInvProjection: { ...UniformSpec('m4'), depthRange: 'inverse' as const },
@@ -226,7 +239,7 @@ function getDofRenderable(
   colorTexture: Texture,
   depthTextureOpaque: Texture,
   depthTextureTransparent: Texture,
-  pass: 'single' | 'horizontal' | 'vertical',
+  pass: 'single' | 'horizontal' | 'vertical' | 'alpha',
   [width, height]: readonly [number, number],
 ): DofRenderable {
   const values: Values<typeof DofSchema> = {
