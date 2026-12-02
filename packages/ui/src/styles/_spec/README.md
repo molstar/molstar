@@ -103,8 +103,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
     press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
     on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
-    it takes the mark's place and opens the menu as the mark does. Why: a mode and its level read as one button, and the
-    level is seen without opening the menu.
+    it takes the mark's place; a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the
+    menu opens on hover). Why: a mode and its level read as one button, and the level is seen without opening the menu;
+    a click on the badge that opened the menu instead was a click on the mode lost (the author: "clicking the selection
+    mode icon in the toolbar doesn't always accept the click").
 
 ## 5. Alignment
 
