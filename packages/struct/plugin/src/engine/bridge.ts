@@ -85,8 +85,8 @@ export class EngineBridge {
   private readonly subs: Subscription[] = [];
   private canvasSubs: Subscription[] = [];
   /**
-   * The engine's highlight and select marks drawn on the attached canvas (plugin › Engine bridge the
-   * engine): its own canvas behaviors that would (highlight and select on the canvas) are not composed.
+   * The engine's highlight and select marks drawn on the attached canvas (plugin › Engine bridge):
+   * its own canvas behaviors that would (highlight and select on the canvas) are not composed.
    */
   private readonly markProvider: InteractivityManager.LociMarkProvider = (loci, action) =>
     this.engine.canvas3d?.mark(loci, action);
