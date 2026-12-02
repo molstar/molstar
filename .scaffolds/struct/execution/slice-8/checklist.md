@@ -8,7 +8,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [x] **REVIEW-STRONG** (strong, a fresh agent, read-only): Struct* against its specs and v5, `briefs/review.md`;
       findings in `review.md`
 - [x] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: "ok, let's do a loop for overnight run for this"
-- [ ] **Stage A**
+- [x] **Stage A**
   - [x] **UI-3** (strong, `927cfdf1a`) A4, A5, A7, A8, A9, R10: the section row, the fixed split, a row's async state, a list's row
         actions (the cut's draw an option), docs' code wrap, `rovingFocus`; the viewer spec's Inspector
   - [x] **V5-3** (strong, `a00fcafc8`) R2, R3, R4, R5, R9: v5's canvas params, trajectory options, selection queries, BlobSurface and
@@ -18,14 +18,14 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [x] **MEMORY** (`0005626d7`; added 2026-12-01, the author: "we need to figure out what tests take 15+GB of memory like currently
       running and fix these!"; "make the memory fix a lane after the measurement"): the quick lane's heap per file
       measured, then a lane fixes what holds the memory
-- [ ] **Stage B**
+- [x] **Stage B**
   - [x] **PLUGIN-FIXES** (strong, `44f98e5e3`) R1, R6, R8, O1: the second press, the events, the leaks, `group()` after dispose,
         `framePadding`, the suspected three, config read or dropped
   - [x] **EXT-STORIES** (Sonnet, `956cb7cda`) A3: an entry for each extension with a Struct* part
-- [ ] **Stage C**
+- [x] **Stage C**
   - [x] **DOCS-2** (Sonnet, `4bebdc2db`) A1, A2, A6, A10, R7, R11, O2: "aims to replace", beta, Download data, specs, citations, dead
         code, the edge cases' rows
-  - [ ] **TESTS-3** (Sonnet) O3, O4, O5, O6: the recurring failure, the counted waits, `typecheck:storybook` into CI,
+  - [x] **TESTS-3** (Sonnet, `f4bc19bb7`) O3, O4, O5, O6: the recurring failure, the counted waits, `typecheck:storybook` into CI,
         the untested edge cases
 - [x] **EXT-FAIL** (Sonnet, `705503ba6`; EXT-STORIES' find): PDBe's quality theme and RCSB's validation themes say a failed report
       fetch (the command fails with the service's error, the pill says it), not "Colored by …"
