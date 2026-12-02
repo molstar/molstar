@@ -37,8 +37,9 @@ export interface SequenceBand {
   /** The tracks, in order. */
   readonly tracks: readonly string[];
   /**
-   * The non-polymer kinds shown, a chip a unit, in `BandKinds`' order (absent: `DefaultKinds`, the ligands). A band of
-   * an older session may say `everything` instead: read as every kind (`bandKinds`).
+   * The non-polymer kinds shown, a chip a unit, in `BandKinds`' order. A new structure's band has `DefaultKinds` (the
+   * ligands); a band without it (an older session's or step's) shows none, as it did; one saying `everything` every
+   * kind (`bandKinds`).
    */
   readonly kinds?: readonly BandKind[];
   /** v5's Everything, as an older session saved it: every kind shown. Never written: `kinds` says it. */
@@ -61,12 +62,16 @@ export const BandKindLabels: Readonly<Record<BandKind, string>> = {
   water: 'Water',
   sugars: 'Sugars',
 };
-/** The ligands only: what binds is what a sequence is read for; ions, water and sugars on request. */
+/** A new structure's band: the ligands only (what binds is what a sequence is read beside); the rest on request. */
 export const DefaultKinds: readonly BandKind[] = ['ligands'];
+const NoKinds: readonly BandKind[] = [];
 
-/** The kinds a band shows: `everything` (an older session's) every kind, else its `kinds`, else the default. */
+/**
+ * The kinds a band shows: `everything` (an older session's) every kind, else its `kinds`, else none: a band saved
+ * before the kinds showed the polymers alone and keeps its look (the default is a new structure's, `DefaultBand`).
+ */
 export function bandKinds(band: SequenceBand): readonly BandKind[] {
-  return band.everything ? BandKindList : (band.kinds ?? DefaultKinds);
+  return band.everything ? BandKindList : (band.kinds ?? NoKinds);
 }
 
 /** Every built-in track shown, in their order (plugin › Sequence, Band: the ruler, the residues, the secondary structure). */

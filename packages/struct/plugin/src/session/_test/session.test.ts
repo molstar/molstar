@@ -78,6 +78,20 @@ describe('save and open', () => {
     expect(a.models.sequence.band(one.structure).everything).toBeUndefined();
   });
 
+  it('a band saved before the kinds (no `kinds`) opens as it was: the polymers alone', async () => {
+    const one = await load1cbs(a.engine);
+    await a.settle();
+    expect(bandKinds(a.models.sequence.band(one.structure))).toEqual(['ligands']);
+    const { kinds: _, ...band } = a.models.sequence.band(one.structure);
+    const model = a.models.sequence as unknown as { setBands(b: ReadonlyMap<string, object>): void };
+    model.setBands(new Map([[one.structure, band]]));
+    const file = await save(a);
+    await a.run('session.clear', { confirm: true });
+    await clearScene(a.engine);
+    await open(a, file);
+    expect(bandKinds(a.models.sequence.band(one.structure))).toEqual([]);
+  });
+
   it('EC-141: a band and a named view saved by the default spec, opened by the minimal and saved again, equal by value', async () => {
     const one = await load1cbs(a.engine);
     await a.settle();
