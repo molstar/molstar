@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import { type PassBuilder } from './pass-builder.js';
@@ -692,6 +693,7 @@ export class IlluminationPass {
         this.drawPass.depthTargetTransparent.texture,
         props.postprocessing.dof.params,
         scene.boundingSphereVisible,
+        props.transparentBackground,
       );
       this.drawPass.dof.render(b, camera.viewport, swapTarget);
       swapTarget = this._colorTarget;
