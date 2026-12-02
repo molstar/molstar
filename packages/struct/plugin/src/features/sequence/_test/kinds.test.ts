@@ -79,6 +79,13 @@ describe('the band’s kinds', () => {
     expect(classes(q)).toEqual(['ligand']);
     // the protein, then its retinoic acid
     expect(factsOf(q).units.map((u) => u.kind)).toEqual(['polymer', 'other']);
+    // the chip named by its component (one residue), not its chain
+    const unit = (id: string) =>
+      (viewerOf(q).spec.root.value.children ?? [])
+        .flatMap((n) => n.children ?? [])
+        .find((n) => n.kind === 'complex')
+        ?.children?.find((c) => c.id === id);
+    expect(unit('h0')?.params?.label).toBe('REA');
   });
 
   it('set-kinds: one step, the kinds in their order; the same again no step; undo; an unknown kind refused', async () => {

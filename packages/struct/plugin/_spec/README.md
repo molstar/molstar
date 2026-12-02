@@ -2937,19 +2937,19 @@ and SeqViewSpec loading work with no UI (a host, a test).
   is what a sequence is read beside (the author, 2026-12-02: "showing ligands in the sequence bar"); hundreds of waters
   and ions say nothing on an axis, a click away. A shown kind's units are described as Seq\* molecules (`class`
   `ligand`, `ion` for single-atom residues, `water`, `branched`: its residues the unit's component codes in order), a
-  unit each (its chain, its author chain, its operator where the chain has copies), a chip, shown in the complex's
-  section after the polymers in Seq\*'s class order (`branched`, `ligand`, `ion`, `water`); every chain apart, a chain's
-  chips (its author chain's) follow it in its section, the rest a last section (`others`). The chains checklist is the
-  polymers' and leaves them alone. `sequence.set-kinds { structure?, kinds }` (a `commit`, one step; the list in
-  `BandKinds`' order, duplicates dropped; the kinds read already: no step; an unknown kind or a non-list: `invalid`).
-  Why a list and not a kind and its switch: one shape with `set-tracks`, and a menu's toggle is the list with or without
-  its kind. v5's Everything is `sequence.set-everything { structure?, on }`: every kind on, or none (v5's Polymers),
-  written as `kinds`. A band of an older session or step saying `everything: true` reads as every kind; the next kinds
-  change writes `kinds` and drops it. Linked as a polymer is (`describe.ts`): a molecule's position is its unit's
-  residue in order, so hovering or selecting its chip lights its atoms and the atoms' residue is its chip. Why a band
-  option and not a mode: the chains shown, apart and tracks are the polymers' and stay; v5's Chain and Polymers are
-  `set-chains`. A chip per heavy atom (Seq\*'s `atoms` form) and the contacts' arcs are not built
-  (`packages/struct/TODO.md`).
+  unit each (its chain, its author chain, its operator where the chain has copies), a chip named by its component where
+  its residues are one (`REA`, `HOH`; else its chain), shown in the complex's section after the polymers in Seq\*'s
+  class order (`branched`, `ligand`, `ion`, `water`); every chain apart, a chain's chips (its author chain's) follow it
+  in its section, the rest a last section (`others`). The chains checklist is the polymers' and leaves them alone.
+  `sequence.set-kinds { structure?, kinds }` (a `commit`, one step; the list in `BandKinds`' order, duplicates dropped;
+  the kinds read already: no step; an unknown kind or a non-list: `invalid`). Why a list and not a kind and its switch:
+  one shape with `set-tracks`, and a menu's toggle is the list with or without its kind. v5's Everything is
+  `sequence.set-everything { structure?, on }`: every kind on, or none (v5's Polymers), written as `kinds`. A band of an
+  older session or step saying `everything: true` reads as every kind; the next kinds change writes `kinds` and drops
+  it. Linked as a polymer is (`describe.ts`): a molecule's position is its unit's residue in order, so hovering or
+  selecting its chip lights its atoms and the atoms' residue is its chip. Why a band option and not a mode: the chains
+  shown, apart and tracks are the polymers' and stay; v5's Chain and Polymers are `set-chains`. A chip per heavy atom
+  (Seq\*'s `atoms` form) and the contacts' arcs are not built (`packages/struct/TODO.md`).
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, the `sequences` session level's
   save and open (the `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).

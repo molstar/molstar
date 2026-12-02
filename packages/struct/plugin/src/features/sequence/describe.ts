@@ -179,11 +179,13 @@ export function describeStructure(
     });
     others.forEach((u, i) => {
       const chain = chainOf(u);
+      // a chip named by its component (REA, HEM, HOH) where its residues are one, else by its chain
+      const codes = otherClasses[i].residues;
       otherAddresses[i] = c.unit(`h${i}`, {
         of: molecules[i],
         chain,
         auth_chain: authChainOf(u),
-        label: chain,
+        label: codes.every((r) => r === codes[0]) ? codes[0] : chain,
         ...((otherCopies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
       });
     });

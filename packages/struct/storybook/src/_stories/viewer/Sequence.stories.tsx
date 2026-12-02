@@ -7,9 +7,10 @@
  */
 
 // The sequence band and the frames as the viewer builds them (viewer › Sequence, Trajectory), over the real plugin: the
-// band a pane of the split stage above the canvas, the Sequence node and its inspector in Scene, a structure of many
-// chains with the checklist's search, a trajectory's frame row, its chip and its bar, an NMR entry's models. They
-// replaced the `Mocks/Sequence` design mock. The plugin reads fixtures only (the stories' read policy).
+// band a pane of the split stage above the canvas, the Sequence node and its inspector in Scene, the ligands as chips
+// (the band's kinds), a structure of many chains with the checklist's search, a trajectory's frame row, its chip and
+// its bar, an NMR entry's models. They replaced the `Mocks/Sequence` design mock. The plugin reads fixtures only (the
+// stories' read policy).
 
 import { State } from '@molstar/core/reactive';
 import { onCleanup, Show } from '@molstar/ui/dom';
@@ -141,7 +142,7 @@ const common = [
   "check: the brush: a drag along the ruler's rail (its foot) zooms to that range; the window's grips zoom, its body pans; a double-click on the rail fits the whole again.",
   "check: a pane popped out (View options › a plot, or Pop out) opens inside the canvas below the band; the band's divider never draws over it.",
   'check: the pointer over a letter lights its residue on the canvas and says it in the hover label; a residue hovered on the canvas lights its letter; a click selects it (Shift extends), a drag a range.',
-  'check: Scene\'s Sequence row: "N tracks · auto" muted, its eye shows and hides the band, its "…" Add track, Style, Letter colors, Chains (with Every chain apart), Follow automatically, Legend.',
+  'check: Scene\'s Sequence row: "N tracks · auto" muted, its eye shows and hides the band, its "…" Add track, Style, Letter colors, Chains (with Every chain apart), Ligands and water (Ligands, Ions, Water, Sugars, a check each when on; Everything), Follow automatically, Legend.',
 ];
 
 /** 1CBS: the band over the canvas, Scene beside it, the Sequence node picked. */
@@ -151,6 +152,29 @@ export const Band = sequenceStory({ loaded: ['1cbs_full.bcif'], picked: 'sequenc
   'check: Text shows the letters as lines of text; Tracks back; neither is an undo step. Letters by Residue classes recolors the letters, one undo step.',
   ...common,
 ]);
+
+/** 1CBS's retinoic acid: a chip after the chain, by default; the kinds from the inspector and the row's menu. */
+export const Ligands = sequenceStory({ loaded: ['1cbs_full.bcif'], picked: 'sequence' }, [
+  'check: the band shows chain A and, after it, one chip for the retinoic acid (REA), by default; no water.',
+  "check: the pointer over the chip lights the retinoic acid on the canvas and names it in the hover label; a click selects it (its atoms), as a residue's letter does.",
+  'check: the inspector, under Every chain apart: Ligands (on), Ions, Water, Sugars, a switch each; Water on adds a chip for the waters after the REA chip, one undo step; Ligands off takes the REA chip away.',
+  'check: the row\'s "…" › Ligands and water: Ligands, Ions, Water, Sugars with a check where on, then Everything; Everything turns every kind on in one step, again turns them all off (the polymers alone).',
+  "check: Every chain apart: the REA chip in chain A's section, after its block.",
+  ...common,
+]);
+
+/** 1TUP with every kind (v5's Everything): its zinc ions and its water as chips after the five chains. */
+export const Everything = sequenceStory(
+  {
+    loaded: ['1tup.bcif'],
+    picked: 'sequence',
+    setup: (viewer) => viewer.run('sequence.set-everything', { on: true }),
+  },
+  [
+    "check: after 1TUP's five chains, a chip each for its zinc ions and its water chains; the inspector's four switches all on, the menu's Everything checked.",
+    ...common,
+  ],
+);
 
 /** 1TUP: five chains as one complex: one row, a block a chain, the ruler over them all. */
 export const Tracks = sequenceStory({ loaded: ['1tup.bcif'], picked: 'sequence' }, [
