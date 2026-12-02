@@ -140,7 +140,7 @@ describe("Scene's other rows", () => {
     await open(plugin);
     expect(rowOf(`${structure()}/other`).textContent).toContain('Extras');
     expect(rowOf(`${structure()}/other`).textContent).not.toContain('Other');
-    // the Unit cell's part is a lazy chunk: waited on, a busy machine's budget (testing rules §ci-enforces)
+    // the Unit cell's part is a lazy chunk: waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop)
     await waitUntil(
       async () => {
         await settle();

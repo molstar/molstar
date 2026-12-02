@@ -15,7 +15,7 @@ import type { StructViewer } from '../index.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
-// The command menu closes however the focus moved (viewer › Escape; the author, 2026-11-26): Escape wherever the focus
+// The command menu closes however the focus moved (viewer › Command menu, Escape's one order; the author, 2026-11-26): Escape wherever the focus
 // is in the viewer, or on nothing (a press on the canvas leaves it on the page); a press outside it closes it and does
 // nothing else; a drag on the canvas turns the camera and leaves it.
 let plugin: StructPlugin;

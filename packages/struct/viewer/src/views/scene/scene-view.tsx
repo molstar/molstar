@@ -52,9 +52,6 @@ import { rowParts } from './scene-places.js';
 import { placeOf } from './scene-other.js';
 import { keptSplit } from '../kept-split.js';
 
-/** Scene's own place in the rail. */
-export const SceneId = 'core.tab.scene';
-
 /** A type's icon on the strip. */
 const TypeIcons: Record<string, IconName> = {
   cartoon: 'cartoon',

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The size of `@molstar/ui`'s headless models (packages.md, Layers: what `@molstar/struct-plugin` imports), in the shape
+// The size of `@molstar/ui`'s headless models (what `@molstar/struct-plugin` imports of it), in the shape
 // of Seq*'s `packages/seq/_measure/sizes.mjs`: each entry of this folder bundled for the browser, minified, ESM, split,
 // from the sources (the `molstar-src` condition), and the table of its size, minified and gzipped, against its bound,
 // with the largest contributors (by folder, from esbuild's metafile).

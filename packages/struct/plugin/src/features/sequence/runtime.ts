@@ -709,6 +709,4 @@ export class SequenceRuntime {
 /** The marks' channels' names in the band's legend, by tone (when no single name labels the tone). */
 const invalid = (message: string) => codedError('struct.svs.invalid', codeMessage('struct.svs.invalid', { message }));
 
-export const ForTests = { complexesOf };
-
 export { MarkChannels } from './structure-side.js';

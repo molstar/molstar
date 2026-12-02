@@ -14,7 +14,7 @@ import { createStructureColorThemeParams } from '@molstar/plugin/state/helpers/s
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PaletteValue } from '../../models/look-config.js';
-import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
+import { Changed, commitChecked, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
@@ -63,6 +63,7 @@ export function themeCommands(
     }
     const b = engine.build();
     let changed = 0;
+    const updated: Ref[] = [];
     let skipped = 0;
     let found = 0;
     for (const [structure, reprs] of byStructure) {
@@ -92,11 +93,12 @@ export function themeCommands(
         };
         if (sameValue(p, next)) continue;
         b.to(ref).update(next as never);
+        updated.push(ref);
         changed++;
       }
     }
     if (found === 0) throw codedError('struct.theme.no-representation', 'Nothing shown there to color');
-    if (changed) await b.commit();
+    if (changed) await commitChecked(engine, b, { updated }, provider.label);
     const note = skipped ? ` (skipped ${skipped} structure${skipped === 1 ? '' : 's'} it does not apply to)` : '';
     if (!changed) return Unchanged(`Already colored by ${provider.label}${note}`);
     // the step says what was done to what (plugin › History, Step labels); its row's target is in the label

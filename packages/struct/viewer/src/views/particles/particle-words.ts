@@ -8,7 +8,6 @@
 // type's words and icon, the types a list can have (the menu's Add representation and the inspector's strip share
 // them), the common color themes, a frame row's key.
 
-import type { Ref } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 
 /** The particle representation types in people's words, in their order. */
@@ -66,9 +65,6 @@ export function particleTypes(list: ParticleListInfo | undefined): ParticleTypeC
   }
   return out;
 }
-
-/** The picked key of a list's frame row (it has no node of its own): its list's id under it. */
-export const particleFramesKey = (list: Ref) => `${list}/frames`;
 
 const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string) => `${count(n)} ${n === 1 ? one : `${one}s`}`;

@@ -54,7 +54,7 @@ export function readNodeCommand(
       const own = cell?.transform.params as object | undefined;
       const params = own && !args.committed ? composeCell(transactions, args.node, own) : own;
       // the definition now, not the one dated from the cell's last update (a type or theme registered since: plugin ›
-      // Scene › Edit, `currentDefinition`)
+      // Scene › Commands, `currentDefinition`)
       const definition = cell?.params?.definition ? currentDefinition(engine, args.node) : undefined;
       if (!definition || !params) return { changed: false, data: null };
       // a structure representation's form lists the catalog, never only what has loaded (plugin › Themes › Catalog)

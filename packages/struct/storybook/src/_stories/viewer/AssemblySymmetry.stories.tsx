@@ -15,12 +15,11 @@ import { State } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
-import { AssemblySymmetry } from '@molstar/assembly-symmetry-extension/struct-plugin';
-import { AssemblySymmetryViews } from '@molstar/assembly-symmetry-extension/struct-viewer';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, type StructViewer } from '@molstar/struct-viewer';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
@@ -205,11 +204,14 @@ function story(options: Options, notes: readonly string[]): StoryObj {
         queueMicrotask(async () => {
           const r = await createRealPlugin({
             assets: symmetryAssets(options.service ?? 'answers'),
-            spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), AssemblySymmetry] }),
+            spec: (base) => ({
+              ...base,
+              extensions: [...(base.extensions ?? []), ExtensionEntries.assemblySymmetry.plugin],
+            }),
           });
           if (gone) return void r.dispose();
           made = r;
-          const spec = { ...DefaultStructViewerSpec(), extensions: [AssemblySymmetryViews] };
+          const spec = { ...DefaultStructViewerSpec(), extensions: [ExtensionEntries.assemblySymmetry.viewer] };
           viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);

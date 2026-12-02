@@ -136,7 +136,8 @@ export function appViewerParts(): StructViewerSpec {
     AnvilViews,
     SbNcbrViews,
   ];
-  return { ...base, extensions };
+  // Struct* is beta until people have tested it (the viewer's `badge`: Home's heading and Help show it)
+  return { ...base, extensions, badge: 'Beta' };
 }
 
 /**

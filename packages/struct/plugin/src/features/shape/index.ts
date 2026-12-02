@@ -26,6 +26,7 @@ import {
   setCellVisible,
   Unchanged,
   updateCellParams,
+  updateCellParamsChecked,
 } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -146,7 +147,7 @@ export function shapeCommands(ctx: StructFeatureContext): StructCommand[] {
           { params: Object.keys(now) },
         );
       }
-      if (!(await updateCellParams(engine, args.ref, { ...now, ...args.params }))) {
+      if (!(await updateCellParamsChecked(engine, args.ref, { ...now, ...args.params }))) {
         return Unchanged(`'${node.label}' already has these params`);
       }
       return Changed(`Updated '${node.label}'`);

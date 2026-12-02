@@ -365,3 +365,36 @@ describe('the runner', () => {
     expect(plugin.runner.scope()).toBeUndefined();
   });
 });
+
+describe('a group’s finish work (plugin › Lifecycle)', () => {
+  it('`stop()` while it runs aborts its signal, and the stop resolves', async () => {
+    let signal: AbortSignal | undefined;
+    let started!: () => void;
+    const running = new Promise<void>((r) => {
+      started = r;
+    });
+    const own = testFeature({ id: 'finish-test' });
+    const init = own.init!;
+    own.init = (ctx) => {
+      const off = ctx.runs.finish(async (s) => {
+        signal = s;
+        started();
+        await new Promise<void>((r) => s.addEventListener('abort', () => r(), { once: true }));
+      });
+      const base = init(ctx);
+      return () => {
+        off();
+        (base as (() => void) | void)?.();
+      };
+    };
+    const p = (await testStructPlugin({ features: [own] })) as StructPluginInternals;
+    const group = p.commands.group('G', async ({ run }) => {
+      await run('test.add', { label: 'a' });
+    });
+    await running;
+    expect(signal!.aborted).toBe(false);
+    await p.dispose();
+    expect(signal!.aborted).toBe(true);
+    await group.catch(() => undefined);
+  });
+});

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A still frame costs the plugin nothing (plugin › Canvas › Performance): the canvas draws (TAA, illumination) with the
+// A still frame costs the plugin nothing (plugin › Performance): the canvas draws (TAA, illumination) with the
 // camera unmoved, and every plugin listener of the frame (the bridge, the camera's mirror, settle's notice) allocates
 // 0 B. A moved camera writes one state. By hand, never in CI:
 // `npx vitest run -c packages/struct/plugin/vitest.perf.config.ts`.

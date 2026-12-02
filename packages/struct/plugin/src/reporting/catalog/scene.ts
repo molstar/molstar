@@ -110,7 +110,7 @@ export const SceneCodes = {
   'struct.properties.failed': {
     class: 'issue',
     message: '"{label}" failed: {message}',
-    when: 'a custom property that failed to compute or fetch (EC-262)',
+    when: "a custom property that failed to compute or fetch (EC-262), a cell that failed in a command's commit",
   },
   'struct.properties.unknown': {
     class: 'issue',

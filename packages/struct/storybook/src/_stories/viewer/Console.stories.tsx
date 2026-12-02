@@ -12,11 +12,12 @@
 // plugin reads fixtures only (the stories' read policy).
 
 import { State } from '@molstar/core/reactive';
-import { CommandLanguage, ConsoleTabId } from '@molstar/command-language-extension/struct-plugin';
-import { CommandLanguageViews, loadConsole } from '@molstar/command-language-extension/struct-viewer';
+import { ConsoleTabId } from '@molstar/command-language-extension/struct-plugin';
+import { loadConsole } from '@molstar/command-language-extension/struct-viewer';
 import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, type StructViewer } from '@molstar/struct-viewer';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
@@ -80,7 +81,10 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
         const host = (<div data-real="console" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({
-            spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), CommandLanguage] }),
+            spec: (base) => ({
+              ...base,
+              extensions: [...(base.extensions ?? []), ExtensionEntries.commandLanguage.plugin],
+            }),
           });
           if (gone) return void r.dispose();
           made = r;
@@ -88,7 +92,7 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
           viewer = await createStructViewer(
             r.plugin,
             host,
-            { ...spec, extensions: [...(spec.extensions ?? []), CommandLanguageViews] },
+            { ...spec, extensions: [...(spec.extensions ?? []), ExtensionEntries.commandLanguage.viewer] },
             { canvasHost: domCanvasHost },
           );
           if (gone) return void viewer.dispose().then(() => r.dispose());

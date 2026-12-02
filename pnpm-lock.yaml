@@ -3323,24 +3323,54 @@ importers:
 
   packages/struct/storybook:
     dependencies:
+      '@molstar/anvil-extension':
+        specifier: workspace:*
+        version: link:../../extensions/anvil
       '@molstar/assembly-symmetry-extension':
         specifier: workspace:*
         version: link:../../extensions/assembly-symmetry
+      '@molstar/backgrounds-extension':
+        specifier: workspace:*
+        version: link:../../extensions/backgrounds
       '@molstar/command-language-extension':
         specifier: workspace:*
         version: link:../../extensions/command-language
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
+      '@molstar/debug-helpers-extension':
+        specifier: workspace:*
+        version: link:../../extensions/debug-helpers
+      '@molstar/dnatco-extension':
+        specifier: workspace:*
+        version: link:../../extensions/dnatco
+      '@molstar/g3d-extension':
+        specifier: workspace:*
+        version: link:../../extensions/g3d
+      '@molstar/geo-export-extension':
+        specifier: workspace:*
+        version: link:../../extensions/geo-export
       '@molstar/graphics':
         specifier: workspace:*
         version: link:../../graphics
+      '@molstar/kinemage-extension':
+        specifier: workspace:*
+        version: link:../../extensions/kinemage
       '@molstar/model-archive-extension':
         specifier: workspace:*
         version: link:../../extensions/model-archive
       '@molstar/mvs-stories-example':
         specifier: workspace:*
         version: link:../../../examples/mvs-stories
+      '@molstar/pdbe-extension':
+        specifier: workspace:*
+        version: link:../../extensions/pdbe
+      '@molstar/rcsb-extension':
+        specifier: workspace:*
+        version: link:../../extensions/rcsb
+      '@molstar/sb-ncbr-extension':
+        specifier: workspace:*
+        version: link:../../extensions/sb-ncbr
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../plugin
@@ -3353,6 +3383,12 @@ importers:
       '@molstar/video-export-extension':
         specifier: workspace:*
         version: link:../../extensions/video-export
+      '@molstar/wwpdb-extension':
+        specifier: workspace:*
+        version: link:../../extensions/wwpdb
+      '@molstar/zenodo-extension':
+        specifier: workspace:*
+        version: link:../../extensions/zenodo
     devDependencies:
       '@storybook/addon-docs':
         specifier: 'catalog:'

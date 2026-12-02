@@ -158,10 +158,6 @@ export interface StructViewerSpec {
     /** 420 × 480 px, the stage's top right, 12 px in. */
     floating?: { width: number; height: number; inset: number };
   };
-  /** @deprecated The state tree is a docked rail tab split as Scene (`core.tab.state-tree`): ignored. */
-  stateTree?: {
-    splitBelowPx?: number;
-  };
   sequence?: {
     /** Tracks, when the followed structure has polymers. */
     style?: 'tracks' | 'text' | 'none';

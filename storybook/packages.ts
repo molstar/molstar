@@ -42,15 +42,15 @@ export const StoryPackages: StoryPackage[] = [
     plugins: (root) => [uiCssModulesPlugin([uiCssPackage(root)])],
     preview: 'src/_stories/preview.ts',
   },
-  // Struct*, the structure viewer (packages/struct): its design mocks (Struct*/Viewer/Design/Mocks/…), on @molstar/ui
-  // (the same theme decorator as the UI group).
+  // Struct*, the structure module (packages/struct): its docs, design pages, patterns, mocks and the extensions' live
+  // entries, on @molstar/ui (the same theme decorator as the UI group).
   {
     dir: 'packages/struct/storybook',
     group: 'Struct*',
     preview: 'src/_stories/preview.ts',
   },
-  // Seq*, the new implementation in packages/seq: its docs pages and examples, on @molstar/ui (the same theme
-  // decorator as the UI group). Temporary group name until it replaces Seq*.
+  // Seq*, the sequence viewer (packages/seq): its docs pages and examples, on @molstar/ui (the same theme decorator as
+  // the UI group).
   {
     dir: 'packages/seq/storybook',
     group: 'Seq*',

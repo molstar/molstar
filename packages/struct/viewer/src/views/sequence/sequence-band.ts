@@ -77,7 +77,7 @@ export const SequenceBandView: ViewRenderer<StructViewContext> = {
 };
 
 /**
- * The band alone on any element (viewer › Parts a custom UI can mount alone): the followed structure's sequences,
+ * The band alone on any element (viewer › Sequence): the followed structure's sequences,
  * linked to the plugin's hover, selection and focus; `dispose()` takes it away.
  */
 export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): { dispose(): void } {

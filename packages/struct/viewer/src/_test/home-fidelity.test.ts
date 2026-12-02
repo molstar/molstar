@@ -173,7 +173,7 @@ describe("Home's wells are v5's actions, field by field", () => {
     for (const asResponse of [true, false, undefined])
       expect(ours.isBinary.hideIf?.({ asResponse }), String(asResponse)).toBe(theirs.isBinary.hideIf?.({ asResponse }));
     const titles = plugin.models.loadActions.value.map((a) => [a.command, a.title]);
-    expect(titles.filter(([, t]) => t === 'Download')).toEqual([['data.download', 'Download']]);
+    expect(titles.filter(([, t]) => t === 'Download data')).toEqual([['data.download', 'Download data']]);
     expect(titles).toContainEqual(['data.load-data', 'Paste data']);
     // v5's names kept; the descriptions say how the two downloads differ (one opens what it reads, one keeps the bytes)
     const about = (c: string) => plugin.models.loadActions.value.find((a) => a.command === c)!.description;

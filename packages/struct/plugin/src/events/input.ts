@@ -153,7 +153,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
   readonly #now: PickKey = NoPick();
   #lastTarget: string | undefined;
   #lastAt = -Infinity;
-  /** The command a first click on nothing ran: its double runs it not again (plugin › Events › A double click). */
+  /** The command a first click on nothing ran: its double runs it not again (plugin › Events › Pointer). */
   #emptyRan: string | undefined;
   #waiting: { cancel: () => void } | undefined;
 
@@ -342,7 +342,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       return { click: true, ...(command ? { command } : {}) };
     }
     // on nothing the second click runs only the double's binding, and not the command its first click ran (Interact:
-    // one reset; Select: one clear, then one reset; plugin › Events › A double click)
+    // one reset; Select: one clear, then one reset; plugin › Events › Pointer)
     const onNothing = target === undefined && !g.link && !g.other;
     const first = count === 2 && onNothing ? undefined : this.#run(g, target, 'click', count);
     if (count === 1) this.#emptyRan = onNothing ? first : undefined;

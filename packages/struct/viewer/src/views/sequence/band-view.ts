@@ -11,6 +11,7 @@
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
 
+import { defineStyles } from '@molstar/ui/styles/registry';
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
 import { readCssTokens } from '@molstar/seq-viewer/canvas';
@@ -27,6 +28,22 @@ import type {} from '@molstar/struct-plugin/default';
 export const BandAttribute = 'data-struct-sequence-band';
 /** The legend's row under the tracks. */
 export const LegendAttribute = 'data-struct-sequence-legend';
+
+// The band's layout (viewer › Sequence, Join): it fills its pane however tall the pane is resized (one background below
+// the tracks, the band's, never the pane's own), scrolls the chains that outgrow it, and insets its tracks.
+defineStyles(
+  'struct-viewer/sequence-band',
+  `@layer msui.components {
+  [${BandAttribute}] {
+    height: 100%;
+    flex: 1 0 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: var(--msui-space-1) var(--msui-space-2) 0;
+  }
+}`,
+);
 
 /**
  * The ruler rail's gestures (viewer › Sequence, Brush): a press on the rail pans or zooms the window, a sweep zooms to
@@ -103,16 +120,6 @@ function legendRow(
 export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: StageModel): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
-  Object.assign(el.style, {
-    height: '100%',
-    // it fills its pane however tall the pane is resized: one background below the tracks, the band's (viewer ›
-    // Sequence, Join), never the pane's own
-    flex: '1 0 auto',
-    overflowY: 'auto',
-    overflowX: 'hidden',
-    boxSizing: 'border-box',
-    padding: 'var(--msui-space-1) var(--msui-space-2) 0',
-  });
   host.append(el);
   const offs: (() => void)[] = [];
   let container: Element | undefined;

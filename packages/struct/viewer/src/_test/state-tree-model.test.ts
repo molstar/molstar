@@ -34,7 +34,7 @@ let model: StateTreePageModel;
 const nodes = () => plugin.models.stateTree.nodes;
 const byKind = (kind: string) => nodes().find((n) => n.kind === kind)!;
 const steps = () => plugin.models.history.steps.value.length;
-// waited on, a busy machine's budget (testing rules §ci-enforces), not 50 macrotasks
+// waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 50 macrotasks
 const until = (test: () => boolean) => waitUntil(() => expect(test()).toBe(true), { timeout: 60_000, interval: 5 });
 
 beforeAll(async () => {

@@ -15,7 +15,7 @@ import { AnimationView } from '../views/animation/animation-tab.js';
 import { ExportView } from '../views/export/export-view.js';
 import { HistoryTabView } from '../views/history/history-tab.js';
 
-// A rail panel whose chunk fails to load (viewer › Views, lazy panels: a redeploy since the page opened, the
+// A rail panel whose chunk fails to load (viewer › Places, a lazy chunk that fails: a redeploy since the page opened, the
 // network) says so and how to get it back, never an empty panel: the State tree's first open after the app was
 // rebuilt under an open page (slice-5's review: "the panel empty; after a page reload it shows the tree").
 

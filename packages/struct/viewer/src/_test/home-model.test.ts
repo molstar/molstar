@@ -141,7 +141,7 @@ describe('the wells (F-LOAD-9)', () => {
       'Download density',
       'Download file',
       'Load trajectory',
-      'Download',
+      'Download data',
       'Paste data',
       'Zenodo',
     ]);
