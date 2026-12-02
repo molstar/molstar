@@ -19,6 +19,7 @@ import { needFramesViews } from '../views/trajectory/frames-bar.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSceneOther } from '../views/scene/scene-other.js';
 import { loadFocusView } from '../views/scene/scene-view.js';
+import { setImmediate } from 'node:timers/promises';
 import { loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
 
@@ -79,8 +80,9 @@ export function key(target: EventTarget, k: string, init: KeyboardEventInit = {}
   return e;
 }
 
-export const microtasks = async (n = 4) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+/** Every microtask queued so far has run (a macrotask turn: no count to outgrow on a busy machine), then the DOM flush. */
+export const microtasks = async () => {
+  await setImmediate(); // node's, never faked
   flush();
 };
 

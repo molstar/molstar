@@ -62,8 +62,7 @@ describe('WebGL textures, a load after destroy', () => {
     };
     const texture = createCubeTexture(gl, faces, false, onload);
     fail(new Error('404'));
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     // two faces failed: reported once, as an error
     expect(onload).toHaveBeenCalledTimes(1);
     expect(onload).toHaveBeenCalledWith(true);

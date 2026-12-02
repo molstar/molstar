@@ -113,19 +113,19 @@ describe('the stage pane', () => {
       [...m.el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === 'PAE plot')!;
     expect(button().getAttribute('aria-pressed')).toBe('false');
     button().click();
-    await microtasks(8);
+    await microtasks();
     expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
     expect(button().getAttribute('aria-pressed')).toBe('true');
     await run('view.open', { view: 'settings' });
-    await microtasks(8);
+    await microtasks();
     expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
     expect(button().getAttribute('aria-pressed')).toBe('false');
     button().click();
-    await microtasks(8);
+    await microtasks();
     expect(button().getAttribute('aria-pressed')).toBe('true');
     expect(m.viewer.shell.shows('ext.pane.pae')).toBe(true);
     button().click();
-    await microtasks(8);
+    await microtasks();
     expect(m.viewer.panes.value).toEqual([]);
   });
 
@@ -152,7 +152,7 @@ describe('the stage pane', () => {
     const m = await mount([pane('ext.pane.dist', 'Distances')]);
     const shell = m.viewer.shell;
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     const band = findView(shell.layout.value, 'core.top.sequence')?.group.size;
     expect(band).toBeGreaterThan(0);
     await run('view.open', { view: 'dist' });
@@ -185,7 +185,7 @@ describe('the stage pane', () => {
   it('compact: the pane in the sheet over the canvas, never a third column', async () => {
     const m = await mount([pane('ext.pane.pae', 'PAE')], { layout: { mode: 'compact' } });
     await run('view.open', { view: 'pae' });
-    await microtasks(8);
+    await microtasks();
     // its frame in the bottom sheet (open), not a card beside the canvas
     const frame = m.el.querySelector('[data-msui-view="ext.pane.pae"]');
     expect(frame?.getAttribute('data-placement')).toBe('sheet');

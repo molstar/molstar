@@ -13,7 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import { flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { defaultPlugin, fakeFont, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -49,7 +49,7 @@ afterEach(async () => {
 // from its timer inside another test
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 
 async function open(options?: Parameters<typeof mountViewer>[2]) {
@@ -237,7 +237,13 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     const field = section('clipping').querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
     field.click();
     // the checklist's dialog is a dynamic import at its first open (ui's multi-select-dialog)
-    for (let i = 0; i < 20 && !document.querySelector('[role=dialog] [role=option]'); i++) await settle();
+    await vi.waitFor(
+      async () => {
+        await settle();
+        if (!document.querySelector('[role=dialog] [role=option]')) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     const checked = () => [...document.querySelectorAll<HTMLElement>('[role=option][aria-selected=true]')];
     for (const o of checked()) o.click();
     await settle();

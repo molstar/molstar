@@ -189,7 +189,12 @@ describe('session.upload (v5’s remote states)', () => {
       () => 'done',
       (e: { code: string }) => e.code,
     );
-    for (let i = 0; i < 200 && !seen; i++) await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(
+      () => {
+        if (!seen) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     expect(seen).toBeDefined();
     c.abort();
     expect(await run).toBe('aborted');

@@ -8,7 +8,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -109,7 +109,13 @@ describe('the Settings tab (viewer › Settings)', () => {
     button('Options')!.click();
     flush();
     expect(button('Options')!.getAttribute('aria-pressed')).toBe('true');
-    for (let i = 0; i < 50 && row().textContent?.includes('Reading its options'); i++) await microtasks();
+    await vi.waitFor(
+      async () => {
+        await microtasks();
+        if (row().textContent?.includes('Reading its options')) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     flush();
     // its options' form under the row
     expect(row().querySelectorAll('.msui-params-params-form-form').length).toBe(1);
@@ -168,9 +174,13 @@ describe('the Settings tab (viewer › Settings)', () => {
   it('Storage: this viewer keeps nothing between visits (no store composed)', async () => {
     await openTab();
     section('storage').querySelector<HTMLButtonElement>('button')!.click();
-    for (let i = 0; i < 10; i++) await microtasks();
-    flush();
-    expect(section('storage').textContent).toContain('This viewer keeps nothing between visits.');
+    await vi.waitFor(
+      () => {
+        flush();
+        expect(section('storage').textContent).toContain('This viewer keeps nothing between visits.');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
   });
 });
 
@@ -243,7 +253,13 @@ describe('Storage with a store that keeps', () => {
       const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
       const head = storage.querySelector<HTMLButtonElement>('button')!;
       head.click();
-      for (let i = 0; i < 20 && !storage.querySelector('[data-settings-forget-all]'); i++) await microtasks();
+      await vi.waitFor(
+        async () => {
+          await microtasks();
+          if (!storage.querySelector('[data-settings-forget-all]')) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       flush();
       const forgetAll = () => storage.querySelector<HTMLElement>('[data-settings-forget-all] button')!;
       forgetAll().click();
@@ -259,7 +275,13 @@ describe('Storage with a store that keeps', () => {
       await microtasks();
       flush();
       forgetAll().click();
-      for (let i = 0; i < 20 && kept.models.settings.device.value.pixelScale !== undefined; i++) await microtasks();
+      await vi.waitFor(
+        async () => {
+          await microtasks();
+          expect(kept.models.settings.device.value.pixelScale ?? 1).toBe(1);
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       await kept.settle();
       expect(kept.models.settings.device.value.pixelScale ?? 1).toBe(1);
     } finally {

@@ -63,9 +63,6 @@ const model = (p: StructPlugin) =>
       symmetry: AssemblySymmetryModel & { status: { value: Map<string, unknown> } };
     }
   ).symmetry;
-const ticks = async (n = 8) => {
-  for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
-};
 
 describe('assembly symmetry: the fetch', () => {
   it('a double Fetch (or a Retry while one runs) sends one query; both get its answer', async () => {
@@ -73,7 +70,7 @@ describe('assembly symmetry: the fetch', () => {
     const { p, structure } = await setup(assets);
     const a = run(p, 'assembly-symmetry.fetch', { structure });
     const b = run(p, 'assembly-symmetry.fetch', { structure });
-    await ticks();
+    await assets.reached();
     expect(model(p).row(structure).value.fetching).toBe(true);
     // one fetch in flight, the second ask joined to it
     expect(model(p).status.value.get(structure)).toMatchObject({ fetching: 1 });
@@ -88,7 +85,7 @@ describe('assembly symmetry: the fetch', () => {
     const assets = gatedAssets(HemoglobinSymmetry);
     const { p, structure } = await setup(assets);
     const a = run(p, 'assembly-symmetry.fetch', { structure });
-    await ticks();
+    await assets.reached();
     // the removal lands while the query waits (the plugin's settle would wait for the query: not awaited)
     expect((await run(p, 'structure.remove', { structure })).ok).toBe(true);
     expect(engine.state.data.cells.has(structure)).toBe(false);
@@ -101,7 +98,7 @@ describe('assembly symmetry: the fetch', () => {
     const assets = gatedAssets(HemoglobinSymmetry);
     const { p, structure } = await setup(assets);
     const a = run(p, 'assembly-symmetry.fetch', { structure });
-    await ticks();
+    await assets.reached();
     expect((await run(p, 'structure.set-assembly', { structure, assembly: 'model' })).ok).toBe(true);
     assets.release();
     await p.settle();

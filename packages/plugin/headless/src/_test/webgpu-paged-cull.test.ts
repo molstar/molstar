@@ -77,7 +77,12 @@ async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts:
 /** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved) */
 async function advancedPast(culler: { readonly frameVersion: number }, v: number) {
   await landed();
-  for (let i = 0; i < 5 && culler.frameVersion === v; ++i) await new Promise((r) => setTimeout(r, 10));
+  await vi.waitFor(
+    () => {
+      if (culler.frameVersion === v) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   return culler.frameVersion > v;
 }
 

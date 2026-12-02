@@ -31,8 +31,8 @@ beforeAll(async () => {
   await loadDebugSection();
 });
 
-const microtasks = async (n = 12) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 describe('debug helpers (Struct* viewer part)', () => {
@@ -54,7 +54,7 @@ describe('debug helpers (Struct* viewer part)', () => {
     await vi.waitFor(
       async () => {
         await viewer!.settle();
-        await microtasks();
+        await turn();
         flush();
         expect(el!.textContent).toContain('Debug helpers');
       },
@@ -105,7 +105,7 @@ describe('debug helpers (Struct* viewer part)', () => {
       { timeout: 15_000, interval: 5 },
     );
     await viewer.settle();
-    await microtasks();
+    await turn();
     const o = (plugin.models.ext['debug-helpers'] as { debug: { options: { value: Record<string, boolean> } } }).debug
       .options.value;
     expect(Object.entries(o).filter(([, v]) => v)).toEqual([['meshNormals', true]]);

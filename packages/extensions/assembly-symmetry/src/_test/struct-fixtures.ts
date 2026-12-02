@@ -7,6 +7,7 @@
 // The Struct* entries' fixtures: PDB assemblies made in code (no file read: the stories load them too) and RCSB PDB's
 // answers in the service's shape (`rcsb_struct_symmetry` of data.rcsb.org's GraphQL), served by a recording port.
 
+import { expect, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
@@ -174,5 +175,10 @@ export function gatedAssets(answer: readonly object[]) {
       });
     }
   }
-  return Object.assign(() => ({ manager: new GatedAssetManager() }), { reads, release: () => open() });
+  return Object.assign(() => ({ manager: new GatedAssetManager() }), {
+    reads,
+    release: () => open(),
+    /** Resolves when a read has reached the gate (a condition, not a count of turns). */
+    reached: () => vi.waitFor(() => expect(reads.length).toBeGreaterThan(0), { timeout: 10_000, interval: 0 }),
+  });
 }

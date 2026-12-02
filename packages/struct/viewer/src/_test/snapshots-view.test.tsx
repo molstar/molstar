@@ -43,7 +43,7 @@ const button = (root: ParentNode, name: string) =>
   );
 const settle = async () => {
   await plugin.settle();
-  await microtasks(8);
+  await microtasks();
   flush();
 };
 

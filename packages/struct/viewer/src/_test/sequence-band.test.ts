@@ -46,7 +46,7 @@ async function tree() {
   const m = new SceneTreeModel({ plugin, run });
   disposers.push(() => m.dispose());
   await plugin.settle();
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
   return m;
 }
 
@@ -173,7 +173,7 @@ describe('the Sequence node', () => {
     expect([shown.value, m.picked.value, i.chains.value.length]).toEqual([true, `${s}/sequence`, 1]);
     await run('structure.remove', { structure: s });
     await plugin.settle();
-    for (let k = 0; k < 4; k++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(plugin.models.sequence.structure.value).toBeUndefined();
     expect(shown.value).toBe(false);
     expect(m.picked.value).toBeUndefined();

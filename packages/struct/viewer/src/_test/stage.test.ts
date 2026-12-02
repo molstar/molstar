@@ -159,7 +159,12 @@ describe('the stage and its chrome', () => {
         part = plugin.runTask('Parsing', (p) => waitAbort(p.signal), { parent: ctx.id });
         return waitAbort(ctx.signal);
       });
-      for (let i = 0; i < 50 && plugin.models.tasks.list.value.length < 2; i++) await Promise.resolve();
+      await vi.waitFor(
+        () => {
+          if (plugin.models.tasks.list.value.length < 2) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       await microtasks();
       // not before the wait (config.reporting.tasks.showAfterMs)
       expect(status.taskIds.value).toEqual([]);
@@ -244,7 +249,12 @@ describe('the stage and its chrome', () => {
     const run = (id: string, options: object = {}) =>
       (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, {}, options);
     const listed = async () => {
-      for (let i = 0; i < 200 && plugin.models.tasks.list.value.length === 0; i++) await Promise.resolve();
+      await vi.waitFor(
+        () => {
+          if (plugin.models.tasks.list.value.length === 0) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
     };
     try {
       // a holding command: nothing before the wait, the overlay after it, its Cancel the run's
@@ -299,7 +309,12 @@ describe('the stage and its chrome', () => {
     // a short load: done before the wait, nothing shown
     let finish: (() => void) | undefined;
     const short = plugin.runTask('Loading 1CBS', () => new Promise<void>((r) => (finish = r)));
-    for (let i = 0; i < 200 && !finish; i++) await Promise.resolve();
+    await vi.waitFor(
+      () => {
+        if (!finish) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     await microtasks();
     expect(status.taskIds.value).toEqual([]);
     expect(held()).toBe(false);
@@ -314,7 +329,12 @@ describe('the stage and its chrome', () => {
       'Loading 4V6X',
       (ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new Error('aborted')))),
     );
-    for (let i = 0; i < 50 && plugin.models.tasks.list.value.length < 1; i++) await Promise.resolve();
+    await vi.waitFor(
+      () => {
+        if (plugin.models.tasks.list.value.length < 1) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     await microtasks();
     timers.runAll();
     flush();
@@ -348,7 +368,7 @@ describe('the stage and its chrome', () => {
     watch.observe(m.el, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-reveal'] });
     await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'person' });
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     watch.disconnect();
     expect(m.el.querySelector('[data-msui-view="core.tab.scene"]')).not.toBeNull();
     expect(faded).toEqual([]);

@@ -36,7 +36,7 @@ const escape = (el: Element) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true }));
 const press = (el: Element) => el.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 

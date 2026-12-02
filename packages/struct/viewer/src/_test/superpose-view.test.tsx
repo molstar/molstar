@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultPlugin, fakeFont, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -51,7 +51,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 
 async function open() {
@@ -65,10 +65,13 @@ async function open() {
   await m.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'superpose' });
   await settle();
   // the section's chunk loads on the first open
-  for (let i = 0; i < 50 && !m.el.querySelector('[data-section="superpose"] [data-superpose]'); i++) {
-    await new Promise((r) => setTimeout(r, 20));
-    await settle();
-  }
+  await vi.waitFor(
+    async () => {
+      await settle();
+      if (!m.el.querySelector('[data-section="superpose"] [data-superpose]')) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
 }
 
 const section = () => m!.el.querySelector<HTMLElement>('[data-section="superpose"]')!;

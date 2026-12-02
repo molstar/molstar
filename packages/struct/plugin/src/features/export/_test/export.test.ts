@@ -435,7 +435,12 @@ describe('the queue', () => {
       const first = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
       const second = q.plugin.commands.run('export.image', { size: 'full-hd', format: 'rgba' });
       const waiting = () => q.models.export.queue.value.waiting;
-      for (let i = 0; i < 200 && !waiting().length; i++) await Promise.resolve();
+      await vi.waitFor(
+        () => {
+          if (!waiting().length) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       const seen = [...waiting()];
       release();
       expect(seen).toHaveLength(1);
@@ -457,8 +462,12 @@ describe('the queue', () => {
       await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
       const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
       const preview = q.plugin.commands.run('export.image', args, { quiet: true });
-      for (let i = 0; i < 100 && !q.plugin.commands.runs.value.some((r) => r.status === 'running'); i++)
-        await new Promise((r) => setTimeout(r, 5));
+      await vi.waitFor(
+        () => {
+          if (!q.plugin.commands.runs.value.some((r) => r.status === 'running')) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       // the person's Download while the preview renders
       const person = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
       release();

@@ -232,7 +232,13 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     )!;
     expect(render).toBeDefined();
     render.click();
-    for (let i = 0; i < 200 && !image().querySelector('[data-video-saved]'); i++) await settle();
+    await vi.waitFor(
+      async () => {
+        await settle();
+        if (!image().querySelector('[data-video-saved]')) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     expect(image().querySelector('[data-video-saved]')).not.toBeNull();
     expect(image().textContent).toContain('Saved 1cbs_spin.mp4');
     expect(click).toHaveBeenCalled();

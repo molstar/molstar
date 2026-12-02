@@ -37,7 +37,7 @@ const tick = async () => {
   // the rows' chunks: the volume rows at the first volume, the Density rows at the first structure
   await model?.volumes.loaded;
   await plugin.settle();
-  for (let i = 0; i < 6; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 function make() {

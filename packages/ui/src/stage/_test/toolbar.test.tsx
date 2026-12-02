@@ -64,7 +64,7 @@ const resize = (el: Element, width: number) => {
 };
 
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 const over = (el: Element) =>

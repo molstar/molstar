@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { setImmediate } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -33,7 +34,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await viewer!.settle();
-  for (let i = 0; i < 8; i++) await Promise.resolve();
+  await setImmediate(); // node's: the fake timers below never hold it
   flush();
 };
 

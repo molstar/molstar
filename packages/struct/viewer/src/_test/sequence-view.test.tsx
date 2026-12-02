@@ -63,7 +63,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 const band = () => m!.el.querySelector<HTMLElement>('[data-msui-view="core.top.sequence"]');
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
@@ -101,7 +101,13 @@ describe('the band', () => {
     expect([el.style.flexGrow, el.style.flexShrink]).toEqual(['1', '0']);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
-    for (let i = 0; i < 100 && !extend.mock.results.length; i++) await microtasks(4);
+    await vi.waitFor(
+      async () => {
+        await microtasks();
+        if (!extend.mock.results.length) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     await extend.mock.results[0].value;
     extend.mockRestore();
     expect(seq.behaviors.has('navigator')).toBe(true);
@@ -382,12 +388,18 @@ describe('the band', () => {
       document.body.append(el);
       const part = mountSequenceBand(plugin, el);
       // the chunk and the viewer first: then the brush is asked for
-      for (let i = 0; i < 100 && !release; i++) await microtasks(4);
+      await vi.waitFor(
+        async () => {
+          await microtasks();
+          if (!release) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       expect(extend).toHaveBeenCalledTimes(1);
       part.dispose();
       release!();
       await registered;
-      await microtasks(8);
+      await microtasks();
       expect(seq.behaviors.has('navigator')).toBe(false);
       el.remove();
     } finally {
@@ -404,7 +416,7 @@ describe('the band', () => {
     document.body.append(el);
     const part = mountSequenceBand(plugin, el);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(el.querySelector('[data-struct-sequence-band][data-unavailable]')).not.toBeNull();
     part.dispose();
     el.remove();
@@ -424,7 +436,7 @@ describe('the band', () => {
     document.body.append(el);
     const part = mountSequenceBand(plugin, el);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(el.querySelector('[role="application"]')).not.toBeNull();
     part.dispose();
     expect(el.children).toHaveLength(0);
@@ -545,7 +557,7 @@ describe('EC-125: past the size gate', () => {
       try {
         await v.viewer.run('view.open', { view: 'scene' });
         await v.viewer.settle();
-        await microtasks(8);
+        await microtasks();
         expect(small.models.sequence.wholeChains.value).toBe(true);
         const sceneEl = v.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
         const row = [...sceneEl.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) =>
@@ -555,7 +567,7 @@ describe('EC-125: past the size gate', () => {
         row.click();
         flush();
         await v.viewer.settle();
-        await microtasks(8);
+        await microtasks();
         const i = sceneEl.querySelector('[data-scene-inspector]') as HTMLElement;
         expect(i.querySelector('[data-whole-chains]')?.textContent).toContain('whole chains');
       } finally {

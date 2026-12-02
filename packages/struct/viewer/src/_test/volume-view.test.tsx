@@ -39,7 +39,7 @@ const settle = async () => {
   // the chunk's import, the node's read
   for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 };
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;

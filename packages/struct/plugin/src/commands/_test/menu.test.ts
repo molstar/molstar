@@ -268,10 +268,10 @@ describe('the menu over the default spec', () => {
     const release = plugin.commands.want();
     try {
       // what a loop would do in microtasks: bounded here, so a loop fails instead of hanging
-      for (let i = 0; i < 50; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       expect(publishes).toBeLessThanOrEqual(1);
       const settled = publishes;
-      for (let i = 0; i < 50; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       expect(publishes).toBe(settled);
     } finally {
       release();

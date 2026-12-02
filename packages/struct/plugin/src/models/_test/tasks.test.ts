@@ -6,7 +6,7 @@
 
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
@@ -29,7 +29,12 @@ const gated = (signal: AbortSignal) =>
     signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   });
 const waitStarted = async () => {
-  for (let i = 0; i < 20 && !gate; i++) await Promise.resolve();
+  await vi.waitFor(
+    () => {
+      if (!gate) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   await gate?.started;
 };
 
@@ -48,7 +53,12 @@ const lane = (id: string): StructCommand<{ name: string }> => ({
     }),
 });
 const opened = async (name: string) => {
-  for (let i = 0; i < 50 && !lanes.has(name); i++) await Promise.resolve();
+  await vi.waitFor(
+    () => {
+      if (!lanes.has(name)) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   expect(lanes.has(name)).toBe(true);
 };
 
@@ -251,7 +261,12 @@ describe('runTask', () => {
     };
     for (const at of ['part', 'parent'] as const) {
       const t = tree();
-      for (let i = 0; i < 50 && list().length < 2; i++) await Promise.resolve();
+      await vi.waitFor(
+        () => {
+          if (list().length < 2) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       const [root, part] = list();
       expect(root).toMatchObject({ label: 'Loading 4HHB', cancellable: true });
       expect(root.parent).toBeUndefined();
@@ -296,7 +311,12 @@ describe('runTask', () => {
         return 'never';
       }),
     );
-    for (let i = 0; i < 10 && !list().length; i++) await Promise.resolve();
+    await vi.waitFor(
+      () => {
+        if (!list().length) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     expect(only()).toMatchObject({ label: 'Long work' });
     plugin.models.tasks.cancel(only().id);
     resume();

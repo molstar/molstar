@@ -38,12 +38,12 @@ afterEach(async () => {
   plugin = viewer = el = undefined;
 });
 
-const microtasks = async (n: number) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
 };
 const settle = async () => {
   await viewer!.settle();
-  await microtasks(8);
+  await turn();
   flush();
 };
 
@@ -148,7 +148,7 @@ describe("assembly symmetry's Scene other row", () => {
     await open(hemoglobinCif(), one, assets);
     await pick();
     button(body()!, 'Show')!.click();
-    await microtasks(8);
+    await turn();
     flush();
     expect(symmetryRow()!.textContent).toContain('Fetching from RCSB PDB…');
     expect(body()!.textContent).toContain('Fetching the symmetries from RCSB PDB…');
@@ -195,13 +195,13 @@ describe("assembly symmetry's Scene other row", () => {
       .filter((l) => !l.startsWith('_pdbx_struct_'))
       .join('\n');
     await open(asModel, AsymmetricSymmetry);
-    for (let i = 0; i < 3; i++) await settle();
+    await settle(); // nothing to wait for: the row is never offered
     expect(symmetryRow()).toBeUndefined();
   });
 
   it('a Model Archive entry is never offered the row (cheaply known: no PDB id), and no click makes a row vanish', async () => {
     await open(heterodimerCif().replaceAll('1HET', 'ma-bak-cepc-0003'), AsymmetricSymmetry);
-    for (let i = 0; i < 3; i++) await settle();
+    await settle(); // nothing to wait for: the row is never offered
     expect(symmetryRow()).toBeUndefined();
     // a PDB entry's: offered, and still there after its part loaded and found nothing but C1
     await viewer!.dispose();
@@ -275,7 +275,7 @@ describe("assembly symmetry's Scene other row", () => {
     await viewer.run('view.open', { view: 'scene' });
     await settle();
     const after = asked;
-    for (let i = 0; i < 5; i++) await settle();
+    await settle(); // nothing to wait for: no second ask
     expect(symmetryRow()).toBeTruthy();
     expect(asked).toBe(after);
   });

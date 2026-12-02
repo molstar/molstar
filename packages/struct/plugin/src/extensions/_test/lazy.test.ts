@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
@@ -37,7 +37,12 @@ function gate() {
 
 /** Microtasks until `cond` holds (no timers): a load passes through a task first. */
 async function until(cond: () => boolean) {
-  for (let i = 0; i < 1000 && !cond(); i++) await Promise.resolve();
+  await vi.waitFor(
+    () => {
+      if (!cond()) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   expect(cond()).toBe(true);
 }
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import type { PluginContext } from '@molstar/plugin/context';
 import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
@@ -117,8 +117,10 @@ describe('the engine bridge', () => {
         await gate;
       }),
     );
-    await new Promise((r) => setTimeout(r, 5));
-    expect(bridge.tasks.value.map((t) => t.label)).toEqual(['gated']);
+    await vi.waitFor(() => expect(bridge.tasks.value.map((t) => t.label)).toEqual(['gated']), {
+      timeout: 10_000,
+      interval: 0,
+    });
     release();
     await run;
     expect(bridge.tasks.value).toEqual([]);

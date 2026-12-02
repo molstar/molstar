@@ -390,7 +390,12 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     const before = chain().colors;
     expect(chain().state).toBe('ready');
     await plugin.commands.run('representation.set-palette', { palette: 'colorblind' } as never);
-    for (let i = 0; i < 50 && chain().colors === before; i++) await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(
+      () => {
+        if (chain().colors === before) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     await tiles.paint();
     expect(chain().colors).not.toEqual(before);
     tiles.dispose();

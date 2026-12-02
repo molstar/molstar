@@ -81,7 +81,7 @@ async function open(p = plugin, spec: Partial<StructViewerSpec> = {}) {
 
 const settle = async () => {
   await m!.viewer.settle();
-  await microtasks(8);
+  await microtasks();
 };
 const structure = (p = plugin) => p.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
@@ -215,7 +215,7 @@ describe("Scene's other rows", () => {
     const eye = () => button(row, 'Show or hide Stand-in row')!;
     // the command waits on the gate: no settle until it is released (the plugin's settle waits for it)
     button(row, 'Open the stand-in plot')!.click();
-    await microtasks(8);
+    await microtasks();
     try {
       expect(pings()).toEqual(['open']);
       // one row pattern (ui's `Pending`, styles §8.5): the eye shows the spinner, disabled; the row says it
@@ -438,7 +438,13 @@ describe('A click on a Scene row right after a load', () => {
     await until(plugin.models.scene.roots, (roots) => roots.some((n) => n.kind === 'structure'));
     const first = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
     await until(plugin.models.scene.facts(first), (f) => f !== 'pending');
-    for (let i = 0; i < 50 && !drawn(); i++) await microtasks(4);
+    await vi.waitFor(
+      async () => {
+        await microtasks();
+        if (!drawn()) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     const s = drawn()!;
     expect(s).toBeTruthy();
     for (const k of [`${s}/other`, `${s}/sequence`]) {

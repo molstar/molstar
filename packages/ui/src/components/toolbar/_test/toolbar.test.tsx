@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { setImmediate } from 'node:timers/promises';
 import { derive } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { showPopovers } from '../../../testing/popovers.js';
@@ -59,7 +60,7 @@ const out = (el: Element, to: Element | null = null) =>
   el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: to }));
 /** The microtasks: a floating menu shows, then the focus goes into it. */
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await setImmediate(); // node's: fake timers never hold it
   flush();
 };
 

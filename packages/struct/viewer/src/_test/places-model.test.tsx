@@ -106,7 +106,7 @@ describe('one places model', () => {
     // its first use loads the plugin part; the viewer part follows it, its row over the stub's
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toEqual({ ok: true });
-    await microtasks(8);
+    await microtasks();
     const [row] = extensionRows(model.shown('scene-other-row', at));
     expect(row).toMatchObject({ kind: 'entry', owner: 'marker', entry: { id: 'marker.row.main' } });
     expect((row.entry as { view?: unknown }).view).toBeDefined();
@@ -129,7 +129,7 @@ describe('one places model', () => {
     const [stub] = extensionRows(model.shown('scene-other-row', at));
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toMatchObject({ ok: false, message: 'offline' });
-    await microtasks(8);
+    await microtasks();
     const [failed] = extensionRows(model.shown('scene-other-row', at));
     expect(failed).toMatchObject({ kind: 'placeholder', state: 'failed', error: 'offline' });
     broken = false;
@@ -153,7 +153,7 @@ describe('one places model', () => {
     const [stub] = extensionRows(model.shown('scene-other-row', at));
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toMatchObject({ ok: false });
-    await microtasks(8);
+    await microtasks();
     expect(extensionRows(model.shown('scene-other-row', at))).toMatchObject([{ kind: 'placeholder', state: 'failed' }]);
   });
 
@@ -165,7 +165,7 @@ describe('one places model', () => {
       'mounted:entry:mounted.row.main',
     ]);
     await remove();
-    await microtasks(4);
+    await microtasks();
     expect(extensionRows(m.viewer.places.model.shown('scene-other-row', at))).toEqual([]);
   });
 });

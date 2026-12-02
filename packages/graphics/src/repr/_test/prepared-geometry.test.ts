@@ -46,8 +46,7 @@ describe('Visual.withPreparedGeometry', () => {
     const result = Visual.withPreparedGeometry(Promise.resolve(geometry), utils, vertexColors, undefined, () =>
       order.push('update'),
     );
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(order).toEqual(['prepare true']);
     resolvePrepare();
     await result;

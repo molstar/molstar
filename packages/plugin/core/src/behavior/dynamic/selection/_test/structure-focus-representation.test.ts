@@ -63,9 +63,12 @@ async function focusStructure(plugin: PluginContext) {
   const select = (tag: StructureFocusRepresentationTags) =>
     plugin.state.data.select(StateSelection.Generators.root.subtree().withTag(tag));
   // the behavior builds the focus representations asynchronously
-  for (let i = 0; i < 200 && select(StructureFocusRepresentationTags.SurrRepr).length === 0; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  await vi.waitFor(
+    () => {
+      if (select(StructureFocusRepresentationTags.SurrRepr).length === 0) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   await new Promise((resolve) => setTimeout(resolve, 100));
   return select;
 }
@@ -127,9 +130,12 @@ describe('structure focus representation behavior', () => {
     expect(bundleOf().elements.length).toBeGreaterThan(0);
 
     plugin.managers.structure.focus.clear();
-    for (let i = 0; i < 200 && bundleOf().elements.length > 0; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+    await vi.waitFor(
+      () => {
+        if (bundleOf().elements.length > 0) throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     expect(bundleOf().elements).toEqual([]);
     const surroundings = select(StructureFocusRepresentationTags.SurrSel)[0].transform.params;
     expect(surroundings.expression).toEqual(MS.struct.generator.empty());

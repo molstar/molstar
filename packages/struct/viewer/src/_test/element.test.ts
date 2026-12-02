@@ -114,8 +114,7 @@ describe('<struct-viewer>', () => {
     await tick();
     // two changes in two tasks while a load runs: in the order they came
     el.setAttribute('emdb', 'EMD-1');
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     el.setAttribute('afdb', 'Q8W3K0');
     await host.viewer.settle();
     await tick();

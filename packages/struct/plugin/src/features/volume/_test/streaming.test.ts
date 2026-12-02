@@ -97,7 +97,12 @@ class StreamingAssets extends DefaultAssetManager {
 
 /** Until `ready()`, a macrotask at a time (the reads start inside the engine's tasks). */
 async function until(ready: () => boolean, tries = 200) {
-  for (let i = 0; i < tries && !ready(); i++) await new Promise((r) => setTimeout(r, 1));
+  await vi.waitFor(
+    () => {
+      if (!ready()) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   expect(ready()).toBe(true);
 }
 
@@ -406,7 +411,7 @@ describe('streamed density in the scene and its read (the Density row, plugin â€
     await q.settle({ frames: false });
     assets.hold();
     const changing = q.api.volume.setStreaming({ structure, radius: 9 });
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 0)); // a negative has no condition: one turn runs what was queued
     expect(scene.children(structure, 'other').value.map((n) => n.kind)).toEqual(['density']);
     expect(scene.children(other[0].id).value).toHaveLength(3);
     assets.letGo();

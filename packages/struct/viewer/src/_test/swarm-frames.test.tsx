@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { framesSimularium } from '@molstar/struct-plugin/testing';
@@ -41,11 +41,16 @@ const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle({ frames: false }));
   for (let i = 0; i < 3; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 };
 async function until(found: () => unknown) {
-  for (let i = 0; i < 300 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
+  await vi.waitFor(
+    () => {
+      if (!found()) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   flush();
   expect(found()).toBeTruthy();
 }

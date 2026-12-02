@@ -425,8 +425,13 @@ describe("the app's assembly symmetry (lazy)", () => {
       const { flush } = await import('@molstar/ui/dom');
       const settle = async () => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-        flush();
+        // the view is drawn when the DOM stops changing across a turn (its lazy parts in), not after a count of turns
+        let before: string;
+        do {
+          before = el.innerHTML;
+          await new Promise((r) => setTimeout(r, 0));
+          flush();
+        } while (el.innerHTML !== before);
       };
       const rowOf = (key: string) =>
         el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;

@@ -38,7 +38,7 @@ const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
   for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 };
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;

@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { derive } from '@molstar/core/reactive';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { cellKey } from '../../../models/scene.js';
@@ -109,7 +109,7 @@ describe('models.density, committed ⊕ pending', () => {
         saved = true;
         return r;
       });
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 0)); // a negative has no condition: one turn runs what was queued
     expect(saved).toBe(false);
     await tx.commit();
     const r = await save;
@@ -381,8 +381,12 @@ describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)
     const e = await ligandEntity();
     // the Entities rows read (made), and the ligand's representation named by its object
     const rows = scene.children(structure, 'entities');
-    for (let i = 0; i < 50 && scene.group(structure, 'entities').value.state !== 'ready'; i++)
-      await new Promise((r) => setTimeout(r, 5));
+    await vi.waitFor(
+      () => {
+        if (scene.group(structure, 'entities').value.state !== 'ready') throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     const ligand = scene.children(structure, 'components').value.find((c) => c.label === 'Ligand')!;
     const repr = scene.children(ligand.id).value[0];
     const name = repr.label;

@@ -59,7 +59,7 @@ function deferredSource(fail = false) {
 }
 
 const turn = async () => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 describe('a search’s letters through the store', () => {

@@ -219,8 +219,7 @@ describe('Tree', () => {
     expect(FakeAnimation.all.slice(1).map((a) => (a.el as HTMLElement).dataset.treeKey)).toEqual(['b', 'c']);
     for (const a of FakeAnimation.all.slice(1)) expect(a.frames[0]).toEqual({ translate: '0 -72px' });
     FakeAnimation.all[0].finish();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(FakeAnimation.all.every((a) => a.cancelled)).toBe(true);
     // Laid out as a list again: no clip left, the block's rows among the others.
     expect(t.item('a1')!.closest('[data-tree-key]')!.parentElement).toBe(
@@ -237,8 +236,7 @@ describe('Tree', () => {
     expect(t.shown()).toEqual(expect.arrayContaining(['a1', 'a2', 'a3']));
     expect(FakeAnimation.all[0].frames).toEqual([{ translate: '0 0' }, { translate: '0 -72px' }]);
     FakeAnimation.all[0].finish();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(t.shown()).toEqual(['a', 'b', 'c']);
     t.dispose();
   });
@@ -253,8 +251,7 @@ describe('Tree', () => {
     expect(opening.every((a) => a.reversed)).toBe(true);
     expect(t.item('a')!.getAttribute('aria-expanded')).toBe('false');
     opening[0].finish();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(t.shown()).toEqual(['a', 'b', 'c']);
     expect(t.container.querySelector('[data-tree-key] ~ div:not([data-tree-key])')).toBeNull();
     // And a toggle of another node mid-fold ends the first at once (its final state), then plays its own.

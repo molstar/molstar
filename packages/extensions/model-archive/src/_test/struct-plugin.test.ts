@@ -9,7 +9,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import type { AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
 import { embeddedSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QualityAutoPreset } from '../quality-assessment/auto-preset.js';
 import { ConfidenceTrackId, ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
 import {
@@ -61,9 +61,8 @@ const run = (p: StructPlugin, id: string, args: object, origin = 'person') =>
   p.commands.run(id as never, args as never, { origin } as never) as Promise<Outcome>;
 const pae = (p: StructPlugin): PaeModel & { status: { value: Map<string, unknown> } } => paeModelOf(p.models) as never;
 const state = (p: StructPlugin) => p.extensions.list.value.find((e) => e.id === 'model-archive')?.state;
-const ticks = async (n = 8) => {
-  for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
-};
+/** A turn of the event loop: every promise reaction queued so far has run (for what is asserted never to happen). */
+const turn = () => new Promise((r) => setTimeout(r, 0));
 
 /** The engine, for the tests only. */
 let engine: any;
@@ -163,7 +162,7 @@ describe('model archive (Struct* plugin part)', () => {
     await p.extensions.load('model-archive');
     const a = run(p, 'pae.fetch', { structure });
     const b = run(p, 'pae.fetch', { structure });
-    await ticks();
+    await assets.reached();
     expect(pae(p).row(structure).value.fetching).toBe(true);
     // one read in flight, the second ask joined to it
     expect(assets.reads).toEqual([AfdbApi()]);
@@ -355,7 +354,7 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     const gone = new AbortController();
     const a = p.commands.run('pae.fetch' as never, { structure } as never, { signal: gone.signal } as never);
     const b = run(p, 'pae.fetch', { structure });
-    await ticks();
+    await assets.reached();
     gone.abort();
     expect((await a).ok).toBe(false);
     assets.release();
@@ -374,11 +373,11 @@ describe('model archive: the model across replacements, aborts and scopes (revie
       { structure: r.structure } as never,
       { signal: c.signal } as never,
     );
-    await ticks();
+    await late.reached();
     c.abort();
     expect((await x).ok).toBe(false);
     late.release();
-    await ticks(16);
+    await turn();
     expect(rowOf(r.p, r.structure)).toMatchObject({ has: false, fetching: false });
     expect(rowOf(r.p, r.structure).error).toBeUndefined();
   });
@@ -388,21 +387,23 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     const { p, structure } = await setup(afdbCif(), assets);
     await p.extensions.load('model-archive');
     const a = run(p, 'pae.fetch', { structure });
-    await ticks();
+    await assets.reached();
     expect((await run(p, 'structure.remove', { structure })).ok).toBe(true);
     // the plugin's settle would wait for the gated read: released first
     const undone = run(p, 'history.undo', {});
-    await ticks();
+    await turn();
     assets.release();
     expect((await undone).ok).toBe(true);
     await a;
     await p.settle();
-    await ticks(16);
+    await turn();
     const status = pae(p).status.value.get(structure) as { fetching: number } | undefined;
     expect(status?.fetching ?? 0).toBe(0);
     const b = run(p, 'pae.fetch', { structure });
-    await ticks(2);
-    expect(rowOf(p, structure).fetching || rowOf(p, structure).has).toBe(true);
+    await vi.waitFor(() => expect(rowOf(p, structure).fetching || rowOf(p, structure).has).toBe(true), {
+      timeout: 10_000,
+      interval: 0,
+    });
     expect((await b).ok).toBe(true);
     expect(rowOf(p, structure)).toMatchObject({ has: true, fetching: false });
   });
@@ -420,7 +421,7 @@ describe('model archive: the model across replacements, aborts and scopes (revie
       } as never,
     ) as Promise<{ ok: boolean }>;
     const person = run(p, 'pae.fetch', { structure });
-    await ticks();
+    await assets.reached();
     assets.release();
     expect((await scoped).ok).toBe(false);
     expect((await person).ok).toBe(true);

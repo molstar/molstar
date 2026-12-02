@@ -12,7 +12,7 @@ import { CommandManager } from '../manager.js';
 import { type TxSent, type TxSpec, Transactions } from '../transactions.js';
 
 const flush = async () => {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 /** A key over a state, its sends held until `resolve` (or applied at once with `auto`). */

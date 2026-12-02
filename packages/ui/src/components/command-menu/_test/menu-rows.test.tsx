@@ -230,8 +230,7 @@ describe('what closes it (commands §5.1)', () => {
     m.open('look.tint');
     flush();
     t.key('Enter');
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(t.closed()).toBe(1);
   });
 

@@ -54,8 +54,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     const calls = fake.calls.length;
     holdNext();
     const first = m.renderPreview();
-    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(m.preview.value).toBe('rendering');
+    await vi.waitFor(() => expect(m.preview.value).toBe('rendering'), { timeout: 10_000, interval: 0 });
     // the person picks HD while the viewport's preview renders
     m.form.set('resolution', 'hd');
     const again = m.renderPreview();
@@ -130,8 +129,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     saved.length = 0;
     const done = m.download();
     // the preview's render runs first (held); nothing is saved meanwhile
-    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(m.preview.value).toBe('rendering');
+    await vi.waitFor(() => expect(m.preview.value).toBe('rendering'), { timeout: 10_000, interval: 0 });
     expect(saved).toEqual([]);
     openGate();
     expect(await done).toBe('Saved molstar-image.png');
@@ -281,7 +279,12 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
     const stop = m.watch();
     expect(m.preview.value).toBe('rendering');
-    for (let i = 0; i < 20 && m.preview.value !== 'settled'; i++) await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(
+      () => {
+        if (m.preview.value !== 'settled') throw new Error('not yet');
+      },
+      { timeout: 10_000, interval: 0 },
+    );
     await plugin.settle();
     expect(runs).toHaveLength(1);
     expect(m.preview.value).toBe('settled');
@@ -324,7 +327,12 @@ describe('the image’s block is live', () => {
       expect(await m.check()).toBe('No view is attached');
       expect(m.reason.value).toBe('No view is attached');
       await q.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
-      for (let i = 0; i < 50 && m.reason.value !== undefined; i++) await new Promise((r) => setTimeout(r, 0));
+      await vi.waitFor(
+        () => {
+          if (m.reason.value !== undefined) throw new Error('not yet');
+        },
+        { timeout: 10_000, interval: 0 },
+      );
       expect(m.reason.value).toBeUndefined();
       m.dispose();
     } finally {

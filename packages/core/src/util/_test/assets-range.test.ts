@@ -182,7 +182,7 @@ describe('range reads of a URL', () => {
     // the server waits from now on
     serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
     const reads = [a.read([{ offset: 2 * Page, length: 4 }]), b.read([{ offset: 2 * Page + 8, length: 4 }])];
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // one turn: both reads are queued at the gate
     release();
     const [[x], [y]] = await Promise.all(reads);
     expect(x).toEqual(data.slice(2 * Page, 2 * Page + 4));
@@ -199,7 +199,7 @@ describe('range reads of a URL', () => {
     const stop = new AbortController();
     const log = serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const read = r.read([{ offset: 3 * Page, length: 4 }], stop.signal);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // one turn: both reads are queued at the gate
     stop.abort('panned away');
     await expect(read).rejects.toSatisfy((e) => Task.isAbort(e) && (e as Task.Aborted).reason === 'panned away');
     // the request was stopped: its only waiter left
@@ -238,7 +238,7 @@ describe('range reads of a URL', () => {
     serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
     const stop = new AbortController();
     const left = a.read([{ offset: 3 * Page, length: 4 }], stop.signal);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // one turn: both reads are queued at the gate
     stop.abort();
     // in the same turn, before the stopped request is forgotten
     const joins = b.read([{ offset: 3 * Page, length: 4 }]);
@@ -453,7 +453,7 @@ describe('range reads of a URL', () => {
     serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const stop = new AbortController();
     const opening = open(new DefaultAssetManager(), Asset.Url(url), { ...opts, signal: stop.signal });
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // one turn: both reads are queued at the gate
     stop.abort();
     await expect(opening).rejects.toSatisfy(Task.isAbort);
   });

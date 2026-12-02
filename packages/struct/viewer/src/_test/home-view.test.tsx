@@ -104,7 +104,7 @@ async function download(ids: string) {
   await type(idsField(), ids);
   button(well('data.load-entry'), 'Download').click();
   await plugin.settle();
-  await microtasks(8);
+  await microtasks();
 }
 const structures = () => plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').length;
 const steps = () => plugin.models.history.steps.value.length;
@@ -131,7 +131,7 @@ describe('the session line (F-HOME-1)', () => {
     expect(button(home(), 'Clear').hasAttribute('data-row-state')).toBe(true);
     button(line, 'Clear').click();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(0);
     expect(home().querySelector('[data-home-session]')).toBeNull();
     // no confirm dialog: the status line says it, with Undo
@@ -139,7 +139,7 @@ describe('the session line (F-HOME-1)', () => {
     expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo']);
     status()!.actions![0].run();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(1);
     expect(home().querySelector('[data-home-session]')).not.toBeNull();
   });
@@ -149,7 +149,7 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
   it("one per load action of the registry, titled, its description the header's tooltip and a line inside when open; the first open; the entry field focused", async () => {
     await open();
     // the entry field has the focus on an empty viewer: opening an entry is two steps
-    await microtasks(8);
+    await microtasks();
     expect(document.activeElement).toBe(idsField());
     const wells = [...home().querySelectorAll('[data-well]')];
     expect(wells.map((w) => w.getAttribute('data-well'))).toEqual(
@@ -285,7 +285,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     await plugin.api.data.loadEntry({ ids: '1cbs' }, { origin: 'person' });
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(findView(m.viewer.shell.layout.value, 'core.tab.selection')?.group.active).toBe('core.tab.selection');
   });
 
@@ -297,13 +297,13 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     const before = steps();
     button(well('data.load-entry'), 'Download').click();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(steps()).toBe(before);
     expect(status()?.text).toMatch(/loaded already/);
     expect(status()?.actions?.map((a) => a.label)).toEqual(['Load a copy']);
     status()!.actions![0].run();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(2);
   });
 
@@ -317,7 +317,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo', 'Load a copy']);
     status()!.actions![1].run();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(3);
   });
 
@@ -353,7 +353,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     const retry = status()!.actions!.find((a) => a.label === 'Retry')!;
     retry.run();
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(status()).toMatchObject({ kind: 'error' });
     expect(idsField().value).toBe('9xyz');
   });
@@ -376,7 +376,7 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     expect(e.defaultPrevented).toBe(true);
     expect(w.hasAttribute('data-dragging')).toBe(false);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(1);
     expect(steps()).toBe(before + 1);
   });
@@ -390,7 +390,7 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     Object.defineProperty(input, 'files', { value: [file('a.cif'), file('b.cif')], configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(steps()).toBe(before + 1);
     expect(structures()).toBe(2);
     await plugin.commands.run('view.open', { view: 'home' });
@@ -406,7 +406,7 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     const field = well('data.load-files').querySelector('input[type="file"]')!.parentElement!;
     dropOn(field, [file('one.cif')]);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(steps()).toBe(before + 1);
     expect(structures()).toBe(1);
   });
@@ -418,7 +418,7 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     const files = Array.from({ length: 10 }, (_, i) => file(`copy${i}.cif`, ligandsCif(1)));
     dropOn(well('data.load-files'), files);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(steps()).toBe(before + 1);
     expect(structures()).toBe(10);
   });
@@ -427,7 +427,7 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
     await open();
     dropOn(well('data.load-files'), [file('notes.txt', 'hello')]);
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(structures()).toBe(0);
     expect(status()).toMatchObject({ kind: 'error' });
     expect(status()?.text).toMatch(/notes\.txt|format/i);

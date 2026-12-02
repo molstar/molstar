@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -83,7 +83,7 @@ async function settle() {
   await (m ? m.viewer.settle() : plugin.settle());
   for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 }
 const scene = () => m.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
@@ -91,7 +91,12 @@ const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]'
 const row = (text: string) => rows().find((r) => (r.textContent ?? '').startsWith(text))!;
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
-  for (let i = 0; i < 300 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
+  await vi.waitFor(
+    () => {
+      if (!found()) throw new Error('not yet');
+    },
+    { timeout: 10_000, interval: 0 },
+  );
   flush();
   expect(found()).toBeTruthy();
 }
@@ -225,7 +230,7 @@ describe('Density streaming in Scene', () => {
       range.value = String(0.3 + i * 0.02);
       range.dispatchEvent(new Event('input', { bubbles: true }));
       flushFrame();
-      await microtasks(4);
+      await microtasks();
       // the control under the pointer is the one pressed, its section too (nothing remade, nothing scrolled away)
       expect(opacity()).toBe(range);
       expect(form()).toBe(section);
@@ -254,7 +259,7 @@ describe('Density streaming in Scene', () => {
       range.value = v;
       range.dispatchEvent(new Event('input', { bubbles: true }));
       flushFrame();
-      await microtasks(4);
+      await microtasks();
       flush();
       // the row reads the same composed value as the form, before anything ran
       expect(row('2Fo-Fc').textContent).toContain(`${Number(v).toFixed(2)} σ`);
@@ -281,7 +286,7 @@ describe('Density streaming in Scene', () => {
     row('Fo-Fc(+ve)').click();
     flush();
     for (let i = 0; i < 6; i++) {
-      await microtasks(8);
+      await microtasks();
       await new Promise((r) => setTimeout(r, 0));
       flush();
     }

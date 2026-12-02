@@ -290,7 +290,7 @@ describe('cancellation', () => {
       signal: new AbortController().signal,
       bounds: searchBounds({ chunkLetters: 100 }),
     }).subscribe(() => sub.unsubscribe());
-    for (let i = 0; i < 50; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(reads.length).toBeLessThanOrEqual(2);
   });
 });
