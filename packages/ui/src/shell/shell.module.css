@@ -122,6 +122,9 @@
   min-height: 0;
   overflow: hidden;
   container: shell-main / size;
+  /* The canvas's color where a stage shares it (stage §2): what shows past the stage is the canvas, never the shell's
+     gray (a closed panel's room, the panes beside it). */
+  background: var(--msui-stage-color, transparent);
 }
 
 /* A docked tree's box (shell §3): the shell's, beside the rail; the main area's region, filling the main area. */

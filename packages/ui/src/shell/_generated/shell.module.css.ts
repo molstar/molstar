@@ -154,6 +154,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-main {
+  background: var(--msui-stage-color, transparent);
   flex: auto;
   min-width: 0;
   min-height: 0;

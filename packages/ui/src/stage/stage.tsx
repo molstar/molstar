@@ -13,6 +13,7 @@ import {
   type Child,
   type MaybeReactive,
   observeResize,
+  onCleanup,
   on,
   For,
   Show,
@@ -235,8 +236,26 @@ export function Stage(props: StageProps) {
     if (theme) setAttr(ink, 'data-msui-theme', theme);
     else unresolved = !root.isConnected;
   };
+  // The canvas's color shared with the shell's main area it sits in (stage §2): the area paints it, so what shows past
+  // the stage (a closed panel's room before the canvas follows, the panes beside it, the sequence band's) is the canvas,
+  // not the shell's gray (the author: "the main part of the shell should have the same background as the canvas").
+  // Written where the stage is now (it moves between the desktop and compact layouts), taken back when it goes.
+  let color = '';
+  let shared: HTMLElement | undefined;
+  const share = () => {
+    const main = root.closest<HTMLElement>('[data-msui-shell-main]') ?? undefined;
+    if (shared && shared !== main) shared.style.removeProperty('--msui-stage-color');
+    shared = main;
+    if (main && main.style.getPropertyValue('--msui-stage-color') !== color)
+      main.style.setProperty('--msui-stage-color', color);
+  };
+  onCleanup(() => shared?.style.removeProperty('--msui-stage-color'));
+  // once placed (its parents, not the page: `closest` needs no layout), and again at each measure (a move)
+  queueMicrotask(share);
   bind(model.ink, (v) => {
     setStyle(root, '--msui-stage-color', v.color);
+    color = v.color;
+    share();
     setAttr(ink, 'data-msui-theme', v.theme);
     resolving = !v.resolved;
     if (resolving) resolve();
@@ -272,6 +291,7 @@ export function Stage(props: StageProps) {
   observeResize(root, (entries) => {
     const r = entries[entries.length - 1]?.contentRect;
     if (r) model.setSize(r.width, r.height);
+    share();
     if (unresolved) resolve();
   });
   if (band) {

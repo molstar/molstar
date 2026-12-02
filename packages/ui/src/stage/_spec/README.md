@@ -55,15 +55,19 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   the newest is nearest the tools that act on it.
 - **Ink** (`inkForColor`): the chrome's theme is the canvas's, by its color's WCAG luminance at 0.179 (where black and
   white text contrast equally): `dark` chrome on a dark canvas. Why: the UI theme says nothing about what the app draws;
-  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`); the model parses
-  hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS names and `transparent`. What it cannot read
-  (`oklch()`, `var()`) or a color not opaque (alpha below 1) is `resolved: false` (light, headless); the view then asks
-  the CSS engine: the stage's computed background (drawn on a 1 px `OffscreenCanvas` where it is in another syntax)
-  composited over each background behind it up to the first opaque one (source over in sRGB, as CSS blends; past the
-  last, white). Why: never a white stage for a color the app meant, and a nearly transparent black is the page's color,
-  not black. It resolves once per color, and again only on a theme switch around the stage (`onThemeChange`:
-  `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own ink's), while the color is unresolved: a
-  `var()` follows the theme, and a few style reads at a switch cost nothing between them.
+  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`), and shared with the
+  shell's main area the stage sits in, which paints it: what shows past the stage (a closed panel's room before the
+  canvas follows, the panes beside it, a sequence band's) is the canvas, never the shell's gray (the author: "the main
+  part of the shell should have the same background as the canvas"); written once placed and at each measure (a move),
+  taken back when the stage goes; the model parses hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS
+  names and `transparent`. What it cannot read (`oklch()`, `var()`) or a color not opaque (alpha below 1) is
+  `resolved: false` (light, headless); the view then asks the CSS engine: the stage's computed background (drawn on a 1
+  px `OffscreenCanvas` where it is in another syntax) composited over each background behind it up to the first opaque
+  one (source over in sRGB, as CSS blends; past the last, white). Why: never a white stage for a color the app meant,
+  and a nearly transparent black is the page's color, not black. It resolves once per color, and again only on a theme
+  switch around the stage (`onThemeChange`: `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own
+  ink's), while the color is unresolved: a `var()` follows the theme, and a few style reads at a switch cost nothing
+  between them.
 - **The canvas's keys** (`canvasLabel`, `canvasScope`, `canvasKeys`, `canvasRole`): an app whose canvas takes keys names
   it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "3D view" by default, its name the
   label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its keys (so a key pressed with the
