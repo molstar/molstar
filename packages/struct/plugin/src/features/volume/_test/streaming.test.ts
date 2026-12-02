@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
@@ -93,12 +94,6 @@ class StreamingAssets extends DefaultAssetManager {
       throw new Error(`Not a fixture: ${url}`);
     });
   }
-}
-
-/** Until `ready()`, a macrotask at a time (the reads start inside the engine's tasks). */
-async function until(ready: () => boolean, tries = 200) {
-  for (let i = 0; i < tries && !ready(); i++) await new Promise((r) => setTimeout(r, 1));
-  expect(ready()).toBe(true);
 }
 
 let p: StructPluginInternals | undefined;
@@ -406,7 +401,8 @@ describe('streamed density in the scene and its read (the Density row, plugin â€
     await q.settle({ frames: false });
     assets.hold();
     const changing = q.api.volume.setStreaming({ structure, radius: 9 });
-    await new Promise((r) => setTimeout(r, 5));
+    // no event says the new read began (a negative has no condition): one turn, then the old density is asserted shown
+    await new Promise((r) => setTimeout(r, 0));
     expect(scene.children(structure, 'other').value.map((n) => n.kind)).toEqual(['density']);
     expect(scene.children(other[0].id).value).toHaveLength(3);
     assets.letGo();

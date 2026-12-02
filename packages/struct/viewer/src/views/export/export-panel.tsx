@@ -437,13 +437,17 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
     <ViewStack>
       {facts ? (
         <dl data-export-camera="">
-          {derive(facts, (f) =>
-            f.rows.map(([k, v]) => (
-              <>
-                <dt>{k}</dt>
-                <dd data-tip-overflow="">{v}</dd>
-              </>
-            )),
+          {/* a render function, not made nodes: fragments are emptied by the first insert, and a view paused and
+              resumed (another tab, then Export again) draws its reactive children again */}
+          {derive(
+            facts,
+            (f) => () =>
+              f.rows.map(([k, v]) => (
+                <>
+                  <dt>{k}</dt>
+                  <dd data-tip-overflow="">{v}</dd>
+                </>
+              )),
           )}
         </dl>
       ) : null}

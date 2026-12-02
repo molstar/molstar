@@ -773,6 +773,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -1956,6 +1959,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2080,6 +2086,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2376,6 +2385,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2619,6 +2631,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -2972,6 +2987,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
@@ -3009,6 +3027,9 @@ importers:
       '@molstar/model':
         specifier: workspace:*
         version: link:../../model
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
@@ -3232,6 +3253,9 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1

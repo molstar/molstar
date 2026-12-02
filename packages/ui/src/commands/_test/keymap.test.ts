@@ -309,8 +309,7 @@ describe('browsing', () => {
       cmd('c', { params: () => ({ x: PD.Text('') }), preview: () => 'form only' }),
     ]);
     m.browse('a');
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(preview.set).toHaveBeenCalledWith({ what: 'a' });
     expect(m.browsing.value).toEqual({ id: 'a', count: '3 residues' });
     m.browse('b');

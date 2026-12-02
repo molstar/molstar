@@ -42,8 +42,8 @@ afterEach(async () => {
   made = [];
 });
 
-const microtasks = async (n = 12) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 
@@ -77,7 +77,7 @@ async function setup() {
   };
   const openMenu = async () => {
     el.querySelector<HTMLElement>('button[aria-label="Search commands"]')!.click();
-    await microtasks();
+    await turn();
     expect(dialog()).toBeTruthy();
   };
   return { plugin, viewer, el, dialog, input, rows, option, type, openMenu };
@@ -95,7 +95,7 @@ describe('the command menu: pymol, vmd and !', () => {
     type('pymol show sticks, resn REA');
     expect(rows()[0]).toMatch(/Loading PyMOL and VMD commands/);
     await plugin.extensions.load('command-language');
-    await microtasks();
+    await turn();
     // the loaded part's rows replace "Loading…" as it lands, no keystroke: the line's parse, what Enter will do
     expect(state()).toBe('loaded');
     expect(rows()[0]).toMatch(/Show 'resn REA' as sticks/);
@@ -109,7 +109,7 @@ describe('the command menu: pymol, vmd and !', () => {
     const error = option('shwo');
     expect(error).toBeTruthy();
     error!.click();
-    await microtasks();
+    await turn();
     expect(dialog()).toBeTruthy();
     const steps = plugin.models.history.steps.value.length;
     type('vmd mol modcolor 0 top ColorID 1');
@@ -117,7 +117,7 @@ describe('the command menu: pymol, vmd and !', () => {
     type('pymol color red, chain A');
     option('#ff0000')!.click();
     await plugin.settle();
-    await microtasks();
+    await turn();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     // the menu's runs are not in the Console's transcript
     expect(commandLanguageModels(plugin.models)!.console.entries.value).toEqual([]);
@@ -130,7 +130,7 @@ describe('the command menu: pymol, vmd and !', () => {
     type('!');
     expect(rows()).toEqual([expect.stringContaining('Read ! as PyMOL'), expect.stringContaining('Read ! as VMD')]);
     option('Read ! as VMD')!.click();
-    await microtasks();
+    await turn();
     flushFrame();
     flush();
     expect(rows().at(-1)).toMatch(/Read ! as PyMOL instead of VMD/);

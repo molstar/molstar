@@ -6,6 +6,7 @@
 
 import { StateTree } from '@molstar/core/state';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearScene,
@@ -443,9 +444,15 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
 /** A stand-in canvas: what the overlay adds and takes away. */
 function standIn() {
   const shown = new Set<unknown>();
-  const canvas: PreviewCanvas & { shown: Set<unknown>; draws: number } = {
+  let seen = 0;
+  const canvas: PreviewCanvas & { shown: Set<unknown>; draws: number; drawn(): Promise<void> } = {
     shown,
     draws: 0,
+    /** Resolves when a draw not yet taken was asked: each call takes one (a condition, not a count of turns). */
+    async drawn() {
+      await until(() => canvas.draws > seen);
+      seen++;
+    },
     add: (r) => void shown.add(r),
     remove: (r) => void shown.delete(r),
     requestDraw() {
@@ -479,11 +486,8 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     await drawn();
     preview().hide();
   };
-  // until the overlay asked for a draw (its representations are built off the frame), at most 200 turns
-  const drawn = async () => {
-    const before = canvas.draws;
-    for (let i = 0; i < 200 && canvas.draws === before; i++) await new Promise((r) => setTimeout(r, 0));
-  };
+  // until the overlay asked for a draw (its representations are built off the frame)
+  const drawn = () => canvas.drawn();
 
   it('drawn on the canvas, the replaced hidden; reverted on menu close, on a run, on a second preview, on dispose', async () => {
     const hidden = p.models.scene.children(one.structure, 'components').value[0].id;
@@ -653,7 +657,7 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
         },
       };
       pv.show({ preset: 'polymer-and-ligand' });
-      for (let i = 0; i < 200 && c.draws === 0; i++) await new Promise((r) => setTimeout(r, 0));
+      await until(() => c.draws > 0);
       expect(c.shown.size).toBeGreaterThan(0);
       expect(pv.shown.value).toMatchObject({ preset: 'polymer-and-ligand' });
       expect(pv.shown.value?.coarse).toBeUndefined();
@@ -679,7 +683,7 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
       },
     };
     preview().show({ preset: 'polymer-cartoon' });
-    await drawn();
+    await until(() => !!p.models.lookMenu.preview.value?.skipped);
     expect(canvas.shown.size).toBe(0);
     expect(qualities).toEqual(['auto']);
     expect(p.models.lookMenu.preview.value?.coarse).toBeUndefined();
@@ -714,14 +718,10 @@ describe('past the size gate (config.presets.previewCoarseAtoms): coarse keeps t
     // the types built once (their first build is not on the budget)
     pv().ports = { ...own, canvas: () => c, now: () => 0 };
     pv().show({ preset: 'polymer-and-ligand' });
-    for (let i = 0; i < 200 && c.draws === 0; i++) await new Promise((r) => setTimeout(r, 0));
+    await until(() => c.draws > 0);
     pv().hide();
   });
   afterAll(() => big.dispose());
-  const drawnHere = async () => {
-    const before = c.draws;
-    for (let i = 0; i < 200 && c.draws === before; i++) await new Promise((r) => setTimeout(r, 0));
-  };
 
   it('over its budget at the applied quality: drawn once more coarse (low, not a trace); the row says so', async () => {
     let t = 0;
@@ -741,8 +741,7 @@ describe('past the size gate (config.presets.previewCoarseAtoms): coarse keeps t
     };
     pv().show({ preset: 'polymer-cartoon' });
     // the applied drawing taken away, then the coarse one drawn
-    await drawnHere();
-    await drawnHere();
+    await until(() => qualities.length === 2 && c.shown.size > 0);
     // 1CBS applies `higher` (auto, by its size): coarse is `low`, a cartoon still (never the lowest's flat trace)
     expect(qualities).toEqual(['auto', 'low']);
     expect(c.shown.size).toBeGreaterThan(0);
@@ -776,7 +775,7 @@ describe('past the size gate (config.presets.previewCoarseAtoms): coarse keeps t
       },
     };
     pv().show({ preset: 'polymer-and-ligand' });
-    await drawnHere();
+    await until(() => !!pv().shown.value?.skipped);
     expect(c.shown.size).toBe(0);
     const reason = pv().shown.value?.skipped;
     expect(reason).toBe(`No preview: over ${budget} ms, even coarse`);

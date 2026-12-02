@@ -3,6 +3,7 @@
  *
  * @author Adam Midlik <midlik@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { readFileSync } from 'node:fs';
@@ -70,8 +71,8 @@ describe('HeadlessPluginContext', () => {
     canvas.commit(true);
     const plan = vi.spyOn(DrawPass.prototype, 'plan');
     plugin.dispose();
-    // past the warm-up (a timer of 0 ms in Node)
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // past the warm-up (a timer of 0 ms in Node: one of ours, set after it, fires after it)
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(plan).not.toHaveBeenCalled();
   });
 });

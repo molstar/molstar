@@ -11,7 +11,8 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
 import { flush } from '@molstar/ui/dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DebugHelpers } from '../struct-plugin.js';
 import { DebugHelpersViews, DebugSectionId, loadDebugSection } from '../struct-viewer.js';
 
@@ -31,8 +32,8 @@ beforeAll(async () => {
   await loadDebugSection();
 });
 
-const microtasks = async (n = 12) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 describe('debug helpers (Struct* viewer part)', () => {
@@ -51,10 +52,10 @@ describe('debug helpers (Struct* viewer part)', () => {
     expect(state()).toBe('stub');
     expect((await viewer.run('view.open', { view: 'core.tab.settings' })).ok).toBe(true);
     // the Settings tab is a lazy chunk: waited on (a busy machine's budget, a wait is a generous budget: CI is slower than a laptop)
-    await vi.waitFor(
+    await until(
       async () => {
         await viewer!.settle();
-        await microtasks();
+        await turn();
         flush();
         expect(el!.textContent).toContain('Debug helpers');
       },
@@ -68,7 +69,7 @@ describe('debug helpers (Struct* viewer part)', () => {
     section?.click();
     // the section is drawn from the stub's own data: opening Settings and the section loads nothing (its switches
     // waited on, then the part still a stub)
-    await vi.waitFor(
+    await until(
       async () => {
         await viewer!.settle();
         flush();
@@ -97,7 +98,7 @@ describe('debug helpers (Struct* viewer part)', () => {
     boxes[5]!.click();
     // the first switch turned on loads the part (a dynamic import: waited on until it loaded, the budget a busy
     // machine's, a wait is a generous budget: CI is slower than a laptop)
-    await vi.waitFor(
+    await until(
       async () => {
         await viewer!.settle();
         expect(state()).toBe('loaded');
@@ -105,7 +106,7 @@ describe('debug helpers (Struct* viewer part)', () => {
       { timeout: 15_000, interval: 5 },
     );
     await viewer.settle();
-    await microtasks();
+    await turn();
     const o = (plugin.models.ext['debug-helpers'] as { debug: { options: { value: Record<string, boolean> } } }).debug
       .options.value;
     expect(Object.entries(o).filter(([, v]) => v)).toEqual([['meshNormals', true]]);

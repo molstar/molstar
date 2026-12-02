@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import {
@@ -180,9 +181,10 @@ describe('range reads of a URL', () => {
     const b = await open(m, Asset.Url(url));
     expect(ranged(log)).toBe(1);
     // the server waits from now on
-    serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
+    const gated = serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
     const reads = [a.read([{ offset: 2 * Page, length: 4 }]), b.read([{ offset: 2 * Page + 8, length: 4 }])];
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    // the one request they share has reached the gate
+    await until(() => gated.length > 0);
     release();
     const [[x], [y]] = await Promise.all(reads);
     expect(x).toEqual(data.slice(2 * Page, 2 * Page + 4));
@@ -199,7 +201,7 @@ describe('range reads of a URL', () => {
     const stop = new AbortController();
     const log = serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const read = r.read([{ offset: 3 * Page, length: 4 }], stop.signal);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(() => log.length > 0);
     stop.abort('panned away');
     await expect(read).rejects.toSatisfy((e) => Task.isAbort(e) && (e as Task.Aborted).reason === 'panned away');
     // the request was stopped: its only waiter left
@@ -235,10 +237,10 @@ describe('range reads of a URL', () => {
     const a = await open(m, Asset.Url(url));
     const b = await open(m, Asset.Url(url));
     let release!: () => void;
-    serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
+    const gated = serve({ [url]: { body: data, gate: new Promise<void>((resolve) => (release = resolve)) } });
     const stop = new AbortController();
     const left = a.read([{ offset: 3 * Page, length: 4 }], stop.signal);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(() => gated.length > 0);
     stop.abort();
     // in the same turn, before the stopped request is forgotten
     const joins = b.read([{ offset: 3 * Page, length: 4 }]);
@@ -450,10 +452,10 @@ describe('range reads of a URL', () => {
   });
 
   it('an aborted open rejects as aborted', async () => {
-    serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
+    const gated = serve({ [url]: { body: data, gate: new Promise<void>(() => {}) } });
     const stop = new AbortController();
     const opening = open(new DefaultAssetManager(), Asset.Url(url), { ...opts, signal: stop.signal });
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await until(() => gated.length > 0);
     stop.abort();
     await expect(opening).rejects.toSatisfy(Task.isAbort);
   });

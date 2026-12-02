@@ -148,8 +148,7 @@ describe('style isolation', () => {
       expect(adopted() + styles()).toBe(1);
       expect(el.querySelector('style')).toBeNull();
       el.remove();
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       expect(adopted() + styles()).toBe(0);
       shadowHost.remove();
     } finally {

@@ -799,6 +799,22 @@ describe('the preview pauses while Export › Image is hidden (viewer › Export
   });
 });
 
+describe('the Export tab left and shown again', () => {
+  it('the camera’s rows are drawn again (an open section; a view paused and resumed draws its reactive children anew)', async () => {
+    await openTab();
+    const camera = () => el.querySelector<HTMLElement>('[data-section="camera"]')!;
+    const header = camera().querySelector<HTMLButtonElement>('button')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
+    flush();
+    expect(camera().querySelectorAll('[data-export-camera] dd').length).toBeGreaterThan(5);
+    await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
+    await microtasks();
+    await openTab();
+    flush();
+    expect(camera().querySelectorAll('[data-export-camera] dd').length).toBeGreaterThan(5);
+  });
+});
+
 describe('Geometry with an exporter composed: a labelled Format select (ui styles §5, when a strip fits)', () => {
   // a stand-in of the geo-export extension's command: only its presence draws the section's form
   const stub: StructExtension = {

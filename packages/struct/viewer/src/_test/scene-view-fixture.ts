@@ -44,7 +44,7 @@ export function sceneView() {
   // from its timer inside another test
   const settle = async () => {
     await (m ? m.viewer.settle() : plugin.settle());
-    await microtasks(8);
+    await microtasks();
   };
   const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
   const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];

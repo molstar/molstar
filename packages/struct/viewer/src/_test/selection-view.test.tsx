@@ -50,7 +50,7 @@ afterEach(async () => {
 // from its timer inside another test
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 
 async function open(options?: Parameters<typeof mountViewer>[2]) {

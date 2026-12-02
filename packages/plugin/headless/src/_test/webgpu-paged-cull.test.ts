@@ -2,8 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
@@ -77,7 +79,7 @@ async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts:
 /** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved) */
 async function advancedPast(culler: { readonly frameVersion: number }, v: number) {
   await landed();
-  for (let i = 0; i < 5 && culler.frameVersion === v; ++i) await new Promise((r) => setTimeout(r, 10));
+  await until(() => !(culler.frameVersion === v));
   return culler.frameVersion > v;
 }
 

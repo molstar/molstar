@@ -35,7 +35,7 @@ describe('legends off by default', () => {
     expect(DefaultStructViewerSpec().legends).toMatchObject({ show: false });
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     expect(plugin.models.lookMenu.legends.value.length).toBeGreaterThan(0);
     expect(el.querySelectorAll('[data-struct-legend]')).toHaveLength(0);
     const repr = plugin.models.scene.roots.value.length
@@ -49,7 +49,7 @@ describe('legends off by default', () => {
       true,
     );
     await plugin.settle();
-    await microtasks(8);
+    await microtasks();
     flush();
     expect(el.querySelectorAll('[data-struct-legend]')).toHaveLength(1);
   });
@@ -63,7 +63,7 @@ describe('a host spec without `show`', () => {
       await load1cbs(own);
       await own.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
       await own.settle();
-      await microtasks(8);
+      await microtasks();
       expect(own.models.lookMenu.legends.value.length).toBeGreaterThan(0);
       expect(m.el.querySelectorAll('[data-struct-legend]')).toHaveLength(0);
       expect(legendsShown(own).value).toBe(false);

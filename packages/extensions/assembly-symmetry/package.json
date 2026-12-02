@@ -58,8 +58,9 @@
     "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   }
 }

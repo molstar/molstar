@@ -8,7 +8,8 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { createStructPlugin } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
@@ -246,7 +247,7 @@ describe('the app', () => {
       expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
       const { loadExportPanel } = await import('@molstar/struct-viewer/views/export/export-view');
       await loadExportPanel();
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       const { flush } = await import('@molstar/ui/dom');
       flush();
       const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
@@ -324,7 +325,7 @@ describe('the app', () => {
       });
       await viewer.run('view.open', { view: 'scene' });
       await viewer.settle();
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       flush();
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
       const rowOf = (key: string) =>
@@ -423,26 +424,28 @@ describe("the app's assembly symmetry (lazy)", () => {
     try {
       expect(await loaded).toBe(true);
       const { flush } = await import('@molstar/ui/dom');
-      const settle = async () => {
+      // the DOM follows the viewer once its frame is flushed: each step waits on the row or text it needs
+      const shown = async (ready: () => unknown) => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-        flush();
+        await until(() => {
+          flush();
+          return !!ready();
+        });
       };
       const rowOf = (key: string) =>
         el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
       await viewer.run('view.open', { view: 'scene' });
-      await settle();
+      await viewer.settle();
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-      await settle();
       const row = () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
-      expect(row()!.textContent).toContain('Assembly symmetry');
+      await shown(() => row()?.textContent?.includes('Assembly symmetry'));
       row()!.click();
-      await settle();
+      await viewer.settle();
       expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
-      await settle();
-      row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
-      await settle();
-      expect(row()!.textContent).toContain('C2 axes');
+      const eye = () => row()?.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]');
+      await shown(eye);
+      eye()!.click();
+      await shown(() => row()?.textContent?.includes('C2 axes'));
     } finally {
       await viewer.dispose();
       await plugin.dispose();
@@ -469,7 +472,7 @@ describe("the app's assembly symmetry (lazy)", () => {
       expect(state()).toBe('stub');
       const settle = async () => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         flush();
       };
       const rowOf = (key: string) =>
@@ -527,7 +530,7 @@ describe('the app: the command language', () => {
       await loadConsole();
       expect((await viewer.run('view.open', { view: 'command-language.tab.console' })).ok).toBe(true);
       await plugin.extensions.load('command-language');
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       flush();
       expect(info()?.state).toBe('loaded');
       expect(el.querySelector('[data-console-input]')).toBeTruthy();
@@ -590,7 +593,7 @@ describe("the app's Model Archive (lazy)", () => {
       const { flush } = await import('@molstar/ui/dom');
       const settle = async () => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         flush();
       };
       const info = () => plugin.extensions.list.value.find((e) => e.id === 'model-archive');
@@ -633,7 +636,7 @@ describe("the app's Model Archive (lazy)", () => {
       await loadPaneChrome();
       // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (a wait is a generous budget:
       // CI is slower than a laptop; 50 macrotasks were too few under load)
-      await vi.waitFor(
+      await until(
         async () => {
           await settle();
           if (!el.querySelector('[data-pae-plot]')) throw new Error('the PAE plot not drawn yet');
@@ -774,11 +777,13 @@ describe('the app: video export (lazy)', () => {
       expect(await plugin.extensions.load('video-export')).toEqual({ ok: true });
       expect((await viewer.run('view.export', { output: 'video-export.output.animation' })).ok).toBe(true);
       await plugin.settle();
-      for (let i = 0; i < 16; i++) await Promise.resolve();
-      flush();
+      // the lazy view mounts when its chunk has loaded: waited on, not counted
+      await until(() => {
+        flush();
+        expect(el.querySelector('[data-section="image"]')?.textContent).toContain('Image & animation');
+      });
       expect(info()?.state).toBe('loaded');
       const section = el.querySelector<HTMLElement>('[data-section="image"]');
-      expect(section?.textContent).toContain('Image & animation');
       // no view attached: Render greyed with its reason
       expect(section?.textContent).toContain('No view is attached');
     } finally {

@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultPlugin, fakeFont, microtasks, mountViewer } from './fixture.js';
 
@@ -51,7 +52,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 
 async function open() {
@@ -65,10 +66,10 @@ async function open() {
   await m.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'superpose' });
   await settle();
   // the section's chunk loads on the first open
-  for (let i = 0; i < 50 && !m.el.querySelector('[data-section="superpose"] [data-superpose]'); i++) {
-    await new Promise((r) => setTimeout(r, 20));
+  await until(async () => {
     await settle();
-  }
+    return !!m.el.querySelector('[data-section="superpose"] [data-superpose]');
+  });
 }
 
 const section = () => m!.el.querySelector<HTMLElement>('[data-section="superpose"]')!;
@@ -213,10 +214,10 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     header().click();
     flush();
     expect(apply()).toBeNull();
-    for (let i = 0; i < 50 && !apply(); i++) {
-      await new Promise((r) => setTimeout(r, 20));
+    await until(async () => {
       await settle();
-    }
+      return !!apply();
+    });
     expect(apply()).not.toBeNull();
     expect(section().querySelector('button[aria-label="Method"]')).not.toBeNull();
     // closed again: all of it is hidden

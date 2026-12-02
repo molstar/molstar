@@ -14,6 +14,7 @@ import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
 import { flush } from '@molstar/ui/dom';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { AnimationModel, outputLine, VideoPresets } from '../struct/animation-model.js';
@@ -232,7 +233,10 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     )!;
     expect(render).toBeDefined();
     render.click();
-    for (let i = 0; i < 200 && !image().querySelector('[data-video-saved]'); i++) await settle();
+    await until(async () => {
+      await settle();
+      return !!image().querySelector('[data-video-saved]');
+    });
     expect(image().querySelector('[data-video-saved]')).not.toBeNull();
     expect(image().textContent).toContain('Saved 1cbs_spin.mp4');
     expect(click).toHaveBeenCalled();

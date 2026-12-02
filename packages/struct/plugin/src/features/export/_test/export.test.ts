@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { inflate } from '@molstar/core/util/zip/zip';
@@ -435,7 +436,7 @@ describe('the queue', () => {
       const first = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
       const second = q.plugin.commands.run('export.image', { size: 'full-hd', format: 'rgba' });
       const waiting = () => q.models.export.queue.value.waiting;
-      for (let i = 0; i < 200 && !waiting().length; i++) await Promise.resolve();
+      await until(() => !!waiting().length);
       const seen = [...waiting()];
       release();
       expect(seen).toHaveLength(1);
@@ -457,8 +458,7 @@ describe('the queue', () => {
       await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
       const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
       const preview = q.plugin.commands.run('export.image', args, { quiet: true });
-      for (let i = 0; i < 100 && !q.plugin.commands.runs.value.some((r) => r.status === 'running'); i++)
-        await new Promise((r) => setTimeout(r, 5));
+      await until(() => !!q.plugin.commands.runs.value.some((r) => r.status === 'running'));
       // the person's Download while the preview renders
       const person = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
       release();

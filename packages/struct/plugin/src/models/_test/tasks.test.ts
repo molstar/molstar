@@ -6,6 +6,7 @@
 
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructPluginInternals } from '../../plugin.js';
@@ -29,7 +30,7 @@ const gated = (signal: AbortSignal) =>
     signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   });
 const waitStarted = async () => {
-  for (let i = 0; i < 20 && !gate; i++) await Promise.resolve();
+  await until(() => !!gate);
   await gate?.started;
 };
 
@@ -48,7 +49,7 @@ const lane = (id: string): StructCommand<{ name: string }> => ({
     }),
 });
 const opened = async (name: string) => {
-  for (let i = 0; i < 50 && !lanes.has(name); i++) await Promise.resolve();
+  await until(() => !!lanes.has(name));
   expect(lanes.has(name)).toBe(true);
 };
 
@@ -251,7 +252,7 @@ describe('runTask', () => {
     };
     for (const at of ['part', 'parent'] as const) {
       const t = tree();
-      for (let i = 0; i < 50 && list().length < 2; i++) await Promise.resolve();
+      await until(() => !(list().length < 2));
       const [root, part] = list();
       expect(root).toMatchObject({ label: 'Loading 4HHB', cancellable: true });
       expect(root.parent).toBeUndefined();
@@ -296,7 +297,7 @@ describe('runTask', () => {
         return 'never';
       }),
     );
-    for (let i = 0; i < 10 && !list().length; i++) await Promise.resolve();
+    await until(() => !!list().length);
     expect(only()).toMatchObject({ label: 'Long work' });
     plugin.models.tasks.cancel(only().id);
     resume();

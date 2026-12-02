@@ -13,7 +13,7 @@ import { Transactions } from '../../commands/transactions.js';
 import { ParamsFormModel } from '../params-form.js';
 
 const flush = async () => {
-  for (let i = 0; i < 6; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 const Params = {

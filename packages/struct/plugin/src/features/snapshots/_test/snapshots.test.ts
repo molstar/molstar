@@ -82,6 +82,24 @@ describe('the story', () => {
     });
   });
 
+  it('an undo after a snapshot was applied restores the scene only: the current step and the list are untouched (EC-135)', async () => {
+    await p.run('snapshot.add', { title: 'shown' });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    await p.run('snapshot.add', { title: 'hidden' });
+    await p.run('snapshot.apply', { key: 'shown' });
+    expect(p.models.snapshots.current.value).toBe('shown');
+    // an edit after the apply is the undo step: the apply is viewing
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: true });
+    await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
+    expect(hidden()).toBe(true);
+    const before = p.models.snapshots.steps.value;
+    await p.run('history.undo');
+    expect(hidden()).toBe(false);
+    expect(p.models.snapshots.current.value).toBe('shown');
+    expect(p.models.snapshots.steps.value).toEqual(before);
+    expect(keys()).toEqual(['shown', 'hidden']);
+  });
+
   it('apply shows a step: viewing (no undo step), the step current', async () => {
     await p.run('snapshot.add', { title: 'shown' });
     await p.run('scene.set-visibility', { node: one.cartoon, visible: false });
@@ -213,6 +231,29 @@ describe('the story', () => {
       ).rejects.toThrow(/easing/);
     } finally {
       p.plugin.detachCanvas();
+      // the frames the canvas asked for run now, not in a later test's count of pending ones
+      clock.step(0);
+    }
+  });
+
+  it('a camera written with no view is kept and applied when a view attaches; a step’s camera applied with none is skipped silently (EC-257)', async () => {
+    await p.run('camera.set', { camera: { position: [0, 0, 77], target: [0, 0, 0] } });
+    await p.run('snapshot.add', { title: 'cam' });
+    const entries = p.models.log.entries.value.length;
+    // no view attached: the step shows its data, its camera has nowhere to go and says nothing
+    await p.run('snapshot.apply', { key: 'cam' });
+    expect(p.models.log.entries.value.length).toBe(entries);
+    // the camera set meanwhile is pending; the view that attaches takes it
+    await p.run('camera.set', { camera: { position: [0, 0, 91], target: [0, 0, 0] } });
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    try {
+      expect([...standIn.canvas3d.camera.getSnapshot().position]).toEqual([0, 0, 91]);
+      expect(p.models.log.entries.value.length).toBe(entries);
+    } finally {
+      p.plugin.detachCanvas();
+      // the frames the canvas asked for run now, not in a later test's count of pending ones
+      clock.step(0);
     }
   });
 
@@ -309,6 +350,21 @@ describe('the story', () => {
     expect(s.transitionTime.value).toBe(60);
     await p.run('snapshot.seek', { time: 5000 });
     expect(s.transitionTime.value).toBe(100);
+    expect(clock.pendingFrames).toBe(0);
+  });
+
+  it('scrubbing a transition applies each frame without log entries, and the plugin settles when the scrub stops (EC-184)', async () => {
+    await withTransition('t');
+    const s = p.models.snapshots;
+    await p.run('snapshot.apply', { key: 't' });
+    const entries = p.models.log.entries.value.length;
+    for (const time of [10, 40, 90, 60]) {
+      await p.run('snapshot.seek', { time });
+      expect(s.transitionTime.value).toBe(time);
+    }
+    // frames only: nothing said per frame; once the scrub stops the plugin has no work left
+    expect(p.models.log.entries.value.length).toBe(entries);
+    expect((await p.plugin.settle()).settled).toBe(true);
     expect(clock.pendingFrames).toBe(0);
   });
 

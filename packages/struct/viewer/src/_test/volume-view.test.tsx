@@ -6,7 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until as waitUntil } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
@@ -37,9 +38,11 @@ afterEach(async () => {
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
   // the chunk's import, the node's read
+  // turns, not a condition: this helper settles whatever the test did (no one thing to wait on); the lazy chunks are
+  // preloaded by the fixture, so these only let the mount and the reads follow
   for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 };
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
@@ -55,7 +58,7 @@ const click = async (el: HTMLElement) => {
 /** The chunk loaded (its first import compiles it: a while in the test's module runner). */
 async function until(found: () => unknown) {
   // waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 2 s
-  await vi.waitFor(
+  await waitUntil(
     () => {
       flush();
       expect(found()).toBeTruthy();

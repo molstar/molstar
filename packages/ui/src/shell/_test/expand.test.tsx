@@ -82,8 +82,7 @@ describe('Fullscreen', () => {
     // The availability is decided as the view mounts: here, with `requestFullscreen` stubbed after, set it as it would.
     m.shell.setFullscreenAvailable(true);
     m.shell.requestFullscreen(true);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(m.shell.fullscreen.value).toBe(true);
     current = null;
     document.dispatchEvent(new Event('fullscreenchange'));

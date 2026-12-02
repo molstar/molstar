@@ -9,6 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Asset } from '@molstar/core/util/assets';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
@@ -74,10 +75,9 @@ async function downloading() {
   const b = statusBridge(plugin, { timers: { setTimeout: (fn) => (fn(), 0), clearTimeout: () => undefined } });
   const load = plugin.api.data.loadUrl({ url: 'fixture:big.cif', format: 'mmcif' } as never);
   const tasks = plugin.models.tasks;
-  for (let i = 0; i < 400 && !tasks.list.value.some((t) => t.id.startsWith('engine:')); i++)
-    await new Promise((r) => setTimeout(r, 1));
+  await until(() => !!tasks.list.value.some((t) => t.id.startsWith('engine:')));
   const engine = () => tasks.list.value.find((t) => t.id.startsWith('engine:'));
-  const settled = async () => microtasks(8);
+  const settled = async () => microtasks();
   return {
     b,
     plugin,
@@ -190,10 +190,9 @@ describe('a download on the pill', () => {
       { url: 'fixture:big.cif', format: 'mmcif' } as never,
       { holds: true } as never,
     );
-    for (let i = 0; i < 400 && !plugin.models.tasks.list.value.some((t) => t.id.startsWith('engine:')); i++)
-      await new Promise((r) => setTimeout(r, 1));
+    await until(() => !!plugin.models.tasks.list.value.some((t) => t.id.startsWith('engine:')));
     await reads.gate.report(1_000_000, 4_000_000);
-    await microtasks(8);
+    await microtasks();
     expect(b.busy.value).toMatchObject({ label: 'Download file · 1.0 of 4.0 MB', progress: 0.25 });
     reads.gate.release();
     await load;

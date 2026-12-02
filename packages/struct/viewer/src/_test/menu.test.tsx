@@ -336,7 +336,7 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     viewer.menu.open({ command: 'representation.set', values: { target: 'ligand', type: 'no-such-type' } });
     flush();
     key(input(), 'Enter');
-    await microtasks(20);
+    await microtasks();
     await plugin.settle();
     flush();
     expect(dialog()).toBeTruthy();
@@ -459,7 +459,7 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     await plugin.settle();
     flush();
     key(input(), 'Enter');
-    await microtasks(10);
+    await microtasks();
     flush();
     expect(dialog()!.textContent).toContain('No structure “1CBS”');
     expect(dialog()!.textContent).not.toContain(ref);
@@ -493,7 +493,7 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
       viewer.menu.open({ command: 'focus.set', values: { target: 'ligand' } });
       flush();
       key(input(), 'Enter');
-      await microtasks(10);
+      await microtasks();
       flush();
       const alert = dialog()!.querySelector('[role=alert]')?.textContent ?? '';
       expect(alert).toContain('2 structures');

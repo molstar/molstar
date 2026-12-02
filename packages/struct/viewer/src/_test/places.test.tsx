@@ -82,7 +82,7 @@ async function mount(extra: Partial<StructViewerSpec> = {}) {
   const open = async (view: string) => {
     await m.viewer.run('view.open', { view });
     await m.viewer.settle();
-    await microtasks(8);
+    await microtasks();
   };
   return { ...m, on, open };
 }
@@ -140,7 +140,7 @@ describe('the stand-in in every place', () => {
     row.click();
     flush();
     await m.viewer.settle();
-    await microtasks(8);
+    await microtasks();
     expect(text(m.el.querySelector('[data-scene-inspector]'))).toContain('Stand-in inspector-section');
   });
 
@@ -169,7 +169,7 @@ describe('the stand-in in every place', () => {
       row!.click();
       flush();
       await m.viewer.settle();
-      await microtasks(8);
+      await microtasks();
     };
     const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
     await pick(structure.id);
@@ -178,7 +178,7 @@ describe('the stand-in in every place', () => {
     expect(inspector()).not.toContain('Stand-in stand.when.throws');
     flag.set(true);
     flush();
-    await microtasks(8);
+    await microtasks();
     expect(inspector()).toContain('Stand-in stand.when.flag');
     // a component: the structure's section goes, the flag's stays
     const component = plugin.models.scene.children(structure.id).value.find((n) => n.kind === 'component')!;
@@ -272,7 +272,7 @@ describe('the stand-in in every place', () => {
     expect(m.el.querySelector('[data-stand="stand.tab.main"]')).toBeTruthy();
     m.on.tab.set(false);
     flush();
-    await microtasks(8);
+    await microtasks();
     expect(m.el.querySelector('nav button[aria-label="Stand-in"]')).toBeNull();
     expect(shell.view('core.tab.scene') && m.el.querySelector('[data-msui-view="core.tab.scene"]')).toBeTruthy();
   });

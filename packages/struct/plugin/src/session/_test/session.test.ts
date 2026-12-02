@@ -298,3 +298,15 @@ describe('the held bytes bound', () => {
     }
   });
 });
+
+describe('the saved file’s name', () => {
+  it('a title with path or reserved characters: each run replaced by "-", the extension added; an empty one is "session" (EC-147)', async () => {
+    await load1cbs(a.engine);
+    expect((await save(a, { form: 'tree', title: 'a/b\\c:d*e?"f<g>h|i' })).name).toBe('a-b-c-d-e-f-g-h-i.molsj');
+    expect((await save(a, { form: 'archive', title: '  my  run / 2 ' })).name).toBe('my-run-2.molsx');
+    // a unicode letter and a dot stay; a name of nothing else is "session"
+    expect((await save(a, { form: 'tree', title: 'Müller v1.2' })).name).toBe('Müller-v1.2.molsj');
+    expect((await save(a, { form: 'tree', title: '///' })).name).toBe('session.molsj');
+    expect((await save(a, { form: 'tree', title: '' })).name).toBe('session.molsj');
+  });
+});

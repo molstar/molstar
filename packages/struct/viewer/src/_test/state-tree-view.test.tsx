@@ -10,6 +10,7 @@
 import { flush, render } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { StateTreeBody } from '../views/state-tree/state-tree-page.js';
@@ -49,7 +50,7 @@ afterEach(async () => {
 
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
-  await microtasks(8);
+  await microtasks();
 };
 
 async function open() {
@@ -79,7 +80,7 @@ const click = async (el: HTMLElement) => {
 };
 // waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 50 macrotasks
 const until = (test: () => boolean) =>
-  vi.waitFor(
+  waitUntil(
     () => {
       flush();
       expect(test()).toBe(true);

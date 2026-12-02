@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -41,11 +42,11 @@ const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle({ frames: false }));
   for (let i = 0; i < 3; i++) {
     await new Promise((r) => setTimeout(r, 0));
-    await microtasks(8);
+    await microtasks();
   }
 };
 async function until(found: () => unknown) {
-  for (let i = 0; i < 300 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
+  await waitUntil(() => !!found());
   flush();
   expect(found()).toBeTruthy();
 }

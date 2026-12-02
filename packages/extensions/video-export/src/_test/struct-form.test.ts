@@ -117,7 +117,7 @@ describe('Export › Animation’s form and config.video.defaults', () => {
     const m = new AnimationModel(plugin, ports);
     m.form.set('length', 0.2);
     const rendering = m.render();
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     m.dispose();
     open();
     gate = undefined;

@@ -6,6 +6,7 @@
 
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { statusBridge } from '../status.js';
 import { contentBox } from '@molstar/struct-plugin/features/export/render';
@@ -54,8 +55,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     const calls = fake.calls.length;
     holdNext();
     const first = m.renderPreview();
-    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(m.preview.value).toBe('rendering');
+    await until(() => expect(m.preview.value).toBe('rendering'));
     // the person picks HD while the viewport's preview renders
     m.form.set('resolution', 'hd');
     const again = m.renderPreview();
@@ -130,8 +130,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     saved.length = 0;
     const done = m.download();
     // the preview's render runs first (held); nothing is saved meanwhile
-    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(m.preview.value).toBe('rendering');
+    await until(() => expect(m.preview.value).toBe('rendering'));
     expect(saved).toEqual([]);
     openGate();
     expect(await done).toBe('Saved molstar-image.png');
@@ -188,6 +187,7 @@ describe('a quiet preview: an option’s change is no person’s task (viewer �
 });
 
 describe('the preview lives only while Export › Image is shown (viewer › Export › Image)', () => {
+  // a render that must not happen has no event to wait on: past the debounce (5 ms) eight times over, as the negatives need
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   it('watched: one render; paused: a color, a look, a camera change run no `export.image`; resumed: one render', async () => {
     const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
@@ -216,7 +216,7 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     });
     let stop = m.watch();
     expect(live.size).toBe(3);
-    await wait(40);
+    await until(() => runs.length === 1 && m.preview.value === 'settled');
     await plugin.settle();
     expect(runs).toHaveLength(1);
     stop();
@@ -239,7 +239,7 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     expect(m.preview.value).not.toBe('rendering');
     // shown again: what changed meanwhile, once
     stop = m.watch();
-    await wait(40);
+    await until(() => runs.length === 1 && m.preview.value === 'settled');
     await plugin.settle();
     expect(runs).toHaveLength(1);
     expect(m.preview.value).toBe('settled');
@@ -260,12 +260,13 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     let done!: () => void;
     const task = plugin.runTask('A video', () => new Promise<void>((r) => (done = r)), { holds: true });
     await plugin.commands.run('camera.reset', {} as never);
+    await until(() => m.preview.value === 'stale');
     await wait(40);
     expect(runs).toEqual([]);
     expect(m.preview.value).toBe('stale');
     done();
     await task;
-    await wait(40);
+    await until(() => runs.length === 1 && m.preview.value === 'settled');
     await plugin.settle();
     expect(runs).toHaveLength(1);
     expect(m.preview.value).toBe('settled');
@@ -281,7 +282,7 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
     const stop = m.watch();
     expect(m.preview.value).toBe('rendering');
-    for (let i = 0; i < 20 && m.preview.value !== 'settled'; i++) await new Promise((r) => setTimeout(r, 0));
+    await until(() => !(m.preview.value !== 'settled'));
     await plugin.settle();
     expect(runs).toHaveLength(1);
     expect(m.preview.value).toBe('settled');
@@ -324,7 +325,7 @@ describe('the image’s block is live', () => {
       expect(await m.check()).toBe('No view is attached');
       expect(m.reason.value).toBe('No view is attached');
       await q.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
-      for (let i = 0; i < 50 && m.reason.value !== undefined; i++) await new Promise((r) => setTimeout(r, 0));
+      await until(() => !(m.reason.value !== undefined));
       expect(m.reason.value).toBeUndefined();
       m.dispose();
     } finally {

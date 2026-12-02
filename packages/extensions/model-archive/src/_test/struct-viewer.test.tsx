@@ -48,14 +48,14 @@ beforeAll(async () => {
   await Promise.all([loadSceneOther(), loadPaneChrome(), import('../struct/pane.js'), import('../struct/viewer.js')]);
 });
 
-const microtasks = async (n = 8) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
 };
 const settle = async () => {
   await viewer!.settle();
-  await microtasks();
+  await turn();
   flush();
-  await microtasks();
+  await turn();
   flush();
 };
 
@@ -165,7 +165,7 @@ describe('the PAE pane', () => {
     const fetch = button(pane()!, 'Fetch PAE (AlphaFold DB)');
     expect(fetch).toBeTruthy();
     fetch!.click();
-    await microtasks();
+    await turn();
     flush();
     expect(pane()!.querySelector('[data-pae-busy]')?.textContent).toContain('Fetching the PAE from AlphaFold DB…');
     assets.release();

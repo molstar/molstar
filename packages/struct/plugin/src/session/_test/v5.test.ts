@@ -180,4 +180,40 @@ describe('the v5 translator', () => {
     expect(sessionCodecs.sexpr.print(level(t.session, 'data'))).toBe('(data (anvil:membrane-orientation m :r 1))');
     expect(t.issues).toEqual([]);
   });
+
+  it('a cell’s version hash is never read: another one translates to the same session (EC-169)', () => {
+    const snapshot = (version: string) => ({
+      entries: [
+        {
+          timestamp: 1,
+          snapshot: {
+            id: 's',
+            data: {
+              tree: {
+                transforms: [
+                  { parent: '-=root=-', transformer: 'build-in.root', params: {}, ref: '-=root=-', version },
+                  {
+                    parent: '-=root=-',
+                    transformer: 'ms-plugin.download',
+                    params: { url: 'https://example.org/a.cif', isBinary: false },
+                    ref: 'dl',
+                    version,
+                  },
+                ],
+              },
+            },
+            camera: { current: { position: [0, 0, 10] }, transitionStyle: 'instant' },
+          },
+        },
+      ],
+    });
+    const options = { transformers, commands: new Set<string>() };
+    const one = translateV5(snapshot('v-one') as never, options);
+    const two = translateV5(snapshot('another-hash') as never, options);
+    const none = translateV5(snapshot('') as never, options);
+    expect(sessionCodecs.sexpr.print(level(one.session, 'data'))).toContain('download');
+    expect(one.session).toEqual(two.session);
+    expect(one.session).toEqual(none.session);
+    expect(JSON.stringify(one.session)).not.toContain('v-one');
+  });
 });

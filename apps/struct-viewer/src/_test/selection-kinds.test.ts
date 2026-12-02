@@ -39,7 +39,7 @@ afterAll(async () => {
 
 const settle = async () => {
   await app.viewer.settle();
-  for (let k = 0; k < 8; k++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 const barButton = (label: string) =>

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Task } from '@molstar/core/task';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -117,8 +118,7 @@ describe('the engine bridge', () => {
         await gate;
       }),
     );
-    await new Promise((r) => setTimeout(r, 5));
-    expect(bridge.tasks.value.map((t) => t.label)).toEqual(['gated']);
+    await until(() => expect(bridge.tasks.value.map((t) => t.label)).toEqual(['gated']));
     release();
     await run;
     expect(bridge.tasks.value).toEqual([]);

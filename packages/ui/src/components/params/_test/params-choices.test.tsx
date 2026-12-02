@@ -60,7 +60,7 @@ describe("a select's choices with their own `when`", () => {
   it('draws no row for a select, a choice or a conditioned param none of whose choices applies', () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const form = new ParamsFormModel({ ...params, name: PD.Text('x', {}, { label: 'Name' }) });
+    const form = new ParamsFormModel({ ...params, name: PD.Text('x', { label: 'Name' }) });
     render(() => <ParamsForm form={form} choiceWhen={() => false} />, container);
     expect(fieldNamed(container, 'Theme')).toBeNull();
     expect(fieldNamed(container, 'Shape')).toBeNull();

@@ -14,7 +14,7 @@ import { NumberField } from '../number-field.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function mount(view: () => HTMLElement) {
+function mount(view: () => Node) {
   const container = document.createElement('div');
   document.body.append(container);
   render(view, container);

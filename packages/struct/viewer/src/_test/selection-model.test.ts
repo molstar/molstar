@@ -58,6 +58,40 @@ const reshape = async (ref: string, shape: string) => {
   await model.clipping.refresh();
 };
 
+describe('a selection across several structures (EC-72)', () => {
+  it('the summary names up to three structures with their counts, "and N more" for the rest', async () => {
+    const many = await defaultPlugin();
+    const panel = new SelectionPanelModel({
+      plugin: many,
+      run: (id, args, options) =>
+        (many.commands as unknown as { run(id: string, a: object, o: object): Promise<StructResult> }).run(id, args, {
+          origin: 'person',
+          ...options,
+        }),
+    });
+    try {
+      for (let i = 0; i < 5; i++) await load1cbs(many);
+      await many.api.selection.set({ target: 'ligand' });
+      flush();
+      const s = panel.summary.value;
+      expect(s.empty).toBe(false);
+      expect(s.lines).toHaveLength(3);
+      expect(s.more).toBe(2);
+      // each line names its structure (two of one name told apart) with its own count
+      expect(s.lines[0]).toMatch(/^1CBS · /);
+      expect(s.lines[1]).toMatch(/^1CBS \(2\) · /);
+      // focusing it from the panel is refused naming the structures (the row says one part is focused, with a warning:
+      // the code asks to name one)
+      const focused = await panel.focus();
+      expect(focused).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.target.ambiguous' } });
+      expect(focused.message).toMatch(/^It selects atoms in 5 structures: name one/);
+    } finally {
+      await panel.dispose();
+      await many.dispose();
+    }
+  });
+});
+
 describe('the summary (F-SEL-11)', () => {
   it('empty: the hint by mode; Interact offers Select on the canvas, which switches the mode', async () => {
     expect(model.summary.value.empty).toBe(true);

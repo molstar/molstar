@@ -9,6 +9,7 @@
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { MoveSectionModel } from '../views/selection/move-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
@@ -61,7 +62,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.shown.value?.ref).toBe(a.ref);
     // a ligand selected: its component shown, not its structure (decided by the author, 2026-11-30)
     await plugin.api.selection.set({ target: { structures: [b.ref], select: { keyword: 'ligand' } } });
-    for (let i = 0; i < 20 && m.shown.value?.kind !== 'component'; i++) await new Promise((r) => setTimeout(r, 0));
+    await until(() => !(m.shown.value?.kind !== 'component'));
     expect(m.shown.value).toMatchObject({ kind: 'component' });
     expect(m.shown.value?.label).toMatch(/ of /);
     const component = plugin.models.scene.get(m.shown.value!.ref)!;
@@ -70,7 +71,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.shown.value?.ref).toBe(a.ref);
     m.picked.set(undefined);
     await plugin.api.selection.clear();
-    for (let i = 0; i < 20 && m.shown.value?.ref !== a.ref; i++) await new Promise((r) => setTimeout(r, 0));
+    await until(() => !(m.shown.value?.ref !== a.ref));
   });
 
   it('the pose as numbers: a position typed is one `move.set`, the form follows; Reset is one `move.reset`', async () => {
@@ -105,7 +106,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     const b = m.models.value.filter((x) => x.kind === 'structure')[1];
     await plugin.api.selection.set({ target: { structures: [b.ref], select: { address: 'A:20-22' } } });
     const settle = async (ok: () => boolean) => {
-      for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 0));
+      await until(() => !!ok());
     };
     await settle(() => m.closest.value !== undefined);
     const before = m.closest.value;

@@ -37,8 +37,8 @@ afterEach(async () => {
   made = [];
 });
 
-const tick = async (n = 8) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const tick = async () => {
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 

@@ -52,7 +52,7 @@ async function tree() {
   const m = new SceneTreeModel({ plugin, run });
   disposers.push(() => m.dispose());
   await plugin.settle();
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
   return m;
 }
 

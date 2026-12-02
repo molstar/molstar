@@ -59,10 +59,11 @@
     "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0"

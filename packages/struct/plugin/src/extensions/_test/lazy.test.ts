@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';
@@ -37,7 +38,7 @@ function gate() {
 
 /** Microtasks until `cond` holds (no timers): a load passes through a task first. */
 async function until(cond: () => boolean) {
-  for (let i = 0; i < 1000 && !cond(); i++) await Promise.resolve();
+  await waitUntil(() => !!cond());
   expect(cond()).toBe(true);
 }
 

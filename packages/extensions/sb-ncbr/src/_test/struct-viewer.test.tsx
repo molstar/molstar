@@ -29,13 +29,13 @@ afterEach(async () => {
   plugin = viewer = el = undefined;
 });
 
-const microtasks = async (n: number) => {
-  for (let i = 0; i < n; i++) await Promise.resolve();
+const turn = async () => {
+  await new Promise((r) => setTimeout(r, 0));
 };
 const settle = async () => {
   for (let i = 0; i < 3; i++) {
     await viewer!.settle();
-    await microtasks(8);
+    await turn();
     flush();
   }
 };

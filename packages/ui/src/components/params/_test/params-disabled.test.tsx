@@ -16,7 +16,7 @@ import { ParamsForm } from '../params-form.js';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 const params = {
-  name: PD.Text('A', {}, { label: 'Name' }),
+  name: PD.Text('A', { label: 'Name' }),
   quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high']), { label: 'Quality' }),
   detail: PD.Group({ level: PD.Numeric(2, {}, { label: 'Level' }) }, { label: 'Detail', isExpanded: true }),
 };

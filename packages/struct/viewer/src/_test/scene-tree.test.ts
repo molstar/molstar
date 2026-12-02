@@ -36,7 +36,7 @@ afterEach(async () => {
 
 const tick = async () => {
   await plugin.settle();
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 function make(showAllAfter?: number) {
@@ -134,6 +134,24 @@ describe('the scene tree', () => {
     // the group's eye shows exactly what it hid: the component hidden by hand stays hidden
     expect(m.visible(comp)!.value).toBe(false);
     // a row with no eye
+    expect(m.visible(find(m, 'Entities'))).toBeUndefined();
+  });
+
+  it('the Other group has no eye: showing all would start fetches (EC-45)', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const structure = m.rows.value.find((r) => r.kind === 'structure')!;
+    const other = {
+      type: 'group',
+      group: 'other',
+      structure: structure.id,
+      key: 'other',
+      level: 1,
+    } as unknown as SceneRow;
+    expect(m.visible(other)).toBeUndefined();
+    // the groups with an eye are the Components' and the sequence's
+    expect(m.visible(find(m, 'Components'))).toBeDefined();
     expect(m.visible(find(m, 'Entities'))).toBeUndefined();
   });
 

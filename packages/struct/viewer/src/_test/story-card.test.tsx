@@ -47,7 +47,7 @@ afterAll(async () => {
 
 const settle = async () => {
   await plugin.settle();
-  await microtasks(8);
+  await microtasks();
   flush();
 };
 const card = () => el.querySelector<HTMLElement>('[data-story-card]');

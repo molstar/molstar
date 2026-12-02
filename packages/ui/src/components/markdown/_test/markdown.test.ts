@@ -282,8 +282,7 @@ describe('Markdown with a host', () => {
     expect(a.alt).toBe('A');
     expect(b.hidden).toBe(true);
     resolve('data:image/png;base64,BB');
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(b.getAttribute('src')).toBe('data:image/png;base64,BB');
     expect(b.hidden).toBe(false);
     expect(el.contains(swatch)).toBe(true);

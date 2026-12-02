@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Structure, StructureElement } from '@molstar/model/model/structure';
 import type { StructPluginInternals } from '../../../plugin.js';
@@ -85,7 +86,7 @@ describe("a streamed region's histogram", () => {
     engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(StructureElement.Loci.all(s)));
     const before = regions;
     const edge = served;
-    for (let i = 0; i < 50 && regions === before; i++) await new Promise((r) => setTimeout(r, 5));
+    await until(() => !(regions === before));
     await plugin.settle();
     expect(regions).toBe(before + 1);
     expect(served).not.toBe(edge);

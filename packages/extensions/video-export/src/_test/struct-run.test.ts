@@ -114,7 +114,7 @@ describe('video.export against the rest of the plugin', () => {
     const node = p.models.scene.roots.value[0].id;
     let committed = false;
     const commit = run(p, 'scene.set-visibility', { node, visible: false }).then((r) => ((committed = true), r));
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(committed).toBe(false);
     gate();
     expect((await video).ok).toBe(true);
