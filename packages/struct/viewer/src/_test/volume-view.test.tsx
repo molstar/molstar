@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { until } from '@molstar/test-harness/wait';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -58,7 +58,7 @@ const click = async (el: HTMLElement) => {
 /** The chunk loaded (its first import compiles it: a while in the test's module runner). */
 async function until(found: () => unknown) {
   // waited on, a busy machine's budget (testing rules §ci-enforces), not 2 s
-  await until(
+  await waitUntil(
     () => {
       flush();
       expect(found()).toBeTruthy();

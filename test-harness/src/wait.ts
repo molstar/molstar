@@ -24,15 +24,20 @@ const now = () => Number(process.hrtime.bigint() / 1_000_000n);
 
 /**
  * Resolves once `condition` holds: it returns anything but `false`, or an assertion in it no longer throws (so
- * `until(() => expect(x).toBe(1))` and `until(() => x.ready)` both work); async conditions are awaited. Fails with the
+ * `until(() => expect(x).toBe(1))` and `until(() => x.ready)` both work); async conditions are awaited; it resolves with
+ * what the condition returned (`const row = await until(() => find())`). Fails with the
  * last thrown error, or `options.message`, when the budget runs out.
  */
-export async function until(condition: () => unknown | Promise<unknown>, options: UntilOptions = {}): Promise<void> {
+export async function until<T>(
+  condition: () => T | Promise<T>,
+  options: UntilOptions = {},
+): Promise<Exclude<T, false>> {
   const limit = now() + (options.timeout ?? WaitBudgetMs);
   let last: unknown;
   for (;;) {
     try {
-      if ((await condition()) !== false) return;
+      const value = await condition();
+      if (value !== false) return value as Exclude<T, false>;
       last = undefined;
     } catch (e) {
       last = e;

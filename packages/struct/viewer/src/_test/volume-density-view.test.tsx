@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { until } from '@molstar/test-harness/wait';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -94,7 +94,7 @@ const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]'
 const row = (text: string) => rows().find((r) => (r.textContent ?? '').startsWith(text))!;
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
-  await until(() => !!found());
+  await waitUntil(() => !!found());
   flush();
   expect(found()).toBeTruthy();
 }

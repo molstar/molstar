@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { until } from '@molstar/test-harness/wait';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -49,7 +49,7 @@ const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]'
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
   // waited on, a busy machine's budget (testing rules §ci-enforces), not 3 s
-  await until(
+  await waitUntil(
     () => {
       flush();
       expect(found()).toBeTruthy();

@@ -22,6 +22,11 @@ describe('until', () => {
     expect(k).toBe(4);
   });
 
+  it('resolves with what the condition returned', async () => {
+    let n = 0;
+    expect(await until(() => (++n > 2 ? { n } : false))).toEqual({ n: 3 });
+  });
+
   it('fails with the last error, or its message, when the budget runs out', async () => {
     await expect(until(() => expect(1).toBe(2), { timeout: 20 })).rejects.toThrow(/expected 1 to be 2/);
     await expect(until(() => false, { timeout: 20, message: 'never' })).rejects.toThrow('never');

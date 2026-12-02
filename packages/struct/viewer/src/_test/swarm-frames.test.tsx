@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { until } from '@molstar/test-harness/wait';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -46,7 +46,7 @@ const settle = async () => {
   }
 };
 async function until(found: () => unknown) {
-  await until(() => !!found());
+  await waitUntil(() => !!found());
   flush();
   expect(found()).toBeTruthy();
 }

@@ -13,7 +13,7 @@
 // a double-click and the inspector's primary action running `opens` (Enter picks only), a pending edit cancelled as the body
 // unmounts (its row unpicked) or the structure goes (EC-224); the inspector's body right under its pinned row, no fold; a lazy part's stub row before its chunk loads.
 
-import { until } from '@molstar/test-harness/wait';
+import { until as waitUntil } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { domView, flush, flushFrame } from '@molstar/ui/dom';
 import { railGroup } from '@molstar/ui/shell/layout';
@@ -141,7 +141,7 @@ describe("Scene's other rows", () => {
     expect(rowOf(`${structure()}/other`).textContent).toContain('Extras');
     expect(rowOf(`${structure()}/other`).textContent).not.toContain('Other');
     // the Unit cell's part is a lazy chunk: waited on, a busy machine's budget (testing rules §ci-enforces)
-    await until(
+    await waitUntil(
       async () => {
         await settle();
         expect(placeRow('core.other.unit-cell')).toBeTruthy();
@@ -158,7 +158,7 @@ describe("Scene's other rows", () => {
     expect(scene().querySelector('[data-scene-key="section:shapes"]')).toBeNull();
     // picked, its inspector: v5's properties of the cell, read as it is (Opacity, Quality, Ref, Attachment; Advanced)
     await click(placeRow('core.other.unit-cell'));
-    await until(
+    await waitUntil(
       async () => {
         await settle();
         expect(inspector().querySelector('[data-unit-cell-form]')).toBeTruthy();
@@ -439,7 +439,7 @@ describe('A click on a Scene row right after a load', () => {
     await until(plugin.models.scene.roots, (roots) => roots.some((n) => n.kind === 'structure'));
     const first = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
     await until(plugin.models.scene.facts(first), (f) => f !== 'pending');
-    await until(async () => {
+    await waitUntil(async () => {
       await microtasks();
       return !!drawn();
     });
