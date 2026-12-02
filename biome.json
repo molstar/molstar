@@ -205,11 +205,11 @@
                 "patterns": [
                   {
                     "group": ["rxjs", "rxjs/**"],
-                    "message": "No rxjs in the viewer or its app (packages.md, import rules)."
+                    "message": "No rxjs in the viewer or its app (the viewer reads the plugin's models; viewer › Names, Imports)."
                   },
                   {
                     "group": ["@molstar/plugin", "@molstar/plugin/**", "@molstar/plugin-ui", "@molstar/plugin-ui/**"],
-                    "message": "The viewer reaches the engine only through @molstar/struct-plugin (packages.md, import rules)."
+                    "message": "The viewer reaches the engine only through @molstar/struct-plugin (viewer › Names, Imports)."
                   }
                 ]
               }
