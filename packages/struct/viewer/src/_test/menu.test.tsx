@@ -489,8 +489,9 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
       expect(plugin.targets.read(value).structures).toHaveLength(1);
     });
 
-    it('run as typed, it fails on its field naming them', async () => {
-      viewer.menu.open({ command: 'focus.set', values: { target: 'ligand' } });
+    it('run as typed, a command meant for one structure fails on its field naming them', async () => {
+      // focus focuses each (EC-72): a measurement's label is in one structure
+      viewer.menu.open({ command: 'measurement.add-label', values: { target: 'ligand' } });
       flush();
       key(input(), 'Enter');
       await microtasks();

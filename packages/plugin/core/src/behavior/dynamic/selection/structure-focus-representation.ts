@@ -17,6 +17,7 @@ import {
   StructureSelectionFromExpression,
 } from '@molstar/plugin/state/transforms/structure/selection';
 import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { focusEntryLoci } from '@molstar/plugin/state/manager/structure/focus';
 import { StructureFocusRepresentationName } from './structure-focus-representation/id.js';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { StateObjectCell, StateSelection, StateTransform } from '@molstar/core/state';
@@ -194,9 +195,10 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
     return { state, builder, refs };
   }
 
-  private clear(root: StateTransform.Ref) {
+  /** The focus's selections under `root` emptied; `forget`: nothing is focused any more (not a stale structure's). */
+  private clear(root: StateTransform.Ref, forget = true) {
     const state = this.plugin.state.data;
-    this.currentSource = void 0;
+    if (forget) this.currentSources = [];
 
     const foci = state.select(
       StateSelection.Generators.byRef(root).subtree().withTag(StructureFocusRepresentationTags.TargetSel),
@@ -230,13 +232,35 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
     });
   }
 
-  private currentSource: StructureElement.Loci | undefined = void 0;
+  private currentSources: readonly StructureElement.Loci[] = [];
+
+  /**
+   * Each loci focused in its structure (a focus entry's `loci` and `more`); a structure focused before and not now has
+   * its selections emptied. `force`: as `focus`.
+   */
+  private async focusAll(sources: readonly StructureElement.Loci[], force = false) {
+    this.currentSources = sources;
+    const parents = new Set<StateTransform.Ref>();
+    for (const l of sources) {
+      const p = this.plugin.helpers.substructureParent.get(l.structure);
+      if (p) parents.add(p.transform.ref);
+    }
+    const state = this.plugin.state.data;
+    const stale = new Set<StateTransform.Ref>();
+    for (const c of state.select(
+      StateSelection.Generators.root.subtree().withTag(StructureFocusRepresentationTags.TargetSel),
+    )) {
+      if (!parents.has(c.transform.parent)) stale.add(c.transform.parent);
+    }
+    for (const ref of stale) await this.clear(ref, false);
+    for (const l of sources) await this.focus(l, force);
+  }
+
   /** `force`: commit even when the residues are those focused already (the params of the selections changed) */
   private async focus(sourceLoci: StructureElement.Loci, force = false) {
     const parent = this.plugin.helpers.substructureParent.get(sourceLoci.structure);
     if (!parent || !parent.obj) return;
 
-    this.currentSource = sourceLoci;
     const loci = StructureElement.Loci.remap(sourceLoci, parent.obj!.data);
 
     const residueLoci = StructureElement.Loci.extendToWholeResidues(loci);
@@ -290,7 +314,7 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
   register(ref: string): void {
     this.subscribeObservable(this.plugin.managers.structure.focus.behaviors.current, (entry) => {
       // the update runs after the focus is set: counted until it is done (`PluginContext.pendingWork`)
-      const update = entry ? this.focus(entry.loci) : this.clear(StateTransform.RootRef);
+      const update = entry ? this.focusAll(focusEntryLoci(entry)) : this.clear(StateTransform.RootRef);
       if (update) this.plugin.pendingWork.track('focus', 'focus representation', update);
     });
   }
@@ -300,8 +324,8 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
     this.params = params;
 
     if (old.excludeTargetFromSurroundings !== params.excludeTargetFromSurroundings) {
-      if (this.currentSource) {
-        this.focus(this.currentSource, true);
+      if (this.currentSources.length) {
+        this.focusAll(this.currentSources, true);
       }
       return true;
     }
@@ -349,8 +373,8 @@ class StructureFocusRepresentationBehavior extends PluginBehavior.WithSubscriber
     }
 
     if (params.expandRadius !== old.expandRadius) {
-      if (this.currentSource) {
-        this.focus(this.currentSource, true);
+      if (this.currentSources.length) {
+        this.focusAll(this.currentSources, true);
       }
       return true;
     }

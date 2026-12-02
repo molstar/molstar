@@ -19,6 +19,7 @@ import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
+import { sceneDisplayLabels } from '../../models/scene-labels.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { currentFollowsSelection, focusFollowsStructures } from '../../selection/reactions.js';
@@ -43,10 +44,12 @@ export interface FocusState {
   /** What is focused in words, as v5's focus named it (`REA 200 | A`): never the target's keyword. */
   readonly label: string;
   readonly options: FocusOptions;
-  /** The structure it is in (the current rule's `focused`). */
+  /** The structure it is in, the first of `structures` (the current rule's `focused`). */
   readonly structure: Ref;
-  /** The structure's version focused (a switch makes another). */
-  readonly version: object;
+  /** Every structure it is in (EC-72: a target across several focuses in each), `structure` first. */
+  readonly structures: readonly Ref[];
+  /** Each structure's version focused, as `structures` (a switch makes another). */
+  readonly versions: readonly object[];
 }
 
 /** `plugin.models.focus`: transient. */
@@ -58,6 +61,8 @@ export class StructFocusModel {
   /** Recent foci, newest first, bounded by `config.focus.history.limit`. */
   readonly history: ReadonlyState<readonly Target[]> = this.#history.asReadonly;
   readonly structure: ReadonlyState<Ref | undefined> = derive(this.#current, (c) => c?.structure);
+  /** Every structure focused (none: nothing is). */
+  readonly structures: ReadonlyState<readonly Ref[]> = derive(this.#current, (c) => c?.structures ?? NoRefs);
   /**
    * A focus the model cleared because its structure changed (a switch), until the next set or clear: a new object each
    * time, so a reader tells this clearing from an earlier one.
@@ -72,12 +77,6 @@ export class StructFocusModel {
     this.lost = undefined;
     this.#current.set(state);
     this.#history.set([state.target, ...rest].slice(0, Math.max(0, this.limit())));
-  }
-
-  /** The same focus on a structure's new version. */
-  moved(version: object) {
-    const s = this.#current.value;
-    if (s) this.#current.set({ ...s, version });
   }
 
   /** Recent foci forgotten (a cleared session). */
@@ -96,6 +95,8 @@ export class StructFocusModel {
     return this.#current.value;
   }
 }
+
+const NoRefs: readonly Ref[] = [];
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -134,7 +135,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine, targets, config } = ctx;
   const model = () => ctx.models.focus;
 
-  /** Focuses `input`: resolved in one structure (EC-72: the selection's first, said), drawn, framed. */
+  /** Focuses `input`: in each structure it selects atoms in (EC-72), drawn, framed together. */
   const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number; add?: boolean }) => {
     const target = withFocus(targets.readInput(input), args.add);
     const live = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
@@ -145,9 +146,11 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       if ((args.frame ?? config.focus.frame) && engine.canvas3d) engine.managers.camera.focusLoci(nodes);
       return { changed: true, message: `Framed ${ctx.models.selection.summary.value.label}` };
     }
-    const r = targets.resolveLoci(target, { single: !live });
+    const r = targets.resolveLoci(target);
     if (isEmptyResolution(r)) notFound(targets, r);
     const hits = [...r.loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l));
+    const structures = hits.map(([ref]) => ref);
+    const all = hits.map(([, l]) => l);
     const [structure, loci] = hits[0];
     const options: FocusOptions = {
       surroundings: args.surroundings ?? args.radius ?? config.focus.radius,
@@ -157,39 +160,37 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     // what is focused is stored, never the live selection nor a node's ref (focus again, and what reads the focus, read
     // what was focused: a rebuilt component's ref is gone)
     const stored = live
-      ? targets.snapshot({ structures: [structure], select: target.select })
+      ? targets.snapshot({ structures, select: target.select })
       : hasNode(target.select)
         ? targets.snapshot(target)
         : target;
     const now = model().state;
-    if (
-      now &&
-      now.structure === structure &&
-      targets.key(now.target) === targets.key(stored) &&
-      sameOptions(now.options, options)
-    ) {
-      return Unchanged('Already focused');
-    }
+    const same = !!now && sameRefs(now.structures, structures) && targets.key(now.target) === targets.key(stored);
+    if (same && sameOptions(now!.options, options)) return Unchanged('Already focused');
     // a refocus of what is focused with other options (its radius, its drawing) leaves the camera where the person put
     // it, unless it turns framing on (plugin › Focus)
-    const same = !!now && now.structure === structure && targets.key(now.target) === targets.key(stored);
     const frame = options.frame && (!same || !now!.options.frame);
-    const label = lociLabel(loci, { reverse: true, hidePrefix: true, htmlStyling: false });
-    model().set({ target: stored, label, options, structure, version: loci.structure }, (t) => targets.key(t));
-    engine.managers.structure.focus.setFromLoci(loci);
-    if (frame && engine.canvas3d) engine.managers.camera.focusLoci(nodes.length ? [loci, ...nodes] : loci);
-    const more = hits.length > 1 ? ` (the first of ${hits.length} structures)` : '';
-    return { changed: true, message: `Focused${more}` };
+    // structures named as Scene names them: two of one name told apart (EC-32)
+    const names = hits.length > 1 ? sceneDisplayLabels(ctx.models.scene.roots.value) : undefined;
+    const label = focusLabel(all, (ref) => names?.get(ref) ?? ctx.models.scene.get(ref)?.label ?? ref, structures);
+    model().set({ target: stored, label, options, structure, structures, versions: all.map((l) => l.structure) }, (t) =>
+      targets.key(t),
+    );
+    engine.managers.structure.focus.set({ loci, label, ...(all.length > 1 ? { more: all.slice(1) } : {}) });
+    if (frame && engine.canvas3d)
+      engine.managers.camera.focusLoci(nodes.length || all.length > 1 ? [...all, ...nodes] : loci);
+    const where = hits.length > 1 ? ` in ${hits.length} structures` : '';
+    return { changed: true, message: `Focused${where}` };
   };
 
-  /** `add`: the target joined to what is focused, when it is in the same structure (v5's shift-click); else alone. */
+  /** `add`: the target joined to what is focused, when it is in the focused structures (v5's shift-click); else alone. */
   const withFocus = (target: Target, add: boolean | undefined): Target => {
     const now = model().state;
     if (!add || !now) return target;
     const part = targets.snapshot(target);
     const r = targets.resolveLoci(part);
-    if (isEmptyResolution(r) || ![...r.loci.keys()].every((s) => s === now.structure)) return target;
-    return { structures: [now.structure], select: { combine: 'union', of: [now.target.select, part.select] } };
+    if (isEmptyResolution(r) || ![...r.loci.keys()].every((s) => now.structures.includes(s))) return target;
+    return { structures: now.structures, select: { combine: 'union', of: [now.target.select, part.select] } };
   };
 
   const set: StructCommand<FocusArgs> = {
@@ -206,9 +207,9 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       radius: optional(PD.Numeric(config.focus.radius, FocusRadius)),
       showInteractions: optional(PD.Boolean(true)),
       frame: optional(PD.Boolean(config.focus.frame)),
-      add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structure)' })),
+      add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structures)' })),
     }),
-    check: (args) => targetRefusal(targets, args.target as TargetInput, { single: true }),
+    check: (args) => targetRefusal(targets, args.target as TargetInput),
     async run(args) {
       await ctx.targets.prepare(args.target);
       return focus(args.target, args);
@@ -287,7 +288,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       const s = model().state;
       if (!s) throw codedError('struct.focus.none', 'Nothing is focused');
       const target: Target = {
-        structures: [s.structure],
+        structures: s.structures,
         select: { around: s.target.select, radius: s.options.surroundings, wholeResidues: true },
       };
       const { refs, added } = await ensureComponents(ctx, target, { label: args.label ?? 'Focus' });
@@ -319,6 +320,26 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
   return [set, clear, escape, again, history, keep, entries];
 }
 
+function sameRefs(a: readonly Ref[], b: readonly Ref[]) {
+  return a.length === b.length && a.every((r, i) => r === b[i]);
+}
+
+/**
+ * The focus named as v5's focus named it (`REA 200 | A`); in several structures, each structure's (up to three, as
+ * the selection's summary: `viewerSpec.selection.summary.namedStructures`) and "and N more structures".
+ */
+function focusLabel(
+  loci: readonly StructureElement.Loci[],
+  structureLabel: (ref: Ref) => string,
+  refs: readonly Ref[],
+): string {
+  const one = (l: StructureElement.Loci) => lociLabel(l, { reverse: true, hidePrefix: true, htmlStyling: false });
+  if (loci.length === 1) return one(loci[0]);
+  const named = loci.slice(0, 3).map((l, i) => `${structureLabel(refs[i])}: ${one(l)}`);
+  const rest = loci.length - named.length;
+  return rest > 0 ? `${named.join('; ')} and ${rest} more structures` : named.join('; ');
+}
+
 function sameOptions(a: FocusOptions, b: FocusOptions) {
   return a.surroundings === b.surroundings && a.showInteractions === b.showInteractions && a.frame === b.frame;
 }
@@ -332,9 +353,10 @@ export function focusStillThere(ctx: StructFeatureContext): () => void {
   return () => {
     const s = ctx.models.focus.state;
     if (!s) return;
-    const data = ctx.models.scene.structureData(s.structure);
-    if (data === s.version) return;
-    ctx.models.focus.clear(data ? s.target : undefined);
+    const data = s.structures.map((ref) => ctx.models.scene.structureData(ref));
+    if (data.every((d, i) => d === s.versions[i])) return;
+    // one gone clears the focus with nothing to focus again; all there but one switched keeps its target
+    ctx.models.focus.clear(data.every((d) => d) ? s.target : undefined);
     ctx.engine.managers.structure.focus.clear();
   };
 }
@@ -386,7 +408,7 @@ export const Focus: StructFeature = {
     const focus = ctx.models.focus;
     const offs = [
       ctx.targets.connect({
-        focusTarget: () => focus.state && { structures: [focus.state.structure], select: focus.state.target.select },
+        focusTarget: () => focus.state && { structures: focus.state.structures, select: focus.state.target.select },
       }),
       focusFollowsStructures(ctx.engineData, focusStillThere(ctx)),
       currentFollowsSelection(ctx.models.scene, { focused: focus.structure }),

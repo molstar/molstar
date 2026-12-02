@@ -145,7 +145,7 @@ export function structureSide(
       : {}),
     onFocus: (fn) => {
       const off = ctx.models.focus.current.listen((f) => {
-        if (!f || ctx.models.focus.structure.value !== ref) return;
+        if (!f || !ctx.models.focus.structures.value.includes(ref)) return;
         try {
           const l = ctx.targets.resolveLoci(f.target).loci.get(ref);
           const t = l && targetOfLoci(table, l);

@@ -80,11 +80,11 @@ describe('a selection across several structures (EC-72)', () => {
       // each line names its structure (two of one name told apart) with its own count
       expect(s.lines[0]).toMatch(/^1CBS · /);
       expect(s.lines[1]).toMatch(/^1CBS \(2\) · /);
-      // focusing it from the panel is refused naming the structures (the row says one part is focused, with a warning:
-      // the code asks to name one)
+      // focusing it from the panel focuses each structure, named as the summary names them
       const focused = await panel.focus();
-      expect(focused).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.target.ambiguous' } });
-      expect(focused.message).toMatch(/^It selects atoms in 5 structures: name one/);
+      expect(focused).toMatchObject({ ok: true, message: 'Focused in 5 structures' });
+      expect(many.models.focus.structures.value).toHaveLength(5);
+      expect(many.models.focus.current.value?.label).toMatch(/^1CBS: .*; 1CBS \(2\): .* and 2 more structures$/);
     } finally {
       await panel.dispose();
       await many.dispose();

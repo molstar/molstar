@@ -97,7 +97,8 @@ describe('the target format', () => {
       expect(TargetFormat.check(c.value, ctx())).toEqual({ ok: true, value: c.value });
       expect(p.targets.read(c.value).structures).toHaveLength(1);
     }
-    expect(await p.commands.run('focus.set', { target: 'ligand' })).toMatchObject({
+    // a command meant for one structure refuses it (focus focuses each: EC-72)
+    expect(await p.commands.run('measurement.add-label', { target: 'ligand' })).toMatchObject({
       ok: false,
       code: 'invalid',
       detail: { code: 'struct.target.ambiguous' },

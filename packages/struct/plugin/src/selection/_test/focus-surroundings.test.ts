@@ -114,6 +114,30 @@ describe('the focus surroundings', () => {
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.command.effect')).toEqual([]);
   });
 
+  it('a target in several structures focuses each, its surroundings in each; a later focus in one empties the other (EC-72)', async () => {
+    const two = await load1cbs(p.engine, '1cbs-2');
+    await p.settle();
+    /** The structures whose focus target selection holds atoms. */
+    const targetsIn = () =>
+      focusCells()
+        .filter((c) => c.tag === 'structure-focus-target-sel')
+        .filter((c) => (c.params.bundle as { elements: unknown[] }).elements.length > 0)
+        .map((c) => p.engine.state.data.cells.get(c.ref)!.transform.parent)
+        .sort();
+    const r = await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    expect(r.message).toBe('Focused in 2 structures');
+    expect(p.models.focus.structures.value).toHaveLength(2);
+    expect(p.engine.managers.structure.focus.current?.more).toHaveLength(1);
+    expect(targetsIn()).toEqual([one.structure, two.structure].sort());
+    expect(p.models.focus.current.value?.label).toMatch(/; /);
+    // focused in one: the other's selection emptied (a stale structure's focus is not left drawn)
+    await p.run('focus.set', { target: { structures: [one.structure], select: { keyword: 'ligand' } } });
+    await p.settle();
+    expect(p.models.focus.structures.value).toEqual([one.structure]);
+    expect(targetsIn()).toEqual([one.structure]);
+  });
+
   it('nothing registered before a focus asks: no engine behavior, no label provider on the hover path', async () => {
     // a fresh plugin: the shared one has focused before
     const q = await sessionTestPlugin({

@@ -12,9 +12,9 @@ medium 23 s, sizes and the perf tier within their bounds. The record: `records/s
 ## Held (the author's word)
 
 1. The PR to `master` and any push; the force push to `seq-dev/struct-viewer` (the purged images: "Not now").
-2. EC-72: the row says focusing over several structures focuses one part with a warning; the code refuses it as
-   `struct.target.ambiguous`. Which is right?
-3. EC-147: an empty session name gives "session", the row says a name from the loaded entries. The row or the code?
+2. ~~EC-72~~: decided (2026-12-02), "should we create focuses for both structures then?": each structure focused, built
+   after the close.
+3. ~~EC-147~~: decided (2026-12-02), "row": the row follows the code.
 
 ## For the author's look
 
