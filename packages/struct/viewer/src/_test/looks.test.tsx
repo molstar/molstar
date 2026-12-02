@@ -418,7 +418,7 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     await plugin.api.selection.set({ target: 'A:8' });
     await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0x4e79a7 });
     await plugin.settle();
-    await microtasks(4);
+    await microtasks();
     flush();
     const rows = () => [...host.querySelectorAll<HTMLElement>('[data-layers] > [data-id]')];
     expect(rows()).toHaveLength(2);
@@ -430,7 +430,7 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
       .querySelector('[data-grip]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     await plugin.settle();
-    await microtasks(4);
+    await microtasks();
     flush();
     expect(ran).toContain('representation.move-layer');
     expect(rows()[0].textContent).toContain('#4e79a7');
@@ -438,7 +438,7 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
       .find((b) => b.dataset.tip === 'Remove' || b.title === 'Remove' || b.getAttribute('aria-label') === 'Remove')!
       .click();
     await plugin.settle();
-    await microtasks(4);
+    await microtasks();
     flush();
     expect(ran).toContain('representation.remove-layer');
     expect(rows()).toHaveLength(1);
@@ -758,13 +758,16 @@ describe('legends list only what is drawn, the inspector and the canvas alike (p
     await plugin.settle();
   };
 
+  // the legends shown for every test of the block, whichever runs first
+  beforeAll(async () => {
+    await plugin.commands.run('view.legends', { show: true });
+  });
   afterAll(async () => {
     await plugin.commands.run('session.clear', { confirm: true });
     await load1cbs(plugin);
   });
 
   it('1CBS and 1TQN by Element Symbol: the elements drawn, never the periodic table', async () => {
-    await plugin.commands.run('view.legends', { show: true });
     await polymerBy(
       readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'),
       'element-symbol',

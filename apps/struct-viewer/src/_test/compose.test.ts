@@ -246,7 +246,7 @@ describe('the app', () => {
       expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
       const { loadExportPanel } = await import('@molstar/struct-viewer/views/export/export-view');
       await loadExportPanel();
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       const { flush } = await import('@molstar/ui/dom');
       flush();
       const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
@@ -324,7 +324,7 @@ describe('the app', () => {
       });
       await viewer.run('view.open', { view: 'scene' });
       await viewer.settle();
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       flush();
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
       const rowOf = (key: string) =>
@@ -469,7 +469,7 @@ describe("the app's assembly symmetry (lazy)", () => {
       expect(state()).toBe('stub');
       const settle = async () => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         flush();
       };
       const rowOf = (key: string) =>
@@ -527,7 +527,7 @@ describe('the app: the command language', () => {
       await loadConsole();
       expect((await viewer.run('view.open', { view: 'command-language.tab.console' })).ok).toBe(true);
       await plugin.extensions.load('command-language');
-      for (let i = 0; i < 8; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 0));
       flush();
       expect(info()?.state).toBe('loaded');
       expect(el.querySelector('[data-console-input]')).toBeTruthy();
@@ -590,7 +590,7 @@ describe("the app's Model Archive (lazy)", () => {
       const { flush } = await import('@molstar/ui/dom');
       const settle = async () => {
         await viewer.settle();
-        for (let i = 0; i < 8; i++) await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         flush();
       };
       const info = () => plugin.extensions.list.value.find((e) => e.id === 'model-archive');
@@ -774,11 +774,13 @@ describe('the app: video export (lazy)', () => {
       expect(await plugin.extensions.load('video-export')).toEqual({ ok: true });
       expect((await viewer.run('view.export', { output: 'video-export.output.animation' })).ok).toBe(true);
       await plugin.settle();
-      for (let i = 0; i < 16; i++) await Promise.resolve();
-      flush();
+      // the lazy view mounts when its chunk has loaded: waited on, not counted
+      await vi.waitFor(() => {
+        flush();
+        expect(el.querySelector('[data-section="image"]')?.textContent).toContain('Image & animation');
+      });
       expect(info()?.state).toBe('loaded');
       const section = el.querySelector<HTMLElement>('[data-section="image"]');
-      expect(section?.textContent).toContain('Image & animation');
       // no view attached: Render greyed with its reason
       expect(section?.textContent).toContain('No view is attached');
     } finally {

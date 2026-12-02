@@ -31,6 +31,8 @@ beforeAll(async () => {
 afterAll(() => p.dispose());
 beforeEach(async () => {
   await p.run('snapshot.stop');
+  // the frames an earlier test left asked for (an attached canvas's, after its detach) run now, not in this test's count
+  clock.step(0);
   await p.run('session.clear', { confirm: true });
   await clearScene(p.engine);
   one = await load1cbs(p.engine);
