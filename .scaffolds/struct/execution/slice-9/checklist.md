@@ -35,5 +35,6 @@ The loop is slice-8's.
       default, each kind turned on and off from Scene's Sequence row menu and its inspector, `briefs/seq-ligands.md`;
       a fresh review, a fix round (chips follow the chains and collapse, labels told apart, old sessions keep their
       look)
-- [ ] **CLOSE**: the wide run (`merge-checks.mjs --base struct-viewer --full`), the record, the PR to `master` (the
+- [x] **CLOSE**: the wide run (`merge-checks.mjs --base struct-viewer --full`, all green), the record
+      (`records/slice-9/2026-12-02-slice-9.md`), the merged lane branches removed; the PR to `master`: carried (the
       author's word for the push)
