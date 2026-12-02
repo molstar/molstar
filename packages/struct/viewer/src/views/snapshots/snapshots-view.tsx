@@ -23,6 +23,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
+import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
@@ -75,21 +76,15 @@ function Picture(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   );
 }
 
-/** The row's icon: the picture (or its tile) when expanded, the grip where compact. */
+/**
+ * The row's icon: the picture (or its tile) when expanded; compact, the slot kept empty, so the titles start on the
+ * text column under the toolbar's labels. The grip is the shared one, among the row's trailing actions (styles §5,
+ * reordering), as every reorderable list's (the author: "maybe we should show the grip on the right too like in other
+ * places of the app? so the default view looks aligned?").
+ */
 function RowIcon(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const expanded = derive(props.model.listView, (v) => v === 'expanded');
-  return (
-    <Show
-      when={expanded}
-      fallback={() => (
-        <span data-grip="" data-tip="Drag to reorder">
-          <Icon name="grip-vertical" />
-        </span>
-      )}
-    >
-      {() => <Picture model={props.model} row={props.row} />}
-    </Show>
-  );
+  return <Show when={expanded}>{() => <Picture model={props.model} row={props.row} />}</Show>;
 }
 
 function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
@@ -105,8 +100,8 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       data-id={key}
       aria-selected={derive(model.picked, (c) => String(c === key))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
-      // compact: the slot kept, the grip in it; expanded: the picture, or its number's tile until there is one (every name
-      // on one column, viewer › Snapshots)
+      // compact: the slot kept, empty; expanded: the picture, or its number's tile until there is one (every name on one
+      // column, viewer › Snapshots)
       icon={(<RowIcon model={model} row={props.row} />) as never}
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
@@ -135,6 +130,16 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       }}
       trailing={
         <>
+          <ReorderGrip
+            label={derive(row, (r) => `Move ${title(r)}`)}
+            onStep={(delta) => {
+              const i = model.rows.value.findIndex((r) => r.key === key);
+              const to = i + delta;
+              if (i < 0 || to < 0 || to >= model.rows.value.length) return false;
+              void model.moveBy(key, delta);
+              return key;
+            }}
+          />
           <Button
             variant="ghost"
             size="xs"

@@ -8,6 +8,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { flush } from '@molstar/ui/dom';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import type { StructViewer } from '../viewer.js';
@@ -106,8 +107,8 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(before.getAttribute('data-size')).not.toBe('lg');
     button(panel(), 'Expanded: the pictures')!.click();
     await settle();
-    // a picture that arrives replaces the tile, and is no grip (a grip is drawn only on the row's hover: the picture
-    // would be invisible at rest); the whole row is the drag handle
+    // a picture that arrives replaces the tile, and is no grip (the grip is the shared one, among the row's trailing
+    // actions); the whole row is the drag handle
     const png =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     await plugin.commands.run('snapshot.set-image', { key: 'snapshot-1', image: png });
@@ -120,6 +121,25 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(rows()[0].querySelector('[data-media-placeholder]')?.textContent).toBe('1');
     button(panel(), 'Compact: one line a snapshot')!.click();
     await settle();
+    // compact: the icon slot kept empty (the titles on the text column), the grip at the row's end, before Retake;
+    // its ArrowDown moves the row one place
+    const first = rows()[0];
+    expect(first.querySelector('.msui-slot')?.childElementCount ?? 0).toBe(0);
+    const grip = first.querySelector<HTMLButtonElement>('button[data-grip]')!;
+    expect(grip.nextElementSibling?.getAttribute('aria-label')).toMatch(/^Retake /);
+    const moved = first.getAttribute('data-id');
+    // the move is a command: waited on until the list shows it
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await until(() => (flush(), rows()[1]?.getAttribute('data-id') === moved));
+    // the moved row's grip as drawn now
+    rows()[1]
+      .querySelector<HTMLButtonElement>('button[data-grip]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await until(() => (flush(), rows()[0]?.getAttribute('data-id') === moved));
+    // the focus back on the row the steps above left it on (the next test starts from it)
+    rows()
+      .find((r) => r.getAttribute('data-id') === 'site')!
+      .focus();
   });
 
   it('one Tab stop (ui’s `rovingOptions`): the focused row, else the picked one; the rows’ own buttons out of the Tab order', async () => {
@@ -130,7 +150,7 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(stops()).toEqual([rows()[1]]);
     expect(
       [...panel().querySelectorAll<HTMLButtonElement>('[data-snapshots-list] button')].map((b) => b.tabIndex),
-    ).toEqual(rows().flatMap(() => [-1, -1]));
+    ).toEqual(rows().flatMap(() => [-1, -1, -1]));
     // the arrows move the stop with the focus
     rows()[1].focus();
     key(rows()[1], 'ArrowDown');
