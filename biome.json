@@ -657,7 +657,11 @@
       }
     },
     {
-      "includes": ["packages/extensions/kinemage/src/struct-plugin.ts", "packages/extensions/kinemage/src/struct/**"],
+      "includes": [
+        "packages/extensions/kinemage/src/struct-plugin.ts",
+        "packages/extensions/kinemage/src/struct-viewer.tsx",
+        "packages/extensions/kinemage/src/struct/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -674,9 +678,52 @@
                       "!@molstar/model",
                       "!@molstar/model/**",
                       "!@molstar/struct-plugin",
-                      "!@molstar/struct-plugin/**"
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
                     ],
-                    "message": "Kinemage's Struct* entries import only core, model and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                    "message": "Kinemage's Struct* entries import only core, model, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/*/src/**",
+        "!packages/extensions/*/src/struct/**",
+        "!packages/extensions/*/src/struct-plugin.ts",
+        "!packages/extensions/*/src/struct-viewer.ts",
+        "!packages/extensions/*/src/struct-viewer.tsx",
+        "!packages/extensions/geo-export/src/struct.ts",
+        "!**/_test/**",
+        "!**/_stories/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/struct-plugin",
+                      "@molstar/struct-plugin/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**",
+                      "@molstar/ui",
+                      "@molstar/ui/**",
+                      "**/struct/**",
+                      "**/struct-plugin.js",
+                      "**/struct-viewer.js"
+                    ],
+                    "message": "An extension's v5 modules never import its Struct* parts, Struct* or @molstar/ui: the v5 viewer composes them through their v5 entries, and the Struct* plugin and viewer parts stay separately importable (`./struct-plugin`, `./struct-viewer`)."
                   }
                 ]
               }

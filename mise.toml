@@ -31,7 +31,7 @@ description = "Examples in watch mode"
 run = "pnpm dev:examples --"
 
 [tasks."deploy:local"]
-description = "Build and fill the git-ignored deploy/data folder (the apps, struct-viewer/, ui-storybook/); publishes nothing"
+description = "Build and fill the git-ignored deploy/data folder (the apps, struct-viewer/beta/, ui-storybook/); publishes nothing"
 run = "pnpm deploy:local"
 
 [tasks."deploy:remote"]

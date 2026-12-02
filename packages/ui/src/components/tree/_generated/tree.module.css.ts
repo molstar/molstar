@@ -36,7 +36,7 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 .msui-tree-content {
   contain: strict;
   box-sizing: content-box;
-  width: 100%;
+  width: auto;
   padding-bottom: var(--msui-space-2);
   position: relative;
 }

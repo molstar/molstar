@@ -3839,6 +3839,12 @@ use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`, `co
 creation only when the composition has a lazy part or an eager extension with a hook or a session part, else at the
 first `mount`. Why: a composition without extensions carries only the stub check and the facade.
 
+- _*An extension package's Struct* parts are entries of their own_* (`./struct-plugin`, `./struct-viewer`, their
+  `src/struct/` modules), never imported by its v5 modules: the v5 viewer composes an extension through its v5 entries
+  (`behavior`, `ui`), so it never loads Struct*, `@molstar/ui` or the extension's panel. `biome.json` checks both ways:
+  a Struct* part imports only core, model, the Struct* plugin and viewer and ui (per extension), and an extension's v5
+  modules none of these nor its own Struct* parts (all extensions). Why: the author (2026-12-02), "make sure this stays
+  separately importable so that the V5 viewer composition doesn't import these".
 - **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards; `checkpoint.add` only
   (a level of what its commands keep, so a step's Undo and a failed group put it back; its removal on the part's `init`
   disposal); its `commands` the manager's `run`, `group` and `registered` by id, so a lane command of its own composes

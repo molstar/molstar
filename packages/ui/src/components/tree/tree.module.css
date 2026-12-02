@@ -27,7 +27,9 @@
 .content {
   position: relative;
   contain: strict;
-  width: 100%;
+  /* Its width the viewport's, the scroll area's end padding inside it (`edge`): a row keeps the panel's line on the
+     right, the bar beyond it (`width: 100%` with the content box below put the padding past the viewport). */
+  width: auto;
   /* Its height is the rows' (set by the script); the padding below the last row is on top of it (tree §1). */
   box-sizing: content-box;
   padding-bottom: var(--msui-space-2);
