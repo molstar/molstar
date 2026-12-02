@@ -264,6 +264,16 @@ export interface SceneOtherRowPart {
     readonly first?: { readonly command: string; ready?(on: SceneOtherRowOn): boolean };
   };
   /**
+   * What the eye made, removed with its subtree, where hiding keeps it (a unit cell; a row whose eye-off removes needs
+   * none): the row's ⋯ › Remove while `made(on)`, its command run with `args(on)` (default `{ structure }`). Why: the
+   * author (2026-12-02), "add ... to the rows we make visible with the eye icon to be able to remove their subtrees".
+   */
+  readonly remove?: {
+    readonly command: string;
+    made(on: SceneOtherRowOn): ReadonlyState<boolean>;
+    args?(on: SceneOtherRowOn): object;
+  };
+  /**
    * The view it has elsewhere (a stage pane, a card), by its open command, which may be async (fetch, then open): the
    * row's Open button, Enter or a double-click, and the inspector's primary action, `title` ("Open the PAE plot").
    */

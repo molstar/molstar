@@ -616,8 +616,20 @@ export async function createStructViewer(
         orphaned = !now || now === doc.body || now === doc.documentElement;
       });
     });
+    // A press on the viewer's own chrome where nothing takes the focus (a panel's text, its background) leaves it on the
+    // page's body: the viewer's keys are still its own there (viewer › Keys), as the canvas's are, until the focus goes
+    // elsewhere or a press lands outside. The canvas keeps its own path (the engine's, for a key on the body with the
+    // pointer over it), so a key is run once.
+    let chromePressed = false;
+    const onDocPress = (e: PointerEvent) => {
+      const t = e.target;
+      chromePressed = t instanceof Node && root.contains(t) && !isCanvas(t);
+    };
+    doc.addEventListener('pointerdown', onDocPress, true);
+    const overCanvas = () => !!root.querySelector('[data-msui-stage-canvas]')?.matches(':hover');
     const onFocusIn = () => {
       orphaned = false;
+      chromePressed = false;
     };
     doc.addEventListener('focusin', onFocusIn);
     const onPageKey = (e: KeyboardEvent) => {
@@ -625,6 +637,14 @@ export async function createStructViewer(
       if (e.defaultPrevented) return;
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
       if (!menu.opened.value) {
+        if (chromePressed && !overCanvas()) {
+          // as the root's keys: Escape's order (the tool first), the keymap, the viewer's own
+          if ((e.key === 'Escape' && chrome.escape(e)) || plugin.commands.handleKey(e) || chrome.key(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          return;
+        }
         if (!orphaned || !isMenuKey(plugin, e)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -649,6 +669,7 @@ export async function createStructViewer(
       root.removeEventListener('click', onClick, true);
       doc.removeEventListener('keydown', onPageKey);
       doc.removeEventListener('focusin', onFocusIn);
+      doc.removeEventListener('pointerdown', onDocPress, true);
       closedSub.unsubscribe();
     });
     element.append(root);

@@ -130,6 +130,27 @@ describe('the menu is not modal (viewer › Command menu)', () => {
   });
 });
 
+describe("the viewer's keys after a press on its chrome where nothing takes the focus", () => {
+  it("a panel's text leaves the focus on the body: mod+K still opens the menu; a press outside the viewer, not", async () => {
+    const text = el.querySelector<HTMLElement>('nav')!.parentElement!;
+    const press = (t: Element) => t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    press(text);
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(key(document.body, 'k', { ctrlKey: true }).defaultPrevented).toBe(true);
+    await microtasks();
+    expect(dialog()).toBeTruthy();
+    viewer.menu.close();
+    flush();
+    // a press outside the viewer: the page's keys are the page's
+    press(document.body);
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(key(document.body, 'k', { ctrlKey: true }).defaultPrevented).toBe(false);
+    await microtasks();
+    expect(dialog()).toBeNull();
+  });
+});
+
 describe('a press outside the menu', () => {
   it('on a panel’s button closes it and does nothing else', async () => {
     openMenu();

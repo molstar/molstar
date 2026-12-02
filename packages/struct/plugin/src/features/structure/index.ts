@@ -50,6 +50,8 @@ declare module '../../commands/table.js' {
     'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
     'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
     'structure.show-unit-cell': Cmd<{ structure: Ref; visible: boolean }>;
+    /** The unit cell the eye made, removed (Scene's Extras › Unit cell › ⋯ › Remove); the eye makes it again. */
+    'structure.remove-unit-cell': Cmd<{ structure: Ref }>;
     /**
      * One param of a unit cell (`ref`: its node, Scene's Extras › Unit cell) by its dotted path (v5's: opacity, quality,
      * ref, attachment, …): a node's update command, so a form edits it through `models.scene.editParam`.
@@ -496,6 +498,23 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  const removeUnitCell: StructCommand<{ structure: Ref }> = {
+    id: 'structure.remove-unit-cell',
+    needs: ['loaded-structure'],
+    title: 'Remove unit cell',
+    category: 'Structure',
+    effect: 'commit',
+    reshapesScene: true,
+    params: () => ({ structure: PD.Text('') }),
+    async run(args) {
+      const node = structure(args.structure);
+      const cell = unitCellOf(cellOf(engine, args.structure).transform.parent);
+      if (!cell) return Unchanged(`'${node.label}' has no unit cell drawn`);
+      await removeCell(engine, cell);
+      return Changed(`Removed the unit cell of '${node.label}'`);
+    },
+  };
+
   const updateUnitCell: StructCommand<{ ref: Ref; path: string; value: unknown }> = {
     id: 'structure.update-unit-cell',
     needs: ['loaded-structure'],
@@ -525,6 +544,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     setSymmetry,
     setBonds,
     showUnitCell,
+    removeUnitCell,
     updateUnitCell,
     transform,
     resetTransform,

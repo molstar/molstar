@@ -360,8 +360,11 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
   is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
   select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
-  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). The rail's corner item runs
-  `view.open-commands`, as the key does.
+  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's own
+  chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still its
+  own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere or a
+  press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's corner
+  item runs `view.open-commands`, as the key does.
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):

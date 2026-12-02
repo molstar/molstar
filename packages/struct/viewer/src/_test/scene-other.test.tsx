@@ -195,6 +195,17 @@ describe("Scene's other rows", () => {
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     await click(button(placeRow('core.other.unit-cell'), 'Show or hide Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
+    // hidden, the cell is kept (its properties with it): the row's ⋯ › Remove takes it away, and the ⋯ with it
+    const more = () => button(placeRow('core.other.unit-cell'), 'More for Unit cell');
+    const hasMore = () => !!more() && !more()!.hidden;
+    expect(hasMore()).toBe(true);
+    await click(more()!);
+    const remove = [...m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (e) => e.textContent?.trim() === 'Remove',
+    )!;
+    await click(remove);
+    expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
+    expect(hasMore()).toBe(false);
   });
 
   it('EC-222, EC-40: not shown while `when` is false, shown again when its outside state turns', async () => {

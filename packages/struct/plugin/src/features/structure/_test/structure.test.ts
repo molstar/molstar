@@ -262,6 +262,19 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect(p.models.scene.get(cell!.id)?.visible).toBe(false);
   });
 
+  it('structure.remove-unit-cell: the cell the eye made removed, hidden or shown; none drawn changes nothing; one step', async () => {
+    expect((await p.run('structure.remove-unit-cell', { structure: one.structure })).changed).toBe(false);
+    await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
+    await p.run('structure.show-unit-cell', { structure: one.structure, visible: false });
+    const steps = p.models.history.steps.value.length;
+    const r = await p.run('structure.remove-unit-cell', { structure: one.structure });
+    expect(r).toMatchObject({ changed: true, message: "Removed the unit cell of '1CBS'" });
+    expect(p.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    // the eye makes it again
+    expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(true);
+  });
+
   it("the cell is the model's (owned by its structure's row, one a model), and a structure with a crystal cell says so in its facts", async () => {
     await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
     const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');

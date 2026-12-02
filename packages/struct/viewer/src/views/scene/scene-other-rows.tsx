@@ -49,6 +49,8 @@ export class OtherRows {
    * over its stub's placeholder, at the same key, is asked again (the placeholder has no eye).
    */
   readonly #shown = new Map<string, { readonly entry: unknown; readonly state: ReadonlyState<boolean> | undefined }>();
+  /** Each row's `remove.made`, asked once a row and entry, as `#shown`. */
+  readonly #made = new Map<string, { readonly entry: unknown; readonly state: ReadonlyState<boolean> | undefined }>();
   /** Each row's unavailable reason (the entry's `unavailable`), asked once a row and entry, said once (`say`). */
   readonly #unavailable = new Map<
     string,
@@ -177,16 +179,57 @@ export class OtherRows {
     return this.unavailableFor(row.key, row.structure!, row.place);
   }
 
-  /** The ⋯ menu of an unavailable row: Hide dismisses it (a later load asks again). */
+  /** Its `remove`, when its command is composed. */
+  removal(row: SceneRow) {
+    return this.#composed(this.part(row)?.remove);
+  }
+
+  /** Whether what its eye made is there to remove; none without a `remove`. */
+  made(row: SceneRow): ReadonlyState<boolean> | undefined {
+    const entry = row.place?.entry;
+    const had = this.#made.get(row.key);
+    if (had && had.entry === entry) return had.state;
+    const r = this.removal(row);
+    const state = r && guarded(() => r.made(this.on(row)), undefined);
+    this.#made.set(row.key, { entry, state });
+    return state;
+  }
+
+  /** ⋯ › Remove: what the eye made, with its subtree (its `remove` command), busy until it settles. */
+  remove(row: SceneRow) {
+    const r = this.removal(row);
+    if (!r) return;
+    const on = this.on(row);
+    const args = guarded(() => r.args?.(on), undefined) ?? { structure: on.structure };
+    return this.#track(row, () => this.host.run(r.command, args));
+  }
+
+  /** Whether the row has a ⋯ now: unavailable (its Hide) or what its eye made is there (its Remove). */
+  hasMenu(row: SceneRow): ReadonlyState<boolean> {
+    const gone = this.unavailable(row);
+    const made = this.made(row);
+    if (!gone && !made) return NoMenu;
+    return derive([gone ?? NoReason, made ?? NoMenu], (g, m) => g !== undefined || m);
+  }
+
+  /**
+   * The ⋯ menu: Remove while what the eye made is there (hiding keeps it); Hide while unavailable, which dismisses the
+   * row (a later load asks again).
+   */
   menu(row: SceneRow): ContextMenuItem[] {
-    return [
-      {
+    const items: ContextMenuItem[] = [];
+    if (this.made(row)?.value) {
+      items.push({ id: 'remove', label: 'Remove', icon: 'trash-2', run: () => void this.remove(row) });
+    }
+    if (this.unavailable(row)?.value !== undefined) {
+      items.push({
         id: 'hide',
         label: 'Hide',
         icon: 'eye-off',
         run: () => this.dismiss(row.structure!, row.place!.entry.id),
-      },
-    ];
+      });
+    }
+    return items;
   }
 
   /** Whether its eye shows; none without an eye. */
@@ -292,6 +335,7 @@ export class OtherRows {
         for (const said of [...this.#said]) if (said.startsWith(`${k}\0`)) this.#said.delete(said);
       }
     for (const k of this.#shown.keys()) if (!keys.has(k)) this.#shown.delete(k);
+    for (const k of this.#made.keys()) if (!keys.has(k)) this.#made.delete(k);
     this.#running.keep(keys);
   }
 
@@ -300,6 +344,7 @@ export class OtherRows {
     this.#edits.clear();
     this.#running.keep(new Set());
     this.#shown.clear();
+    this.#made.clear();
     for (const u of this.#unavailable.values()) u.stop?.();
     this.#unavailable.clear();
   }
@@ -313,6 +358,7 @@ const quiet = (fn: () => Promise<unknown> | undefined) => (e: MouseEvent) => {
 
 /** A row with no menu now: its "…" slot kept empty. */
 const NoMenu = new State(false).asReadonly;
+const NoReason = new State<string | undefined>(undefined).asReadonly;
 
 /** What an other row's trailing part holds: busy, Retry, Open, the eye. */
 function trailing(rows: OtherRows, row: SceneRow): Child {
@@ -369,10 +415,11 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
           {...(why ? { disabled: why } : {})}
         />
       ) : null}
-      {/* the "…" (ui's RowMore), only while unavailable (its Hide); its slot kept, so the eye keeps its column */}
+      {/* the "…" (ui's RowMore), while unavailable (its Hide) or what the eye made is there (its Remove); its slot kept,
+          so the eye keeps its column */}
       <RowMore
         label={`More for ${item.entry.label ?? ''}`}
-        when={gone ? derive(gone, (g) => g !== undefined) : NoMenu}
+        when={rows.hasMenu(row)}
         open={(el) => {
           const r = el.getBoundingClientRect();
           openContextMenu(
