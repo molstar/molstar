@@ -33,18 +33,16 @@
         position: absolute;
         inset: 0;
       }
-      /* The splash (\`splash.ts\`): the Mol* wordmark on the theme's background over the app while it is composed, so
-         no half-made frame shows; it fades in after a moment (a quick load shows none) and out once the viewer has
-         painted. The theme as the early script sets it (\`data-msui-theme\`), else the system's. */
+      /* The splash (its script below): the Mol* star on the theme's background over the app while it is composed, so
+         no half-made frame shows; at least a second, then it fades out once the viewer has painted. The theme as the
+         early script sets it (`data-msui-theme`), else the system's: the star's light or dark colors. */
       html {
         background: #f1efea;
       }
       #splash {
         --splash-bg: #f1efea;
-        --s0: #7a4f2f;
-        --s1: #e0ae2c;
-        --s2: #6f9a80;
-        --s3: #3f86ad;
+        --splash-light: inline;
+        --splash-dark: none;
         position: fixed;
         inset: 0;
         z-index: 1;
@@ -61,19 +59,15 @@
         html:not([data-msui-theme]) #splash,
         html[data-msui-theme='auto'] #splash {
           --splash-bg: #121419;
-          --s0: #d29a68;
-          --s1: #f5d36b;
-          --s2: #a8d8bc;
-          --s3: #79bfe6;
+          --splash-light: none;
+          --splash-dark: inline;
         }
       }
       html[data-msui-theme='dark'] #splash,
       html[data-msui-theme='blue'] #splash,
       html[data-msui-theme='contrast'] #splash {
-        --s0: #d29a68;
-        --s1: #f5d36b;
-        --s2: #a8d8bc;
-        --s3: #79bfe6;
+        --splash-light: none;
+        --splash-dark: inline;
       }
       html[data-msui-theme='dark'] #splash {
         --splash-bg: #121419;
@@ -85,22 +79,16 @@
         --splash-bg: #000;
       }
       #splash svg {
-        width: 112px;
-        height: auto;
+        width: 72px;
+        height: 72px;
         opacity: 0;
-        animation: splash-in 320ms ease-out 150ms forwards;
+        animation: splash-in 200ms ease-out forwards;
       }
-      #splash stop:nth-child(1) {
-        stop-color: var(--s0);
+      #splash .light {
+        display: var(--splash-light);
       }
-      #splash stop:nth-child(2) {
-        stop-color: var(--s1);
-      }
-      #splash stop:nth-child(3) {
-        stop-color: var(--s2);
-      }
-      #splash stop:nth-child(4) {
-        stop-color: var(--s3);
+      #splash .dark {
+        display: var(--splash-dark);
       }
       #splash.done {
         opacity: 0;
@@ -124,33 +112,13 @@
   <body>
     <div id="app"></div>
     <div id="splash" aria-hidden="true">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="-1 -1 57 22"
-        fill="none"
-        stroke="url(#splash-g)"
-        stroke-width="1.5"
-        stroke-linejoin="miter"
-      >
-        <defs>
-          <linearGradient id="splash-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="55" y2="0">
-            <stop offset="0" stop-color="#7a4f2f" />
-            <stop offset="0.35" stop-color="#e0ae2c" />
-            <stop offset="0.6" stop-color="#6f9a80" />
-            <stop offset="1" stop-color="#3f86ad" />
-          </linearGradient>
-        </defs>
-        <path d="M0.5 1.5 3.5 1.5 8.5 10.5 13.5 1.5 16.5 1.5 16.5 19.5 13.5 19.5 13.5 7.68 8.5 16.68 3.5 7.68 3.5 19.5 0.5 19.5Z" />
-        <rect x="19.5" y="6.5" width="11" height="13" rx="5" />
-        <rect x="22.5" y="9.5" width="5" height="7" rx="2.5" />
-        <path
-          d="M46.5 3.5 49.5 3.5 49.5 6.38 51.54 4.34 53.66 6.46 51.62 8.5 54.5 8.5 54.5 11.5 51.62 11.5 53.66 13.54 51.54 15.66 49.5 13.62 49.5 16.5 46.5 16.5 46.5 13.62 44.46 15.66 42.34 13.54 44.38 11.5 36.5 11.5 36.5 19.5 33.5 19.5 33.5 0.5 36.5 0.5 36.5 8.5 44.38 8.5 42.34 6.46 44.46 4.34 46.5 6.38Z"
-        />
-      </svg>
+      <!-- the favicon's star: its outline, the logo's colors around it (light and dark, one shown) -->
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20"><mask id="splash-m"><path d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="miter"/></mask><g class="light" mask="url(#splash-m)"><path d="M12 12L11.9 0.0L14.2 0.2Z" fill="#80542f"/><path d="M12 12L14.0 0.2L16.2 0.8Z" fill="#8b5f2f"/><path d="M12 12L16.0 0.7L18.1 1.7Z" fill="#96692e"/><path d="M12 12L17.9 1.5L19.8 2.9Z" fill="#a2742e"/><path d="M12 12L19.6 2.7L21.3 4.4Z" fill="#ad7f2e"/><path d="M12 12L21.1 4.2L22.5 6.1Z" fill="#b8892d"/><path d="M12 12L22.3 5.9L23.3 8.0Z" fill="#c4942d"/><path d="M12 12L23.2 7.8L23.8 10.0Z" fill="#cf9e2d"/><path d="M12 12L23.8 9.8L24.0 12.1Z" fill="#daa92c"/><path d="M12 12L24.0 11.9L23.8 14.2Z" fill="#daad31"/><path d="M12 12L23.8 14.0L23.2 16.2Z" fill="#cdab3a"/><path d="M12 12L23.3 16.0L22.3 18.1Z" fill="#c1a843"/><path d="M12 12L22.5 17.9L21.1 19.8Z" fill="#b4a64d"/><path d="M12 12L21.3 19.6L19.6 21.3Z" fill="#a8a456"/><path d="M12 12L19.8 21.1L17.9 22.5Z" fill="#9ba25f"/><path d="M12 12L18.1 22.3L16.0 23.3Z" fill="#8ea069"/><path d="M12 12L16.2 23.2L14.0 23.8Z" fill="#829d72"/><path d="M12 12L14.2 23.8L11.9 24.0Z" fill="#759b7b"/><path d="M12 12L12.1 24.0L9.8 23.8Z" fill="#6c9983"/><path d="M12 12L10.0 23.8L7.8 23.2Z" fill="#679788"/><path d="M12 12L8.0 23.3L5.9 22.3Z" fill="#62948d"/><path d="M12 12L6.1 22.5L4.2 21.1Z" fill="#5c9292"/><path d="M12 12L4.4 21.3L2.7 19.6Z" fill="#579097"/><path d="M12 12L2.9 19.8L1.5 17.9Z" fill="#528e9c"/><path d="M12 12L1.7 18.1L0.7 16.0Z" fill="#4c8ca1"/><path d="M12 12L0.8 16.2L0.2 14.0Z" fill="#4789a6"/><path d="M12 12L0.2 14.2L0.0 11.9Z" fill="#4287ab"/><path d="M12 12L0.0 12.1L0.2 9.8Z" fill="#4283a6"/><path d="M12 12L0.2 10.0L0.8 7.8Z" fill="#497d98"/><path d="M12 12L0.7 8.0L1.7 5.9Z" fill="#4f778a"/><path d="M12 12L1.5 6.1L2.9 4.2Z" fill="#56717c"/><path d="M12 12L2.7 4.4L4.4 2.7Z" fill="#5d6b6e"/><path d="M12 12L4.2 2.9L6.1 1.5Z" fill="#636460"/><path d="M12 12L5.9 1.7L8.0 0.7Z" fill="#6a5e52"/><path d="M12 12L7.8 0.8L10.0 0.2Z" fill="#705844"/><path d="M12 12L9.8 0.2L12.1 0.0Z" fill="#775236"/></g><g class="dark" mask="url(#splash-m)"><path d="M12 12L11.9 0.0L14.2 0.2Z" fill="#d49d68"/><path d="M12 12L14.0 0.2L16.2 0.8Z" fill="#d8a469"/><path d="M12 12L16.0 0.7L18.1 1.7Z" fill="#dcaa69"/><path d="M12 12L17.9 1.5L19.8 2.9Z" fill="#e0b069"/><path d="M12 12L19.6 2.7L21.3 4.4Z" fill="#e4b76a"/><path d="M12 12L21.1 4.2L22.5 6.1Z" fill="#e7bd6a"/><path d="M12 12L22.3 5.9L23.3 8.0Z" fill="#ebc36a"/><path d="M12 12L23.2 7.8L23.8 10.0Z" fill="#efca6b"/><path d="M12 12L23.8 9.8L24.0 12.1Z" fill="#f3d06b"/><path d="M12 12L24.0 11.9L23.8 14.2Z" fill="#f1d370"/><path d="M12 12L23.8 14.0L23.2 16.2Z" fill="#e8d479"/><path d="M12 12L23.3 16.0L22.3 18.1Z" fill="#e0d482"/><path d="M12 12L22.5 17.9L21.1 19.8Z" fill="#d7d58b"/><path d="M12 12L21.3 19.6L19.6 21.3Z" fill="#cfd694"/><path d="M12 12L19.8 21.1L17.9 22.5Z" fill="#c6d69d"/><path d="M12 12L18.1 22.3L16.0 23.3Z" fill="#bdd7a6"/><path d="M12 12L16.2 23.2L14.0 23.8Z" fill="#b5d7af"/><path d="M12 12L14.2 23.8L11.9 24.0Z" fill="#acd8b8"/><path d="M12 12L12.1 24.0L9.8 23.8Z" fill="#a5d7be"/><path d="M12 12L10.0 23.8L7.8 23.2Z" fill="#a0d4c3"/><path d="M12 12L8.0 23.3L5.9 22.3Z" fill="#9bd1c8"/><path d="M12 12L6.1 22.5L4.2 21.1Z" fill="#96cecc"/><path d="M12 12L4.4 21.3L2.7 19.6Z" fill="#91ccd1"/><path d="M12 12L2.9 19.8L1.5 17.9Z" fill="#8bc9d6"/><path d="M12 12L1.7 18.1L0.7 16.0Z" fill="#86c6da"/><path d="M12 12L0.8 16.2L0.2 14.0Z" fill="#81c3df"/><path d="M12 12L0.2 14.2L0.0 11.9Z" fill="#7cc0e4"/><path d="M12 12L0.0 12.1L0.2 9.8Z" fill="#7ebddf"/><path d="M12 12L0.2 10.0L0.8 7.8Z" fill="#88b9d1"/><path d="M12 12L0.7 8.0L1.7 5.9Z" fill="#92b5c3"/><path d="M12 12L1.5 6.1L2.9 4.2Z" fill="#9cb1b5"/><path d="M12 12L2.7 4.4L4.4 2.7Z" fill="#a6ada7"/><path d="M12 12L4.2 2.9L6.1 1.5Z" fill="#afa899"/><path d="M12 12L5.9 1.7L8.0 0.7Z" fill="#b9a48b"/><path d="M12 12L7.8 0.8L10.0 0.2Z" fill="#c3a07d"/><path d="M12 12L9.8 0.2L12.1 0.0Z" fill="#cd9c6f"/></g></svg>
     </div>
-    <!-- The splash goes when the app says it is up (\`struct-viewer:ready\` on the document, sent by \`index.ts\` also when
-         the viewer could not be made) or a script fails: after two frames (the viewer's first paint under it), a fade,
-         then it is removed; with reduced motion at once. All here, so the page needs nothing of the app for it. -->
+    <!-- The splash goes when the app says it is up (`struct-viewer:ready` on the document, sent by `index.ts` also when
+         the viewer could not be made) or a script fails: no sooner than a second into the page (seen, not a flash),
+         after two frames (the viewer's first paint under it), a fade, then it is removed; with reduced motion without
+         the fade. All here, so the page needs nothing of the app for it. -->
     <script id="splash-script">
       (function () {
         var splash = document.getElementById('splash');
@@ -163,15 +131,18 @@
           if (gone) return;
           gone = true;
           var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-          requestAnimationFrame(function () {
+          var wait = Math.max(0, 1000 - performance.now());
+          setTimeout(function () {
             requestAnimationFrame(function () {
-              if (reduce) return remove();
-              splash.classList.add('done');
-              splash.addEventListener('transitionend', remove, { once: true });
-              // the fade's length when no end is reported (a background tab)
-              setTimeout(remove, 340);
+              requestAnimationFrame(function () {
+                if (reduce) return remove();
+                splash.classList.add('done');
+                splash.addEventListener('transitionend', remove, { once: true });
+                // the fade's length when no end is reported (a background tab)
+                setTimeout(remove, 340);
+              });
             });
-          });
+          }, wait);
         }
         document.addEventListener('struct-viewer:ready', reveal, { once: true });
         window.addEventListener('error', reveal, { once: true });
