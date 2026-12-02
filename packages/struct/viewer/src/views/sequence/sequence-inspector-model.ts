@@ -8,8 +8,8 @@
 // and the chains (all, none, or a checklist searched by chain id: a structure of 1,000 chains is usable), the band's
 // non-polymer kinds (ligands, ions, water, sugars), then follow and the legend, then the tracks in the composition's
 // order with "N hidden". Every edit a command: the chains one `sequence.set-chains { structure, chains, apart }`, the
-// kinds `sequence.set-kinds`, the tracks `sequence.add-track` / `remove-track`, the colors `sequence.set-colors` (each a
-// step of the one stack), the style, legend and follow the view's.
+// kinds `sequence.set-kinds`, the tracks `sequence.add-track` / `remove-track`, the colors `sequence.set-colors`
+// (each a step of the one stack), the style, legend and follow the view's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';

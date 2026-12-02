@@ -9,8 +9,9 @@
 // The Sequence node's inspector (viewer › Sequence, Inspector): its header (Sequence, the facts muted, the eye), then
 // the style, the letters and the chains (All or None as a strip, the checklist searched by chain id, virtual for a
 // structure of 1,000 chains, and Every chain apart), the kinds (Ligands, Ions, Water, Sugars), then follow and the
-// legend, then the tracks (an eye each, "N hidden", Show all). Every control a command through `SequenceInspectorModel`. In the group inspectors' chunk
-// (`inspectors.ts`): loaded at the first pick of a Sequence row.
+// legend, then the tracks (an eye each, "N hidden", Show all). Every control a command through
+// `SequenceInspectorModel`. In the group inspectors' chunk (`inspectors.ts`): loaded at the first pick of a Sequence
+// row.
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
