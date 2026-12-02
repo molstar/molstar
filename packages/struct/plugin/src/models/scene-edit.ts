@@ -52,8 +52,41 @@ export function setCellVisible(engine: PluginContext, ref: Ref, visible: boolean
 export async function updateCellParams(engine: PluginContext, ref: Ref, params: object): Promise<boolean> {
   const cell = cellOf(engine, ref);
   if (sameValue(cell.transform.params, params)) return false;
-  await engine.build().to(ref).update(params).commit();
+  await commitChecked(engine, engine.build().to(ref).update(params), { updated: [ref] });
   return true;
+}
+
+/**
+ * Commits `b`, then checks the cells it touched (plugin › Reporting › Errors: a failed cell fails the run): the engine
+ * logs a cell that failed (a theme's property fetch that rejected, a visual that threw) and the commit resolves, so
+ * the command would end "done". A cell of `updated` or `created` in error fails with `struct.properties.failed`
+ * carrying its error text, after the commit is undone by hand: each updated cell gets its params back (re-made) and
+ * each created one is deleted, so the previous look stays (`revertOnError` drops the cells' error text with the
+ * revert; the text is read first here).
+ */
+export async function commitChecked(
+  engine: PluginContext,
+  b: { commit(): Promise<unknown> },
+  touched: { readonly updated?: readonly Ref[]; readonly created?: readonly Ref[] },
+): Promise<void> {
+  const cells = engine.state.data.cells;
+  const old = new Map<Ref, object>();
+  for (const ref of touched.updated ?? []) {
+    const params = cells.get(ref)?.transform.params;
+    if (params) old.set(ref, params as object);
+  }
+  await b.commit();
+  const failed = [...old.keys(), ...(touched.created ?? [])].filter((r) => cells.get(r)?.status === 'error');
+  if (failed.length === 0) return;
+  const text = cells.get(failed[0])?.errorText ?? 'a step failed';
+  const undo = engine.build();
+  for (const ref of failed) {
+    const params = old.get(ref);
+    if (params) undo.to(ref).update(params as never);
+    else undo.delete(ref);
+  }
+  await undo.commit();
+  throw codedError('struct.properties.failed', text.replace(/^Error: /, ''));
 }
 
 export async function removeCell(engine: PluginContext, ref: Ref) {

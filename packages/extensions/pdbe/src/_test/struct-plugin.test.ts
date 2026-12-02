@@ -141,9 +141,7 @@ describe('PDBe (Struct*)', () => {
     expect(line(0)).toBe('Validation: clashes, sidechain-outliers');
   });
 
-  // red until `representation.color-by` fails on a cell that failed (the engine reports it as a log line only; the
-  // command ends "Colored by …"): out of this lane's scope, so `it.fails` records the gap
-  it.fails('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {
+  it('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {
     const { p } = await setup(
       hemeCif().replace(/HEME/g, '1TQN'),
       recordingAssets(() => undefined),

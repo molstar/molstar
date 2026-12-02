@@ -57,6 +57,31 @@ describe('themes as providers (F-REPR-9)', () => {
     });
   });
 
+  it('a theme whose property fetch rejects fails the command with the error; the previous coloring stays', async () => {
+    const provider = (await p.models.themes.ensure('sequence-id'))! as { ensureCustomProperties?: unknown };
+    provider.ensureCustomProperties = {
+      attach: async () => Promise.reject(new Error('503 Service Unavailable')),
+      detach() {},
+    };
+    const before = tree();
+    const name = colorTheme(one.cartoon).name;
+    try {
+      await expect(p.run('representation.color-by', { target: 'polymer', theme: 'sequence-id' })).rejects.toMatchObject(
+        {
+          code: 'struct.properties.failed',
+          message: expect.stringContaining('503 Service Unavailable'),
+        },
+      );
+      expect(colorTheme(one.cartoon).name).toBe(name);
+      expect(tree()).toBe(before);
+      expect([...p.engine.state.data.cells.values()].every((c) => c.status === 'ok')).toBe(true);
+    } finally {
+      delete provider.ensureCustomProperties;
+    }
+    // the theme's fetch fixed: the same command applies it
+    expect((await p.run('representation.color-by', { target: 'polymer', theme: 'sequence-id' })).changed).toBe(true);
+  });
+
   it('a theme that applies to none of the structures fails on its field (EC-310)', async () => {
     // a uniform color for nothing: the uncertainty theme needs B-factors 1CBS has, so use a model without: none here;
     // the registry's isApplicable is asked per structure, so a theme refusing every one is `not-applicable`

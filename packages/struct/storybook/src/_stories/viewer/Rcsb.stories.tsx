@@ -89,7 +89,7 @@ export const Fetching = story('never', color, [
 
 /** The service failing: the pill names it. */
 export const Failed = story('fails', color, [
-  'check: the report answered 503, yet the pill ends "Colored by Geometry Quality": the failure shows only in the browser console (an extension gap, reported).',
+  "check: the report answered 503: the pill says it in the danger color (the service's error, with Retry), the Log has the entry, and the structure keeps its previous colors.",
 ]);
 
 /** Narrow: the sheet. */

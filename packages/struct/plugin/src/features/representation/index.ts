@@ -19,6 +19,7 @@ import { codedError } from '../../reporting/errors.js';
 import {
   Changed,
   cellOf,
+  commitChecked,
   nodeOf,
   removeCell,
   sameValue,
@@ -138,11 +139,11 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           if (await updateCellParams(engine, existing.id, next)) updated++;
           continue;
         }
-        await engine
+        const make = engine
           .build()
           .to(component)
-          .apply(StructureRepresentation3D, desired as never)
-          .commit();
+          .apply(StructureRepresentation3D, desired as never);
+        await commitChecked(engine, make, { created: [make.ref] });
         added++;
       }
       if (drop.length) {
