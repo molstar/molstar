@@ -40,7 +40,9 @@ defineStyles(
     overflow-x: hidden;
     overflow-y: auto;
     box-sizing: border-box;
-    padding: var(--msui-space-1) var(--msui-space-2) 0;
+    /* No padding of its own: Seq*'s frame insets the tracks' wells 8px from the band's edges, the stage's toolbar's
+       inset from the canvas's (the author: "the padding/margin around the sequence is bigger than for the toolbar") */
+    padding: 0;
   }
 }`,
 );
