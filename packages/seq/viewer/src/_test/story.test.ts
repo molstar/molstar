@@ -11,8 +11,8 @@
 
 import { diff, patchToNode } from '@molstar/core/repr/patch';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { sample, stripStory } from '@molstar/seqx-core/story';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { sample, stripStory } from '@molstar/seq-core/story';
 import { afterEach, describe, expect, it } from 'vitest';
 import { headlessAnimation } from '../animation.js';
 import { DefaultViewerConfig, viewerItem } from '../config.js';

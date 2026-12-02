@@ -9,9 +9,9 @@
 // agent and a test drive it the same way. Keys only for stepping (`view.keys`, the canvas's scope: a host's box keeps its
 // typing); no chrome: the box is the application's.
 
-import { parseChord } from '@molstar/seqx-viewer/bindings';
+import { parseChord } from '@molstar/seq-viewer/bindings';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { SearchStrands } from '@molstar/seqx-core/search';
+import type { SearchStrands } from '@molstar/seq-core/search';
 import { SearchModel } from '../search.js';
 import type { SeqViewer } from '../viewer.js';
 import type { BehaviorContext, BehaviorHandle, BehaviorProvider } from '../viewer-spec.js';

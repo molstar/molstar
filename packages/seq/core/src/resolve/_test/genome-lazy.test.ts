@@ -31,8 +31,8 @@ const Chunk = [
 
 async function fresh() {
   vi.resetModules();
-  const lang = await import('@molstar/seqx-core/lang');
-  const resolveEntry = await import('@molstar/seqx-core/resolve');
+  const lang = await import('@molstar/seq-core/lang');
+  const resolveEntry = await import('@molstar/seq-core/resolve');
   return { lang, resolve: resolveEntry };
 }
 
@@ -84,7 +84,7 @@ describe('the genome chunk', () => {
 
   it('a query naming a locus before the chunk lands waits, then resolves', async () => {
     const { lang, resolve: r } = await fresh();
-    const q = await import('@molstar/seqx-core/query');
+    const q = await import('@molstar/seq-core/query');
     const b = lang.createSeqSpec();
     b.data.assembly('g', lang.assembly('toy', [{ name: 'chr1', length: 10 }]));
     const root = b.build();
@@ -102,8 +102,8 @@ describe('the genome chunk', () => {
     vi.doMock('../genome-chunk.js', () => {
       throw new Error('offline');
     });
-    const lang = await import('@molstar/seqx-core/lang');
-    const r = await import('@molstar/seqx-core/resolve');
+    const lang = await import('@molstar/seq-core/lang');
+    const r = await import('@molstar/seq-core/resolve');
     const b = lang.createSeqSpec();
     b.data.assembly('g', lang.assembly('toy', [{ name: 'chr1', length: 10 }]));
     const root = b.build();
@@ -130,8 +130,8 @@ describe('the genome chunk', () => {
         const spec = m[1];
         const target = spec.startsWith('.')
           ? join(dirname(file), spec.replace(/\.js$/, '.ts'))
-          : spec.startsWith('@molstar/seqx-core/')
-            ? entryOf(spec.slice('@molstar/seqx-core/'.length))
+          : spec.startsWith('@molstar/seq-core/')
+            ? entryOf(spec.slice('@molstar/seq-core/'.length))
             : undefined;
         if (target) visit(target);
       }

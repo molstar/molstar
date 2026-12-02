@@ -6,6 +6,7 @@
 
 // What a command is and the ports the layer reads through (commands §2). DOM-free.
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IconName } from '../components/icon/icon.js';
 import type { FieldHint, FieldValue, FieldValues } from '../forms/flat-fields.js';
@@ -26,13 +27,18 @@ export interface CommandResult {
   ops?: string;
   /** It changed something Undo can take back. */
   undoable?: boolean;
+  /**
+   * Whether it changed anything (commands §4.6): `false` is never a history step; absent, the command does not say. A
+   * group's is true when any inner run's was.
+   */
+  changed?: boolean;
   /** Anything else for the host. */
   data?: unknown;
 }
 
 /**
  * What happened to a command: one event per settled run, never replayed. `blocked` is a keybinding the manager refused
- * (it has no caller to tell).
+ * (it has no caller to tell), or a host's queued run whose `when` refused it at its turn (commands §4.7).
  */
 export type CommandOutcome<Ctx> =
   | { kind: 'done'; command: CommandDefinition<Ctx>; result: CommandResult }
@@ -45,6 +51,101 @@ export type CommandOutcome<Ctx> =
     }
   | { kind: 'cancelled'; command: CommandDefinition<Ctx> }
   | { kind: 'blocked'; command: CommandDefinition<Ctx>; message: string };
+
+/**
+ * What a run may change (commands §2.4): decides concurrency. `view`, `transient` and `read` runs go beside the rest;
+ * `commit` and `output` runs take the lane in order; a `history` run is refused while the lane is busy.
+ */
+export type CommandEffect = 'commit' | 'view' | 'transient' | 'read' | 'output' | 'history';
+
+/**
+ * How a host or a test runs a command without an invocation (commands §4.6); the command gets them as `run`'s fourth
+ * argument, its `signal` the run's own and its `onProgress` the manager's.
+ */
+export interface CommandRunOptions {
+  /** The caller's cancellation: a run aborted before its effect lands ends `aborted`. */
+  signal?: AbortSignal;
+  /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
+  dryRun?: boolean;
+  /**
+   * Who asked (a host's names: a link, a script); the command reads it, the manager does not. Absent: the menu's or a
+   * key's run, a person's.
+   */
+  origin?: string;
+  /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
+  gesture?: string;
+  /**
+   * A host's run scope, carried as `origin` is (what its reads are judged in, a chain's depth); the manager never reads
+   * it. A group's runs take the group's unless they give their own.
+   */
+  scope?: Readonly<Record<string, unknown>>;
+  /** A long run's progress, from the command: the manager writes it to the run's `progress` in `runs`, then calls this. */
+  onProgress?(p: { current: number; max: number; label?: string }): void;
+  /**
+   * Set by the manager, never by a caller: the signal the caller gave, when the command runs under the manager's own
+   * (`signal`). A run made inside another passes that run's signal: a host finds the run it is part of by it.
+   */
+  callerSignal?: AbortSignal;
+}
+
+/**
+ * A group's checkpoint (commands §4.6, `group`): the host's, as ui has no history. `begin` before the group's `fn`,
+ * `commit` when it resolved and every inner run succeeded (one step), `rollback` otherwise (restore).
+ */
+export interface CommandGroupHooks {
+  /**
+   * `options.origin`: the group's own origin, else its caller's (who asked for the group, for the host's checkpoint);
+   * `options.scope`: the group's scope, the one its runs carry.
+   */
+  begin(label: string, options?: { origin?: string; scope?: Readonly<Record<string, unknown>> }): void | Promise<void>;
+  commit(): void | Promise<void>;
+  rollback(): void | Promise<void>;
+}
+
+/**
+ * How a `run` call ended (commands §4.6), never thrown. `not-found`: no such command, or a field's format read the text
+ * but it names nothing (`field`); `invalid`: the args do not fit the params (`field`, `allowed`
+ * name what does), a format or `check` refused them, or the command has no dry run; `blocked`: its `when`, or the lane
+ * (a `history` run while it is busy); `aborted`: the signal, before the effect landed. The shape is the one a host's
+ * typed results share (`ok`, `value`, `code`, `message`, `hint`, `field`), so a host layer passes it through.
+ */
+export type RunOutcome<T = unknown> =
+  | {
+      ok: true;
+      /** What the run returned for a program (its result's `data`), or a dry run's value. */
+      value?: T;
+      /** Its result's line for the person. */
+      message?: string;
+      /** What the run returned (`{}` for a dry run). */
+      result: CommandResult;
+    }
+  | {
+      ok: false;
+      code: RunErrorCode;
+      message: string;
+      /** What to do about it (a format's hint). */
+      hint?: string;
+      /** The specific code a failing run threw with (an error's `code`), and its `data`. */
+      detail?: { code: string; data?: unknown };
+      /** The param it is about. */
+      field?: string;
+      /** What the param, or the params, take: keys, options, or a range ("0–10"). */
+      allowed?: readonly string[];
+    };
+
+export type RunErrorCode = 'not-found' | 'invalid' | 'blocked' | 'aborted' | 'failed';
+
+/**
+ * Why a command cannot run, for a person and a program (commands §2): `when` and `check` may answer it instead of a
+ * string. `message` is shown; `field` (a check's) names the param; `code` (stable, namespaced) and `data` reach a host as the outcome's `detail`.
+ */
+export interface CommandRefusal {
+  message: string;
+  code: string;
+  data?: unknown;
+  /** The param it is about: a `check`'s outcome (`invalid`) and the invocation's form name it (`field`). */
+  field?: string;
+}
 
 /** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
 export interface KeyChord {
@@ -67,13 +168,31 @@ export interface CommandDefinition<Ctx> {
   category: string;
   /** Shown before the title in the command menu and on buttons that run it. */
   icon?: IconName;
+  /** A picture for its row in place of the icon (a URL: a painted preset); commands §5.1. */
+  thumbnail?: string;
+  /** What it does, in a sentence: its row's meta while it has nothing else to say, and its tooltip (commands §5.1). */
+  description?: string;
   /**
    * The group it sits in, by id (`select.expression`), for browsing: the menu opens groups like folders and shows a
    * command's path in search results. Top level without one; a search finds it either way.
    */
   group?: string;
-  /** Words that start this command when typed with arguments ("show as" in "show as sticks"); the longest that fits wins. */
+  /**
+   * Position among its group's commands when browsing (lower first; registration order otherwise): a group's everyday
+   * rows (quick styles, presets) before its advanced ones, whenever each was registered (commands §2.3).
+   */
+  order?: number;
+  /**
+   * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
+   * Download structure), and one followed by more words starts it with them ("show as" in "show as sticks"; the longest
+   * that fits wins).
+   */
   alias?: string | readonly string[];
+  /**
+   * How much it matters now (commands §4.3), read from the context (loading while nothing is loaded). Above 0, it is
+   * suggested first while browsing the top; a search ranks equal matches by it. None, `undefined` or a throw: 0.
+   */
+  priority?(ctx: Ctx): number | undefined;
   /** Its default key; the app's and the person's keymap may replace it (commands §6). */
   shortcut?: KeyChord;
   /**
@@ -81,8 +200,11 @@ export interface CommandDefinition<Ctx> {
    * that an element around the focus names with `data-msui-scope`. Inside its scope it wins over a global command.
    */
   scope?: string;
-  /** Can it run now? A string says why not; the command stays listed, greyed. */
-  when?(ctx: Ctx): true | string;
+  /**
+   * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
+   * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
+   */
+  when?(ctx: Ctx): true | string | CommandRefusal;
   /**
    * The arguments, as params. Without them, picking runs the command. Text, string selects, booleans and numbers read
    * inline as a sentence; the rest are its options (commands §3.4). They may follow the values: see `reshapes`.
@@ -90,6 +212,11 @@ export interface CommandDefinition<Ctx> {
   params?(ctx: Ctx, values: CommandValues): PD.Params;
   /** How params read inline: before-words, formats and a number's presets, by param name. */
   fields?: Readonly<Record<string, CommandFieldHint>>;
+  /**
+   * The few params a person sets (commands §2.2): the sentence holds these (and every required one), the rest are its
+   * Options. Absent: every param that reads inline is in the sentence.
+   */
+  primary?: readonly string[];
   /** The label of the action that runs it: "Apply". */
   action?: string;
   /** Params whose value changes the params. Set or cleared, they are built again, keeping the values that still fit. */
@@ -108,10 +235,34 @@ export interface CommandDefinition<Ctx> {
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
-  /** A last check across fields before running; a message blocks the run. */
-  check?(args: CommandArgs, ctx: Ctx): string | undefined;
-  /** Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. */
-  run(args: CommandArgs, ctx: Ctx, signal: AbortSignal): CommandResult | Promise<CommandResult>;
+  /**
+   * A last check across fields before running; a message blocks the run. `{ message, code, data? }` as for `when`: a
+   * host's run is `invalid` with `detail` `{ code, data }` (commands §4.6).
+   */
+  check?(args: CommandArgs, ctx: Ctx): string | undefined | CommandRefusal;
+  /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
+  effect?: CommandEffect;
+  /**
+   * It waits for the open transactions to end before it queues (commands §4.8): a save or a kept scene never holds a
+   * value half dragged. Before the lane, so a transaction's last send is never queued behind it.
+   */
+  awaitsEdits?: boolean;
+  /**
+   * What a run would change, changing nothing: answers `run(id, args, { dryRun: true })` (commands §4.6). The value is
+   * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
+   * definition may name its own args type.
+   */
+  dryRun?(args: object, ctx: Ctx, signal: AbortSignal, options?: CommandRunOptions): unknown;
+  /**
+   * Runs it. Once `signal` aborts (an explicit cancel), settle promptly: reject, or finish if the effect landed. The
+   * manager passes `options` on every path (§4.6): the caller's `origin` and `gesture`, and an `onProgress` to report to.
+   */
+  run(
+    args: CommandArgs,
+    ctx: Ctx,
+    signal: AbortSignal,
+    options?: CommandRunOptions,
+  ): CommandResult | Promise<CommandResult>;
   /** An assistant may fill this command in from words; the instruction says what the values mean. */
   assist?: { instruction: string; answers?: boolean };
   /**
@@ -155,13 +306,28 @@ export interface CommandPreset {
   values: CommandValues;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
+  /** Its row's picture and description, over the command's (commands §5.1). */
+  thumbnail?: string;
+  description?: string;
 }
 
 // --- Ports ------------------------------------------------------------------------------------
 
+/**
+ * What a format reads typed text as. A refusal is `invalid` (the text is not the format's: `unreadable` words an
+ * assistant may read) or, with `notFound`, `not-found`: it reads, but names nothing there is (commands §2.2).
+ */
 export type FormatCheck =
   | { ok: true; value: string }
-  | { ok: false; message: string; hint?: string; unreadable?: boolean };
+  | {
+      ok: false;
+      message: string;
+      hint?: string;
+      unreadable?: boolean;
+      notFound?: boolean;
+      /** A host's code for it (`struct.scene.not-found`): a host's run carries it as the outcome's `detail`. */
+      code?: string;
+    };
 
 export interface FormatCompletion {
   value: string;
@@ -172,14 +338,35 @@ export interface FormatCompletion {
    * until the text is taken as it is.
    */
   fill?: boolean;
+  /** What it means, at more length than `detail` (a query read back): shown under the choices while it is highlighted. */
+  explanation?: string;
+}
+
+/**
+ * A format's second control (commands §2.2): a few named values beside the field while it applies to the text (a query's
+ * language while the text reads as a query). Its value is the invocation's, per field, passed to the format's calls.
+ */
+export interface FormatControl {
+  label: string;
+  options: readonly (readonly [value: string, label: string])[];
+  /** The value until the person picks another. */
+  default: string;
 }
 
 /** A named input type ("selection"): checks typed text into a value and completes it (commands §2.2). */
 export interface CommandFormat<Ctx> {
   /** What can be typed, in a few words (shown while the field is active). */
-  hint?(ctx: Ctx): string | undefined;
-  check(value: string, ctx: Ctx): FormatCheck;
-  complete(text: string, ctx: Ctx): FormatCompletion[];
+  hint?(ctx: Ctx, control?: string): string | undefined;
+  /** `control`: its second control's value for the field, when it has one (else its default is the format's to use). */
+  check(value: string, ctx: Ctx, control?: string): FormatCheck;
+  complete(text: string, ctx: Ctx, control?: string): FormatCompletion[];
+  /** Its second control for this text, if one applies (commands §2.2). */
+  control?(text: string, ctx: Ctx): FormatControl | undefined;
+  /**
+   * How a value it gave reads in the sentence (commands §2.2): a structure's ref as its name. Absent or `undefined`:
+   * the value itself.
+   */
+  label?(value: string, ctx: Ctx): string | undefined;
 }
 
 export interface CommandFormats<Ctx> {
@@ -214,8 +401,11 @@ export interface CommandAssistant<Ctx> {
   propose(request: AssistRequest<Ctx>, signal: AbortSignal): Promise<AssistResult>;
 }
 
-/** Keys by command id (commands §6.3): a chord replaces the command's own, `null` takes it away. */
-export type KeyBindings = Readonly<Record<string, KeyChord | null>>;
+/**
+ * Keys by command id (commands §6.3): a chord or a list of chords (several keys for one command) replaces the
+ * command's own, `null` takes it away.
+ */
+export type KeyBindings = Readonly<Record<string, KeyChord | readonly KeyChord[] | null>>;
 
 /** Where the person's remapped keys are kept (a host's preferences); a store that throws keeps nothing. */
 export interface KeymapStore {
@@ -253,4 +443,6 @@ export interface CommandMenuPrefix {
   placeholder?: string;
   /** The rows for the text after the prefix (leading spaces trimmed). */
   items(text: string): readonly CommandMenuItem[];
+  /** Its rows are read again when it changes (a part that loads: its rows replace "Loading…" without a keystroke). */
+  changed?: ReadonlyState<unknown>;
 }

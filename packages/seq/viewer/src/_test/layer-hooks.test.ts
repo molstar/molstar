@@ -14,8 +14,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { type LayerType, RangesType } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { type LayerType, RangesType } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';

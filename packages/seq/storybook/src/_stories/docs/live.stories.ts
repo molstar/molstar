@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, GlobinsViews, P53Views } from '@molstar/seqx-examples';
+import { type ExampleView, GlobinsViews, P53Views } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { liveStory } from './live.js';
 import * as smallSpec from './small-spec.js';

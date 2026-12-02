@@ -10,8 +10,8 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { type Node, printAddress, parseAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { location, partOf, rangesLocation, subtractLocations, isEmptyLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { location, partOf, rangesLocation, subtractLocations, isEmptyLocation } from '@molstar/seq-core/query';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { moleculesSpec } from '../../lang/_test/molecules.js';

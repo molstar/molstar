@@ -23,10 +23,7 @@
       "!**/package-lock.json",
       "!**/npm-shrinkwrap.json",
       "!**/_generated/**",
-      "!packages/sequences/**/_test/**/*.json",
-      "!packages/prism/viewer/src/_stories/**/fixtures/**",
       "!packages/seq/examples/fixtures/**/*.json",
-      "!packages/prism/viewer/src/**/_test/fixtures/**",
       "!packages/mvs/runtime/src/_test/fixtures/**"
     ]
   },
@@ -83,17 +80,11 @@
         "**/*.stories.tsx",
         "**/.storybook/**",
         "vitest.config.ts",
-        "vitest.live.config.ts",
-        "packages/sequences/**/vitest*.config.ts",
         "packages/seq/**/vitest*.config.ts",
-        "packages/prism/viewer/vitest*.config.ts",
-        "packages/prism/ui/vitest*.config.ts",
-        "packages/prism/assistant/vitest*.config.ts",
-        "packages/ai/vitest*.config.ts",
         "packages/graphics/vitest*.config.ts",
         "packages/ui/vitest*.config.ts",
-        "apps/docs/astro.config.ts",
-        "examples/minimal-prism-viewer/vite.config.ts"
+        "packages/struct/plugin/vitest*.config.ts",
+        "apps/docs/astro.config.ts"
       ],
       "linter": {
         "rules": {
@@ -104,7 +95,7 @@
       }
     },
     {
-      "includes": ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}", "!packages/ai/**"],
+      "includes": ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"],
       "linter": {
         "rules": {
           "style": {
@@ -114,7 +105,7 @@
                 "patterns": [
                   {
                     "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "message": "zod is not a Mol* dependency: declare inputs as param definitions."
                   }
                 ]
               }
@@ -124,13 +115,7 @@
       }
     },
     {
-      "includes": [
-        "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
-        "!packages/ai/**",
-        "!packages/graphics/**",
-        "!tests/**",
-        "!**/_test/**"
-      ],
+      "includes": ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}", "!packages/graphics/**", "!tests/**", "!**/_test/**"],
       "linter": {
         "rules": {
           "style": {
@@ -140,7 +125,7 @@
                 "patterns": [
                   {
                     "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "message": "zod is not a Mol* dependency: declare inputs as param definitions."
                   },
                   {
                     "group": ["@molstar/graphics/gl/webgl/**", "@molstar/graphics/gl/webgpu/**"],
@@ -176,7 +161,7 @@
                       "!@molstar/query-language",
                       "!@molstar/query-language/**"
                     ],
-                    "message": "The command language is plugin- and UI-free: core and query-language only; the host is in prism-viewer/ (command-language _spec §2)."
+                    "message": "The command language is plugin- and UI-free: core and query-language only; the host is in struct/ (command-language _spec §2)."
                   },
                   {
                     "group": ["rxjs", "rxjs/**", "react", "react/**", "react-dom", "react-dom/**", "zod", "zod/**"],
@@ -190,7 +175,7 @@
       }
     },
     {
-      "includes": ["packages/ai/src/messages/**", "!packages/ai/src/messages/**/_test/**"],
+      "includes": ["packages/struct/**", "!packages/struct/plugin/src/engine/bridge.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -198,52 +183,9 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  {
-                    "group": [
-                      "molstar",
-                      "molstar/**",
-                      "@molstar/*",
-                      "@molstar/*/**",
-                      "!@molstar/core/data/util/hash-functions"
-                    ],
-                    "message": "The AI package imports nothing of Mol* or Prism but core's one hash file (packages/ai/_spec/README.md, Decisions): Prism hosts it, not the other way round."
-                  },
                   {
                     "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/harness",
-                      "**/harness/**",
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "The messages import nothing of the other folders."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
+                    "message": "rxjs only in src/engine/bridge.ts (plugin, Engine bridge)."
                   }
                 ]
               }
@@ -253,7 +195,7 @@
       }
     },
     {
-      "includes": ["packages/ai/src/harness/**", "!packages/ai/src/harness/**/_test/**"],
+      "includes": ["packages/struct/viewer/**", "apps/struct-viewer/**"],
       "linter": {
         "rules": {
           "style": {
@@ -261,47 +203,13 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
                   {
                     "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
+                    "message": "No rxjs in the viewer or its app (the viewer reads the plugin's models; viewer › Names, Imports)."
                   },
                   {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "!**/tools/journal.js",
-                      "!**/tools/plan.js",
-                      "!**/tools/step.js",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "The harness depends only on the messages."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
+                    "group": ["@molstar/plugin", "@molstar/plugin/**", "@molstar/plugin-ui", "@molstar/plugin-ui/**"],
+                    "message": "The viewer reaches the engine only through @molstar/struct-plugin (viewer › Names, Imports)."
                   }
                 ]
               }
@@ -311,7 +219,7 @@
       }
     },
     {
-      "includes": ["packages/ai/src/providers/**", "!packages/ai/src/providers/**/_test/**"],
+      "includes": ["packages/struct/plugin/**", "!packages/struct/plugin/src/engine/bridge.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -319,36 +227,33 @@
               "level": "error",
               "options": {
                 "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
                   {
                     "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
+                    "message": "rxjs only in src/engine/bridge.ts (plugin, Engine bridge)."
                   },
                   {
                     "group": [
-                      "**/harness",
-                      "**/harness/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
+                      "@molstar/ui/dom",
+                      "@molstar/ui/dom/**",
+                      "@molstar/ui/shell",
+                      "@molstar/ui/shell/**",
+                      "@molstar/ui/stage",
+                      "@molstar/ui/stage/**",
+                      "@molstar/ui/components/**",
+                      "@molstar/ui/react",
+                      "@molstar/ui/react/**",
+                      "@molstar/ui/elements/**",
+                      "**/*.tsx",
+                      "@molstar/plugin-ui",
+                      "@molstar/plugin-ui/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**"
                     ],
-                    "message": "Providers implement the messages' model port only."
+                    "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
+                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]
               }
@@ -358,498 +263,7 @@
       }
     },
     {
-      "includes": ["packages/ai/src/tools/**", "!packages/ai/src/tools/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "Tools depend only on the messages and the harness."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ai/src/session/**", "!packages/ai/src/session/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "The session takes its providers from the host: it depends only on the messages, the harness and the tools."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ai/src/trace/**", "!packages/ai/src/trace/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "The trace reads the harness records (and the session's markers, which are in messages/) only."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ai/src/threads/**", "!packages/ai/src/threads/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/harness",
-                      "**/harness/**",
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/testing",
-                      "**/testing/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "Threads import nothing of the other folders but messages (their JSON and clock): they need no harness."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/ai/src/testing/**",
-        "!packages/ai/src/testing/threads/**",
-        "!packages/ai/src/testing/**/_test/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/narration",
-                      "**/narration/**"
-                    ],
-                    "message": "The test doubles use the messages and the harness contracts only."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  },
-                  {
-                    "group": ["vitest", "vitest/**"],
-                    "message": "The test doubles are no tests: `./testing` must not pull Vitest (the threads' suite, which does, is `./testing/threads`)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ai/src/testing/threads/**", "!packages/ai/src/testing/threads/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/narration",
-                      "**/narration/**",
-                      "**/harness",
-                      "**/harness/**",
-                      "**/testing/*.js"
-                    ],
-                    "message": "The threads' suite (`./testing/threads`, it imports Vitest) uses the messages and the threads only."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ai/src/narration/**", "!packages/ai/src/narration/**/_test/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["molstar", "molstar/**", "@molstar/*", "@molstar/*/**"],
-                    "message": "The AI package imports nothing of Mol* or Prism: Prism hosts it, not the other way round."
-                  },
-                  {
-                    "group": ["rxjs", "rxjs/**"],
-                    "message": "The AI package uses HarnessObservable, not rxjs."
-                  },
-                  {
-                    "group": [
-                      "**/messages",
-                      "**/messages/**",
-                      "**/harness",
-                      "**/harness/**",
-                      "**/providers",
-                      "**/providers/**",
-                      "**/tools",
-                      "**/tools/**",
-                      "**/session",
-                      "**/session/**",
-                      "**/trace",
-                      "**/trace/**",
-                      "**/threads",
-                      "**/threads/**",
-                      "**/testing",
-                      "**/testing/**"
-                    ],
-                    "message": "Narration needs nothing of the other folders."
-                  },
-                  {
-                    "group": ["node:*"],
-                    "message": "No platform API here: the folders run in browsers and Node."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the tools' and the providers' own (packages/ai/_spec/tools.md, Decisions): declare inputs as field shapes."
-                  },
-                  {
-                    "group": ["ai", "ai/**", "@ai-sdk/*", "@ai-sdk/**"],
-                    "message": "The AI SDK is the providers' own: the root entry must not pull it."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/sequences/**/src/**",
-        "!packages/sequences/core/src/**",
-        "!packages/sequences/storybook/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@molstar/seq-core/links", "@molstar/seq-core/links/**"],
-                    "message": "Command links are an application's extension: no Seq* package imports seq-core/links."
-                  },
-                  {
-                    "group": [
-                      "@molstar/seq-core/stream/tiles",
-                      "@molstar/seq-core/stream/tiles/**",
-                      "@molstar/seq-core/stream/gmod",
-                      "@molstar/seq-core/stream/gmod/**"
-                    ],
-                    "message": "A stream provider is the host's: no Seq* package imports seq-core/stream/tiles or stream/gmod."
-                  },
-                  {
-                    "group": ["@nightingale-elements/**"],
-                    "message": "Only seq-nightingale's mount.ts imports Nightingale."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/sequences/core/src/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@molstar/seq-core/links", "@molstar/seq-core/links/**"],
-                    "message": "Command links are an application's extension: no Seq* package imports seq-core/links."
-                  },
-                  {
-                    "group": [
-                      "@molstar/seq-core/stream/tiles",
-                      "@molstar/seq-core/stream/tiles/**",
-                      "@molstar/seq-core/stream/gmod",
-                      "@molstar/seq-core/stream/gmod/**"
-                    ],
-                    "message": "A stream provider is the host's: no Seq* package imports seq-core/stream/tiles or stream/gmod."
-                  },
-                  {
-                    "group": ["@nightingale-elements/**"],
-                    "message": "Only seq-nightingale's mount.ts imports Nightingale."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/sequences/nightingale/src/mount.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@molstar/seq-core/links", "@molstar/seq-core/links/**"],
-                    "message": "Command links are an application's extension: no Seq* package imports seq-core/links."
-                  },
-                  {
-                    "group": [
-                      "@molstar/seq-core/stream/tiles",
-                      "@molstar/seq-core/stream/tiles/**",
-                      "@molstar/seq-core/stream/gmod",
-                      "@molstar/seq-core/stream/gmod/**"
-                    ],
-                    "message": "A stream provider is the host's: no Seq* package imports seq-core/stream/tiles or stream/gmod."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/sequences/core/src/links/**"],
+      "includes": ["packages/struct/plugin/src/engine/bridge.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -859,123 +273,34 @@
                 "patterns": [
                   {
                     "group": [
-                      "@molstar/**",
-                      "react",
-                      "react-dom",
-                      "react/**",
-                      "react-dom/**",
-                      "!@molstar/seq-core/format",
-                      "../**"
+                      "@molstar/ui/dom",
+                      "@molstar/ui/dom/**",
+                      "@molstar/ui/shell",
+                      "@molstar/ui/shell/**",
+                      "@molstar/ui/stage",
+                      "@molstar/ui/stage/**",
+                      "@molstar/ui/components/**",
+                      "@molstar/ui/react",
+                      "@molstar/ui/react/**",
+                      "@molstar/ui/elements/**",
+                      "**/*.tsx",
+                      "@molstar/plugin-ui",
+                      "@molstar/plugin-ui/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**"
                     ],
-                    "message": "links is platform-free and imports only view-spec, for types."
+                    "message": "The plugin is headless: @molstar/ui's headless models only, no views (plugin, Packages)."
                   },
                   {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "group": ["@molstar/seq-viewer", "@molstar/seq-viewer/**", "!@molstar/seq-viewer/headless"],
+                    "message": "Only seq-viewer's headless subpath exports (listed here as exceptions when they land; plugin, Packages)."
                   }
                 ]
               }
-            },
-            "noRestrictedGlobals": {
-              "level": "error",
-              "options": {
-                "deniedGlobals": {
-                  "document": "links is platform-free and imports only view-spec, for types.",
-                  "window": "links is platform-free and imports only view-spec, for types.",
-                  "navigator": "links is platform-free and imports only view-spec, for types.",
-                  "HTMLElement": "links is platform-free and imports only view-spec, for types."
-                }
-              }
             }
           }
         }
       }
-    },
-    {
-      "includes": ["packages/sequences/core/src/query/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["@molstar/**", "react", "react-dom", "react/**", "react-dom/**", "../**"],
-                    "message": "ql is the language definition: a leaf, platform-free."
-                  },
-                  {
-                    "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
-                  }
-                ]
-              }
-            },
-            "noRestrictedGlobals": {
-              "level": "error",
-              "options": {
-                "deniedGlobals": {
-                  "document": "ql is the language definition: a leaf, platform-free.",
-                  "window": "ql is the language definition: a leaf, platform-free.",
-                  "navigator": "ql is the language definition: a leaf, platform-free.",
-                  "Buffer": "ql is the language definition: a leaf, platform-free.",
-                  "process": "ql is the language definition: a leaf, platform-free."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/sequences/**/src/**"],
-      "plugins": ["./packages/sequences/layers.grit"]
-    },
-    {
-      "includes": [
-        "packages/sequences/viewer/src/index.ts",
-        "packages/sequences/viewer/src/draw/**",
-        "packages/sequences/viewer/src/svg/**",
-        "packages/sequences/viewer/src/renderers/**"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedGlobals": {
-              "level": "error",
-              "options": {
-                "deniedGlobals": {
-                  "document": "DOM-free entries.",
-                  "navigator": "DOM-free entries.",
-                  "HTMLElement": "DOM-free entries.",
-                  "HTMLCanvasElement": "DOM-free entries.",
-                  "CanvasRenderingContext2D": "DOM-free entries.",
-                  "OffscreenCanvas": "DOM-free entries.",
-                  "Image": "DOM-free entries.",
-                  "ImageData": "DOM-free entries.",
-                  "requestAnimationFrame": "DOM-free entries.",
-                  "cancelAnimationFrame": "DOM-free entries.",
-                  "ResizeObserver": "DOM-free entries.",
-                  "getComputedStyle": "DOM-free entries.",
-                  "devicePixelRatio": "DOM-free entries.",
-                  "MouseEvent": "DOM-free entries.",
-                  "PointerEvent": "DOM-free entries.",
-                  "KeyboardEvent": "DOM-free entries.",
-                  "window": "DOM-free entries.",
-                  "Blob": "DOM-free entries: the host passes bytes.",
-                  "btoa": "Platform-free entries: no btoa.",
-                  "Buffer": "Platform-free entries: no Node globals.",
-                  "process": "Platform-free entries: no Node globals."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/sequences/core/src/builder/**", "!packages/sequences/core/src/builder/svsx.ts"],
-      "plugins": ["./packages/sequences/core/builder-imports.grit"]
     },
     {
       "includes": ["packages/seq/**/src/**"],
@@ -988,7 +313,7 @@
                 "patterns": [
                   {
                     "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "message": "zod is not a Mol* dependency: declare inputs as param definitions."
                   },
                   {
                     "group": ["@molstar/graphics/gl/webgl/**", "@molstar/graphics/gl/webgpu/**"],
@@ -1016,7 +341,7 @@
                 "patterns": [
                   {
                     "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "message": "zod is not a Mol* dependency: declare inputs as param definitions."
                   },
                   {
                     "group": [
@@ -1054,7 +379,7 @@
                 "patterns": [
                   {
                     "group": ["zod", "zod/**"],
-                    "message": "zod is the AI package's own: declare tool inputs as field shapes (packages/ai/_spec/tools.md §2)."
+                    "message": "zod is not a Mol* dependency: declare inputs as param definitions."
                   },
                   {
                     "group": ["@molstar/io", "@molstar/io/**", "!@molstar/io/common/bgzf", "!@molstar/io/common/tabix"],
@@ -1077,14 +402,14 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@molstar/seqx-core", "@molstar/seqx-core/**", "!@molstar/seqx-core/extension"],
-                    "message": "The ring extension imports the core through @molstar/seqx-core/extension only (ring-extension.md, The package: a gap is the contract's, never a reach into src)."
+                    "group": ["@molstar/seq-core", "@molstar/seq-core/**", "!@molstar/seq-core/extension"],
+                    "message": "The ring extension imports the core through @molstar/seq-core/extension only (ring-extension.md, The package: a gap is the contract's, never a reach into src)."
                   },
                   {
                     "group": [
-                      "@molstar/seqx-viewer/**",
-                      "@molstar/seqx-examples",
-                      "@molstar/seqx-examples/**",
+                      "@molstar/seq-viewer/**",
+                      "@molstar/seq-examples",
+                      "@molstar/seq-examples/**",
                       "@molstar/core",
                       "@molstar/core/**",
                       "@molstar/io",
@@ -1092,7 +417,7 @@
                       "zod",
                       "zod/**"
                     ],
-                    "message": "The ring extension imports only @molstar/seqx-core/extension and @molstar/seqx-viewer's extension types (ring-extension.md, The package)."
+                    "message": "The ring extension imports only @molstar/seq-core/extension and @molstar/seq-viewer's extension types (ring-extension.md, The package)."
                   }
                 ]
               }
@@ -1111,8 +436,605 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["@molstar/seqx-core", "@molstar/seqx-core/**", "!@molstar/seqx-core/extension"],
-                    "message": "An extension imports the core through @molstar/seqx-core/extension only."
+                    "group": ["@molstar/seq-core", "@molstar/seq-core/**", "!@molstar/seq-core/extension"],
+                    "message": "An extension imports the core through @molstar/seq-core/extension only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/geo-export/src/struct.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "Struct*'s geometry export imports only core, io, graphics and the Struct* plugin (no plugin-ui)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/assembly-symmetry/src/struct-plugin.ts",
+        "packages/extensions/assembly-symmetry/src/struct-viewer.tsx",
+        "packages/extensions/assembly-symmetry/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Assembly symmetry's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/command-language/src/struct-plugin.ts",
+        "packages/extensions/command-language/src/struct-viewer.tsx",
+        "packages/extensions/command-language/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "The command language's Struct* entries import only core, io, model, graphics, query-language, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/model-archive/src/struct-plugin.ts",
+        "packages/extensions/model-archive/src/struct-viewer.tsx",
+        "packages/extensions/model-archive/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Model Archive's Struct* entries import only core, io, model, graphics, query-language, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/backgrounds/src/struct-plugin.ts",
+        "packages/extensions/backgrounds/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@molstar/*", "@molstar/*/**", "!@molstar/struct-plugin", "!@molstar/struct-plugin/**"],
+                    "message": "Backgrounds's Struct* entries import only the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/g3d/src/struct-plugin.ts", "packages/extensions/g3d/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "G3D's Struct* entries import only core, model and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/kinemage/src/struct-plugin.ts",
+        "packages/extensions/kinemage/src/struct-viewer.tsx",
+        "packages/extensions/kinemage/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Kinemage's Struct* entries import only core, model, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/*/src/**",
+        "!packages/extensions/*/src/struct/**",
+        "!packages/extensions/*/src/struct-plugin.ts",
+        "!packages/extensions/*/src/struct-viewer.ts",
+        "!packages/extensions/*/src/struct-viewer.tsx",
+        "!packages/extensions/geo-export/src/struct.ts",
+        "!**/_test/**",
+        "!**/_stories/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/struct-plugin",
+                      "@molstar/struct-plugin/**",
+                      "@molstar/struct-viewer",
+                      "@molstar/struct-viewer/**",
+                      "@molstar/ui",
+                      "@molstar/ui/**",
+                      "**/struct/**",
+                      "**/struct-plugin.js",
+                      "**/struct-viewer.js"
+                    ],
+                    "message": "An extension's v5 modules never import its Struct* parts, Struct* or @molstar/ui: the v5 viewer composes them through their v5 entries, and the Struct* plugin and viewer parts stay separately importable (`./struct-plugin`, `./struct-viewer`)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/anvil/src/struct-plugin.ts",
+        "packages/extensions/anvil/src/struct-viewer.tsx",
+        "packages/extensions/anvil/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "ANVIL's Struct* entries import only core, model, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/dnatco/src/struct-plugin.ts", "packages/extensions/dnatco/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "DNATCO's Struct* entries import only core, model and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/sb-ncbr/src/struct-plugin.ts",
+        "packages/extensions/sb-ncbr/src/struct-viewer.tsx",
+        "packages/extensions/sb-ncbr/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "SB NCBR's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/pdbe/src/struct-plugin.ts", "packages/extensions/pdbe/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "PDBe's Struct* entries import only core, io, model and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/rcsb/src/struct-plugin.ts", "packages/extensions/rcsb/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "RCSB's Struct* entries import only core, model, query-language and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/wwpdb/src/struct-plugin.ts", "packages/extensions/wwpdb/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "wwPDB's Struct* entries import only core, model and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/zenodo/src/struct-plugin.ts",
+        "packages/extensions/zenodo/src/struct-viewer.tsx",
+        "packages/extensions/zenodo/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "Zenodo's Struct* entries import only core, ui, the Struct* viewer and the Struct* plugin (no v5 plugin or plugin-ui: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/video-export/src/struct-plugin.ts",
+        "packages/extensions/video-export/src/struct-viewer.tsx",
+        "packages/extensions/video-export/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Video export's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-headless or plugin-ui)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/debug-helpers/src/struct-plugin.ts",
+        "packages/extensions/debug-helpers/src/struct-viewer.tsx",
+        "packages/extensions/debug-helpers/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Debug helpers' Struct* entries import only core, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-headless or plugin-ui)."
                   }
                 ]
               }

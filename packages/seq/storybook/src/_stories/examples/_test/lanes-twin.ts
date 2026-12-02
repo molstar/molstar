@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { LayerType } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { LayerType } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { vi } from 'vitest';
 
 // The canvas and the SVG of one settled view lay their lanes out alike (core _spec/README.md "Render", Lanes and Hits:

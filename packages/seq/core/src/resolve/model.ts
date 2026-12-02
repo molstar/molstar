@@ -28,9 +28,9 @@ import {
   type Shape,
   type SourceEntry,
   type SystemInfo,
-} from '@molstar/seqx-core/data';
-import { channelSource } from '@molstar/seqx-core/data/channels';
-import { type SeqKinds, SeqLanguage } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { channelSource } from '@molstar/seq-core/data/channels';
+import { type SeqKinds, SeqLanguage } from '@molstar/seq-core/lang';
 import {
   type ItemsRead,
   type Location,
@@ -44,7 +44,7 @@ import {
   type QuerySystem,
   rangesLocation,
   unionLocations,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import { type AssemblyEntry, genomeLoaded } from './genome.js';
 import { assemblyAnnotations, assemblyLengths, lengthKey, resolveAssemblies } from './model-assemblies.js';
 import type { GeneticCode } from './codon.js';

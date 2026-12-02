@@ -8,7 +8,7 @@
 
 export { type BrowseHost, type CommandBrowse, CommandBrowser } from './browse.js';
 export { CommandInvocation } from './invocation.js';
-export { InvocationModel } from './invocation-model.js';
+export { type FieldControl, InvocationModel } from './invocation-model.js';
 export type { InvocationError, InvocationInit, InvocationState, InvocationStatus } from './invocation-state.js';
 export { type CommandItem, type CommandItemOptions, commandItem, commandItems } from './items.js';
 export {
@@ -27,12 +27,21 @@ export {
   DefaultKeysLabels,
   type InputBinding,
   type InputBindingGroup,
+  type InputBindingTable,
+  type KeyArea,
+  type KeyEdits,
   type KeysLabels,
   KeysModel,
+  type KeysModelOptions,
+  keymapEdits,
+  keySearchText,
+  type RecordMode,
+  ReservedChords,
 } from './keys-model.js';
 export {
   type KeyConflict,
   KeyIndex,
+  type KeyShadow,
   Keymap,
   type KeymapLayers,
   type KeymapOptions,
@@ -45,9 +54,17 @@ export {
   type CommandRun,
   type OpenResult,
 } from './manager.js';
-export { checkFormat } from './format.js';
+export { checkFormat, withControl } from './format.js';
+export type { GroupOptions, GroupRun, GroupScope } from './group.js';
 export { fuzzyScore, matchPositions, rankBy } from './match.js';
 export { aliases, type CommandMatch, type CommandQuery } from './query.js';
+export {
+  type CommandRuns,
+  type CommandStub,
+  type LazyRunFailure,
+  type LazyRunsOptions,
+  lazyRuns,
+} from './lazy-runs.js';
 export { type LazyCommands, type LazyRegistration } from './registry.js';
 export type {
   ChangedOption,
@@ -63,23 +80,29 @@ export type {
   CommandArgs,
   CommandAssistant,
   CommandDefinition,
+  CommandEffect,
   CommandFieldHint,
   CommandFormat,
   CommandFormats,
   CommandGroup,
+  CommandGroupHooks,
   CommandMenuItem,
   CommandMenuPrefix,
   CommandOutcome,
   CommandPreset,
+  CommandRefusal,
   CommandResult,
   CommandValue,
   CommandValues,
   FormatCheck,
   FormatCompletion,
+  FormatControl,
   KeyBindings,
   KeyChord,
   KeymapStore,
   PreviewSink,
   RecentsStore,
+  CommandRunOptions,
+  RunOutcome,
   SharedArgument,
 } from './types.js';

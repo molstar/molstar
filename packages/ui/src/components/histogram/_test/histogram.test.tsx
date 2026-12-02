@@ -8,13 +8,16 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { listen } from '@molstar/core/reactive';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import {
   formatValue,
   fromSigma,
   histogramPath,
+  sameStats,
   sigmaOf,
+  statsState,
   UnitSwitch,
   type ValueUnit,
   valueAxis,
@@ -90,5 +93,33 @@ describe('UnitSwitch', () => {
     expect(unit.value).toBe('sigma');
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1]);
     dispose();
+  });
+});
+
+describe('the statistics a control is drawn for', () => {
+  it('sameStats: alike when every number is; a different mean or σ is not', () => {
+    expect(sameStats(stats, { ...stats })).toBe(true);
+    expect(sameStats(stats, { ...stats, mean: 1.5 })).toBe(false);
+    expect(sameStats(stats, { ...stats, sigma: 3 })).toBe(false);
+    expect(sameStats(stats, undefined)).toBe(false);
+    expect(sameStats(undefined, undefined)).toBe(true);
+  });
+
+  it('statsState keeps the same object for a copy, and moves for other numbers', () => {
+    const source = state<typeof stats | undefined>(stats);
+    const drawn = statsState(source);
+    const first = drawn.value;
+    let moves = 0;
+    const stop = listen(drawn, () => moves++);
+    source.set({ ...stats });
+    expect(drawn.value).toBe(first);
+    expect(moves).toBe(0);
+    source.set({ ...stats, mean: 2 });
+    expect(drawn.value).not.toBe(first);
+    expect(drawn.value!.mean).toBe(2);
+    source.set({ ...stats, mean: 2, sigma: 4 });
+    expect(drawn.value!.sigma).toBe(4);
+    expect(moves).toBe(2);
+    stop();
   });
 });

@@ -9,7 +9,7 @@
 // holding the end it points to and never on a cut end.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay, RangesType } from '../index.js';
 import { settle } from './helpers.js';

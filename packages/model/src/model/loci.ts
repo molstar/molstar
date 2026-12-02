@@ -19,7 +19,7 @@ import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { stringToWords } from '@molstar/core/util/string';
 import { Volume } from './volume/volume.js';
 import { Particle } from './particles/particle-list.js';
-import { Interval } from '@molstar/core/data/int';
+import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
 
 /** A Loci that includes every loci */
 export const EveryLoci = { kind: 'every-loci' as 'every-loci' };
@@ -250,7 +250,7 @@ namespace Loci {
 
   //
 
-  const Granularity = {
+  const StructureGranularity = {
     element: (loci: Loci) => loci,
     residue: (loci: Loci) => {
       return StructureElement.Loci.is(loci) ? StructureElement.Loci.extendToWholeResidues(loci, true) : loci;
@@ -292,8 +292,68 @@ namespace Loci {
         : loci;
     },
   };
+
+  /**
+   * The levels of the other kinds (a volume's, a shape's, a particle list's): each acts on its kind only and returns
+   * any other loci as it is, as the structure levels do. Not in `GranularityOptions` (v5's picking menu lists the
+   * structure levels).
+   */
+  const KindGranularity = {
+    /** A volume's cells, as picked */
+    cell: (loci: Loci) => loci,
+    /** The segments of a segmentation holding the cells (a volume without one: as it is) */
+    segment: (loci: Loci) => (Volume.Cell.isLoci(loci) ? cellsToSegments(loci) : loci),
+    /** The whole volume, every instance */
+    volume: (loci: Loci) => {
+      if (Volume.Cell.isLoci(loci) || Volume.Segment.isLoci(loci) || Volume.Isosurface.isLoci(loci))
+        return Volume.Loci(loci.volume, Interval.ofLength(loci.volume.instances.length as Volume.InstanceIndex));
+      return loci;
+    },
+    /** A shape's groups, as picked */
+    group: (loci: Loci) => loci,
+    /** Every group of the picked instances of a shape */
+    instance: (loci: Loci) => {
+      if (!ShapeGroup.isLoci(loci)) return loci;
+      const ids = Interval.ofLength(loci.shape.groupCount);
+      const instances = [...new Set(loci.groups.map((g) => g.instance))].sort((a, b) => a - b);
+      return ShapeGroup.Loci(
+        loci.shape,
+        instances.map((instance) => ({ ids, instance })),
+      );
+    },
+    /** The whole shape */
+    shape: (loci: Loci) => (ShapeGroup.isLoci(loci) ? Shape.Loci(loci.shape) : loci),
+    /** A list's particles, as picked */
+    particle: (loci: Loci) => loci,
+    /** Every particle of the list */
+    particleList: (loci: Loci) =>
+      Particle.isLoci(loci) ? Particle.Loci(loci.particles, Interval.ofLength(loci.particles.count)) : loci,
+  };
+
+  /** The segments holding a cell loci's cells (a cell's value names its segment set) */
+  function cellsToSegments(loci: Volume.Cell.Loci): Loci {
+    const segmentation = Volume.Segmentation.get(loci.volume);
+    if (!segmentation) return loci;
+    const { data } = loci.volume.grid.cells;
+    const elements = loci.elements.map(({ indices, instances }) => {
+      const segments = new Set<number>();
+      OrderedSet.forEach(indices, (i) => {
+        const set = segmentation.sets.get(data[i]);
+        if (set) for (const s of set) segments.add(s);
+      });
+      const sorted = SortedArray.ofUnsortedArray([...segments]) as SortedArray<Volume.SegmentIndex>;
+      return { segments: sorted as OrderedSet<Volume.SegmentIndex>, instances };
+    });
+    return Volume.Segment.Loci(loci.volume, elements);
+  }
+
+  const Granularity = { ...StructureGranularity, ...KindGranularity };
   export type Granularity = keyof typeof Granularity;
-  export const GranularityOptions = ParamDefinition.objectToOptions(Granularity, (k) => {
+  export type StructureGranularity = keyof typeof StructureGranularity;
+  /** The levels of a volume, a shape and a particle list (engine-granularity) */
+  export type KindGranularity = keyof typeof KindGranularity;
+  // typed by every level (a picking param holds any), listing the structure levels only
+  export const GranularityOptions = ParamDefinition.objectToOptions(StructureGranularity as typeof Granularity, (k) => {
     switch (k) {
       case 'element':
         return 'Atom/Coarse Element';

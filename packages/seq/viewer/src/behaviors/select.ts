@@ -11,15 +11,17 @@
 // a command too (`selection.add` and `selection.subtract` over a range or an address), so a key, a menu, a host and a
 // test select alike. A click with a position moves the keyboard cursor there. On a grid's cell (two axes, not an
 // alignment's rows) the same gestures select rects: a click a one-cell rect, Shift+click the rect from the anchor
-// cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one.
+// cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one. With
+// `clicks: 'pick'` a click on an element is a host's to decide (_spec/README.md "Behaviors", A host's clicks).
 
-import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seqx-core/query';
-import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seqx-core/view';
+import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seq-core/query';
+import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { BindingTable, ModifierState } from '@molstar/seqx-viewer/bindings';
+import type { BindingTable, ModifierState } from '@molstar/seq-viewer/bindings';
 import {
   type AddressModel,
   axisTotal,
+  cellsRect,
   type DragMode,
   elementAt,
   type Emphasized,
@@ -31,7 +33,7 @@ import {
   positionAt,
   type SelectionModel,
   type ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 import { type BlocksCell, blocksRect, type RectBlock } from './blocks-rect.js';
 
 /** Positions `[start, end)` on a system: what `selection.add` and `selection.subtract` take besides an address. */
@@ -69,7 +71,8 @@ export function isDragSelect(action: string | undefined): boolean {
 
 export interface SelectBehavior {
   /** A click on `hit` (undefined: empty space) through the bindings; true when a binding took it. */
-  click(section: string | undefined, hit: Hit | undefined, modifiers: ModifierState): boolean;
+  /** `count` 2: a double-click's second click, told to a host's `pick` (the grammar takes no second click). */
+  click(section: string | undefined, hit: Hit | undefined, modifiers: ModifierState, count?: 1 | 2): boolean;
   /**
    * A drag begins: true when the bindings make it a drag-select here (of any mode: replace, add, subtract, extend)
    * and something selectable was hit.
@@ -92,11 +95,21 @@ export interface SelectBehavior {
  * `addresses`: what `selection.add` and `selection.subtract` resolve an `address` with (positions, elements by their
  * extents); without it they take ranges and hits only.
  */
+/** The element clicks a host takes with `clicks: 'pick'`: the grammar's set, extend and toggle. */
+const ElementClicks: ReadonlySet<string> = new Set(['selection.set', 'selection.extend', 'selection.toggle']);
+
+/**
+ * `clicks`: `select` (the default) applies the grammar's clicks; `pick` tells a click on an element on the selection's
+ * `picked` (what it picks, the modifiers) and changes nothing: a host whose own selection the viewer mirrors decides it
+ * (a structure viewer's click model, its selection back through the link). A click on nothing, drags and keys stay the
+ * grammar's.
+ */
 export function selectBehavior(
   selection: SelectionModel,
   view: ViewModel,
   bindings: BindingTable,
   addresses?: AddressModel,
+  clicks: 'select' | 'pick' = 'select',
 ): SelectBehavior {
   /**
    * The axis a hit's positions are on and its first offset in the section: the section's (spans are built in its
@@ -299,11 +312,26 @@ export function selectBehavior(
 
   return {
     commands,
-    click(section, hit, modifiers) {
+    click(section, hit, modifiers, count = 1) {
       const action = bindings.resolve('click', modifiers, hitTarget(hit));
       const c = action === undefined ? undefined : commands.find((x) => x.id === action);
       if (!c) return false;
       const ctx: SelectContext = { ...(section !== undefined ? { section } : {}), ...(hit ? { hit } : {}) };
+      // a host's click: what it picks told (a group's members, an item, a position, a grid's cell as its rect), the
+      // selection unchanged; never the grammar's own set or toggle, even where it picks nothing
+      if (clicks === 'pick' && ElementClicks.has(c.id)) {
+        if (!hit) return true;
+        const cell = cellOf(hit);
+        const shown = cell ? cellsRect(cell, cell) : selection.pickOf(hit, axisOf(section, hit));
+        if (shown) {
+          const mods = { shift: !!modifiers.shift, mod: !!modifiers.mod, alt: !!modifiers.alt };
+          selection.pick(shown, mods, count);
+          if (count === 1) follow(ctx);
+        }
+        return true;
+      }
+      // the grammar takes no double-click's second click
+      if (count === 2) return false;
       if (c.when?.(ctx) === true || !c.when) c.run({}, ctx, NeverAborted);
       return true;
     },

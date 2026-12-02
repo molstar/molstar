@@ -6,9 +6,9 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -21,7 +21,7 @@ import {
   issueLines,
 } from '../compose.js';
 import { FocusSites, LollipopsType, WarmScheme } from '../demo-extension.js';
-import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
+import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 
 // The Extensibility story, headless on a fake clock, composed as the story composes it (compose.ts): the viewer
 // without the example extension draws the sites as their fallback and says so; `extend` draws them as lollipops on the

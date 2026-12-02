@@ -10,7 +10,7 @@
 // redraw) under 2 ms. Each bound is the heavy lane's (`itWithin`, best of three); the quick lane runs them unbounded.
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { type FrameInput, hitView } from '../index.js';

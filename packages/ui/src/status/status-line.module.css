@@ -36,6 +36,8 @@
 .pill {
   --msui-icon-size: var(--msui-icon);
 
+  position: relative;
+
   display: inline-flex;
   align-items: center;
   gap: var(--msui-space-1);
@@ -104,13 +106,69 @@
 }
 
 .text {
-  min-width: 0;
+  /* The label keeps its first word before the words repeat what it says (the words never shrink). */
+  min-width: min(8ch, 100%);
   overflow: hidden;
   /* Cut off: it fades out (styles §2). */
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
+}
+
+/* The detail, the text's muted second part (what to do; how long it took): cut and faded with the text. The stage may
+   set its ink (`--msui-status-muted`). */
+.detail {
+  margin-inline-start: var(--msui-space-1);
+  color: var(--msui-status-muted, var(--msui-text-muted));
+}
+
+/* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
+   (styles §2). The message's ink, the weight of an action. */
+.words {
+  flex: none;
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+}
+
+/* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. */
+.parts {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+}
+
+.part {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action {
+  flex: none;
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-2);
+  border: 0;
+  border-radius: var(--msui-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
 }
 
 /* A ✕ (dismiss, cancel, clear): a row-high square. */
@@ -146,36 +204,46 @@
   }
 }
 
-/* A line that goes on its own: a ring around its ✕, drawn down over the time left; held with the line's hover or
-   focus (as its timer). */
-.countdown {
+/* A line that goes on its own (status §2): its time a subtle ring running around its first action (Undo), from full
+   to none, held with the line's hover or focus as its timer; still (full) under reduced motion. No bar under the
+   message: it read as an underline out of step with the button. */
+.timed {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.ring {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--msui-icon-lg);
-  height: var(--msui-icon-lg);
-  transform: translate(-50%, -50%) rotate(-90deg);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
 
-  & circle {
+  & rect {
+    width: calc(100% - 1.5px);
+    height: calc(100% - 1.5px);
     fill: none;
     stroke: currentcolor;
     stroke-width: 1.5;
     stroke-dasharray: 100;
-    stroke-dashoffset: 0;
-    opacity: 0.6;
-    animation: countdown var(--msui-countdown, 8s) linear forwards;
+    stroke-linecap: round;
+    opacity: 0.45;
+    animation: drain var(--msui-countdown, 3s) linear forwards;
   }
 
-  .pill:hover &,
-  .pill:focus-within & {
-    & circle {
-      animation-play-state: paused;
-    }
+  /* held as the timer is (`data-held`, set with `onHold`), never by CSS's own :hover (sticky after a touch) */
+  .pill[data-held] & rect {
+    animation-play-state: paused;
   }
 }
 
-@keyframes countdown {
+@keyframes drain {
+  from {
+    stroke-dashoffset: 0;
+  }
+
   to {
     stroke-dashoffset: 100;
   }
@@ -213,8 +281,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .countdown {
-    display: none;
+  .ring rect {
+    animation: none;
   }
 
   .spin {

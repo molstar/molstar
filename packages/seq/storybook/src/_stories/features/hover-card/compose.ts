@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { HoverCardProvider } from '@molstar/seqx-viewer/behaviors';
-import type { HoverCard, HoverCardPlace, HoverCardPortFactory } from '@molstar/seqx-viewer/hover-card';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer';
+import { HoverCardProvider } from '@molstar/seq-viewer/behaviors';
+import type { HoverCard, HoverCardPlace, HoverCardPortFactory } from '@molstar/seq-viewer/hover-card';
+import type { SeqViewerSpec } from '@molstar/seq-viewer';
 
 // The hover card's stories, DOM-free (the stories and their headless twin call these): a viewer's spec with a host's
 // own card adapter in place of `@molstar/ui`'s (the hover card port: the same data, the host's components and styles),

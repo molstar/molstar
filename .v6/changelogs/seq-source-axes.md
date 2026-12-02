@@ -1,4 +1,4 @@
-## Seq* (next): source-backed axes
+## Seq*: source-backed axes
 
 - A sequence whose letters come from a source takes its length from the source's coverage once open: `openModel(spec,
   store, options)` opens the sources, resolves again with their lengths (`ResolveOptions.lengths`, keyed by system and

@@ -6,19 +6,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Child } from '../../dom/index.js';
-import type { MaybeReactive } from '../../dom/index.js';
+import { derive, isState } from '@molstar/core/reactive';
+import { type Child, type MaybeReactive, Show } from '../../dom/index.js';
+import { held } from '../../state.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/button.module.css.js';
 
 export interface ButtonProps {
-  variant?: 'default' | 'primary' | 'ghost' | 'danger';
+  /** A state switches it in place (the button stays, so the focus does). */
+  variant?: MaybeReactive<'default' | 'primary' | 'ghost' | 'danger'>;
   /**
    * `md` (default): a row's height (24px), a 16px icon; `sm`: a control's height (20px), a 12px icon, for a form row;
    * `xs`: 20px with small text, a 12px icon and a tighter padding, next to captions and counts.
    */
   size?: 'md' | 'sm' | 'xs';
-  /** An icon before the label; without a label the button is square and needs a `title`. */
-  icon?: Child;
+  /**
+   * An icon before the label: a registered icon's name (drawn as its `Icon`, as `ViewRow`'s) or a node; without a label
+   * the button is square and needs a `title`. Why a name is drawn: a name passed as a node rendered as text over the
+   * row (Settings' Options showed "sliders-horizontal").
+   */
+  icon?: IconRef | Child;
   children?: Child;
   /**
    * Tooltip (the app's, `data-tip`: no native `title`) and, without an `aria-label`, an icon-only button's accessible
@@ -32,8 +39,29 @@ export interface ButtonProps {
   /** The key that does the same (`aria-keyshortcuts`, ARIA's syntax: `Control+K`). */
   'aria-keyshortcuts'?: MaybeReactive<string | undefined>;
   disabled?: MaybeReactive<boolean | undefined>;
+  /**
+   * Why it cannot run now (styles §8.5, actions): while set, greyed and inert to a press but still focusable
+   * (`aria-disabled`), the reason its tooltip and its accessible description, so a pointer and a reader both learn why.
+   * Preferred over `disabled` for an action a person expects to press.
+   */
+  reason?: MaybeReactive<string | undefined>;
   /** A toggle button's state (`aria-pressed`). */
   pressed?: MaybeReactive<boolean | undefined>;
+  /** A disclosure's state (`aria-expanded`): it shows or hides what `aria-controls` names. */
+  'aria-expanded'?: MaybeReactive<boolean | undefined>;
+  /** The id of what it shows or hides. */
+  'aria-controls'?: MaybeReactive<string | undefined>;
+  /**
+   * In a row's trailing actions: the button says a state of the row (an eye showing it is hidden), so it shows while the
+   * row is idle; the others show on the row's hover (`data-row-state`, styles §8.5).
+   */
+  rowState?: MaybeReactive<boolean | undefined>;
+  /**
+   * A row's async state (styles §8.5): from the press until its work settles (`Pending`), a spinner in place of its
+   * icon, inert to a press but focusable (`aria-disabled`), `aria-busy`, and shown in a row while idle (a state of the
+   * row, `data-row-state`).
+   */
+  busy?: MaybeReactive<boolean | undefined>;
   /** Stretches across its container (the apply button ending a form). */
   block?: boolean;
   class?: string;
@@ -41,7 +69,29 @@ export interface ButtonProps {
 }
 
 export function Button(props: ButtonProps) {
-  const variant = props.variant ?? 'default';
+  const reason = props.reason;
+  const busy = props.busy === undefined ? undefined : held(props.busy, false);
+  const rowState =
+    busy === undefined
+      ? props.rowState
+      : props.rowState === undefined
+        ? busy
+        : derive([busy, held(props.rowState, false)], (b, r) => !!(b || r));
+  // greyed and inert to a press, but focusable (`aria-disabled`): a reason, or busy (a keyboard's press keeps its focus
+  // through the work; native `disabled` would drop it to the page's body)
+  const blocked =
+    reason === undefined && busy === undefined
+      ? undefined
+      : derive([held(reason, undefined), busy ?? held(false, false)], (r, b) => (r || b ? 'true' : undefined));
+  const tip =
+    reason === undefined
+      ? props.title
+      : derive([held(reason, undefined), held(props.title, undefined)], (r, t) => r || t);
+  // a state of the variant is classes that switch; a plain one is written once
+  const live = isState(props.variant);
+  const variant = live
+    ? 'default'
+    : ((props.variant as 'default' | 'primary' | 'ghost' | 'danger' | undefined) ?? 'default');
   const iconOnly = props.icon !== undefined && props.children === undefined;
   const className = [
     classes.button,
@@ -57,16 +107,178 @@ export function Button(props: ButtonProps) {
     <button
       type="button"
       class={className}
-      data-tip={props.title}
+      classList={
+        live
+          ? Object.fromEntries(
+              (['primary', 'ghost', 'danger'] as const).map((v) => [
+                classes[v],
+                derive(props.variant as never, (x: string) => x === v),
+              ]),
+            )
+          : undefined
+      }
+      data-tip={tip}
+      data-icon-only={iconOnly ? '' : undefined}
       aria-label={props['aria-label'] ?? (iconOnly ? props.title : undefined)}
-      aria-description={props['aria-description']}
+      aria-description={
+        reason === undefined ? props['aria-description'] : derive(held(reason, undefined), (r) => r || undefined)
+      }
+      aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}
       disabled={props.disabled}
+      aria-busy={busy === undefined ? undefined : derive(busy, (b) => (b ? 'true' : undefined))}
       aria-pressed={props.pressed}
-      onClick={props.onClick}
+      aria-expanded={props['aria-expanded']}
+      aria-controls={props['aria-controls']}
+      data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
+      onClick={(e: MouseEvent) => {
+        if ((reason !== undefined && held(reason, undefined).value) || busy?.value) return;
+        props.onClick?.(e);
+      }}
     >
-      {props.icon !== undefined ? <span class={classes.icon}>{props.icon}</span> : null}
+      {props.icon !== undefined ? (
+        <span class={classes.icon}>
+          {busy === undefined ? (
+            iconOf(props.icon)
+          ) : (
+            // the spinner in the icon's place while busy, the same box (nothing moves); the icon kept, only hidden
+            // (a node made once, a region of the host's: drawn again, it would be empty)
+            <>
+              <span class={classes.iconPart} hidden={busy}>
+                {iconOf(props.icon)}
+              </span>
+              <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+            </>
+          )}
+        </span>
+      ) : null}
       {props.children}
     </button>
+  );
+}
+
+/** A registered icon's name drawn as its `Icon`, a node as it is. */
+const iconOf = (icon: IconRef | Child): Child => (typeof icon === 'string' ? <Icon name={icon as IconRef} /> : icon);
+
+export interface OverlayButtonProps {
+  /** The accessible name and the tooltip (required: the chip shows an icon only). */
+  label: string;
+  /** A registered icon's name or a glyph (`x` by default). */
+  icon?: IconRef;
+  /** Where it sits on the drawing (`left`, `top`, `display`): the caller places it, the pattern draws it. */
+  style?: MaybeReactive<string>;
+  class?: string;
+  onClick?: (e: MouseEvent) => void;
+}
+
+/**
+ * A control on a drawing (styles §8.5): a small round chip over a plot or a canvas (a box's ✕ at its corner), drawn to
+ * read over any pixels (a dark fill, a light ring); focusable, named. Positioned absolutely by the caller, beside the
+ * drawing (not in it), so the drawing's own listeners never see its press; the press still bubbles (a tooltip hides).
+ */
+export function OverlayButton(props: OverlayButtonProps) {
+  return (
+    <button
+      type="button"
+      class={[classes.overlay, props.class ?? ''].filter(Boolean).join(' ')}
+      style={props.style}
+      data-tip={props.label}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      <Icon name={props.icon ?? 'x'} />
+    </button>
+  ) as HTMLButtonElement;
+}
+
+/** An action of an `ActionToolbar`. */
+/**
+ * A button about to go (it ends the state that shows it: a Reset once nothing differs, a Done that stops a mode): when it
+ * holds the focus, the focus moves to `to` first, a stable place beside it (the eye, the mode's own toggle), never to
+ * the page's body (styles §8.5, the shared rule for a control that removes itself).
+ */
+export function passFocus(from: Element | null | undefined, to: () => HTMLElement | null | undefined): void {
+  if (!from?.contains(from.ownerDocument.activeElement)) return;
+  to()?.focus();
+}
+
+export interface ToolbarAction {
+  readonly id: string;
+  /**
+   * The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). A
+   * state where it follows what it acts on (a cut's flip: the other side, or the outside).
+   */
+  readonly label: MaybeReactive<string>;
+  readonly icon: IconRef;
+  /** A menu's shorter label ("Expand" for "Expand to"); the full one stays its name and tooltip. */
+  readonly short?: string;
+  /** It opens a menu: its (short) label always shown, a chevron after it, `aria-haspopup`. */
+  readonly menu?: boolean;
+  /** Its label always shown (an action whose icon says too little alone: Cut away the outside, Clear all). */
+  readonly labelled?: boolean;
+  /** What it does, its tooltip while it can run (default: the label). */
+  readonly tip?: MaybeReactive<string | undefined>;
+  /** Why it cannot run now (`Button`'s `reason`). */
+  readonly reason?: MaybeReactive<string | undefined>;
+  readonly pressed?: MaybeReactive<boolean | undefined>;
+  /** The first of a group: a gap before it where the toolbar has room. */
+  readonly groupStart?: boolean;
+  run(e: MouseEvent): void;
+}
+
+/**
+ * A block's actions as one row (styles §8.5, actions vs content): on the text column at a control's height; a plain
+ * action an icon button named by its verb (its tooltip), its label shown from 400 px of toolbar (a container query); a
+ * menu action its short label and a chevron; groups a gap apart where there is room; wrapping by whole buttons where
+ * even the icons do not fit. Content stays rows; an action is never drawn as text.
+ */
+export function ActionToolbar(props: {
+  label: string;
+  actions: readonly ToolbarAction[];
+  class?: string;
+  /**
+   * An icon strip (styles §10): icon-only actions as the cells of a well sharing its width, the size of every icon strip
+   * (`--msui-strip-height`, `--msui-strip-icon`: as `Segmented`'s lg), never labelled (a kind to start: Measure's).
+   */
+  strip?: boolean;
+}) {
+  return (
+    <div
+      class={['msui-block', classes.toolbar, props.class ?? ''].filter(Boolean).join(' ')}
+      role="toolbar"
+      aria-label={props.label}
+      data-strip={props.strip ? '' : undefined}
+    >
+      {props.actions.map((a) => {
+        const el = (
+          <Button
+            size="sm"
+            icon={a.menu ? undefined : a.icon}
+            title={a.tip ?? a.label}
+            aria-label={a.label}
+            reason={a.reason}
+            pressed={a.pressed}
+            onClick={(e) => a.run(e)}
+          >
+            <span class={classes.toolLabel} data-hideable={a.menu || a.labelled ? undefined : ''}>
+              {a.menu ? (a.short ?? a.label) : a.label}
+            </span>
+            {a.menu ? (
+              <span class={classes.toolChevron}>
+                <Icon name="chevron-down" />
+              </span>
+            ) : null}
+          </Button>
+        ) as HTMLElement;
+        el.dataset.action = a.id;
+        if (a.menu) {
+          // a menu button: closed until its menu opens (the shared menu sets it while open, its anchor this button)
+          el.setAttribute('aria-haspopup', 'menu');
+          el.setAttribute('aria-expanded', 'false');
+        } else if (!a.labelled) el.setAttribute('data-icon-tool', '');
+        if (a.groupStart) el.setAttribute('data-group-start', '');
+        return el;
+      })}
+    </div>
   );
 }

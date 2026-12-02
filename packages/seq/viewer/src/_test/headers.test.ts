@@ -11,10 +11,10 @@
 // only (a hover publishes nothing); the parts' items the menu's; the export alike under both renderings.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { actionsShown } from '@molstar/seqx-core/render/headers-draw';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { HeadersBehavior } from '../behaviors/headers.js';
 import { HeadersProvider } from '../behaviors/headers.js';
@@ -614,7 +614,7 @@ describe('the hover path (the quick representative; the allocation case is the s
   });
 });
 
-describe('actions show on header hover only (seqx-core _spec "Render", Track headers)', () => {
+describe('actions show on header hover only (seq-core _spec "Render", Track headers)', () => {
   const shown = (v: SeqViewer) => {
     const sec = v.frame!.layout.sections[0];
     return actionsShown(Letters, sec.id, v.emphasis, v.context.renderConfig);

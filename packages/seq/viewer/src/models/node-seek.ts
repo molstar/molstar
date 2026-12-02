@@ -10,9 +10,9 @@
 // source that finds none of the key says it has no such node, once a reading. A source that finds no names leaves the
 // jump waiting for its data, as before. Nothing is held while nothing waits: a waiting ref holds no data.
 
-import { type DataStore, nodeKey, type OpenedSource, type Want, type Wanter } from '@molstar/seqx-core/data';
+import { type DataStore, nodeKey, type OpenedSource, type Want, type Wanter } from '@molstar/seq-core/data';
 import { type Issue, parseAddress, printAddress } from '@molstar/core/repr/tree';
-import { type AddressResolution, unknownNodeIssue, type WaitedNode } from '@molstar/seqx-core/query';
+import { type AddressResolution, unknownNodeIssue, type WaitedNode } from '@molstar/seq-core/query';
 
 export class NodeSeek {
   private _wanter: Wanter | undefined;

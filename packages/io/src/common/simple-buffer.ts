@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -47,7 +47,8 @@ export interface SimpleBuffer extends Uint8Array {
 
 export namespace SimpleBuffer {
   export function fromUint8Array(array: Uint8Array): SimpleBuffer {
-    const dv = new DataView(array.buffer);
+    // the view's own bytes: an array may start inside its buffer (a file held in a session's archive)
+    const dv = new DataView(array.buffer, array.byteOffset, array.byteLength);
     return Object.assign(array.subarray(0), {
       readInt8: (offset: number) => dv.getInt8(offset),
       readUInt8: (offset: number) => dv.getUint8(offset),

@@ -1,0 +1,6 @@
+## UI: command groups and run options
+
+- `@molstar/ui` commands: `CommandManager.group(label, fn, hooks?, options?)` runs several commands as one step, all or nothing, with the host's checkpoint as hooks (`groupHooks` in the constructor); `fn` gets a scope with a bound `run` and `group` for nesting; a group given a running lane run's signal joins it; a group waits for every inner run before it ends. `CommandRunOptions` gains `origin`, `gesture` and `onProgress`, passed to a command as `run`'s fourth argument (and to `dryRun`); `CommandRun.progress`. `CommandResult.changed`. `when` and `check` may return a `CommandRefusal` (`{ message, code, data? }`), carried as the outcome's `detail`; `describe` returns it as `detail`. A host's `run` checks `mapped` (filling its defaults), `conditioned`, color, vector, matrix, interval, list and group args.
+- `group`'s `begin` hook gets the group's origin; a command's run options carry `callerSignal`, the signal its caller gave.
+- `@molstar/ui` commands: `CommandRunOptions`, the group options and `begin`'s options take a `scope`, carried into the runs a group makes; `HistoryModel.restoring` says an undo or redo is being applied.
+- `@molstar/ui` commands: the registry makes every stale lazy contribution in one batch (one publish).

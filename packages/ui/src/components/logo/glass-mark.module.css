@@ -22,9 +22,16 @@
   pointer-events: none;
 }
 
-/* The colors the canvas draws with, read from these (the logo's tokens, the edges' subtle text). */
+/* The colors the canvas draws with, read from these (the logo's tokens, the edges' subtle text). A box, never
+   `display: none`: `light-dark()` resolves by the element's used color scheme, which a box-less element lacks (it
+   read the light colors on a dark theme: the word nearly invisible). Hidden and taking no room. */
 .probe {
-  display: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 
   &[data-n="1"] {
     color: var(--msui-logo-1);

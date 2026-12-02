@@ -27,10 +27,13 @@
       "path": "../../../packages/plugin/ui"
     },
     {
-      "path": "../../../packages/prism/viewer"
+      "path": "../../../packages/struct/plugin"
     },
     {
-      "path": "../../../packages/prism/ui"
+      "path": "../../../packages/struct/viewer"
+    },
+    {
+      "path": "../../../packages/ui"
     }
   ]
 }

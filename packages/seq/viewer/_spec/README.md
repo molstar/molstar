@@ -1,8 +1,8 @@
-# @molstar/seqx-viewer
+# @molstar/seq-viewer
 
 The viewer: it is composed from an explicit spec (registry entries, behaviors, bindings, configuration, ports), keeps
 the interaction state in DOM-free models on `@molstar/core/reactive`, and draws the core's draw lists on a Canvas2D. It
-imports `@molstar/seqx-core`, `@molstar/core` and `@molstar/ui`.
+imports `@molstar/seq-core`, `@molstar/core` and `@molstar/ui`.
 
 This spec holds the contracts of what is built, each a rule and its reason; code comments cite its sections. A section
 is added in the change that builds what it describes.
@@ -453,8 +453,11 @@ ends; a width past the new block's length, the new block whole. One rule for a c
 - `HighlightModel`: named channels (`set`, `clear`, `channel(name)` a keyed state, `names` in the order first set, a
   channel cleared and set again keeping its place (a channel set on each hover never moves above the others: the draw
   order and the legend stay put), `version` moving on every change). Drawn as stripes where channels overlap (Emphasis).
-  A channel's value has an optional `style` (`tint`, `band`, `outline`; `address.highlight`'s `style`), kept when the
-  spec changes and carried with the channel onto every linked section; a changed style is a changed channel.
+  A channel's value has an optional `style` (`tint`, `band`, `outline`; `address.highlight`'s `style`) and an optional
+  `color` (its own, spelled as `highlight.colors`' values: a host's that changes as it runs, over the config's) and
+  `label` (its display name, the Legend part's; its channel name when unset), all kept when the spec changes, when a
+  part of it goes (`withoutGone`) and carried with the channel onto every linked section; a changed style, color or
+  label is a changed channel.
 - **The search's channels** (Search): `search` (every hit, a tint, `highlight.colors.search`, `token:cat-3`) and
   `search-current` (the current hit, an `outline` of the same color), set by the search model alone; they draw, project
   onto linked sections and export as any channel does. The legend's channels row removing `search` (`highlight.clear`)
@@ -632,7 +635,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
 
 - **Extensions** (`SeqViewerSpec.extensions`, `SeqViewerExtension`: the core's descriptor, core's "Context", Extensions,
   and the viewer's kinds as the built-ins': `behaviors`, `commands`, `bindings`, `headerActions`), made by
-  `defineViewerExtension` (`@molstar/seqx-viewer/extension`, so a viewer with none bundles none of it), which writes
+  `defineViewerExtension` (`@molstar/seq-viewer/extension`, so a viewer with none bundles none of it), which writes
   `composeViewer`: composed, its entries are the context's, its behaviors after the spec's (its commands a behavior's,
   `<id>:commands`), its bindings a layer over the spec's naming the viewer's actions or its own (`<id>:…`), its header
   entries beside the built-ins'; one with viewer parts and no `composeViewer` is refused (they would be dropped).
@@ -686,7 +689,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   `header-action`, the `headers` behavior's, left out of the core's context; `viewer.registry` as listed), `behaviors`
   (a provider and its params), `bindings` (a preset, override layers, extra action ids), `config` (`[item, value]`
   pairs), `ports` (factories with ownership), `ui` (the parts; none for a headless viewer), `history` (the history
-  port), `story` (the story part). `DefaultSeqViewerSpec()` (`@molstar/seqx-viewer/default-spec`) lists the `seq` and
+  port), `story` (the story part). `DefaultSeqViewerSpec()` (`@molstar/seq-viewer/default-spec`) lists the `seq` and
   records runtimes, the core's layer types and layouts (`BuiltInRenderRegistry`), the header entries
   (`BuiltInHeaderEntries`), the `hover`, `navigate`, `select`, `cursor`, `addressing`, `editing`, `navigator`, `rows`,
   `hoverCard` (its port `hoverCardOverlay()`), `keysPanel`, `headers` (its menu `headerMenuOverlay()`,
@@ -695,6 +698,17 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   factory); an application spreads it. A headless spread (`ui: undefined`) has no history, so its edits apply at once
   (`refs.add` and the editing commands answer at once); a mounted one runs them in turn through its stack (`execute`
   waits for their message, `runCommand` gives `''`).
+- **Headless entry** (`headless.ts`, `@molstar/seq-viewer/headless`): what a host with no view of Seq*'s composes a
+  viewer from, in one subpath: `createSeqViewer` (with no target), `SeqViewer` (its `spec` the spec model), the history
+  and animation ports' types, the five model behaviors a headless spec lists (hover, navigate, select, addressing,
+  editing), the structure link (`linkStructure` and its types), and the core's pieces such a host needs (the seq
+  runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`, `archiveReader`,
+  `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the core's config items
+  (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
+  `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`: a host's
+  `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts). Why: a
+  structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the core.
+  What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
@@ -717,7 +731,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   mounted; bound to the spec), the binding table (the selection's and the rows' actions bound only when their behavior
   is listed), the behaviors (one of each name; a behavior's `commands` join the viewer's), then the UI into `target`
   when there is one: the toolbar the spec lists (`ui.toolbar`, a function the host gives: `mountToolbar` of
-  `@molstar/seqx-viewer/mount-toolbar`), then the canvas when the spec has `ui.canvas`. Without a target it is headless:
+  `@molstar/seq-viewer/mount-toolbar`), then the canvas when the spec has `ui.canvas`. Without a target it is headless:
   models, commands, frames, `hit`, SVG. Why the order: behaviors read the models and the bindings, the UI the behaviors.
 - The document is not part of the spec: `load(root, { view? })` sets the root and opens the sources; `settle()` waits
   for the picture (sources open, wanted data arrived, the view at rest).
@@ -821,11 +835,10 @@ factory given the participant, called once per viewer; none: the page's frames.
 - **The animation** (Seq* asks the application): `request(plan, { duration, done })`, cancelled by its handle; the
   viewer's own motions (a jump, a story step) go through it, so a host that animates a structure's camera runs both on
   one clock, or cuts both. Ownership as the history's (`disposeWithViewer`, `dispose`).
-- **Adapters** (`animation.ts`, the entry `@molstar/seqx-viewer/animation`), in the composition roots:
-  `frameAnimation()` (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request,
-  its last frame at `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each
-  tick showing every running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run
-  on.
+- **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots: `frameAnimation()`
+  (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request, its last frame at
+  `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every
+  running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
 
 ### Hover card
 
@@ -978,7 +991,7 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   is the host's rule), `root(revision)` a root the host's stack holds, and its ownership (`disposeWithViewer`,
   `dispose`).
 - **Only spec patches enter it**: session, navigation and configuration never do (Commands).
-- **Adapters** (`ui-history.ts`, the entry `@molstar/seqx-viewer/ui-history`, on `@molstar/ui/history`), in the
+- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history`), in the
   composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
   (`UiHistory.stack`), a mounted viewer's; it invalidates on an outside change. `hostHistory(stack, participants, key)`:
   a host's stack over `HistoryParticipants`, one `HistoryPort` of several participants by key (Seq*'s spec beside a
@@ -1049,12 +1062,13 @@ binding table; per move one hit record and one modifiers record are reused.
   still end the view's drag. Why: the overlays live in the container (its tokens, its place) so their events bubble to
   its listeners; a press on a menu item over the data began the view's drag and captured the pointer, so its click went
   to the container (the item never ran) and selected what was under it.
-- **A window's part under the pointer** (a ring's, a rail's) is lit (`windowHit`, drawn as the emphasis's hover), and
-  the window being dragged grows its rail wherever the pointer goes (`dragHit`, `Emphasis.drag`); the cursor follows the
-  part (`partCursor`, `cursor` set by the mounted canvas, `NavigatorModel.cursor` alike): a grip `ew-resize`
-  (`ns-resize` on the rows rail, an overview, a miniature's rows grips), held through its drag; the body `grab`,
-  `grabbing` dragged; outside `pointer`; a ring's window `grab`. A finger's pointer (`pointerType: touch`) hits a window
-  wider (`navigator.window.touchHitPx`).
+- **A window's part under the pointer** (a ring's, a rail's) is lit (`windowHit`, drawn as the emphasis's hover; outside
+  a window its place, the rail's mark, a change at every move along it, so the mark follows the pointer and goes when it
+  leaves), and the window being dragged grows its rail wherever the pointer goes (`dragHit`, `Emphasis.drag`); the
+  cursor follows the part (`partCursor`, `cursor` set by the mounted canvas, `NavigatorModel.cursor` alike): a grip
+  `ew-resize` (`ns-resize` on the rows rail, an overview, a miniature's rows grips), held through its drag; the body
+  `grab`, `grabbing` dragged; outside `pointer`; a ring's window `grab`. A finger's pointer (`pointerType: touch`) hits
+  a window wider (`navigator.window.touchHitPx`).
 - **A ruler rail** (Composition, Navigators): a press on its grab zone goes to the `navigator` behavior at the rail's
   scale (`railUnitAt`): its body pans, its grips zoom, outside it a drag sweeps; a press that never moved acts at the
   click the platform sends after it (the rail's: no selection): outside the window it centres there, on a grip or the
@@ -1129,7 +1143,13 @@ binding table; per move one hit record and one modifiers record are reused.
   binding took it, and the page does not scroll. **The wheel over a plot is the plot's**: over a grid's data box (x's
   extent, the blocks' gaps included, and the well's height; not the label column nor the y blocks' labels in it) it is
   always true, so the page never scrolls from inside the plot, even where a pan stops at an axis's end; outside it, as
-  anywhere. Why: a plot whose wheel fell through at an end moved the page under the pointer.
+  anywhere. Why: a plot whose wheel fell through at an end moved the page under the pointer. **A plain vertical wheel**
+  (no modifier, mostly vertical) that nothing of the view scrolled by (a rows band, lanes, a section past its cap, a
+  text) pans the view (`pointer.verticalWheel: pan`, the default) or, with `page`, is given back to the page; the
+  horizontal and the modified wheels stay the view's, a plot's stays the plot's. Why `page`: a view embedded in a
+  scrolling host (a band over a canvas) that is not past its height keeps the page's wheel. The axis is a gesture's, not
+  a wheel's: its first wheel's, kept until a pause of 150 ms or a wheel four times larger on the other axis. Why: a
+  diagonal swipe decided wheel by wheel alternated between the page and a pan.
 - **The ring's zoom is a cut** (`ring-cut.ts`, `RingCut`; the block under the pointer is the placement's `blockAt`): a
   zoom (wheel with the zoom modifier, or a pinch) inside the box of a ring nobody follows (a polar placement, blocks; no
   follow on its resolved section, as `ViewModel`'s idle ring reads it, and no section following it) is not its window's
@@ -1173,7 +1193,10 @@ binding table; per move one hit record and one modifiers record are reused.
   drag ends on `pointerup`, `pointercancel` and `lostpointercapture`; Space, held for a drag that pans on data, does not
   scroll the page while the canvas has focus), a `ResizeObserver` for the width, a media query for the device pixel
   ratio now (made again after each change, a frame asked for), a web font arriving measures text again; the function
-  `mountCanvas` returns takes away every listener, the observer and the nodes.
+  `mountCanvas` returns takes away every listener, the observer and the nodes. A mount that fails (a canvas with no 2D
+  context) throws at its backend, made before anything listens or observes: the container is taken away and nothing is
+  left behind. The theme observer reads nothing for a container out of the page. Why: a failed mount's leftover observer
+  woke on a later document's theme switch (the shared test document) and read a stubbed style.
 - **A layer's summary** (`layer-aria.ts`, `layerAria`, `setLayerAria`): each layer whose type gives `summary` (core's
   `LayerType`) a visually hidden `role="group"` beside the canvas, labelled by its track's label (a section layer: its
   key), its text the summary, set when a frame settles. A lazy chunk: the mount loads it the first time a layer type
@@ -1318,16 +1341,23 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   `drag-subtract` or `drag-extend` drags in that mode), so a key, a menu and a test select alike; `selection.add` and
   `selection.subtract` take a `range` (`{ system, start, end }`), an `address` (its positions, elements by their
   extents) or the `hit`'s positions, so the keyboard and a host reach what the drags do. `when` says why one cannot run
-  (nothing hit, nothing selected, nothing given). A click with a position moves the cursor there. **Copy**
-  (`selection.copy-letters`, `selection.copyLetters` in the design; Cmd/Ctrl+C in `view.keys`, scoped to the canvas):
-  the selection's letters as a section shows them: the cursor's section, else the first the selection projects onto with
-  a `letters` layer; in its reading order (display order, a reversed section's too), complemented as drawn, only the
-  positions shown (a collapsed stretch's are not), a run of consecutive units a line, a section of several letters rows
-  as FASTA lines (`>label`, then the row's letters); `stored: true` copies the stored letters of the selection's span on
-  that system instead. Letters not held are loaded first (three rounds at most). The text goes through the behavior's
-  `write` (`SelectProvider`'s param; the platform's clipboard when there is one); the message is a count ("Copied 393
-  letters"): a message is shown and announced, never a sequence. Why what is shown: what a reader selected is what they
-  saw (the author's decision).
+  (nothing hit, nothing selected, nothing given). A click with a position moves the cursor there. **A host's clicks**
+  (its param `clicks: 'pick'`; `select`, the default, applies them): a click bound to `selection.set`, `.extend` or
+  `.toggle` changes nothing and is told on the selection's `picked` (`pick`: what it picks as drawn, `pickOf(hit)`: a
+  group's label its members' union, an item its extent, else its positions, a grid's cell its rect; the modifiers held,
+  `PickModifiers`; its `count`, 2 for a double-click's second click, which the input tells only then); a hit that picks
+  nothing is nothing, never the grammar's own set. A click on nothing, drags and keys stay the grammar's. Why: a host
+  whose selection the viewer mirrors (a structure viewer's, through the link) decides a click as it decides its own
+  surfaces' (one click model, its double-click too), and Seq\*'s own value would only race the host's coming back.
+  **Copy** (`selection.copy-letters`, `selection.copyLetters` in the design; Cmd/Ctrl+C in `view.keys`, scoped to the
+  canvas): the selection's letters as a section shows them: the cursor's section, else the first the selection projects
+  onto with a `letters` layer; in its reading order (display order, a reversed section's too), complemented as drawn,
+  only the positions shown (a collapsed stretch's are not), a run of consecutive units a line, a section of several
+  letters rows as FASTA lines (`>label`, then the row's letters); `stored: true` copies the stored letters of the
+  selection's span on that system instead. Letters not held are loaded first (three rounds at most). The text goes
+  through the behavior's `write` (`SelectProvider`'s param; the platform's clipboard when there is one); the message is
+  a count ("Copied 393 letters"): a message is shown and announced, never a sequence. Why what is shown: what a reader
+  selected is what they saw (the author's decision).
 - **The cursor on track headers** (the `headers` behavior's, `behaviors/header-cursor.ts`: it takes the `cursor`
   behavior's moves over once composed, so a viewer without it carries none of it): `cursor.prev` at a section's first
   position goes onto its first track's header (`part: 'header'`, `track` its address; the section's line its section's
@@ -1904,11 +1934,12 @@ frame.
   other. The section's menu gains Collapse all groups and Expand all groups (`seq:collapse-groups`, `seq:expand-groups`)
   when it has groups (`HeaderFacts.groups`).
 - **The Legend part lists the active highlight channels** after the legends: a row a channel (`data-highlight`) with a
-  swatch in the channel's color (`highlightColorOf`, beside the legend rows) shaped by its style, and a Clear, which
-  runs `highlight.clear` with the channel's name. The rows are redrawn only when the channel names, a channel's style or
-  its color change (a channel moved to other positions redraws nothing), and on a token change (the colors); a focused
-  Clear keeps its focus across the redraw. A style that is not `tint`, `band` or `outline` is a tint, reported once
-  (`seq.viewer.highlight.style`); an unset style is a tint, so setting `tint` is no change.
+  swatch in the channel's color (`highlightColorOf`: its own `color` when set, else the config's; beside the legend
+  rows) shaped by its style, its `label` (else "Highlight: " and its channel name), and a Clear (named by the same),
+  which runs `highlight.clear` with the channel's name. The rows are redrawn only when the channel names, a channel's
+  style, color or label change (a channel moved to other positions redraws nothing), and on a token change (the colors);
+  a focused Clear keeps its focus across the redraw. A style that is not `tint`, `band` or `outline` is a tint, reported
+  once (`seq.viewer.highlight.style`); an unset style is a tint, so setting `tint` is no change.
 
 ## Bridges
 
@@ -1954,16 +1985,27 @@ each. Why lazy: a viewer that never shows a bridge pays for none of it (eager: t
 
 ## Structure link
 
-`link-structure.ts` (`@molstar/seqx-viewer/link-structure`): `linkStructure(viewer, side, options?)` wires a viewer to a
+`link-structure.ts` (`@molstar/seq-viewer/link-structure`): `linkStructure(viewer, side, options?)` wires a viewer to a
 structure viewer its host translates for, both ways, and returns the disposer. A library over the viewer's public models
-and the core's translation (`@molstar/seqx-core/structure`, Structures): no behavior, no port, nothing in the
+and the core's translation (`@molstar/seq-core/structure`, Structures): no behavior, no port, nothing in the
 composition, so a host that never calls it carries none of it. Why a helper: what it adds over the viewer's events
 (echoes, throttling, clearing) is per link, and a viewer may have none or two; a host with other needs writes its own
 over the same translation.
 
 - **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
-  `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus` (each returning its unsubscribe) and
-  a `signal`. A target is a Location on units (structured-cloneable).
+  `focus(target, { durationMs })`, and optionally `pick`, `onHover`, `onSelect`, `onFocus`, `onChannel` (each `on…`
+  returning its unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
+- **A host's clicks** (`pick(target, modifiers, count)`, with the select behavior's `clicks: 'pick'`): each click on the
+  selection's `picked` (a double-click's second with its count 2), on units, told at once (no frame: a click is one
+  message); one naming no unit is not told. Seq\*'s selection is not changed by it: the side's own comes back through
+  `onSelect`.
+- **The side's channels** (`onChannel(fn(channel, target | null, look?))`, `look` a `ChannelLook`: `color`, `label`):
+  ranges the structure viewer lights of its own (a PAE box's two tones), each through `fromUnits` as the selection is
+  onto Seq\*'s highlight channel of that name, named by its `label` (`Emphasized.label`), in the side's `color` when it
+  gives one (`Emphasized.color`, spelled as the config's colors: a host's color that changes as it runs, a change of it
+  alone a redraw), else `config.highlight.colors[channel]`; `null` clears it, the link's end clears every one it set. In
+  only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its residues, the band
+  among them.
 - **Pending** (EC-169): a hover or a selection whose `toUnits` says `pending` and reaches nothing yet is held, never
   sent as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) sends it again, then as it resolves.
   Why: a host's per-chain maps arrive after the view, and a cleared highlight there would be a lie.
@@ -1982,14 +2024,16 @@ over the same translation.
 - **Echoes** never go back: the link's own hover is not sent (it only ends the pointer's hover sent before it, with
   `null`, sent from inside the side's `onHover` call); a selection equal (`locationsEqual`) to the one last set from the
   side is not sent; a jump made while a message from the side is applied (its selection's reveal, its focus) is not
-  sent. So a host keeps Seq\*'s highlight apart from its own hover: a `highlight(null)` arriving while it reports its
-  own hover clears what Seq\* lit earlier, never the side's hover. Of the jumps, only those naming a Location go out
-  (`focus`, `reveal`, and back and forward over them); `fit`, `zoom` and `move` name none.
+  sent, also when the side applies it from inside a state flush and the jump is told after the apply returns (the jump
+  count it left is skipped): why, a focus of a ligand and a chain came back as the chain alone. So a host keeps Seq\*'s
+  highlight apart from its own hover: a `highlight(null)` arriving while it reports its own hover clears what Seq\* lit
+  earlier, never the side's hover. Of the jumps, only those naming a Location go out (`focus`, `reveal`, and back and
+  forward over them); `fit`, `zoom` and `move` name none.
 - **The model** translated against is the spec's static model with the store's current overlay
   (`StoreModel.currentOverlay`; an empty one before the first frame reads as the model alone, core's Structures).
 - **Clearing**: the disposer, the side's `signal` or the viewer retiring (`retiredSignal`) ends the link once: its
   subscriptions and a waiting selection message dropped, `highlight(null)` and `select(null)` sent for the directions
-  sent out, the link's hover cleared. A signal aborted before the call ends the link at once.
+  sent out, the link's hover and the side's channels cleared. A signal aborted before the call ends the link at once.
 
 | Option           | Default                                 | Why the default; the alternatives                                    |
 | ---------------- | --------------------------------------- | -------------------------------------------------------------------- |
@@ -2028,6 +2072,7 @@ settings form.
 | `selection.holdNodes`                                            | true                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | a selection's dynamic nodes stay while selected, so a selected transcript survives a scroll; false: only while shown                                                                                                                                                                                                                                   |
 | `selection.extendScope`                                          | `range`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | an extend changes the range the anchor is in, the others kept; `selection`: the whole selection becomes that range                                                                                                                                                                                                                                     |
 | `selection.acrossBreaks`                                         | `shown`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | what a drag or an extend across a collapsed break selects: the positions shown (what is seen); `span`: the hidden stretches too (a gene's whole span to export)                                                                                                                                                                                        |
+| `selection.unobserved`                                           | `live`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | a unit's unobserved positions (outside its `observed` runs) hovered and selected as any; `inert`: no hover (no box, no card) and never in what a drag selects (`SelectionOptions.inert`; a structure's host: nothing was modeled there)                                                                                                                |
 | `highlight.color`                                                | `token:cat-5`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a channel's color when `highlight.colors` names none: a hex literal or `token:<name>`                                                                                                                                                                                                                                                                  |
 | `highlight.colors`                                               | `{ 'link-hover': 'token:hover', search: 'token:cat-3', 'search-current': 'token:cat-3' }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | colors by channel: a link's hover in the hover's ink; the search's hits and its current hit in `cat-3`, apart from the links' `cat-5` and the accent                                                                                                                                                                                                   |
 | `cursor.keys`                                                    | `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | back, on, the section above, below; Shift with back or on extends from it                                                                                                                                                                                                                                                                              |
@@ -2086,6 +2131,7 @@ settings form.
 | `pointer.pinchSpeed`                                             | 0.01                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | a pinch's zoom is `exp(-deltaY · pinchSpeed)`                                                                                                                                                                                                                                                                                                          |
 | `pointer.pinchMaxDelta`                                          | 50                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | a Ctrl+wheel with a larger delta (px) is a mouse wheel, not a pinch (not on macOS)                                                                                                                                                                                                                                                                     |
 | `pointer.lineHeight`                                             | 16                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | px a line of a wheel in line mode scrolls; a page is the viewport's own axis                                                                                                                                                                                                                                                                           |
+| `pointer.verticalWheel`                                          | `pan`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a plain vertical wheel nothing of the view scrolled by pans it; `page`: given back to the page (an embedded view: a band), the horizontal and modified wheels still the view's                                                                                                                                                                         |
 | `address.limit`                                                  | 10,000                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | the most nodes or elements an address names: more is an issue, never a truncation                                                                                                                                                                                                                                                                      |
 | `address.maxDepth`                                               | 64                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | how deep below the root resolving walks                                                                                                                                                                                                                                                                                                                |
 | `address.refDepth`                                               | 8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | how many refs a chain passes through                                                                                                                                                                                                                                                                                                                   |

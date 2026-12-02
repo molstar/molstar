@@ -1,0 +1,142 @@
+# vitest run --exclude **/*particle*/** --exclude **/*particle*: exit 0, 73 s, 1607 files, 32 workers, 10 cores, 16 GB
+peak RSS of the tree: 5358 MB, 6 processes, at 68 s
+peak RSS per worker: max 1172 MB, median 164 MB (over 32 workers)
+heap at a file's end: max 568 MB
+
+## At the peak: each process, its RSS and the file it ran
+    960 MB  after packages/seq/viewer/src/_test/accessibility.test.ts
+    958 MB  after packages/seq/viewer/src/_test/card-tooltips.test.ts
+    894 MB  packages/ui/src/dom/_test/control-flow.test.tsx
+    876 MB  packages/ui/src/components/toolbar/_test/toolbar.test.tsx
+    865 MB  packages/ui/src/shell/_test/shell-view.test.tsx
+    805 MB  (main)
+
+## Workers by peak RSS: files, heap at the end of its first file, the most, its last; peak RSS (MB)
+   260 files  heap   10 max  535 last  459  rss  1172  packages/core/src…
+   273 files  heap   20 max  543 last  529  rss  1154  packages/core/src…
+   265 files  heap   12 max  557 last  503  rss  1119  packages/core/src…
+   283 files  heap   14 max  563 last  544  rss  1042  packages/core/src…
+   281 files  heap   13 max  509 last  489  rss  1029  packages/core/src…
+    34 files  heap  417 max  491 last  473  rss   985  packages/struct/viewer…
+    47 files  heap  416 max  547 last  386  rss   977  packages/extensions/model-archive…
+    51 files  heap  370 max  568 last  547  rss   932  packages/struct/viewer…
+    52 files  heap  412 max  561 last  471  rss   903  packages/struct/viewer…
+    39 files  heap  365 max  512 last  429  rss   894  packages/struct/viewer…
+     1 files  heap  172 max  172 last  172  rss   292  packages/extensions/debug-helpers…
+     1 files  heap  164 max  164 last  164  rss   289  packages/struct/viewer…
+     1 files  heap  167 max  167 last  167  rss   260  cli/state-docs/src…
+     1 files  heap  133 max  133 last  133  rss   240  packages/struct/plugin…
+     1 files  heap   82 max   82 last   82  rss   174  packages/graphics/src…
+     1 files  heap   46 max   46 last   46  rss   165  packages/ui/src…
+     1 files  heap   88 max   88 last   88  rss   164  packages/seq/viewer…
+     1 files  heap   83 max   83 last   83  rss   164  packages/seq/viewer…
+     1 files  heap   87 max   87 last   87  rss   164  packages/graphics/src…
+     1 files  heap   64 max   64 last   64  rss   138  packages/seq/core…
+     1 files  heap   52 max   52 last   52  rss   138  packages/model/src…
+     1 files  heap   53 max   53 last   53  rss   133  packages/seq/core…
+     1 files  heap   39 max   39 last   39  rss   118  packages/seq/core…
+     1 files  heap   40 max   40 last   40  rss   108  packages/plugin/core…
+     1 files  heap   31 max   31 last   31  rss   104  packages/graphics/src…
+     1 files  heap   35 max   35 last   35  rss    93  packages/graphics/src…
+     1 files  heap   30 max   30 last   30  rss    91  packages/graphics/src…
+     1 files  heap   38 max   38 last   38  rss    90  packages/query-language/src…
+     1 files  heap   17 max   17 last   17  rss    72  packages/core/src…
+     1 files  heap   16 max   16 last   16  rss    70  packages/core/src…
+
+## By the file's own heap growth (MB, end - start)
+ +280  heap   66→346  rss  201→538  ext   16  packages/seq/core/src/render/_test/navigator-drag-time.test.ts
+ +226  heap  190→416  rss  308→598  ext   12  packages/extensions/model-archive/src/_test/struct-viewer.test.tsx
+ +222  heap  190→412  rss  306→601  ext   61  packages/struct/viewer/src/_test/selection-view.test.tsx
+ +193  heap  364→557  rss  774→824  ext   16  packages/seq/examples/src/_test/msgpack.test.ts
+ +182  heap  188→370  rss  304→650  ext   48  packages/struct/viewer/src/_test/scene-other.test.tsx
+ +177  heap  240→417  rss  353→660  ext   44  packages/struct/viewer/src/_test/sequence-view.test.tsx
+ +167  heap  198→365  rss  300→659  ext   50  packages/struct/viewer/src/_test/scene-view-actions.test.tsx
+ +144  heap  347→491  rss  659→678  ext   53  packages/extensions/assembly-symmetry/src/_test/struct-viewer.test.tsx
+ +141  heap  328→469  rss 1013→1026 ext   33  packages/core/src/repr/patch/_test/scale.test.ts
+ +121  heap   12→133  rss   27→222  ext    3  packages/struct/plugin/src/reporting/_test/texts-at-create.test.ts
+ +105  heap  202→307  rss  450→676  ext   99  packages/extensions/command-language/src/_test/struct-plugin.test.ts
+ +105  heap  375→480  rss  698→755  ext   66  packages/struct/viewer/src/_test/clipping-view.test.tsx
+ +104  heap  135→239  rss  219→394  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +104  heap  411→515  rss  705→711  ext   20  packages/ui/src/stage/_test/stage.test.tsx
+ +100  heap  214→314  rss  568→678  ext   38  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+  +99  heap  347→446  rss 1049→1060 ext   60  packages/seq/core/src/render/_test/ring-labels.test.ts
+  +98  heap  332→430  rss  938→991  ext   38  packages/seq/core/src/resolve/_test/assemblies.test.ts
+  +97  heap  278→375  rss  602→611  ext   12  packages/mvs/runtime/src/_test/conversion-memo.test.ts
+  +96  heap  387→483  rss  801→804  ext  127  packages/struct/viewer/src/_test/shell.test.ts
+  +93  heap  337→430  rss  763→780  ext   63  packages/seq/core/src/runtimes/_test/vcf-clinvar.test.ts
+  +91  heap  327→418  rss  925→938  ext   77  packages/core/src/repr/patch/_test/refindex.test.ts
+  +87  heap  276→363  rss  500→621  ext   55  packages/struct/viewer/src/_test/sequence-band.test.ts
+  +85  heap  175→260  rss  262→601  ext  134  packages/struct/viewer/src/_test/scene-tree.test.ts
+  +77  heap   11→88   rss   27→141  ext    3  packages/seq/viewer/src/_test/genome-load.test.ts
+  +67  heap  364→431  rss  839→908  ext   77  packages/seq/storybook/src/_stories/features/genome/_test/genome-stories.test.ts
+  +64  heap  363→427  rss  768→765  ext   64  packages/seq/examples/src/_test/archives.test.ts
+  +60  heap  371→431  rss 1029→978  ext   26  packages/core/src/state/_test/transient.test.ts
+  +60  heap  434→494  rss  779→791  ext   71  packages/struct/viewer/src/_test/volume-view.test.tsx
+  +59  heap  107→166  rss  191→362  ext   18  packages/seq/storybook/src/_stories/features/genome-ring/_test/square-stories.test.ts
+  +59  heap  336→395  rss  776→784  ext  156  packages/struct/viewer/src/_test/menu.test.tsx
+
+## By the file's own RSS growth (MB, end - start)
+ +359  heap  198→365  rss  300→659  ext   50  packages/struct/viewer/src/_test/scene-view-actions.test.tsx
+ +346  heap  188→370  rss  304→650  ext   48  packages/struct/viewer/src/_test/scene-other.test.tsx
+ +339  heap  175→260  rss  262→601  ext  134  packages/struct/viewer/src/_test/scene-tree.test.ts
+ +337  heap   66→346  rss  201→538  ext   16  packages/seq/core/src/render/_test/navigator-drag-time.test.ts
+ +307  heap  240→417  rss  353→660  ext   44  packages/struct/viewer/src/_test/sequence-view.test.tsx
+ +306  heap  381→378  rss  672→978  ext  182  packages/extensions/geo-export/src/_test/struct.test.ts
+ +295  heap  190→412  rss  306→601  ext   61  packages/struct/viewer/src/_test/selection-view.test.tsx
+ +290  heap  190→416  rss  308→598  ext   12  packages/extensions/model-archive/src/_test/struct-viewer.test.tsx
+ +268  heap  312→334  rss  739→1007 ext   13  packages/seq/core/src/runtimes/_test/gff-bounds.test.ts
+ +226  heap  202→307  rss  450→676  ext   99  packages/extensions/command-language/src/_test/struct-plugin.test.ts
+ +224  heap  270→316  rss  558→782  ext   50  packages/struct/viewer/src/_test/scene-inspector.test.ts
+ +213  heap  365→340  rss  622→835  ext   70  packages/struct/plugin/src/features/volume/_test/streaming.test.ts
+ +205  heap   86→143  rss  202→407  ext   20  packages/seq/storybook/src/_stories/features/genome-ring/_test/genome-ring-stories.test.ts
+ +195  heap   12→133  rss   27→222  ext    3  packages/struct/plugin/src/reporting/_test/texts-at-create.test.ts
+ +175  heap  135→239  rss  219→394  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +171  heap  107→166  rss  191→362  ext   18  packages/seq/storybook/src/_stories/features/genome-ring/_test/square-stories.test.ts
+ +160  heap  347→88   rss  538→698  ext   48  packages/seq/core/src/render/_test/region-host-adapter.test.ts
+ +160  heap  427→326  rss  765→925  ext   79  packages/seq/core/src/runtimes/_test/bed-levels.test.ts
+ +157  heap  433→365  rss  821→978  ext  130  packages/struct/plugin/src/selection/_test/stale-node.test.ts
+ +155  heap  412→355  rss  802→957  ext  147  packages/extensions/model-archive/src/_test/struct-plot.test.tsx
+ +152  heap  211→232  rss  416→568  ext  225  packages/struct/plugin/src/features/representation/_test/representation.test.ts
+ +146  heap  320→285  rss  781→927  ext   14  packages/graphics/src/geo/geometry/texture-mesh/_test/color-smoothing-instances.test.ts
+ +134  heap  361→391  rss  839→973  ext   93  packages/seq/core/src/resolve/_test/tooltip-tables.test.ts
+ +121  heap  276→363  rss  500→621  ext   55  packages/struct/viewer/src/_test/sequence-band.test.ts
+ +114  heap   11→88   rss   27→141  ext    3  packages/seq/viewer/src/_test/genome-load.test.ts
+ +112  heap  284→319  rss  669→781  ext  109  packages/struct/viewer/src/_test/selection-model.test.ts
+ +110  heap  214→314  rss  568→678  ext   38  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+ +103  heap  417→405  rss  599→702  ext   16  packages/struct/viewer/src/_test/places.test.tsx
+  +98  heap  491→335  rss  678→776  ext  123  packages/struct/viewer/src/_test/volume-density-view.test.tsx
+  +90  heap  413→343  rss  602→692  ext   42  packages/struct/viewer/src/_test/looks.test.tsx
+
+## By how far the file raised its worker's peak RSS (MB)
+ +540  heap  198→365  rss  300→659  ext   50  packages/struct/viewer/src/_test/scene-view-actions.test.tsx
+ +415  heap  175→260  rss  262→601  ext  134  packages/struct/viewer/src/_test/scene-tree.test.ts
+ +333  heap  188→370  rss  304→650  ext   48  packages/struct/viewer/src/_test/scene-other.test.tsx
+ +318  heap   66→346  rss  201→538  ext   16  packages/seq/core/src/render/_test/navigator-drag-time.test.ts
+ +298  heap  240→417  rss  353→660  ext   44  packages/struct/viewer/src/_test/sequence-view.test.tsx
+ +282  heap  190→412  rss  306→601  ext   61  packages/struct/viewer/src/_test/selection-view.test.tsx
+ +276  heap  190→416  rss  308→598  ext   12  packages/extensions/model-archive/src/_test/struct-viewer.test.tsx
+ +248  heap  312→334  rss  739→1007 ext   13  packages/seq/core/src/runtimes/_test/gff-bounds.test.ts
+ +205  heap   86→143  rss  202→407  ext   20  packages/seq/storybook/src/_stories/features/genome-ring/_test/genome-ring-stories.test.ts
+ +200  heap  381→378  rss  672→978  ext  182  packages/extensions/geo-export/src/_test/struct.test.ts
+ +195  heap  211→232  rss  416→568  ext  225  packages/struct/plugin/src/features/representation/_test/representation.test.ts
+ +180  heap   12→133  rss   27→222  ext    3  packages/struct/plugin/src/reporting/_test/texts-at-create.test.ts
+ +178  heap  107→166  rss  191→362  ext   18  packages/seq/storybook/src/_stories/features/genome-ring/_test/square-stories.test.ts
+ +167  heap  270→316  rss  558→782  ext   50  packages/struct/viewer/src/_test/scene-inspector.test.ts
+ +164  heap  135→239  rss  219→394  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +164  heap  399→330  rss  779→863  ext  230  packages/struct/viewer/src/_test/story-card.test.tsx
+ +155  heap  347→88   rss  538→698  ext   48  packages/seq/core/src/render/_test/region-host-adapter.test.ts
+ +155  heap  412→355  rss  802→957  ext  147  packages/extensions/model-archive/src/_test/struct-plot.test.tsx
+ +106  heap  259→156  rss  402→422  ext   43  packages/graphics/src/props/computed/representations/_test/interactions-visual.test.ts
+ +105  heap  214→314  rss  568→678  ext   38  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+ +104  heap   11→88   rss   27→141  ext    3  packages/seq/viewer/src/_test/genome-load.test.ts
+ +100  heap  417→405  rss  599→702  ext   16  packages/struct/viewer/src/_test/places.test.tsx
+  +94  heap  352→338  rss 1087→1144 ext   82  packages/graphics/src/repr/structure/_test/marking.test.ts
+  +90  heap  413→343  rss  602→692  ext   42  packages/struct/viewer/src/_test/looks.test.tsx
+  +79  heap  418→389  rss  661→743  ext   21  packages/struct/viewer/src/_test/stage.test.ts
+  +78  heap   21→52   rss   52→137  ext    3  packages/core/src/math/geometry/_test/lookup3d.test.ts
+  +78  heap   12→64   rss   27→109  ext    3  packages/seq/core/src/render/_test/genome-runs-first.test.ts
+  +78  heap   12→52   rss   27→113  ext    4  packages/model/src/script/_test/languages.test.ts
+  +76  heap  284→319  rss  669→781  ext  109  packages/struct/viewer/src/_test/selection-model.test.ts
+  +74  heap  376→395  rss  651→728  ext   16  apps/struct-viewer/src/_test/compose.test.ts
+
+memory: tree 5358 MB at most, a worker 1172 MB, a file's end heap 568 MB; vitest exit 0, 73 s

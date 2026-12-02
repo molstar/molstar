@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ResolvedTrack } from '@molstar/seqx-core/view';
+import type { ResolvedTrack } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import type { Box } from './layer-type.js';
 import { StripPlacement, type Strips } from './layout/strips.js';

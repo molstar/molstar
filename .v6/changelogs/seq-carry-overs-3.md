@@ -1,4 +1,4 @@
-## Seq* (next): bookmarks from the selection, the history toolbar, links before load
+## Seq*: bookmarks from the selection, the history toolbar, links before load
 
 - New commands: `selection.bookmark` (Cmd/Ctrl+D with the view focused) adds a bookmark for the selection, one undo
   step; `refs.label` labels a bookmark; `highlight.clear` clears one highlight channel or all; `track.add` adds a track.

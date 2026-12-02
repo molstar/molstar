@@ -1,0 +1,167 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { describe, expect, it } from 'vitest';
+import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Camera } from '../../camera.js';
+import { cameraProject, Viewport } from '../../camera/util.js';
+import { ImageParams, ImagePass } from '../image.js';
+import { type ImageRect, ImageTiles } from '../image-tiles.js';
+
+describe('the tile grid', () => {
+  it('is one tile, no overlap, when the frame fits the render target', () => {
+    const g = ImageTiles.grid(4096, 2000, 4096, 64);
+    expect(g).toMatchObject({ columns: 1, rows: 1, overlap: 0 });
+    expect(g.tiles[0].outer).toEqual({ x: 0, y: 0, width: 4096, height: 2000 });
+  });
+
+  it('covers 8,192² on targets of 4,096 once, each rendered part within the target', () => {
+    const g = ImageTiles.grid(8192, 8192, 4096, 64);
+    expect([g.columns, g.rows]).toEqual([3, 3]);
+    for (const t of g.tiles) {
+      expect(t.outer.width).toBeLessThanOrEqual(4096);
+      expect(t.outer.height).toBeLessThanOrEqual(4096);
+      // the overlap reaches past the inner part on each side inside the frame
+      expect(t.inner.x - t.outer.x).toBe(t.inner.x === 0 ? 0 : 64);
+      expect(t.inner.y - t.outer.y).toBe(t.inner.y === 0 ? 0 : 64);
+    }
+    // every pixel of the frame (sampled, and each tile's corners) is in exactly one tile's inner part
+    const xs = new Set<number>([0, 8191]);
+    for (const t of g.tiles) for (const v of [t.inner.x - 1, t.inner.x, t.inner.x + t.inner.width - 1]) xs.add(v);
+    for (let v = 0; v < 8192; v += 89) xs.add(v);
+    const samples = [...xs].filter((v) => v >= 0 && v < 8192);
+    const inside = (r: ImageRect, x: number, y: number) =>
+      x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+    let twice = 0;
+    let none = 0;
+    for (const y of samples)
+      for (const x of samples) {
+        const n = g.tiles.filter((t) => inside(t.inner, x, y)).length;
+        if (n > 1) twice++;
+        if (n === 0) none++;
+      }
+    expect([twice, none]).toEqual([0, 0]);
+  });
+
+  it('refuses an overlap that leaves no tile, and an empty frame', () => {
+    expect(() => ImageTiles.grid(100, 100, 64, 32)).toThrow(/no tile/);
+    expect(() => ImageTiles.grid(0, 100, 64, 8)).toThrow(/frame/);
+  });
+});
+
+/** A "render" of a frame region: each pixel a function of its frame position, wrong within `kernel` of a cut edge */
+function renderRegion(frame: ImageRect, outer: ImageRect, kernel: number) {
+  const out = new Uint8Array(outer.width * outer.height * 4);
+  for (let j = 0; j < outer.height; ++j)
+    for (let i = 0; i < outer.width; ++i) {
+      const x = outer.x + i;
+      const y = outer.y + j;
+      // a screen-space effect sees only its own target: near an edge that is not the frame's it goes wrong
+      const cutLeft = outer.x > frame.x && i < kernel;
+      const cutTop = outer.y > frame.y && j < kernel;
+      const cutRight = outer.x + outer.width < frame.width && outer.width - i <= kernel;
+      const cutBottom = outer.y + outer.height < frame.height && outer.height - j <= kernel;
+      const wrong = cutLeft || cutTop || cutRight || cutBottom;
+      const o = (j * outer.width + i) * 4;
+      out[o] = wrong ? 255 : (x * 7) & 255;
+      out[o + 1] = wrong ? 0 : (y * 13) & 255;
+      out[o + 2] = (x ^ y) & 255;
+      out[o + 3] = 255;
+    }
+  return out;
+}
+
+function stitch(width: number, height: number, maxSide: number, overlap: number, kernel: number, region?: ImageRect) {
+  const frame = { x: 0, y: 0, width, height };
+  const r = region ?? frame;
+  const out = new Uint8Array(r.width * r.height * 4);
+  const g = ImageTiles.grid(width, height, maxSide, overlap);
+  for (const t of g.tiles) {
+    const part = ImageTiles.intersect(t.inner, r);
+    if (part) ImageTiles.blit(out, r, renderRegion(frame, t.outer, kernel), t.outer, part);
+  }
+  return out;
+}
+
+describe('stitching tiles', () => {
+  it('equals the untiled frame when the overlap covers the effect kernel', () => {
+    const whole = renderRegion({ x: 0, y: 0, width: 300, height: 170 }, { x: 0, y: 0, width: 300, height: 170 }, 6);
+    expect(stitch(300, 170, 64, 8, 6)).toEqual(whole);
+  });
+
+  it('seams when the overlap is narrower than the kernel (why each effect sets its own)', () => {
+    const whole = renderRegion({ x: 0, y: 0, width: 300, height: 170 }, { x: 0, y: 0, width: 300, height: 170 }, 6);
+    expect(stitch(300, 170, 64, 2, 6)).not.toEqual(whole);
+  });
+
+  it('reads a region of the frame (a crop) from the tiles it meets', () => {
+    const region = { x: 37, y: 21, width: 150, height: 90 };
+    const frame = { x: 0, y: 0, width: 300, height: 170 };
+    const whole = renderRegion(frame, region, 0);
+    expect(stitch(300, 170, 64, 8, 6, region)).toEqual(whole);
+  });
+});
+
+/** Window coordinates (top-left origin) of `p` in `camera` */
+function project(camera: Camera, p: Vec3) {
+  const c = cameraProject(Vec4(), p, camera.viewport, camera.projectionView);
+  return [c[0], c[1]];
+}
+
+describe("a tile's camera: a sub-frustum of the frame's (`Camera.Crop`)", () => {
+  for (const mode of ['perspective', 'orthographic'] as const) {
+    it(`draws a point where the frame does, less the tile's offset (${mode})`, () => {
+      const state = { mode, position: Vec3.create(30, 40, 100), radius: 20, radiusMax: 20 };
+      const frame = new Camera(state, Viewport.create(0, 0, 1000, 600));
+      frame.update();
+      const tile = new Camera(state, Viewport.create(0, 0, 300, 200));
+      Camera.setCrop(tile.crop, 1000, 600, 640, 380);
+      tile.update();
+      for (const p of [Vec3.create(0, 0, 0), Vec3.create(12, -5, 3), Vec3.create(-8, 9, -11)]) {
+        const [fx, fy] = project(frame, p);
+        const [tx, ty] = project(tile, p);
+        expect(tx).toBeCloseTo(fx - 640, 3);
+        expect(ty).toBeCloseTo(fy - 380, 3);
+      }
+    });
+  }
+});
+
+describe('what tiles', () => {
+  it('bloom, depth of field and illumination cannot tile; occlusion and outline widen the overlap', () => {
+    const props = PD.getDefaultValues(ImageParams);
+    // bloom is on by default in emissive mode: it draws only with something emissive
+    expect(ImagePass.untileable(props, { emissiveAverage: 0 })).toEqual([]);
+    expect(ImagePass.untileable(props, { emissiveAverage: 0.5 })).toEqual(['bloom']);
+    const on = {
+      ...props,
+      postprocessing: {
+        ...props.postprocessing,
+        bloom: { name: 'on', params: { mode: 'luminosity' } },
+        dof: { name: 'on', params: {} },
+        occlusion: { name: 'on', params: { radius: 5, blurKernelSize: 41, resolutionScale: 0.5 } },
+        shadow: { name: 'on', params: { maxDistance: 3 } },
+        outline: { name: 'on', params: { scale: 3 } },
+      },
+      illumination: { ...props.illumination, enabled: true },
+    } as unknown as typeof props;
+    expect(ImagePass.untileable(on, { emissiveAverage: 0 })).toEqual(['bloom', 'dof', 'illumination']);
+    expect(ImagePass.tileOverlap(props, 64)).toBe(64);
+    // without a camera only the blur (41 at half resolution) and the outline's scale count
+    expect(ImagePass.tileOverlap(on, 16)).toBe(82);
+    // at 10 px a world unit occlusion's sample radius (2^5) reaches 320 px past its blur; shadow's march 30 px
+    expect(ImageTiles.reach(ImagePass.tileEffects(on), 10)).toEqual({ occlusion: 402, shadow: 30, outline: 12 });
+    expect(ImagePass.tileOverlap(on, 16, 10)).toBe(402);
+  });
+
+  it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {
+    const v = { distance: 100, radius: 50, near: 1, fov: Math.PI / 2, frameHeight: 1000 } as const;
+    expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'perspective' })).toBeCloseTo(10);
+    expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'orthographic' })).toBeCloseTo(5);
+    expect(ImageTiles.maxOverlap(4096)).toBe(1536);
+  });
+});

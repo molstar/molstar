@@ -8,7 +8,7 @@
 // tangents, clipped to the band; the density strips and the pending hatch along the edges; the lit outlined; the hit
 // closed form. Part of the bridge chunk.
 
-import { type Location, location } from '@molstar/seqx-core/query';
+import { type Location, location } from '@molstar/seq-core/query';
 import { grown, NoColor, Op, PathCommand, type PassName, type PassWriter } from './draw-lists.js';
 import type { Box, Emphasis, Hit } from './layer-type.js';
 import { aOf, bOf, Line, R, type RibbonsLay } from './pairs-ribbons-lay.js';

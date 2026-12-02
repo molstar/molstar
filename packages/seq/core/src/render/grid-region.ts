@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { GridTable } from '@molstar/seqx-core/data';
+import type { GridTable } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { type ImageData, NoColor } from './draw-lists.js';
 import { colorOf, type GridLay, type GridPrep, keepsCell } from './grid.js';

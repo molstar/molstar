@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { HostSection, hostDrawnSpec } from './compose.js';
@@ -23,7 +23,7 @@ export interface HostNavigatorStory {
 const Height = 36;
 
 class HostNavigatorRoot extends UiElement<HostNavigatorStory> {
-  static readonly tag = 'seqx-host-navigator-root';
+  static readonly tag = 'seq-host-navigator-root';
 
   protected render(story: HostNavigatorStory): HTMLElement {
     const root = document.createElement('div');

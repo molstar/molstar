@@ -5,15 +5,15 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import {
   delayedRuntime,
   type FormatRuntime,
   type RegionRequest,
   SeqRuntime,
   type StoreClock,
-} from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { RegionFile, RegionFormat, RegionSystem } from './region.js';
 
 // The gene's region by region: the region's letters and its transcripts are read from a source that answers region by

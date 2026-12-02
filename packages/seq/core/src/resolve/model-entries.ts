@@ -25,9 +25,9 @@ import {
   type Shape,
   seqToValue,
   type Tables,
-} from '@molstar/seqx-core/data';
-import { channelAddress, runtimeFor } from '@molstar/seqx-core/data/channels';
-import { type QueryItem } from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/data';
+import { channelAddress, runtimeFor } from '@molstar/seq-core/data/channels';
+import { type QueryItem } from '@molstar/seq-core/query';
 import { readGrid, readPairs } from './held.js';
 import { type Placed } from './model-molecules.js';
 import { ResolveIssues } from './issues.js';

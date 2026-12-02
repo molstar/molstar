@@ -548,16 +548,24 @@ describe('what the bindings do not hide', () => {
     const items = new State<string[] | undefined>(undefined);
     const first = derive(items, (x) => x![0]);
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // React's development build rethrows it through a window `error` event, which jsdom's console prints (its own
+    // console, not the spied one) unless the event is handled
+    const handled = (e: Event) => e.preventDefault();
+    window.addEventListener('error', handled);
     function Probe() {
       return <span>{useReactive(first)}</span>;
     }
-    await act(async () =>
-      root.render(
-        <Boundary>
-          <Probe />
-        </Boundary>,
-      ),
-    );
+    try {
+      await act(async () =>
+        root.render(
+          <Boundary>
+            <Probe />
+          </Boundary>,
+        ),
+      );
+    } finally {
+      window.removeEventListener('error', handled);
+    }
     expect(container.querySelector('i')?.textContent).toContain('Cannot read properties of undefined');
     error.mockRestore();
   });

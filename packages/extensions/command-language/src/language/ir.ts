@@ -156,7 +156,13 @@ export type CommandBody =
   | { readonly kind: 'color'; readonly sel: Sel; readonly color: ColorSpec; readonly optional?: true }
   /** The selection selects atoms, else the command fails (before a group of optional commands). */
   | { readonly kind: 'require'; readonly sel: Sel }
-  | { readonly kind: 'transparency'; readonly sel: Sel; readonly alpha: number; readonly reps?: readonly RepType[] }
+  /** How transparent (PyMOL's `transparency`): 0 opaque, 1 fully transparent; not an alpha (an opacity). */
+  | {
+      readonly kind: 'transparency';
+      readonly sel: Sel;
+      readonly transparency: number;
+      readonly reps?: readonly RepType[];
+    }
   | { readonly kind: 'size'; readonly sel: Sel; readonly factor: number; readonly reps?: readonly RepType[] }
   /** PyMOL `remove`: whole entities or chains left out of every component (`contents.visibility`). */
   | { readonly kind: 'hide-contents'; readonly sel: Sel }

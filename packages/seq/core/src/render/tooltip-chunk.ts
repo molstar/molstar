@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ItemTitle } from './accessibility.js';
 import type { StoreReader } from './layer-type.js';
 import { type TooltipOut, tooltipsAt } from './tooltips.js';

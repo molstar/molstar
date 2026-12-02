@@ -17,9 +17,15 @@ its sections (`history §3`).
 - **A step is one undoable run, or one group**, with a checkpoint taken before it. `group` is atomic (all or nothing;
   with `onFailure: 'continue'` each run inside keeps its own checkpoint). `beginGroup(label, origin)` returns its end
   (one form; an end called late does not end a later group of the origin): an origin's turn (an agent's), whose runs
-  join one entry while it is the latest; another origin's call closes it.
+  join one entry while it is the latest; another origin's call closes it. A gesture's group ends at its end (commands
+  §4.6 `endGesture`), not at the next other call. `end({ discard: true })`: its runs were put back (a cancelled drag),
+  so its entry, still the latest, is dropped: no step, and the redo list is as it was before it. Why: a drag cancelled
+  is no change to undo. **Amendment** (a public API, approved by the author, 2026-11-30): `beginGroup`'s end takes
+  `{ discard }`.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
+- **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);
+  a run joining a turn's entry adds none. Why: "Color" alone told two steps apart by nothing.
 - A failed run restores its checkpoint and records nothing. **`changed`** (a run's option) says it changes nothing the
   history restores: `false` known before (an upload: no checkpoint either), or a function of the value ("it is already
   so"); no step, and the steps before stay safe.
@@ -57,8 +63,9 @@ its sections (`history §3`).
   way, and a view tells the transient `running` from the rest.
 - States: `steps` (newest first), `redoable` (the next first), `undoBlocked` (a `HistoryRefusal`, `{ code, reason }`;
   undefined: Undo can run; told only when it changes), `canRedo`, `running`, `checkpointing`, `recording`, `lastMove`
-  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`. Why one state for Undo:
-  can, why not and its code were one fact in three states.
+  (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `applying` (a run or a
+  restore changes the state now) and `restoring` (a checkpoint is being restored: what appears came back). Why one state
+  for Undo: can, why not and its code were one fact in three states.
 - **Commands**: `historyCommands(history, { category = 'Edit', labels? })` gives `edit.undo` and `edit.redo`
   (`HistoryCommandIds`, `HistoryShortcuts`), so the menu, a key and an agent do what History's buttons do. `when` is
   `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight, else "Nothing to redo"; a
@@ -79,22 +86,33 @@ its sections (`history §3`).
 ## 4. The view
 
 - `HistoryView` fills its parent (a flex column): a `ViewToolbar` with Undo and Redo (their tooltips: the step and the
-  key, or why not), the step count; the reason Undo is blocked as a muted line when there is something it would undo,
-  but not for `running` (transient: the buttons are greyed; a note on every run flashed and named no control to stop);
-  then the rows.
+  key, or why not), the step count, a Log button at its end when `onOpenLog` is given (none when the app shows its log
+  under the steps, a `ViewSplit`: Struct*'s History); the reason Undo is blocked as a muted line when there is something
+  it would undo, but not for `running` (transient: the buttons are greyed; a note on every run flashed and named no
+  control to stop); once checkpoints are off (§3) the large-scene note (`labels.largeScene`: the unsafe steps' warnings
+  mark where Undo stops); then the rows, opened at the position (the current row scrolled into view, again after each
+  move).
+- **The controls run the app's actions** when given (`actions`: `undo`, `redo`, `moveTo(step | undefined)`, an app's
+  commands, so a key, a menu and an agent do what the panel does and the app says each result); else the model's
+  methods, their results to `onResult`.
 - **The keys** (`aria-keyshortcuts` and the tooltips): `keys` in ARIA's syntax when given; else the commands' keys now
   from the app's `commands` manager (after its keymap: a remap or a removal shows); else `HistoryShortcuts` for this
   platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why: the
   commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
 - **The rows** (`createHistoryRows({ runs })`, DOM-free, kept between calls): Start, the steps done oldest first, the
   position at the latest (`aria-current="step"`, the accent), then the undone steps Redo would put back, muted after it.
-  Under a group's step (a level in): its latest `runs` (10) runs and, above them, a row counting the earlier ones with
-  "Show all" (pressed: every run the model keeps, at most `maxRuns`; named by its step, `showRunsName`). Rows read
-  `lastRuns`, never the whole list. A step whose object and place are unchanged keeps its row objects; a changed one
-  keeps its rows that are the same. Why: each run of a long turn publishes its step again; listing every run as rows was
-  R² (12.5M rows for 5,000 runs), and rebuilding every step's rows per run was capacity × `runs` objects per run;
-  guarded (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A `VirtualList` of `ViewRow`s: the label, the
-  origin's icon (`originIcons`, by kind), its name and time as the description (labels' `origin` and `description`).
+  Under a group's step (a level in), collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run
+  that says the step's own title left out with its repeats (only the step's first: none dropped), the first `runs` (3)
+  shown and "+N more" (`moreRuns`) for the rest with "Show all" (pressed: every run the model keeps, at most `maxRuns`;
+  named by its step, `showRunsName`); when only runs no longer kept are left, "N earlier not kept" (`earlierRuns`).
+  Folded, rows read a prefix (`firstRuns`, at most 64 runs), all those kept only when the prefix ends inside a run it
+  shows (its ×N whole); open, `lastRuns` of those kept: never the whole list per publish. Why (the author, 2026-11-30):
+  ten runs under one VMD command, the first its own title again, was chatty. A step whose object and place are unchanged
+  keeps its row objects; a changed one keeps its rows that are the same. Why: each run of a long turn publishes its step
+  again; listing every run as rows was R² (12.5M rows for 5,000 runs), and rebuilding every step's rows per run was
+  capacity × `runs` objects per run; guarded (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A
+  `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind), its target, its origin's name and
+  its time as the description (labels' `origin` and `description`).
 - On a row (shown on hover or focus): "Undo to <step>" before the position, "Redo to <step>" after it (named after their
   step: a list of "Undo to here" told a screen reader nothing), "Undo every step" on Start: all `moveTo`. A move past an
   unsafe step is greyed (`reachable` false: `undoTo` would refuse it). An unsafe step shows a warning icon whose tooltip

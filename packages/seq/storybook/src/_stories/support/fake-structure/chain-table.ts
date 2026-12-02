@@ -5,7 +5,7 @@
  */
 
 import type { ComponentExpressionT } from '@molstar/mvs-builder/tree/mvs/param-types';
-import type { HostModel } from '@molstar/seqx-examples/p53/structure-record';
+import type { HostModel } from '@molstar/seq-examples/p53/structure-record';
 
 export type {
   HostModel,
@@ -14,7 +14,7 @@ export type {
   ModelBondEnd,
   ModelCompound,
   ModelEntity,
-} from '@molstar/seqx-examples/p53/structure-record';
+} from '@molstar/seq-examples/p53/structure-record';
 
 // The fake structure viewer's own structure: a recorded chain table (a chain's ids, entity and operators, and per
 // residue its label and author numbers, component and whether it was modeled, and the model it holds beside them), read from the mmCIF by the examples'

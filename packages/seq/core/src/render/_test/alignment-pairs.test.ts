@@ -11,10 +11,10 @@
 // shown on the columns through that map.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { cellsSource, type FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { keySet, location, rangesLocation } from '@molstar/seqx-core/query';
-import { projectOntoView } from '@molstar/seqx-core/view';
+import { cellsSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { keySet, location, rangesLocation } from '@molstar/seq-core/query';
+import { projectOntoView } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { DrawLists, drawView, hitView, type PairsLay, type SectionLayout } from '../index.js';
 import { ImageTile } from '../images.js';

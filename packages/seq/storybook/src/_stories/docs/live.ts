@@ -5,10 +5,10 @@
  */
 
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
-import { SeqLanguage } from '@molstar/seqx-core/lang';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { SeqLanguage } from '@molstar/seq-core/lang';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../follow-svg.js';
@@ -57,7 +57,7 @@ function pre(label: string, text: string): HTMLElement {
 }
 
 class DocsLive extends UiElement<LiveModel> {
-  static readonly tag = 'seqx-docs-live';
+  static readonly tag = 'seq-docs-live';
 
   protected render(view: LiveModel): HTMLElement {
     const root = document.createElement('div');

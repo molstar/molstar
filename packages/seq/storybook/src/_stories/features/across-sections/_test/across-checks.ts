@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GrapeSection, PeachSection } from '@molstar/seqx-examples/across/views';
-import type { Blocks } from '@molstar/seqx-examples/across/genomes';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GrapeSection, PeachSection } from '@molstar/seq-examples/across/views';
+import type { Blocks } from '@molstar/seq-examples/across/genomes';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { expect } from 'vitest';
 
 // What the across-sections tests share: a system's name, whether a section shows a place, and the drawn-once check.

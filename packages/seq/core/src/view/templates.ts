@@ -5,7 +5,7 @@
  */
 
 import { parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
-import type { Overlay, OverlayNode, StaticModel } from '@molstar/seqx-core/resolve';
+import type { Overlay, OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedLayer, type ResolvedSection, type ResolvedTrack, type ResolvedView } from './view.js';
 
 // Track templates (_spec/README.md "Resolved view", Templates): the resolved view holds a template, never its expansion;

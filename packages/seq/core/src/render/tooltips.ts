@@ -6,13 +6,13 @@
 
 import { CategoryColumn, isColumn, type Value } from '@molstar/core/repr/tree';
 import { type MarkdownInline, markdownInlineText, parseMarkdownInline } from '@molstar/core/util/markdown';
-import type { RangesList } from '@molstar/seqx-core/data';
-import { type IntervalIndex, intervalIndex, meetingInto } from '@molstar/seqx-core/data/intervals';
-import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seqx-core/lang';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { MvsSchemaColumns, tableLength } from '@molstar/seqx-core/resolve/tooltip-tables';
-import type { ResolvedLayer, ResolvedTooltip, ResolvedView } from '@molstar/seqx-core/view';
+import type { RangesList } from '@molstar/seq-core/data';
+import { type IntervalIndex, intervalIndex, meetingInto } from '@molstar/seq-core/data/intervals';
+import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seq-core/lang';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { MvsSchemaColumns, tableLength } from '@molstar/seq-core/resolve/tooltip-tables';
+import type { ResolvedLayer, ResolvedTooltip, ResolvedView } from '@molstar/seq-core/view';
 import { layerSource } from './layer-data.js';
 import type { StoreReader } from './layer-type.js';
 

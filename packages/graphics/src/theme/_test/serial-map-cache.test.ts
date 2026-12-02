@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CIF } from '@molstar/io/reader/cif';
 import { trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
@@ -59,7 +59,8 @@ function colors(theme: ColorTheme<any>, structure: Structure) {
 describe('color theme serial maps cached on the structure', () => {
   let structure: Structure;
 
-  beforeAll(async () => {
+  // A structure per test: the maps are cached on it, so a test counting them must start from none.
+  beforeEach(async () => {
     const parsed = await CIF.parseText(Cif).run();
     if (parsed.isError) throw new Error(parsed.message);
     const model = (await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run()).representative;

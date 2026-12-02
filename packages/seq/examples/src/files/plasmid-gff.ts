@@ -5,7 +5,7 @@
  */
 
 import { type Node, printAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { PlasmidFiles } from '../plasmid/derive.js';
 import { PlasmidGffFile, PlasmidSeqId } from './data.js';
 

@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type BlockPlacement, DarkTokens, recordDrawLists } from '@molstar/seqx-core/render';
-import { MoleculeViews } from '@molstar/seqx-examples';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type BlockPlacement, DarkTokens, recordDrawLists } from '@molstar/seq-core/render';
+import { MoleculeViews } from '@molstar/seq-examples';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 

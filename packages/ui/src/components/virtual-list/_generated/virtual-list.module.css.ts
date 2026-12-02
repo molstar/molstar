@@ -60,7 +60,7 @@ defineStyles('components/virtual-list/virtual-list.module.css', `@layer msui.com
 }
 
 .msui-virtual-list-enter {
-  animation: msui-reveal-fade var(--msui-motion-base) var(--msui-ease-in-out);
+  animation: msui-reveal-fade var(--msui-enter);
 }
 
 .msui-virtual-list-list[data-edge] .msui-virtual-list-window, .msui-virtual-list-list[data-edge] .msui-virtual-list-row {

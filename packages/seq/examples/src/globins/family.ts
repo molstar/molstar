@@ -5,15 +5,15 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { matchLeaves, readNewick } from '@molstar/seqx-core/data/alignment-readers';
+import { matchLeaves, readNewick } from '@molstar/seq-core/data/alignment-readers';
 import {
   createSeqSpec,
   type NavigatorOf,
   type NavigatorParams,
   overviewNavigator,
   theme,
-} from '@molstar/seqx-core/lang';
-import { buildClades, cladesAtDepth } from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/lang';
+import { buildClades, cladesAtDepth } from '@molstar/seq-core/render';
 import { balancedNewick, familyRegistry, GeneratedFormat, SeedFile, SeedTree } from './data.js';
 import { familySources } from './sources.js';
 
@@ -40,7 +40,7 @@ export const FamilyColumns = [
 ] as const;
 
 /**
- * The vertical overview of an alignment's rows (seqx-core _spec "Render", Navigators): the rows summarized down a
+ * The vertical overview of an alignment's rows (seq-core _spec "Render", Navigators): the rows summarized down a
  * column at the right, its window the rows and the columns in view, a grip each side (top and bottom for the rows, left
  * and right for the columns), 96 px wide.
  */
@@ -48,7 +48,7 @@ export function rowsOverview(of: NavigatorOf): NavigatorParams {
   return { ...overviewNavigator(of), axes: 'both', size: OverviewWidth };
 }
 
-/** The vertical overview's width, px (seqx-core _spec "Render", Navigators). */
+/** The vertical overview's width, px (seq-core _spec "Render", Navigators). */
 export const OverviewWidth = 96;
 
 export interface FamilyOptions {

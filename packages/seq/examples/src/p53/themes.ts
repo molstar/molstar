@@ -5,7 +5,7 @@
  */
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { addDomains, conservation, P53, seeded } from './data.js';
 
 // p53's themes: the protein's letters under each scheme that fits a protein; its domains colored by their category

@@ -11,12 +11,12 @@
 // EC-144), then carried along the view's links (paths found under the copy rule, EC-25).
 
 import { type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
-import type { Hit as RenderHit } from '@molstar/seqx-core/render';
-import { EmptyLocation, isEmptyLocation, type Key, type Location, location } from '@molstar/seqx-core/query';
-import { projectRanges, type Path } from '@molstar/seqx-core/resolve';
-import { projectOntoView, type RegionProjector } from '@molstar/seqx-core/view';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import { moleculeOfSystem, type PlaceMolecule } from '@molstar/seqx-viewer/describe-molecules';
+import type { Hit as RenderHit } from '@molstar/seq-core/render';
+import { EmptyLocation, isEmptyLocation, type Key, type Location, location } from '@molstar/seq-core/query';
+import { projectRanges, type Path } from '@molstar/seq-core/resolve';
+import { projectOntoView, type RegionProjector } from '@molstar/seq-core/view';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import { moleculeOfSystem, type PlaceMolecule } from '@molstar/seq-viewer/describe-molecules';
 import type { ViewModel } from './view.js';
 
 /** What a hit's target is, for the gesture bindings (_spec/README.md "Bindings"): the granularity comes from the hit. */

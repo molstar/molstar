@@ -3,7 +3,7 @@
 - A particle pack (`.mspk`, `formats/particles/pack.ts`): a particle list and its targets' sites as raw arrays read as
   views of the file, the targets as ranges. The yeast cell (31.5 M particles) in Node: the list in 0.1 s instead of
   10.3 s, 1.96 GB instead of 6.99 GB.
-- Loaded in the Viewer and Prism (`particle_pack`, `.mspk`): the yeast cell's list in 0.17 s instead of 9.5 s, its heap
+- Loaded in the Viewer (`particle_pack`, `.mspk`): the yeast cell's list in 0.17 s instead of 9.5 s, its heap
   3.77 GB instead of 7.29 GB, the first frames 7.7 s sooner.
 - `particle-pack` (`cli/particle-pack`): mmCIF particle assemblies (cellPACK, PetWorld; `.cif`, `.bcif`) to packs, and
   packs back to mmCIF.

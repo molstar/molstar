@@ -104,8 +104,6 @@ Counts are open items after verification (perf / bugs).
 | [07-graphics-repr](07-graphics-repr.md)               | `packages/graphics/src/repr`                                                                                      |   11 / 3 |
 | [08-graphics-geo](08-graphics-geo.md)                 | `packages/graphics/src/geo` (not GPU density, not `gl/`)                                                          |   10 / 3 |
 | [09-graphics-theme-props](09-graphics-theme-props.md) | `packages/graphics/src/theme`, `props`                                                                            |    7 / 1 |
-| [10-prism-viewer](10-prism-viewer.md)                 | `packages/prism/viewer/src` (+ Canvas3D.update callers; the ai thread record)                                     |    8 / 2 |
-| [11-prism-ui-assistant](11-prism-ui-assistant.md)     | `packages/prism/ui/src`, `prism/assistant/src`, a light pass over `packages/ai`                                   |    1 / 0 |
 | [12-app-level](12-app-level.md)                       | `plugin/core` managers and behaviors, render loop, `plugin/headless`, `apps/`, esbuild, pipeline bench, test lanes | 14 + 9 H / 2 |
 | [13-io](13-io.md) (**new**)                           | `packages/io`: CIF text and binary, msgpack, CSV, PDB/GRO/XYZ/LAMMPS and trajectory readers, gzip                 |    6 / 3 |
 

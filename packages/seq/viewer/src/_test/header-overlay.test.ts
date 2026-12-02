@@ -10,9 +10,9 @@
 // `headerPartsDom()` placing a part at each box of a header whose actions show, a press running its entry (one patch),
 // roving focus, Esc back to the canvas and Tab never captured (EC-155).
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HeadersBehavior, HeadersProvider } from '../behaviors/headers.js';
 import { RecordingContext } from '../canvas/_test/recording.js';
@@ -130,7 +130,7 @@ describe('the header menu’s overlay', () => {
 describe('headerPartsDom()', () => {
   it('a part at each box where the actions show; a press runs its entry (one patch); roving focus, Esc back, Tab never captured (EC-155)', async () => {
     const { v, container } = await mount(true);
-    const layer = container.querySelector<HTMLElement>('.seqx-header-parts')!;
+    const layer = container.querySelector<HTMLElement>('.seq-header-parts')!;
     // at rest: no action parts (a 200-track view holds a few buttons, not 600)
     expect(layer.querySelectorAll('[data-part="seq:hide"]')).toHaveLength(0);
     const g = geo(v, Domains);
@@ -164,7 +164,7 @@ describe('headerPartsDom()', () => {
 
   it('the keyboard cursor onto a header (← at the first position, ↓ across) puts the focus on its parts, after their redraw', async () => {
     const { v, container } = await mount(true);
-    const layer = container.querySelector<HTMLElement>('.seqx-header-parts')!;
+    const layer = container.querySelector<HTMLElement>('.seq-header-parts')!;
     container.focus();
     const key = (k: string) => v.input.key({ key: k });
     key('ArrowRight');
@@ -200,7 +200,7 @@ describe('headerPartsDom()', () => {
 describe('an open header menu', () => {
   it('keeps its header’s parts shown while the pointer goes to it, and a choice in it is applied', async () => {
     const { v, container, headers } = await mount(true);
-    const layer = container.querySelector<HTMLElement>('.seqx-header-parts')!;
+    const layer = container.querySelector<HTMLElement>('.seq-header-parts')!;
     const g = geo(v, Domains);
     const move = (x: number, y: number) =>
       container.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));

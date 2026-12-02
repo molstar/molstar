@@ -40,8 +40,6 @@ Counts are open items after verification (perf / bugs).
 | [07-graphics-repr](07-graphics-repr.md)               | `packages/graphics/src/repr`                                                                                                          |  22 / 11 |
 | [08-graphics-geo](08-graphics-geo.md)                 | `packages/graphics/src/geo` (not GPU gaussian density, not `gl/`)                                                                     |   10 / 8 |
 | [09-graphics-theme-props](09-graphics-theme-props.md) | `packages/graphics/src/theme`, `packages/graphics/src/props`                                                                          |    9 / 5 |
-| [10-prism-viewer](10-prism-viewer.md)                 | `packages/prism/viewer/src` (+ plugin measurement sync, Canvas3D.update callers)                                                      |    7 / 3 |
-| [11-prism-ui-assistant](11-prism-ui-assistant.md)     | `packages/prism/ui/src`, `packages/prism/assistant/src`                                                                               |    8 / 4 |
 | [12-app-level](12-app-level.md)                       | **new**: `plugin/core` managers and behaviors, render loop, `plugin/headless`, `apps/`, `scripts/esbuild`, `tests/src/pipeline`, lanes | 19+10 H / 7 |
 | [13-lammps-large-text](13-lammps-large-text.md)       | notes, not audited: LAMMPS readers and text past 2³² chars (`packages/io/src/reader/lammps`)                                           |           – |
 

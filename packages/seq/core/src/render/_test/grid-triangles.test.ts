@@ -6,10 +6,10 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node, Value } from '@molstar/core/repr/tree';
-import { SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it, vi } from 'vitest';
 import type { GridLay, PairsLay, SectionLayout } from '../index.js';
 import { Pyramid } from '../pyramid.js';

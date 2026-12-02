@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { inversePath, type Path, projectEnd, projectPoint } from '@molstar/seqx-core/resolve';
-import { type Axis, type Follow, followWindow, type ResolvedSection, type ResolvedView } from '@molstar/seqx-core/view';
+import { inversePath, type Path, projectEnd, projectPoint } from '@molstar/seq-core/resolve';
+import { type Axis, type Follow, followWindow, type ResolvedSection, type ResolvedView } from '@molstar/seq-core/view';
 import { axisTotal, nearestOffsetOf, positionAt } from './axis.js';
 
 // The view's follows (_spec/README.md "ViewModel", Follow): the sections in an order where each leader comes before

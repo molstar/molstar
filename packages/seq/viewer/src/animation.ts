@@ -5,19 +5,19 @@
  */
 
 // The animation port's adapters (_spec/README.md "Ports", Animation), an entry of its own
-// (`@molstar/seqx-viewer/animation`) for the composition roots: the page's frames (`frameAnimation`, the default: a
+// (`@molstar/seq-viewer/animation`) for the composition roots: the page's frames (`frameAnimation`, the default: a
 // plain viewer animates with no host code) and a fake clock stepped by hand (`headlessAnimation`: tests and export).
 
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
 import { DomHost } from '@molstar/ui/dom/host';
-import type { TransitionPlan } from '@molstar/seqx-core/story';
+import type { TransitionPlan } from '@molstar/seq-core/story';
 import type {
   AnimationRequest,
   AnimationRequestOptions,
   SeqAnimation,
   SeqAnimationParticipant,
   SeqAnimationPort,
-} from '@molstar/seqx-viewer/ports';
+} from '@molstar/seq-viewer/ports';
 
 interface Running {
   readonly plan: TransitionPlan;

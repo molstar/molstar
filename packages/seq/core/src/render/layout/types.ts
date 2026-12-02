@@ -10,8 +10,8 @@
 // the viewer's navigation is the layout's arithmetic (`SectionNav`). Internal: no application implements one yet.
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedSection, ResolvedTrack } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedSection, ResolvedTrack } from '@molstar/seq-core/view';
 import type { AxisMembers, AxisTransform, Viewport } from '../axis.js';
 import type { RenderConfig } from '../config.js';
 import type { PassName, PassWriter } from '../draw-lists.js';
@@ -96,6 +96,13 @@ export interface Placement {
   readonly fixed?: number;
   /** What a follower of the section follows: the display units it shows (text: its lines in view). */
   readonly window?: Viewport;
+  /**
+   * The block labels drawn on the first track's ruler line (`blocks.labels: ruler`): its band's top (page y) and the
+   * labels' x spans (`[start, end, …]`, `rulerLabelN` of them), which that ruler's numbers clear.
+   */
+  readonly rulerLabelY?: number;
+  readonly rulerLabels?: ArrayLike<number>;
+  readonly rulerLabelN?: number;
 }
 
 /** What a layout reads of the view and the section: never a layer's params. */
@@ -138,6 +145,10 @@ export interface PlaceContext {
   report(issue: Issue): void;
   /** Lays out all of the section's content (an export: a text's every line), not only what is in view. */
   readonly figure?: boolean;
+  /** The page height a text of `height: fill` fills, px (`FrameInput.fillHeight`); absent: `section.maxPx` caps it. */
+  readonly fillHeight?: number;
+  /** A text's density (`FrameInput.textDensity`). */
+  readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows an export leaves out by default (`export.window`: a ring's). */
   readonly windows?: boolean;
   /**
@@ -234,6 +245,8 @@ export interface SectionLayoutType<Kept = unknown> {
       readonly text: TextMetrics;
       readonly heights: readonly number[];
       readonly pads?: readonly number[];
+      readonly fillHeight?: number;
+      readonly textDensity?: 'regular' | 'compact';
     },
   ): Viewport;
   /**

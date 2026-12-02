@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { printLink } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { printLink } from '@molstar/seq-core/query';
 import { addDomains, conservation, P53 } from './data.js';
 
 // p53 addressed: the tracks view with refs naming its domains, and a short text whose links focus, highlight and

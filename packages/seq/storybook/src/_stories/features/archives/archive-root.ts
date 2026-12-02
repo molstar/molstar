@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { archiveReader, readArchive } from '@molstar/seqx-core/data';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { archiveReader, readArchive } from '@molstar/seq-core/data';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -43,7 +43,7 @@ const pre = (text: string) => {
 };
 
 class ArchiveRoot extends UiElement<ArchiveModel> {
-  static readonly tag = 'seqx-archive-root';
+  static readonly tag = 'seq-archive-root';
 
   protected render(model: ArchiveModel): HTMLElement {
     const root = document.createElement('div');

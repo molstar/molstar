@@ -6,8 +6,8 @@
 
 import { exactAddress, type Node, parseAddress, resolveAddress } from '@molstar/core/repr/tree';
 import { FormatTemplate } from '@molstar/core/util/string-format';
-import { followRef, type TooltipSchema, TooltipDefaults } from '@molstar/seqx-core/lang';
-import { tooltipNodes } from '@molstar/seqx-core/resolve/tooltip-tables';
+import { followRef, type TooltipSchema, TooltipDefaults } from '@molstar/seq-core/lang';
+import { tooltipNodes } from '@molstar/seq-core/resolve/tooltip-tables';
 
 // A view's tooltips resolved (_spec/README.md "Resolved view", Tooltips): tier 1, references and the parsed template,
 // never rows. `views`' tooltips before the view's own, each in spec order. By data: the data node or the layer `on`

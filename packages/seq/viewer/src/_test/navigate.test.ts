@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { navigateBehavior } from '../behaviors/navigate.js';

@@ -74,20 +74,20 @@ describe('ShellView: split below', () => {
     const m = mountShell([a]);
     m.shell.show('layers');
     flush();
-    expect(button(m.main(), 'Show the views')).toBeNull();
+    expect(button(m.main(), 'Show controls')).toBeNull();
     m.shell.toggleRail(false);
     flush();
     expect(m.rail()).toBeNull();
     expect(m.groupNode('right')?.getAttribute('data-shown')).toBe('false');
     expect(a.probe.scope?.active).toBe(false);
-    const star = button(m.main(), 'Show the views')!;
+    const star = button(m.main(), 'Show controls')!;
     expect(star).not.toBeNull();
     star.click();
     flush();
     expect(m.rail()).not.toBeNull();
     expect(m.groupNode('right')?.getAttribute('data-shown')).toBeNull();
     expect(a.probe.scope?.active).toBe(true);
-    expect(button(m.main(), 'Show the views')).toBeNull();
+    expect(button(m.main(), 'Show controls')).toBeNull();
     m.dispose();
   });
 });
@@ -510,6 +510,21 @@ describe('ShellView: compact', () => {
     expect(m.win('layers')).not.toBeNull();
     expect(m.q<HTMLInputElement>('[data-input="layers"]')).toBe(input);
     expect(input.value).toBe('kept');
+    m.dispose();
+  });
+
+  it('hides the sheet and its bar with the rail; the rail toggle brings them back', () => {
+    const m = mountShell([probeView('layers', { compactBar: true })], { mode: 'compact' });
+    const sheet = () => m.q('[role="tablist"][aria-label="Views"]')!.closest<HTMLElement>('[data-tip-edge]')!;
+    expect(sheet().hidden).toBe(false);
+    m.shell.toggleRail(false);
+    flush();
+    expect(sheet().hidden).toBe(true);
+    const show = button(m.main(), 'Show controls');
+    expect(show).not.toBeNull();
+    show!.click();
+    flush();
+    expect(sheet().hidden).toBe(false);
     m.dispose();
   });
 

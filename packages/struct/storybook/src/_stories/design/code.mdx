@@ -1,0 +1,140 @@
+import { Meta, Source } from '@storybook/addon-docs/blocks';
+
+import pluginContext from './code/examples/plugin-context.ts?raw';
+import composition from './code/examples/composition.ts?raw';
+import events from './code/examples/events.ts?raw';
+import selection from './code/examples/selection.ts?raw';
+import sceneModel from './code/examples/scene-model.ts?raw';
+import interaction from './code/examples/interaction.ts?raw';
+import themes from './code/examples/themes.ts?raw';
+import presets from './code/examples/presets.ts?raw';
+import session from './code/examples/session.ts?raw';
+import canvas from './code/examples/canvas.ts?raw';
+import { DocsCss } from '../docs/docs-style';
+import reporting from './code/examples/reporting.ts?raw';
+import extensions from './code/examples/extensions.ts?raw';
+import customPanel from './code/examples/views-custom-panel.ts?raw';
+
+import apiExtensions from './code/api/extensions.ts?raw';
+import apiViewer from './code/api/viewer.ts?raw';
+
+<Meta title="Viewer/Design/Code" />
+
+<style>{DocsCss}</style>
+
+# Code
+
+> **Provisional, for review.** Every code example of the designs, compiled against `@molstar/struct-plugin`'s entries
+> and, for the viewer it does not have yet, a few declarations. Nothing here runs; it is type-checked with the storybook
+> package, so an example the package contradicts fails the check.
+
+The examples are in `code/examples/`, one per design; they import `@molstar/struct-plugin` and its entries (`/default`,
+`/loci`, `/session-io`, `/testing`), never a deeper subpath. The declarations in `src/_stories/design/code/api/` are
+only the viewer; what a host brings itself (its elements, its own views) is declared at the top of each example.
+
+## Examples
+
+### A plugin in Node, then with a canvas
+
+The headless plugin: commands, the typed API, a state read and subscribed, a canvas attached before the first load, an
+image; an extension that reaches the engine only through `engine` and `engineHook`.
+
+<Source code={pluginContext} language="ts" />
+
+### Compositions
+
+Two specs, ports shared by two plugins, a test's fixtures, the minimal spec, a custom UI over the headless plugin, the
+default viewer with one part replaced, and the app as the composition root.
+
+<Source code={composition} language="ts" />
+
+### Events
+
+A host's tooltip and panel, bindings replaced then listened to, every command and load logged, another view synced
+through states, not events.
+
+<Source code={events} language="ts" />
+
+### Targets and the selection
+
+Text and data as one `Target`, a named selection, an event's target passed straight back, `Loci` from the `loci` entry.
+
+<Source code={selection} language="ts" />
+
+### The scene model
+
+A host's structure list over the derived scene, a component from a query, an assembly switch, an extension's scene kind,
+a custom property on demand.
+
+<Source code={sceneModel} language="ts" />
+
+### Interaction
+
+An extension's label line, hover from a host's own list through the same pipeline as a pointer, the picking level for a
+measuring tool.
+
+<Source code={interaction} language="ts" />
+
+### Themes and layers
+
+Color by a theme, the session's palette, a color and a transparency over targets as style layers, painted previews
+computed headless.
+
+<Source code={themes} language="ts" />
+
+### Presets
+
+A pure preset (facts and params to nodes), applying it, a dry run of what it would change, a load naming its presets.
+
+<Source code={presets} language="ts" />
+
+### Sessions and snapshots
+
+Save and open, a headless v5 translation, an extension's translator with its kinds, a snapshot added and applied.
+
+<Source code={session} language="ts" />
+
+### Canvas, camera and images
+
+The look (committed) and the device (a preference), the camera, one image path, the export card's dry run, an animation
+stepped by the clock port.
+
+<Source code={canvas} language="ts" />
+
+### Reporting
+
+A host cancels a long load through its signal, and routes the log's errors to its own reporting.
+
+<Source code={reporting} language="ts" />
+
+### An extension's two entries
+
+The plugin part (commands, models, engine entries, session kinds) and the viewer part (a scene row with its typed
+models).
+
+<Source code={extensions} language="ts" />
+
+### A custom panel in 50 lines
+
+A host's panel against the public surface only, with one default part, the theme picker, mounted alone.
+
+<Source code={customPanel} language="ts" />
+
+## What the package does not have yet
+
+The plugin's own API is `@molstar/struct-plugin`'s. These declarations are the rest: the viewer
+(`@molstar/struct-viewer`, slice-2), so the examples compile against both.
+
+<details>
+<summary>`extensions.ts`: the viewer part, the places, the editor registry</summary>
+
+<Source code={apiExtensions} language="ts" />
+
+</details>
+
+<details>
+<summary>`viewer.ts`: the viewer spec, the DOM ports, parts mounted alone</summary>
+
+<Source code={apiViewer} language="ts" />
+
+</details>

@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { BandViewport, Viewport as RenderViewport } from '@molstar/seqx-core/render';
-import type { StepViewport } from '@molstar/seqx-core/story';
-import type { ResolvedView } from '@molstar/seqx-core/view';
-import type { ViewModel } from '@molstar/seqx-viewer/models';
+import type { BandViewport, Viewport as RenderViewport } from '@molstar/seq-core/render';
+import type { StepViewport } from '@molstar/seq-core/story';
+import type { ResolvedView } from '@molstar/seq-core/view';
+import type { ViewModel } from '@molstar/seq-viewer/models';
 import type { ViewerMotion } from './viewer-motion.js';
 
 // The viewports a frame reads (_spec/README.md "Composition"): the renderer's window and every leading section's

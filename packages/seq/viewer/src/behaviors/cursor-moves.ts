@@ -29,11 +29,11 @@ import {
   location,
   rangesLocation,
   unionLocations,
-} from '@molstar/seqx-core/query';
-import { collapsedSection, type GridLay, type RowsLay, type ViewLayout } from '@molstar/seqx-core/render';
-import { type Axis, blockSpan, placesOf, projectOntoView, type ResolvedSection } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/query';
+import { collapsedSection, type GridLay, type RowsLay, type ViewLayout } from '@molstar/seq-core/render';
+import { type Axis, blockSpan, placesOf, projectOntoView, type ResolvedSection } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { ViewerConfig } from '@molstar/seqx-viewer/config';
+import type { ViewerConfig } from '@molstar/seq-viewer/config';
 import {
   type AddressModel,
   axisBreaks,
@@ -47,16 +47,16 @@ import {
   type SelectionModel,
   type SpecModel,
   type ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 import type { CursorBehavior, CursorContext } from './cursor.js';
 import { bandFolds, pagedTop, pageRows, revealedTop, setBandFolds } from './rows-band.js';
 import { type RowsOf, rowsOf as rowsIn, twoAxesLayer } from './two-axes.js';
 import { rowsScroller, type Scroller, scrollChain, scrollersUnder } from './scrollers.js';
-import { revealInSection } from '@molstar/seqx-viewer/section-scroll';
+import { revealInSection } from '@molstar/seq-viewer/section-scroll';
 
 /** What a page or an end key says it scrolled. */
 const Scrolled = { rows: 'Rows', lanes: 'Lanes', section: 'Section' } as const;
-import { BridgeView } from '@molstar/seqx-viewer/models/bridge-hooks';
+import { BridgeView } from '@molstar/seq-viewer/models/bridge-hooks';
 
 /** The cursor less its row: a cell on the section's axis. */
 const plain = (section: string, system: string, position: number): Cursor => ({ section, system, position });

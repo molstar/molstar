@@ -6,15 +6,21 @@ actions), and its view. Code comments cite its sections (`log §2`).
 | File           | What                                                                               |
 | -------------- | ---------------------------------------------------------------------------------- |
 | `log-model.ts` | `LogModel`, `LogEntry`, `LogFilter`, `boundLog`, `passesLog`, `isProblem` (§1, §2) |
-| `log-view.tsx` | `LogView`, `LogKindIcons` (§3)                                                     |
+| `log-view.tsx` | `LogView` (§3)                                                                     |
+| `log-icons.ts` | `LogKindIcons` (§3: apart, so a status line names them without loading the view)   |
 
 ## 1. The model
 
 - **DOM-free** (headless): no document, no frame; a script, a test or a headless host writes and reads the same model.
-  Its clock (`now`) and its scheduler (`schedule`, a microtask by default) are injected.
-- **An entry**: `{ id, kind: 'info' | 'success' | 'warning' | 'error' | 'debug', text, time, source?, detail? }`, plain
-  data (`save()` gives the entries; they survive JSON). `time` is ms since the epoch. No `source`: a message (what a
-  status line showed); a source: what wrote it (a filter each).
+  Its clock (`now`, public: what writes beside it reads the same time) and its scheduler (`schedule`, a microtask by
+  default) are injected.
+- **An entry**:
+  `{ id, kind: 'info' | 'success' | 'warning' | 'error' | 'debug', text, time, source?, detail?, code?, count?, context?, action? }`,
+  plain data (`save()` gives the entries; they survive JSON). `code` is the app's code for what exactly happened;
+  `context` the app's own keys (a run, an open); `action` a command the app runs ("Retry": its label, command id and
+  params); `count` a repeat's (§2). Why here: one entry type for an app's log and its views, not fields kept beside it
+  by id. `time` is ms since the epoch. No `source`: a message (what a status line showed); a source: what wrote it (a
+  filter each).
 - **`entries` are oldest first** (newest last). Why: a log reads down, and the view keeps its end in view.
 - `sources` are the sources as first written (not sorted), told only when one is new: the filters do not move while
   entries come. A source whose last entry the bound drops is forgotten (it comes back, at the end, when written again);
@@ -33,6 +39,9 @@ actions), and its view. Code comments cite its sections (`log §2`).
 - **`write` is batched**: an entry gets its id and time at once, and lands in `entries` at the end of the task with the
   rest of its burst: one change, one copy of the list. `flush()` (and `save()`) writes what waits now. Why: a load
   writes hundreds of entries in a task; one change a burst keeps the view and every reader at one pass.
+- **`repeat(id)` raises an entry's `count`** (absent: once; `time` stays the first's, so the order holds), batched as
+  `write` is, in its place; an entry the bound dropped is none (undefined: the app writes it anew). Why: a warning a
+  hundred times is one entry with its count; which entries are repeats is the app's rule (its code and run).
 - **One bound** (`size`, 300) for every source together: past it, the oldest entries go, warnings and errors last, so a
   burst never pushes a problem out while anything else is left to drop; only when the problems alone fill it do the
   oldest problems go, and the newest entry still stays (`boundLog`, one pass). Why: a log full of problems hid every new
@@ -45,14 +54,23 @@ actions), and its view. Code comments cite its sections (`log §2`).
 - Words: `labels?: Partial<LogViewLabels>` over `DefaultLogViewLabels` (the filters' names and tooltips, the list's
   name, the empty lines, an entry's description: its time format and separators); the model writes no text of its own.
   No `label` prop: one way to name the list (`labels.list`).
-- `LogView` fills its parent (a flex column; styles §8.4: a view that virtualizes fills the body). A `ViewToolbar`: the
-  filters as icon toggles, each named by its `aria-label`, said in its tooltip, `aria-pressed`: All, then a kind each
-  (Info, Success, Warnings, Errors; debug shows under All), then, once something wrote with a source, Messages and a
-  source each (pressed again: every source), then the text filter (no Problems toggle: `LogProblems` is the warning and
-  error toggles pressed, what a status line sets) (`TextInput search`: Escape empties it). Then the entries.
+- `LogView` fills its parent (a flex column; styles §8.4: a view that virtualizes fills the body). A `ViewToolbar`: a
+  few icon toggles, each named by its `aria-label`, said in its tooltip, `aria-pressed`: All, Errors, Warnings, Info,
+  each kind with its count of entries beside its icon and in its tooltip (none: no number); then More filters, the
+  shared menu under its button inside the panel (`openMenuBelow`: no title, the button says it; Escape with the focus
+  back, a press outside; a row run closes it) with the other kinds (Success, Debug) and, once something wrote with a
+  source, a group of Messages and a source each (run again: every source; the filter's own source too while nothing
+  writes it, a kept filter from an earlier session: checked, so it can be cleared), checkable rows with their state; its
+  button pressed while a choice in it is on; then the text filter (`TextInput search`: Escape empties it). No Problems
+  toggle: `LogProblems` is the warning and error toggles pressed, what a status line sets. Why these icons: the problems
+  are what a person opens a log for (a toast is a warning or worse), Info the runs' results (what a status line said);
+  All goes back from any filter in a press. A press is the person's choice, told to `onFilter` (the app keeps it); a
+  filter set otherwise is not. Then the entries.
 - **The entries are a `RecycledList` of `ViewRow`s**: one line each, a kind icon (its color by kind), the text fading
-  where cut, the detail, source and time as the description, the whole in the row's side tooltip (`data-tip-row`). Why:
-  a long session's log costs a screenful of rows, and scrolling re-points them.
+  where cut, the detail, code, source and time as the description, the whole in the row's side tooltip (`data-tip-row`);
+  trailing, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button (the app runs its
+  command). The text filter finds the code too. Why: a long session's log costs a screenful of rows, and scrolling
+  re-points them.
 - **Kept at the bottom**: while the list ends in view, a change scrolls to its new end once a frame (`frames`, the
   scope's); scrolled up, it stays. The scroll is heard in the capture phase on the view's root (read only).
 - `role="log"` with `aria-live="off"`: a log is live by default, but each message is said once, by a status line's

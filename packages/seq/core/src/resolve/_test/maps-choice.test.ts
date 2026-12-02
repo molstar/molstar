@@ -13,8 +13,8 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { partOf, rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { partOf, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { ImplicitLinear, isEmptyLinear, linearsEqual } from '../linear.js';
 import { viaRivals, withoutRivals } from '../maps-via.js';

@@ -9,7 +9,7 @@
 // SVG, both themes); the row's x skips it as it skips a gap; hit, hover and a selection made elsewhere read it as its
 // one position; a zoom about it keeps it whole.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   type BlockPlacement,

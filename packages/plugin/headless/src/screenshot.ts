@@ -6,6 +6,7 @@
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Ke Ma <mark.ma@rcsb.org>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import fs from 'fs';
@@ -31,7 +32,6 @@ import {
 } from '@molstar/graphics/gl/contexts/webgpu';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { PixelData } from '@molstar/core/util/image';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { now } from '@molstar/core/util/now';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -264,14 +264,10 @@ export class HeadlessScreenshotHelper {
   }
 
   private async getImageData(runtime: RuntimeContext, width: number, height: number): Promise<RawImageData> {
-    this.imagePass.setSize(width, height);
-    await this.imagePass.render(runtime);
-
-    // rows top to bottom
-    const array = await this.canvas3d.graphics.readRenderTarget(this.imagePass.colorTarget, 0, 0, width, height);
-    PixelData.divideByAlpha(PixelData.create(array, width, height));
+    // the image pass's one path: whole, or tiled past the render target's limit; rows top to bottom
+    const { data } = await this.imagePass.getPixels(runtime, width, height);
     // ImageData is not defined in Node.js
-    return { data: new Uint8ClampedArray(array), width, height };
+    return { data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), width, height };
   }
 
   async getImageRaw(
@@ -366,6 +362,8 @@ export function defaultCanvas3DParams(): Partial<Canvas3DProps> {
       mode: 'orthographic',
       helper: {
         axes: { name: 'off', params: {} },
+        // a screenshot draws no gizmos: the scale line off beside the axes (its type requires it since v6's scale line)
+        scale: { name: 'off', params: {} },
       },
       stereo: {
         name: 'off',

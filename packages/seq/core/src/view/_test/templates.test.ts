@@ -5,9 +5,9 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type NodeEntry, nodeKey, SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { buildOverlay, EmptyOverlay, nodeAddress, resolveSpec } from '@molstar/seqx-core/resolve';
+import { type NodeEntry, nodeKey, SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { buildOverlay, EmptyOverlay, nodeAddress, resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { expandTemplate, templateNeeds, templateNodes } from '../templates.js';
 import { resolveViews } from '../view.js';

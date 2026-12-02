@@ -1,4 +1,4 @@
-## Seq* (next): a protein over its coding DNA
+## Seq*: a protein over its coding DNA
 
 - Seq*: a ranges item split by a path (a domain over a gene with its intron shown) is joined by a connector line
   (`connector: line | none`; `ranges.connector` width, ink and alpha in the render config), in the accent when

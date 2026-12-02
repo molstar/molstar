@@ -30,6 +30,7 @@ function mount() {
   const unit = state<ValueUnit>('sigma');
   const changes: [string, number][] = [];
   let commits = 0;
+  let cancels = 0;
   const container = document.createElement('div');
   document.body.append(container);
   const dispose = render(
@@ -45,6 +46,7 @@ function mount() {
           levels.set(levels.value.map((l) => (l.id === id ? { ...l, value } : l)));
         }}
         onCommit={() => commits++}
+        onCancel={() => cancels++}
       />
     ),
     container,
@@ -56,7 +58,18 @@ function mount() {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true }));
     flush();
   };
-  return { container, dispose, levels, changes, unit, markers, plot, key, commits: () => commits };
+  return {
+    container,
+    dispose,
+    levels,
+    changes,
+    unit,
+    markers,
+    plot,
+    key,
+    commits: () => commits,
+    cancels: () => cancels,
+  };
 }
 
 describe('the iso level control', () => {
@@ -126,6 +139,16 @@ describe('the iso level control', () => {
     plot.dispatchEvent(pointer('pointerup', { x: 20, y: 10 }));
     expect(t.changes.at(-1)).toEqual(['minus', -8]);
     expect(t.commits()).toBe(1);
+  });
+
+  it('a drag that ends in a pointercancel cancels (nothing kept), never commits', () => {
+    const t = mount();
+    const plot = t.plot();
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 48 }) as DOMRect;
+    plot.dispatchEvent(pointer('pointerdown', { x: 50, y: 10 }));
+    plot.dispatchEvent(pointer('pointercancel', { x: 50, y: 10 }));
+    expect(t.commits()).toBe(0);
+    expect(t.cancels()).toBe(1);
   });
 
   it('closes the step of a drag it is disposed in the middle of, and asks for no more frames', () => {

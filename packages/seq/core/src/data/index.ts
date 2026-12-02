@@ -4,19 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `@molstar/seqx-core/data`: the source protocol, the `seq` format and its runtime, and the data store
+// `@molstar/seq-core/data`: the source protocol, the `seq` format and its runtime, and the data store
 // (_spec/README.md "Data"). Named re-exports only.
 
 export {
   type Archive,
   ArchiveEntryMissing,
   ArchiveIndexName,
-  type ArchiveLimits,
   type ArchiveRead,
   ArchiveSpecName,
   type ArchiveWritten,
   archiveReader,
-  DefaultArchiveLimits,
   readArchive,
   writeArchive,
 } from './archive.js';
@@ -37,7 +35,6 @@ export {
   tileWidth,
 } from './keys.js';
 export {
-  type AssetReader,
   type CellsCodes,
   type CellsMajority,
   type CellsTable,

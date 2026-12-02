@@ -8,11 +8,11 @@
 // source by region, one picture), a spec through `rondoRing`, and a frame settled on a composition with the extension
 // (or without it: the fallback), its ribbons' lay at hand.
 
-import type { SeqConfigItem, SeqExtension } from '@molstar/seqx-core/context';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import type { SeqConfigItem, SeqExtension } from '@molstar/seq-core/context';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import {
   bundledTextMetrics,
   DarkTokens,
@@ -23,7 +23,7 @@ import {
   type RenderConfigOverrides,
   Renderer,
   renderConfig,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { rondo } from '../index.js';
 import type { RondoLay } from '../lay.js';
 import { rondoRing, type RondoRingOptions } from '../ring.js';

@@ -10,7 +10,7 @@
 // lists and their SVG, hit as laid out, the slots only while their track's actions show and never in an export.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   actionColumns,

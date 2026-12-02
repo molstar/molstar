@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { p53GeneSpec, p53TracksSpec, seeded } from './fixtures.js';
 
 /** 50,000 values (a walk, some missing, negative and positive) on a system of their own: the store adds levels. */

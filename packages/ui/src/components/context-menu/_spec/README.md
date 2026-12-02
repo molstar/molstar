@@ -1,0 +1,37 @@
+# Context menu: the specification
+
+`openContextMenu`, `openMenuBeside`, `openMenuBelow` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point,
+beside a button (a rail's) or under one inside its panel (a toolbar's: its start edge on the button's, mirrored in RTL),
+with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). Only the rules
+about checked rows are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+
+## 1. Checked rows
+
+- **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
+  its end, focused first when the menu opens. Every row of the level keeps the check's slot, so the labels hold one
+  column. Why: a choice reads as one list.
+- **An on-off row** (`toggle: true`, `checked` its state): `menuitemcheckbox`, a check at its end when on, not the
+  accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
+  toggle (Scene's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
+- A run closes the menu either way; the host reads the state again the next time it opens the menu.
+
+## 2. Submenus: menu aim
+
+- With no flyout open, resting on a submenu's row (`restMs`, 300 ms) opens it. With one open, another row of its level
+  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the triangle from where it was to the
+  flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
+  it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
+  window alone switched or closed it under the pointer.
+
+## 3. Menus open on the press
+
+- `installMenuPress(root)` (the shell installs it): a pointer's press on a menu button (`aria-haspopup="menu"`: every
+  "…", a view's menu) runs the button's click at once, so the menu opens under the pointer still down, that button its
+  anchor. The press lasts until its release: a menu that opens a moment later (its items read first: the State tree's
+  "…") is the press's too. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two
+  clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
+  the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
+  blur) is forgotten at once. Why: the author's pick of Linear's menus.
+- **Not a button with a press of its own** (`data-own-press`): a `Toolbar`'s, whose press is held for its menu and whose
+  click runs its action (a split button: Reset the camera, Orient). Why: a synthetic click on the press ran its action
+  and its held state was never cleared.

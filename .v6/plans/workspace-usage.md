@@ -29,8 +29,9 @@ with `pnpm dev:examples -- basic-wrapper`. Both selectors accept `--port 1340` a
 targets. Omit names to watch every browser app (`pnpm dev:apps`) or example (`pnpm dev:examples`). Supply multiple names
 to watch a subset, such as `pnpm dev:apps -- viewer mvs-stories`. All selected targets share one server, which prints
 each page URL. Node examples compile with TypeScript. An example with its own builder (`"molstar": { "builder": "vite" }` in its
-manifest, as `examples/minimal-prism-viewer`) is left out of these selectors and runs its own `dev` and `build`. The root `scripts/workspace/inventory.json` records package
-ownership; explicit exports and dependencies live in each package's manifest. When adding/moving a source module, update
+manifest) is left out of these selectors and runs its own `dev` and `build`. The root `scripts/workspace/inventory.json` records package
+ownership (an optional `pinnedBy` names the packages whose tests pin a package's output; the merge checks add them
+to its scope); explicit exports and dependencies live in each package's manifest. When adding/moving a source module, update
 those declarations and TypeScript references. The `scripts/refresh-workspace.mjs` helper regenerates the explicit
 inventories from production imports; review its result before committing. It preserves external and optional dependency
 choices and is not a runtime resolver.
@@ -133,14 +134,14 @@ model.
 ## Deploying the apps (GitHub Pages)
 
 `pnpm deploy:local` builds the workspace (`pnpm build`) and prepares the Git-ignored `deploy/data` folder as
-[molstar.github.io](https://github.com/molstar/molstar.github.io) serves it: `viewer/`, `prism/` (the Prism viewer app),
+[molstar.github.io](https://github.com/molstar/molstar.github.io) serves it: `viewer/`, `struct/` (the Struct* viewer app),
 `me/viewer/` (Mesoscale Explorer), `stories-viewer/v<version>/`, `demos/{lighting,alpha-orbitals,mvs-stories}/` and
 `ui-storybook/` (the static build of `storybook/`). Every entry uses relative paths, so a static server checks it
-(`npx http-server deploy/data`, then `/prism/` and `/ui-storybook/`). `pnpm deploy:remote` does the same, then commits
+(`npx http-server deploy/data`, then `/struct/` and `/ui-storybook/`). `pnpm deploy:remote` does the same, then commits
 the folder into a clone in `deploy/molstar.github.io` and pushes it (maintainers only); `node scripts/deploy.js
 --dry-run` prepares the folder from the existing builds and prints what it would push. `--<app>-prefix <folder>` puts an
-app elsewhere (`viewer`, `prism`, `storybook`, `mesoscale`, `stories`, `demos`): `pnpm deploy:remote -- --prism-prefix
-prism-preview` serves the Prism viewer at `/prism-preview/`; `--help` lists the defaults. The script is
+app elsewhere (`viewer`, `struct`, `storybook`, `mesoscale`, `stories`, `demos`): `pnpm deploy:remote -- --struct-prefix
+struct-preview` serves the Struct* viewer at `/struct-preview/`; `--help` lists the defaults. The script is
 `pnpm deploy:remote`, not `deploy`, because `pnpm deploy` is a pnpm command.
 
 ## Versions and checks
@@ -275,7 +276,7 @@ Sass/CSS patterns, and blocked test paths. The workspace refresh script preserve
 tarball checks expand the patterns and validate every concrete conditional target.
 
 A package whose `./*` maps `molstar-src` to `./src/*.ts` publishes every `.tsx` under `src/` through a `.ts` source
-that is not there. Each `.tsx` (a Prism view, `prism-panel.tsx`) needs its own entry,
+that is not there. Each `.tsx` (a view, `struct-viewer.tsx`) needs its own entry,
 `"./view": { "molstar-src": "./src/view.tsx", "types": "./lib/view.d.ts", "import": "./lib/view.js" }`, or
 `"./view": null` when only its package imports it. `check.mjs` names the entry to add, and so does
 `scripts/workspace/_test/exports.test.mjs` in `pnpm test`, which needs no build (`check:workspace` without

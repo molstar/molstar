@@ -6,14 +6,14 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { registry as genomeBedRegistry } from '@molstar/seqx-examples/genomes/bed';
-import { CytobandsFile } from '@molstar/seqx-examples/genomes/files';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { blockSpan } from '@molstar/seqx-core/view';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { registry as genomeBedRegistry } from '@molstar/seq-examples/genomes/bed';
+import { CytobandsFile } from '@molstar/seq-examples/genomes/files';
+import type { ExampleView } from '@molstar/seq-examples';
+import { blockSpan } from '@molstar/seq-core/view';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // Toy genomes generated here, seeded (no downloads: the real dataset is the examples'), for the Genome coordinates
 // stories: one assembly in a row and on a ring, two assemblies on one ring, one genome's chromosome in another's order

@@ -8,14 +8,14 @@ import { State } from '@molstar/core/reactive';
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Patch } from '@molstar/core/repr/patch';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import type { SeqPorts } from '@molstar/seqx-core/context';
-import type { ExampleView } from '@molstar/seqx-examples';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
-import { HistoryParticipants, hostHistory } from '@molstar/seqx-viewer/ui-history';
+import type { SeqPorts } from '@molstar/seq-core/context';
+import type { ExampleView } from '@molstar/seq-examples';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
+import { HistoryParticipants, hostHistory } from '@molstar/seq-viewer/ui-history';
 import { toolbarWithHiddenTracks } from '../../support/toolbar.js';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { HistoryModel } from '@molstar/ui/history/history-model';
 
 // The editing story's composition, DOM-free: the story and its headless twin call these. A stand-in host owns one undo

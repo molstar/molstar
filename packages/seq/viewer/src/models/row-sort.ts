@@ -6,7 +6,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 
 /** A rows layer the spec orders by a column (`SeqViewer.rowSort`). */
 export interface RowSortEntry {

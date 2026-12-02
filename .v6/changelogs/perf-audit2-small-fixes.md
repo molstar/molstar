@@ -15,7 +15,7 @@
 - Fix: volume-value and other trilinear reads of a periodic map (MTZ, structure factors, a whole-cell CCP4) read the
   periodic image for positions outside the cell, not the wrong voxel or NaN
 - Fix: volume-value with `isRelative` colors by the value relative to mean and sigma over the whole palette; a custom
-  domain is in sigma units too; direct volume rendering and Prism's transfer axis place the domain right
+  domain is in sigma units too; direct volume rendering places the domain right
 - Fix: frames of a coordinate trajectory (XTC, DCD, ... over an SDF, MOL, MOL2, CIF core or LAMMPS model) keep the
   model's explicit bonds and bond orders
 - Fix: the entity-source color theme works when a non-polymer entity comes before a polymer one, or a source row names
@@ -27,5 +27,3 @@
   33 → 1.5 MB allocated; asm-864 29 → 19 ms and 144 → 0.3 MB
 - Performance: `Column.view` (sorted `atom_site`) gathers each column kind in its own loop
   (`arrayPickIndices`). Model stage 1.1M atoms: 411–417 → 382–387 ms, 437 → 373 MB allocated
-- Prism: showing a frame (`trajectory.frame`, `particles.frame`) logs no transform timing lines; the lines of each seek
-  pushed every other line out of the Log's Transforms

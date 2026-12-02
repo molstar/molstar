@@ -9,8 +9,8 @@
 // as image tiles, pending across the band before its tiles land (EC-169), a cell hit as its item and state.
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import {
   colorHex,
   createTokens,
@@ -18,7 +18,7 @@ import {
   LightTokens,
   type SeqTokenName,
   SeqTokenNames,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { hitView, matrixCellHover } from '../index.js';
 import type { MatrixLay } from '../matrix.js';

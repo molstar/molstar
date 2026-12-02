@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { P53Views } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, describe, expect, vi } from 'vitest';
 import { openExample } from './draw-checks.js';

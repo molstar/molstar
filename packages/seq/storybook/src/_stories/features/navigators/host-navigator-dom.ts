@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { modifiersOf } from '@molstar/seqx-viewer/bindings';
-import { createDragSession } from '@molstar/seqx-viewer/drag-session';
-import type { NavigatorModel } from '@molstar/seqx-viewer/navigator';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { modifiersOf } from '@molstar/seq-viewer/bindings';
+import { createDragSession } from '@molstar/seq-viewer/drag-session';
+import type { NavigatorModel } from '@molstar/seq-viewer/navigator';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
 import { blockAt, blockReadout, hostPicture } from './compose.js';
 

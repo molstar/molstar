@@ -8,6 +8,7 @@
 
 import { vi } from 'vitest';
 import { domView, flush, getScope, onCleanup, render, type ViewScope } from '../../dom/index.js';
+import { setImmediate } from 'node:timers/promises';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { ShellView, type ShellViewProps } from '../shell-view.js';
 
@@ -111,9 +112,9 @@ export function press(el: Element): void {
   flush();
 }
 
+/** Every microtask queued so far has run (a macrotask turn: no count to outgrow on a busy machine), then the DOM flush. */
 export const microtasks = async () => {
-  await Promise.resolve();
-  await Promise.resolve();
+  await setImmediate(); // node's, never faked
   flush();
 };
 

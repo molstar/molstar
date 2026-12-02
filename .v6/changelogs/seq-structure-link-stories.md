@@ -1,4 +1,4 @@
-## Seq* (next): the structure link's stories
+## Seq*: the structure link's stories
 
 - Seq* storybook: a fake structure viewer (chain table, MolViewSpec state, own grammar, latency) with the host's adapter
   over `structureFacts`, and the stories Hover, Selection, Focus, Chain maps and Color by this track, each with a

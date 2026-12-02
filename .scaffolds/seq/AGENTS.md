@@ -25,7 +25,7 @@ same thing (package rules, tests, headers, changelog) the root wins.
 | [status.md](status.md) | **start here**: what is built, what is open, what is next, which design to read |
 | [principles/README.md](principles/README.md) | the manifest: which modules apply, the folder map, the adaptations |
 | `../principles/` | the principles package, upstream's, edited only as the manifest's Provenance says ([its README](../principles/README.md)) |
-| `principles/{queries,agent-interface}/` | the project's own modules, from meso\* |
+| `principles/agent-interface/` | the project's own module, from meso\* |
 | [sources/](sources/README.md) | what Seq\* is drawn from, each reconciled against the principles |
 | [design/](design/README.md) | agreed designs, one file per topic; if it is here it is agreed |
 | [records/](records/README.md) | one permanent record per execution session |

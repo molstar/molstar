@@ -11,7 +11,7 @@
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import { EmptyLocation, type Location, type LocationPart, location, type PartInput } from '@molstar/seqx-core/query';
+import { EmptyLocation, type Location, type LocationPart, location, type PartInput } from '@molstar/seq-core/query';
 import {
   atomsSystemOf,
   type ComplexEntry,
@@ -19,7 +19,7 @@ import {
   expandAtoms,
   projectRanges,
   type UnitEntry,
-} from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/resolve';
 import { observedOf } from './facts.js';
 import { StructureSyncIssues } from './issues.js';
 import {

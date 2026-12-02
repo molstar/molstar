@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqData } from '@molstar/seqx-core/data';
+import type { SeqData } from '@molstar/seq-core/data';
 import { wave } from './exact.js';
 import { between, Concern, stream } from './streams.js';
 

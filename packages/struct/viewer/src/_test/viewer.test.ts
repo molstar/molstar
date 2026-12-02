@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import {
+  createStructViewer,
+  DefaultStructViewerSpec,
+  hoverPlacement,
+  resolvePlaces,
+  type StructViewerSpec,
+} from '../index.js';
+
+// `createStructViewer` over a real plugin (viewer › Composition): the spec's parts registered with the shell, the
+// `view.*` commands mounted on the plugin, the page in the host's element; disposal takes all of it back; a spec naming
+// an id nobody contributes fails before anything is made (EC-221).
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+function host() {
+  const el = document.createElement('div');
+  document.body.append(el);
+  return el;
+}
+
+describe('createStructViewer', () => {
+  it('mounts the shell over the plugin and disposes it', async () => {
+    const el = host();
+    const viewer = await createStructViewer(plugin, el);
+    flush();
+    try {
+      const root = el.querySelector('[data-struct-viewer]')!;
+      expect(root).toBeTruthy();
+      expect(root.getAttribute('data-msui-theme')).toBe('auto');
+      // the rail's tabs in the spec's order, the foot after the work
+      const rail = [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+      expect(rail.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
+      expect(rail.indexOf('History')).toBeGreaterThan(rail.indexOf('Snapshots'));
+      // the page's commands, on the plugin while the viewer lives
+      expect(plugin.commands.get('view.open')).toBeDefined();
+      expect(plugin.extensions.list.value.some((e) => e.id === 'viewer')).toBe(true);
+      // nothing loaded: Home open at start, the glass mark's stage, no toolbar
+      expect(viewer.shell.layout.value.rail).toBe(true);
+      expect(root.querySelector('[data-msui-stage]')).toBeTruthy();
+      expect(root.querySelector('[data-msui-stage] [role="toolbar"]')).toBeNull();
+    } finally {
+      await viewer.dispose();
+    }
+    expect(el.childElementCount).toBe(0);
+    expect(plugin.commands.get('view.open')).toBeUndefined();
+    expect(plugin.extensions.list.value.some((e) => e.id === 'viewer')).toBe(false);
+    el.remove();
+  });
+
+  it('places the hover label by the spec: the bottom right by default, the top right or beside the pointer', async () => {
+    expect(DefaultStructViewerSpec().hoverLabel).toBe('bottom-right');
+    expect(['bottom-right', 'top-right', 'cursor', 'auto', undefined].map((p) => hoverPlacement(p as never))).toEqual([
+      'corner',
+      'top-right',
+      'cursor',
+      'auto',
+      'corner',
+    ]);
+    for (const [place, at] of [
+      [undefined, 'corner'],
+      ['top-right', 'top-right'],
+      ['cursor', 'cursor'],
+    ] as const) {
+      const el = host();
+      const spec = { ...DefaultStructViewerSpec(), ...(place ? { hoverLabel: place } : {}) };
+      if (!place) delete (spec as { hoverLabel?: unknown }).hoverLabel;
+      const viewer = await createStructViewer(plugin, el, spec);
+      try {
+        // a small stage keeps a chosen place (`auto` alone moves it there)
+        viewer.stage.setSize(400, 300);
+        expect(viewer.stage.hoverAt.value).toBe(at);
+      } finally {
+        await viewer.dispose();
+        el.remove();
+      }
+    }
+  });
+
+  it('a part id nobody contributes fails creation naming it, and leaves nothing (EC-221)', async () => {
+    const el = host();
+    const spec: StructViewerSpec = { ...DefaultStructViewerSpec(), tabs: ['core.tab.scene', 'host.tab.notes'] };
+    await expect(createStructViewer(plugin, el, spec)).rejects.toMatchObject({
+      code: 'struct.viewer.unknown-part',
+      data: { id: 'host.tab.notes' },
+    });
+    expect(el.childElementCount).toBe(0);
+    expect(plugin.commands.get('view.open')).toBeUndefined();
+    await expect(
+      createStructViewer(plugin, el, { ...DefaultStructViewerSpec(), overrides: { 'core.tab.nope': null } }),
+    ).rejects.toMatchObject({ code: 'struct.viewer.unknown-override' });
+    el.remove();
+  });
+
+  it("orders tabs by id with '...' for the rest; an override removes a part, even one a list names", () => {
+    const d = DefaultStructViewerSpec();
+    const r = resolvePlaces({
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'rail-tab', id: 'host.tab.notes', label: 'Notes', icon: 'pencil', view: { mount: () => () => {} } },
+      ],
+      tabs: ['core.tab.home', 'host.tab.notes', 'core.tab.snapshots', '...'],
+      overrides: { 'core.tab.snapshots': null, 'core.tab.help': { label: 'Docs' } },
+    });
+    expect(r.tabs.map((t) => t.id)).toEqual([
+      'core.tab.home',
+      'host.tab.notes',
+      'core.tab.scene',
+      'core.tab.selection',
+      'core.tab.state-tree',
+      'core.tab.animation',
+      'core.tab.export',
+      'core.tab.history',
+      'core.tab.settings',
+      'core.tab.help',
+    ]);
+    expect(r.tabs.at(-1)?.label).toBe('Docs');
+    expect(() => resolvePlaces({ ...d, cards: ['...', '...'] })).toThrow(/more than once/);
+  });
+
+  it('a second viewer over one plugin fails with its code, the first untouched', async () => {
+    const a = host();
+    const first = await createStructViewer(plugin, a);
+    const b = host();
+    try {
+      await expect(createStructViewer(plugin, b)).rejects.toMatchObject({ code: 'struct.viewer.plugin-taken' });
+      expect(b.childElementCount).toBe(0);
+      expect(plugin.commands.get('view.open')).toBeDefined();
+    } finally {
+      await first.dispose();
+      a.remove();
+      b.remove();
+    }
+  });
+
+  it('works over the minimal plugin: what it lacks is not shown', async () => {
+    const minimal = await testStructPlugin();
+    const el = host();
+    const viewer = await createStructViewer(minimal, el);
+    try {
+      flush();
+      expect(minimal.commands.get('view.expand')).toBeDefined();
+      expect(viewer.root.isConnected).toBe(true);
+    } finally {
+      await viewer.dispose();
+      await minimal.dispose();
+      el.remove();
+    }
+  });
+});

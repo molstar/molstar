@@ -5,9 +5,9 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { HeaderPartsOf, Hit as RenderHit } from '@molstar/seqx-core/render';
+import type { HeaderPartsOf, Hit as RenderHit } from '@molstar/seq-core/render';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
-import { describerFor } from '@molstar/seqx-viewer/describe';
+import { describerFor } from '@molstar/seq-viewer/describe';
 import {
   type HeaderActionEntry,
   type HeaderEntry,
@@ -21,9 +21,9 @@ import {
   type HeaderPartsState,
   type HeaderTarget,
   type HeadersParams,
-} from '@molstar/seqx-viewer/header-entries';
-import type { BehaviorContext, BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-viewer/header-entries';
+import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { HeaderExtras } from './header-extras.js';
 import type { ThemingBehavior } from './theming.js';
 
@@ -364,7 +364,7 @@ function headersBehavior(context: BehaviorContext, params: HeadersParams = {}): 
       // (a lazy chunk, loaded at the mount)
       let stopGestures: (() => void) | undefined;
       let detached = false;
-      lazy(import('@molstar/seqx-viewer/header-gestures'), (m) => {
+      lazy(import('@molstar/seq-viewer/header-gestures'), (m) => {
         if (detached) return;
         stopGestures = m.headerGestures(
           container,

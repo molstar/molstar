@@ -11,8 +11,8 @@
 // tracks are hidden while scrolled; the keyboard cursor on a rows band below the cap scrolls the section to its row.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Rail, SectionLayout } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Rail, SectionLayout } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HoverProvider, NavigateProvider } from '../behaviors/providers.js';
 import { viewerItem } from '../config.js';

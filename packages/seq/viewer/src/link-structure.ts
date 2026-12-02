@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-viewer/link-structure (_spec/README.md "Structure link"): the wiring between a viewer and a structure
+// @molstar/seq-viewer/link-structure (_spec/README.md "Structure link"): the wiring between a viewer and a structure
 // viewer a host translates for (its `side`, plain data): the viewer's hover, selection and jumps out as targets on
-// units, the side's hover, selection and focus in, through `@molstar/seqx-core/structure`. What it adds over the
+// units, the side's hover, selection and focus in, through `@molstar/seq-core/structure`. What it adds over the
 // viewer's events is per link: echoes never sent back, one selection message a frame, a stale `null` ignored, the
 // clearing at either end. No behavior, no port: a host that never calls it carries none of it.
 
@@ -17,7 +17,7 @@ import {
   location,
   locationsEqual,
   unionLocations,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import {
   DefaultSyncLimits,
   fromUnits,
@@ -26,17 +26,30 @@ import {
   type StructureTarget,
   type SyncLimits,
   toUnits,
-} from '@molstar/seqx-core/structure';
+} from '@molstar/seq-core/structure';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
+import type { PickModifiers } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 export type { StructureBinding, StructureTarget, SyncLimits };
+
+/** A side's channel's own color and display name (`Emphasized.color`, `label`). */
+export interface ChannelLook {
+  readonly color?: string;
+  readonly label?: string;
+}
 
 /** A structure viewer as its host translates it: what Seq\* tells it, and its own events. */
 export interface StructureSide {
   /** Seq\*'s hover, selection and jumps, as targets on units (`null`: cleared). */
   highlight(target: StructureTarget | null): void;
   select(target: StructureTarget | null): void;
+  /**
+   * A click the side decides (the `select` behavior's `clicks: 'pick'`): what it picks on units, the modifiers held and
+   * the click's count (2: a double-click's second, for the side's double-click), at once; Seq*'s selection unchanged,
+   * the side's own back through `onSelect`.
+   */
+  pick?(target: StructureTarget, modifiers: PickModifiers, count: 1 | 2): void;
   focus(target: StructureTarget, options: { readonly durationMs: number }): void;
   /** The structure viewer's own events, translated by the host; each returns its unsubscribe. */
   /**
@@ -46,6 +59,13 @@ export interface StructureSide {
   onHover?(fn: (target: StructureTarget | null, at?: number) => void): () => void;
   onSelect?(fn: (target: StructureTarget | null) => void): () => void;
   onFocus?(fn: (target: StructureTarget) => void): () => void;
+  /**
+   * The structure viewer's own lit ranges (a box's two tones), each on a highlight channel of Seq\*'s by name: drawn in
+   * `look.color` when given (spelled as `config.highlight.colors`' values: `#rrggbb`, `token:<name>`), else
+   * `config.highlight.colors[channel]`, named `look.label` in the legend (else the channel's name); `null` clears that
+   * channel. Cleared with the link.
+   */
+  onChannel?(fn: (channel: string, target: StructureTarget | null, look?: ChannelLook) => void): () => void;
   /** Aborted when the structure viewer goes: the link clears and disposes itself. */
   readonly signal?: AbortSignal;
 }
@@ -97,6 +117,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
   let selectionDue: number | undefined;
   /** While a message from the side is applied: what it moves is not sent back. */
   let inbound = false;
+  let inboundJump: number | undefined;
 
   const model = (): StructureModel => {
     const m = viewer.spec.model.value;
@@ -145,6 +166,8 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       fn();
     } finally {
       inbound = false;
+      // a jump the side's focus made, told after this returns when it arrived inside a flush: never sent back
+      inboundJump = viewer.view.jumps.value;
     }
   };
 
@@ -191,11 +214,21 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       }),
     );
 
+  // a click the side decides: told at once, on units (nothing when it names no unit)
+  if (out(options.select) && side.pick)
+    offs.push(
+      viewer.selection.picked.listen((p) => {
+        if (disposed || !p) return;
+        const t = onUnits(p.shown, selectLimits);
+        if (t) side.pick!(t, p.modifiers, p.count);
+      }),
+    );
+
   if (out(options.focus))
     offs.push(
       viewer.view.jumps.listen(() => {
         const j = viewer.view.lastJump;
-        if (inbound || !j?.location) return;
+        if (inbound || viewer.view.jumps.value === inboundJump || !j?.location) return;
         if ((j.kind === 'back' || j.kind === 'forward') && !followJumps) return;
         const t = onUnits(j.location, selectLimits);
         if (t) side.focus(t, { durationMs: j.durationMs });
@@ -258,6 +291,29 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       ),
     );
 
+  // the side's own channels, lit in theirs (never sent back: Seq*'s highlight channels go nowhere)
+  const channels = new Set<string>();
+  if (side.onChannel)
+    offs.push(
+      side.onChannel((channel, target, look) => {
+        if (disposed) return;
+        const loc = target ? onSequences(target) : undefined;
+        if (!loc || isEmptyLocation(loc)) {
+          channels.delete(channel);
+          viewer.highlight.clear(channel);
+          return;
+        }
+        channels.add(channel);
+        viewer.highlight.set(channel, {
+          elements: EmptyKeys,
+          location: loc,
+          shown: loc,
+          ...(look?.color === undefined ? {} : { color: look.color }),
+          ...(look?.label === undefined ? {} : { label: look.label }),
+        });
+      }),
+    );
+
   // ---- the end: the disposer, the side going, the viewer retiring ----
 
   const dispose = () => {
@@ -268,6 +324,8 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
     if (out(options.hover)) side.highlight(null);
     if (out(options.select)) side.select(null);
     viewer.hover.clear(owner);
+    for (const c of channels) viewer.highlight.clear(c);
+    channels.clear();
   };
   const ends = [side.signal, viewer.retiredSignal];
   for (const s of ends) {

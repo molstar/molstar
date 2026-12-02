@@ -8,8 +8,8 @@
 // through the layer's own scale, over the data and under the hover, never hit; outside a closed domain not drawn and
 // said once, inside an open one part of it; its label at the well's right end; the accessible words.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { contrastRgba } from '@molstar/seqx-core/theme/index';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { contrastRgba } from '@molstar/seq-core/theme/index';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, hitView, LightTokens, type ValuesLay } from '../index.js';
 import { renderSvg } from '../render-svg.js';

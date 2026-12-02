@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Hit, type ItemDescription, type LayerType, type SchemeEntry } from '@molstar/seqx-core/extension';
-import type { BehaviorProvider, SeqViewerExtension } from '@molstar/seqx-viewer';
-import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
+import { type Hit, type ItemDescription, type LayerType, type SchemeEntry } from '@molstar/seq-core/extension';
+import type { BehaviorProvider, SeqViewerExtension } from '@molstar/seq-viewer';
+import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 
 // An example extension, written as an outside package writes one (the core's contract from its one entry,
-// `@molstar/seqx-core/extension`; the viewer's maker and descriptor type): a layer type with a plain param, a key it
+// `@molstar/seq-core/extension`; the viewer's maker and descriptor type): a layer type with a plain param, a key it
 // reads on a built-in section, a scheme, a command (from its behavior) and a binding. Its id, `demo`, its namespace.
 
 /** What the lollipops read of their data: each item's extent and key (inline ranges). */

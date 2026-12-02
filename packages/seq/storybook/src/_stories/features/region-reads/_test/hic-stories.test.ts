@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { gridCellHover } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { gridCellHover } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openHic } from '../openings.js';
 import { advance, drawn, exported, imageColours, openRegion } from './region-twin.js';

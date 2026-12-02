@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Hit as RenderHit } from '@molstar/seqx-core/render';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import type { Hit as RenderHit } from '@molstar/seq-core/render';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { hoverBehavior } from '../behaviors/hover.js';
 import { bindingTable, DefaultBindings } from '../bindings.js';

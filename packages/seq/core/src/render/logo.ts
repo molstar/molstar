@@ -5,10 +5,10 @@
  */
 
 import { issueOf } from '@molstar/core/repr/tree';
-import { DefaultMaxBlockValues } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { type Channel, glyphAgainst } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { type Channel, glyphAgainst } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { channelForms, type LayerChannels, PlainDatum } from './channels.js';
 import { DefaultRenderConfig, type RenderConfig } from './config.js';

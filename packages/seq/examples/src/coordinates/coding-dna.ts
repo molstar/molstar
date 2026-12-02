@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { translateCodon } from '@molstar/seqx-core/resolve';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { translateCodon } from '@molstar/seq-core/resolve';
 
 // A protein over its coding DNA (the old Seq*'s case 14): one gene section on the plus strand in genomic order, the
 // whole fragment shown (the UTRs and the intron not collapsed), the protein's letters a codon wide through a codon map

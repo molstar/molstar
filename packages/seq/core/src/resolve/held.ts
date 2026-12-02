@@ -8,7 +8,7 @@
 // `grid` node's values, read once from the spec into typed arrays (typed arrays by reference) and kept with the entry,
 // never through the store: they are inline, and read by region only with the Genomes milestone.
 
-import { DefaultMaxBlockValues } from '@molstar/seqx-core/data';
+import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
 import { type Issue, issueOf, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { ResolveIssues } from './issues.js';
 

@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, type RangesList, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime, readRecords } from '@molstar/seqx-core/data/records';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, type RangesList, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime, readRecords } from '@molstar/seq-core/data/records';
 import {
   bundledTextMetrics,
   hitView,
@@ -18,7 +18,7 @@ import {
   type RingPlacement,
   recordDrawLists,
   openModel,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import {
   Cdk2,
@@ -40,7 +40,7 @@ import { deriveFeatures, PlasmidLength, RotatedOrigin, rotate } from '../plasmid
 import { publishedLetters } from './plasmid-helpers.js';
 import { FilesViews, TableFiles } from '../views.js';
 
-// The Files dataset (seqx-core _spec "Data", Records): the committed files are what their generators write, p53's
+// The Files dataset (seq-core _spec "Data", Records): the committed files are what their generators write, p53's
 // UniProt entry and its variants are recorded files listed in `sources.json` (under the bounds, with an allowed
 // licence), the entry read by the records runtime says what UniProt says (393 residues; R175, R248 and R273 inside the
 // DNA-binding domain), every form of the domains table draws the same, and the plasmid's GFF3 draws a feature across
@@ -83,7 +83,7 @@ describe('the fixtures', () => {
     }[];
     expect(rows.map((r) => r.file)).toEqual([`files/${ManySequencesFile}`]);
     const bytes = readFileSync(dir(ManySequencesFile));
-    expect(rows[0].licence).toEqual(['LicenseRef-seqx-generated']);
+    expect(rows[0].licence).toEqual(['LicenseRef-seq-generated']);
     expect(rows[0].bytesFixture).toBe(bytes.byteLength);
     expect(rows[0].sha256Fixture).toBe(sha256(bytes));
   });

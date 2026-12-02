@@ -170,6 +170,19 @@ export class Stepper implements StepperModel {
 }
 
 /**
+ * Does the description's first heading repeat the step's title? Trimmed, case and whitespace aside, either one a prefix
+ * of the other ("ATP binding" and "ATP Binding [1/2]"). A card that says so drops its title and keeps the heading (the
+ * description's words, in its own type). Without a heading or a title: no.
+ */
+export function headingRepeatsTitle(markdown: string | undefined, title: string | undefined): boolean {
+  const m = /^\s*#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/.exec(markdown ?? '');
+  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+  const heading = m ? norm(m[1]) : '';
+  const said = norm(title ?? '');
+  return !!heading && !!said && (heading.startsWith(said) || said.startsWith(heading));
+}
+
+/**
  * A description without its first heading when that says nothing the step's title (shown above it) does not: the same
  * words, or fewer of them ("ATP Binding" under "ATP Binding [1/2]"), case, markdown marks, punctuation and a part
  * counter ("[1/2]", "(2/5)") aside. A heading that says more stays.

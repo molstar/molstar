@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { Coverage, PairsList, SeqData, SeqPair, SystemInfo } from '@molstar/seqx-core/data';
+import type { Coverage, PairsList, SeqData, SeqPair, SystemInfo } from '@molstar/seq-core/data';
 
 // A generated synteny alignment between two toy genomes (Features/Region reads): aligned
 // blocks as sided pairs in the `seq` format, a pair the block's extent on genome A and on genome B (the `a` side names

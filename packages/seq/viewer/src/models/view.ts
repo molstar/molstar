@@ -21,9 +21,9 @@ import {
   type SectionNav,
   type StepDir,
   TracksLayout,
-} from '@molstar/seqx-core/render';
-import type { Location } from '@molstar/seqx-core/query';
-import type { BandViewport } from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
+import type { Location } from '@molstar/seq-core/query';
+import type { BandViewport } from '@molstar/seq-core/render';
 import {
   type Axis,
   blockSpan,
@@ -34,9 +34,9 @@ import {
   type ResolvedView,
   resolveView,
   resolveViews,
-} from '@molstar/seqx-core/view';
-import { openedModel, type Overlay, type StaticModel } from '@molstar/seqx-core/resolve';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
+} from '@molstar/seq-core/view';
+import { openedModel, type Overlay, type StaticModel } from '@molstar/seq-core/resolve';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
 import { axisTotal } from './axis.js';
 import { BridgeView } from './bridge-hooks.js';
 import type { SpecModel } from './spec.js';

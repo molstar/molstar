@@ -14,14 +14,21 @@ export const classes = {
   'canvas': 'msui-stage-canvas',
   'chips': 'msui-stage-chips',
   'corner': 'msui-stage-corner',
+  'hint': 'msui-stage-hint',
+  'hintKey': 'msui-stage-hintKey',
+  'hintStatus': 'msui-stage-hintStatus',
+  'hintText': 'msui-stage-hintText',
+  'hintTitle': 'msui-stage-hintTitle',
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
   'overlays': 'msui-stage-overlays',
+  'row': 'msui-stage-row',
   'slot': 'msui-stage-slot',
   'stage': 'msui-stage-stage',
   'status': 'msui-stage-status',
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
+  'topRight': 'msui-stage-topRight',
 } as const;
 
 defineStyles('stage/stage.module.css', `@layer msui.components {
@@ -48,6 +55,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   &[data-quiet] {
     opacity: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -102,6 +114,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   justify-items: start;
   gap: var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-stage-edge));
+  grid-template-columns: minmax(0, auto);
   display: grid;
   position: absolute;
 }
@@ -129,6 +142,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-chips {
+  min-width: var(--msui-stage-reserve, 0px);
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
@@ -146,6 +160,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   position: relative;
 }
 
+.msui-stage-row {
+  justify-content: flex-end;
+  align-items: end;
+  gap: var(--msui-space-2);
+  margin-right: var(--msui-space-2);
+  pointer-events: none;
+  flex-wrap: wrap-reverse;
+  min-width: 0;
+  display: flex;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 .msui-stage-tools {
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
   display: flex;
@@ -161,6 +190,12 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
+.msui-stage-bottom:has( > .msui-stage-corner > .msui-stage-row > *) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "status status"
+                       "chips corner";
+}
+
 .msui-stage-stage[data-compact] {
   & .msui-stage-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -170,12 +205,69 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-chips {
     justify-content: flex-start;
+    min-width: 0;
   }
 }
 
 .msui-stage-overlays {
   position: absolute;
   inset: 0;
+}
+
+.msui-stage-topRight {
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
+  right: var(--msui-stage-edge, var(--msui-space-2));
+  align-items: flex-end;
+  gap: var(--msui-space-2);
+  max-width: min(calc(70 * var(--msui-unit)), 60%);
+  flex-direction: column;
+  display: flex;
+  position: absolute;
+}
+
+.msui-stage-hint {
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  z-index: var(--msui-z-raised, 1);
+  align-items: center;
+  gap: var(--msui-space-2);
+  max-width: calc(100% - 2 * var(--msui-space-3));
+  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  width: max-content;
+  display: flex;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.msui-stage-hintText {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.msui-stage-hintTitle {
+  font-weight: var(--msui-weight-strong);
+}
+
+.msui-stage-hintStatus {
+  color: var(--msui-text-muted);
+}
+
+.msui-stage-hintKey {
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+  color: var(--msui-text-muted);
+  font-family: inherit;
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-sm);
+  flex: none;
 }
 }
 `);

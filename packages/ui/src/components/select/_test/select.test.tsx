@@ -9,16 +9,17 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../../testing/popovers.js';
 import { flush as flushDom, render, Show } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Floating, MenuPopover, OptionList, Select } from '../select.js';
 
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
 beforeAll(() => {
-  // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`, and nothing in it takes the focus.
-  const style = document.createElement('style');
-  style.textContent = '[popover] { display: block !important; }';
-  document.head.append(style);
+  removePopoverStyle = showPopovers();
 });
 
 const key = (el: Element, k: string) =>
@@ -31,6 +32,184 @@ afterEach(() => {
 });
 
 describe('Select', () => {
+  it('a disabled option is listed greyed with its reason, and a press on it picks nothing', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    flushDom();
+    await flush();
+    const beta = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')][1];
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(beta.getAttribute('data-tip')).toBe('Needs two');
+    beta.click();
+    flushDom();
+    expect(value.value).toBe('a');
+    expect(container.querySelector('[role=listbox]')).not.toBeNull();
+  });
+
+  it('a disabled option: its label its name, its reason its description; the keyboard skips it', async () => {
+    const value = state('b');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ b: 'Needs two', c: 'Needs three' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+            ['d', 'Delta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    flushDom();
+    await flush();
+    const options = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+    const [alpha, beta, , delta] = options;
+    const byId = (ids: string | null) =>
+      (ids ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' ');
+    // The reason shows in the row and is its description; the name is the label alone.
+    expect(byId(beta.getAttribute('aria-labelledby'))).toBe('Beta');
+    expect(byId(beta.getAttribute('aria-describedby'))).toBe('Needs two');
+    expect(beta.textContent).toContain('Needs two');
+    expect(alpha.hasAttribute('aria-describedby')).toBe(false);
+    // The current option is unavailable: the focus goes to the first that is.
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'ArrowDown');
+    expect(document.activeElement).toBe(delta);
+    key(delta, 'ArrowUp');
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'End');
+    expect(document.activeElement).toBe(delta);
+    key(delta, 'Enter');
+    delta.click();
+    expect(value.value).toBe('d');
+  });
+
+  it('a press on a disabled option leaves the focus where it was; the arrows go on from there', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const [alpha, beta, gamma] = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+    expect(document.activeElement).toBe(alpha);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    beta.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    beta.click();
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'ArrowDown');
+    expect(document.activeElement).toBe(gamma);
+  });
+
+  it('every option disabled: the list itself takes the focus, and Escape closes it', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ a: 'No', b: 'Neither' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    const button = container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!;
+    button.click();
+    await flush();
+    const listbox = container.querySelector<HTMLElement>('[role=listbox]')!;
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'ArrowDown');
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'Escape');
+    flushDom();
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('the unavailable options follow their state while the list is open', async () => {
+    const disabled = state<Record<string, string> | undefined>(undefined);
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={disabled}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const beta = container.querySelectorAll<HTMLButtonElement>('[role=option]')[1];
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    disabled.set({ b: 'Needs two' });
+    flushDom();
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(beta.getAttribute('aria-describedby')!)?.textContent).toBe('Needs two');
+    disabled.set(undefined);
+    flushDom();
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    expect(beta.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('inline (`over={false}`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
     const value = state('b');
     const container = document.createElement('div');
@@ -321,6 +500,35 @@ describe('Floating', () => {
     width = 150;
     callback!();
     expect(floating.style.width).toBe('150px');
+  });
+
+  it('hides while its anchor is out of the window, and shows when it is back', async () => {
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    let top = 100;
+    anchor.getBoundingClientRect = () =>
+      ({ top, bottom: top + 20, left: 10, right: 110, width: 100, height: 20, x: 10, y: top }) as DOMRect;
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Floating anchor={anchor}>
+          <div />
+        </Floating>
+      ),
+      container,
+    );
+    const floating = container.firstElementChild as HTMLElement;
+    await flush();
+    expect(floating.hidden).toBe(false);
+    top = -50;
+    window.dispatchEvent(new Event('scroll'));
+    expect(floating.hidden).toBe(true);
+    top = 100;
+    window.dispatchEvent(new Event('scroll'));
+    expect(floating.hidden).toBe(false);
+    container.remove();
+    anchor.remove();
   });
 
   it('over: centers the current option on its anchor, measured once', async () => {

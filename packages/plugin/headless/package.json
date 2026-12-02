@@ -41,10 +41,11 @@
     "rxjs": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/model": "workspace:*",
+    "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "@molstar/model": "workspace:*"
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "gl": ">=6 <9",

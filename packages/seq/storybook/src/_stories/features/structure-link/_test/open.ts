@@ -5,11 +5,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { ExampleView } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { vi } from 'vitest';
 import type { ChainTable } from '../../../support/fake-structure/chain-table.js';

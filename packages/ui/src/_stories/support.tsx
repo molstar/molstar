@@ -35,6 +35,27 @@ export const note = 'margin: 0; color: var(--msui-text-muted);';
 export const grid =
   'display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--msui-space-4);';
 
+/**
+ * The same content in the light and the dark theme side by side (each a subtree with its own theme on its base color),
+ * wrapping under each other where the page is narrow.
+ */
+export function ThemePair(props: { children: () => Child }) {
+  const side = (theme: 'light' | 'dark') => (
+    <div
+      data-msui-theme={theme}
+      style="display: grid; gap: var(--msui-space-2); align-content: start; padding: var(--msui-space-3); background: var(--msui-bg); color: var(--msui-text);"
+    >
+      {props.children()}
+    </div>
+  );
+  return (
+    <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-3); align-items: start;">
+      {side('light')}
+      {side('dark')}
+    </div>
+  );
+}
+
 export function Heading(props: { children: Child }) {
   return <h3 style={heading}>{props.children}</h3>;
 }

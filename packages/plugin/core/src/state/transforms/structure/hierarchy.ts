@@ -398,21 +398,57 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
     return Task.create('Custom Props', async (taskCtx) => {
       // the references are on the model they were added to (a new frame of another topology has its own properties)
       for (const name of oldParams.autoAttach) {
-        const property = ctx.customModelProperties.get(name);
+        const property = registered(ctx.customModelProperties, name);
         if (!property) continue;
         b.data.customProperties.reference(property.descriptor, false);
       }
       b.data = a.data;
       b.label = a.label;
       b.description = a.description;
+      // a property the params no longer name (an undo of its first set, a replay) reads its defaults again
+      resetProperties(ctx.customModelProperties, a.data, unnamed(oldParams, newParams));
       await attachModelProps(a.data, ctx, taskCtx, newParams);
       return StateTransformer.UpdateResult.Updated;
     });
   },
-  dispose({ b }) {
-    b?.data.customProperties.dispose();
+  dispose({ b, params }, ctx: PluginContext) {
+    if (!b) return;
+    // a decorator taken out (an undo of its insertion) leaves the model: what it set goes back to the defaults
+    resetProperties(ctx.customModelProperties, b.data, params?.properties);
+    b.data.customProperties.dispose();
   },
 });
+
+/** A registry's provider by name, none when it is not registered (an extension that unmounted, or not yet loaded). */
+function registered<T>(registry: { get(name: string): T }, name: string): T | undefined {
+  try {
+    return registry.get(name);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Sets each named property back to its defaults: a property its properties node no longer names was never set
+ * through it, so it reads its defaults (the node gone, or its params without it: an undo, a replay).
+ */
+function resetProperties(
+  registry: { get(name: string): { defaultParams: PD.Params; set(data: any, props: any): void } | undefined },
+  data: unknown,
+  names: Iterable<string> | object | undefined,
+) {
+  if (!names) return;
+  for (const name of Symbol.iterator in (names as object) ? (names as Iterable<string>) : Object.keys(names)) {
+    const property = registered(registry, name);
+    if (property) property.set(data, PD.getDefaultValues(property.defaultParams));
+  }
+}
+
+/** The property names the old params name and the new ones do not. */
+function unnamed(oldParams: { properties?: object } | undefined, newParams: { properties?: object } | undefined) {
+  const now = newParams?.properties ?? {};
+  return Object.keys(oldParams?.properties ?? {}).filter((name) => !(name in now));
+}
 
 async function attachModelProps(
   model: Model,
@@ -423,7 +459,9 @@ async function attachModelProps(
   const propertyCtx = { runtime: taskCtx, assetManager: ctx.managers.asset, errorContext: ctx.errorContext };
   const { autoAttach, properties } = params;
   for (const name of Object.keys(properties)) {
-    const property = ctx.customModelProperties.get(name)!;
+    // its owner unmounted (an extension): skipped, the rest attached
+    const property = registered(ctx.customModelProperties, name);
+    if (!property) continue;
     const props = properties[name];
     if (autoAttach.includes(name) || property.isHidden) {
       try {
@@ -463,7 +501,7 @@ const CustomStructureProperties = PluginStateTransform.BuiltIn({
         b.data.customPropertyDescriptors.dispose();
       } else {
         for (const name of oldParams.autoAttach) {
-          const property = ctx.customStructureProperties.get(name);
+          const property = registered(ctx.customStructureProperties, name);
           if (!property) continue;
           a.data.customPropertyDescriptors.reference(property.descriptor, false);
         }
@@ -471,12 +509,17 @@ const CustomStructureProperties = PluginStateTransform.BuiltIn({
       b.data = a.data;
       b.label = a.label;
       b.description = a.description;
+      // a property the params no longer name (an undo of its first set, a replay) reads its defaults again
+      resetProperties(ctx.customStructureProperties, a.data.root, unnamed(oldParams, newParams));
       await attachStructureProps(a.data.root, ctx, taskCtx, newParams);
       return StateTransformer.UpdateResult.Updated;
     });
   },
-  dispose({ b }) {
-    b?.data.customPropertyDescriptors.dispose();
+  dispose({ b, params }, ctx: PluginContext) {
+    if (!b) return;
+    // a decorator taken out (an undo of its insertion) leaves the structure: what it set goes back to the defaults
+    resetProperties(ctx.customStructureProperties, b.data.root, params?.properties);
+    b.data.customPropertyDescriptors.dispose();
   },
 });
 
@@ -489,7 +532,9 @@ async function attachStructureProps(
   const propertyCtx = { runtime: taskCtx, assetManager: ctx.managers.asset, errorContext: ctx.errorContext };
   const { autoAttach, properties } = params;
   for (const name of Object.keys(properties)) {
-    const property = ctx.customStructureProperties.get(name)!;
+    // its owner unmounted (an extension): skipped, the rest attached
+    const property = registered(ctx.customStructureProperties, name);
+    if (!property) continue;
     const props = properties[name];
     if (autoAttach.includes(name) || property.isHidden) {
       try {

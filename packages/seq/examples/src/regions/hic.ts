@@ -5,7 +5,7 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import type { Coverage, GridDense, SeqData, SeqPair, ShapeInfo } from '@molstar/seqx-core/data';
+import type { Coverage, GridDense, SeqData, SeqPair, ShapeInfo } from '@molstar/seq-core/data';
 
 // A generated Hi-C over a toy assembly (Features/Region reads): a symmetric contact
 // map as counts, the upper triangle's block pairs served (a chromosome with itself whole, a pair of chromosomes once),

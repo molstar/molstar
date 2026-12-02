@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { columnValues } from '@molstar/core/repr/tree';
 import { bgzip } from '@molstar/test-harness/genome/bgzf-writer';
+import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it, vi } from 'vitest';
 import { sourceSuite } from '../../data/_test/source-suite.js';
 import { delayedRuntime } from '../../data/async-source.js';
@@ -456,15 +457,16 @@ describe('chrom.sizes (EC-188)', () => {
 });
 
 describe('chrom.sizes at scale', () => {
-  it('20,000 lines read in one pass (a name seen kept in a set, not searched for: 1M in the heavy lane)', async () => {
-    const text = Array.from({ length: 20_000 }, (_, i) => `ctg${i}\t${1000 + i}`).join('\n');
-    const t0 = performance.now();
-    const s = await BedRuntime.open(entry('chrom-sizes'), context({ f: `${text}\nctg5\t9\n` }));
-    // generous: quadratic took seconds here (80,000 lines 16.9 s); linear a few tens of ms
-    expect(performance.now() - t0).toBeLessThan(1500);
-    expect(s.coverage.systems.length).toBe(20_000);
-    expect(s.issues?.map((i) => i.message)).toEqual(['A name again (the first kept): 1 (line 20001)']);
-  });
+  itWithin(
+    '20,000 lines read in one pass (a name seen kept in a set, not searched for: 1M in the heavy lane)',
+    async (within) => {
+      const text = Array.from({ length: 20_000 }, (_, i) => `ctg${i}\t${1000 + i}`).join('\n');
+      // generous: quadratic took seconds here (80,000 lines 16.9 s); linear a few tens of ms
+      const s = await within(1500, () => BedRuntime.open(entry('chrom-sizes'), context({ f: `${text}\nctg5\t9\n` })));
+      expect(s.coverage.systems.length).toBe(20_000);
+      expect(s.issues?.map((i) => i.message)).toEqual(['A name again (the first kept): 1 (line 20001)']);
+    },
+  );
 });
 
 describe('BEDPE: read whole, indexed by both ends (EC-206, EC-208)', () => {

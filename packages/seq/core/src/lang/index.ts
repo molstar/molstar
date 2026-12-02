@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/lang: SeqViewSpec as a description on `@molstar/core/repr` (the kinds, their params), the
+// @molstar/seq-core/lang: SeqViewSpec as a description on `@molstar/core/repr` (the kinds, their params), the
 // language builder, the `seq.lang.*` issue catalog, the language-level checks and user-defined refs (_spec/README.md).
 
 export {

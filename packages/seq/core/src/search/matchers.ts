@@ -12,7 +12,7 @@
 import type { Issue } from '@molstar/core/repr/tree';
 import { issueOf } from '@molstar/core/repr/tree';
 import type { SequenceAlphabet } from '@molstar/core/util/sequence-constants';
-import { Iupac } from '@molstar/seqx-core/resolve/codon';
+import { Iupac } from '@molstar/seq-core/resolve/codon';
 import { SearchIssues } from './issues.js';
 import { kernelMatcher } from './kernel-matcher.js';
 import { classKernel, classMasks, exactKernel } from './kernels.js';

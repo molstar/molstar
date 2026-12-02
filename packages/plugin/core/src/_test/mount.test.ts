@@ -6,6 +6,7 @@
 
 // @vitest-environment jsdom
 
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { PluginContext } from '@molstar/plugin/context';
@@ -40,7 +41,7 @@ describe('mounting while the graphics context is made', () => {
     const { create, context, settle } = deferredCreate();
     const plugin = await createPlugin();
     const mounted = plugin.mountAsync(document.createElement('div'));
-    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    await until(() => expect(create).toHaveBeenCalled());
     plugin.dispose();
     settle(true);
     expect(await mounted).toBe(false);
@@ -57,7 +58,7 @@ describe('mounting while the graphics context is made', () => {
     // e.g. React StrictMode: mounted, unmounted (nothing to unmount yet), mounted again
     plugin.unmount();
     const second = plugin.mountAsync(target);
-    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    await until(() => expect(create).toHaveBeenCalled());
     settle(false);
     expect(await Promise.all([first, second])).toEqual([false, false]);
     expect(create).toHaveBeenCalledTimes(1);

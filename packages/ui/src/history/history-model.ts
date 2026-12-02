@@ -51,6 +51,8 @@ export interface HistoryStep {
   readonly id: number;
   /** What it did ("Change background"): History's row and the Undo button's tooltip. */
   readonly label: string;
+  /** What it changed ("Chain A", "1CBS"): History's row says it beside the label (history §4); absent: the label alone. */
+  readonly target?: string;
   readonly origin: HistoryOrigin;
   /** When it started (ms, the model's `now`). */
   readonly time: number;
@@ -65,6 +67,8 @@ export interface HistoryStep {
   readonly droppedRuns: number;
   /** The latest `count` runs listed, oldest first, without copying the rest (a view's capped rows). */
   lastRuns(count: number): readonly string[];
+  /** The earliest `count` runs listed, in order, without copying the rest (a folded step's first rows). */
+  firstRuns?(count: number): readonly string[];
   /** Why Undo cannot restore it (a change outside the history after it, too large); undefined: it can. */
   readonly unsafe?: string;
   readonly unsafeCode?: HistoryUnsafeCode;
@@ -209,6 +213,8 @@ export interface RunOptions<T> {
   readonly changed?: boolean | ((value: T) => boolean);
   /** Part of this run or group in progress: no lock, no step of its own. */
   readonly within?: HistoryContext;
+  /** What it changed (history §1: the step's `target`), or a function of the value; a run joining a turn's entry adds none. */
+  readonly target?: string | ((value: T) => string | undefined);
 }
 
 export interface GroupOptions<T> {
@@ -242,6 +248,8 @@ interface Entry<C> {
   log: string[];
   /** Runs dropped before `log[0]` (past `maxRuns`, history §5). */
   base: number;
+  /** An open group's entry: the redo list its first run cleared, given back if the group is discarded (history §1). */
+  redoBefore?: { entry: Entry<C>; after: C }[];
 }
 
 interface OpenGroup {
@@ -267,11 +275,12 @@ export function historyGroupKey(origin: HistoryOrigin): string | undefined {
 const labelOf = <T>(label: string | ((value: T) => string), value: T) =>
   typeof label === 'function' ? label(value) : label;
 
-type StepFields = Omit<HistoryStep, 'runs' | 'runCount' | 'droppedRuns' | 'lastRuns'>;
+type StepFields = Omit<HistoryStep, 'runs' | 'runCount' | 'droppedRuns' | 'lastRuns' | 'firstRuns'>;
 
 /** A step's fields but its runs (read without copying them). */
-function fieldsOf({ id, label, origin, time, unsafe, unsafeCode }: HistoryStep): StepFields {
-  return unsafe === undefined ? { id, label, origin, time } : { id, label, origin, time, unsafe, unsafeCode };
+function fieldsOf({ id, label, target, origin, time, unsafe, unsafeCode }: HistoryStep): StepFields {
+  const base = target === undefined ? { id, label, origin, time } : { id, label, target, origin, time };
+  return unsafe === undefined ? base : { ...base, unsafe, unsafeCode };
 }
 
 /**
@@ -297,6 +306,7 @@ function stepWith(
       return all();
     },
     lastRuns: (count) => (count >= length - from ? all() : log.slice(Math.max(from, length - count), length)),
+    firstRuns: (count) => (count >= length - from ? all() : log.slice(from, from + count)),
   };
 }
 
@@ -437,6 +447,11 @@ export class HistoryModel<C = unknown> {
     return this.#active.size > 0 || this.#restoring.value;
   }
 
+  /** Whether a checkpoint is being restored (an undo, a redo, a rollback): what appears now came back, it is not new. */
+  get restoring(): boolean {
+    return this.#restoring.value;
+  }
+
   /** Whether a context is still in progress (work holding a stale one runs on its own). */
   isActive(context: HistoryContext | undefined): boolean {
     return !!context && this.#active.has(context.id);
@@ -524,7 +539,8 @@ export class HistoryModel<C = unknown> {
         return { value, failed: false, restored: false };
       }
       const runs = [labelOf(label, value), ...active.runs];
-      const step = this.#record(group ? group.label : labelOf(label, value), origin, runs, checkpoint, key);
+      const target = typeof options.target === 'function' ? options.target(value) : options.target;
+      const step = this.#record(group ? group.label : labelOf(label, value), origin, runs, checkpoint, key, target);
       return { value, failed: false, restored: false, step };
     } finally {
       this.#end(active);
@@ -593,16 +609,26 @@ export class HistoryModel<C = unknown> {
   /**
    * Opens a group for an origin's calls (an agent's turn): they join one entry while it is the latest; a call of
    * another origin closes the entry, and the group's next call opens a new one under the same label. Returns its end
-   * (once; a later group of the same origin is not ended by it).
+   * (once; a later group of the same origin is not ended by it). `discard`: its runs were put back (a cancelled drag,
+   * history §1): its entry, while still the latest, is dropped, no step.
    */
-  beginGroup(label: string, origin: HistoryOrigin): () => void {
+  beginGroup(label: string, origin: HistoryOrigin): (options?: { readonly discard?: boolean }) => void {
     const key = historyGroupKey(origin);
     if (!key) throw new Error('beginGroup needs an origin with a turn');
     const group: OpenGroup = { key, label, origin };
     this.#open.set(key, group);
-    return () => {
+    return (options) => {
       if (this.#open.get(key) !== group) return;
       this.#open.delete(key);
+      const top = this.#entries[0];
+      if (options?.discard && top?.openKey === key) {
+        batch(() => {
+          this.#setEntries(this.#entries.slice(1));
+          // no step was made: what Undo took back can be put back as before
+          if (top.redoBefore) this.#setRedo(top.redoBefore);
+          this.#publish();
+        });
+      }
       for (const e of this.#entries) if (e.openKey === key) e.openKey = undefined;
     };
   }
@@ -926,6 +952,7 @@ export class HistoryModel<C = unknown> {
     runs: readonly string[],
     checkpoint: Checkpoint<C>,
     key: string | undefined,
+    target?: string,
   ): HistoryStep | undefined {
     if (checkpoint.epoch < this.#clearedAt) return undefined;
     if (checkpoint.epoch !== this.#epoch) checkpoint = { value: undefined, unsafe: this.#invalid, epoch: this.#epoch };
@@ -946,6 +973,7 @@ export class HistoryModel<C = unknown> {
       {
         id: ++this.#serial,
         label,
+        ...(target ? { target } : {}),
         origin,
         time: this.#options.now(),
         ...(unsafe ? { unsafe: unsafe.text, unsafeCode: unsafe.code } : {}),
@@ -956,10 +984,18 @@ export class HistoryModel<C = unknown> {
       maxRuns,
     );
     batch(() => {
+      const redoBefore = this.#redo;
       // A new step: what Undo took back can no longer be put back.
       this.#setRedo([]);
       this.#setEntries([
-        { step, checkpoint: checkpoint.value, openKey: group ? key : undefined, log, base },
+        {
+          step,
+          checkpoint: checkpoint.value,
+          openKey: group ? key : undefined,
+          log,
+          base,
+          ...(group && redoBefore.length ? { redoBefore } : {}),
+        },
         ...this.#entries,
       ]);
       this.#publish();

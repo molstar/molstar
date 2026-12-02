@@ -8,7 +8,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { IconName } from '../components/icon/icon.js';
+import type { IconRef } from '../components/icon/icon.js';
 import {
   allGroups,
   arrangeGrid,
@@ -38,6 +38,7 @@ import {
   mergeGroup,
   moveInColumn,
   moveView,
+  nodeOf,
   placeWindow,
   type Rect,
   RightGroup,
@@ -131,8 +132,11 @@ export interface PanePort {
   readonly id: string;
   readonly status: ReadonlyState<PaneStatus>;
   readonly insets: ReadonlyState<PaneInsets>;
-  /** Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name. Returns the undo. */
-  setTitle(title: string): () => void;
+  /**
+   * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
+   * snapshot's name, a summary). Returns the undo.
+   */
+  setTitle(title: string | ReadonlyState<string>): () => void;
   /**
    * Shows it alone in the main area, or every pane again (shell §2.1): a pane of the region alone, a window's out of its
    * window over the main area; nothing for a view that is no pane (docked beside the main area). The shell's chrome
@@ -156,8 +160,14 @@ export interface ShellViewDef {
   readonly title: string;
   /** Its header when it differs from its name: shorter text, or a view (a wordmark). */
   readonly heading?: string | (() => Child);
-  readonly icon: IconName;
+  readonly icon: IconRef;
   readonly render: ViewRenderer<ShellViewContext>;
+  /**
+   * What kind of thing the view shows now, when its title names the thing ("Representation" under a title "Polymer"):
+   * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
+   * (styles §8.3).
+   */
+  readonly kind?: string | ReadonlyState<string>;
   /** What goes in its header after the title (a page's own tabs, a view's actions). */
   readonly actions?: ViewRenderer<ShellViewContext>;
   /** Its place among the views of its group (across contributors). */
@@ -187,6 +197,17 @@ export interface ShellViewDef {
   readonly remember?: boolean;
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
+  /**
+   * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
+   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
+   * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   */
+  readonly onDemand?: boolean;
+  /**
+   * A card's own width (px, shell §3.6): at least the right column's, at most half the shell (an export's preview).
+   * Default the column's.
+   */
+  readonly cardWidth?: number;
   /** Its content takes the body's whole height and scrolls its own parts (the body does not scroll). */
   readonly fill?: boolean;
   /**
@@ -216,7 +237,7 @@ export interface ShellSection {
 /** A button on the rail that is no view: an app-wide tool (the theme, the command menu). */
 export interface RailItem {
   readonly id: string;
-  readonly icon: IconName;
+  readonly icon: IconRef;
   readonly title: string;
   /** Items of one group sit together, a hairline between groups; items without one go at the foot. */
   readonly group?: string;
@@ -246,6 +267,8 @@ export interface OpenLayer {
   readonly def: ShellViewDef;
   /** Where it was opened from (focus goes back there). */
   readonly anchor?: Element;
+  /** The card it was opened from (shell §3.6): its Back returns there. Cards only. */
+  readonly back?: OpenLayer;
 }
 
 export type ShellMode = 'desktop' | 'compact' | 'embedded';
@@ -299,6 +322,11 @@ export interface ShellLabels {
   /** A frame's ✕ and its ⋯ button. */
   readonly close: (title: string) => string;
   readonly layoutMenu: (title: string) => string;
+  /** A card's Back, named by the card it returns to (shell §3.6). */
+  readonly back: (title: string) => string;
+  /** The `view.back` command, and why it cannot run. */
+  readonly backTitle: string;
+  readonly noBack: string;
   /** Why fullscreen cannot be asked for (`fullscreenAvailable`): headless, no API, not allowed by the page. */
   readonly fullscreenUnavailable: string;
   readonly fullscreenNoApi: string;
@@ -362,14 +390,17 @@ export const DefaultShellLabels: ShellLabels = {
   railViews: 'Views',
   railTools: 'Tools',
   more: 'More',
-  hideViews: 'Hide the views',
-  showViews: 'Show the views',
+  hideViews: 'Hide controls',
+  showViews: 'Show controls',
   window: 'Window',
   cancel: 'Cancel',
   compactBar: 'Views',
   dropFiles: 'Drop files to open them',
   close: (title) => `Close ${title}`,
   layoutMenu: (title) => `${title}: layout`,
+  back: (title) => `Back to ${title}`,
+  backTitle: 'Back to the card it came from',
+  noBack: 'This card was not opened from another',
   fullscreenUnavailable: 'Fullscreen is not available here',
   fullscreenNoApi: 'This browser has no fullscreen',
   fullscreenNotAllowed: 'Fullscreen is not allowed here (the page embedding this does not allow it)',
@@ -401,9 +432,9 @@ export const DefaultShellLabels: ShellLabels = {
   expandedMessage: 'Expanded: Escape to come back',
   notExpandedMessage: 'Back from expanded',
   fullscreenTitle: 'Fullscreen',
-  toggleRailTitle: 'Show or hide the views',
-  viewsShownMessage: 'Views shown',
-  viewsHiddenMessage: 'Views hidden',
+  toggleRailTitle: 'Show or hide the controls',
+  viewsShownMessage: 'Controls shown',
+  viewsHiddenMessage: 'Controls hidden',
   maximizePaneTitle: 'Maximize the pane',
   maximizedMessage: 'Maximized: Escape to come back',
   allPanesMessage: 'All panes',
@@ -480,7 +511,7 @@ export class ShellModel {
   readonly #modal = new State<OpenLayer | undefined>(undefined);
   readonly #width = new State(0);
   readonly #area = new State({ width: 0, height: 0 });
-  readonly #modeOption: 'auto' | ShellMode;
+  readonly #modeOption: State<'auto' | ShellMode>;
   readonly #compactWidth: number;
   /** The right group's width when it is made (`ShellOptions.size`). */
   readonly #size: number;
@@ -501,6 +532,8 @@ export class ShellModel {
   readonly #paneStatus = new Map<string, ReadonlyState<PaneStatus>>();
   readonly #titles = new State<ReadonlyMap<string, string>>(new Map());
   readonly #paneTitles = new Map<string, ReadonlyState<string>>();
+  /** Who set a pane's own title last (the undo takes only its own back), and what it follows (a reactive title). */
+  readonly #titleSources = new Map<string, { off?: () => void }>();
   readonly #ports = new Map<string, PanePort>();
   readonly #paneInsets = new Map<string, ReadonlyState<PaneInsets>>();
   /** The widths of the shell's chrome over the main area's bottom corners (`over`), the view's input. */
@@ -511,8 +544,17 @@ export class ShellModel {
   readonly #fullscreenAvailable: State<true | string>;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
+  /** The view an on-demand view was shown over in its group (shell §2, hidden views): its ✕ goes back there. */
+  readonly #over = new Map<ViewRef, ViewRef>();
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
   readonly #lastRects = new Map<ViewRef, Rect>();
+  /**
+   * The sizes a narrower shell took from docked nodes (`#clampSizes`), by node: given back as the shell widens. Why: a
+   * moment's narrow width (a page still laying out, a window dragged narrow) must not keep a panel at its least size.
+   */
+  readonly #wantedSizes = new Map<string, number>();
+  /** How views fit their nodes to their content (`setFitter`). */
+  readonly #fitters = new Map<ViewRef, () => boolean>();
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
   readonly #several: ReadonlyState<boolean>;
   /** The panes in the main area's bottom corners (or the one shown alone): every pane's insets read it. */
@@ -525,16 +567,16 @@ export class ShellModel {
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
     this.#fullscreenAvailable = new State<true | string>(this.labels.fullscreenUnavailable);
-    this.#modeOption = options.mode ?? 'auto';
+    this.#modeOption = new State<'auto' | ShellMode>(options.mode ?? 'auto');
     this.#compactWidth = options.compactWidth ?? 720;
     this.#size = options.size ?? DefaultColumnSize;
     this.#top = options.top ?? 'split';
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
-    this.#mode = derive(this.#width, (w) =>
-      this.#modeOption !== 'auto' ? this.#modeOption : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
+    this.#mode = derive([this.#width, this.#modeOption], (w, m) =>
+      m !== 'auto' ? m : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
     );
-    if (this.#modeOption === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
+    if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
       this.#layout,
@@ -642,6 +684,7 @@ export class ShellModel {
       if ((d.instances ?? 'single') !== 'single' || isLayerHome(d.home) || isShownHome(d.home)) continue;
       if (findView(l, d.id)) continue;
       l = this.#placeAtHome(l, d.id, d, false);
+      if (d.onDemand) l = setHidden(l, d.id, true);
     }
     return l;
   }
@@ -838,6 +881,8 @@ export class ShellModel {
     this.#ports.delete(ref);
     this.#paneInsets.delete(ref);
     this.#paneTitles.delete(ref);
+    this.#titleSources.get(ref)?.off?.();
+    this.#titleSources.delete(ref);
     if (this.#titles.value.has(ref)) {
       const next = new Map(this.#titles.value);
       next.delete(ref);
@@ -850,9 +895,12 @@ export class ShellModel {
    * (`remember: false`) and instances whose key the app maps back on restore are left as they are; the app stores it.
    */
   save(): ShellLayout {
-    let l = this.#layout.value;
+    // the person's sizes, not what a narrower shell made of them for now (`#clampSizes`)
+    let l = this.#wantedSizes.size ? setSizes(this.#layout.value, this.#wantedSizes) : this.#layout.value;
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
-      if (this.view(ref)?.remember === false) l = removeView(l, ref);
+      // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
+      const def = this.view(ref);
+      if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
     }
     return l;
   }
@@ -866,6 +914,7 @@ export class ShellModel {
     if (!l) return false;
     // A grid asked for before the main area was measured was the layout's being replaced.
     this.#gridPending = undefined;
+    this.#wantedSizes.clear();
     this.#setLayout(this.#clampSizes(this.#placeMissing(l, [...this.#views.value.values()])));
     return true;
   }
@@ -874,11 +923,13 @@ export class ShellModel {
   resetLayout(): void {
     batch(() => {
       this.#lastRects.clear();
+      this.#wantedSizes.clear();
+      this.#over.clear();
       this.#gridPending = undefined;
       this.#maximized.set(undefined);
       const l = this.#placeMissing(this.#defaultLayout, [...this.#views.value.values()]);
       // Embedded keeps its rail hidden (the host page drives it).
-      this.#setLayout(this.#modeOption === 'embedded' ? setRail(l, false) : l);
+      this.#setLayout(this.#modeOption.value === 'embedded' ? setRail(l, false) : l);
     });
   }
 
@@ -900,8 +951,17 @@ export class ShellModel {
       if (!options.target && isLayerHome(def.home)) {
         const open: OpenLayer = { ref, def, anchor: options.anchor };
         if (def.home === 'card') {
+          // A card opened from another remembers it (its Back), its anchor dropped (it may leave the page). A card
+          // already in the chain cuts it there (the chain never grows past the cards a person went through).
+          let back: OpenLayer | undefined = this.#card.value && { ...this.#card.value, anchor: undefined };
+          for (let at: OpenLayer | undefined = back; at; at = at.back) {
+            if (at.ref === ref) {
+              back = at.back;
+              break;
+            }
+          }
           this.#page.set(undefined);
-          this.#card.set(open);
+          this.#card.set(back ? { ...open, back } : open);
         } else if (def.home === 'page') {
           this.#card.set(undefined);
           this.#page.set(open);
@@ -914,6 +974,12 @@ export class ShellModel {
       if (this.#card.value && !options.target) this.#card.set(undefined);
       let l = this.#layout.value;
       const place = findView(l, ref);
+      // An on-demand view shown over its group's open view: its ✕ goes back there (shell §2, hidden views).
+      if (def.onDemand && place && !options.target) {
+        const over = place.group.active;
+        if (over && over !== ref && !place.group.collapsed && !l.hidden.includes(over)) this.#over.set(ref, over);
+        else if (over !== ref || place.group.collapsed) this.#over.delete(ref);
+      }
       if (place && !options.target) {
         l = selectView(l, ref);
         if (place.window) l = raiseWindow(l, place.window.group.id);
@@ -928,6 +994,24 @@ export class ShellModel {
       const now = findView(l, ref);
       this.#setLayout(l.rail || !now || now.window || !inRightColumn(l, now.group.id) ? l : setRail(l, true), ref);
     });
+  }
+
+  /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
+  backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
+    let back = open?.back;
+    while (back && this.view(viewIdOf(back.ref)) !== back.def) back = back.back;
+    return back;
+  }
+
+  /**
+   * The card's Back (shell §3.6): the card it was opened from opens again in its place (with the one that card came
+   * from). False when the card came from no other (a registration gone since is skipped).
+   */
+  back(): boolean {
+    const back = this.backTarget(this.#card.value);
+    if (!back) return false;
+    this.#card.set(back);
+    return true;
   }
 
   /**
@@ -974,10 +1058,25 @@ export class ShellModel {
       // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
       const docked = !!def && (def.instances ?? 'single') === 'single' && !isShownHome(def.home);
       if (!docked || (!place.window && inRegion(l, place.group.id))) return this.#setLayout(removeView(l, ref));
-      if (!place.window) return this.#setLayout(setHidden(l, ref, true));
+      if (!place.window) return this.#setLayout(this.#hide(l, ref, def));
       // A docked view popped out goes back to its home, hidden (it was closed, not docked).
       this.#setLayout(setHidden(this.#placeAtHome(removeView(l, ref), ref, def, false), ref, true));
     });
+  }
+
+  /**
+   * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
+   * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
+   */
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+    const place = findView(l, ref)!;
+    const over = this.#over.get(ref);
+    this.#over.delete(ref);
+    const next = setHidden(l, ref, true);
+    if (!def.onDemand || place.group.active !== ref || place.group.collapsed) return next;
+    if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.shows(over))
+      return selectView(next, over);
+    return setCollapsed(next, place.group.id, true);
   }
 
   /** What was kept of a view that left the layout and every layer: its subject and section focus (shell §2, close). */
@@ -1174,13 +1273,27 @@ export class ShellModel {
     return port;
   }
 
-  /** A pane's own title (the pane's port: `setTitle`). The last set wins; the undo takes only its own back. */
-  setPaneTitle(pane: string, title: string): () => void {
-    const map = new Map(this.#titles.value);
-    map.set(pane, title);
-    this.#titles.set(map);
+  /**
+   * A pane's own title (the pane's port: `setTitle`): a text, or a state it follows in place (a snapshot's name, a
+   * summary; shell §2.1). The last set wins; the undo takes only its own back.
+   */
+  setPaneTitle(pane: string, title: string | ReadonlyState<string>): () => void {
+    this.#titleSources.get(pane)?.off?.();
+    const source: { off?: () => void } = {};
+    this.#titleSources.set(pane, source);
+    const write = (t: string) => {
+      if (this.#titleSources.get(pane) !== source || this.#titles.value.get(pane) === t) return;
+      this.#titles.set(new Map(this.#titles.value).set(pane, t));
+    };
+    if (typeof title === 'string') write(title);
+    else {
+      source.off = listen(title, () => write(title.value));
+      write(title.value);
+    }
     return () => {
-      if (this.#titles.value.get(pane) !== title) return;
+      source.off?.();
+      if (this.#titleSources.get(pane) !== source) return;
+      this.#titleSources.delete(pane);
       const next = new Map(this.#titles.value);
       next.delete(pane);
       this.#titles.set(next);
@@ -1301,13 +1414,38 @@ export class ShellModel {
   }
 
   /**
+   * Fits a docked node to its content (a resize bar's double-click, shell §3.3): a view of it that fits itself
+   * (`setFitter`: a band that follows its content) does it; else the node takes `measured`, the size its content needs
+   * as the view measured it (`fitSize`), clamped as a resize.
+   */
+  fit(nodeId: string, measured?: number): void {
+    const node = nodeOf(this.#layout.value, nodeId);
+    const views = node?.kind === 'group' ? node.views : [];
+    for (const ref of views) if (this.#fitters.get(ref)?.()) return;
+    if (measured !== undefined) this.resize(nodeId, measured);
+  }
+
+  /**
+   * How a view fits its node to its content (`fit`): true when it did. Returns the removal.
+   */
+  setFitter(ref: ViewRef, fit: () => boolean): () => void {
+    this.#fitters.set(ref, fit);
+    return () => {
+      if (this.#fitters.get(ref) === fit) this.#fitters.delete(ref);
+    };
+  }
+
+  /**
    * A docked node's size: at least `MinGroupSize`, at most what leaves the main area `MinMainSize` (the shell's width
    * known); a pane of the main area's region at least `MinPaneSize`, at most what leaves the content its least size
    * (`#clampRegion`, the main area's size known).
    */
   resize(nodeId: string, size: number): void {
     const l = resizeNode(this.#layout.value, nodeId, size);
+    // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
+    this.#wantedSizes.delete(nodeId);
     this.#setLayout(this.#clampSizes(regionHas(l, nodeId) ? this.#clampRegion(l, nodeId) : l));
+    this.#wantedSizes.delete(nodeId);
   }
 
   /**
@@ -1369,13 +1507,17 @@ export class ShellModel {
 
   /**
    * The docked sizes of the root row kept within the shell's width: their sum, the rail and the main area's least size
-   * (`MinMainSize`) fit; the largest gives way first. Nothing while the width is not known.
+   * (`MinMainSize`) fit; the largest gives way first. What gave way is kept (`#wantedSizes`) and given back first as
+   * the shell widens (shell §3.3, Splitters). Nothing while the width is not known.
    */
   #clampSizes(l: ShellLayout): ShellLayout {
     const width = this.#width.value;
     if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
     const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
-    let next = l;
+    const wanted = this.#wantedSizes;
+    const present = new Set(l.root.children.map((c) => c.id));
+    for (const id of [...wanted.keys()]) if (!present.has(id)) wanted.delete(id);
+    let next = wanted.size ? setSizes(l, wanted) : l;
     for (let guard = 0; guard < 8; guard++) {
       const root = next.root as SplitNode;
       const sized = root.children.filter(
@@ -1387,8 +1529,12 @@ export class ShellModel {
       const over = total - room;
       const to = Math.max(MinGroupSize, (largest.size ?? 0) - over);
       if (to === largest.size) break;
+      if (!wanted.has(largest.id)) wanted.set(largest.id, largest.size ?? to);
       next = resizeNode(next, largest.id, to);
     }
+    // a node back at its size has nothing more to get back
+    for (const c of (next.root as SplitNode).children)
+      if ((c.kind === 'group' || c.kind === 'split') && wanted.get(c.id) === c.size) wanted.delete(c.id);
     return next;
   }
 
@@ -1543,8 +1689,26 @@ export class ShellModel {
     return this.#area.asReadonly;
   }
 
+  /** The shell's own measured width (px; 0 while unmeasured, headless). */
+  get width(): ReadonlyState<number> {
+    return this.#width.asReadonly;
+  }
+
   get mode(): ReadonlyState<ShellMode> {
     return this.#mode;
+  }
+
+  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
+  get modeOption(): ReadonlyState<'auto' | ShellMode> {
+    return this.#modeOption.asReadonly;
+  }
+
+  /**
+   * The mode from now on (shell §3.7): `auto` (by the width), `desktop` (docked beside the main area) or `compact` (the
+   * bottom sheet), as a person picks it (an app's layout menu: v5's controls display). Not saved: the layout is.
+   */
+  setModeOption(mode: 'auto' | ShellMode): void {
+    this.#modeOption.set(mode);
   }
 
   /**

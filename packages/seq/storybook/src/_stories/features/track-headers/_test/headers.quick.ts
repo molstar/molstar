@@ -9,10 +9,10 @@
 // the behavior (its slots are an emphasis redraw, its geometry compared by the layout's identity). By hand, never in
 // CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

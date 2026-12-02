@@ -1,4 +1,4 @@
-## Seq* (next): tracks fit their content; labels inside or beside
+## Seq*: tracks fit their content; labels inside or beside
 
 - Tracks fit their content by default: lanes of 14 px, one lane 22 px up to five, tracks of one kind in a section
   equal, marks centred, heights decided by the whole data so a pan never resizes a track. A section's `heights` names

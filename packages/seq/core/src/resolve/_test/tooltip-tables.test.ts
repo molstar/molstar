@@ -9,7 +9,7 @@
 // schema (EC-252), an `address` or MVS table from a source (not read yet: said, never silent), a table read whole past
 // `tooltipRows`.
 
-import { createSeqSpec, DefaultSpecBounds, TooltipSchemas } from '@molstar/seqx-core/lang';
+import { createSeqSpec, DefaultSpecBounds, TooltipSchemas } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { resolveSpec } from '../model.js';
 import { hasTooltip, loadTooltips, tooltipsLoading } from '../tooltip-door.js';

@@ -21,7 +21,21 @@ export interface LogEntry {
   readonly source?: string;
   /** Said beside the text (how long it took: "12 ms"). */
   readonly detail?: string;
+  /** What exactly happened, as the app's code (`struct.data.not-found`): shown with the detail, found by the text filter. */
+  readonly code?: string;
+  /** A repeated entry (log §2, `repeat`): how many times it was written; `time` stays the first's. Absent: once. */
+  readonly count?: number;
+  /** What it belongs to, the app's own keys (a command, a run, an open): plain data, for a filter or a lookup. */
+  readonly context?: LogContext;
+  /** What to do about it ("Retry", "Show issues"): a command the app runs (log §3, the view's `onAction`). */
+  readonly action?: LogAction;
 }
+
+/** An entry's context: the app's own keys (log §1). */
+export type LogContext = { readonly [key: string]: string | number | undefined };
+
+/** An entry's action (log §1): its button's label, the command an app runs, its arguments. */
+export type LogAction = { readonly label: string; readonly command: string; readonly params?: object };
 
 /** What `write` takes: the entry without its id (and its time, unless given). */
 export interface LogInput {
@@ -30,6 +44,9 @@ export interface LogInput {
   readonly source?: string;
   readonly detail?: string;
   readonly time?: number;
+  readonly code?: string;
+  readonly context?: LogContext;
+  readonly action?: LogAction;
 }
 
 /**
@@ -76,7 +93,8 @@ export function passesLog(e: LogEntry, filter: LogFilter, query: string): boolea
   return (
     e.text.toLowerCase().includes(query) ||
     !!e.detail?.toLowerCase().includes(query) ||
-    !!e.source?.toLowerCase().includes(query)
+    !!e.source?.toLowerCase().includes(query) ||
+    !!e.code?.toLowerCase().includes(query)
   );
 }
 
@@ -118,7 +136,8 @@ export function boundLog(list: readonly LogEntry[], size: number): readonly LogE
  */
 export class LogModel {
   readonly size: number;
-  readonly #now: () => number;
+  /** Its clock (ms since the epoch): an entry's `time`, and what writes beside it (a status line's unlogged message). */
+  readonly now: () => number;
   readonly #schedule: (fn: () => void) => void;
   readonly #entries = new State<readonly LogEntry[]>([]);
   readonly #sources = new State<readonly string[]>([]);
@@ -126,13 +145,15 @@ export class LogModel {
   readonly #query = new State('');
   readonly #known = new Set<string>();
   #pending: LogEntry[] = [];
+  /** Landed entries a `repeat` raised, by id: replaced in `entries` at the next flush. */
+  readonly #repeated = new Map<number, LogEntry>();
   #serial = 0;
   #disposed = false;
   readonly filtered: ReadonlyState<readonly LogEntry[]>;
 
   constructor(options: LogModelOptions = {}) {
     this.size = Math.max(1, options.size ?? 300);
-    this.#now = options.now ?? Date.now;
+    this.now = options.now ?? Date.now;
     // Called as a function, not a method: a browser's `queueMicrotask` throws when called on another `this`.
     this.#schedule = options.schedule ?? ((fn) => queueMicrotask(fn));
     this.filtered = derive([this.#entries, this.#filter, this.#query], (list, filter, q): readonly LogEntry[] => {
@@ -199,9 +220,12 @@ export class LogModel {
       id: ++this.#serial,
       kind: input.kind ?? 'info',
       text: input.text,
-      time: input.time ?? this.#now(),
+      time: input.time ?? this.now(),
       ...(input.source !== undefined ? { source: input.source } : {}),
       ...(input.detail ? { detail: input.detail } : {}),
+      ...(input.code !== undefined ? { code: input.code } : {}),
+      ...(input.context !== undefined ? { context: input.context } : {}),
+      ...(input.action !== undefined ? { action: input.action } : {}),
     };
     if (this.#disposed) return entry;
     if (!this.#pending.length) this.#schedule(() => this.flush());
@@ -209,9 +233,41 @@ export class LogModel {
     return entry;
   }
 
+  /**
+   * Raises an entry's `count` (log §2: a repeated warning is one entry), batched as `write` is. Returns the entry as it
+   * now is, or undefined when it is not kept (the bound dropped it: the app writes it anew).
+   */
+  repeat(id: number): LogEntry | undefined {
+    if (this.#disposed) return undefined;
+    const raise = (e: LogEntry): LogEntry => ({ ...e, count: (e.count ?? 1) + 1 });
+    const i = this.#pending.findIndex((e) => e.id === id);
+    if (i >= 0) return (this.#pending[i] = raise(this.#pending[i]));
+    let e = this.#repeated.get(id);
+    if (!e) {
+      const list = this.#entries.value;
+      for (let j = list.length - 1; j >= 0 && !e; j--) if (list[j].id === id) e = list[j];
+    }
+    if (!e) return undefined;
+    const next = raise(e);
+    if (!this.#pending.length && !this.#repeated.size) this.#schedule(() => this.flush());
+    this.#repeated.set(id, next);
+    return next;
+  }
+
   /** Writes what waits now (a reader that cannot wait for the task's end). */
   flush(): void {
     const pending = this.#pending;
+    let list = this.#entries.value;
+    if (this.#repeated.size) {
+      // the raised entries in their places: one change with what waits
+      const repeated = this.#repeated;
+      list = list.map((e) => repeated.get(e.id) ?? e);
+      repeated.clear();
+      if (!pending.length) {
+        this.#entries.set(list);
+        return;
+      }
+    }
     if (!pending.length) return;
     this.#pending = [];
     let sources: string[] | undefined;
@@ -220,7 +276,6 @@ export class LogModel {
       this.#known.add(e.source);
       (sources ??= [...this.#sources.value]).push(e.source);
     }
-    const list = this.#entries.value;
     const next = new Array<LogEntry>(list.length + pending.length);
     for (let i = 0; i < list.length; i++) next[i] = list[i];
     for (let i = 0; i < pending.length; i++) next[list.length + i] = pending[i];
@@ -249,6 +304,7 @@ export class LogModel {
   /** Forgets every entry and source (the filter stays, unless it named a source: then every source). */
   clear(): void {
     this.#pending = [];
+    this.#repeated.clear();
     this.#known.clear();
     batch(() => {
       this.#entries.set([]);

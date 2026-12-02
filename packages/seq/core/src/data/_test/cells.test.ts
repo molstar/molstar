@@ -5,9 +5,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec, rowsSystemOf } from '@molstar/seqx-core/resolve';
-import { resolveView } from '@molstar/seqx-core/view';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec, rowsSystemOf } from '@molstar/seq-core/resolve';
+import { resolveView } from '@molstar/seq-core/view';
 import { AlignmentFileRuntime } from '../alignment-readers.js';
 import { AlignmentRuntime, openAlignment } from '../alignment-source.js';
 import { type CellsCodes, DefaultOpenLimits } from '../protocol.js';

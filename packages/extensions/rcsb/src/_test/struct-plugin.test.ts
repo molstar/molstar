@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { lineText } from '@molstar/struct-plugin/models/hover-labels';
+import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Rcsb, RcsbCommandIds, ValidationThemes } from '../struct-plugin.js';
+import { ValidationLabel } from '../struct/plugin.js';
+
+// RCSB's Struct* part (the package's `_spec`): the three themes and v5's presets listed before the part loads; the
+// geometry quality applied through `representation.color-by` (the report fetched for the entry: a recorded answer in
+// wwPDB's XML, never the network; XML needs the DOM's parser, hence jsdom), v5's hover lines, the clashes' commands.
+
+/** wwPDB's validation XML for 1TQN's methionine (author A 23): a rotamer outlier and a clash of its SD with the heme's iron; RSRZ 1.5. */
+const ReportXml = `<?xml version="1.0" encoding="UTF-8"?>
+<wwPDB-validation-information>
+  <Entry pdbid="1tqn"/>
+  <ModelledSubgroup model="1" chain="A" resname="MET" resnum="23" icode=" " altcode=" " seq="M" rsrz="1.5" rota="OUTLIER">
+    <clash atom="SD" cid="1" clashmag="0.5" dist="2.1"/>
+  </ModelledSubgroup>
+  <ModelledSubgroup model="1" chain="A" resname="HEM" resnum="508" icode=" " altcode=" " seq="." rscc="0.9">
+    <clash atom="FE" cid="1" clashmag="0.5" dist="2.1"/>
+  </ModelledSubgroup>
+</wwPDB-validation-information>`;
+
+const served = () =>
+  recordingAssets((url) => (url.endsWith('/validation/view/1tqn_validation.xml') ? ReportXml : undefined));
+
+/** The engine, for the tests only. */
+let engine: any;
+const Probe: StructExtension = {
+  id: 'test-engine-probe',
+  title: 'The engine, for the test',
+  engineHook(ctx) {
+    engine = ctx.engine;
+  },
+};
+
+let plugin: StructPlugin | undefined;
+afterEach(async () => {
+  await plugin?.dispose();
+  plugin = undefined;
+});
+
+const state = (p: StructPlugin) => p.extensions.list.value.find((e) => e.id === 'rcsb')?.state;
+type Outcome = { ok: boolean; message?: string; value?: unknown };
+const run = (p: StructPlugin, id: string, args: object) =>
+  p.commands.run(id as never, args as never, { origin: 'person' } as never) as Promise<Outcome>;
+
+async function setup(cif = hemeCif().replace(/HEME/g, '1TQN'), assets = served()) {
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [Rcsb, Probe],
+    assets,
+    config: { security: { host: 'app' } as never },
+  });
+  const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await plugin.settle();
+  const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+  return { p: plugin, structure, assets };
+}
+
+describe('RCSB validation report (Struct*)', () => {
+  it('the themes in the catalog and v5’s presets in the list before the part loads', async () => {
+    const { p, structure } = await setup();
+    expect(state(p)).toBe('stub');
+    const themes = p.models.themes.catalog.value.filter((t) => t.category === 'Validation').map((t) => t.name);
+    expect(themes).toEqual(expect.arrayContaining(Object.values(ValidationThemes)));
+    const presets = p.models.presets.catalog.value.map((x) => x.title);
+    expect(presets).toEqual(
+      expect.arrayContaining([
+        'Validation Report (Geometry Quality)',
+        'Validation Report (Density Fit)',
+        'Validation Report (Random Coil Index)',
+      ]),
+    );
+    // where v5 applies them: a PDB entry; the density fit only for X-ray, the random coil index only for NMR
+    const data = p.models.scene.structureData(structure)!;
+    const applies = Object.fromEntries(Rcsb.stub.themes!.map((t) => [t.name, t.applies!(data)]));
+    expect(applies).toEqual({
+      [ValidationThemes.geometryQuality]: true,
+      [ValidationThemes.densityFit]: false,
+      [ValidationThemes.randomCoilIndex]: false,
+    });
+    expect(state(p)).toBe('stub');
+  });
+
+  it('colored by geometry quality: the part loads, the report is fetched, the hover lines are v5’s', async () => {
+    const { p, structure, assets } = await setup();
+    const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(state(p)).toBe('loaded');
+    expect(assets.reads.filter((u) => u.endsWith('1tqn_validation.xml'))).toHaveLength(1);
+    const data = p.models.scene.structureData(structure)!;
+    const unit = data.units[0];
+    const loci = { kind: 'element-loci', structure: data, elements: [{ unit, indices: [0, 1, 2, 3, 4] }] };
+    const line = ValidationLabel.line({} as never, { loci: () => loci as never } as never)?.text ?? '';
+    expect(line).toContain('Geometry Quality <small>(1 Residue)</small>: rotamer-outlier, clash');
+    expect(line).toContain('Real-Space R Z-score <small>(1 Residue)</small>: 1.50');
+    // the methionine's RSRZ and the heme's RSCC: two lines of the density fit, never run together as text
+    const both = {
+      kind: 'element-loci',
+      structure: data,
+      elements: data.units.map((u) => ({ unit: u, indices: Array.from(u.elements, (_, i) => i) })),
+    };
+    const two = ValidationLabel.line({} as never, { loci: () => both as never } as never)!;
+    expect(lineText(two)).toMatch(/: 1\.50 Real-Space Correlation Coefficient/);
+  });
+
+  it('v5’s presets where v5 offers them: the density fit for X-ray with a map, the random coil index for NMR', async () => {
+    const withMethod = (method: string) =>
+      `${hemeCif().replace(/HEME/g, '1TQN')}_exptl.entry_id 1TQN\n_exptl.method '${method}'\n`;
+    const applies = async (cif: string) => {
+      const { p, structure } = await setup(cif);
+      const facts = p.models.presets.facts(structure);
+      const out = Object.fromEntries(
+        ['ext:rcsb-geometry-quality', 'ext:rcsb-density-fit', 'ext:rcsb-random-coil-index'].map((id) => [
+          id.slice(9),
+          p.models.presets.get(id)!.applies!(facts) === true,
+        ]),
+      );
+      await p.dispose();
+      plugin = undefined;
+      return out;
+    };
+    expect(await applies(withMethod('X-RAY DIFFRACTION'))).toEqual({
+      'geometry-quality': true,
+      'density-fit': true,
+      'random-coil-index': false,
+    });
+    expect(await applies(withMethod('SOLUTION NMR'))).toEqual({
+      'geometry-quality': true,
+      'density-fit': false,
+      'random-coil-index': true,
+    });
+  });
+
+  it('the clashes: shown as v5’s preset shows them (one step), selected as v5’s query selects them', async () => {
+    const { p, structure } = await setup();
+    const steps = p.models.history.steps.value.length;
+    const shown = await run(p, RcsbCommandIds.showClashes, { structure });
+    expect(shown.ok, shown.message).toBe(true);
+    await p.settle();
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const components = p.models.scene.children(structure, 'components').value;
+    const clashes = [...p.models.scene.children(structure).value, ...components].find((n) => n.label === 'Clashes');
+    expect(clashes).toBeDefined();
+    // again: already shown, no step, no second copy
+    const again = await run(p, RcsbCommandIds.showClashes, { structure });
+    expect(again.ok, again.message).toBe(true);
+    expect(again.message).toMatch(/shown already/);
+    await p.settle();
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const reprs = (ref: string) => p.models.scene.children(ref).value.filter((n) => n.kind === 'representation');
+    expect(reprs(clashes!.id)).toHaveLength(2);
+    const selected = await run(p, RcsbCommandIds.selectClashes, { structure });
+    expect(selected.ok, selected.message).toBe(true);
+    // the methionine's five atoms and the heme's two
+    expect(p.models.selection.summary.value.count).toMatchObject({ atoms: 7, residues: 2 });
+  });
+
+  it('v5’s geometry preset: colored by geometry quality, the clashes shown, one step', async () => {
+    const { p, structure } = await setup();
+    const steps = p.models.history.steps.value.length;
+    const r = await run(p, 'structure.apply-preset', { preset: 'ext:rcsb-geometry-quality' });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const nodes = [
+      ...p.models.scene.children(structure).value,
+      ...p.models.scene.children(structure, 'components').value,
+    ];
+    expect(nodes.map((n) => n.label)).toContain('Clashes');
+    // applied again: the look replaced, the clashes once
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:rcsb-geometry-quality' })).ok).toBe(true);
+    await p.settle();
+    const all = [
+      ...p.models.scene.children(structure).value,
+      ...p.models.scene.children(structure, 'components').value,
+    ];
+    const clashes = [...new Map(all.filter((n) => n.label === 'Clashes').map((n) => [n.id, n])).values()];
+    expect(clashes).toHaveLength(1);
+    expect(p.models.scene.children(clashes[0].id).value.filter((n) => n.kind === 'representation')).toHaveLength(2);
+    // the v5 id still names it
+    expect(p.models.presets.get('preset-structure-representation-rcsb-validation-report-geometry-uality')?.id).toBe(
+      'ext:rcsb-geometry-quality',
+    );
+  });
+
+  it('not a PDB entry: the commands say so, nothing read', async () => {
+    const { p, structure, assets } = await setup(hemeCif());
+    const r = await run(p, RcsbCommandIds.selectClashes, { structure });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/no validation report/);
+    expect(assets.reads.some((u) => u.includes('validation'))).toBe(false);
+  });
+
+  it('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {
+    const { p } = await setup(
+      hemeCif().replace(/HEME/g, '1TQN'),
+      recordingAssets(() => undefined),
+    );
+    const colorThemes = () =>
+      [...engine.state.data.cells.values()]
+        .filter((c: any) => c.transform.transformer.id.endsWith('structure-representation-3d'))
+        .map((c: any) => c.transform.params.colorTheme.name);
+    const before = colorThemes();
+    const steps = p.models.history.steps.value.length;
+    expect(before.length).toBeGreaterThan(0);
+    const r = await run(p, 'representation.color-by', { target: 'all', theme: ValidationThemes.geometryQuality });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/Not served/);
+    await p.settle();
+    expect(colorThemes()).toEqual(before);
+    // no step is left for the failed run
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+});

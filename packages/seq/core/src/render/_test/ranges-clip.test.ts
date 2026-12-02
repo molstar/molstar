@@ -8,7 +8,7 @@
 // labels, leaders and backdrops cut at its top and bottom (TP53-233 above, TP53-221 below), a pending track's
 // placeholder lane's labels not below it (TP53-227).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import type { RangesLay } from '../index.js';

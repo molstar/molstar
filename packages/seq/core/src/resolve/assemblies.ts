@@ -9,7 +9,7 @@
 // `include`, a `sequence` child overriding the one its `name` is. Linear in the sequences, each once.
 
 import { type Issue, issueOf, isColumn, type Node, printAddress, type Value } from '@molstar/core/repr/tree';
-import type { SystemInfo } from '@molstar/seqx-core/data';
+import type { SystemInfo } from '@molstar/seq-core/data';
 import {
   type AssemblyNames,
   assemblyNames,

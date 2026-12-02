@@ -3,7 +3,7 @@
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Mol* Prism: bond providers, naive ones of the example's own and bond-order perception (the bond-orders extension) beside the built-in, 'none' and 'per-unit'",
+  "description": "Mol* Struct*: bond providers, naive ones of the example's own and bond-order perception (the bond-orders extension) beside the built-in, 'none' and 'per-unit'",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
@@ -20,7 +20,9 @@
     "@molstar/io": "workspace:*",
     "@molstar/model": "workspace:*",
     "@molstar/plugin": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
+    "@molstar/query-language": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {

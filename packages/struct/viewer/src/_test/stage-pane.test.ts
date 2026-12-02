@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The stage pane's contract (viewer › Layout › Stage panes): available while its `when` holds, closed when it turns
+// false; the marks it owns cleared when it closes and kept across its tabs (EC-226); a floating pane kept inside the
+// stage (EC-359); the sheet when compact. Its chrome is a chunk, loaded ahead here.
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
+import { domView } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructViewerSpec, type StagePanePart, type StructViewerSpec } from '../index.js';
+import { DefaultStagePaneBox } from '../spec.js';
+import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { loadPaneChrome } from '../panes.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+  await loadPaneChrome();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+  await plugin.commands.run('storage.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const run = (id: string, args: object = {}) =>
+  (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean; detail?: unknown }> }).run(
+    id,
+    args,
+  );
+
+const pane = (id: string, label: string, extra: Partial<StagePanePart> = {}): StagePanePart => ({
+  place: 'stage-pane',
+  id,
+  label,
+  icon: 'layout-grid',
+  view: domView(() => {
+    const el = document.createElement('div');
+    el.setAttribute('data-pane-body', id);
+    return el;
+  }),
+  ...extra,
+});
+
+const timers = { setTimeout: () => 0, clearTimeout: () => {} };
+
+async function mount(panes: StagePanePart[], extra: Partial<StructViewerSpec> = {}) {
+  const d = DefaultStructViewerSpec();
+  const m = await mountViewer(plugin, { ...d, ...extra, places: [...d.places, ...panes] }, { timers });
+  close = m.close;
+  m.viewer.shell.setArea(1000, 700);
+  return m;
+}
+
+describe('the stage pane', () => {
+  it('closed when its `when` turns false; `view.open` refused while it is false (struct.viewer.view-unavailable)', async () => {
+    const on = new State(true);
+    const m = await mount([pane('ext.pane.pae', 'PAE', { when: () => on })]);
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    expect(viewOpen(m.viewer.shell.layout.value, 'ext.pane.pae')).toBe(true);
+    on.set(false);
+    await microtasks();
+    expect(m.viewer.shell.shows('ext.pane.pae')).toBe(false);
+    const r = await run('view.open', { view: 'pae' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.view-unavailable' } });
+    on.set(true);
+    expect((await run('view.open', { view: 'pae' })).ok).toBe(true);
+  });
+
+  it('EC-226: the marks a pane owns are kept across its tabs and cleared when it closes', async () => {
+    await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')]);
+    const marks = () => plugin.models.highlight.marks.value;
+    await run('view.open', { view: 'pae' });
+    expect((await run('highlight.mark', { owner: 'ext.pane.pae', target: 'A:1-10' })).ok).toBe(true);
+    expect(marks().has('ext.pane.pae')).toBe(true);
+    // another pane's tab: the first stays open, its marks kept
+    await run('view.open', { view: 'rama' });
+    await microtasks();
+    expect(marks().has('ext.pane.pae')).toBe(true);
+    await run('view.close', { pane: 'pae' });
+    await plugin.settle();
+    expect(marks().has('ext.pane.pae')).toBe(false);
+  });
+
+  it('a pane toolbar button is pressed while its pane is shown, not while another panel covers it; a press shows it, shown closes it', async () => {
+    const m = await mount([
+      pane('ext.pane.pae', 'PAE'),
+      {
+        place: 'canvas-toolbar',
+        id: 'ext.toolbar.pae',
+        label: 'PAE plot',
+        icon: 'layout-grid',
+        group: 'ext',
+        pane: 'ext.pane.pae',
+      },
+    ]);
+    const button = () =>
+      [...m.el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === 'PAE plot')!;
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    await microtasks();
+    expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    await run('view.open', { view: 'settings' });
+    await microtasks();
+    expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    await microtasks();
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    expect(m.viewer.shell.shows('ext.pane.pae')).toBe(true);
+    button().click();
+    await microtasks();
+    expect(m.viewer.panes.value).toEqual([]);
+  });
+
+  it("EC-226: one of two panes closed by the shell (its window's ✕) clears its marks only; the viewer's end clears the rest", async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')]);
+    const marks = () => plugin.models.highlight.marks.value;
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    await run('view.open', { view: 'rama' });
+    await run('highlight.mark', { owner: 'ext.pane.pae', target: 'A:1-10' });
+    await run('highlight.mark', { owner: 'ext.pane.rama', target: 'A:20-30' });
+    // the window's ✕: the shell closes it, not a command
+    m.viewer.shell.close('ext.pane.pae');
+    await plugin.settle();
+    expect(marks().has('ext.pane.pae')).toBe(false);
+    expect(marks().has('ext.pane.rama')).toBe(true);
+    await close!();
+    close = undefined;
+    await plugin.settle();
+    expect(marks().has('ext.pane.rama')).toBe(false);
+  });
+
+  it('a floating pane opens inside the canvas below the sequence band, in its free corner', async () => {
+    const m = await mount([pane('ext.pane.dist', 'Distances')]);
+    const shell = m.viewer.shell;
+    await plugin.settle();
+    await microtasks();
+    const band = findView(shell.layout.value, 'core.top.sequence')?.group.size;
+    expect(band).toBeGreaterThan(0);
+    await run('view.open', { view: 'dist' });
+    await run('view.pop-out', { pane: 'dist' });
+    const r = shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.dist'))!.rect;
+    const { width, height, inset } = DefaultStagePaneBox;
+    // the band's bottom edge and the inset above it; a top corner (the legends hold the right: the left one)
+    expect(r).toMatchObject({ y: band! + inset, width, height });
+    expect([inset, 1000 - width - inset]).toContain(r.x);
+  });
+
+  it('EC-359: a floating pane is kept inside the stage when the stage shrinks', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')]);
+    const shell = m.viewer.shell;
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    const win = () => shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'))!;
+    shell.setWindowRect(win().group.id, { x: 2000, y: 900, width: 420, height: 480 });
+    let r = win().rect;
+    expect(r.x + r.width).toBeLessThanOrEqual(1000);
+    expect(r.y + r.height).toBeLessThanOrEqual(700);
+    shell.setArea(600, 500);
+    await microtasks();
+    r = win().rect;
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.width).toBeLessThanOrEqual(600);
+    expect(r.y + r.height).toBeLessThanOrEqual(500);
+  });
+
+  it('compact: the pane in the sheet over the canvas, never a third column', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')], { layout: { mode: 'compact' } });
+    await run('view.open', { view: 'pae' });
+    await microtasks();
+    // its frame in the bottom sheet (open), not a card beside the canvas
+    const frame = m.el.querySelector('[data-msui-view="ext.pane.pae"]');
+    expect(frame?.getAttribute('data-placement')).toBe('sheet');
+    expect(frame?.closest('[data-open="true"]')).toBeTruthy();
+    expect(frame?.closest('[data-card]')).toBeNull();
+  });
+});

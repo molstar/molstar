@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GenomesViews } from '@molstar/seqx-examples';
-import { OpenedGene } from '@molstar/seqx-examples/genomes/tracks';
+import { GenomesViews } from '@molstar/seq-examples';
+import { OpenedGene } from '@molstar/seq-examples/genomes/tracks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../example-root.js';
 import { findGeneAndFocus } from './find.js';

@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseChord } from '../bindings.js';
 import { AlignKey, bridgeAria, carriedSections } from '../bridge-view.js';

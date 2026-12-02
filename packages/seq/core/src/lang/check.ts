@@ -23,7 +23,7 @@ import {
   type Value,
 } from '@molstar/core/repr/tree';
 import { checkSpecBounds, DefaultSpecBounds, IssueCaps, type SpecBounds } from './bounds.js';
-import { isColorSpelling } from '@molstar/seqx-core/theme/spelling';
+import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
 import { checkTooltip } from './check-tooltips.js';
 import {
   checkBlockForm,

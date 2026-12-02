@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -59,7 +59,8 @@ export namespace FileHandle {
           const start = position;
           const end = Math.min(buffer.length, start + size);
           bytesRead = end - start;
-          outBuffer = SimpleBuffer.fromUint8Array(new Uint8Array(buffer.buffer, start, end - start));
+          // relative to the buffer's view, not its whole `ArrayBuffer` (a view may start inside it)
+          outBuffer = SimpleBuffer.fromUint8Array(buffer.subarray(start, end));
         } else {
           size = defaults(size, sizeOrBuffer.length);
           const start = position;

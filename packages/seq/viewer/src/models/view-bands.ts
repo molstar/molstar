@@ -5,8 +5,8 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { BandViewport } from '@molstar/seqx-core/render';
-import type { Axis } from '@molstar/seqx-core/view';
+import type { BandViewport } from '@molstar/seq-core/render';
+import type { Axis } from '@molstar/seq-core/view';
 
 // The view's bands (_spec/README.md "ViewModel", Bands): every band's own viewport by its track's address (a rows
 // band's scroll, row zoom, folds and opened tree; session state), one map replaced on each change; a section's bands

@@ -9,8 +9,8 @@
 // one cut a gesture, the hole says once what the ring shows and changes nothing; a followed ring keeps its window's zoom.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import type { RingPlacement } from '@molstar/seqx-core/render';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import type { RingPlacement } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type UiHistory, uiHistory } from '../ui-history.js';

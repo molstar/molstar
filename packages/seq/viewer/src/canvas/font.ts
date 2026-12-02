@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultFonts, type FontStacks } from '@molstar/seqx-core/render';
+import { DefaultFonts, type FontStacks } from '@molstar/seq-core/render';
 
 // A draw list's font as a CSS font (_spec/README.md "Canvas2D backend"): the shorthand names a family role (`12px sans`,
 // `bold 10px mono`), written with the token table's stack. Shared by the drawing and the text metrics, so a width

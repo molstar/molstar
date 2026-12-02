@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type HeaderIcon, PathCommand } from '@molstar/seqx-core/render';
+import { type HeaderIcon, PathCommand } from '@molstar/seq-core/render';
 import { lucideEyeOff } from '@molstar/ui/components/icon/_generated/lucide/eye-off';
 import { lucidePalette } from '@molstar/ui/components/icon/_generated/lucide/palette';
 

@@ -8,41 +8,25 @@ import { printJson, parseJson } from '@molstar/core/repr/codecs/json';
 import { type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import type { RuntimeContext } from '@molstar/core/task';
+import {
+  type ArchiveLimits,
+  type ArchiveListing,
+  checkArchiveListing,
+  checkArchiveName,
+  DefaultArchiveLimits,
+  foldArchiveName,
+  readArchiveListing,
+} from '@molstar/core/data/archive';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
-import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seqx-core/lang';
+import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seq-core/lang';
 import { ArchiveIssues } from './issues.js';
-import type { AssetReader } from './protocol.js';
 
 // Archives over the assets port (_spec/README.md "Data", Archives): a spec with its data files and an index as one zip,
 // read and written with `@molstar/core/util/zip`. An opened archive is a spec and its files; `archiveReader` is the
 // assets port's reader over the files, so a source's `uri` names an entry and is read as any asset is. Bounded before
-// anything is inflated (EC-91): the central directory is read first, and its names, counts, declared sizes and ratios
-// are the bounds' to check; a name is a path under the archive's root, never above it.
-
-/** What an archive may hold (EC-91): checked from the central directory before an entry is inflated. */
-export interface ArchiveLimits {
-  /** Entries (directories included): 1,000. */
-  readonly maxEntries: number;
-  /** The entries' expanded sizes together: 256 MB. */
-  readonly maxBytes: number;
-  /** One entry's expanded size: 64 MB, the bound of a file parsed whole (`OpenLimits.maxBytes`). */
-  readonly maxEntryBytes: number;
-  /** The expanded size over the compressed, of an entry larger than `ratioFloor`: 200 (deflate's own is 1,032). */
-  readonly maxRatio: number;
-  /** An entry no larger than this is not held to the ratio: 64 KB. */
-  readonly ratioFloor: number;
-  /** A name's length, in characters: 256. */
-  readonly maxNameLength: number;
-}
-
-export const DefaultArchiveLimits: ArchiveLimits = {
-  maxEntries: 1000,
-  maxBytes: 256 * 1024 * 1024,
-  maxEntryBytes: 64 * 1024 * 1024,
-  maxRatio: 200,
-  ratioFloor: 64 * 1024,
-  maxNameLength: 256,
-};
+// anything is inflated by core's archive bounds (`@molstar/core/data/archive`, `util/_spec/assets.md` §12); the index,
+// the spec and the entries it lists are this format's.
 
 /** The entry that says what the archive is and which entries are its spec and its data. */
 export const ArchiveIndexName = 'index.json';
@@ -64,66 +48,7 @@ export interface ArchiveRead {
   readonly issues: readonly Issue[];
 }
 
-/** Why an entry's name is no path under the root (EC-91), or undefined when it is one. A trailing `/` is a directory. */
-export function checkArchiveName(name: string, limits: ArchiveLimits = DefaultArchiveLimits): string | undefined {
-  if (name.length === 0) return 'it is empty';
-  if (name.length > limits.maxNameLength) return `it is longer than ${limits.maxNameLength}`;
-  if (/[\u0000-\u001f\u007f]/.test(name)) return 'it has a control character';
-  if (name.includes('\\')) return 'it has a backslash';
-  if (name.startsWith('/')) return 'it is absolute';
-  if (/^[A-Za-z]:/.test(name)) return 'it names a drive';
-  const segments = (name.endsWith('/') ? name.slice(0, -1) : name).split('/');
-  for (const s of segments) {
-    if (s === '') return 'it has an empty segment';
-    if (s === '..') return 'it goes above the root';
-    if (s === '.') return 'it has a `.` segment';
-  }
-  return undefined;
-}
-
 const bad = (code: keyof typeof ArchiveIssues.codes, message: string): Issue => issueOf(ArchiveIssues, code, message);
-
-function buffer(bytes: Uint8Array): ArrayBuffer {
-  const b = bytes.buffer as ArrayBuffer;
-  return bytes.byteOffset === 0 && bytes.byteLength === b.byteLength ? b : (bytes.slice().buffer as ArrayBuffer);
-}
-
-type Listing = Readonly<Record<string, { size: number; csize: number }>>;
-
-/** The bounds an archive's listing (names and declared sizes) must meet: the first one broken, or undefined. */
-function checkListing(listing: Listing, limits: ArchiveLimits): Issue | undefined {
-  const folded = new Map<string, string>();
-  for (const name of Object.keys(listing)) {
-    const why = checkArchiveName(name, limits);
-    if (why) return bad('seq.archive.name', `The entry ${JSON.stringify(name)} is refused: ${why}`);
-    const key = fold(name);
-    const other = folded.get(key);
-    if (other !== undefined)
-      return bad('seq.archive.name', `The entries ${JSON.stringify(other)} and ${JSON.stringify(name)} are one name`);
-    folded.set(key, name);
-    const { size, csize } = listing[name];
-    if (size > limits.maxEntryBytes)
-      return bad(
-        'seq.archive.bounds',
-        `The entry ${JSON.stringify(name)} expands to ${size} bytes, more than ${limits.maxEntryBytes}`,
-      );
-    if (size > limits.ratioFloor && size > limits.maxRatio * csize)
-      return bad(
-        'seq.archive.bounds',
-        `The entry ${JSON.stringify(name)} expands ${size} bytes from ${csize}, a ratio over ${limits.maxRatio}`,
-      );
-  }
-  return undefined;
-}
-
-/** The end record's count of entries (the zip's own, as core reads it: the last record in the final 64 KB). */
-function entryCount(data: Uint8Array): number | undefined {
-  const first = Math.max(0, data.length - 22 - 65535);
-  for (let i = data.length - 22; i >= first; i--)
-    if (data[i] === 0x50 && data[i + 1] === 0x4b && data[i + 2] === 5 && data[i + 3] === 6)
-      return data[i + 10] | (data[i + 11] << 8);
-  return undefined;
-}
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -165,25 +90,9 @@ export async function readArchive(
   const rt = options.runtime ?? SyncRuntimeContext;
   const bounds = options.specBounds ?? DefaultSpecBounds;
   const fail = (...issues: Issue[]): ArchiveRead => ({ issues });
-  if (bytes.byteLength > limits.maxBytes)
-    return fail(bad('seq.archive.bounds', `The archive has ${bytes.byteLength} bytes, more than ${limits.maxBytes}`));
-  const buf = buffer(bytes);
-  let listing: Awaited<ReturnType<typeof unzip>>;
-  try {
-    listing = await unzip(rt, buf, true, { maxEntries: limits.maxEntries, maxBytes: limits.maxBytes });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return fail(
-      bad(/bound/.test(message) ? 'seq.archive.bounds' : 'seq.archive.unreadable', `The archive: ${message}`),
-    );
-  }
-  const sizes = listing as Listing;
-  // the listing is a map by name: two entries of one name show only the last, and each would be inflated
-  const declared = entryCount(bytes);
-  if (declared !== undefined && declared !== Object.keys(sizes).length)
-    return fail(bad('seq.archive.name', 'Two entries of the archive have one name'));
-  const refused = checkListing(sizes, limits);
-  if (refused) return fail(refused);
+  const opened = await readArchiveListing(rt, bytes, limits);
+  if ('refused' in opened) return fail(bad(`seq.archive.${opened.refused.kind}`, opened.refused.message));
+  const { buffer: buf, listing: sizes } = opened;
 
   const inflate = async (want: ReadonlySet<string>) => {
     try {
@@ -290,7 +199,7 @@ function rewrite(node: Node, names: ReadonlyMap<string, string>): Node {
 }
 
 /** A name as two entries are compared: a disk that folds case or normalizes would write one over the other. */
-const fold = (name: string) => name.normalize('NFC').toLowerCase();
+const fold = foldArchiveName;
 
 /** An entry's name for a location: its own path when that is one under the root, else `data/<n>-<its last segment>`. */
 function nameFor(uri: string, folds: ReadonlySet<string>, limits: ArchiveLimits): string {
@@ -391,15 +300,15 @@ export async function writeArchive(
   const rt = options.runtime ?? SyncRuntimeContext;
   const noCmpr = new Set([...taken].filter((n) => Stored.test(n)));
   let out = new Uint8Array(await zip(rt, all, noCmpr));
-  let listed = (await unzip(rt, out.buffer as ArrayBuffer, true)) as Listing;
+  let listed = (await unzip(rt, out.buffer as ArrayBuffer, true)) as ArchiveListing;
   for (const [name, { size, csize }] of Object.entries(listed))
     if (size > limits.ratioFloor && size > limits.maxRatio * csize) noCmpr.add(name);
   if (noCmpr.size > 0) {
     out = new Uint8Array(await zip(rt, all, noCmpr));
-    listed = (await unzip(rt, out.buffer as ArrayBuffer, true)) as Listing;
+    listed = (await unzip(rt, out.buffer as ArrayBuffer, true)) as ArchiveListing;
   }
-  const refused = checkListing(listed, limits);
-  if (refused) return { issues: [refused] };
+  const refused = checkArchiveListing(listed, limits);
+  if (refused) return { issues: [bad(`seq.archive.${refused.kind}`, refused.message)] };
   if (out.byteLength > limits.maxBytes)
     return {
       issues: [bad('seq.archive.bounds', `The archive has ${out.byteLength} bytes, more than ${limits.maxBytes}`)],

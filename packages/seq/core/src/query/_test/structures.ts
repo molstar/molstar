@@ -11,8 +11,8 @@
 // them, with the glycan's own links.
 
 import type { Atom, Node } from '@molstar/core/repr/tree';
-import { type NodeEntry, nodeKey } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { type NodeEntry, nodeKey } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import {
   type Evaluation,
   evaluateQuery,
@@ -22,8 +22,8 @@ import {
   fromNamed,
   type QueryResult,
   toNamed,
-} from '@molstar/seqx-core/query';
-import { buildOverlay, overlayQueryModel, type RowsSource, resolveSpec } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/query';
+import { buildOverlay, overlayQueryModel, type RowsSource, resolveSpec } from '@molstar/seq-core/resolve';
 
 export interface Run {
   readonly spec: Node;

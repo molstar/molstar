@@ -10,8 +10,8 @@
 // the sliders' values; and a declared navigator's picture of an extension's layer type drawn as that type.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { defineExtension, type LayerType, type NavigatorPicture } from '@molstar/seqx-core/extension';
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
+import { defineExtension, type LayerType, type NavigatorPicture } from '@molstar/seq-core/extension';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
@@ -169,7 +169,7 @@ describe('a host-drawn navigator through NavigatorModel', () => {
     expect((range(v)[0] + range(v)[1]) / 2).toBeCloseTo(mid, 0);
     expect(m.cancel()).toBe(false);
     m.leave();
-    // at rest the window's region, never a blank line (seqx-core _spec "Render", Navigators)
+    // at rest the window's region, never a blank line (seq-core _spec "Render", Navigators)
     expect(m.readout.value).toMatch(/^p:\d[\d,]*–[\d,]+ of p$/);
     // the sliders' values once the view rests
     v.draw();

@@ -1,4 +1,4 @@
-## Seq* (next): fixes after the molecules
+## Seq*: fixes after the molecules
 
 - A command's select param makes its submenu (`layer.channel`'s schemes). An alignment's columns are named
   `<id>/columns` (`columns` kept for old sources). A map onto a unit a source describes resolves once the description

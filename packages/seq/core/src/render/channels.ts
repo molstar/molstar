@@ -5,7 +5,7 @@
  */
 
 import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { RangesField } from '@molstar/seqx-core/data';
+import type { RangesField } from '@molstar/seq-core/data';
 import {
   builtInSchemes,
   type Channel,
@@ -20,7 +20,7 @@ import {
   type ThemeDatum,
   type ThemeEnv,
   type ThemeIssueCode,
-} from '@molstar/seqx-core/theme/index';
+} from '@molstar/seq-core/theme/index';
 import { RenderIssues } from './issues.js';
 import type { LayoutContext } from './layer-type.js';
 

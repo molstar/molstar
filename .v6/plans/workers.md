@@ -22,7 +22,7 @@
 
 ## Where a worker must work, or step aside
 
-- **Builds**: the Viewer an IIFE (`molstar.js`, a classic script: no `import.meta`); Prism ES modules split into
+- **Builds**: the Viewer an IIFE (`molstar.js`, a classic script: no `import.meta`); the Struct\* app's ES modules split into
   chunks (`scripts/esbuild/app.mjs`, `format: 'esm'`); the packages ES modules (`lib/`) bundled by their users' tools
   (Vite, webpack, esbuild, none).
 - **Runtimes**: browsers; headless Node (`@molstar/plugin-headless`); tests (Vitest, Node, jsdom). No `Worker` in
@@ -63,7 +63,7 @@ then with the builds that need it.
 
 - **Node**: the merging (ranges in, reads and parts out); the helper's requests, transfers, aborts and errors over a
   `MessageChannel` (Node has it, and structured cloning), no worker; the fallback where `Worker` is none.
-- **A browser**: the tiles benchmark (the load's slow frames and long tasks, the reads in the worker); a Prism smoke
+- **A browser**: the tiles benchmark (the load's slow frames and long tasks, the reads in the worker); a viewer's smoke
   run opening a pack by file.
 
 ## Steps
@@ -77,6 +77,6 @@ then with the builds that need it.
 
 - **The pattern**: inline workers for self-contained work, module workers when Mol\* code is needed: or one way for
   all from the start?
-- **Policies**: do the embedders that matter (PDBe, RCSB, the Prism app's hosts) allow `worker-src blob:`? Without it
+- **Policies**: do the embedders that matter (PDBe, RCSB, the Struct\* app's hosts) allow `worker-src blob:`? Without it
   inline workers never start there (the fallback: as today).
 - **Node**: headless runs on the main thread, or `worker_threads` behind the same helper?

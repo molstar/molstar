@@ -2,21 +2,22 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { MarkerAction } from '@molstar/core/util/marker-action';
+import { MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { isEveryLoci, type Loci } from '@molstar/model/model/loci';
 import { Bond, Structure, StructureElement } from '@molstar/model/model/structure';
 import type { Representation } from '../repr/representation.js';
 
 /** the actions that only remove markers: on `EveryLoci` they change only representations that hold some */
 function isRemoving(action: MarkerAction) {
-  return action === MarkerAction.RemoveHighlight || action === MarkerAction.Deselect || action === MarkerAction.Clear;
+  return MarkerActions.isRemoving(action);
 }
 
 /** the actions that may add markers (`Toggle` both adds and removes) */
 function isAdding(action: MarkerAction) {
-  return action === MarkerAction.Highlight || action === MarkerAction.Select || action === MarkerAction.Toggle;
+  return MarkerActions.isAdding(action);
 }
 
 /**

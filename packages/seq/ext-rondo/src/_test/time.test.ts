@@ -9,8 +9,8 @@
 // hover pass) under 2 ms; the same 12,000 as two kinds' layers under the same frame bounds, both together. The layout timed is the type's own, with the context the renderer gave it (the ring placed,
 // the store as it is); the bounds are the heavy lane's (`itWithin`, best of three), the quick lane runs them unbounded.
 
-import { defineExtension, type LayerType, type LayoutContext, type PassWriter } from '@molstar/seqx-core/extension';
-import { DrawLists } from '@molstar/seqx-core/render';
+import { defineExtension, type LayerType, type LayoutContext, type PassWriter } from '@molstar/seq-core/extension';
+import { DrawLists } from '@molstar/seq-core/render';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import { RondoHues } from '../hues.js';

@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { EmptyKeys, location } from '@molstar/seqx-core/query';
-import type { AtomsEntry, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
-import type { Emphasized } from '@molstar/seqx-viewer/models';
-import type { BehaviorContext, BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
+import { EmptyKeys, location } from '@molstar/seq-core/query';
+import type { AtomsEntry, StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
+import type { Emphasized } from '@molstar/seq-viewer/models';
+import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 
 // The `links.hover` behavior (_spec/README.md "Behaviors", Links hover): hovering a
 // molecule (a chip, a residue, an atom) lights the polymer positions its links reach; hovering a linked site lights

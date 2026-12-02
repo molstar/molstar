@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type BlockPlacement, DarkTokens, hitView, LightTokens, recordDrawLists } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type BlockPlacement, DarkTokens, hitView, LightTokens, recordDrawLists } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample, turnUntil } from '../../../examples/_test/draw-checks.js';
 import { GenomeViews } from '../views.js';

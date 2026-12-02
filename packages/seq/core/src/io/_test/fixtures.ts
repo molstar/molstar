@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers, modified } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers, modified } from '@molstar/seq-core/lang';
 import type { StructureDescription } from '../structure.js';
 
 // A small structure as a host describes it, and the same nodes written by hand with the language's builder: a zinc

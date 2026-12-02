@@ -150,9 +150,9 @@ class State {
       let update: Partial<StateTransform.State> | undefined;
       for (const k of StateFlags) {
         const w = writes[k];
-        if (!w || w.n <= mark || !!state[k] === !!w.value) continue;
+        if (!w || w.n <= mark || StateTransform.sameStateValue(k, state[k], w.value)) continue;
         if (!update) update = {};
-        update[k] = w.value;
+        (update as Record<string, unknown>)[k] = w.value;
       }
       if (update) tree.assignState(ref, update);
     }
@@ -248,13 +248,14 @@ class State {
 
     const update = typeof stateOrProvider === 'function' ? stateOrProvider(cell.state) : stateOrProvider;
 
-    const written = update && StateFlags.filter((k) => k in update && !!update[k] !== !!cell.state[k]);
+    const written =
+      update && StateFlags.filter((k) => k in update && !StateTransform.sameStateValue(k, update[k], cell.state[k]));
     if (StateTransform.assignState(cell.state, update)) {
       cell.transform = this._tree.assignState(cell.transform.ref, update);
       const n = ++this.flagWrites;
       let writes = this.flagLog.get(ref);
       if (!writes) this.flagLog.set(ref, (writes = {}));
-      for (const k of written!) writes[k] = { n, value: update![k] };
+      for (const k of written!) (writes as Record<string, unknown>)[k] = { n, value: update![k] };
       this.logFlagWrite(n, ref);
       this.events.cell.stateUpdated.next({ state: this, ref, cell });
     }
@@ -853,8 +854,8 @@ function editsWithin(tree: StateTree, edits: TransientTree.Edits | undefined, ro
   return true;
 }
 
-const StateFlags = ['isGhost', 'isLocked', 'isHidden', 'isCollapsed'] as const;
-type FlagLog = Map<Ref, { [K in (typeof StateFlags)[number]]?: { n: number; value: boolean | undefined } }>;
+const StateFlags = ['isGhost', 'isLocked', 'isHidden', 'isCollapsed', 'hiddenParts'] as const;
+type FlagLog = Map<Ref, { [K in (typeof StateFlags)[number]]?: { n: number; value: StateTransform.State[K] } }>;
 
 function syncNewStatesVisitor(n: StateTransform, tree: StateTree, ctx: UpdateContext) {
   const cell = ctx.cells.get(n.ref);
@@ -1296,6 +1297,31 @@ function doError(ctx: UpdateContext, ref: Ref, errorObject: any | undefined, sil
   }
 }
 
+/**
+ * A cell below a Null object (reconcile.md §5): cleared (its object removed, no params) and `ok`, its subtree the same.
+ * Why not `doError`'s silent clear: it never reset the `pending` the pass marked the cell with, and `pending` says "this
+ * pass will produce it": nothing will. No object, not a Null one: a dependent reads a missing dependency as
+ * unresolved, and a Null object would reach it as a value.
+ */
+function doNull(ctx: UpdateContext, ref: Ref) {
+  const cell = ctx.cells.get(ref)!;
+  ctx.scheduled?.delete(ref);
+  cell.params = void 0;
+  if (cell.obj) {
+    const obj = cell.obj;
+    cell.obj = void 0;
+    cell.cache = void 0;
+    ctx.parent.events.object.removed.next({ state: ctx.parent, ref, obj });
+  }
+  if (cell.status !== 'ok' || cell.errorText) setCellStatus(ctx, ref, 'ok');
+  const children = ctx.tree.children.get(ref).values();
+  while (true) {
+    const next = children.next();
+    if (next.done) return;
+    doNull(ctx, next.value);
+  }
+}
+
 type UpdateNodeResult =
   | { ref: Ref; action: 'created'; obj: StateObject }
   | { ref: Ref; action: 'updated'; oldData?: any; obj: StateObject }
@@ -1377,7 +1403,7 @@ async function updateSubtree(ctx: UpdateContext, root: Ref) {
   while (true) {
     const next = children.next();
     if (next.done) return;
-    if (isNull) doError(ctx, next.value, void 0, true);
+    if (isNull) doNull(ctx, next.value);
     else await updateSubtree(ctx, next.value);
   }
 }

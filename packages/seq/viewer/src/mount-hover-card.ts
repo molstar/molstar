@@ -74,7 +74,7 @@ export function hoverCardOverlay(options: { readonly maxWidth?: number } = {}): 
     if (!container) return { show() {}, hide() {} };
     const doc = container.ownerDocument;
     const card = doc.createElement('div');
-    card.className = 'msui-surface seqx-hover-card';
+    card.className = 'msui-surface seq-hover-card';
     card.setAttribute('aria-hidden', 'true');
     Object.assign(card.style, {
       position: 'absolute',

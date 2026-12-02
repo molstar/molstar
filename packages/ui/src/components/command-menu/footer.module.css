@@ -53,3 +53,10 @@
   line-height: var(--msui-leading-xs);
   white-space: nowrap;
 }
+
+/* A command's other keys after its first: "+1", a caption, every key in the caps' title. */
+.capMore {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  white-space: nowrap;
+}

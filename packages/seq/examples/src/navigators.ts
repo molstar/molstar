@@ -5,14 +5,14 @@
  */
 
 import { categoryColumn, type Node, type Value } from '@molstar/core/repr/tree';
-import { type SeqData, seqToValue } from '@molstar/seqx-core/data';
+import { type SeqData, seqToValue } from '@molstar/seq-core/data';
 import {
   createSeqSpec,
   ideogramNavigator,
   miniatureNavigator,
   type NavigatorParams,
   stripNavigator,
-} from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/lang';
 import * as globins from './globins/family.js';
 import * as geneByRegion from './p53/gene-by-region.js';
 import * as proteinOnGene from './p53/protein-on-gene.js';

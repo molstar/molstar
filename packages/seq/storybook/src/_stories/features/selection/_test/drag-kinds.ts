@@ -8,9 +8,9 @@
 // as its story composes it and the pointer's path: a rect on the 4,000 × 4,000 dot plot, a range on its ruler, a box on
 // the PAE grid (CDK2, 298 × 298), a sweep across 12 chromosomes of the 3,000 contigs on the ring and on the row.
 
-import type { GridLay, RingPlacement } from '@molstar/seqx-core/render';
-import { ComplexViews, type ExampleView, TrnaScaleView } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { GridLay, RingPlacement } from '@molstar/seq-core/render';
+import { ComplexViews, type ExampleView, TrnaScaleView } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { GenomeViews } from '../../genome/views.js';

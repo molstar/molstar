@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, KeyedSelector, type State } from '@molstar/core/reactive';
+import { derive, KeyedSelector, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import { type ColorListName, ColorLists } from '@molstar/core/util/color/lists';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -18,6 +18,7 @@ import {
   For,
   frameState,
   on,
+  onCleanup,
   Show,
   setAttr,
   setStyle,
@@ -32,11 +33,12 @@ import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes as select } from '../select/_generated/select.module.css.js';
 import { Floating } from '../select/select.js';
+import { checklistSummary } from './checklist.js';
 import { classes } from './_generated/extra-controls.module.css.js';
 import { classes as form } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
-import { formatNumber, frameInput, holdNumber, NumberInput, setValue } from './number-input.js';
+import { formatNumber, frameInput, holdNumber, NumberInput, setValue, showNumber } from './number-input.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /** A form row: the label (its text and help) on the label column, the control on the value column (styles §5). */
@@ -175,8 +177,13 @@ function FieldOptions(props: {
 }
 
 /**
- * Multi-select: the chosen options' names in a select-like field ("None" when empty, the names fading when long: they
- * are data); opened, the options over the field, each toggling (checked when chosen), the list staying open.
+ * Multi-select (params §3): the field says what is chosen (`checklistSummary`: one or two names, "3 of 7", every one
+ * as `everyChosen`, or the param's `emptyValue`; values outside the options counted apart; the text fading when long:
+ * data). Opened, a small dialog under it: a search past `ChecklistSearchPast` options, All and None (two buttons:
+ * each sets every choice that can be picked), then the options as a listbox, each toggling, the list staying open.
+ * The focus moves in (the search, else the first option); the arrows go from the search to the options and between
+ * them (skipping one that cannot be picked: listed greyed with why, `disabled`); Tab moves through it and, past its
+ * ends, closes it and goes on from the field; Escape or a press outside closes it (popover/dismiss.ts).
  */
 export function MultiSelectRow(props: {
   head: Child;
@@ -186,15 +193,26 @@ export function MultiSelectRow(props: {
   param: PD.MultiSelect<any>;
   binding: FieldBinding;
   labels: ParamsFormLabels;
+  /** The choices that cannot be picked now, by value, each with why (`ParamsFormModel.disableChoices`). */
+  disabled?: ReadonlyState<ReadonlyMap<unknown, string> | undefined>;
 }) {
-  const { param, binding } = props;
+  const { param, binding, labels } = props;
+  const options = param.options;
   const open = state(false);
   const names = document.createTextNode('');
+  const value = () => (binding.value.value ?? []) as readonly unknown[];
   let anchor!: HTMLElement;
+  const dialogModule = state<typeof import('./multi-select-dialog.js') | undefined>(undefined);
+  const unwatchOpen = open.subscribe((o) => {
+    if (o && !dialogModule.value) void import('./multi-select-dialog.js').then((m) => dialogModule.set(m));
+  });
+  onCleanup(() => unwatchOpen.unsubscribe());
   watch([binding.value], () => {
-    const v = binding.value.value as readonly unknown[] | undefined;
-    const chosen = param.options.filter(([o]) => v?.includes(o)).map(([, l]) => l);
-    setText(names, chosen.length ? chosen.join(', ') : (param.emptyValue ?? props.labels.none));
+    const v = value();
+    const chosen = options.filter(([o]) => v.includes(o)).map(([, l]) => l);
+    const words = { none: param.emptyValue ?? labels.none, all: labels.everyChosen, some: labels.someOf };
+    const other = v.filter((x) => !options.some(([o]) => o === x)).length;
+    setText(names, checklistSummary(chosen, options.length, words, other, labels.others));
   });
   return (
     <>
@@ -203,50 +221,37 @@ export function MultiSelectRow(props: {
           open={open}
           label={props.label}
           labelledBy={labelledBy(props.labelId)}
-          popup="listbox"
+          popup="dialog"
           ref={(el) => (anchor = el)}
         >
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {names}
           </span>
         </Field>
       </Row>
-      <Show when={open}>
-        {() => {
-          const buttons: HTMLElement[] = [];
-          const list = (
-            <FieldOptions anchor={anchor} label={props.label} multiple onClose={() => open.set(false)}>
-              {param.options.map(([value, label]) => (
-                <button
-                  type="button"
-                  role="option"
-                  class={select.option}
-                  ref={(el: HTMLElement) => buttons.push(el)}
-                  onClick={() => {
-                    const v: unknown[] = binding.value.value ?? [];
-                    binding.set(v.includes(value) ? v.filter((x) => x !== value) : [...v, value]);
-                  }}
-                >
-                  <span class={select.optionLabel}>{label}</span>
-                  <Icon name="check" class={select.check} />
-                </button>
-              ))}
-            </FieldOptions>
-          );
-          // The marks: one watch over the value (a set, so no single key to select by).
-          watch([binding.value], () => {
-            const v = binding.value.value as readonly unknown[] | undefined;
-            for (let i = 0; i < buttons.length; i++)
-              setAttr(buttons[i], 'aria-selected', String(!!v?.includes(param.options[i][0])));
-          });
-          return list;
-        }}
+      {/* the dialog loaded at its first open (a dynamic import: off the app's start), then shown while open */}
+      <Show when={derive([open, dialogModule], (o, m) => (o && m ? m : undefined))}>
+        {(m) => (
+          <m.MultiSelectDialog
+            label={props.label}
+            param={param}
+            binding={binding}
+            labels={labels}
+            {...(props.disabled ? { disabled: props.disabled } : {})}
+            open={open}
+            anchor={anchor}
+          />
+        )}
       </Show>
     </>
   );
 }
 
+/** A coordinate's decimals while its field is not focused (three fields share a row: "-19.06" fits, "-19.0573" not). */
+const Vec3Digits = 2;
+
 /** Three numbers in a row (x, y, z), each its own small field, sharing the value column; each keeps to the range. */
+
 export function Vec3Control(props: {
   param: PD.Vec3;
   binding: FieldBinding;
@@ -254,8 +259,11 @@ export function Vec3Control(props: {
   labels: ParamsFormLabels;
 }) {
   const { param, binding } = props;
+  // a coordinate without a step at a fixed precision that fits its field, the full value on focus (styles §5, numbers)
+  const digits = param.step === undefined ? Vec3Digits : undefined;
   const inputs = (['x', 'y', 'z'] as const).map((axis, i) => (
     <NumberInput
+      digits={digits}
       class={form.number}
       aria-label={props.labels.axis(props.label, axis)}
       data-tip={props.labels.axis(undefined, axis)}
@@ -270,7 +278,7 @@ export function Vec3Control(props: {
   )) as HTMLInputElement[];
   watch([binding.value], () => {
     const v = binding.value.value as number[] | undefined;
-    for (let i = 0; i < inputs.length; i++) setValue(inputs[i], formatNumber(v?.[i], param.step));
+    for (let i = 0; i < inputs.length; i++) showNumber(inputs[i], v?.[i], param.step, digits);
   });
   return <div class={classes.vec}>{inputs}</div>;
 }
@@ -302,7 +310,7 @@ export function Mat4Row(props: {
       label={props.label}
       labelledBy={labelledBy(labelId)}
       field={
-        <span class={classes.value} id={valueId(labelId)}>
+        <span class={classes.value} id={valueId(labelId)} data-tip-overflow="">
           {summary}
         </span>
       }
@@ -489,7 +497,7 @@ export function ColorListRow(props: {
           ref={(el) => (anchor = el)}
         >
           <span class={classes.strip} ref={(el: HTMLElement) => (strip = el)} />
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {name}
           </span>
         </Field>
@@ -586,7 +594,7 @@ export function LineGraphRow(props: {
           <svg class={classes.spark} viewBox="0 0 48 12" preserveAspectRatio="none" aria-hidden="true">
             <path ref={(el: SVGElement) => (spark = el as SVGPathElement)} />
           </svg>
-          <span class={classes.value} id={valueId(props.labelId)}>
+          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
             {count}
           </span>
         </>

@@ -1,6 +1,6 @@
-## Seq* (next): addressing
+## Seq*: addressing
 
-- `@molstar/seqx-core` and `@molstar/seqx-viewer`: user-defined refs (`refs`/`ref`; bookmarks added as one patch; refs
+- `@molstar/seq-core` and `@molstar/seq-viewer`: user-defined refs (`refs`/`ref`; bookmarks added as one patch; refs
   on dynamic nodes wait until the node arrives); addresses resolved through refs and the query forms, and printed back
   as the shortest stable address; Mol\*-grammar links (`!seq-focus=/refs/dbd`); viewer commands to focus, reveal,
   select, highlight and hover an address, copy a link and add a bookmark; the selection and focus readable and settable

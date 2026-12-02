@@ -5,11 +5,11 @@
  */
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Coverage, DataEntry, Want, WantTile } from '@molstar/seqx-core/data';
-import type { Key, Keys, Location } from '@molstar/seqx-core/query';
-import type { Overlay, StaticModel } from '@molstar/seqx-core/resolve';
-import type { Legend } from '@molstar/seqx-core/theme/index';
-import type { LayerShape, ResolvedLayer, ResolvedSection } from '@molstar/seqx-core/view';
+import type { Coverage, DataEntry, Want, WantTile } from '@molstar/seq-core/data';
+import type { Key, Keys, Location } from '@molstar/seq-core/query';
+import type { Overlay, StaticModel } from '@molstar/seq-core/resolve';
+import type { Legend } from '@molstar/seq-core/theme/index';
+import type { LayerShape, ResolvedLayer, ResolvedSection } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import type { ImageCache } from './images.js';
 import type { ThemeContext } from './channels.js';
@@ -59,8 +59,8 @@ export function coverageRead(data: StoreReader, source: string, c: Coverage | un
   return c ?? (data.unopened?.(source) ? UnopenedCoverage : undefined);
 }
 
-export type { Overlay } from '@molstar/seqx-core/resolve';
-export { EmptyOverlay } from '@molstar/seqx-core/resolve';
+export type { Overlay } from '@molstar/seq-core/resolve';
+export { EmptyOverlay } from '@molstar/seq-core/resolve';
 
 export interface Box {
   readonly x: number;

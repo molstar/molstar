@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { matrixCellHover, recordDrawLists } from '@molstar/seqx-core/render';
-import { methylationItems } from '@molstar/seqx-examples/regions/methylation';
-import { GenotypeDeletion, GenotypeSamples, genotypeItems } from '@molstar/seqx-examples/regions/genotypes';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { matrixCellHover, recordDrawLists } from '@molstar/seq-core/render';
+import { methylationItems } from '@molstar/seq-examples/regions/methylation';
+import { GenotypeDeletion, GenotypeSamples, genotypeItems } from '@molstar/seq-examples/regions/genotypes';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDeletion } from '../openings.js';
 import { advance, drawn, exported, openRegion } from './region-twin.js';

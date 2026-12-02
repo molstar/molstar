@@ -8,9 +8,9 @@
 // query forms over it, projection both ways through the codon map on either strand, closure, caching by hashes.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type FormatRuntime, readSeq, SeqRuntime } from '@molstar/seqx-core/data';
-import { checkSeqSpec, createSeqSpec } from '@molstar/seqx-core/lang';
-import { evaluateQuery, type Location, rangesLocation } from '@molstar/seqx-core/query';
+import { type FormatRuntime, readSeq, SeqRuntime } from '@molstar/seq-core/data';
+import { checkSeqSpec, createSeqSpec } from '@molstar/seq-core/lang';
+import { evaluateQuery, type Location, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { EXONS, P53_LETTERS, p53Spec } from '../../lang/_test/p53.js';
 import { createResolver, OpenLength, resolveSpec, type StaticModel } from '../model.js';

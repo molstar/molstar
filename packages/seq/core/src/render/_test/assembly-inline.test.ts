@@ -5,9 +5,9 @@
  */
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { binPairs, type PairsList, type SeqData, type SeqPair, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome, theme } from '@molstar/seqx-core/lang';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { binPairs, type PairsList, type SeqData, type SeqPair, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome, theme } from '@molstar/seq-core/lang';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RenderConfigOverrides } from '../config.js';
 import type { BlockPlacement } from '../layout/blocks.js';

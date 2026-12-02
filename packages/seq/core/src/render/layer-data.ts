@@ -5,9 +5,9 @@
  */
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { type DataEntry, fitLevel, type Shape, type Want } from '@molstar/seqx-core/data';
-import { inversePath, type Path, projectRanges, type StaticModel, withGenome } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { type DataEntry, fitLevel, type Shape, type Want } from '@molstar/seq-core/data';
+import { inversePath, type Path, projectRanges, type StaticModel, withGenome } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { compileRowFilter, type RowFilter } from './filter.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';

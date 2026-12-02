@@ -241,6 +241,7 @@ const headerActions = domView(() => (
 interface FrameOptions {
   title?: string;
   heading?: string;
+  kind?: string;
   actions?: boolean;
   menu?: boolean;
   close?: boolean;
@@ -262,6 +263,7 @@ function Framed(props: { view: () => Child; options?: FrameOptions }) {
     id,
     title: o.title ?? 'Layers',
     heading: o.heading,
+    kind: o.kind,
     icon: 'layers',
     fill: o.fill,
     actions: o.actions ? headerActions : undefined,
@@ -337,6 +339,15 @@ export const Headers = stage(() => (
       <Framed
         view={Paragraph}
         options={{ height: 120, title: 'Measurements, labels and annotations of the selection', menu: true }}
+      />
+    </Labelled>
+    <Labelled label="Its kind (muted, before the actions)">
+      <Framed view={Paragraph} options={{ height: 120, title: 'Polymer', kind: 'Representation', actions: true }} />
+    </Labelled>
+    <Labelled label="Narrow: the kind goes first">
+      <Framed
+        view={Paragraph}
+        options={{ height: 120, width: 200, title: 'Polymer of chain A', kind: 'Representation', actions: true }}
       />
     </Labelled>
     <Labelled label="A heading other than the title">
@@ -427,6 +438,59 @@ export const Rows = stage(() => (
     </Labelled>
     <Labelled label="Narrow (280)">
       <Framed view={RowsView} options={{ width: 280, height: 240 }} />
+    </Labelled>
+  </div>
+));
+
+const mediaRows: { name: string; description: string; hue?: number }[] = [
+  { name: '1. Overview', description: '#overview · The whole complex, colored by chain', hue: 210 },
+  { name: '2. The binding site', description: '#binding-site · The ligand in its pocket', hue: 140 },
+  { name: '3. Without a picture', description: '#bare · Its slot is kept: the names stay on one column' },
+  { name: '4. A step with a very long name that does not fit', description: '#long · Both lines fade', hue: 20 },
+];
+
+/** A picture drawn for the story (a real list's are its things' thumbnails), at the media slot's aspect. */
+function Picture(props: { hue: number }) {
+  const src = `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44"><rect width="64" height="44" fill="hsl(${props.hue} 40% 92%)"/><path d="M6 34 C 16 6, 30 6, 34 24 S 52 40, 58 12" stroke="hsl(${props.hue} 55% 42%)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  )}`;
+  return <img alt="" src={src} />;
+}
+
+function MediaRowsView(props: { size: 'md' | 'lg' }) {
+  const picked = new State('2. The binding site');
+  return (
+    <div class="msui-list" role="listbox" aria-label="Snapshots">
+      {mediaRows.map((r) => (
+        <ViewRow
+          role="option"
+          tabIndex={0}
+          size={props.size}
+          aria-selected={derive(picked, (p) => String(p === r.name))}
+          onClick={() => picked.set(r.name)}
+          icon={props.size === 'lg' && r.hue !== undefined ? <Picture hue={r.hue} /> : undefined}
+          label={r.name}
+          description={r.description}
+          trailing={<Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title={`More for ${r.name}`} />}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Compact and expanded rows (`ViewRow` `size`, styles §8.5): a list of pictures offers both. Compact (`md`, the
+ * default) is one line a thing, its slot kept empty; expanded (`lg`) is two rows high, a 64 × 44 picture in a media
+ * slot (kept when a thing has none), the label over the muted description, the actions centred and on hover as in
+ * compact.
+ */
+export const CompactAndExpandedRows = stage(() => (
+  <div style={row}>
+    <Labelled label="Compact (md)">
+      <Framed view={() => <MediaRowsView size="md" />} options={{ title: 'Snapshots', width: 300, height: 200 }} />
+    </Labelled>
+    <Labelled label="Expanded (lg)">
+      <Framed view={() => <MediaRowsView size="lg" />} options={{ title: 'Snapshots', width: 300, height: 280 }} />
     </Labelled>
   </div>
 ));

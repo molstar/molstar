@@ -9,11 +9,9 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
-  'head': 'msui-segmented-head',
-  'label': 'msui-segmented-label',
+  'content': 'msui-segmented-content',
   'segment': 'msui-segmented-segment',
   'segmented': 'msui-segmented-segmented',
-  'value': 'msui-segmented-value',
   'well': 'msui-segmented-well',
 } as const;
 
@@ -36,46 +34,53 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     --msui-segmented-radius: var(--msui-radius-md);
     --msui-segmented-icon: var(--msui-icon-sm);
   }
-}
 
-.msui-segmented-head {
-  column-gap: var(--msui-space-2);
-  flex-wrap: wrap;
-  min-width: 0;
-  display: flex;
-}
-
-.msui-segmented-label {
-  color: var(--msui-text-muted);
-  white-space: nowrap;
-}
-
-.msui-segmented-value {
-  color: var(--msui-text);
-  white-space: nowrap;
+  &[data-size="lg"] {
+    --msui-segmented-height: var(--msui-strip-height);
+    --msui-segmented-icon: var(--msui-strip-icon);
+  }
 }
 
 .msui-segmented-well {
+  --msui-segmented-min: 64px;
+  --msui-segmented-column: max(var(--msui-segmented-height), var(--msui-segmented-min));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-segmented-column), 1fr);
+  row-gap: var(--msui-space-1);
   padding: var(--msui-segmented-pad);
   border-radius: var(--msui-segmented-radius);
   background: var(--msui-surface-sunken);
   box-shadow: var(--msui-surface-edge);
-  grid-auto-columns: minmax(max-content, 1fr);
-  grid-auto-flow: column;
   display: grid;
+
+  &[data-icons] {
+    --msui-segmented-min: var(--msui-segmented-height);
+  }
+
+  &[data-wrap]:not([role="toolbar"] > .msui-segmented-segmented > &) {
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr));
+  }
+}
+
+.msui-segmented-content {
+  align-items: center;
+  gap: var(--msui-icon-gap);
+  flex: none;
+  display: inline-flex;
 }
 
 .msui-segmented-segment {
   --msui-icon-size: var(--msui-segmented-icon);
-  justify-content: center;
-  align-items: center;
-  gap: var(--msui-icon-gap);
-  min-width: var(--msui-segmented-height);
+  min-width: 0;
   height: var(--msui-segmented-height);
   padding: 0 var(--msui-control-inset);
   border-radius: max(0px, calc(var(--msui-segmented-radius) - var(--msui-segmented-pad)));
   color: var(--msui-text-muted);
   white-space: nowrap;
+  justify-content: center;
+  align-items: center;
   display: flex;
 
   [data-icons] > & {

@@ -57,7 +57,10 @@ function session(log: LogModel) {
   return log;
 }
 
-/** The filters (All, Messages, one per source, Problems; each named in its tooltip) and a text filter (Escape). */
+/**
+ * The filters: All, Errors, Warnings and Info as icons with their counts, the rest (Success, Debug, Messages, one per
+ * source) under More filters; each named in its tooltip; and a text filter (Escape).
+ */
 export const Log: StoryObj = {
   render: () =>
     story(() => (
@@ -65,7 +68,10 @@ export const Log: StoryObj = {
         <Panel>
           <LogView log={session(new LogModel())} sourceIcons={{ Transforms: 'layers', Plugin: 'wrench' }} />
         </Panel>
-        <Note>Hover a cut-off row: its side tooltip shows the whole text. Type in the filter; Escape empties it.</Note>
+        <Note>
+          Hover a cut-off row: its side tooltip shows the whole text. More filters opens the other kinds and the
+          sources; Escape or a press outside closes it. Type in the filter; Escape empties it.
+        </Note>
       </div>
     )),
 };

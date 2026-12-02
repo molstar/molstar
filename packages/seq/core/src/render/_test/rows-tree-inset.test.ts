@@ -7,7 +7,7 @@
 // The tree's strokes lie inside the tree column (_spec/README.md "Render", The rows layer, The tree's look): the root's
 // vertical, centred on the column's left edge, was clipped to half its width by the header's clip.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { recordDrawLists } from '../index.js';
 import type { RowsLay } from '../rows.js';

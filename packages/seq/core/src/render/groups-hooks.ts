@@ -9,8 +9,8 @@
 // section with a group, a model waiting for them as for the categorical axes (`withViewKind`), so a section with
 // groups is never drawn without them. Why lazy: groups are rare; a view without one pays nothing for them.
 
-import { withViewKind } from '@molstar/seqx-core/resolve';
-import { holdsGroup } from '@molstar/seqx-core/view';
+import { withViewKind } from '@molstar/seq-core/resolve';
+import { holdsGroup } from '@molstar/seq-core/view';
 
 /** The chevron's room before a group's label, px (here: the label column's measure reads it without the chunk). */
 export const ChevronPx = 14;

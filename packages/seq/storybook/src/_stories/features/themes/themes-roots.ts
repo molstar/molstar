@@ -7,10 +7,10 @@
 import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color/color';
 import { type ColorVision, ColorVisions, simulateColorVision } from '@molstar/core/util/color/cvd';
-import { DarkTokens, LightTokens, type SeqTokens } from '@molstar/seqx-core/render';
-import { darkVariant, resolveColor, type SchemeEntry, schemeColors, toRgb } from '@molstar/seqx-core/theme/index';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
+import { DarkTokens, LightTokens, type SeqTokens } from '@molstar/seq-core/render';
+import { darkVariant, resolveColor, type SchemeEntry, schemeColors, toRgb } from '@molstar/seq-core/theme/index';
+import type { ExampleView } from '@molstar/seq-examples';
+import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -35,7 +35,7 @@ function text(tag: string, content: string, css = ''): HTMLElement {
 
 // Each root renders once it has a model (`UiElement` renders nothing without one): the view, the schemes.
 export class ThemesEditingRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-p53-themes-editing-root';
+  static readonly tag = 'seq-p53-themes-editing-root';
 
   /** The composition the story drives (its headless twin drives the same one). */
   session: EditingSession | undefined;
@@ -159,7 +159,7 @@ function swatches(colors: readonly Color[], vision: ColorVision, label: string):
 }
 
 export class SchemesGalleryRoot extends UiElement<readonly SchemeEntry[]> {
-  static readonly tag = 'seqx-schemes-gallery-root';
+  static readonly tag = 'seq-schemes-gallery-root';
 
   protected render(schemes: readonly SchemeEntry[]): HTMLElement {
     const root = document.createElement('div');

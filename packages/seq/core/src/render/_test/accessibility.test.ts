@@ -9,9 +9,9 @@
 // description, a title on every track, item and highlight, checked as axe does (every graphic named, every
 // `aria-labelledby` naming something that exists), and the words the viewer's live region shares.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { rangesText, spanText } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { p53TracksSpec } from './fixtures.js';

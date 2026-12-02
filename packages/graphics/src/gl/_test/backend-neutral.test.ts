@@ -2,15 +2,30 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+/**
+ * The WebGL context's extensions object (`WebGLExtensions`, gl/webgl/extensions.ts): a member of it by name, or the
+ * object itself handed on. Not any `.extensions` (a plugin's `extensions.load`, `.list` are its extension registry)
+ */
+const WebGLExtensionNames = (() => {
+  const src = fs.readFileSync('packages/graphics/src/gl/webgl/extensions.ts', 'utf8');
+  const body = src.slice(src.indexOf('export type WebGLExtensions = {'));
+  return [...body.slice(0, body.indexOf('};')).matchAll(/^\s+(\w+):/gm)].map((m) => m[1]);
+})();
+const WebGLExtensionPatterns = [
+  new RegExp(`\\.extensions\\??\\.(${WebGLExtensionNames.join('|')})\\b`),
+  /\.extensions\b(?!\??\.)/,
+];
+
 /** WebGL feature checks and parameters; use `capabilities` and `resources.limits` of the `GraphicsContext` instead */
 const MemberPatterns = [
-  /\.extensions\b/,
+  ...WebGLExtensionPatterns,
   /\bisWebGL2\b/,
   /(?<!limits)\.max(TextureSize|3dTextureSize|RenderbufferSize|DrawBuffers|TextureImageUnits)\b/,
 ];
@@ -42,6 +57,20 @@ function getSourceRoots(parents: string[]) {
   }
   return roots;
 }
+
+describe('the WebGL extensions rule', () => {
+  const caught = (line: string) => MemberPatterns.some((p) => p.test(line));
+  it("catches the WebGL extensions object's use, not a plugin's extension registry", () => {
+    expect(WebGLExtensionNames).toContain('fragDepth');
+    expect(WebGLExtensionNames.length).toBeGreaterThan(20);
+    expect(caught('if (ctx.extensions.fragDepth) {')).toBe(true);
+    expect(caught('const ext = webgl.extensions?.drawBuffers;')).toBe(true);
+    expect(caught('const ext = ctx.extensions;')).toBe(true);
+    expect(caught('use(ctx.extensions)')).toBe(true);
+    expect(caught('void plugin.extensions.load(ModelArchiveId);')).toBe(false);
+    expect(caught('derive(plugin.extensions.list, (l) => l)')).toBe(false);
+  });
+});
 
 describe('backend-neutral feature checks', () => {
   const matches = new Map<string, string[]>();

@@ -2,22 +2,19 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Paul Pillot <paul.pillot@tandemai.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Task } from '@molstar/core/task';
-import type { StateObjectSelector } from '@molstar/core/state';
-import { CCDFormat } from '@molstar/model/formats/structure/mmcif';
-import { ComponentBond } from '@molstar/model/formats/structure/property/bonds/chem_comp';
-import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
-import type { Model } from '@molstar/model/model/structure/model';
-import type { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import type { PrismViewer } from '@molstar/prism-viewer/viewer';
-import { ParseCifForPerception } from './removals.js';
+import type { CCDFormat } from '@molstar/model/formats/structure/mmcif';
+import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import type { Bonds, Loaded, Removals } from './extension.js';
+
+export type { Bonds, Removals } from './extension.js';
 
 // Loading the two sides (the bond-order benchmark's plan §7): the file is downloaded once and its bytes given to both
-// viewers. Left, the file as served with its built-in bonds; right, the same file through the removals, with the bonds
-// of the provider under test.
+// plugins. Left, the file as served with its built-in bonds; right, the same file through the removals, with the bonds
+// of the provider under test. Each a run of the example's `bond-providers.load`, then the look's preset.
 
 /** A PDB entry (`models.rcsb.org`'s BinaryCIF) or a CCD component at its ideal or model coordinates. */
 export interface Source {
@@ -26,23 +23,8 @@ export interface Source {
   coords: CCDFormat.CoordinateType;
 }
 
-/** A bond provider and its params (missing ones get defaults). */
-export interface Bonds {
-  provider: string;
-  params: Record<string, unknown>;
-}
-
-export interface Removals {
-  removeHydrogens: boolean;
-  removeCharges: boolean;
-}
-
-/** The right side's state cells: the parse (its removals updated in place) and the trajectory. */
-export interface Tested {
-  parse: StateObjectSelector<SO.Format.Cif>;
-  trajectory: StateObjectSelector<SO.Molecule.Trajectory>;
-  modelIndex: number;
-}
+/** The right side's load: its parse (the removals updated in place), trajectory, model and structure. */
+export type Tested = Loaded;
 
 /** The file's bytes, BinaryCIF for an entry, mmCIF text for a component. */
 export async function download(source: Source): Promise<Uint8Array<ArrayBuffer> | string> {
@@ -55,84 +37,80 @@ export async function download(source: Source): Promise<Uint8Array<ArrayBuffer> 
   return source.kind === 'pdb' ? new Uint8Array(await response.arrayBuffer()) : response.text();
 }
 
-/** Left: the file as served, its built-in bonds. */
-export async function showServed(viewer: PrismViewer, source: Source, data: Uint8Array<ArrayBuffer> | string) {
-  await viewer.api.session.clear();
-  await viewer.run(`Load ${source.id}`, async (plugin) => {
-    const raw = await plugin.builders.data.rawData({ data, label: source.id }, { state: { isGhost: true } });
-    const trajectory = await plugin.builders.structure.parseTrajectory(raw, 'mmcif');
-    await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default', {
-      model: { modelIndex: await modelIndexOf(trajectory, source) },
-      representationPreset: representationOf(source),
-    });
+function presetOf(source: Source) {
+  return source.kind === 'pdb' ? 'polymer-and-ligand' : 'atomic-detail';
+}
+
+async function show(
+  plugin: StructPlugin,
+  source: Source,
+  data: Uint8Array<ArrayBuffer> | string,
+  more: { removals?: Removals; bonds?: Bonds },
+): Promise<Loaded> {
+  const cleared = await plugin.api.session.clear({ confirm: true });
+  if (!cleared.ok) throw new Error(cleared.message);
+  // two runs, not a group: a preset's target resolves over the scene, which shows the structure once its load is a step
+  const loaded = await plugin.commands.run('bond-providers.load', {
+    data,
+    label: source.id,
+    kind: source.kind,
+    coords: source.coords,
+    ...more,
   });
+  if (!loaded.ok) throw new Error(loaded.message);
+  const value = loaded.value as Loaded;
+  const preset = await plugin.api.structure.applyPreset({
+    target: { structures: [value.structure], select: { keyword: 'all' } },
+    preset: presetOf(source),
+  });
+  if (!preset.ok) throw new Error(preset.message);
+  return value;
+}
+
+/** Left: the file as served, its built-in bonds. */
+export async function showServed(plugin: StructPlugin, source: Source, data: Uint8Array<ArrayBuffer> | string) {
+  await show(plugin, source, data, {});
+  await plugin.api.camera.reset();
 }
 
 /** Right: the file through the removals, with `bonds`. */
-export async function showTested(
-  viewer: PrismViewer,
+export function showTested(
+  plugin: StructPlugin,
   source: Source,
   data: Uint8Array<ArrayBuffer> | string,
   removals: Removals,
   bonds: Bonds,
 ): Promise<Tested> {
-  await viewer.api.session.clear();
-  let tested: Tested | undefined;
-  await viewer.run(`Load ${source.id}`, async (plugin) => {
-    const raw = await plugin.builders.data.rawData({ data, label: source.id }, { state: { isGhost: true } });
-    const parse = await plugin.state.data
-      .build()
-      .to(raw)
-      .apply(ParseCifForPerception, removals, { state: { isGhost: true } })
-      .commit({ revertOnError: true });
-    const trajectory = await plugin.state.data
-      .build()
-      .to(parse)
-      .apply(TrajectoryFromMmCif)
-      .commit({ revertOnError: true });
-    const modelIndex = await modelIndexOf(trajectory, source);
-    await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default', {
-      model: { modelIndex },
-      structure: { name: 'model', params: { bonds: { name: bonds.provider, params: bonds.params } } },
-      representationPreset: representationOf(source),
-    });
-    tested = { parse, trajectory, modelIndex };
-  });
-  return tested!;
+  return show(plugin, source, data, { removals, bonds });
+}
+
+/** The right side's bonds switched in place (`structure.set-bonds`). */
+export async function setBonds(plugin: StructPlugin, tested: Tested, bonds: Bonds) {
+  return plugin.api.structure.setBonds({ structure: tested.structure, provider: bonds.provider, params: bonds.params });
 }
 
 /** Applies other removals to the right side: parsed again, what depends on it updated (the camera kept). */
-export async function updateRemovals(viewer: PrismViewer, tested: Tested, removals: Removals) {
-  await viewer.run('Removals', async (plugin) => {
-    await plugin.state.data.build().to(tested.parse).update(removals).commit({ revertOnError: true });
+export async function updateRemovals(plugin: StructPlugin, tested: Tested, removals: Removals) {
+  const r = await plugin.commands.run('bond-providers.set-removals', { parse: tested.parse, removals });
+  if (!r.ok) throw new Error(r.message);
+}
+
+/** Whether the right side's model states its bond orders, so that `auto` keeps them (plan §7). */
+export async function statesOrders(plugin: StructPlugin, tested: Tested) {
+  const r = await plugin.commands.run('bond-providers.states-orders', {
+    trajectory: tested.trajectory,
+    modelIndex: tested.modelIndex,
   });
+  return r.ok && r.value === true;
 }
 
-/**
- * Whether the right side's model states its bond orders, so that `auto` keeps them (plan §7): a component bond table
- * (`chem_comp_bond`) or an index-pair one (`perceive.ts`'s test).
- */
-export async function statesOrders(tested: Tested) {
-  const t = tested.trajectory.cell?.obj?.data;
-  if (!t) return false;
-  const model: Model = await Task.resolveInContext(t.getFrameAtIndex(tested.modelIndex));
-  return !!(ComponentBond.Provider.get(model) || IndexPairBonds.Provider.get(model));
-}
-
-function representationOf(source: Source) {
-  return source.kind === 'pdb' ? 'polymer-and-ligand' : 'atomic-detail';
-}
-
-/**
- * An entry's first model; a CCD file's models are its ideal coordinates then its model ones, each when present
- * (`trajectoryFromCCD`).
- */
-async function modelIndexOf(trajectory: StateObjectSelector<SO.Molecule.Trajectory>, source: Source) {
-  const t = trajectory.cell?.obj?.data;
-  if (!t || source.kind === 'pdb') return 0;
-  for (let i = 0; i < t.frameCount; i++) {
-    const model: Model = await Task.resolveInContext(t.getFrameAtIndex(i));
-    if (CCDFormat.CoordinateType.get(model) === source.coords) return i;
-  }
-  throw new Error(`${source.id} has no ${source.coords} coordinates.`);
+/** A copy to focus: its `label_asym_id` and `auth_seq_id`. */
+export async function focusOn(plugin: StructPlugin, asym: string, seq: number) {
+  // a query already compiled (plugin › Targets): the copy by its label chain and its author number
+  const expression = MS.struct.generator.atomGroups({
+    'chain-test': MS.core.rel.eq([MS.ammp('label_asym_id'), asym]),
+    'residue-test': MS.core.rel.eq([MS.ammp('auth_seq_id'), seq]),
+  }) as { readonly head: unknown; readonly args?: unknown };
+  const r = await plugin.api.focus.set({ target: { select: { expression }, label: `${asym} ${seq}` } });
+  if (!r.ok) throw new Error(r.message);
 }

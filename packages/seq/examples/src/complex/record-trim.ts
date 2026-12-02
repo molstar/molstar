@@ -5,7 +5,7 @@
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { encodeSeq, inlineSeq, type SeqData } from '@molstar/seqx-core/data';
+import { encodeSeq, inlineSeq, type SeqData } from '@molstar/seq-core/data';
 import { type Cif, cifRows } from '../files/cif.js';
 
 // What the record script keeps of PDB 1FIN's mmCIF and of the CDK2 entries its ligands come from (`scripts/record.ts

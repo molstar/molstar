@@ -8,8 +8,8 @@
 // (`formatGenomic` parses a format and builds its string: 16 KB a frame of p53's chromosome pan, the storybook's
 // `chromosome.quick.ts`). Mocks `@molstar/core/util/number` to count its calls (the file runs isolated).
 
-import { SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it, vi } from 'vitest';
 import { type RulerLay } from '../index.js';
 import { settle } from './helpers.js';

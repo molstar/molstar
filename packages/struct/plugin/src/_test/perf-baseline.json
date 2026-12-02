@@ -1,0 +1,15 @@
+{
+  "struct-plugin hover, after a focus cleared": 939.9,
+  "struct-plugin hover, no listener": 30.6,
+  "struct-plugin hover, one listener": 160.4,
+  "struct-plugin hover, Shift held, a new residue": 3904.6,
+  "struct-plugin hover, Shift held, a new residue (engine stubbed)": 3721.4,
+  "struct-plugin hover, Shift held, same residue": 0,
+  "struct-plugin hover, through the engine": 1227.9,
+  "struct-plugin hover, with a focus": 939.8,
+  "struct-plugin hover, with the engine highlight": 939.9,
+  "struct-plugin overlay: density update": 721.9,
+  "struct-plugin overlay: idle read": 0,
+  "struct-plugin overlay: stream read": 0,
+  "struct-plugin task progress, published": 280.1
+}

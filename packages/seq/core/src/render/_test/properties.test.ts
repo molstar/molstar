@@ -9,7 +9,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   colorHex,
@@ -27,7 +27,7 @@ import {
   type SeqTokenName,
 } from '../index.js';
 import { renderSvg } from '../render-svg.js';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { BIG, BigRuntime, bigSpec, P53, p53TracksSpec } from './fixtures.js';
 import { blocks, settle } from './helpers.js';
 

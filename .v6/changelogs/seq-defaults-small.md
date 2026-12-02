@@ -1,4 +1,4 @@
-## Seq* (next): the legend, the rail, ring label groups, contrast
+## Seq*: the legend, the rail, ring label groups, contrast
 
 - The legend part's groups run one a line (muted, 600, 11 px titles, 12 px apart); its highlight-channels row keeps its
   height by default (`channels: 'reserve'`; `'collapse'` gives it back), one line with a "+n" chip past two channels.

@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, GeneExons, GeneFile, P53 } from './data.js';
 
 // The protein on its gene: the gene's section follows the protein's through the codon map (minus strand, three exons),

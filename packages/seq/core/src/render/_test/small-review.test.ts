@@ -9,8 +9,8 @@
 // triangle not under the dash, a line's label legible (_spec/README.md "Render", Layer types).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Numbering } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Numbering } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   AxisTransform,

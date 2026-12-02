@@ -5,9 +5,9 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { BigWigRuntime } from '@molstar/seqx-core/runtimes/bigwig';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { BigWigRuntime } from '@molstar/seq-core/runtimes/bigwig';
 import { ConservationFile, ConservationFormat } from './conservation.js';
 import { delayedRegistry, type RegistryOptions } from './gene-by-region.js';
 import { RegionSystem } from './region.js';

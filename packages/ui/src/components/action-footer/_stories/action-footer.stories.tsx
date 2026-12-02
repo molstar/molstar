@@ -6,12 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { of } from '@molstar/core/reactive';
+import { derive, of } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { type Child } from '../../../dom/index.js';
-import { Heading, Note, page, story } from '../../../_stories/support.js';
+import { Heading, Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
 import { Icon } from '../../icon/icon.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
 import { ActionFooter } from '../action-footer.js';
 
 const meta: Meta = { title: 'Components/Action footer' };
@@ -95,4 +96,50 @@ export const States: StoryObj = {
         </div>
       );
     }),
+};
+
+/**
+ * A disabled action that says why (`reason`): hover it, or Tab to it, and its tooltip says "Select something first."
+ * (it stays focusable, `aria-disabled`, the reason its accessible description); tick "Something is selected" and it
+ * applies, its own tooltip (`title`) instead. Then a footer with no apply action (a block that applies as it is edited):
+ * set defaults and its info line only. Light and dark.
+ */
+export const DisabledReason: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page} ref={(el: HTMLElement) => installTooltips(el)}>
+        <ThemePair>
+          {() => {
+            const selected = state(false);
+            const last = state('none');
+            return (
+              <div style="display: grid; gap: var(--msui-space-2);">
+                <Block title="Disabled, with its reason">
+                  <ActionFooter
+                    label="Apply"
+                    disabled={derive(selected, (s) => !s)}
+                    reason="Select something first."
+                    title="Color the selection"
+                    info={derive(selected, (s) => (s ? '12 residues' : 'Nothing selected'))}
+                    onReset={() => last.set('reset')}
+                    onApply={() => last.set('apply')}
+                  />
+                </Block>
+                <label style="display: flex; gap: var(--msui-space-2); align-items: center;">
+                  <input
+                    type="checkbox"
+                    onChange={(e) => selected.set((e.currentTarget as HTMLInputElement).checked)}
+                  />
+                  Something is selected
+                </label>
+                <Block title="No apply action">
+                  <ActionFooter info="Applied as you edit" onReset={() => last.set('reset')} />
+                </Block>
+                <Note>last: {last.asReadonly}</Note>
+              </div>
+            );
+          }}
+        </ThemePair>
+      </div>
+    )),
 };

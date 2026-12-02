@@ -13,7 +13,7 @@ import { Observable } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
 import { issueOf } from '@molstar/core/repr/tree';
 import { sort } from '@molstar/core/data/util/sort';
-import { complementCode } from '@molstar/seqx-core/resolve/codon';
+import { complementCode } from '@molstar/seq-core/resolve/codon';
 import { HitList, NoHits } from './hits.js';
 import { SearchIssues } from './issues.js';
 import {

@@ -5,8 +5,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { viewerItem } from '../config.js';
@@ -76,12 +76,12 @@ describe('the square’s hint', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const dispose = mountNavigator(host, v, 'square');
-    const hint = host.querySelector('.seqx-navigator-hint')!;
+    const hint = host.querySelector('.seq-navigator-hint')!;
     expect(hint.textContent).toBe('Drag to move · drag an edge to resize · double-click for the whole genome');
     expect(hint.textContent).toBe(SquareHint);
     expect(host.lastElementChild).toBe(hint);
     dispose();
-    expect(host.querySelector('.seqx-navigator-hint')).toBeNull();
+    expect(host.querySelector('.seq-navigator-hint')).toBeNull();
   });
 
   it('`hint: false`, or the configuration item, leaves it out', async () => {
@@ -89,14 +89,14 @@ describe('the square’s hint', () => {
     const host = document.createElement('div');
     document.body.append(host);
     mountNavigator(host, v, 'square', { hint: false });
-    expect(host.querySelector('.seqx-navigator-hint')).toBeNull();
+    expect(host.querySelector('.seq-navigator-hint')).toBeNull();
     expect(host.querySelector('[data-navigator]')).not.toBeNull();
     v.retire();
     const off = await make(false);
     const other = document.createElement('div');
     document.body.append(other);
     mountNavigator(other, off, 'square');
-    expect(other.querySelector('.seqx-navigator-hint')).toBeNull();
+    expect(other.querySelector('.seq-navigator-hint')).toBeNull();
   });
 
   it('says only what the square does: the way home only on a square with a switch', async () => {
@@ -104,12 +104,12 @@ describe('the square’s hint', () => {
     const host = document.createElement('div');
     document.body.append(host);
     mountNavigator(host, without, 'square');
-    expect(host.querySelector('.seqx-navigator-hint')!.textContent).toBe(SquareHintBase);
+    expect(host.querySelector('.seq-navigator-hint')!.textContent).toBe(SquareHintBase);
     expect(SquareHintBase).not.toContain('whole genome');
     const withSwitch = await make();
     const other = document.createElement('div');
     document.body.append(other);
     mountNavigator(other, withSwitch, 'square');
-    expect(other.querySelector('.seqx-navigator-hint')!.textContent).toBe(SquareHint);
+    expect(other.querySelector('.seq-navigator-hint')!.textContent).toBe(SquareHint);
   });
 });

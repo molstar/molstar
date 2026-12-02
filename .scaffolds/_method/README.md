@@ -17,7 +17,7 @@ The rules behind it are the principles package's ([`_core`](../principles/_core/
 | [loop.md](loop.md) | how the orchestrator runs a work: lanes at once, each step from brief to record, pausing, running alone, gates, checks, stop and ask, finalize | `execution/<work-id>/loop.md` |
 | [plan.md](plan.md) | what and why, written once: stages and lanes, gates, the designs and their lanes, measurements as budgets; a re-plan a dated line; no status, no ticks | `execution/<work-id>/plan.md` |
 | [checklist.md](checklist.md) | one line per item (lanes, gates, fix lanes, the novice pass, the measurements, FINALIZE), ticked with its commit | `execution/<work-id>/checklist.md` |
-| [state.md](state.md) | the current state only, rewritten in place, about a screen: where it stands, in progress, next, blockers, verify | `execution/<work-id>/state.md` |
+| [state.md](state.md) | the current state only, rewritten in place, about a screen: where it stands, in progress, owners, next, blockers, verify | `execution/<work-id>/state.md` |
 | [findings.md](findings.md) | append-only: a row per merged lane and gate, the findings by kind | `execution/<work-id>/findings.md` |
 | [status.md](status.md) | optional, an instance's routing page: built and open now, edited in place | `status.md` |
 | [brief.md](brief.md) | one lane's whole instructions: model, base, numbered items with their proof, where, checks, report | `execution/<work-id>/briefs/<lane>.md` |
@@ -50,7 +50,7 @@ that scaffold's `_checks/`.
 | [designs-in-specs.ts](_checks/designs-in-specs.ts) | a design with a decision and no `## In the specs` row resolving to a spec section or `design-only: <reason>` | `designs-in-specs.json` (the spec map; pending designs) |
 | [no-design-citations.ts](_checks/no-design-citations.ts) | code naming a design or source file of the scaffold, a `.scaffolds/` path or a principle `§<id>` | `no-design-citations.json` (the scaffold's packages, the pointer files) |
 | [file-size.ts](_checks/file-size.ts) | a source file past §module-size's bound, or past its baseline | `file-size.json` (the folders), `file-size-baseline.json` |
-| [features-planned.ts](_checks/features-planned.ts) | a features row still planned when every lane of its design is merged in the plan; a brief's item its findings row leaves unanswered | none (`--plan`, the features table at `design/features.md`; or `--brief`/`--findings`: a brief's items against its findings row) |
+| [features-planned.ts](_checks/features-planned.ts) | a features row still planned when every lane of its design is merged in the plan; a brief's item its findings row leaves unanswered | none (`--plan`, the features table at `design/features.md`; or `--brief`/`--findings`: a brief's items against its findings row's Items or Notes cell) |
 | [links.ts](_checks/links.ts) | a relative link or a `node .scaffolds/…` command in `.scaffolds/` that does not resolve | none (closed work folders and records reported, not failed) |
 
 They read tracked files (the git index): stage first. They import [`_checks/lib.ts`](_checks/lib.ts), which wraps the

@@ -7,5 +7,5 @@
 // The square's chunk in the viewer (_spec/README.md "Composition", Navigators, The square: lazy): core's square and
 // the set's gestures, loaded by `NavigatorModel` (`loadSquare`) the first time a view shows a square; one chunk.
 
-export { SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
+export { SquareNavigator } from '@molstar/seq-core/render/navigator-square';
 export { SquareSetGesture, setCellReadout, setCursor, setReadout } from './square-set.js';

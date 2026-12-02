@@ -1,0 +1,226 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The selection's chrome on the stage (viewer › Selection › Bar, Tools, Menus): the selection bar in the stage's
+// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
+// gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's
+// right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
+// label) or the canvas menu. All state is `SelectionBarModel`'s.
+
+import { derive } from '@molstar/core/reactive';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import type { IconName } from '@molstar/ui/components/icon/icon';
+import {
+  Toolbar,
+  type ToolbarGroup,
+  type ToolbarItem,
+  type ToolbarMenuRow,
+} from '@molstar/ui/components/toolbar/toolbar';
+import { type Child, longPress, Show } from '@molstar/ui/dom';
+import { Icon } from '@molstar/ui/components/icon/icon';
+import { StatusPill } from '@molstar/ui/status/status-line';
+import { rightClick } from './canvas-menu.js';
+import { ClipDrawLayer } from './clip-draw-layer.js';
+import { ToolChip } from '@molstar/ui/stage/stage';
+import type { ScenePick, StructResult } from '@molstar/struct-plugin';
+import { menuRows } from '../../places.js';
+import type { StructViewer } from '../../viewer.js';
+import { legendsShown } from '../looks/stage-looks.js';
+import { SelectionBarModel } from './selection-bar.js';
+
+/** A context menu's rows as a toolbar menu's (the bar's summary menu). */
+const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
+  items.map((i) => ({
+    id: i.id,
+    label: i.label,
+    ...(i.icon ? { icon: i.icon } : {}),
+    ...(i.disabled ? { disabled: i.disabled } : {}),
+    run: () => i.run(),
+  }));
+
+/**
+ * The bar: the summary as a menu, then Color, Show as, Hide, Clear (the focus is the toolbar's Clear focus). Made once:
+ * its items keyed by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
+ */
+function SelectionBar(props: { model: SelectionBarModel }) {
+  const { model } = props;
+  const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
+  // what reads atoms: greyed with why over other kinds only, its title saying what it acts on beside them
+  const atomsItem = (id: string, icon: IconName, title: string, run: () => void): ToolbarItem => ({
+    id,
+    icon,
+    title,
+    face: derive(model.atoms, (a) => ({ icon, title: a.uses ? `${title} ${a.uses}` : title })),
+    disabled: derive(model.atoms, (a) => a.disabled ?? false),
+    run,
+  });
+  const groups: ToolbarGroup[] = [
+    {
+      id: 'summary',
+      label: 'The selection',
+      items: [
+        {
+          id: 'summary',
+          icon: 'mouse-pointer-click',
+          title: 'The selection',
+          face: derive(label, (l) => ({ icon: 'mouse-pointer-click' as const, title: `${l} selected` })),
+          caption: label,
+          menu: derive(label, () => rowsOf(model.menu())),
+        },
+      ],
+    },
+    {
+      id: 'actions',
+      label: 'On the selection',
+      items: [
+        atomsItem('color', 'palette', 'Color', () => void model.color()),
+        atomsItem('show-as', 'shapes', 'Show as', () => void model.showAs()),
+        atomsItem('hide', 'eye-off', 'Hide', () => void model.hide()),
+        { id: 'clear', icon: 'x', title: 'Clear the selection', run: () => void model.clear() },
+      ],
+    },
+  ];
+  return (
+    <div data-selection-bar="">
+      <Show when={derive(model.state, (s) => s?.kind)}>
+        {(kind) =>
+          kind === 'bar' ? (
+            <Toolbar groups={groups} elevated grouping="separators" menuSide="above" aria-label="Selection" />
+          ) : (
+            // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a ring around it held on hover
+            // and focus
+            <StatusPill
+              icon={<Icon name="mouse-pointer-click" />}
+              text="Selection cleared"
+              actions={[{ label: 'Restore', icon: 'undo-2', run: () => void model.restore() }]}
+              countdown={model.restoreMs}
+              onHold={(on) => model.holdRestore(on)}
+            />
+          )
+        }
+      </Show>
+    </div>
+  );
+}
+
+export interface SelectionChrome {
+  /** The stage's bottom-row slot `selection` (the bar). */
+  readonly row: Readonly<Record<string, () => Child>>;
+  /** Over the canvas: the active tool's chip (`ToolChip`, the stage's overlays). */
+  overlay(): Child;
+  /** The canvas's right-click: the atom menu or the canvas menu (attached once: a new canvas moves it). */
+  attach(canvas: HTMLElement): void;
+  /** Escape with a tool on: `tool.clear`; whether it took the key. */
+  escape(e: KeyboardEvent): boolean;
+  /** The viewer's own key (M: `tool.set` of the measure tool at its last kind, outside a text field). */
+  key(e: KeyboardEvent): boolean;
+  dispose(): void;
+}
+
+/** The key went to a text field (a name, a search): its own. */
+function inTextField(e: KeyboardEvent): boolean {
+  const t = (e.composedPath()[0] ?? e.target) as HTMLElement | null;
+  if (!t || typeof t.tagName !== 'string') return false;
+  return (
+    t.isContentEditable ||
+    t.tagName === 'TEXTAREA' ||
+    (t.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test((t as HTMLInputElement).type))
+  );
+}
+
+interface Untyped {
+  run(id: string, args: object): Promise<StructResult>;
+}
+
+/** The selection's chrome on a viewer's stage; none without the selection feature (the minimal plugin). */
+export function selectionChrome(viewer: StructViewer): SelectionChrome {
+  const { plugin, stage } = viewer;
+  if (!('selection' in plugin.models))
+    return { row: {}, overlay: () => null, attach() {}, escape: () => false, key: () => false, dispose() {} };
+  const model = new SelectionBarModel({
+    plugin,
+    run: viewer.run,
+    legends: legendsShown(plugin, viewer.spec.legends),
+    rows: (place, target) => menuRows(viewer, place, { target }),
+    ...(viewer.spec.restoreMs !== undefined ? { restoreMs: viewer.spec.restoreMs } : {}),
+  });
+  const subs = [model.state.subscribe((s) => stage.showInRow('selection', s !== undefined))];
+  let detach = () => {};
+  let canvasEl: HTMLElement | undefined;
+  /** What is under a point of the canvas (CSS px from its top-left), at a level: `scene.pick`, a read. */
+  const pick = async (point: readonly [number, number], granularity?: string) => {
+    if (!plugin.commands.get('scene.pick') || plugin.views.value.length === 0) return null;
+    const r = await (plugin.commands as unknown as Untyped).run('scene.pick', {
+      point,
+      ...(granularity ? { granularity } : {}),
+    });
+    return r.ok ? ((r.value as ScenePick | null) ?? null) : null;
+  };
+  const copy =
+    typeof navigator !== 'undefined' && navigator.clipboard
+      ? (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined)
+      : undefined;
+  return {
+    row: { selection: () => <SelectionBar model={model} /> },
+    overlay: () => (
+      <>
+        {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}
+        <ClipDrawLayer host={{ plugin, run: viewer.run, canvas: () => canvasEl }} />
+        <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
+      </>
+    ),
+    escape(e) {
+      if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
+      // a drag in progress is cancelled first (the tool's `escape`), the tool ends on a second
+      void viewer.run('tool.escape');
+      return true;
+    },
+    key(e) {
+      if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || inTextField(e)) return false;
+      if (!plugin.commands.get('tool.set') || !plugin.commands.get('measurement.start')) return false;
+      void viewer.run('tool.set', { tool: 'measure' });
+      return true;
+    },
+    attach(canvas) {
+      detach();
+      canvasEl = canvas;
+      /** The menu at a client point: the atom menu on something, else the canvas menu. */
+      const open = (at: { x: number; y: number }) => {
+        const rect = canvas.getBoundingClientRect();
+        const point = [at.x - rect.left, at.y - rect.top] as const;
+        void (async () => {
+          const hit = await pick(point);
+          if (!hit) return void openContextMenu(viewer.root, at, model.canvasMenu());
+          const atom = await pick(point, 'element');
+          openContextMenu(
+            viewer.root,
+            at,
+            model.atomMenu(hit.target, { ...(atom ? { atom: atom.target } : {}), ...(copy ? { copy } : {}) }),
+            undefined,
+            { title: hit.label },
+          );
+        })();
+      };
+      // a right click within the click slop, never a right drag (a pan); the browser's menu suppressed on the canvas
+      const offRight = rightClick(canvas, plugin.config.interaction.clickSlopPx.pointer, open);
+      // a press held on touch is the right-click (iOS sends no contextmenu): `@molstar/ui`'s one gesture
+      const offPress = longPress(canvas, { onPress: open });
+      detach = () => {
+        offRight();
+        offPress();
+        detach = () => {};
+      };
+    },
+    dispose() {
+      detach();
+      for (const s of subs) s.unsubscribe();
+      stage.showInRow('selection', false);
+      model.dispose();
+    },
+  };
+}

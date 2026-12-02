@@ -60,9 +60,9 @@ An extension's picture is named the same way (`content: 'rondo:square'`). The ru
 section shows when no navigator replaces it. Where navigators go is the host's choice (`place` and `size` are hints),
 and a host can draw one itself over the same `NavigatorModel`.
 
-[Features › Navigators](?path=/story/seq-next-features-navigators--rail) shows each one, including a
-[gene region on chromosome 17](?path=/story/seq-next-features-navigators--gene-region-on-chr-17) and
-[one the host draws](?path=/story/seq-next-features-navigators--host-drawn).
+[Features › Navigators](?path=/story/seq-features-navigators--rail) shows each one, including a
+[gene region on chromosome 17](?path=/story/seq-features-navigators--gene-region-on-chr-17) and
+[one the host draws](?path=/story/seq-features-navigators--host-drawn).
 
 ## Commands
 
@@ -85,7 +85,7 @@ default viewer and checks that it changes exactly what its kind says.
 Seq\* owns no undo stack. The **history port** lets the host's stack take the spec's edits as steps, next to its own (a
 structure's state, say). Only spec patches enter it: undo never moves the viewport or the selection. A mounted viewer
 with the default spec gets a stack of its own (`uiHistory`); a host passes `hostHistory` over its own stack. See
-[Features › Editing](?path=/story/seq-next-features-editing--editing).
+[Features › Editing](?path=/story/seq-features-editing--editing).
 
 ## The keyboard
 
@@ -96,7 +96,7 @@ live region says, in words, what the cursor or the hover is on.
 
 Gestures are data, `{ gesture, modifiers, target, action }`. There are two presets, `default` (a drag on data selects)
 and `genome-browser` (a drag on data pans), and a host can add, remove or rebind any binding.
-[Features › Hover card and keys](?path=/story/seq-next-features-hover-card-and-keys--keys-panel).
+[Features › Hover card and keys](?path=/story/seq-features-hover-card-and-keys--keys-panel).
 
 ## Tooltips and the hover card
 
@@ -104,21 +104,21 @@ Two parts, kept apart on purpose:
 
 - **Tooltips are the spec's.** A `tooltip` node attaches words to data: by data (each item's own field) or by range (a
   table of rows over positions), as text or Markdown. Every reader shows the same words, and an SVG export can put them
-  in its `<title>`s. [Features › Tooltips](?path=/story/seq-next-features-tooltips--by-data).
+  in its `<title>`s. [Features › Tooltips](?path=/story/seq-features-tooltips--by-data).
 - **The card is the application's.** The hover card is composed by **card providers**, registry entries in the viewer
   spec run in order, each adding rows. The viewer's own sections are built-in providers. A host adds one, replaces one
   or leaves one out, and it can draw the card itself through the card's port, with its own styles. The floor is the item
   and the place: a composition without them gets a warning.
-  [Features › Hover card and keys](?path=/story/seq-next-features-hover-card-and-keys--host-card) shows a host's card.
+  [Features › Hover card and keys](?path=/story/seq-features-hover-card-and-keys--host-card) shows a host's card.
 
 ## Where next
 
-- [Extending](?path=/docs/seq-next-docs-extending--docs): commands, bindings and providers an extension adds.
-- Stories: [Selection](?path=/story/seq-next-features-selection--tracks),
-  [Highlights](?path=/story/seq-next-features-highlights--overlapping-channels),
-  [Bookmarks](?path=/story/seq-next-features-addressing-bookmarks--bookmarks),
-  [Links](?path=/story/seq-next-features-addressing-links--links),
-  [Track headers](?path=/story/seq-next-features-track-headers--built-ins) and
-  [Story](?path=/story/seq-next-features-story--story).
-- For contributors: [Design › UX foundations](?path=/docs/seq-next-design-ux-foundations--docs) and
-  [Design › Navigators](?path=/docs/seq-next-design-navigators--docs).
+- [Extending](?path=/docs/seq-docs-extending--docs): commands, bindings and providers an extension adds.
+- Stories: [Selection](?path=/story/seq-features-selection--tracks),
+  [Highlights](?path=/story/seq-features-highlights--overlapping-channels),
+  [Bookmarks](?path=/story/seq-features-addressing-bookmarks--bookmarks),
+  [Links](?path=/story/seq-features-addressing-links--links),
+  [Track headers](?path=/story/seq-features-track-headers--built-ins) and
+  [Story](?path=/story/seq-features-story--story).
+- For contributors: [Design › UX foundations](?path=/docs/seq-design-ux-foundations--docs) and
+  [Design › Navigators](?path=/docs/seq-design-navigators--docs).

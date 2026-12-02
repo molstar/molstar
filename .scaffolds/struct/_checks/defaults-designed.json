@@ -1,0 +1,5 @@
+{
+  "why": "drawn: what Struct*'s designs add that is drawn. exempt: none; only shrinks.",
+  "drawn": "\\b(panels?|views?|parts?|cards?|tabs?|rows?)\\b",
+  "exempt": []
+}

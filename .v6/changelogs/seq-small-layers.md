@@ -1,4 +1,4 @@
-## Seq* (next): the small layers
+## Seq*: the small layers
 
 - `ruler`: labels by a numbering at steps of 1, 2 or 5 × 10ⁿ, insertion labels (100A) as minor ticks, counting down on
   a reversed axis; a label that does not fit is skipped, never shrunk.

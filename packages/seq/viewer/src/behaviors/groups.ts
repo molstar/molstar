@@ -12,12 +12,12 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
-import type { SpecModel, ViewModel } from '@molstar/seqx-viewer/models';
-import type { EditOrigin } from '@molstar/seqx-viewer/ports';
-import type { BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import { withViewKind } from '@molstar/seqx-core/resolve';
-import { holdsGroup } from '@molstar/seqx-core/view';
+import type { SpecModel, ViewModel } from '@molstar/seq-viewer/models';
+import type { EditOrigin } from '@molstar/seq-viewer/ports';
+import type { BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { withViewKind } from '@molstar/seq-core/resolve';
+import { holdsGroup } from '@molstar/seq-core/view';
 
 /** What a groups command is given: a group's address (`toggle`), a section's (`collapseAll`, `expandAll`, `keep`). */
 export interface GroupsContext {

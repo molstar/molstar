@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ResolvedSection, ResolvedTrack, ResolvedTrackGroup } from '@molstar/seqx-core/view';
+import type { ResolvedSection, ResolvedTrack, ResolvedTrackGroup } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import {
   builtInHeaderStates,

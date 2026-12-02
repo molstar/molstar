@@ -8,7 +8,7 @@
 // registers, so a composition without the pairs type draws no bridge and holds none of their code (its sides stacked,
 // as a reader without bridges draws them).
 
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 
 export const BridgeHooks: {

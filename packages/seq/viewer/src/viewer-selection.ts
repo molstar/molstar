@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location } from '@molstar/seqx-core/query';
-import { nearestOffsetOf, type Projector } from '@molstar/seqx-viewer/models';
+import type { Location } from '@molstar/seq-core/query';
+import { nearestOffsetOf, type Projector } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 // What a selection moves beyond its own pass (_spec/README.md "Composition"): the sections that show none of a

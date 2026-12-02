@@ -1,4 +1,4 @@
-## Seq* (next): security bounds
+## Seq*: security bounds
 
 - Specs and data are untrusted input, and what they size is refused before the work starts: `checkSeqSpec`, the patch
   check, whole roots (`viewer.load` rejects with `.issues`), previews and story steps refuse a spec past 64 MB, 256

@@ -9,8 +9,8 @@
 // structure's author numbering with gaps and `52A`). Both are arithmetic: nothing per position is held.
 
 import { isColumn, type Value } from '@molstar/core/repr/tree';
-import { type Numbering, sequentialNumbering } from '@molstar/seqx-core/query';
-import { strings } from '@molstar/seqx-core/lang/check-maps';
+import { type Numbering, sequentialNumbering } from '@molstar/seq-core/query';
+import { strings } from '@molstar/seq-core/lang/check-maps';
 
 /** A numbering of `length` positions, position `i` labelled `i + by`. */
 export function offsetNumbering(id: string, length: number, by: number): Numbering {

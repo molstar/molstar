@@ -11,13 +11,13 @@
 // command runs.
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { RefInput } from '@molstar/seqx-core/lang';
-import type { LinkActionName } from '@molstar/seqx-core/query';
-import type { HighlightStyle } from '@molstar/seqx-core/render';
-import { type KeyChord, parseChord } from '@molstar/seqx-viewer/bindings';
+import type { RefInput } from '@molstar/seq-core/lang';
+import type { LinkActionName } from '@molstar/seq-core/query';
+import type { HighlightStyle } from '@molstar/seq-core/render';
+import { type KeyChord, parseChord } from '@molstar/seq-viewer/bindings';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { AddRefResult, AddressModel, AddressOutcome } from '@molstar/seqx-viewer/models';
-import type { EditContext } from '@molstar/seqx-viewer/ports';
+import type { AddRefResult, AddressModel, AddressOutcome } from '@molstar/seq-viewer/models';
+import type { EditContext } from '@molstar/seq-viewer/ports';
 
 /** What a command on an address is given: the address, and for some a channel, a section or a ref to add. */
 export interface AddressContext {

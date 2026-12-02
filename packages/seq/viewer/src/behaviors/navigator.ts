@@ -16,10 +16,10 @@
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { WindowPart } from '@molstar/seqx-core/render';
-import { axisTotal } from '@molstar/seqx-core/view';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import type { ViewModel, ViewSnapshot } from '@molstar/seqx-viewer/models';
+import type { WindowPart } from '@molstar/seq-core/render';
+import { axisTotal } from '@molstar/seq-core/view';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import type { ViewModel, ViewSnapshot } from '@molstar/seq-viewer/models';
 import { windowBehavior, type WindowBehavior } from './window.js';
 
 /** What the navigator's commands act on: the section, and the display units it centres on or zooms to. */

@@ -12,7 +12,7 @@
      until it is fixed; at the close an item still open gains a bold note saying where it went ("**Carried to the next
      plan**", "**Placed in <the TODO>**"). -->
 
-- **<title>** (<who>, <date>, <where>: "<words>"). <What is seen.> <Done when: the test.>
+- **<title>** (<who>, <date>, <where>: "<words>"). <What is seen; a flake, its failing seed.> <Done when: the test.>
 
 ## Fixed
 

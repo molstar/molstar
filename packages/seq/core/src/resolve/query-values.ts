@@ -10,11 +10,11 @@
 // the channels of those fields on the system (the mmCIF runtime writes them on a unit's atoms); any other name is a
 // values annotation by its address or its id.
 
-import type { PropertyColumn, PropertyRead } from '@molstar/seqx-core/query';
+import type { PropertyColumn, PropertyRead } from '@molstar/seq-core/query';
 import type { AnnotationEntry, StaticModel } from './model.js';
 import type { Overlay } from './overlay.js';
 import type { RowsSource } from './query-model.js';
-import { coverageSystemOf } from '@molstar/seqx-core/data/system-names';
+import { coverageSystemOf } from '@molstar/seq-core/data/system-names';
 
 /** The values channels' fields of the built-in properties. */
 const ChannelFields: Readonly<Record<string, string>> = { 'b-factor': 'b_factor', occupancy: 'occupancy' };
