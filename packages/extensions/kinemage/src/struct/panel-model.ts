@@ -40,7 +40,13 @@ export type KinemageRow = RowBase &
     | { readonly type: 'kinemage' | 'views' | 'masters' }
     | { readonly type: 'view'; readonly view: string }
     | { readonly type: 'frames'; readonly sequence: FrameSequence }
-    | { readonly type: 'master'; readonly name: string; readonly visible: boolean }
+    | {
+        readonly type: 'master';
+        readonly name: string;
+        readonly visible: boolean;
+        /** An `indent` master: a level deeper (v5's panel indented it). */
+        readonly indent?: boolean;
+      }
     | {
         readonly type: 'group';
         readonly group: string;
@@ -166,12 +172,25 @@ function kinemageNode(k: KinemageInfo): Node {
         description: `${masters.filter((m) => m.on).length} of ${masters.length} on`,
       },
       children: masters.map((m) => ({
-        row: { type: 'master', key: id(`master:${m.name}`), kinemage: ref, label: m.name, name: m.name, visible: m.on },
+        row: {
+          type: 'master',
+          key: id(`master:${m.name}`),
+          kinemage: ref,
+          label: m.name,
+          name: m.name,
+          visible: m.on,
+          ...(m.indent ? { indent: true } : {}),
+        },
         children: [],
       })),
     });
   }
-  for (const g of k.groups) if (g.listed && !g.frames) children.push(group(g));
+  // a `nobutton` group has no row; its subgroups do (v5's panel), at its place
+  for (const g of k.groups) {
+    if (g.frames) continue;
+    if (g.listed) children.push(group(g));
+    else for (const sg of g.subgroups) if (sg.listed) children.push(subgroup(sg));
+  }
   for (const s of k.subgroups) if (s.listed) children.push(subgroup(s));
   return {
     row: { type: 'kinemage', key: ref, kinemage: ref, label: k.title, description: kinemageDescription(k) },
@@ -215,7 +234,7 @@ export class KinemagePanelModel {
           (f: FlatNode<Node>) =>
             ({
               ...f.node.row,
-              level: f.depth,
+              level: f.depth + (f.node.row.type === 'master' && f.node.row.indent ? 1 : 0),
               expandable: f.node.children.length > 0,
               posinset: f.posinset,
               setsize: f.setsize,

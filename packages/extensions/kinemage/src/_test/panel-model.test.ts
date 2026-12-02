@@ -41,10 +41,8 @@ async function openPlugin() {
     extensions: [Kinemage],
   });
 }
-async function loadKin() {
-  const r = await plugin!.api.data.loadFiles({
-    files: [{ name: '1crn.kin', bytes: new TextEncoder().encode(Crambin) }],
-  });
+async function loadKin(text = Crambin, name = '1crn.kin') {
+  const r = await plugin!.api.data.loadFiles({ files: [{ name, bytes: new TextEncoder().encode(text) }] });
   if (!r.ok) throw new Error(r.message);
   await settle();
 }
@@ -126,5 +124,34 @@ describe('the Kinemage panel model (headless)', () => {
     const m = new KinemagePanelModel(new State([info('one'), info('two')]), async () => undefined);
     expect(m.steps.value.map((s) => s.label)).toEqual(['one › Frames', 'two › Frames']);
     expect(m.nextFrame()).toBeUndefined();
+  });
+
+  it("lists a nobutton group's subgroups without the group, and an indent master a level deeper (v5's panel)", async () => {
+    await openPlugin();
+    await loadKin(
+      [
+        '@kinemage 1',
+        '@master {a}',
+        '@master {b} indent',
+        '@group {Hidden} nobutton',
+        '@subgroup {first}',
+        '@dotlist {d1} master={a}',
+        '{p} 1,1,1',
+        '@subgroup {second}',
+        '@dotlist {d2} master={b}',
+        '{q} 2,2,2',
+        '',
+      ].join('\n'),
+      'small.kin',
+    );
+    const m = new KinemagePanelModel(kinemages(), async () => undefined);
+    expect(m.rows.value.map((r) => [r.level, r.type, r.label])).toEqual([
+      [0, 'kinemage', 'Kinemage'],
+      [1, 'masters', 'Masters'],
+      [2, 'master', 'a'],
+      [3, 'master', 'b'],
+      [1, 'subgroup', 'first'],
+      [1, 'subgroup', 'second'],
+    ]);
   });
 });
