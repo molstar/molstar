@@ -29,5 +29,6 @@
     {
       "path": "../../../packages/struct/plugin"
     }
-  ]
+  ],
+  "files": ["src/_test/api-types.ts"]
 }
