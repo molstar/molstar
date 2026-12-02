@@ -399,12 +399,17 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   focusable `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16
   px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel
   shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`)
-  for the app to keep. Why: the author, "maybe add border between the scene tree and inspect?", "the log we should show
-  together with history"; neither list fits its content; a tree that hugged its rows moved the inspector under it as
-  rows folded (the author: "i would like to ratio between the tree and inspect to stay the same so it the ui doesn't
-  move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it
-  leave less), the room left under the last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a
-  list in a split's part). Why: a list of a few rows filling its part left an empty band over its editor (Snapshots).
+  for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture lost) is kept as one,
+  and a resize before the app's keep comes back shows the share let go (the author: "trying to resize the inspect panel
+  often snaps back"). Each part's clip box takes the panel's end padding (`--msui-scroll-edge`), so a list's bar at the
+  panel's edge is not cut off (the author: "scene tree is missing slider"); a list that fills a panel (`ScrollArea`'s
+  `edge`) keeps its bar shown while it overflows. Why: the author, "maybe add border between the scene tree and
+  inspect?", "the log we should show together with history"; neither list fits its content; a tree that hugged its rows
+  moved the inspector under it as rows folded (the author: "i would like to ratio between the tree and inspect to stay
+  the same so it the ui doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to
+  scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
+  (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
+  part left an empty band over its editor (Snapshots).
 - **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
   colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
   a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.

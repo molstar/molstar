@@ -24,6 +24,11 @@
   min-height: 0;
   overflow: hidden;
   container-type: size;
+  /* Their clip box takes the panel's end padding, given back as padding: a list that reaches into it (`ScrollArea`'s
+     `edge`) keeps its bar at the panel's edge, not clipped off. Why: the bar was cut away ("scene tree is missing
+     slider", the author, 2026-12-02). */
+  margin-inline-end: calc(-1 * var(--msui-scroll-edge, var(--msui-space-1)));
+  padding-inline-end: var(--msui-scroll-edge, var(--msui-space-1));
 }
 
 /* The view's hairline (the footer's), across its width, with a hit area over it that lights while used. */

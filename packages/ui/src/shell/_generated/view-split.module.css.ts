@@ -25,10 +25,12 @@ defineStyles('shell/view-split.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-split-top, .msui-shell-view-split-bottom {
-  flex-direction: column;
-  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  flex-direction: column;
+  flex: 1 1 0;
+  margin-inline-end: calc(-1 * var(--msui-scroll-edge, var(--msui-space-1)));
+  padding-inline-end: var(--msui-scroll-edge, var(--msui-space-1));
   display: flex;
   overflow: hidden;
   container-type: size;

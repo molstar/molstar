@@ -154,13 +154,18 @@ describe('ViewSplit', () => {
     expect(told).toEqual([0.893]);
   });
 
-  it('a cancelled drag goes back to the kept share and tells nothing; lost releases leave nothing behind', () => {
+  it('a drag that ends as a cancel stays where it was let go and is kept (never back under the hand); lost releases leave nothing behind', () => {
     const { divider, told, shown } = mount(0.5);
     divider.dispatchEvent(pointer('pointerdown', { x: 10, y: 400 }));
     divider.dispatchEvent(pointer('pointermove', { x: 10, y: 300 }));
     divider.dispatchEvent(pointer('pointercancel', { x: 10, y: 300 }));
-    expect(shown()).toBeCloseTo(0.5);
-    expect(told).toEqual([]);
+    const at = shown();
+    expect(at).toBeGreaterThan(0.6);
+    expect(told).toEqual([at]);
+    // a resize before the app keeps it shows the share let go, not the old one
+    resized();
+    expect(shown()).toBeCloseTo(at);
+    told.length = 0;
     const r = lostReleases({
       target: () => divider,
       from: { x: 10, y: 400 },

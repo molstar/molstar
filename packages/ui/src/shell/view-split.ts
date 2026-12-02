@@ -93,12 +93,22 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
     setAttr(divider, 'aria-valuemax', pct(hi));
     setAttr(divider, 'aria-valuenow', pct(at));
   };
-  effect(props.size, show);
+  /**
+   * What is shown when it is not the kept share yet: a drag's (while it moves) and a release's (until the app's keep
+   * comes back). Why: a resize then re-showed the kept share, and the divider snapped back under the person's hand
+   * ("trying to resize the inspect panel often snaps back", the author, 2026-12-02).
+   */
+  let held: number | undefined;
+  effect(props.size, (size) => {
+    held = undefined;
+    show(size);
+  });
   // the panel resized: the share clamped again (it comes back as the panel grows)
-  observeResize(root, () => show(props.size.value));
-  const current = () => clamp(props.size.value ?? ratio);
+  observeResize(root, () => show(held ?? props.size.value));
+  const current = () => clamp(held ?? props.size.value ?? ratio);
   const commit = (share: number) => {
     const next = clamp(share);
+    held = next;
     show(next);
     props.onResize(next);
   };
@@ -130,12 +140,18 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
     move: (e, s) => {
       // up grows the part below
       s.last = clamp(share(s.px - (e.clientY - s.from)));
+      held = s.last;
       show(s.last);
     },
-    end: (s, how) => {
+    // where the divider was let go, also when the release came as a cancel (a capture lost, a release the browser sent
+    // elsewhere): the person saw it there, so it stays (never back under their hand)
+    end: (s) => {
       divider.removeAttribute('data-dragging');
-      if (how === 'up' && s.last !== s.size) commit(s.last);
-      else show(props.size.value);
+      if (s.last !== s.size) commit(s.last);
+      else {
+        held = undefined;
+        show(props.size.value);
+      }
     },
   });
   return root;
