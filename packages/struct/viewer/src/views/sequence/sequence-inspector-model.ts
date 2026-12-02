@@ -5,15 +5,23 @@
  */
 
 // The Sequence node's inspector as data (viewer › Sequence, Inspector), headless: up top the style, the letters' colors
-// and the chains (all, none, or a checklist searched by chain id: a structure of 1,000 chains is usable), then follow
-// and the legend, then the tracks in the composition's order with "N hidden". Every edit a command: the chains one
-// `sequence.set-chains { structure, chains, apart }`, the tracks `sequence.add-track` / `remove-track`, the colors
-// `sequence.set-colors` (each a step of the one stack), the style, legend and follow the view's.
+// and the chains (all, none, or a checklist searched by chain id: a structure of 1,000 chains is usable), the band's
+// non-polymer kinds (ligands, ions, water, sugars), then follow and the legend, then the tracks in the composition's
+// order with "N hidden". Every edit a command: the chains one `sequence.set-chains { structure, chains, apart }`, the
+// kinds `sequence.set-kinds`, the tracks `sequence.add-track` / `remove-track`, the colors `sequence.set-colors` (each a
+// step of the one stack), the style, legend and follow the view's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { SequenceBand, SequenceChain, SequenceStyle, StructSequenceModel } from '@molstar/struct-plugin/default';
-import { bandTrackList, followsState, sequenceFacts } from './sequence-menu.js';
+import {
+  type BandKind,
+  bandKinds,
+  type SequenceBand,
+  type SequenceChain,
+  type SequenceStyle,
+  type StructSequenceModel,
+} from '@molstar/struct-plugin/default';
+import { bandTrackList, followsState, sequenceFacts, showsEverything, toggledKinds } from './sequence-menu.js';
 
 export interface SequenceInspectorHost {
   readonly plugin: StructPlugin;
@@ -49,7 +57,9 @@ export class SequenceInspectorModel {
   /** "2 of 4" while picked by hand; empty otherwise (a segment says it). */
   readonly chainsCount: ReadonlyState<string>;
   readonly apart: ReadonlyState<boolean>;
-  /** v5's Everything: the ligands, ions, water and sugars shown too. */
+  /** The non-polymer kinds shown (ligands, ions, water, sugars), in their order. */
+  readonly kinds: ReadonlyState<readonly BandKind[]>;
+  /** v5's Everything: every kind shown. */
   readonly everything: ReadonlyState<boolean>;
   /** The search's text over the chain ids (label and author). */
   readonly query = new State('');
@@ -84,7 +94,8 @@ export class SequenceInspectorModel {
       m === 'some' ? `${s.size.toLocaleString('en-US')} of ${a.size.toLocaleString('en-US')}` : '',
     );
     this.apart = derive(this.band, (b) => b.apart);
-    this.everything = derive(this.band, (b) => b.everything === true);
+    this.kinds = derive(this.band, bandKinds);
+    this.everything = derive(this.band, showsEverything);
     this.rows = derive([this.query, this.chains], (q, chains) => {
       const t = q.trim().toLowerCase();
       if (!t) return chains;
@@ -136,7 +147,12 @@ export class SequenceInspectorModel {
     return this.#run('sequence.set-chains', { structure: this.structure, chains: this.band.value.chains, apart });
   }
 
-  /** Ligands, ions, water and sugars in the band too (`sequence.set-everything`). */
+  /** A kind on or off (`sequence.set-kinds`: the band's kinds with it, or without it). */
+  toggleKind(kind: BandKind) {
+    return this.#run('sequence.set-kinds', { structure: this.structure, kinds: toggledKinds(this.band.value, kind) });
+  }
+
+  /** v5's Everything: every kind on, or none (`sequence.set-everything`). */
   setEverything(on: boolean) {
     return this.#run('sequence.set-everything', { structure: this.structure, on });
   }

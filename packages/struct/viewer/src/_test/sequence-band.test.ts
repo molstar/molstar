@@ -108,6 +108,7 @@ describe('the Sequence node', () => {
       'Style',
       'Letter colors',
       'Chains',
+      'Ligands and water',
       'Follow automatically',
       'Legend',
     ]);
@@ -148,19 +149,41 @@ describe('the Sequence node', () => {
     await i.setLegend(true);
   });
 
-  it('Ligands and water (v5’s Everything): off by default, its switch and menu row one step, undone', async () => {
+  it('the kinds: the ligands by default; a switch each and the menu’s toggles one step each, undone', async () => {
     await loadData(ligandsCif(2));
     const s = structureOf();
     const i = new SequenceInspectorModel({ plugin, run }, s);
+    expect(i.kinds.value).toEqual(['ligands']);
     expect(i.everything.value).toBe(false);
     const steps = plugin.models.history.steps.value.length;
-    await i.setEverything(true);
+    await i.toggleKind('water');
     await plugin.settle();
-    expect(i.everything.value).toBe(true);
+    expect(i.kinds.value).toEqual(['ligands', 'water']);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
-    expect(plugin.models.sequence.band(s).everything).toBe(true);
     await run('history.undo');
-    expect(i.everything.value).toBe(false);
+    expect(i.kinds.value).toEqual(['ligands']);
+    // the row's menu: a toggle a kind (menuitemcheckbox), then Everything
+    const m = await tree();
+    const row = m.rows.value.find((r) => r.group === 'sequence')!;
+    const kinds = () => m.menu(row).find((x) => x.id === 'kinds')!.items!;
+    expect(kinds().map((x) => [x.label, x.toggle, x.checked])).toEqual([
+      ['Ligands', true, true],
+      ['Ions', true, false],
+      ['Water', true, false],
+      ['Sugars', true, false],
+      ['Everything', true, false],
+    ]);
+    kinds()[0].run();
+    await plugin.settle();
+    expect(i.kinds.value).toEqual([]);
+    // v5's Everything: every kind, one step; off: none
+    kinds()[4].run();
+    await plugin.settle();
+    expect([i.kinds.value, i.everything.value]).toEqual([['ligands', 'ions', 'water', 'sugars'], true]);
+    expect(kinds()[4].checked).toBe(true);
+    await i.setEverything(false);
+    await plugin.settle();
+    expect(i.kinds.value).toEqual([]);
   });
 
   it('EC-37: the followed structure removed: no band, the Sequence row unpicked, its chains let go', async () => {

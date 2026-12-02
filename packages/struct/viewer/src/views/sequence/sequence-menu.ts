@@ -12,7 +12,15 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { SequenceStyle, StructSequenceModel } from '@molstar/struct-plugin/default';
+import {
+  type BandKind,
+  BandKindLabels,
+  BandKindList,
+  bandKinds,
+  type SequenceBand,
+  type SequenceStyle,
+  type StructSequenceModel,
+} from '@molstar/struct-plugin/default';
 
 /** Runs a command as the person's. */
 export type SequenceRun = (id: string, args?: object) => Promise<StructResult>;
@@ -89,6 +97,18 @@ export const LetterSchemes: readonly (readonly [string, string])[] = [
   ['hydrophobicity', 'Hydrophobicity'],
 ];
 
+/** The kinds offered, in order (`BandKinds`'): the band's non-polymers, each on or off. */
+export const KindOptions: readonly (readonly [BandKind, string])[] = BandKindList.map((k) => [k, BandKindLabels[k]]);
+
+/** A band's kinds with `kind` turned on or off (`sequence.set-kinds`' list). */
+export function toggledKinds(band: SequenceBand, kind: BandKind): readonly BandKind[] {
+  const kinds = bandKinds(band);
+  return kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind];
+}
+
+/** v5's Everything: every kind shown. */
+export const showsEverything = (band: SequenceBand) => bandKinds(band).length === BandKindList.length;
+
 /** Whether a structure has a Sequence node: the feature composed and a polymer in its facts (EC-44: none, no node). */
 export function hasSequenceNode(
   plugin: StructPlugin,
@@ -112,7 +132,8 @@ export function toggleBand(seq: StructSequenceModel, run: SequenceRun, structure
 
 /**
  * The Sequence row's "…" (F-SEQ-3; viewer › Sequence): Add track, Style, Letter colors, Chains (with Every chain
- * apart), Follow automatically, Legend; each its command, on this structure.
+ * apart), Ligands and water (the kinds, then Everything), Follow automatically, Legend; each its command, on this
+ * structure.
  */
 export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure: Ref): ContextMenuItem[] {
   const seq = plugin.models.sequence;
@@ -122,6 +143,7 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
   const style = seq.style.value;
   const colors = band.colors?.theme ?? 'default';
   const chains = band.chains;
+  const kinds = bandKinds(band);
   return [
     {
       id: 'add-track',
@@ -199,11 +221,29 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
           run: run('sequence.set-chains', { structure, chains, apart: !band.apart }),
           ...(band.apart ? { checked: true } : {}),
         },
+      ],
+    },
+    {
+      // the band's kinds (viewer › Sequence): a toggle each, then v5's Everything (every kind on, or none)
+      id: 'kinds',
+      label: 'Ligands and water',
+      icon: 'ligand',
+      run: () => {},
+      items: [
+        ...KindOptions.map(([kind, label]) => ({
+          id: `kinds:${kind}`,
+          label,
+          toggle: true,
+          checked: kinds.includes(kind),
+          run: run('sequence.set-kinds', { structure, kinds: toggledKinds(band, kind) }),
+        })),
         {
-          id: 'chains:everything',
-          label: 'Ligands and water',
-          run: run('sequence.set-everything', { structure, on: !band.everything }),
-          ...(band.everything ? { checked: true } : {}),
+          id: 'kinds:everything',
+          label: 'Everything',
+          separated: true,
+          toggle: true,
+          checked: showsEverything(band),
+          run: run('sequence.set-everything', { structure, on: !showsEverything(band) }),
         },
       ],
     },
