@@ -59,7 +59,7 @@ const effect = (e: 'read' | 'view' | 'commit') => e;
  */
 export const KinemageCommandListing = {
   [KinemageCommandIds.list]: { title: 'List the kinemages', effect: effect('read'), icon: 'list', alias },
-  [KinemageCommandIds.goToView]: { title: "Go to a kinemage's view", effect: effect('view'), icon: 'camera', alias },
+  [KinemageCommandIds.goToView]: { title: "Go to a kinemage's view", effect: effect('commit'), icon: 'camera', alias },
   [KinemageCommandIds.nextFrame]: {
     title: 'Next kinemage frame',
     effect: effect('commit'),
@@ -201,7 +201,10 @@ declare module '@molstar/struct-plugin' {
   interface StructCommandTable {
     /** The loaded kinemages: their views, frames, masters and groups, what each shows. */
     'kinemage.list': { args: Record<never, never>; result: { kinemages: readonly KinemageInfo[] } };
-    /** A kinemage's view: the camera moved to it (a view effect, as the camera's commands). */
+    /**
+     * A kinemage's view: the camera moved to it (no step), the clipping's radius raised first when the view's center
+     * is off the scene's (with it, one step).
+     */
     'kinemage.go-to-view': { args: GoToViewArgs; result: KinemageViewInfo };
     /** The next frame of a sequence shown (the last wraps to the first), the others hidden: a step. */
     'kinemage.next-frame': { args: StepFrameArgs; result: { frame: string } };

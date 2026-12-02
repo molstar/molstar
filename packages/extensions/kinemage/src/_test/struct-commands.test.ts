@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Kinemage, type KinemageInfo, type KinemageModel } from '../struct-plugin.js';
+import * as Kinemages from '../struct/kinemages.js';
 import { Kin } from './kin-fixture.js';
 
 // Kinemage's commands (the package's `_spec`, Commands) on crambin's kinemage (the repository's `1crn.kin`: four views,
@@ -151,7 +152,7 @@ describe('Kinemage commands (Struct*)', () => {
     expect(first(p).groups.find((g) => g.name === 'SG dots')?.visible).toBe(true);
   });
 
-  it("goes to a view: the camera at the view's center, orthographic (a view effect, no step)", async () => {
+  it("goes to a view: the camera at the view's center, orthographic (no canvas: nothing to unclip, no step)", async () => {
     const p = await open();
     const steps = p.models.history.steps.value.length;
     const r = await run(p, 'kinemage.go-to-view', { view: 'disulfide cys3-cys40' });
@@ -198,5 +199,48 @@ describe('Kinemage commands (Struct*)', () => {
       ['Model', true, [['trace', true]]],
     ]);
     expect(k.masters.map((m) => m.name)).toEqual(['contacts', 'main chain']);
+  });
+
+  it('an undo restores what is drawn: a master, a frame', async () => {
+    const p = await open();
+    const all = linesDrawn();
+    expect((await run(p, 'kinemage.set-master', { name: 'sidechain', on: false })).ok).toBe(true);
+    expect(linesDrawn()).toBeLessThan(all);
+    await p.commands.run('history.undo');
+    await p.settle();
+    expect(linesDrawn()).toBe(all);
+    // the frame: the full model's lines, then the Cα trace's only, then back
+    expect((await run(p, 'kinemage.next-frame', {})).ok).toBe(true);
+    const trace = linesDrawn();
+    expect(trace).toBeLessThan(all);
+    await p.commands.run('history.undo');
+    await p.settle();
+    expect(linesDrawn()).toBe(all);
+    await p.commands.run('history.redo');
+    await p.settle();
+    expect(linesDrawn()).toBe(trace);
+  });
+
+  it('a change elsewhere in the tree reads no kinemage again: the listing kept, no list scanned', async () => {
+    const p = await open();
+    const before = first(p);
+    const scans = Kinemages.scans;
+    const r = await p.api.data.loadData({ data: hemeCif(), format: 'mmcif' }, { origin: 'host' });
+    expect(r.ok, r.ok ? '' : r.message).toBe(true);
+    await p.settle();
+    expect(first(p)).toBe(before);
+    expect(Kinemages.scans).toBe(scans);
+    // a step on it reads it again, its masters' scan kept
+    expect((await run(p, 'kinemage.set-master', { name: 'dots', on: false })).ok).toBe(true);
+    expect(first(p)).not.toBe(before);
+    expect(Kinemages.scans).toBe(scans);
+  });
+
+  it("a view off the scene's center raises the clipping's radius factor as v5 did; a centered one keeps it", () => {
+    const sphere = { center: [0, 0, 0], radius: 10 };
+    expect(Kinemages.clipRadiusFactor(sphere, [0, 0, 0])).toBe(1);
+    expect(Kinemages.clipRadiusFactor(sphere, [3, 4, 0])).toBe(1.5);
+    expect(Kinemages.clipRadiusFactor(sphere, [1, 1, 1])).toBe(1.18);
+    expect(Kinemages.clipRadiusFactor({ center: [0, 0, 0], radius: 0 }, [1, 0, 0])).toBeUndefined();
   });
 });

@@ -32,6 +32,8 @@ import {
 } from '../model.js';
 import type { KinemageData } from '../prop.js';
 import {
+  anyKinemage,
+  clipRadiusFactor,
   type Engine,
   framesOf,
   readKinemages,
@@ -84,7 +86,9 @@ interface EnginePart {
 }
 const Engines = new WeakMap<object, EnginePart>();
 
-const sameList = (a: readonly KinemageInfo[], b: readonly KinemageInfo[]) => JSON.stringify(a) === JSON.stringify(b);
+/** The same kinemages, each the same listing (`readKinemages` keeps one while its controller is unchanged). */
+const sameList = (a: readonly KinemageInfo[], b: readonly KinemageInfo[]) =>
+  a.length === b.length && a.every((k, i) => k === b[i]);
 
 /** A command's listing (the stub's too): id, title, category, effect, icon, aliases. */
 const listing = <K extends keyof typeof KinemageCommandListing>(id: K) => {
@@ -112,7 +116,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     return part.engine;
   };
   // blocked while no kinemage is loaded (the menu greys them, a key is refused)
-  const when = () => (Engines.get(ctx.models) && readKinemages(engine()).length ? true : 'No kinemage is loaded.');
+  const when = () => (Engines.get(ctx.models) && anyKinemage(engine()) ? true : 'No kinemage is loaded.');
 
   const list: StructCommand<Record<never, never>, { kinemages: readonly KinemageInfo[] }> = {
     ...listing(Ids.list),
@@ -126,26 +130,50 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
 
   const goToView: StructCommand<GoToViewArgs> = {
     ...listing(Ids.goToView),
-    safe: true,
     when,
     params: () => ({
       view: PD.Text('', { description: 'A view by its name or number (from 1)' }),
       kinemage: kinemageParam(),
     }),
     async run(args, _run, signal, options) {
-      const k = resolveKinemage(engine(), args.kinemage);
+      const e = engine();
+      const k = resolveKinemage(e, args.kinemage);
       const view = resolveView(k, args.view ?? '');
       const camera = viewCamera(k.kinData, view.key);
       if (!camera) throw codedError('struct.scene.not-found', `The view "${view.name}" has no camera`);
-      // the camera's own command: its checks, its transition, its history (plugin › Canvas › Camera)
-      const r = await ctx.commands.run(
-        'camera.set',
-        { camera },
-        { quiet: true, signal, ...(options?.origin ? { origin: options.origin } : {}) },
+      const said = `Went to the view "${view.name}"`;
+      const failed = (r: Awaited<ReturnType<typeof ctx.commands.run>>) => {
+        if (!r.ok)
+          throw codedError(r.detail?.code ?? 'struct.view.none', r.message, undefined, undefined, r.detail?.data);
+      };
+      // a view whose center is off the scene's: the clipping's radius raised first so the scene is not clipped
+      // (v5's `applyViewSnapshot`), through `canvas.set` (one step with it); the camera through its own command
+      const sphere = e.canvas3d?.boundingSphere;
+      const factor = sphere ? clipRadiusFactor(sphere, camera.target) : undefined;
+      const now = ctx.models.canvas.committedLook().value.clipping.radiusFactor;
+      if (factor !== undefined && factor > now) {
+        const label = `Kinemage view: ${view.name}`;
+        const r = await ctx.commands.group(
+          label,
+          async (scope) => {
+            failed(await scope.run('canvas.set', { look: { clipping: { radiusFactor: factor } } }));
+            failed(await scope.run('camera.set', { camera }));
+          },
+          undefined,
+          { signal: options?.signal ?? signal },
+        );
+        failed(r);
+        return { data: view, changed: true, message: said, label };
+      }
+      // the camera only: no step (the camera's moves never are)
+      failed(
+        await ctx.commands.run(
+          'camera.set',
+          { camera },
+          { quiet: true, signal, ...(options?.origin ? { origin: options.origin } : {}) },
+        ),
       );
-      if (!r.ok)
-        throw codedError(r.detail?.code ?? 'struct.view.none', r.message, undefined, undefined, r.detail?.data);
-      return { data: view, changed: r.result.changed !== false, message: `Went to the view "${view.name}"` };
+      return { data: view, changed: false, message: said };
     },
   };
 

@@ -23,6 +23,10 @@ code comments cite its sections.
   (`animate`, `2animate`: their groups, the frame shown), masters (`listed`: used by a list, a point or a group, v5's
   panel's rule), groups (`listed`: not `nobutton`; a frame's sequence) with their subgroups (`listed`: not `nobutton`,
   not a dominant group's) and the subgroups of no group, each shown or not.
+- **Read once, kept**: a kinemage's listing is kept while its controller's params and place stay (a change elsewhere in
+  the tree reads none: the list the same objects); the masters something uses are scanned once a kinemage (its data
+  never changes). The commands' `when` looks for any controller, no listing. Why: the model follows every change of the
+  tree, and the scan walks every point.
 
 ## Commands
 
@@ -32,18 +36,20 @@ commands' own), typed in `StructCommandTable` (`struct/types.ts`; probes in `src
 is loaded (`when`).
 
 - **`list`** (read): the model's list.
-- **`go-to-view`** (view): the camera at the view's snapshot (the parse's: orthographic, at its center, span and
-  orientation) through `camera.set`, so its check, transition and history are the camera's; never a step, as the
-  camera's moves. v5 also set the background black and the scene radius factor: not here, the look is the person's
+- **`go-to-view`** (commit): the camera at the view's snapshot (the parse's: orthographic, at its center, span and
+  orientation) through `camera.set`, so its check, transition and history are the camera's: no step. A view whose center
+  is off the scene's raises the clipping's radius factor first, as v5's `applyViewSnapshot` did (the scene's radius plus
+  the offset, over the radius: `clipRadiusFactor`; never lowered), through `canvas.set` in a group with the camera: one
+  step. Why: v5's views are made for a scene that is not clipped. Not v5's black background: the look is the person's
   (Looks).
 - **`next-frame`**, **`previous-frame`** (wrapping), **`set-frame`** (by group name or number): the frame's group shown,
   the sequence's others hidden, the frame kept (`activeAnimateGroup`, `2`); a step.
 - **`set-master`** (`on`), **`set-group`** (a group by name, a subgroup by `Group:Subgroup` or its own name when one has
   it): a step.
-- **One write a step**: each is one update of the kinemage's visibility controller's params; its shape providers read
-  the controller's data and are made again under the same nodes (v5's `setKinemageVisibility` and `animateKinemage`
-  deleted and rebuilt the shapes: new nodes, and the scene's rows, at every toggle). Already so: `changed: false`, no
-  step.
+- **One write a step**: each is one checked update of the kinemage's visibility controller's params
+  (`updateCellParamsChecked`: a cell that fails fails the run); its shape providers read the controller's data and are
+  made again under the same nodes (v5's `setKinemageVisibility` and `animateKinemage` deleted and rebuilt the shapes:
+  new nodes, and the scene's rows, at every toggle). Already so: `changed: false`, no step.
 - **Failures**: an unknown kinemage, view, frame, master or group, or a sequence it has none of, is
   `struct.scene.not-found` (`data.what`: `kinemage`, `view`, `frame`, `frames`, `master`, `group`), its message naming
   what there is.
@@ -60,7 +66,8 @@ is loaded (`when`).
   menu of them), then one `Tree` a row per kinemage ("1crn.cif", "3 groups · 5 masters · 4 views"): Views ("4 saved"; a
   press goes to one), each sequence's Frames ("1crn · 1 of 2"; its groups, a press shows that frame), Masters ("5 of 5
   on"), then the other groups and the subgroups of no group. Groups open on their subgroups. v5's panel's rows: no
-  `nobutton` group or subgroup, no dominant group's subgroups, only masters something uses.
+  `nobutton` group or subgroup (a `nobutton` group's subgroups are rows of their own, at its place), no dominant group's
+  subgroups, only masters something uses, an `indent` master a level deeper.
 - **Rows as Scene's**: the kind icon or the chevron, the label, the muted line, the eye where a row shows or hides
   something (a hidden row dimmed, its eye kept), busy while its command runs (ui's `Pending`), the "…" (the row's menu,
   a right-click's too: Go to the view; Previous and Next frame; Show this frame; Show, Hide, Turn on or off). Keys are
