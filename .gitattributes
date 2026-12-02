@@ -1,1 +1,4 @@
 package-lock.json binary
+# text files checked out with LF on every platform: the specs, fixtures and sources tests read byte for byte (a Windows
+# checkout with autocrlf ends each line with CR LF, and a test looking for "\n### x\n" in a spec finds nothing)
+* text=auto eol=lf

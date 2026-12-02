@@ -21,9 +21,12 @@ export const PackageFolder = fileURLToPath(new URL('..', import.meta.url));
 
 /** The adapter: a port to give a context (`ports: { assets: () => nodeFixtureAssets() }`). */
 export function nodeFixtureAssets(packageFolder: string = PackageFolder): ReaderAssetsPort {
-  const folder = packageFolder.endsWith('/') ? packageFolder : `${packageFolder}/`;
-  const base = pathToFileURL(folder).href;
-  const fixtures = pathToFileURL(`${folder}fixtures/`).pathname;
+  // the folder as a `file:` URL ending in `/`, whichever separator the path ends in (Windows' `\`), and its fixtures
+  // folder from it: no path is put together with a `/` by hand
+  const ends = packageFolder.endsWith(sep) || packageFolder.endsWith('/');
+  const base = pathToFileURL(ends ? packageFolder : `${packageFolder}${sep}`).href;
+  const fixturesUrl = new URL('fixtures/', base);
+  const fixtures = fixturesUrl.pathname;
   const policy = { schemes: [], relative: true, confine: true, base } as const;
   /** The real path of a fixture the location names, or the refusal. */
   async function locate(uri: string): Promise<string> {
@@ -35,7 +38,7 @@ export function nodeFixtureAssets(packageFolder: string = PackageFolder): Reader
     let root: string;
     try {
       file = await realpath(fileURLToPath(url));
-      root = await realpath(fileURLToPath(`file://${fixtures}`));
+      root = await realpath(fileURLToPath(fixturesUrl));
     } catch {
       throw new AssetRefused(uri, 'not a file of the fixtures folder');
     }

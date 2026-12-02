@@ -3157,6 +3157,9 @@ importers:
       '@molstar/io':
         specifier: workspace:*
         version: link:../../io
+      '@molstar/test-harness':
+        specifier: workspace:*
+        version: link:../../../test-harness
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1

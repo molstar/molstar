@@ -13,7 +13,7 @@ import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { KeyPlatform } from '@molstar/ui/commands/keys';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cameraBindings, HelpModel } from '../views/help/help-model.js';
 import { DefaultHelpReaders as readers } from '../views/help/help-tab.js';
 
@@ -21,8 +21,13 @@ import { DefaultHelpReaders as readers } from '../views/help/help-tab.js';
 // behavior's table (one step, kept), conflicts naming the one that runs, Reset; the canvas's camera gestures read from
 // the engine and its clicks by mode from the active gesture behaviors' `explain`, a replacement's own lines included.
 
+// the keys as a Mac shows them (⇧, ⌥) on every machine: set before each test, the machine's own put back after the
+// file (a test's own change undone by the next `beforeEach`; CI's Linux and Windows read Shift and Alt)
 const mac = KeyPlatform.mac;
-afterEach(() => {
+beforeEach(() => {
+  KeyPlatform.mac = true;
+});
+afterAll(() => {
   KeyPlatform.mac = mac;
 });
 

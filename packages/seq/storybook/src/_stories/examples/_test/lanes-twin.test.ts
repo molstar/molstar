@@ -99,9 +99,10 @@ describe('the canvas and the SVG of a settled view: each item in one lane', () =
       const r = await lanesTwin(viewer, `${view.dataset}/${view.id}`);
       expect(r.wrong).toEqual([]);
       // every layer with its items in lanes had them compared: a view that loses its lanes fails; the listed ones'
-      // export shows another window of the section than the canvas (no item in both), so nothing is compared there
-      const vacuous = Vacuous.get(`${view.dataset}/${view.id}`);
-      if (vacuous) expect(r.uncompared, vacuous).not.toEqual([]);
-      else expect(r.uncompared, 'layers with their items in lanes, none compared').toEqual([]);
+      // export may show another window of the section than the canvas (no item in both), so nothing need be compared
+      // there: whether the windows meet follows the text's widths, the platform's fonts (they do on CI's Linux, not on
+      // macOS), and the items both show are checked by `wrong` above
+      if (!Vacuous.has(`${view.dataset}/${view.id}`))
+        expect(r.uncompared, 'layers with their items in lanes, none compared').toEqual([]);
     });
 });

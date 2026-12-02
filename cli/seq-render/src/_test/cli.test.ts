@@ -9,9 +9,11 @@
 
 import { lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ExitCode, formatIssue, run, Usage } from '../cli.js';
 import { decodePng, JsonText, p53FromFile, p53Letters, P53, p53Tracks, scratch, SexprText } from './fixture.js';
+import { canSymlink } from '@molstar/test-harness/platform';
 
 const dir = scratch();
 afterAll(dir.dispose);
@@ -134,7 +136,8 @@ describe('seq-render', () => {
       const causes: [string, string[], string][] = [
         ['../outside.fa', [], 'outside the base folder'],
         [join(dir.dir, 'outside.fa'), [], 'outside the base folder'],
-        [`file://${join(dir.dir, 'outside.fa')}`, [], 'outside the root'],
+        // a file URL, not `file://` and a native path (on Windows `file://C:\\…`, its host `C`)
+        [pathToFileURL(join(dir.dir, 'outside.fa')).href, [], 'outside the root'],
         ['https://example.org/p53.fa', [], 'the scheme https: is not allowed'],
         ['https://example.org/p53.fa', ['other.example.org'], 'the host example.org is not allowed'],
       ];
@@ -148,20 +151,24 @@ describe('seq-render', () => {
       }
     });
 
-    it('refuses a link in the spec folder that leads out of it, and follows one that stays', async () => {
-      mkdirSync(join(dir.dir, 'links'), { recursive: true });
-      writeFileSync(join(dir.dir, 'secret.fa'), `>p53\n${P53}\n`);
-      writeFileSync(join(dir.dir, 'links', 'real.fa'), `>p53\n${P53}\n`);
-      symlinkSync(join(dir.dir, 'secret.fa'), join(dir.dir, 'links', 'escape.fa'));
-      symlinkSync(join(dir.dir, 'links', 'real.fa'), join(dir.dir, 'links', 'inside.fa'));
-      const o = join(dir.dir, 'links', 'out.svg');
-      const bad = await cli(dir.file('links/escape.json', JsonText(p53FromFile('escape.fa'))), '-o', o);
-      expect(bad.code).toBe(ExitCode.Spec);
-      expect(bad.err).toContain('a link that leads outside the root');
-      expect(() => readFileSync(o)).toThrow();
-      const ok = await cli(dir.file('links/inside.json', JsonText(p53FromFile('inside.fa'))), '-o', o);
-      expect([ok.code, ok.err]).toEqual([0, '']);
-    });
+    // links need a right Windows gives only in Developer Mode or to an administrator
+    it.skipIf(!canSymlink())(
+      'refuses a link in the spec folder that leads out of it, and follows one that stays',
+      async () => {
+        mkdirSync(join(dir.dir, 'links'), { recursive: true });
+        writeFileSync(join(dir.dir, 'secret.fa'), `>p53\n${P53}\n`);
+        writeFileSync(join(dir.dir, 'links', 'real.fa'), `>p53\n${P53}\n`);
+        symlinkSync(join(dir.dir, 'secret.fa'), join(dir.dir, 'links', 'escape.fa'));
+        symlinkSync(join(dir.dir, 'links', 'real.fa'), join(dir.dir, 'links', 'inside.fa'));
+        const o = join(dir.dir, 'links', 'out.svg');
+        const bad = await cli(dir.file('links/escape.json', JsonText(p53FromFile('escape.fa'))), '-o', o);
+        expect(bad.code).toBe(ExitCode.Spec);
+        expect(bad.err).toContain('a link that leads outside the root');
+        expect(() => readFileSync(o)).toThrow();
+        const ok = await cli(dir.file('links/inside.json', JsonText(p53FromFile('inside.fa'))), '-o', o);
+        expect([ok.code, ok.err]).toEqual([0, '']);
+      },
+    );
 
     it('reads from a host it is allowed (https only), by the policy: no credentials, redirects refused', async () => {
       const seen: { url: string; init?: RequestInit }[] = [];
@@ -192,21 +199,24 @@ describe('seq-render', () => {
       expect(() => readFileSync(o)).toThrow();
     });
 
-    it('writes whole or not at all: no temp file is left, and a link at the output is replaced, never followed', async () => {
-      const before = readdirSync(dir.dir).filter((f) => f.endsWith('.tmp'));
-      // the output is a folder: the rename fails
-      mkdirSync(join(dir.dir, 'a-folder.svg'));
-      const r = await cli(spec, '-o', join(dir.dir, 'a-folder.svg'));
-      expect(r.code).toBe(ExitCode.Io);
-      expect(readdirSync(dir.dir).filter((f) => f.endsWith('.tmp'))).toEqual(before);
-      // a link at the output: its target is untouched
-      writeFileSync(join(dir.dir, 'target.svg'), 'keep');
-      symlinkSync(join(dir.dir, 'target.svg'), join(dir.dir, 'link.svg'));
-      expect((await cli(spec, '-o', join(dir.dir, 'link.svg'))).code).toBe(0);
-      expect(readFileSync(join(dir.dir, 'target.svg'), 'utf8')).toBe('keep');
-      expect(lstatSync(join(dir.dir, 'link.svg')).isSymbolicLink()).toBe(false);
-      expect(readFileSync(join(dir.dir, 'link.svg'), 'utf8')).toMatch(/^<svg /);
-    });
+    it.skipIf(!canSymlink())(
+      'writes whole or not at all: no temp file is left, and a link at the output is replaced, never followed',
+      async () => {
+        const before = readdirSync(dir.dir).filter((f) => f.endsWith('.tmp'));
+        // the output is a folder: the rename fails
+        mkdirSync(join(dir.dir, 'a-folder.svg'));
+        const r = await cli(spec, '-o', join(dir.dir, 'a-folder.svg'));
+        expect(r.code).toBe(ExitCode.Io);
+        expect(readdirSync(dir.dir).filter((f) => f.endsWith('.tmp'))).toEqual(before);
+        // a link at the output: its target is untouched
+        writeFileSync(join(dir.dir, 'target.svg'), 'keep');
+        symlinkSync(join(dir.dir, 'target.svg'), join(dir.dir, 'link.svg'));
+        expect((await cli(spec, '-o', join(dir.dir, 'link.svg'))).code).toBe(0);
+        expect(readFileSync(join(dir.dir, 'target.svg'), 'utf8')).toBe('keep');
+        expect(lstatSync(join(dir.dir, 'link.svg')).isSymbolicLink()).toBe(false);
+        expect(readFileSync(join(dir.dir, 'link.svg'), 'utf8')).toMatch(/^<svg /);
+      },
+    );
 
     it('refuses a picture past the pixel bounds (a usage error), before it is rasterized', async () => {
       const o = join(dir.dir, 'huge.png');

@@ -10,7 +10,7 @@
 // planted import fails it.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -41,13 +41,14 @@ function target(spec: string, fromDir: string): string | undefined {
   else if (spec.startsWith('.')) rel = relative(Src, resolve(fromDir, spec));
   else return undefined;
   if (rel.startsWith('..')) return undefined;
-  return rel.split('/')[0].replace(/\.js$/, '');
+  // a native path's separator (Windows' `\`) or a specifier's `/`
+  return rel.split(/[\\/]/)[0].replace(/\.js$/, '');
 }
 
 function folderGraph(files: readonly string[], read: (f: string) => string): Graph {
   const graph: Graph = new Map();
   for (const f of files) {
-    const from = relative(Src, f).split('/')[0].replace(/\.ts$/, '');
+    const from = relative(Src, f).split(sep)[0].replace(/\.ts$/, '');
     for (const m of read(f).matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
       const to = target(m[1], dirname(f));
       if (to === undefined || to === '' || to === from) continue;
