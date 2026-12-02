@@ -144,19 +144,53 @@ export function describeStructure(
     entities.set(e, b.data.sequence(`e${e}`, { alphabet: alphabetOf(seq), letters: letters.join('') }));
   }
   // the band's kinds (plugin › Sequence, Band, Kinds): its ligands, ions, water and sugars as molecules, each unit one
-  // chip over its residues; a unit of a kind not shown left out
+  // chip over its residues; a unit of a kind not shown left out, and one of a chain not shown: a unit follows the
+  // polymer chains of its author chain (as apart sections it), one of an author chain with no polymer (water of no
+  // chain) shows while any chain does
   const classes = new Set<string>(bandKinds(band).map((k) => BandKinds[k]));
-  const others: Unit.Atomic[] = [];
-  const otherClasses: ReturnType<typeof otherResidues>[] = [];
+  const polymerAuth = new Set(shown ? polymerUnits(structure).map(authChainOf) : []);
+  const shownAuth = new Set(all.map(authChainOf));
+  const chainShown = (u: Unit.Atomic) => {
+    if (!shown) return true;
+    const auth = authChainOf(u);
+    return shownAuth.has(auth) || (!polymerAuth.has(auth) && all.length > 0);
+  };
+  const listed: { u: Unit.Atomic; m: ReturnType<typeof otherResidues> }[] = [];
   if (classes.size)
     for (const u of otherUnits(structure)) {
+      if (!chainShown(u)) continue;
       const m = otherResidues(u);
-      if (!classes.has(m.class)) continue;
-      others.push(u);
-      otherClasses.push(m);
+      if (classes.has(m.class)) listed.push({ u, m });
     }
+  // an assembly's copies of a chip's chain collapse as a polymer chain's do: its first copy alone, its count, no
+  // operator (the link joins every copy)
   const otherCopies = new Map<string, number>();
-  for (const u of others) otherCopies.set(chainOf(u), (otherCopies.get(chainOf(u)) ?? 0) + 1);
+  for (const { u } of listed) otherCopies.set(chainOf(u), (otherCopies.get(chainOf(u)) ?? 0) + 1);
+  const otherCollapsed = new Set<string>();
+  const kept = listed.filter(({ u }) => {
+    const c = chainOf(u);
+    if (otherCopies.get(c)! < CollapsedCopies) return true;
+    if (otherCollapsed.has(c)) return false;
+    otherCollapsed.add(c);
+    return true;
+  });
+  const others = kept.map((k) => k.u);
+  const otherClasses = kept.map((k) => k.m);
+  // a chip named by its component (REA, ZN, HOH) where its residues are one, else by its chain; a component on more
+  // than one chip of the band named with its chain too (`ZN · F`), the copies' count after (`REA · B ×60`)
+  const componentOf = (m: ReturnType<typeof otherResidues>) =>
+    m.residues.every((r) => r === m.residues[0]) ? m.residues[0] : undefined;
+  const components = new Map<string, number>();
+  for (const m of otherClasses) {
+    const c = componentOf(m);
+    if (c !== undefined) components.set(c, (components.get(c) ?? 0) + 1);
+  }
+  const otherLabel = (u: Unit.Atomic, m: ReturnType<typeof otherResidues>) => {
+    const chain = chainOf(u);
+    const c = componentOf(m);
+    const name = c === undefined ? chain : components.get(c)! > 1 ? `${c} · ${chain}` : c;
+    return otherCollapsed.has(chain) ? `${name} ×${otherCopies.get(chain)}` : name;
+  };
   const molecules = others.map((_, i) =>
     b.data.molecule(`h${i}`, { class: otherClasses[i].class, residues: otherClasses[i].residues }),
   );
@@ -179,14 +213,15 @@ export function describeStructure(
     });
     others.forEach((u, i) => {
       const chain = chainOf(u);
-      // a chip named by its component (REA, HEM, HOH) where its residues are one, else by its chain
-      const codes = otherClasses[i].residues;
       otherAddresses[i] = c.unit(`h${i}`, {
         of: molecules[i],
         chain,
         auth_chain: authChainOf(u),
-        label: codes.every((r) => r === codes[0]) ? codes[0] : chain,
-        ...((otherCopies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        label: otherLabel(u, otherClasses[i]),
+        // a collapsed chip names no operator: the link joins it to every copy (`buildLinkTable`)
+        ...(!otherCollapsed.has(chain) && (otherCopies.get(chain) ?? 0) > 1
+          ? { operator: u.conformation.operator.name }
+          : {}),
       });
     });
   });
