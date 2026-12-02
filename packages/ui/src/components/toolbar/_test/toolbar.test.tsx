@@ -387,7 +387,7 @@ describe('Toolbar: the menu button pattern', () => {
     }
   });
 
-  it("a badge on the corner follows its state, takes the mark's place and opens the menu", async () => {
+  it("a badge on the corner follows its state and takes the mark's place; a mouse click on it runs the button, a tap opens the menu", async () => {
     const level = state<'pick-atom' | 'pick-residue' | undefined>('pick-residue');
     const run = vi.fn();
     const t = mount({ groups: groups({ select: { run, badge: level } }) });
@@ -402,9 +402,15 @@ describe('Toolbar: the menu button pattern', () => {
     expect(select.hasAttribute('data-badged')).toBe(false);
     level.set('pick-atom');
     flush();
+    // a mouse click on the badge is a click on the button: the mode runs
     badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
-    expect(run).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    // a tap on it opens the menu, the mode not run
+    badge.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).toHaveBeenCalledTimes(1);
     expect(t.menu()).not.toBeNull();
   });
 

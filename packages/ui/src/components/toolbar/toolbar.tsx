@@ -104,8 +104,8 @@ export interface ToolbarItem {
   menu?: readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
   /**
    * A small icon on the button's corner, in the button's color: a setting the button works at (the picking level on a
-   * select button). On a button with a menu it takes the corner mark's place, and a press on it opens the menu as the
-   * mark's does.
+   * select button). On a button with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's
+   * does, a mouse click on it runs the button's action (the menu opens on hover).
    */
   badge?: IconRef | ReadonlyState<IconRef | undefined>;
 }
@@ -346,7 +346,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       : undefined;
   const badge = item.badge;
   const badgeSlot = badge
-    ? ((<span class={classes.badge} data-toolbar-mark="" aria-hidden="true" />) as HTMLElement)
+    ? ((<span class={classes.badge} data-toolbar-mark="" data-toolbar-badge="" aria-hidden="true" />) as HTMLElement)
     : undefined;
   let shownBadge: IconRef | undefined;
   const button = (
@@ -381,8 +381,12 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         if (isDisabled(item)) return;
         const fromKeys = e.detail === 0;
         if (hasMenu) {
-          // A press on the corner mark (or the badge) opens the menu, whatever the button's own action.
-          if ((e.target as Element).closest?.('[data-toolbar-mark]')) {
+          // A press on the corner mark opens the menu, whatever the button's own action. The badge does so only where
+          // there is no hover to open it (a tap, the keyboard: the branches below): under a mouse it is part of the
+          // button, and a click on it runs the action (the author: "clicking the selection mode icon in the toolbar
+          // doesn't always accept the click", the badge being a good part of the icon).
+          const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
+          if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
             if (expanded!.value && !fromKeys) menus.hide();
             else menus.show(item, button, fromKeys, tap && !!item.run);
             return;
