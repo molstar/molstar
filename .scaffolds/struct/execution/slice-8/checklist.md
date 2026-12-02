@@ -21,11 +21,13 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 - [ ] **Stage B**
   - [x] **PLUGIN-FIXES** (strong, `44f98e5e3`) R1, R6, R8, O1: the second press, the events, the leaks, `group()` after dispose,
         `framePadding`, the suspected three, config read or dropped
-  - [ ] **EXT-STORIES** (Sonnet) A3: an entry for each extension with a Struct* part
+  - [x] **EXT-STORIES** (Sonnet, `956cb7cda`) A3: an entry for each extension with a Struct* part
 - [ ] **Stage C**
   - [ ] **DOCS-2** (Sonnet) A1, A2, A6, A10, R7, R11, O2: "aims to replace", beta, Download data, specs, citations, dead
         code, the edge cases' rows
   - [ ] **TESTS-3** (Sonnet) O3, O4, O5, O6: the recurring failure, the counted waits, `typecheck:storybook` into CI,
         the untested edge cases
+- [ ] **EXT-FAIL** (Sonnet; EXT-STORIES' find): PDBe's quality theme and RCSB's validation themes say a failed report
+      fetch (the command fails with the service's error, the pill says it), not "Colored by …"
 - [ ] **CLOSE**: the wide run on a quiet machine; MEASURE's numbers again; the record; the PR to `master` (the author's
       word for the push)
