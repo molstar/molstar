@@ -17,8 +17,8 @@ import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, type Struct
 import { onCleanup, Show } from '@molstar/ui/dom';
 import type { VideoRendererBackend } from '@molstar/video-export-extension/backend';
 import { AnimationOutputId, type VideoExportArgs, videoExport } from '@molstar/video-export-extension/struct-plugin';
-import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
@@ -98,7 +98,7 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           made = r;
           const spec = {
             ...DefaultStructViewerSpec(),
-            extensions: [...(DefaultStructViewerSpec().extensions ?? []), VideoExportViews],
+            extensions: [...(DefaultStructViewerSpec().extensions ?? []), ExtensionEntries.videoExport.viewer],
             busy: { showAfterMs: 0 },
           };
           viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });
