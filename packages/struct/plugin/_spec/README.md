@@ -2719,7 +2719,7 @@ host and a link load by one path, with one undo step and one result.
 - **The chunk** of the runs is fetched at the first load; a failed fetch is `struct.data.chunk-failed` and is fetched
   again by the next load (`lazyChunk`).
 - **Load actions** (`plugin.models.loadActions`, Home's wells): the built-ins whose command is composed (Download
-  structure, Open files, Download density, Download file, Load trajectory, Download (`data.download`), Paste data
+  structure, Open files, Download density, Download file, Load trajectory, Download data (`data.download`), Paste data
   (`data.load-data`)), then the features' `loadActions` in composition order.
 
 ### Formats

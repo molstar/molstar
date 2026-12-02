@@ -341,7 +341,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     },
   },
   'data.download': {
-    label: 'Download',
+    label: 'Download data',
     // v5's `Download` transformer, flat as v5 draws it: url (its example), label, isBinary (hidden while asResponse),
     // asResponse, decompress
     params: (plugin) => drawn(commandParams(plugin, 'data.download')),

@@ -405,7 +405,7 @@ the view draws it.
   (URL, format with Zip and Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s
   (`source`: files, its default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the
   command's own part params, a format v5's first of its kind with Auto an added option; a file the part's kind's;
-  nothing beside the source: the periodic box is Open files', an `.xsc` opened after the trajectory, as in v5); Download
+  nothing beside the source: the periodic box is Open files', an `.xsc` opened after the trajectory, as in v5); Download data
   the root's `Download` transformer's (URL with its example, Label, Is Binary while As Response is off, As Response,
   Decompress: `data.download`, the data node only); Paste data `data.load-data` (data, format, Options), named for what
   it takes. An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions); a test
