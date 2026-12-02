@@ -86,7 +86,7 @@ export const Fetching = story('never', [
 
 /** PDBe failing: the pill names it. */
 export const Failed = story('fails', [
-  'check: PDBe answered 503, yet the pill still ends "Colored by Structure Quality Report" and the structure keeps its element colors: the failure shows only in the browser console (an extension gap, reported).',
+  "check: PDBe answered 503: the pill says it in the danger color (the service's error, with Retry), the Log has the entry, and the structure keeps its element colors.",
 ]);
 
 /** Narrow: the sheet. */

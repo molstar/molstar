@@ -1056,7 +1056,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.representation.bad-value`        | invalid   | "{path}" cannot be that value                                                         | `representation.update` (and the volume, particle and unit cell updates) of a value its param refuses: a choice it has not, a number out of range, a wrong type |
 | `struct.view.none`                       | blocked   | No view is attached                                                                   | a camera command headless                                                                                                                                       |
 | `struct.view.not-found`                  | not-found | No view "{view}"                                                                      | a camera command naming a view other than the one there is                                                                                                      |
-| `struct.properties.failed`               | issue     | "{label}" failed: {message}                                                           | a custom property that failed to compute or fetch (EC-262)                                                                                                      |
+| `struct.properties.failed`               | issue     | "{label}" failed: {message}                                                           | a custom property that failed to compute or fetch (EC-262), a cell that failed in a command's commit                                                            |
 | `struct.properties.unknown`              | issue     | No property "{id}"                                                                    | a property no provider registers                                                                                                                                |
 | `struct.properties.not-applicable`       | issue     | "{label}" does not apply to "{structure}"                                             | a property its provider refuses for that structure                                                                                                              |
 | `struct.properties.no-structure`         | issue     | No structure "{ref}"                                                                  | a property asked of a structure that is not there                                                                                                               |
@@ -1232,6 +1232,14 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 - **Engine errors are wrapped at the bridge** (`bridge.run(code, work, message)`, `wrapEngineError`): a coded error with
   the plugin's code and message, the engine's message as `detail`, the original as `cause`; a coded error passes through
   unchanged. An engine error log line is `struct.engine.error`; a cell that failed, `struct.engine.cell-failed`.
+- **A commit's failed cell fails the run** (`commitChecked`, `models/scene-edit.ts`; `color-by`, `representation.set`
+  and `.update`, the shape and component writes through `updateCellParamsChecked`; trajectory frames, models and
+  assemblies and volume streaming keep the unchecked `updateCellParams`: their failures are not a property's): the
+  engine logs a cell that failed and the commit resolves, so the command checks the cells it touched (those already in
+  error before are not blamed) and throws `struct.properties.failed` through the catalog's message ("<theme or cell>"
+  failed: the error text). In a lane run's state transaction that is all (the transaction reverts, history restores its
+  checkpoint: two tree updates); outside one the commit is undone by hand (params back, created cells deleted;
+  `revertOnError` drops the error text). Why: a pill "Colored by …" over a 503 says the opposite of what happened.
 - **Cancellation is `aborted`** (`abortedError`), never a failure.
 
 ### Security
@@ -3474,7 +3482,9 @@ loads them). A late part reads the state as it is and a picker lists the catalog
   `hidden`), none-structure ones absent. ui's params form has no per-choice `when` yet: the list is the model's.
 - `representation.color-by({ target, theme, params? })`: the target's representations (a node's, the components of the
   same normalized target, or every one for `all`) recolored in one edit, where the theme applies; what it skipped is in
-  the message (EC-310); none applying is `struct.theme.not-applicable` (`data.field: 'theme'`).
+  the message (EC-310); none applying is `struct.theme.not-applicable` (`data.field: 'theme'`). A representation that
+  failed in the commit (a theme's property fetch that rejected: PDBe's report, 503) fails the run with
+  `struct.properties.failed` and the cell's error text, the previous theme put back (`commitChecked`, below).
 - **Annotations** (F-ANNOT-1): `annotation.list({ structure })` lists the themes of `config.themes.annotations` that
   apply; `annotation.apply` colors the structure by one.
 

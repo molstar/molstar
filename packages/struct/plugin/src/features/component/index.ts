@@ -23,7 +23,7 @@ import {
   removeCell,
   setCellVisible,
   Unchanged,
-  updateCellParams,
+  updateCellParamsChecked,
 } from '../../models/scene-edit.js';
 import { entitiesRowSelect, entityRows, hiddenIdsOf, surveyStructure } from '../../models/scene-facts.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
@@ -303,7 +303,7 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       nodeOf(scene(), args.ref, ['component'], 'component');
       const params = cellOf(engine, args.ref).transform.params as ComponentParams;
-      if (!(await updateCellParams(engine, args.ref, { ...params, label: args.label }))) {
+      if (!(await updateCellParamsChecked(engine, args.ref, { ...params, label: args.label }))) {
         return Unchanged(`The component is already named '${args.label}'`);
       }
       return Changed(`Renamed to '${args.label}'`);

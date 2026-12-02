@@ -19,12 +19,13 @@ import { codedError } from '../../reporting/errors.js';
 import {
   Changed,
   cellOf,
+  commitChecked,
   nodeOf,
   removeCell,
   sameValue,
   setCellVisible,
   Unchanged,
-  updateCellParams,
+  updateCellParamsChecked,
 } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -135,14 +136,14 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           const params = cellOf(engine, existing.id).transform.params as ReprParams;
           if (!args.params || sameValue(params.type.params, { ...params.type.params, ...args.params })) continue;
           const next = { ...params, type: { ...params.type, params: { ...params.type.params, ...args.params } } };
-          if (await updateCellParams(engine, existing.id, next)) updated++;
+          if (await updateCellParamsChecked(engine, existing.id, next)) updated++;
           continue;
         }
-        await engine
+        const make = engine
           .build()
           .to(component)
-          .apply(StructureRepresentation3D, desired as never)
-          .commit();
+          .apply(StructureRepresentation3D, desired as never);
+        await commitChecked(engine, make, { created: [make.ref] });
         added++;
       }
       if (drop.length) {
@@ -213,7 +214,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       }
       const next = setPath(cell.transform.params as object, definition, path, value);
       const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, path, next);
-      if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
+      if (!(await updateCellParamsChecked(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
       return Changed(said.changed);
     },
   };
