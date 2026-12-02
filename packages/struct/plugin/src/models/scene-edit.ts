@@ -74,6 +74,20 @@ export async function updateCellParamsChecked(
   return true;
 }
 
+/** The engines inside a lane run's state transaction (the runner's), counted: the transaction reverts a failure itself. */
+const Transactions = new WeakMap<object, number>();
+const inTransaction = (engine: object) => (Transactions.get(engine) ?? 0) > 0;
+
+/** Marks `engine` as inside a state transaction while `work` runs (the command runner's: `commitChecked` reads it). */
+export async function withTransactionMark<T>(engine: object, work: () => Promise<T>): Promise<T> {
+  Transactions.set(engine, (Transactions.get(engine) ?? 0) + 1);
+  try {
+    return await work();
+  } finally {
+    Transactions.set(engine, (Transactions.get(engine) ?? 1) - 1);
+  }
+}
+
 /**
  * Commits `b`, then checks the cells it touched (plugin › Reporting › Errors: a failed cell fails the run): the engine
  * logs a cell that failed (a theme's property fetch that rejected, a visual that threw) and the commit resolves, so
@@ -109,7 +123,7 @@ export async function commitChecked(
   const first = failed[0];
   const text = (cells.get(first)?.errorText ?? 'a step failed').replace(/^Error: /, '');
   const what = label ?? labels.get(first) ?? cells.get(first)?.transform.transformer.definition.display.name ?? first;
-  if (!data.isInTransaction) {
+  if (!inTransaction(engine)) {
     const undo = engine.build();
     for (const ref of failed) {
       const params = old.get(ref);
