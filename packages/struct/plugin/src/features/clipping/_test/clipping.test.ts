@@ -54,6 +54,31 @@ describe('cuts (F-CLIP-1)', () => {
     expect(clipOf(one.cartoon).objects).toHaveLength(1);
   });
 
+  it('a cut made outside the section (the representation’s params written by code) is listed like the others (EC-95)', async () => {
+    expect(await cuts()).toEqual([]);
+    const cell = p.engine.state.data.cells.get(one.cartoon)!;
+    const clip = clipOf(one.cartoon);
+    const outside = {
+      type: 'sphere' as const,
+      invert: false,
+      position: [1, 2, 3] as [number, number, number],
+      scale: [6, 6, 6] as [number, number, number],
+      rotation: clip.objects[0]?.rotation ?? { axis: [0, 1, 0] as [number, number, number], angle: 0 },
+      transform: clip.objects[0]?.transform ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      tag: 'by-code',
+    };
+    const b = p.engine.build();
+    b.to(one.cartoon).update(RepresentationClip.set(cell.transform.params, { ...clip, objects: [outside as never] }));
+    await b.commit();
+    await p.settle();
+    const listed = await cuts();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ ref: 'by-code', shape: 'sphere', representations: [one.cartoon] });
+    // and the section's own commands act on it as on any cut
+    await p.run('clipping.remove', { ref: 'by-code' });
+    expect(await cuts()).toEqual([]);
+  });
+
   it('every shape places, none or an unknown one is refused, a flip and a place are params', async () => {
     for (const shape of ['sphere', 'cube', 'cylinder', 'infiniteCone'] as const) {
       const r = await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape } });

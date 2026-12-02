@@ -236,6 +236,25 @@ describe('the story', () => {
     }
   });
 
+  it('a camera written with no view is kept and applied when a view attaches; a step’s camera applied with none is skipped silently (EC-257)', async () => {
+    await p.run('camera.set', { camera: { position: [0, 0, 77], target: [0, 0, 0] } });
+    await p.run('snapshot.add', { title: 'cam' });
+    const entries = p.models.log.entries.value.length;
+    // no view attached: the step shows its data, its camera has nowhere to go and says nothing
+    await p.run('snapshot.apply', { key: 'cam' });
+    expect(p.models.log.entries.value.length).toBe(entries);
+    // the camera set meanwhile is pending; the view that attaches takes it
+    await p.run('camera.set', { camera: { position: [0, 0, 91], target: [0, 0, 0] } });
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    try {
+      expect([...standIn.canvas3d.camera.getSnapshot().position]).toEqual([0, 0, 91]);
+      expect(p.models.log.entries.value.length).toBe(entries);
+    } finally {
+      p.plugin.detachCanvas();
+    }
+  });
+
   it('play steps on the clock: each step shows for its duration, then the next; stop ends it', async () => {
     await p.run('snapshot.add', { title: 'shown' });
     await p.run('scene.set-visibility', { node: one.cartoon, visible: false });

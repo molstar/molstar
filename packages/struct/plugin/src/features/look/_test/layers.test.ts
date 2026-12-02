@@ -86,6 +86,26 @@ describe('style layers (F-REPR-5)', () => {
     expect(tree()).toBe(start);
   });
 
+  it('two color layers over overlapping targets, the later removed: the earlier shows again on the overlap; one undo restores it (EC-315)', async () => {
+    await p.run('representation.color', { target: 'polymer', color: 0xff0000 });
+    const later = await p.run<{ ref: string }>('representation.color', {
+      target: '(sel.atom.res (= atom.resname ALA))',
+      color: 0x00ff00,
+    });
+    // the later layer paints over the earlier one's: both compiled, in order
+    expect(layers().map((l) => l.value)).toEqual([0xff0000, 0x00ff00]);
+    expect(compiled(one.cartoon).map((c) => c.values)).toEqual([[0xff0000, 0x00ff00]]);
+    const steps = p.models.history.steps.value.length;
+    await p.run('representation.remove-layer', { ref: later.data!.ref });
+    expect(layers().map((l) => l.value)).toEqual([0xff0000]);
+    expect(compiled(one.cartoon).map((c) => c.values)).toEqual([[0xff0000]]);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    await p.run('history.undo');
+    expect(layers().map((l) => l.value)).toEqual([0xff0000, 0x00ff00]);
+    expect(compiled(one.cartoon).map((c) => c.values)).toEqual([[0xff0000, 0x00ff00]]);
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
   it('a layer over a target that matches nothing stays, marked (EC-313); a bad value is refused', async () => {
     await p.run('representation.color', { target: '(sel.atom.res (= atom.resname XYZ))', color: 'red' });
     expect(layers().map((l) => l.matches)).toEqual(['nothing']);
