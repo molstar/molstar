@@ -25,7 +25,7 @@ import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError, isCodedError, type StructCode } from '../reporting/errors.js';
 import type { StructLog } from '../reporting/log.js';
-import { withTransactionMark } from '../models/scene-edit.js';
+import { markTransaction } from '../models/scene-edit.js';
 import type { RunTasks } from '../models/tasks.js';
 import {
   type Checkpoint,
@@ -660,7 +660,12 @@ export class CommandRunner {
       .runTask(
         engine.state.data.transaction(
           async () => {
-            value = await withTransactionMark(engine, work);
+            markTransaction(engine, 1);
+            try {
+              value = await work();
+            } finally {
+              markTransaction(engine, -1);
+            }
           },
           { rethrowErrors: true },
         ),

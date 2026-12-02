@@ -78,14 +78,12 @@ export async function updateCellParamsChecked(
 const Transactions = new WeakMap<object, number>();
 const inTransaction = (engine: object) => (Transactions.get(engine) ?? 0) > 0;
 
-/** Marks `engine` as inside a state transaction while `work` runs (the command runner's: `commitChecked` reads it). */
-export async function withTransactionMark<T>(engine: object, work: () => Promise<T>): Promise<T> {
-  Transactions.set(engine, (Transactions.get(engine) ?? 0) + 1);
-  try {
-    return await work();
-  } finally {
-    Transactions.set(engine, (Transactions.get(engine) ?? 1) - 1);
-  }
+/**
+ * Marks `engine` as inside a state transaction (+1) or out of it (-1): the command runner's, around its run (no async
+ * wrapper: an extra tick reorders the host's runs); `commitChecked` reads it.
+ */
+export function markTransaction(engine: object, delta: 1 | -1): void {
+  Transactions.set(engine, (Transactions.get(engine) ?? 0) + delta);
 }
 
 /**
