@@ -28,6 +28,12 @@
     },
     {
       "path": "../../../packages/struct/plugin"
+    },
+    {
+      "path": "../../../packages/struct/viewer"
+    },
+    {
+      "path": "../../../packages/ui"
     }
   ],
   "files": ["src/_test/api-types.ts"]

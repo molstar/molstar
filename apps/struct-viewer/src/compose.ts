@@ -28,6 +28,7 @@ import { Dnatco } from '@molstar/dnatco-extension/struct-plugin';
 import { G3d } from '@molstar/g3d-extension/struct-plugin';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
 import { Kinemage } from '@molstar/kinemage-extension/struct-plugin';
+import { KinemageViews } from '@molstar/kinemage-extension/struct-viewer';
 import { ModelArchive } from '@molstar/model-archive-extension/struct-plugin';
 import { ModelArchiveViews } from '@molstar/model-archive-extension/struct-viewer';
 import { PDBe } from '@molstar/pdbe-extension/struct-plugin';
@@ -135,6 +136,7 @@ export function appViewerParts(): StructViewerSpec {
     ZenodoViews,
     AnvilViews,
     SbNcbrViews,
+    KinemageViews,
   ];
   // Struct* is beta until people have tested it (the viewer's `badge`: Home's heading and Help show it)
   return { ...base, extensions, badge: 'Beta' };
