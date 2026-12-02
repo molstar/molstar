@@ -27,7 +27,9 @@ The loop is slice-8's.
   - [x] A view toolbar's labelled button's icon in the rows' icon slot (Scene's Preset over the chevrons)
         (`335eae146`)
   - [x] Snapshots' grip the shared one, on the right; the titles on the text column (`220300f9f`)
-- [ ] **SEQ-LIGANDS** (strong): ligands in the sequence band by default, each kind turned on and off from the Sequence
-      menus, `briefs/seq-ligands.md`
+- [x] **SEQ-LIGANDS** (strong, `86ae56c6a`; the author: "defaults are fine, go ahead"): ligands in the sequence band by
+      default, each kind turned on and off from Scene's Sequence row menu and its inspector, `briefs/seq-ligands.md`;
+      a fresh review, a fix round (chips follow the chains and collapse, labels told apart, old sessions keep their
+      look)
 - [ ] **CLOSE**: the wide run (`merge-checks.mjs --base struct-viewer --full`), the record, the PR to `master` (the
       author's word for the push)

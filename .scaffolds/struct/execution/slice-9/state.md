@@ -4,8 +4,9 @@ Branch: `struct-viewer`   Head: see `git log`. Nothing pushed.
 
 ## Where it stands (2026-12-02)
 
-The morning's fixes are in (`checklist.md`), each committed with its tests, the last merge checks green on
-`220300f9f`. SEQ-LIGANDS running in `.claude/worktrees/seq-ligands` (branch `struct/seq-ligands`).
+The morning's fixes are in (`checklist.md`), each committed with its tests. SEQ-LIGANDS merged (`86ae56c6a`) after a
+fresh review and a fix round; the merge checks green; the orchestrator's look on the merged build (1CBS: REA's chip by
+default, Scene's Sequence row › Ligands and water › Water adds HOH). Left: CLOSE (the wide run, the record) and the PR.
 
 ## Held (the author's word)
 
