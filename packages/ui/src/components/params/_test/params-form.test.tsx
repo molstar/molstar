@@ -10,11 +10,13 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Color } from '@molstar/core/util/color/color';
 import { render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { fieldNamed } from './named.js';
 import { state } from '../../../state.js';
 import { ParamsForm, searchParams } from '../params-form.js';
+import type { ParamHelp } from '../help.js';
 import { presetIndex } from '../presets.js';
 import { classes as helpClasses } from '../_generated/help.module.css.js';
 
@@ -346,11 +348,11 @@ describe('ParamsForm', () => {
             asked.push(path);
             return path === 'theme'
               ? (value: ReadonlyState<string>) =>
-                  derive(value, (v) =>
+                  derive(value, (v): ParamHelp | undefined =>
                     v === 'chain'
                       ? {
                           description: 'Each chain its color.',
-                          legend: { kind: 'table-legend' as const, table: [['A', 0xff0000] as [string, number]] },
+                          legend: { kind: 'table-legend' as const, table: [['A', Color(0xff0000)] as [string, Color]] },
                           more,
                         }
                       : undefined,

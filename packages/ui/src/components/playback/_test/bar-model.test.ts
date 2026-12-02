@@ -14,7 +14,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const story = (o: { loopToggle?: boolean } = {}) =>
+const story = (o: { loopToggle?: boolean; keepClip?: boolean } = {}) =>
   new ReferenceStory({
     steps: [
       { title: 'Overview' },

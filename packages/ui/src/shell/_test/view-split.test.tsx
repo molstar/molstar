@@ -110,7 +110,7 @@ describe('ViewSplit', () => {
   });
 
   it('one ratio of the room: the kept share shown and followed, kept as the panel resizes, whatever a part holds', () => {
-    const { size, divider, lower, box, shown, top, told } = mount(0.4);
+    const { size, divider, box, shown, top, told } = mount(0.4);
     expect(shown()).toBeCloseTo(0.4);
     expect(divider.getAttribute('aria-valuenow')).toBe('40');
     size.set(0.3);

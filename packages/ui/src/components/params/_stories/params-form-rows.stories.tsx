@@ -44,7 +44,7 @@ function Demo(props: {
   );
 }
 
-const render = (content: () => HTMLElement): StoryObj => ({
+const render = (content: () => Node): StoryObj => ({
   render: () =>
     story(() => (
       <div style="padding: var(--msui-space-5);">

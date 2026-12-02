@@ -32,8 +32,8 @@ const editor =
 describe('ParamsEditors', () => {
   const params = {
     size: PD.Numeric(1, {}, { label: 'Size' }),
-    palette: PD.Text('', {}, { label: 'Palette' }),
-    theme: PD.Text('', {}, { label: 'Theme' }),
+    palette: PD.Text('', { label: 'Palette' }),
+    theme: PD.Text('', { label: 'Theme' }),
   };
   const describe_ = (path: string) =>
     path === 'palette'
