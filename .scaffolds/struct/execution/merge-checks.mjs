@@ -84,6 +84,7 @@ step(
 step('medium', ['pnpm', 'test:medium', ...testPaths, ...Exclude], codeChanged && testPaths.length > 0);
 step('tsc', ['npx', 'tsc', '-b'], codeChanged);
 step('storybook tsc', ['npx', 'tsc', '-p', 'packages/struct/storybook/tsconfig.json'], codeChanged && (full || has('packages/struct/') || has('packages/ui/')));
+step('ui storybook tsc', ['pnpm', '-C', 'packages/ui', 'run', 'typecheck:storybook'], codeChanged && (full || has('packages/ui/')));
 step('lint', ['pnpm', 'lint']);
 step('format', ['pnpm', 'format:check']);
 step('workspace', ['pnpm', 'check:workspace'], full || changed.some((f) => /package\.json$|inventory\.json$|\/_test\//.test(f) || f.includes('/src/')));

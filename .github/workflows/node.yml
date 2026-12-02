@@ -31,6 +31,9 @@ jobs:
         run: pnpm -C packages/ui run styles:check && pnpm -C packages/ui run icons:check
       - name: Type-check the Storybook configuration
         run: pnpm -C storybook run typecheck
+      # the stories and the tests of @molstar/ui, which `tsc -b` leaves out
+      - name: Type-check @molstar/ui's stories and tests
+        run: pnpm -C packages/ui run typecheck:storybook
 
   # The test lanes (AGENTS.md, Tests): the quick lane in shards, the medium lane (with the native GL suite) and the
   # WebGPU tests on Dawn beside them; the heavy lane and the visual smoke tests run nightly and on demand
