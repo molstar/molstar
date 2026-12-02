@@ -8,7 +8,8 @@
 // pLDDT as a ModelCIF local metric, and AlphaFold DB's answers in the service's shape (the API's listing, the PAE
 // JSON), served by a recording port: never the network.
 
-import { expect, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { expect } from 'vitest';
 import { Task } from '@molstar/core/task';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import type { DataType } from '@molstar/core/util/data-source';
@@ -120,7 +121,7 @@ export function gatedAssets(answer: (url: string) => string | undefined) {
     reads,
     release: () => open(),
     /** Resolves when a read has reached the gate (a condition, not a count of turns). */
-    reached: () => vi.waitFor(() => expect(reads.length).toBeGreaterThan(0), { timeout: 10_000, interval: 0 }),
+    reached: () => until(() => expect(reads.length).toBeGreaterThan(0)),
   });
 }
 

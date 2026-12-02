@@ -9,7 +9,8 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import type { AssetManagerProvider } from '@molstar/struct-plugin/engine/ports';
 import { embeddedSecurityDefaults } from '@molstar/struct-plugin/security/policy';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, describe, expect, it } from 'vitest';
 import { QualityAutoPreset } from '../quality-assessment/auto-preset.js';
 import { ConfidenceTrackId, ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
 import {
@@ -377,7 +378,8 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     c.abort();
     expect((await x).ok).toBe(false);
     late.release();
-    await turn();
+    // the aborted read ends: the plugin has no work left; only then is "no failure kept" asserted
+    await r.p.settle();
     expect(rowOf(r.p, r.structure)).toMatchObject({ has: false, fetching: false });
     expect(rowOf(r.p, r.structure).error).toBeUndefined();
   });
@@ -391,19 +393,15 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     expect((await run(p, 'structure.remove', { structure })).ok).toBe(true);
     // the plugin's settle would wait for the gated read: released first
     const undone = run(p, 'history.undo', {});
-    await turn();
+    await until(() => p.commands.runs.value.some((r) => r.status === 'running'));
     assets.release();
     expect((await undone).ok).toBe(true);
     await a;
     await p.settle();
-    await turn();
     const status = pae(p).status.value.get(structure) as { fetching: number } | undefined;
     expect(status?.fetching ?? 0).toBe(0);
     const b = run(p, 'pae.fetch', { structure });
-    await vi.waitFor(() => expect(rowOf(p, structure).fetching || rowOf(p, structure).has).toBe(true), {
-      timeout: 10_000,
-      interval: 0,
-    });
+    await until(() => expect(rowOf(p, structure).fetching || rowOf(p, structure).has).toBe(true));
     expect((await b).ok).toBe(true);
     expect(rowOf(p, structure)).toMatchObject({ has: true, fetching: false });
   });

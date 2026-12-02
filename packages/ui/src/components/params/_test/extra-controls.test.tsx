@@ -114,6 +114,7 @@ describe('MultiSelectRow', () => {
     const openList = async () => {
       field().click();
       await import('../multi-select-dialog.js');
+      // frames, not a condition: the dialog opens, then its focus moves in a frame later (a 16 ms timer in jsdom); no event says so
       for (let i = 0; i < 3; i++) await tick();
     };
     const options = () => [...document.querySelectorAll<HTMLElement>('[role=option]')];

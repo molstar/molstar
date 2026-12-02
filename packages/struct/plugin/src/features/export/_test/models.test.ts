@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeMsgPack } from '@molstar/core/data/msgpack/decode';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
@@ -189,12 +190,7 @@ describe('session.upload (v5’s remote states)', () => {
       () => 'done',
       (e: { code: string }) => e.code,
     );
-    await vi.waitFor(
-      () => {
-        if (!seen) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !!seen);
     expect(seen).toBeDefined();
     c.abort();
     expect(await run).toBe('aborted');

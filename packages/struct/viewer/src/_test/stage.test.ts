@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { State, Subject } from '@molstar/core/reactive';
 import { domView, flush } from '@molstar/ui/dom';
@@ -159,12 +160,7 @@ describe('the stage and its chrome', () => {
         part = plugin.runTask('Parsing', (p) => waitAbort(p.signal), { parent: ctx.id });
         return waitAbort(ctx.signal);
       });
-      await vi.waitFor(
-        () => {
-          if (plugin.models.tasks.list.value.length < 2) throw new Error('not yet');
-        },
-        { timeout: 10_000, interval: 0 },
-      );
+      await until(() => !(plugin.models.tasks.list.value.length < 2));
       await microtasks();
       // not before the wait (config.reporting.tasks.showAfterMs)
       expect(status.taskIds.value).toEqual([]);
@@ -249,12 +245,7 @@ describe('the stage and its chrome', () => {
     const run = (id: string, options: object = {}) =>
       (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, {}, options);
     const listed = async () => {
-      await vi.waitFor(
-        () => {
-          if (plugin.models.tasks.list.value.length === 0) throw new Error('not yet');
-        },
-        { timeout: 10_000, interval: 0 },
-      );
+      await until(() => !(plugin.models.tasks.list.value.length === 0));
     };
     try {
       // a holding command: nothing before the wait, the overlay after it, its Cancel the run's
@@ -309,12 +300,7 @@ describe('the stage and its chrome', () => {
     // a short load: done before the wait, nothing shown
     let finish: (() => void) | undefined;
     const short = plugin.runTask('Loading 1CBS', () => new Promise<void>((r) => (finish = r)));
-    await vi.waitFor(
-      () => {
-        if (!finish) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !!finish);
     await microtasks();
     expect(status.taskIds.value).toEqual([]);
     expect(held()).toBe(false);
@@ -329,12 +315,7 @@ describe('the stage and its chrome', () => {
       'Loading 4V6X',
       (ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new Error('aborted')))),
     );
-    await vi.waitFor(
-      () => {
-        if (plugin.models.tasks.list.value.length < 1) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(plugin.models.tasks.list.value.length < 1));
     await microtasks();
     timers.runAll();
     flush();

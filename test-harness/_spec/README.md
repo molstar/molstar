@@ -81,3 +81,13 @@ measurement moves on a new Node is measured again before it changes.
 - **A guard runs its control** (`leaking`) and checks it with `controlCaught`: growth at `LIMIT` (1 MB) or past it, a
   scaling over `SCALED_LIMIT` (64 KB), or a refusal counts as seen; any other failure is the guard's own and is
   rethrown.
+
+## 8. Waiting
+
+- **`until(condition, { timeout })`** (`@molstar/test-harness/wait`) is the one wait on a condition: it retries while
+  the condition returns `false` or throws (so an `expect` in it is the condition), polling on node's `setImmediate`
+  against node's clock. Why: a test never sleeps a fixed time or counts turns (a count outgrows a busy machine); the
+  budget (`WaitBudgetMs`, 10 s) is a tripwire, not a time the test expects, and fake timers neither hold the poll nor
+  move the budget.
+- A negative ("never happens") has no condition: await something positive that comes after it (the work settled), then
+  assert.

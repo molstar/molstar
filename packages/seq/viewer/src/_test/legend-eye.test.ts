@@ -12,7 +12,8 @@
 // and the eye read one state (two consumers in one test).
 
 import { createSeqSpec, theme } from '@molstar/seq-core/lang';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { headerMenu } from '../header-entries.js';
 import { legendRows } from '../legends.js';
@@ -255,7 +256,7 @@ describe('a legend over several layers', () => {
     expect(b.getAttribute('aria-label')).toBe('Layers of Pair');
     expect(b.getAttribute('aria-haspopup')).toBe('menu');
     b.click();
-    const menu = await vi.waitFor(() => {
+    const menu = await until(() => {
       const m = document.querySelector<HTMLElement>('[role="menu"]');
       if (!m) throw new Error('no menu yet');
       return m;

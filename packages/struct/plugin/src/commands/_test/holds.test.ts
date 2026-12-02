@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructCommand } from '../types.js';
 import type { StructFeature } from '../../spec.js';
 import type { StructPlugin } from '../../plugin.js';
@@ -35,12 +36,7 @@ afterAll(() => plugin.dispose());
 async function heldBy(id: string, options: { holds?: boolean } = {}) {
   const ctl = new AbortController();
   const run = plugin.commands.run(id as never, {} as never, { signal: ctl.signal, ...options });
-  await vi.waitFor(
-    () => {
-      if (plugin.models.tasks.list.value.length === 0) throw new Error('not yet');
-    },
-    { timeout: 10_000, interval: 0 },
-  );
+  await until(() => !(plugin.models.tasks.list.value.length === 0));
   const task = plugin.models.tasks.list.value[0];
   ctl.abort();
   await run;

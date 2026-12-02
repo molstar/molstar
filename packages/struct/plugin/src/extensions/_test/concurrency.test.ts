@@ -5,7 +5,8 @@
  */
 
 import { PluginConfig } from '@molstar/plugin/config';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
@@ -123,12 +124,7 @@ describe('the host under concurrency', () => {
       ),
     );
     const loading = plugin.extensions.load('stand');
-    await vi.waitFor(
-      () => {
-        if (!release) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !!release);
     await remove();
     release!(standIn(log));
     expect(await loading).toMatchObject({ ok: false, code: 'struct.extension.unmounted' });

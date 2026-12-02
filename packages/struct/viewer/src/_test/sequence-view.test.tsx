@@ -8,6 +8,7 @@
  */
 
 import { listHeight } from '@molstar/ui/components/virtual-list/virtual-list';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
@@ -101,13 +102,10 @@ describe('the band', () => {
     expect([el.style.flexGrow, el.style.flexShrink]).toEqual(['1', '0']);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
-    await vi.waitFor(
-      async () => {
-        await microtasks();
-        if (!extend.mock.results.length) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(async () => {
+      await microtasks();
+      return !!extend.mock.results.length;
+    });
     await extend.mock.results[0].value;
     extend.mockRestore();
     expect(seq.behaviors.has('navigator')).toBe(true);
@@ -388,13 +386,10 @@ describe('the band', () => {
       document.body.append(el);
       const part = mountSequenceBand(plugin, el);
       // the chunk and the viewer first: then the brush is asked for
-      await vi.waitFor(
-        async () => {
-          await microtasks();
-          if (!release) throw new Error('not yet');
-        },
-        { timeout: 10_000, interval: 0 },
-      );
+      await until(async () => {
+        await microtasks();
+        return !!release;
+      });
       expect(extend).toHaveBeenCalledTimes(1);
       part.dispose();
       release!();

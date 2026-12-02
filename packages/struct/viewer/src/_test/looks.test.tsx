@@ -13,6 +13,7 @@ import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canv
 import { flush, render } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type StructViewer, type ToolbarPart, ViewerCss } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
@@ -390,12 +391,7 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     const before = chain().colors;
     expect(chain().state).toBe('ready');
     await plugin.commands.run('representation.set-palette', { palette: 'colorblind' } as never);
-    await vi.waitFor(
-      () => {
-        if (chain().colors === before) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(chain().colors === before));
     await tiles.paint();
     expect(chain().colors).not.toEqual(before);
     tiles.dispose();

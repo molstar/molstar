@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { describe, expect, it, vi } from 'vitest';
 import { StateSelection } from '@molstar/core/state';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
@@ -63,12 +64,7 @@ async function focusStructure(plugin: PluginContext) {
   const select = (tag: StructureFocusRepresentationTags) =>
     plugin.state.data.select(StateSelection.Generators.root.subtree().withTag(tag));
   // the behavior builds the focus representations asynchronously
-  await vi.waitFor(
-    () => {
-      if (select(StructureFocusRepresentationTags.SurrRepr).length === 0) throw new Error('not yet');
-    },
-    { timeout: 10_000, interval: 0 },
-  );
+  await until(() => !(select(StructureFocusRepresentationTags.SurrRepr).length === 0));
   await new Promise((resolve) => setTimeout(resolve, 100));
   return select;
 }
@@ -130,12 +126,7 @@ describe('structure focus representation behavior', () => {
     expect(bundleOf().elements.length).toBeGreaterThan(0);
 
     plugin.managers.structure.focus.clear();
-    await vi.waitFor(
-      () => {
-        if (bundleOf().elements.length > 0) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(bundleOf().elements.length > 0));
     expect(bundleOf().elements).toEqual([]);
     const surroundings = select(StructureFocusRepresentationTags.SurrSel)[0].transform.params;
     expect(surroundings.expression).toEqual(MS.struct.generator.empty());

@@ -8,7 +8,8 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { createStructPlugin } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
@@ -423,31 +424,28 @@ describe("the app's assembly symmetry (lazy)", () => {
     try {
       expect(await loaded).toBe(true);
       const { flush } = await import('@molstar/ui/dom');
-      const settle = async () => {
+      // the DOM follows the viewer once its frame is flushed: each step waits on the row or text it needs
+      const shown = async (ready: () => unknown) => {
         await viewer.settle();
-        // the view is drawn when the DOM stops changing across a turn (its lazy parts in), not after a count of turns
-        let before: string;
-        do {
-          before = el.innerHTML;
-          await new Promise((r) => setTimeout(r, 0));
+        await until(() => {
           flush();
-        } while (el.innerHTML !== before);
+          return !!ready();
+        });
       };
       const rowOf = (key: string) =>
         el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
       await viewer.run('view.open', { view: 'scene' });
-      await settle();
+      await viewer.settle();
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-      await settle();
       const row = () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
-      expect(row()!.textContent).toContain('Assembly symmetry');
+      await shown(() => row()?.textContent?.includes('Assembly symmetry'));
       row()!.click();
-      await settle();
+      await viewer.settle();
       expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
-      await settle();
-      row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
-      await settle();
-      expect(row()!.textContent).toContain('C2 axes');
+      const eye = () => row()?.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]');
+      await shown(eye);
+      eye()!.click();
+      await shown(() => row()?.textContent?.includes('C2 axes'));
     } finally {
       await viewer.dispose();
       await plugin.dispose();
@@ -638,7 +636,7 @@ describe("the app's Model Archive (lazy)", () => {
       await loadPaneChrome();
       // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (testing rules
       // §ci-enforces; 50 macrotasks were too few under load)
-      await vi.waitFor(
+      await until(
         async () => {
           await settle();
           if (!el.querySelector('[data-pae-plot]')) throw new Error('the PAE plot not drawn yet');
@@ -780,7 +778,7 @@ describe('the app: video export (lazy)', () => {
       expect((await viewer.run('view.export', { output: 'video-export.output.animation' })).ok).toBe(true);
       await plugin.settle();
       // the lazy view mounts when its chunk has loaded: waited on, not counted
-      await vi.waitFor(() => {
+      await until(() => {
         flush();
         expect(el.querySelector('[data-section="image"]')?.textContent).toContain('Image & animation');
       });

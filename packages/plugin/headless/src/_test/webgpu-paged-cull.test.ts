@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
@@ -78,12 +79,7 @@ async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts:
 /** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved) */
 async function advancedPast(culler: { readonly frameVersion: number }, v: number) {
   await landed();
-  await vi.waitFor(
-    () => {
-      if (culler.frameVersion === v) throw new Error('not yet');
-    },
-    { timeout: 10_000, interval: 0 },
-  );
+  await until(() => !(culler.frameVersion === v));
   return culler.frameVersion > v;
 }
 

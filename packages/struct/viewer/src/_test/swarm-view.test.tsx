@@ -6,7 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { picksStar } from '@molstar/struct-plugin/testing';
@@ -36,6 +37,8 @@ afterEach(async () => {
 
 const settle = async () => {
   await (m ? m.viewer.settle() : plugin.settle());
+  // turns, not a condition: this helper settles whatever the test did (no one thing to wait on); the lazy chunks are
+  // preloaded by the fixture, so these only let the mount and the reads follow
   for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 0));
     await microtasks();
@@ -46,7 +49,7 @@ const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]'
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
   // waited on, a busy machine's budget (testing rules §ci-enforces), not 3 s
-  await vi.waitFor(
+  await until(
     () => {
       flush();
       expect(found()).toBeTruthy();

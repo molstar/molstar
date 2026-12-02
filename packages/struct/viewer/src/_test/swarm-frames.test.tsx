@@ -6,7 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { framesSimularium } from '@molstar/struct-plugin/testing';
@@ -45,12 +46,7 @@ const settle = async () => {
   }
 };
 async function until(found: () => unknown) {
-  await vi.waitFor(
-    () => {
-      if (!found()) throw new Error('not yet');
-    },
-    { timeout: 10_000, interval: 0 },
-  );
+  await until(() => !!found());
   flush();
   expect(found()).toBeTruthy();
 }

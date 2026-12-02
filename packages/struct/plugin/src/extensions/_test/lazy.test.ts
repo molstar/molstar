@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '../../plugin.js';
 import type { StructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
@@ -37,12 +38,7 @@ function gate() {
 
 /** Microtasks until `cond` holds (no timers): a load passes through a task first. */
 async function until(cond: () => boolean) {
-  await vi.waitFor(
-    () => {
-      if (!cond()) throw new Error('not yet');
-    },
-    { timeout: 10_000, interval: 0 },
-  );
+  await until(() => !!cond());
   expect(cond()).toBe(true);
 }
 

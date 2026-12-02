@@ -10,7 +10,8 @@
 import { flush, render } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { StateTreeBody } from '../views/state-tree/state-tree-page.js';
 import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
@@ -79,7 +80,7 @@ const click = async (el: HTMLElement) => {
 };
 // waited on, a busy machine's budget (testing rules §ci-enforces), not 50 macrotasks
 const until = (test: () => boolean) =>
-  vi.waitFor(
+  until(
     () => {
       flush();
       expect(test()).toBe(true);

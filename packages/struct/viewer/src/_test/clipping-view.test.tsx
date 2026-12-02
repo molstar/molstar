@@ -13,7 +13,8 @@
 import { derive } from '@molstar/core/reactive';
 import { flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { defaultPlugin, fakeFont, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -237,13 +238,10 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     const field = section('clipping').querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
     field.click();
     // the checklist's dialog is a dynamic import at its first open (ui's multi-select-dialog)
-    await vi.waitFor(
-      async () => {
-        await settle();
-        if (!document.querySelector('[role=dialog] [role=option]')) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(async () => {
+      await settle();
+      return !!document.querySelector('[role=dialog] [role=option]');
+    });
     const checked = () => [...document.querySelectorAll<HTMLElement>('[role=option][aria-selected=true]')];
     for (const o of checked()) o.click();
     await settle();

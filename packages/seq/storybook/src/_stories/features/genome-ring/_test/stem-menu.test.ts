@@ -11,6 +11,7 @@ import { Announcer } from '@molstar/seq-viewer/announcer';
 import type { HeaderMenuItem } from '@molstar/seq-viewer';
 import type { HeadersBehavior } from '@molstar/seq-viewer/behaviors/headers';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { kindsOf, ribbonsOf, ringStoryView, strongestStem } from '../views.js';
@@ -128,7 +129,7 @@ describe('The stem menu', () => {
     expect(ringInclude(v)).not.toEqual(before);
     expect(v.view.canBack).toBe(true);
     expect(v.view.back()).toBe(true);
-    await vi.waitFor(() => expect(ringInclude(v)).toEqual(before));
+    await until(() => expect(ringInclude(v)).toEqual(before));
     // one step, not two
     expect(v.view.canBack).toBe(false);
     // the stem's chromosome alone is one step too

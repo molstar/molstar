@@ -7,6 +7,7 @@
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { Asset, DefaultAssetManager, openRanges } from '@molstar/core/util/assets';
 import { itWithin } from '@molstar/test-harness/timing';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delayedRuntime } from '../../data/async-source.js';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
@@ -325,7 +326,7 @@ describe('the bigWig runtime', () => {
     await clock.advance(39);
     expect(answered).toBeUndefined();
     await clock.advance(1);
-    await vi.waitFor(() => expect(answered?.ok).toBe(true));
+    await until(() => expect(answered?.ok).toBe(true));
     s.dispose();
   });
 

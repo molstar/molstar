@@ -8,7 +8,8 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandDefinition } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
 import { manager, mount, tick } from './fixture.js';
@@ -83,9 +84,9 @@ describe('the command menu’s accessibility', () => {
     const status = t.container.querySelector('[role=status]')!;
     expect(status.getAttribute('aria-live')).toBe('polite');
     t.type('cartoon');
-    await vi.waitFor(() => expect(status.textContent).toBe('1 result'), { timeout: 10_000, interval: 0 });
+    await until(() => expect(status.textContent).toBe('1 result'));
     t.type('zzzz');
-    await vi.waitFor(() => expect(status.textContent).toBe('Nothing matches.'), { timeout: 10_000, interval: 0 });
+    await until(() => expect(status.textContent).toBe('Nothing matches.'));
     expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
   });
 

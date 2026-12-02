@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
@@ -110,12 +111,7 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
       const levels = new Float32Array(width * height);
       const reader = graphics.createTextureReader({ format: 'r32f' });
       reader.start([texture], 0, 0, width, height);
-      await vi.waitFor(
-        () => {
-          if (reader.check([levels]) === 'pending') throw new Error('not yet');
-        },
-        { timeout: 10_000, interval: 0 },
-      );
+      await until(() => !(reader.check([levels]) === 'pending'));
       reader.dispose();
       const ts = 1 << (pyramid.levelCount - 1 - pyramid.minLevel);
       let left = 0;
@@ -208,12 +204,7 @@ describe.skipIf(!WebGPU.module)('Hi-Z on WebGPU', () => {
     const levels = new Float32Array(width * height);
     const reader = graphics.createTextureReader({ format: 'r32f' });
     reader.start([texture], 0, 0, width, height);
-    await vi.waitFor(
-      () => {
-        if (reader.check([levels]) === 'pending') throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(reader.check([levels]) === 'pending'));
     reader.dispose();
 
     // level `minLevel` is the first in the texture: a texel with a depth (not the background's 0) has geometry in all

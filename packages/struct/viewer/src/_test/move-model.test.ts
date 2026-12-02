@@ -9,7 +9,8 @@
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { MoveSectionModel } from '../views/selection/move-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
@@ -61,12 +62,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.shown.value?.ref).toBe(a.ref);
     // a ligand selected: its component shown, not its structure (decided by the author, 2026-11-30)
     await plugin.api.selection.set({ target: { structures: [b.ref], select: { keyword: 'ligand' } } });
-    await vi.waitFor(
-      () => {
-        if (m.shown.value?.kind !== 'component') throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(m.shown.value?.kind !== 'component'));
     expect(m.shown.value).toMatchObject({ kind: 'component' });
     expect(m.shown.value?.label).toMatch(/ of /);
     const component = plugin.models.scene.get(m.shown.value!.ref)!;
@@ -75,12 +71,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.shown.value?.ref).toBe(a.ref);
     m.picked.set(undefined);
     await plugin.api.selection.clear();
-    await vi.waitFor(
-      () => {
-        if (m.shown.value?.ref !== a.ref) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(() => !(m.shown.value?.ref !== a.ref));
   });
 
   it('the pose as numbers: a position typed is one `move.set`, the form follows; Reset is one `move.reset`', async () => {
@@ -115,12 +106,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     const b = m.models.value.filter((x) => x.kind === 'structure')[1];
     await plugin.api.selection.set({ target: { structures: [b.ref], select: { address: 'A:20-22' } } });
     const settle = async (ok: () => boolean) => {
-      await vi.waitFor(
-        () => {
-          if (!ok()) throw new Error('not yet');
-        },
-        { timeout: 10_000, interval: 0 },
-      );
+      await until(() => !!ok());
     };
     await settle(() => m.closest.value !== undefined);
     const before = m.closest.value;

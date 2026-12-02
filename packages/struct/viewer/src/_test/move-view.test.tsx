@@ -12,7 +12,8 @@
 import { derive } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { flushFrame } from '@molstar/ui/dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { until } from '@molstar/test-harness/wait';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -68,13 +69,10 @@ describe('the Move section (viewer › Selection › Panel, Move)', () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
     // its model and view load the first time it opens (their own chunk)
-    await vi.waitFor(
-      async () => {
-        await settle();
-        if (!section('move').querySelector('[data-move-form]')) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(async () => {
+      await settle();
+      return !!section('move').querySelector('[data-move-form]');
+    });
     const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
     // one structure and its components: one compact picker (a select, its value the model shown), its numbers
     const picker = section('move').querySelector('[data-move-models]')!;
@@ -113,13 +111,10 @@ describe('Move’s Turn scrubbed (viewer › Selection › Panel, Move; ui comma
   it('the same slider through every move, every reader of the pose sees each value, one step at the release', async () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
-    await vi.waitFor(
-      async () => {
-        await settle();
-        if (!section('move').querySelector('[data-move-form]')) throw new Error('not yet');
-      },
-      { timeout: 10_000, interval: 0 },
-    );
+    await until(async () => {
+      await settle();
+      return !!section('move').querySelector('[data-move-form]');
+    });
     const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
     const turn = () => section('move').querySelector<HTMLInputElement>('[data-move-form] input[type=range]')!;
     const range = turn();
