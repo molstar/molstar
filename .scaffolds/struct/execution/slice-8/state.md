@@ -1,23 +1,33 @@
 # State: slice-8
 
-Branch: `struct-viewer`.
+Branch: `struct-viewer`   Head: see `git log`. Nothing pushed.
 
-## Where it stands
+## Where it stands (morning summary, 2026-12-02)
 
-Slice-7 is closed. Slice-8: REVIEW-STRONG done; the author's look collected (9 entries); SORT proposed and approved at
-Gate 1 (the author, 2026-12-01: "ok, let's do a loop for overnight run for this"): six fix lanes in three stages, run by
-an overnight loop. Held for the author's word: any push and the PR, the force push to `seq-dev`, an engine change, an
-external dependency, a spec decision not in the sort.
+The overnight loop ran every lane of the sort, plus three the author added or the work found: UI-3, V5-3, CLEAN-ROOM,
+PLUGIN-FIXES, EXT-STORIES, MEMORY, DOCS-2, TESTS-3, EXT-FAIL — each reviewed fresh, fixed in a round, merged and
+recorded (`findings.md`). The close's full run is green (`measurements/close.md`): the whole repo's quick lane 57 s,
+medium 23 s, sizes and the perf tier within their bounds. The record: `records/slice-8/2026-12-02-slice-8.md`.
 
-## In progress
+## Held (the author's word)
 
-- 2026-12-02: Stage A merged (UI-3, V5-3); CLEAN-ROOM, PLUGIN-FIXES, MEMORY merged. EXT-STORIES (Sonnet,
-  `briefs/ext-stories.md`) in its review's fix round; TESTS-3 (Sonnet, `briefs/tests-3.md`) runs; DOCS-2 after
-  EXT-STORIES merges (both touch Struct*'s docs pages). Lanes run tests at the config's memory cap (MEMORY).
+1. The PR to `master` and any push; the force push to `seq-dev/struct-viewer` (the purged images: "Not now").
+2. EC-72: the row says focusing over several structures focuses one part with a warning; the code refuses it as
+   `struct.target.ambiguous`. Which is right?
+3. EC-147: an empty session name gives "session", the row says a name from the loaded entries. The row or the code?
 
-## Held
+## For the author's look
 
-## Next
+- The Beta badge (Home's heading, Help's line) and the docs' beta note.
+- Scene's fixed split, a row's busy spinner (Density), a cut's "Show the plane", Home's section rows.
+- The extensions' stories (`Struct*/Viewer/Extensions/…`), PDBe's and RCSB's Failed states.
+- v5's restored params (Settings › device, trajectory direction and timing, the new keywords, BlobSurface and
+  Polyhedron, Reset Axes).
 
-1. Stage A's reviews and merges; then stage B (PLUGIN-FIXES, EXT-STORIES), stage C (DOCS-2, TESTS-3), CLOSE without
-   the PR; a morning summary here.
+## Open (no decision needed)
+
+- `scene-inspector.test.ts` "a type from the strip…" fails alone and on the base (seed 722).
+- The heap guard at its edge on the whole repo (638 of 640 MB).
+- The native GL suite not measured under the memory cap; 9 edge cases built and untested.
+
+Closed 2026-12-02: records/slice-8/2026-12-02-slice-8.md (pending the author's look and the held decisions).

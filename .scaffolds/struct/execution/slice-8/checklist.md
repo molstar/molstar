@@ -4,7 +4,7 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
 
 - [x] `plan.md` written; GATE 0: "ok write the checklist etc, i will look after" (the stages as planned; the PR's
       timing still open)
-- [ ] **REVIEW-AUTHOR**: the author's look at the whole viewer (the built app), collected in `review.md`
+- [x] **REVIEW-AUTHOR** (9 entries; the look at the fixes: the morning): the author's look at the whole viewer (the built app), collected in `review.md`
 - [x] **REVIEW-STRONG** (strong, a fresh agent, read-only): Struct* against its specs and v5, `briefs/review.md`;
       findings in `review.md`
 - [x] **SORT** proposed (`review.md` › Sort: every entry and open item, a decision and a lane); GATE 1: "ok, let's do a loop for overnight run for this"
@@ -29,5 +29,5 @@ The loop is slice-7's (`../slice-6/loop.md` with slice-6's fold-back merged into
         the untested edge cases
 - [x] **EXT-FAIL** (Sonnet, `705503ba6`; EXT-STORIES' find): PDBe's quality theme and RCSB's validation themes say a failed report
       fetch (the command fails with the service's error, the pill says it), not "Colored by …"
-- [ ] **CLOSE**: the wide run on a quiet machine; MEASURE's numbers again; the record; the PR to `master` (the author's
+- [x] **CLOSE** (2026-12-02; the PR held for the author's word): the wide run on a quiet machine; MEASURE's numbers again; the record; the PR to `master` (the author's
       word for the push)
