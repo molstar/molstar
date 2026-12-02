@@ -106,7 +106,7 @@ export interface SessionOpenReport {
   readonly playOnLoad?: boolean;
 }
 
-/** `config.session` and `config.snapshot` (plugin › Session › Configuration). */
+/** `config.session` and `config.snapshot` (plugin › Configuration). */
 export interface SessionConfig {
   session: {
     /** 'auto': `archive` when a held file exists, else `tree`. */

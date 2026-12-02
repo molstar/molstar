@@ -292,7 +292,7 @@ export function updateSentence(
   return { changed: `${what}: ${label} changed`, unchanged: `${what}: ${label} is already that` };
 }
 
-/** `representation.update`'s path into a cell's params (plugin › Scene › Edit): `setParamPath`'s, its codes ours. */
+/** `representation.update`'s path into a cell's params (plugin › Scene › Commands): `setParamPath`'s, its codes ours. */
 export function setPath(params: object, definition: PD.Params | undefined, path: string, value: unknown): object {
   return setParamPath(params, definition, path, value, RepresentationPathCodes);
 }

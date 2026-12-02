@@ -290,7 +290,7 @@ export async function createStructViewer(
         (t, i): ShellViewDef => ({
           id: t.id,
           title: t.label,
-          ...(t.heading ? { heading: t.heading } : {}),
+          ...(t.heading ? { heading: () => t.heading!(viewer) } : {}),
           icon: t.icon,
           order: i,
           place: t.dock ?? 'strip',
@@ -454,7 +454,7 @@ export async function createStructViewer(
           const r = menu.open(request as Parameters<CommandMenuModel['open']>[0]);
           return r.ok ? undefined : r.reason;
         },
-        // a click on the canvas while the command menu is open closes it and does nothing else (viewer › Escape)
+        // a click on the canvas while the command menu is open closes it and does nothing else (viewer › Command menu, Escape's one order)
         canvasClick() {
           if (!menu.opened.value) return false;
           menu.close();
@@ -562,7 +562,7 @@ export async function createStructViewer(
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
     // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
-    // Escape's one order wherever the focus is in the viewer (viewer › Escape): what has the focus first (a text field,
+    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the focus first (a text field,
     // an open menu's own: they prevent it), then the tool's drag and the tool (the chrome's), then the topmost overlay
     // (the command menu), then the rest of the keymap
     const onKey = (e: KeyboardEvent) => {
@@ -582,7 +582,7 @@ export async function createStructViewer(
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));
-    // A press outside the open command menu closes it and does nothing else (viewer › Escape): on the page's chrome (a
+    // A press outside the open command menu closes it and does nothing else (viewer › Command menu, Escape's one order): on the page's chrome (a
     // panel, the toolbar, the rail) the press and its click are held; on the canvas a click is the plugin's to hold (a
     // drag is no click: it turns the camera and leaves the menu)
     let held = false;

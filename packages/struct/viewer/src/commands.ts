@@ -375,7 +375,7 @@ export function viewerExtension(host: ViewCommandHost): StructExtension {
     id: 'viewer',
     title: 'Viewer',
     commands: () => viewCommands(host),
-    // the page's overlays a click on the canvas closes, that click doing nothing else (viewer › Escape)
+    // the page's overlays a click on the canvas closes, that click doing nothing else (viewer › Command menu, Escape's one order)
     init: (ctx) => (host.canvasClick ? ctx.canvasClicks.take(() => host.canvasClick!()) : undefined),
   };
 }

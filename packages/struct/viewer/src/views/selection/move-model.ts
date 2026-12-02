@@ -14,10 +14,9 @@
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { type Ref, type StructPlugin, type StructResult, sceneDisplayLabels } from '@molstar/struct-plugin';
-import type { MoveInfo, MoveKind, MovePlacement, MovePose } from '@molstar/struct-plugin/default';
+import type { MoveInfo, MovePlacement, MovePose } from '@molstar/struct-plugin/default';
 import { latestWins } from '@molstar/ui/commands/transactions';
 import { through } from '../edit-through.js';
 
@@ -27,15 +26,6 @@ export interface MoveHost {
   /** The selection's structures (the model shown first). */
   readonly structures: ReadonlyState<readonly Ref[]>;
 }
-
-/** Each kind's icon in the models' list. */
-export const MoveKindIcons: Readonly<Record<MoveKind, IconName>> = {
-  structure: 'box',
-  component: 'layers',
-  shape: 'shapes',
-  volume: 'layers',
-  particles: 'layout-grid',
-};
 
 /** The pose as numbers: where the center is (Å), the turn from as loaded (an axis, degrees). */
 const PoseParams = {

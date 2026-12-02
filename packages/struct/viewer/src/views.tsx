@@ -18,6 +18,7 @@ import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
+import { StatusBadge } from './views/status-badge.js';
 import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
 import { AnimationView } from './views/animation/animation-tab.js';
@@ -181,7 +182,12 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Home',
       icon: 'molstar',
       dock: 'head',
-      heading: () => <GlassWordmark />,
+      heading: (v) => (
+        <>
+          <GlassWordmark />
+          <StatusBadge text={v.spec.badge} />
+        </>
+      ),
       view: HomeView,
     },
     {

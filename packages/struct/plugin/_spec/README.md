@@ -941,9 +941,10 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
   `code`, `context` `{ command, run, open }`, `action` and `count` (ui's `LogEntry`; `StructLog.entries` is the model's,
   typed). Debug entries only with `config.reporting.log.debug`.
 - **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind, text
-  and run or open raises the first one's `count` (EC-333, the model's `repeat`); a run that ended starts anew.
+  and run or open raises the first one's `count` (EC-332, the model's `repeat`); a run that ended starts anew.
 - **An issue is an entry of an open** (`report`): creation is open 0, `beginOpen` starts the next; `plugin.issues` lists
-  the current open's issues, cleared by the next open. A feature's `report` inside a run carries the run.
+  the current open's issues, cleared by the next open (EC-333: the first open's stay in the Log, "Show issues" lists the
+  current open's only). A feature's `report` inside a run carries the run.
 - A failed run logs its message at error with its code, command and run, and Retry as its `action` (its command and
   arguments: the Log's button, as the status line's); engine errors arrive from the bridge as `struct.engine.*` issues.
 
@@ -1326,12 +1327,12 @@ doubt), and the core's defaults never name an extension.
 | `config.security.host`                                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                                                                                    |
 | `config.security.app`, `embedded`, `node`, `test`                                        | plugin › Security › Defaults                                                                                                                                                                |
 | `config.security.base`, `root`, `dataUrlMaxBytes`                                        | none; none; 16 MB                                                                                                                                                                           |
-| `config.security.bounds.*`, `linkCommands`                                               | plugin › Security › Bounds; `'safe'`                                                                                                                                                        |
+| `config.security.bounds.*`, `config.security.linkCommands`                               | plugin › Security › Bounds; `'safe'`                                                                                                                                                        |
 | `config.persist.*`                                                                       | plugin › Persistence › Stores (sessions off, the restore's switch `core.behavior.keep-light`, `crossTab: 'reread'`, 500 ms)                                                                 |
 | `config.targets.numbering`, `defaultLanguage`                                            | `'auth'`; `'pymol'` (MolScript where PyMOL is not composed)                                                                                                                                 |
 | `config.targets.ambiguous`, `cache.size`                                                 | `'ask'`; 256 resolved targets                                                                                                                                                               |
 | `config.selection.historySize`, `additions.limit`                                        | 10; 64                                                                                                                                                                                      |
-| `config.selection.saveNamed.onExisting`, `measureFrom`                                   | `'replace'`; `'additions'`                                                                                                                                                                  |
+| `config.selection.saveNamed.onExisting`, `config.selection.measureFrom`                  | `'replace'`; `'additions'`                                                                                                                                                                  |
 | `config.selection.aroundRadius`                                                          | 5 Å                                                                                                                                                                                         |
 | `config.interaction.clickMode`, `granularity.select`                                     | `'interact'`; `'residue'` (the selection's; the rest of `interaction` is the interaction's, `src/events/config.ts`)                                                                         |
 | `config.interaction.granularity.hover`, `focus`                                          | `'residue'`; `'residue'` (plugin › Interaction › Granularity)                                                                                                                               |
@@ -1341,7 +1342,7 @@ doubt), and the core's defaults never name an extension.
 | `config.interaction.labels.delayMs`, `priority`                                          | the core's 0, the extensions' 120 ms; each provider's own                                                                                                                                   |
 | `config.interaction.channels.<name>.priority`                                            | hover 50, link 45, preview 40, measurement 35, search 30                                                                                                                                    |
 | `config.events.doubleClick`, `doubleClickMs`                                             | `'immediate'`; 300                                                                                                                                                                          |
-| `config.focus.history.limit`, `radius`, `frame`                                          | 10; 5 Å; on                                                                                                                                                                                 |
+| `config.focus.history.limit`, `config.focus.radius`, `config.focus.frame`                | 10; 5 Å; on                                                                                                                                                                                 |
 | `config.session.form`, `maxHeldBytes`, `include`                                         | `'auto'` (an archive when a file is held); 1 GiB; every level                                                                                                                               |
 | `config.session.stepForm`, `fullRatio`                                                   | `'patch'`; 0.5 of the base's nodes                                                                                                                                                          |
 | `config.session.encoding`, `inlineMaxBytes`                                              | `'auto'` (MessagePack past it); 64 kB                                                                                                                                                       |
@@ -1359,7 +1360,7 @@ doubt), and the core's defaults never name an extension.
 | `config.themes.preview.maxElements`, `budgetMs`, `cacheSize`                             | 512; 4; 256                                                                                                                                                                                 |
 | `config.themes.layers.maxPerStructure`, `samePlace`                                      | 64 (a warning); `'replace'`                                                                                                                                                                 |
 | `config.themes.someApplicable`, `annotations`                                            | `'listed'`; uncertainty, secondary structure, sequence, residue name                                                                                                                        |
-| `config.data.providers.pdb`, `entries`, `minIdLength`                                    | `'pdbe'`; v5's sources (PDB: PDBe, RCSB, PDBj; PDB-IHM, SWISS-MODEL, AlphaFold DB, Model Archive, PubChem); 4 (EC-53)                                                                       |
+| `config.data.providers.pdb`, `config.data.entries`, `config.data.minIdLength`            | `'pdbe'`; v5's sources (PDB: PDBe, RCSB, PDBj; PDB-IHM, SWISS-MODEL, AlphaFold DB, Model Archive, PubChem); 4 (EC-53)                                                                       |
 | `config.files.mvsMultiple`                                                               | `'merge'` (the later files' steps appended)                                                                                                                                                 |
 | `config.mvs.extensions`                                                                  | on (read by the MolViewSpec feature)                                                                                                                                                        |
 | `config.trajectory.mode`, `secondsPerPass`, `direction`, `timing`, `targetFps`, `maxFps` | `'loop'`; 5; `'forward'`; `'fixed'`; 30; 30 (v5's)                                                                                                                                          |
@@ -1707,12 +1708,12 @@ a volume's or a shape's selected parts but kept only structures, so no action re
   volume parts at different levels meet as cells.
 - **The same rules as atoms'**: view state; `set` replaces the whole selection (atoms and every node); `clear`, the
   history and `previous`/`restore` cover every kind (an entry keeps both); a node removed drops its part and its history
-  entries; `select.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when atoms
-  are selected or nothing is); `.around` and `.expand` read every part: Around adds the atoms of every structure in
-  scope within the radius of a node's part's bounding sphere (the part kept; `selection/around.ts`: a sphere that bounds
-  nothing, an empty part's, skipped; by unit, one the grown sphere misses skipped, one it covers taken whole, else the
-  unit's own lookup), Expand's `structure` makes a node's part its whole node, its atom levels over other kinds only
-  `struct.selection.bad-level` ("No residues in 4 volume cells: …"; a level in its words, never its id plus an "s":
+  entries; `selection.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when
+  atoms are selected or nothing is); `.around` and `.expand` read every part: Around adds the atoms of every structure
+  in scope within the radius of a node's part's bounding sphere (the part kept; `selection/around.ts`: a sphere that
+  bounds nothing, an empty part's, skipped; by unit, one the grown sphere misses skipped, one it covers taken whole,
+  else the unit's own lookup), Expand's `structure` makes a node's part its whole node, its atom levels over other kinds
+  only `struct.selection.bad-level` ("No residues in 4 volume cells: …"; a level in its words, never its id plus an "s":
   `LevelWords`).
 - **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
   `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
@@ -1730,11 +1731,11 @@ a volume's or a shape's selected parts but kept only structures, so no action re
 
 ### Marks
 
-**An option, off by default** (§settings-as-set; the author, 2026-12-01: "Yes, off by default"): the look's
-`marking.adaptive` (Settings › Marking, "Adapt the selection color"; the look's own item, no Canvas3D prop, kept across
-the engine's writes of the view's props; absent in a look saved before it: off). Off, the mark is the canvas's
-`selectColor`, `selectEdgeColor` and `highlightColor` exactly as set (no `shownMark`). Why: a configured value is drawn
-as set; the adaptation replaced the person's colors unasked. On, what follows.
+**An option, off by default** (a runtime adaptation is an option the person turns on; the author, 2026-12-01: "Yes, off
+by default"): the look's `marking.adaptive` (Settings › Marking, "Adapt the selection color"; the look's own item, no
+Canvas3D prop, kept across the engine's writes of the view's props; absent in a look saved before it: off). Off, the
+mark is the canvas's `selectColor`, `selectEdgeColor` and `highlightColor` exactly as set (no `shownMark`). Why: a
+configured value is drawn as set; the adaptation replaced the person's colors unasked. On, what follows.
 
 The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction in a
 chunk of its own loaded at the first selection, settle waiting for the load, a failed load caught and tried again at the
@@ -2254,8 +2255,8 @@ One registry (`src/models/hover-labels.ts`): each composed part's `StructFeature
 provider below them (`engine.labels`, `text`: the engine puts names in its markup unescaped, so its own tags are dropped
 and the rest shown as written) until its providers are ported. The core's (`src/features/hover/labels.ts`):
 `core.element` (an atom: its name, alt id, element), `core.residue` (its name and number in `config.targets.numbering`,
-the other numbering beside it when they differ; "12 residues"), `core.chain` (the chain in the numbering, the entity's
-description), `core.structure` (entry, model, operator; muted).
+the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-327; "12 residues"), `core.chain` (the
+chain in the numbering, the entity's description), `core.structure` (entry, model, operator; muted).
 
 - **A line says its format**: `text` (default), `html` (inline markup for `@molstar/ui`'s safe inline parser: its tags
   only, the data escaped with `escapeHtml`), `markdown`. A format left out of `config.interaction.labels.formats` is
@@ -2719,7 +2720,7 @@ host and a link load by one path, with one undo step and one result.
 - **The chunk** of the runs is fetched at the first load; a failed fetch is `struct.data.chunk-failed` and is fetched
   again by the next load (`lazyChunk`).
 - **Load actions** (`plugin.models.loadActions`, Home's wells): the built-ins whose command is composed (Download
-  structure, Open files, Download density, Download file, Load trajectory, Download (`data.download`), Paste data
+  structure, Open files, Download density, Download file, Load trajectory, Download data (`data.download`), Paste data
   (`data.load-data`)), then the features' `loadActions` in composition order.
 
 ### Formats
@@ -3605,10 +3606,6 @@ the frame: past `config.themes.preview.budgetMs` it yields before going on. Cach
 params' hash and the palette (`config.themes.preview.cacheSize`, least recent dropped). A theme that attaches custom
 properties, or a structure past `config.preview.maxAtoms`, gives a placeholder, never fetching for a preview (EC-312).
 `choices(target)` and `applies` take the structures a `ThemeTarget`'s own `target` touches when it names one.
-
-## Sequence
-
-_SEQ writes this section._
 
 ## Markdown
 

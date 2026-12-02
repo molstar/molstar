@@ -17,7 +17,7 @@ import { defaultPlugin, key, load1cbs, manualTimers, mountViewer } from './fixtu
 
 // The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
 // with the level beside it, Reset camera, Expand, then View options; the picking level's menu with its All instances
-// group. Escape's order (viewer › Escape): a tool, an overlay, then the focus, then the selection.
+// group. Escape's order (viewer › Command menu, Escape's one order): a tool, an overlay, then the focus, then the selection.
 let plugin: StructPlugin;
 let viewer: StructViewer;
 let close: () => Promise<void>;

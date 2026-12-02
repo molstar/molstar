@@ -9,7 +9,6 @@
 // what was applied, and a pure preset's build (a dry run's result, with no engine).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { Node } from '@molstar/core/repr/tree';
 import type { LookConfig, SavedPresetData } from '../../models/look-config.js';
 import { LookFactsCache, structureFacts } from '../../models/look-facts.js';
 import { type AppliedPreset, appliedFromTags } from '../../models/looks.js';
@@ -33,16 +32,6 @@ export interface PresetInfo {
   /** A saved preset: the person's (storage) or the app's. */
   readonly saved?: 'person' | 'app';
 }
-
-/** The engine's hierarchy presets (rows of the structure menu, applied by a load). */
-export const HierarchyPresetIds = [
-  'default',
-  'all-models',
-  'unit-cell',
-  'supercell',
-  'crystal-contacts',
-  'crystal-symmetry',
-] as const;
 
 /** What `auto` applies when its choice is not composed. */
 const AutoFallback = 'polymer-cartoon';
@@ -213,9 +202,4 @@ export class StructPresetsModel {
   private wrapped(id: string): never {
     throw codedError('struct.preset.wrapped', `'${id}' is an engine preset: it applies for real, with no preview`);
   }
-}
-
-/** The component nodes of a result, in order. */
-export function resultComponents(result: PresetResult): readonly Node[] {
-  return result.nodes.filter((n) => n.kind === 'component');
 }

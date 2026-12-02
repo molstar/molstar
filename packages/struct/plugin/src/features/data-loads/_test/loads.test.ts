@@ -418,7 +418,7 @@ describe('`plugin.models.loadActions`', () => {
       'Open files',
       'Download file',
       'Load trajectory',
-      'Download',
+      'Download data',
       'Paste data',
       'Membrane',
     ]);

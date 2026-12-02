@@ -401,7 +401,7 @@ export async function transform(ctx: StructFeatureContext, args: { ref: Ref; mat
   const node = volumeNode(ctx, args.ref);
   const structure = streamedFor(engine, node.id);
   if (structure) {
-    // streamed density is fetched for the structure in its frame: it moves with it (plugin › Volumes › Transform)
+    // streamed density is fetched for the structure in its frame: it moves with it (plugin › Volumes)
     const code = 'struct.volume.streamed';
     const name = ctx.models.scene.get(structure)?.label ?? structure;
     throw codedError(

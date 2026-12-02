@@ -201,7 +201,7 @@ export function selectionMarkContrast(
     if (disposed) return;
     const parts = selection.parts.value;
     const marking = canvas.committedLook().value.marking;
-    // off (the default), the look's colors as set (§settings-as-set); on, adapted to what is drawn
+    // off (the default), the look's colors as set (a runtime adaptation is an option the person turns on); on, adapted to what is drawn
     const next = parts.size && marking.adaptive ? resolveMark(drawnColors(engine, parts), marking) : undefined;
     const now = canvas.shownMark.value;
     if (

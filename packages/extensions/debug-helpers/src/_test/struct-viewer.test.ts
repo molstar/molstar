@@ -50,7 +50,7 @@ describe('debug helpers (Struct* viewer part)', () => {
     const state = () => plugin!.extensions.list.value.find((e) => e.id === 'debug-helpers')?.state;
     expect(state()).toBe('stub');
     expect((await viewer.run('view.open', { view: 'core.tab.settings' })).ok).toBe(true);
-    // the Settings tab is a lazy chunk: waited on (a busy machine's budget, testing rules §ci-enforces)
+    // the Settings tab is a lazy chunk: waited on (a busy machine's budget, a wait is a generous budget: CI is slower than a laptop)
     await vi.waitFor(
       async () => {
         await viewer!.settle();
@@ -96,7 +96,7 @@ describe('debug helpers (Struct* viewer part)', () => {
     expect(boxes).toHaveLength(8);
     boxes[5]!.click();
     // the first switch turned on loads the part (a dynamic import: waited on until it loaded, the budget a busy
-    // machine's, testing rules §ci-enforces)
+    // machine's, a wait is a generous budget: CI is slower than a laptop)
     await vi.waitFor(
       async () => {
         await viewer!.settle();

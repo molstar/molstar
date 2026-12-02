@@ -19,7 +19,7 @@ import { Snapshots } from '../../snapshots/index.js';
 import { Animation } from '../index.js';
 import { Effects } from '../../effects/index.js';
 
-// v5's state animations as commands (plugin › Animation), stepped on a manual clock: the cells they make are a drawing
+// v5's state animations as commands (plugin › Canvas › Animation), stepped on a manual clock: the cells they make are a drawing
 // (not the document, never a step) and gone when they stop.
 const clock = manualClock();
 let p: SceneTestPlugin;

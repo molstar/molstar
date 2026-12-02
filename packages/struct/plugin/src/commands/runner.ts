@@ -117,6 +117,8 @@ export class CommandRunner {
     { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
   >();
   #gesture: { readonly key: string; readonly end: (discard?: boolean) => void; changed: boolean } | undefined;
+  /** Aborts the open group's finish work when the runner stops (plugin › Lifecycle): a stop does not wait on it. */
+  #groupAbort: AbortController | undefined;
   #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
   /** The open group's scope: its runs carry it (`@molstar/ui`'s group scope), what marks them as its. */
   #groupScope: RunScope | undefined;
@@ -163,6 +165,7 @@ export class CommandRunner {
               finish = r;
             });
             const run = ++this.#serial;
+            const abort = (this.#groupAbort = new AbortController());
             // the group's own scope (else its origin, else who asked: a person): its inner runs and engine reads judged so
             const scope = (options?.scope as RunScope | undefined) ?? {
               origin: (options?.origin ?? 'person') as StructOrigin,
@@ -180,18 +183,20 @@ export class CommandRunner {
                     this.#enterLane({ run, command: 'group', scope, context });
                     started();
                     const failed = await finished;
-                    if (!failed) await this.#finishLane(new AbortController().signal);
+                    if (!failed) await this.#finishLane(abort.signal);
                     return { failed };
                   }),
                 { failed: (v) => v.failed },
               )
               .then(
                 (o) => {
+                  if (this.#groupAbort === abort) this.#groupAbort = undefined;
                   this.#leaveLane(run);
                   this.#groupEnd(!o.failed, scope, o.step);
                   return o;
                 },
                 (e) => {
+                  if (this.#groupAbort === abort) this.#groupAbort = undefined;
                   this.#leaveLane(run);
                   this.#groupEnd(false, scope);
                   throw e;
@@ -439,6 +444,7 @@ export class CommandRunner {
     const group = this.#group;
     this.#group = undefined;
     group?.finish(true);
+    this.#groupAbort?.abort(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
     const running = [...this.#inFlight.values()];
     for (const r of running) r.stop.abort(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')));
     await Promise.allSettled([group?.done, ...running.map((r) => r.done)]);

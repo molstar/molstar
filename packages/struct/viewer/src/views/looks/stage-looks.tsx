@@ -86,7 +86,7 @@ export function cornerLegends(plugin: StructPlugin, spec: StructViewerLegendsSpe
 }
 
 /**
- * Whether the stage's top right is in use (viewer › Over the canvas): legends show there, or the hover label is placed
+ * Whether the stage's top right is in use (viewer › Stage): legends show there, or the hover label is placed
  * there. A floating pane opens elsewhere then.
  */
 export function topRightOccupied(plugin: StructPlugin, spec: StructViewerLegendsSpec = {}, hoverTopRight = false) {

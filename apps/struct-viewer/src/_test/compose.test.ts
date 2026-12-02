@@ -631,8 +631,8 @@ describe("the app's Model Archive (lazy)", () => {
       viewer.shell.setArea(1200, 800);
       const { loadPaneChrome } = await import('@molstar/struct-viewer/panes');
       await loadPaneChrome();
-      // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (testing rules
-      // §ci-enforces; 50 macrotasks were too few under load)
+      // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (a wait is a generous budget:
+      // CI is slower than a laptop; 50 macrotasks were too few under load)
       await vi.waitFor(
         async () => {
           await settle();
@@ -893,5 +893,11 @@ describe('the app: extensions’ icons', () => {
     ]);
     expect(new Set(pae.map(([, p]) => p.icon)).size).toBe(1);
     expect(pae[0]![1].icon?.startsWith('<')).toBe(true);
+  });
+});
+
+describe('the app: status', () => {
+  it('is beta: its viewer spec carries the badge Home and Help show (viewer › Home)', () => {
+    expect(appViewerSpec({ embedded: false }).badge).toBe('Beta');
   });
 });

@@ -45,7 +45,7 @@ const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as 
 const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 async function until(found: () => unknown) {
-  // waited on, a busy machine's budget (testing rules §ci-enforces), not 3 s
+  // waited on, a busy machine's budget (a wait is a generous budget: CI is slower than a laptop), not 3 s
   await vi.waitFor(
     () => {
       flush();

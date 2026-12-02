@@ -7,7 +7,7 @@
 // The `effects` feature (plugin › Effects): v5's structure effects without a state action of their own: Explode and
 // Unwind assembly (a unit-transform state of each representation), theme strength (how strongly each theme's layers
 // show) and the structure's bounding box. Each a command of one step (undo takes it back); its transformer's cell is
-// the document, the same cell the animations drive (plugin › Animation). The runs are a chunk (`run.ts`).
+// the document, the same cell the animations drive (plugin › Canvas › Animation). The runs are a chunk (`run.ts`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ColorNames } from '@molstar/core/util/color/names';

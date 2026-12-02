@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `animation` feature (plugin › Animation): v5's state animations as commands: Unwind assembly, Spin structure,
+// The `animation` feature (plugin › Canvas › Animation): v5's state animations as commands: Unwind assembly, Spin structure,
 // Explode units and the state interpolation between the snapshots, played on the engine's animation manager (stepped by
 // the clock port's frames) with the params v5's have (the duration, whether it loops, the axis). A playing animation is
 // a view: its cells are a drawing (transient, plugin › Engine › Transient cells) and gone when it stops. The runs are

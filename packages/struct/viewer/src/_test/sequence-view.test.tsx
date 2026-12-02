@@ -11,6 +11,7 @@ import { listHeight } from '@molstar/ui/components/virtual-list/virtual-list';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
+import { styleText } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -97,8 +98,8 @@ describe('the band', () => {
     expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
     expect(el.style.getPropertyValue('--seq-track')).toBe(inkProperties(ink)['--seq-track']);
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
-    // its pane one background, the band's, however tall it is resized: the element grows to fill it, never shrinks
-    expect([el.style.flexGrow, el.style.flexShrink]).toEqual(['1', '0']);
+    // its pane one background, the band's, however tall it is resized: the stylesheet's rule grows it to fill, never shrinks
+    expect(styleText()).toMatch(/\[data-struct-sequence-band\] \{[^}]*flex: 1 0 auto;/);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
     for (let i = 0; i < 100 && !extend.mock.results.length; i++) await microtasks(4);

@@ -211,24 +211,6 @@ export function cutFormValues(cut: CutInfo): Record<string, unknown> {
   }
 }
 
-/** The changed fields of the form as `clipping.update`'s params (only those: the others as shown are rounded). */
-export function cutUpdate(
-  shape: CutShape,
-  v: Record<string, any>,
-  fields: ReadonlySet<string>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  if (fields.has('position')) out.position = [...v.position];
-  const direction = shape === 'plane' ? 'normal' : shape === 'sphere' || shape === 'cube' ? 'up' : 'axis';
-  if (fields.has(direction)) out.normal = [...v[direction]];
-  if (fields.has('twist')) out.twist = v.twist;
-  if ((shape === 'sphere' || shape === 'cube') && fields.has('size')) out.scale = [...v.size];
-  if (shape === 'cylinder' && (fields.has('diameter') || fields.has('across') || fields.has('height')))
-    out.scale = [v.diameter, v.height, v.across];
-  if (shape === 'infiniteCone' && fields.has('angle')) out.angle = v.angle;
-  return out;
-}
-
 // --- Settings and In the scene ------------------------------------------------------------------------------------
 
 const ghostOff = (p: { ghost?: boolean }) => !p.ghost;
