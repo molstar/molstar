@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StructPlugin } from '@molstar/struct-plugin';
+import type { StructExtension, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -72,6 +72,16 @@ const served = () =>
     return undefined;
   });
 
+/** The engine, for the tests only. */
+let engine: any;
+const Probe: StructExtension = {
+  id: 'test-engine-probe',
+  title: 'The engine, for the test',
+  engineHook(ctx) {
+    engine = ctx.engine;
+  },
+};
+
 let plugin: StructPlugin | undefined;
 afterEach(async () => {
   await plugin?.dispose();
@@ -87,7 +97,7 @@ async function setup(cif = hemeCif().replace(/HEME/g, '1TQN'), assets = served()
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
     replace: true,
-    extensions: [PDBe],
+    extensions: [PDBe, Probe],
     assets,
     config: { security: { host: 'app' } as never },
   });
@@ -129,6 +139,26 @@ describe('PDBe (Struct*)', () => {
     const at = (i: number) => ({ structure: data, elements: [{ unit, indices: [i] }] });
     const line = (i: number) => QualityLabel.line({} as never, { loci: () => at(i) as never } as never)?.text;
     expect(line(0)).toBe('Validation: clashes, sidechain-outliers');
+  });
+
+  // red until `representation.color-by` fails on a cell that failed (the engine reports it as a log line only; the
+  // command ends "Colored by …"): out of this lane's scope, so `it.fails` records the gap
+  it.fails('a failed report fetch fails the command with the service’s error: the previous coloring stays', async () => {
+    const { p } = await setup(
+      hemeCif().replace(/HEME/g, '1TQN'),
+      recordingAssets(() => undefined),
+    );
+    const colorThemes = () =>
+      [...engine.state.data.cells.values()]
+        .filter((c: any) => c.transform.transformer.id.endsWith('structure-representation-3d'))
+        .map((c: any) => c.transform.params.colorTheme.name);
+    const before = colorThemes();
+    expect(before.length).toBeGreaterThan(0);
+    const r = await run(p, 'representation.color-by', { target: 'all', theme: QualityThemeName });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/Not served/);
+    await p.settle();
+    expect(colorThemes()).toEqual(before);
   });
 
   it('the preferred assembly and the domains: PDBe’s answer, a read (no step)', async () => {
