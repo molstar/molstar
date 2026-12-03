@@ -13,7 +13,7 @@ import { VERSION } from '@molstar/model-server/version';
 import * as fs from 'fs';
 import type { ModelPropertyProviderConfig } from '@molstar/model-server/property-provider';
 import { createSourceMapper } from '@molstar/model-server/server/id-mapping';
-import { IdNormalizations } from '@molstar/common-server/pdb-id';
+import { IdNormalizations } from '@molstar/common-server/normalize-id';
 
 const DefaultModelServerConfig = {
   /**

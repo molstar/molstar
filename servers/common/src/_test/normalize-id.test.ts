@@ -12,7 +12,7 @@ import {
   parseIdNormalizations,
   toExtendedPdbId,
   toLegacyPdbId,
-} from '../pdb-id.js';
+} from '../normalize-id.js';
 
 describe('PDB ids', () => {
   describe('PDB id recognition', () => {

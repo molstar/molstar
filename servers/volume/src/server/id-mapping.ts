@@ -5,7 +5,7 @@
  */
 
 import { interpolateIdPath, validateIdPathTemplate } from '@molstar/core/util/string';
-import { applyIdNormalization, type IdNormalization, parseIdNormalizations } from '@molstar/common-server/pdb-id';
+import { applyIdNormalization, type IdNormalization, parseIdNormalizations } from '@molstar/common-server/normalize-id';
 
 /**
  * Lowercases `id` and applies `normalization`, if any (see `IdNormalization`);

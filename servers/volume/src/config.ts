@@ -10,7 +10,7 @@
 import * as argparse from 'argparse';
 import { ObjectKeys } from '@molstar/core/util/type-helpers';
 import { VOLUME_SERVER_HEADER } from '@molstar/volume-server/server/version';
-import { IdNormalizations, parseIdNormalizations } from '@molstar/common-server/pdb-id';
+import { IdNormalizations, parseIdNormalizations } from '@molstar/common-server/normalize-id';
 import * as fs from 'fs';
 
 const DefaultServerConfig = {

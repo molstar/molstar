@@ -7,4 +7,4 @@
   `pdb-bcif '/data/${id.substr(9, 2)}/${id}.bcif'`) serves requests by either id; `pdb-legacy` does the reverse for
   storage still named by legacy ids. An unknown mode fails at startup. VolumeServer 0.9.8 (ported from #2085)
 - Other ids are passed through: lowercased by the VolumeServer, as given by the ModelServer, as before. The PDB id
-  helpers are shared in `@molstar/common-server/pdb-id`
+  helpers are shared in `@molstar/common-server/normalize-id`
