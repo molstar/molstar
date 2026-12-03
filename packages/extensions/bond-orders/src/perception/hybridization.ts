@@ -208,6 +208,9 @@ function assignLongOrNonPlanarBond(state: State, u: UnitIndex, v: UnitIndex, see
   const j = state.unitIndices.indexOf(v);
   if (
     state.degree[j] > 1 && // Can't compute dihedral to terminal atom.
+    // nor across a linear atom (an azide's central N): its substituents are collinear with the bond, the dihedral is
+    // undefined and its π system allows a double in any orientation
+    state.geometry[j] !== AtomGeometry.Linear &&
     !hasPlanarDihedral(state, u, v)
   ) {
     setAssignedBond(state, u, v);
