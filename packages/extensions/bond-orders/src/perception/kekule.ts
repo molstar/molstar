@@ -341,7 +341,7 @@ function recoverPlanarDoubleBonds(state: State) {
  * Sayle (2001) Step 8b: place unambiguous double bonds with terminal oxygen using distance threshold.
  * This favors keto vs enol.
  */
-function assignCarbonylsByDistance(state: State) {
+export function assignCarbonylsByDistance(state: State) {
   computeOpenValence(state);
   const { n, unitIndices, heavyNeighbours, assignedBonds, bonds, geometry, open, el } = state;
   for (let i = 0; i < n; i++) {
@@ -458,7 +458,7 @@ function bondHasSingleGeometricViolation(state: State, i: number, j: number) {
  * The threshold is based on labute's weighting scheme that favors bonds shorder than single bond reference by 0.11 Å.
  * An sp2 nitrogen is skipped: left without a multiple bond, it may be conjugated instead (an amide or a ring's NH, its
  * lone pair in the pi system). A conjugation check could bring it back later. So is an sp2 atom with two neighbours: its
- * geometry rests on one angle, ambiguous (a chain CH2 in model coordinates). 
+ * geometry rests on one angle, ambiguous (a chain CH2 in model coordinates).
  * Ring atoms have been considered at previous steps and are skipped during this pass.
  */
 function assignStrandedToTerminal(state: State) {

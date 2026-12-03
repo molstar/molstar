@@ -23,6 +23,17 @@ then). The spec: [\_spec](_spec/README.md).
   for unambiguous singles, `hybridization.ts` `markAmbiguous`). The false aromatic set they used to fall into hid it.
   Idea: count the ambiguity status in the Kekulé matching's scoring (`edgeWeight`, `kekule.ts`), so a double between
   trigonal atoms is preferred over one on an ambiguous atom.
+- **Kekulé matching beyond the ring**: step 9a matches the remaining in-ring sp2 atoms over ring bonds only
+  (`isBetweenRingAtoms`, `kekule.ts`), before any exocyclic double is considered (9b–9d). A ring atom whose double is
+  exocyclic takes a ring bond instead, and its exocyclic partner is stranded: 42V tier A (a 5-arylidene thiohydantoin,
+  C02=C04 1.358 Å planar, C02=N02 1.402 Å placed), WAZ (C12=C13 expected, C12=N11 placed). Idea: one matching over the
+  in-ring and exocyclic sp2 bonds, ranked by length (`edgeWeight`).
+- **Hückel on fused sub-systems**: when a ring system is not a candidate (or not aromatic), `perceiveAromaticRings`
+  falls back to single rings, never to the fused candidate rings inside it. A1CEW: the triazolopyrimidine (9 atoms, a
+  neutral 10 π) sits in an 18-atom system with saturated rings; its 6-ring alone counts 7 and step 8d charges N21. Idea:
+  whole system, then the candidate rings (≥ 5) grouped by shared atoms (as `localRingSystems` is built), then the single
+  rings left. Open: a candidate system that fails Hückel regroups to itself (subsets with a ring dropped?); 8d after the
+  neutral search, measured apart.
 - **Benchmark report: no highlight for Kekulé swaps**: the L0 diff highlights every bond whose order differs, the
   swapped doubles of an aromatic ring and of a carboxylate included (197 in tier C: three phenyls lit, the failure is
   the thioacid's C71-O72). Highlight only what the canonical SMILES does not absorb.

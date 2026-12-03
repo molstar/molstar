@@ -62,7 +62,7 @@ import type { InterUnitNeighbours } from './inter-unit-neighbours.js';
 import { applyFunctionalGroups } from './functional-groups-connectivity.js';
 import { perceiveAromaticRings } from './huckel.js';
 import { assignHybridization } from './hybridization.js';
-import { assignBondOrders } from './kekule.js';
+import { assignBondOrders, assignCarbonylsByDistance } from './kekule.js';
 import { KnownComponents } from './known-components.js';
 
 /**
@@ -138,6 +138,7 @@ export function perceiveBondOrders(
     const state = State(unit, bonds, rings, getInterUnit(), start, end);
     assignHybridization(state);
     applyFunctionalGroups(state);
+    assignCarbonylsByDistance(state);
     perceiveAromaticRings(state);
     assignBondOrders(state);
 

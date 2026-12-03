@@ -145,7 +145,7 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
  *  - every atom of the set is sp2 (planar) or geometrically ambiguous.
  *  - every ring bond is not an unambiguous single bond.
  */
-function isAromaticCandidate(state: State, atoms: number[]): boolean {
+export function isAromaticCandidate(state: State, atoms: number[]): boolean {
   const { geometry, unitIndices, ambiguous, bonds } = state;
   const ringSet = new Set(atoms);
   for (const i of atoms) {

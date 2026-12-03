@@ -21,15 +21,14 @@ import { AtomGeometry } from '@molstar/model/props/computed/chemistry/geometry';
 import { atomId } from '@molstar/model/props/computed/chemistry/util';
 import {
   computeOpenValence,
-  getOrder,
   hasMultipleBond,
-  isAssignedBond,
   isHydrogenElement,
   pos,
   setAssignedBond,
   setBond,
   type State,
 } from './common.js';
+import { isAromaticCandidate } from './huckel.js';
 
 /** Element spec for functional-group matching: an element symbol or '*' = any heavy atom. */
 type ElSpec = Elements | '*';
@@ -45,6 +44,8 @@ interface FunctionalGroup {
   center: { el: ElSpec; geometry: AtomGeometry };
   neighbours: NeighbourSpec[];
   fp: number;
+  /** not matched when the center is in an aromatic candidate ring: Hückel places that π system */
+  yieldsToAromatic?: boolean;
 }
 
 const FunctionalGroups: FunctionalGroup[] = [
@@ -137,6 +138,7 @@ const FunctionalGroups: FunctionalGroup[] = [
       { el: Elements.N, connectivity: 'connected', order: 1 },
     ],
     fp: 0,
+    yieldsToAromatic: true,
   },
   // *C(=N)N
   {
@@ -270,6 +272,17 @@ function computeFingerprint(elements: (ElementSymbol | ElSpec)[]) {
   return fp;
 }
 
+/** check if i is in a 5/6 ring which will run through Hückel test. In that case, it's best to
+ * let the double bond be placed in an optimal way in the context of the full aromatic system. */
+function inAromaticCandidateRing(state: State, i: number) {
+  if (!state.inRing[i]) return false;
+  for (const ring of state.localRings5or6) {
+    if (!ring.includes(i)) continue;
+    if (isAromaticCandidate(state, ring)) return true;
+  }
+  return false;
+}
+
 function matchEl(spec: ElSpec, el: ElementSymbol) {
   return spec === '*' ? !isHydrogenElement(el) : spec === el;
 }
@@ -312,6 +325,7 @@ export function applyFunctionalGroups(state: State) {
       if (geom !== g.center.geometry) continue;
       if (nb.length !== g.neighbours.length) continue;
       if ((fp & g.fp) !== g.fp) continue; // fingerprint mismatch: some required element is missing
+      if (g.yieldsToAromatic && inAromaticCandidateRing(state, i)) continue;
       const slots = assignSlots(state, i, nb, g.neighbours);
       if (!slots) continue;
 
@@ -380,7 +394,6 @@ const tmpPos = Vec3();
  * Perfect bipartite matching of slots to neighbours. A per-pair cost ranks the assignments.
  * Heuristics:
  * - higher-order prefer short bonds (Labute 2005)
- * - higher-order prefer in-ring bonds (Sayle 2001)
  * A neighbour outside the residue is never terminal (an atom of another residue has another heavy neighbour) and
  * fills order-1 slots only: no multiple bond is written across the residue's boundary (_spec §1.11). A neighbour in it
  * fills a higher-order slot only without a multiple bond already (the shared N of two guanidines takes one double).
@@ -388,21 +401,15 @@ const tmpPos = Vec3();
 function assignSlots(state: State, i: number, nb: Candidate[], specs: NeighbourSpec[]): number[] | undefined {
   const m = nb.length;
   const s = specs.length;
-  const u = state.unitIndices[i];
 
   // Precompute the slot×neighbour cost matrix once (Infinity = element/connectivity mismatch, forbidden).
-  // Heuristics: higher-order prefer short (Labute 2005) and in-ring (Sayle 2001) bonds.
+  // Heuristics: higher-order prefer short bonds (Labute 2005).
   const cost = new Array<number>(s * m);
   for (let k = 0; k < m; k++) {
     const { el: elJ, local: j, d2 } = nb[k];
     const outside = j < 0;
     // heavy degree, every bond counted: a residue atom bonded outside the residue is not terminal
     const isTerminalHSuppressed = !outside && state.degree[j] - state.hCount[j] === 1;
-    const inRingJ = outside ? 0 : state.inRing[j];
-    const v = outside ? undefined : state.unitIndices[j];
-    const assigned = v !== undefined && isAssignedBond(state, u, v);
-    const order = v === undefined ? 0 : getOrder(state.bonds, u, v);
-    const curOrder = assigned ? order : 0;
     for (let si = 0; si < s; si++) {
       const spec = specs[si];
       let c: number;
@@ -415,17 +422,7 @@ function assignSlots(state: State, i: number, nb: Candidate[], specs: NeighbourS
       ) {
         c = Infinity;
       } else {
-        const ringBonus = spec.order > 1 && inRingJ ? -2 : 0;
-        // If already assigned bond and conflicts with the spec, penalize to allow picking a better slot
-        // (e.g. guanidine double bond assignment after amide recognition)
-        // FIXME: wrong, kept until a benchmark can measure the change. A center with a multiple bond is skipped
-        // (`applyFunctionalGroups`), so the only conflict left is an order-2 slot on a bond assigned single: proven
-        // single by hybridization (too long, non-planar) or stated (`auto`). The search minimizes, and the penalty is
-        // subtracted there: such a bond is preferred for the double (by 1 Å², more than the d2 differences), and
-        // `setBond` then overrides the geometry or the stated order. Intended: no higher order on an assigned bond
-        // (Infinity). The order-1 branch never applies.
-        const preAssignmentPenalty = assigned && spec.order !== curOrder ? 1 : 0;
-        c = spec.order > 1 ? d2 + ringBonus - preAssignmentPenalty : -d2 + preAssignmentPenalty;
+        c = spec.order > 1 ? d2 : -d2;
       }
       cost[si * m + k] = c;
     }
