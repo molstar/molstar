@@ -11,7 +11,7 @@ import { ObjectKeys } from '../../mol-util/type-helpers';
 import { VERSION } from './version';
 import * as fs from 'fs';
 import { ModelPropertyProviderConfig } from './property-provider';
-import { IdNormalizations } from '../common/pdb-id';
+import { IdNormalizations } from '../common/normalize-id';
 import { createSourceMapper } from './server/id-mapping';
 
 const DefaultModelServerConfig = {

@@ -10,7 +10,7 @@
 import * as argparse from 'argparse';
 import { ObjectKeys } from '../../mol-util/type-helpers';
 import { VOLUME_SERVER_HEADER } from './server/version';
-import { IdNormalizations, parseIdNormalizations } from '../common/pdb-id';
+import { IdNormalizations, parseIdNormalizations } from '../common/normalize-id';
 import * as fs from 'fs';
 
 const DefaultServerConfig = {

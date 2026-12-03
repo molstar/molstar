@@ -5,7 +5,7 @@
  */
 
 import { interpolateIdPath, validateIdPathTemplate } from '../../../mol-util/string';
-import { applyIdNormalization, parseIdNormalizations } from '../../common/pdb-id';
+import { applyIdNormalization, parseIdNormalizations } from '../../common/normalize-id';
 
 /**
  * Creates the function that maps a request's `source` and `id` to `[path or URL, format]` using `sourceMap`.

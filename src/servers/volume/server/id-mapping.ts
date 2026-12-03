@@ -5,7 +5,7 @@
  */
 
 import { interpolateIdPath, validateIdPathTemplate } from '../../../mol-util/string';
-import { applyIdNormalization, IdNormalization, parseIdNormalizations } from '../../common/pdb-id';
+import { applyIdNormalization, IdNormalization, parseIdNormalizations } from '../../common/normalize-id';
 
 /**
  * Lowercases `id` and applies `normalization`, if any (see `IdNormalization`);

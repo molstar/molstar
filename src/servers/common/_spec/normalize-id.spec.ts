@@ -4,7 +4,7 @@
  * @author Jose Duarte <jose.duarte@rcsb.org>
  */
 
-import { applyIdNormalization, isExtendedPdbId, isLegacyPdbId, parseIdNormalizations, toExtendedPdbId, toLegacyPdbId } from '../pdb-id';
+import { applyIdNormalization, isExtendedPdbId, isLegacyPdbId, parseIdNormalizations, toExtendedPdbId, toLegacyPdbId } from '../normalize-id';
 
 describe('PDB ids', () => {
     describe('PDB id recognition', () => {
