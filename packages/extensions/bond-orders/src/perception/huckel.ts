@@ -34,7 +34,7 @@ type RingAtomType = { electrons: number; ambiguous: 'C' | 'N' | null };
 
 type ExoSpec =
   | { order: 0 } // no exocyclic heavy bond (implicit H / 2-connected)
-  | { order: 1 | 2; el: 'O' | '*' }; // exocyclic single/double; partner O-specific or any heavy
+  | { order: 1 | 2; el: 'O' | 'S' | '*' }; // exocyclic single/double; partner a terminal O or S, or any heavy
 
 interface AromaticAtomConfig {
   name: string;
@@ -52,6 +52,8 @@ const AromaticAtomConfigs: AromaticAtomConfig[] = [
   { name: '*C(O)*', el: Elements.C, ringDoubles: 0, exo: { order: 1, el: 'O' }, electrons: [0, 1] }, // ambiguous if the bond order to exocyclic O is unknown
   { name: '*C(*)*', el: Elements.C, ringDoubles: 0, exo: { order: 1, el: '*' }, electrons: 1 },
   { name: '*C(=O)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'O' }, electrons: 0 },
+  // a thione, as a ketone: the exocyclic π bond leaves the ring carbon no electron (the thio patterns place its C=S)
+  { name: '*C(=S)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'S' }, electrons: 0 },
   { name: '*C(=*)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: '*' }, electrons: 1 },
   // carbon, ringDoubles 1
   { name: '*C=*', el: Elements.C, ringDoubles: 1, exo: { order: 0 }, electrons: 1 },
@@ -124,12 +126,13 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
     // a partner outside the residue has another heavy neighbour there
     exoTerminal = false;
   }
-  // the O-specific configurations (keto/enol) need a terminal O: an ether O (aryl methyl ether) has no room for C=O
-  const partnerIsO = exoPartner === Elements.O && exoTerminal;
+  // the O- and S-specific configurations (keto/enol, thione) need a terminal partner: an ether O (aryl methyl ether)
+  // has no room for C=O
+  const terminalPartner = exoTerminal ? exoPartner : undefined;
 
   for (const cfg of AromaticAtomConfigs) {
     if (cfg.el !== el || cfg.ringDoubles !== ringDoubles || cfg.exo.order !== exoOrder) continue;
-    if (cfg.exo.order !== 0 && cfg.exo.el !== '*' && !(cfg.exo.el === 'O' && partnerIsO)) continue;
+    if (cfg.exo.order !== 0 && cfg.exo.el !== '*' && terminalPartner !== cfg.exo.el) continue;
     const { electrons } = cfg;
     if (Array.isArray(electrons)) return { electrons: 1, ambiguous: el === Elements.C ? 'C' : 'N' };
     return { electrons, ambiguous: null };
