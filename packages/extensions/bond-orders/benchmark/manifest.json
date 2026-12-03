@@ -15,6 +15,16 @@
     "4FAB_FLU": "Labute 2005 (v5 skipBonds, passing in v5): C10-C14: inter-ring bonds are aromatic in CCD, but not truly aromatic. Issue with CCD.; C1-O1: undecidable kekulization, can be swapped with C6-O3; C6-O3: undecidable kekulization, can be swapped with C1-O1",
     "5TLN_BAN": "Labute 2005 (v5 skipBonds): C4-O4: GEOMETRY: C4 perceived sp3: average angle 90.53º, distance to O4 1.35Å",
     "7CAT_NDP": "Labute 2005 (v5 skipBonds): C2N-C3N: Aromatic form preferred.; C2N-N1N: see above.; C3N-C4N: see above.",
-    "8XIA_XLS": "Labute 2005 (v5 skipBonds): C1-O1: GEOMETRY: C1 perceived sp3: average bond angle=97.6º. Distance: 1.42"
+    "8XIA_XLS": "Labute 2005 (v5 skipBonds): C1-O1: GEOMETRY: C1 perceived sp3: average bond angle=97.6º. Distance: 1.42",
+    "708": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O) (an H on S and an OH, lambda4-sulfanyl); perceived as S=O",
+    "SOX": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O) (an H on S and an OH); perceived as S=O",
+    "SWL": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O) (an H on S and an OH, lambda3-sulfanyl in the name); perceived as S=O",
+    "A1L7V": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O) (an H on S and an OH); perceived as S=O",
+    "SR3": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O)O (sulfinic acid with an H on S, dihydroxy-lambda4-sulfanyl); perceived as S=O",
+    "TF7": "CCD standardization: the sulfoxide is written without its S=O, as [SH](O)O (sulfinic acid with an H on S); perceived as S=O",
+    "I07": "CCD standardization: the sulfoxide is written without its S=O, charge separated [S+](C)[O-]; perceived as S=O",
+    "WDO": "CCD standardization: the sulfoxide is written without its S=O, as O[S+](O) (sulfinic acid, charged S); perceived as S=O",
+    "YJO": "CCD standardization: the sulfoxide is written without its S=O, as [S+](O) (charged S with an OH); perceived as S=O",
+    "NXQ": "CCD standardization: the sulfoxide is written without its S=O, as [S-](O) with S stated -1, inconsistent with its three bonds; perceived as S=O"
   }
 }

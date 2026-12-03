@@ -197,6 +197,17 @@ const FunctionalGroups: FunctionalGroup[] = [
     ],
     fp: 0,
   },
+  // *S(=O)* — S(IV): sulfoxide, sulfinic acid (the double on the shorter S-O) and ester, sulfinamide
+  {
+    name: 'sulfinyl',
+    center: { el: Elements.S, geometry: AtomGeometry.Tetrahedral },
+    neighbours: [
+      { el: '*', connectivity: 'either', order: 1 },
+      { el: '*', connectivity: 'either', order: 1 },
+      { el: Elements.O, connectivity: 'terminal', order: 2 },
+    ],
+    fp: 0,
+  },
   // *[N+](=O)[O-]
   {
     name: 'nitro',

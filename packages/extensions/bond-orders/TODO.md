@@ -34,6 +34,15 @@ then). The spec: [\_spec](_spec/README.md).
   whole system, then the candidate rings (≥ 5) grouped by shared atoms (as `localRingSystems` is built), then the single
   rings left. Open: a candidate system that fails Hückel regroups to itself (subsets with a ring dropped?); 8d after the
   neutral search, measured apart.
+- **Linear (sp) atoms**: no step places two doubles on an sp atom (1X2, SZH, 0CN, NCS). The anti-aliasing pass even
+  demotes an sp atom whose neighbours are all sp2 to sp2, and the open-valence check keeps an sp N from two doubles or a
+  triple and a single (it would need a + charge). Labute (2005): once the candidate multiple bonds are placed, the sp
+  atoms are inspected first: a bond compatible with a triple takes it and the other is single; otherwise both are
+  doubles.
+- **S=O on a four-substituent S with one terminal O** (sulfoximine `*S(=O)(=N*)*`, sulfonimidamide, sulfonate-like with
+  a single terminal O): no pattern, and after the functional groups only sp2 atoms are considered for doubles, so the
+  S=O is never placed (11 tier A failures in a 1,000 sample half made of failures: 6AF, BSC, LNI, ...). The
+  three-substituent case is the `sulfinyl` pattern.
 - **Benchmark report: no highlight for Kekulé swaps**: the L0 diff highlights every bond whose order differs, the
   swapped doubles of an aromatic ring and of a carboxylate included (197 in tier C: three phenyls lit, the failure is
   the thioacid's C71-O72). Highlight only what the canonical SMILES does not absorb.
