@@ -4,7 +4,7 @@
  * @author Paul Pillot <paul.pillot@tandemai.com>
  *
  * Aromaticity perception based on Huckel theory, following the algorithm from Sayle (2001).
- * A ring system with sp2 or sp3-ambiguous atoms is candidate for aromaticity perception.
+ * A ring of sp2 or sp3-ambiguous atoms is candidate for aromaticity perception, alone or fused with others.
  * The algorithm tries to find whether a combination of atomic π-electron contributions
  * can satisfy the 4n+2 rule, and if so:
  * - assigns the bonds as aromatic.
@@ -24,13 +24,14 @@ import {
   type State,
   computeOpenValence,
   getOrder,
+  groupRingsBySharedAtoms,
   hasMultipleBond,
   isAssignedBond,
   setBond,
 } from './common.js';
 import { exceedsMaxDoubleLength, hasPlanarDihedral } from './thresholds.js';
 
-type RingAtomType = { electrons: number; ambiguous: 'C' | 'N' | null };
+type RingAtomType = { electrons: number; ambiguous: 'N' | null };
 
 type ExoSpec =
   | { order: 0 } // no exocyclic heavy bond (implicit H / 2-connected)
@@ -49,7 +50,6 @@ interface AromaticAtomConfig {
 const AromaticAtomConfigs: AromaticAtomConfig[] = [
   // carbon, ringDoubles 0
   { name: '*C*', el: Elements.C, ringDoubles: 0, exo: { order: 0 }, electrons: 1 },
-  { name: '*C(O)*', el: Elements.C, ringDoubles: 0, exo: { order: 1, el: 'O' }, electrons: [0, 1] }, // ambiguous if the bond order to exocyclic O is unknown
   { name: '*C(*)*', el: Elements.C, ringDoubles: 0, exo: { order: 1, el: '*' }, electrons: 1 },
   { name: '*C(=O)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'O' }, electrons: 0 },
   // a thione, as a ketone: the exocyclic π bond leaves the ring carbon no electron (the thio patterns place its C=S)
@@ -80,9 +80,7 @@ const AromaticAtomConfigs: AromaticAtomConfig[] = [
 
 /**
  * Type a ring atom against `AromaticAtomConfigs` and return its π-electron contribution (Sayle 2001, step 8).
- * There are 2 ambiguous cases:
- * - C with an exo-cyclic terminal O. The ketone (C=O) contributes 0, the enol (C-OH) contributes 1.
- * - N with no exo-cyclic heavy atom. With no H, it contributes 2 (lone pair), with H it contributes 1 (pyrrole-like).
+ * One ambiguous case: N with no exo-cyclic heavy atom. With no H, it contributes 2 (lone pair), with H it contributes 1 (pyrrole-like).
  * Returns null when no configuration matches.
  */
 function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomType | null {
@@ -126,7 +124,7 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
     // a partner outside the residue has another heavy neighbour there
     exoTerminal = false;
   }
-  // the O- and S-specific configurations (keto/enol, thione) need a terminal partner: an ether O (aryl methyl ether)
+  // the O- and S-specific configurations (ketone, thione) need a terminal partner: an ether O (aryl methyl ether)
   // has no room for C=O
   const terminalPartner = exoTerminal ? exoPartner : undefined;
 
@@ -134,15 +132,15 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
     if (cfg.el !== el || cfg.ringDoubles !== ringDoubles || cfg.exo.order !== exoOrder) continue;
     if (cfg.exo.order !== 0 && cfg.exo.el !== '*' && terminalPartner !== cfg.exo.el) continue;
     const { electrons } = cfg;
-    if (Array.isArray(electrons)) return { electrons: 1, ambiguous: el === Elements.C ? 'C' : 'N' };
+    if (Array.isArray(electrons)) return { electrons: 1, ambiguous: 'N' };
     return { electrons, ambiguous: null };
   }
   return null;
 }
 
 /**
- * Filter out ring systems that cannot be aromatic candidates:
- *  - every atom of the set is sp2 (planar) or geometrically ambiguous.
+ * Filter out rings (or fused rings) that cannot be aromatic candidates:
+ *  - every atom of the set is sp2 (planar) or geometrically ambiguous (a ring S or Se is, `markAmbiguous`).
  *  - every ring bond is not an unambiguous single bond.
  */
 export function isAromaticCandidate(state: State, atoms: number[]): boolean {
@@ -171,7 +169,7 @@ export function isAromaticCandidate(state: State, atoms: number[]): boolean {
 
 /**
  * Original Sayle (2001) algorithm considers only single aromatic rings (vs aromatic systems), and resolves the ambiguous
- * atoms greedily (steps 8b and 8c: the first ambiguous N, the first ambiguous C). In a ring system the choice matters:
+ * atoms greedily (steps 8b and 8c: the first ambiguous N, the first ambiguous C, the latter not typed here). In a ring system the choice matters:
  * the 4n+2 count does not tell which N is pyrrole-like, the Kekulé structure does. So the ambiguous atoms are resolved
  * together: the assignments are tried by the number of atoms taking their alternative (fewest first, Sayle's single
  * flip included), and the first one that reaches 4n+2 and has a Kekulé structure is kept, with its matching.
@@ -189,7 +187,6 @@ function resolveAromaticDOF(
     else sumFixed += ringAtomTypes[i].electrons;
   }
   const k = ambIdx.length;
-  const altElectrons = (i: number) => (ringAtomTypes[i].ambiguous === 'N' ? 2 : 0); // N contributes 1e or 2e, C contributes 1e or 0e
   const electrons = atoms.map((_, i) => ringAtomTypes[i].electrons);
   for (const i of ambIdx) electrons[i] = 1;
 
@@ -205,9 +202,8 @@ function resolveAromaticDOF(
     }
     for (let j = from; j <= k - flips; j++) {
       const i = ambIdx[j];
-      const alt = altElectrons(i);
-      electrons[i] = alt;
-      const found = tryFlips(flips - 1, j + 1, total - 1 + alt);
+      electrons[i] = 2; // an ambiguous N: 1 electron (pyridine-like) or 2 (pyrrole-like)
+      const found = tryFlips(flips - 1, j + 1, total + 1);
       electrons[i] = 1;
       if (found) return found;
     }
@@ -309,25 +305,25 @@ function perceiveAromaticSet(state: State, atoms: number[]): boolean {
     hasMultipleBond(state, acceptor) ||
     isAssignedBond(state, unitIndices[acceptor], unitIndices[src]);
 
-  // Sayle (2001) step 8a: Try to resolve ambiguous case. If no neighbour can accept a double bond, then:
-  // - ambiguous C-O resolves to the keto form C=O
-  // - ambiguous N resolves the pyrole form N-H
+  // Sayle (2001) step 8a: an ambiguous N whose ring neighbours cannot accept a double bond resolves to the pyrrole
+  // form N-H. Sayle's ambiguous C-O (keto or enol) is not typed: a ring C=O is placed before Hückel (the functional
+  // groups, `assignCarbonylsByDistance`), so a C-O left single is an enol by its geometry
   for (let k = 0; k < atoms.length; k++) {
     const t = typed[k];
     if (!t.ambiguous) continue;
     const i = atoms[k];
     const nbs = ringNeighbours(i);
     if (nbs.every((j) => cannotAcceptDoubleBond(j, i))) {
-      t.electrons = t.ambiguous === 'N' ? 2 : 0;
+      t.electrons = 2;
       t.ambiguous = null;
     }
   }
   let sum = typed.reduce((s, t) => s + t.electrons, 0);
 
-  // Sayle (2001) step 8d: count ≡ 3 (mod 4), no ambiguous C to take the keto form, and the ring holds an uncharged
-  // pyrrole-like N → charge it to a pyridinium (2→1 electron). Undone if the set is not aromatic after all.
+  // Sayle (2001) step 8d: count ≡ 3 (mod 4) and the ring holds an uncharged pyrrole-like N → charge it to a
+  // pyridinium (2→1 electron). Undone if the set is not aromatic after all.
   let charged = -1;
-  if (sum % 4 === 3 && !typed.some((t) => t.ambiguous === 'C')) {
+  if (sum % 4 === 3) {
     const k = typed.findIndex(
       (t, k) =>
         t.ambiguous === null && t.electrons === 2 && state.el[atoms[k]] === Elements.N && state.charge[atoms[k]] === 0,
@@ -400,22 +396,19 @@ function perceiveAromaticSet(state: State, atoms: number[]): boolean {
 }
 
 /**
- * Aromatic perception is tried first on the whole ring system, and if not satisfied, individual rings of 5 atoms or more
- * are considered (a 3- or 4-ring is part of its system, never aromatic alone: the benzene of a benzocyclobutene is).
- * isAromaticCandidate ensures that planarity and sp2 requirements are met, before testing that the
- * Hückel 4n+2 rule can be satisfied.
+ * Aromatic perception on the candidate rings of each ring system (`isAromaticCandidate`): those fused together
+ * (sharing atoms) are tried as one set, never split into smaller sets; a set that is not aromatic falls back to its
+ * rings of 5 atoms or more, each alone (a 3- or 4-ring is never aromatic alone: the benzene of a benzocyclobutene is).
+ * A ring that is not a candidate (a saturated one) leaves the set: what is fused through it is tried apart.
  */
 export function perceiveAromaticRings(state: State) {
   computeOpenValence(state);
   for (const system of state.localRingSystems) {
-    let ringSystemIsAromatic = false;
-    if (isAromaticCandidate(state, system.atoms)) {
-      ringSystemIsAromatic = perceiveAromaticSet(state, system.atoms);
-    }
-
-    if (!ringSystemIsAromatic && system.rings.length > 1) {
-      for (const ring of system.rings) {
-        if (ring.length >= 5 && isAromaticCandidate(state, ring)) perceiveAromaticSet(state, ring);
+    const candidates = system.rings.filter((ring) => isAromaticCandidate(state, ring));
+    for (const fused of groupRingsBySharedAtoms(candidates, state.n)) {
+      if (fused.rings.length > 1 && perceiveAromaticSet(state, fused.atoms)) continue;
+      for (const ring of fused.rings) {
+        if (ring.length >= 5) perceiveAromaticSet(state, ring);
       }
     }
   }

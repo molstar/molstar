@@ -12,7 +12,6 @@
     "2CGR_GAS": "Labute 2005 (v5 skipBonds, passing in v5): C8-N8: equivalent to C8-N7; C8-N11: equivalent to C8-N7",
     "2R04_W71": "Labute 2005 (v5 skipBonds): C4A-C5A: planar ring is forced to aromatic. Distance between C4A and C5A is 1.52A",
     "3DFR_NDP": "Labute 2005 (v5 skipBonds): C5N-C6N: Not an romatic ring, despite close to planarity. reduced form should be perceived: no charge on Nitrogen.; N1N-C6N: See above; C5N-C4N: see above.",
-    "4FAB_FLU": "Labute 2005 (v5 skipBonds, passing in v5): C10-C14: inter-ring bonds are aromatic in CCD, but not truly aromatic. Issue with CCD.; C1-O1: undecidable kekulization, can be swapped with C6-O3; C6-O3: undecidable kekulization, can be swapped with C1-O1",
     "5TLN_BAN": "Labute 2005 (v5 skipBonds): C4-O4: GEOMETRY: C4 perceived sp3: average angle 90.53º, distance to O4 1.35Å",
     "7CAT_NDP": "Labute 2005 (v5 skipBonds): C2N-C3N: Aromatic form preferred.; C2N-N1N: see above.; C3N-C4N: see above.",
     "8XIA_XLS": "Labute 2005 (v5 skipBonds): C1-O1: GEOMETRY: C1 perceived sp3: average bond angle=97.6º. Distance: 1.42",

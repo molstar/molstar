@@ -223,6 +223,7 @@ function assignLongOrNonPlanarBond(state: State, u: UnitIndex, v: UnitIndex, see
  * Apply marking over atoms and bonds that are ambiguous or unabiguous:
  * - Rings of 5 atoms not passing the planarity test: angle is ~108° which is assigned to tetrahedral at the geometry stage. If the atom
  * has only 2 neighbours, it is marked as ambiguous.
+ * - A ring S or Se with 2 neighbours is marked as ambiguous whatever its angle, and is never demoted (`isRingLonePairDonor`).
  * - Bonds too long or for which no planar dihedral can be found are marked as unambiguous single bonds.
  * - An sp2 or ambiguous atom with no sp2, ambiguous or terminal neighbour across a bond that could be double is demoted to sp3.
  */
@@ -233,6 +234,12 @@ function markAmbiguous(state: State) {
       if (state.degree[i] === 2 && state.geometry[i] === AtomGeometry.Tetrahedral) {
         state.ambiguous[i] |= Ambiguity.Sp2OrSp3InRing5;
       }
+    }
+  }
+
+  for (let i = 0; i < state.n; i++) {
+    if (isRingLonePairDonor(state, i) && state.geometry[i] !== AtomGeometry.Trigonal) {
+      state.ambiguous[i] |= Ambiguity.LonePairInRing;
     }
   }
 
@@ -269,6 +276,8 @@ function markAmbiguous(state: State) {
   for (let i = 0; i < n; i++) {
     if (geometry[i] !== AtomGeometry.Trigonal && geometry[i] !== AtomGeometry.Tetrahedral && ambiguous[i] === 0)
       continue;
+    // a ring S or Se never needs a double: its C-S bonds may all be single (too long: a thiophene's ~1.71-1.76 Å)
+    if (isRingLonePairDonor(state, i)) continue;
     const u = unitIndices[i];
     let found = false;
     for (const j of state.heavyNeighbours[i]) {
@@ -287,6 +296,15 @@ function markAmbiguous(state: State) {
       ambiguous[i] = 0;
     }
   }
+}
+
+/**
+ * A ring S or Se with two neighbours: a lone-pair donor to the ring (thiophene, thiazole, selenophene). Its angle is no
+ * sign of sp3 and it never needs a double; whether its ring is aromatic is Hückel's to decide.
+ */
+function isRingLonePairDonor(state: State, i: number) {
+  const el = state.el[i];
+  return (el === Elements.S || el === Elements.SE) && state.inRing[i] > 0 && state.degree[i] === 2;
 }
 
 export function assignHybridization(state: State) {

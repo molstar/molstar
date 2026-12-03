@@ -27,13 +27,11 @@ then). The spec: [\_spec](_spec/README.md).
   (`isBetweenRingAtoms`, `kekule.ts`), before any exocyclic double is considered (9b–9d). A ring atom whose double is
   exocyclic takes a ring bond instead, and its exocyclic partner is stranded: 42V tier A (a 5-arylidene thiohydantoin,
   C02=C04 1.358 Å planar, C02=N02 1.402 Å placed), WAZ (C12=C13 expected, C12=N11 placed). Idea: one matching over the
-  in-ring and exocyclic sp2 bonds, ranked by length (`edgeWeight`).
-- **Hückel on fused sub-systems**: when a ring system is not a candidate (or not aromatic), `perceiveAromaticRings`
-  falls back to single rings, never to the fused candidate rings inside it. A1CEW: the triazolopyrimidine (9 atoms, a
-  neutral 10 π) sits in an 18-atom system with saturated rings; its 6-ring alone counts 7 and step 8d charges N21. Idea:
-  whole system, then the candidate rings (≥ 5) grouped by shared atoms (as `localRingSystems` is built), then the single
-  rings left. Open: a candidate system that fails Hückel regroups to itself (subsets with a ring dropped?); 8d after the
-  neutral search, measured apart.
+  in-ring and exocyclic sp2 bonds, ranked by length (`edgeWeight`). Hückel sees the same motif from its side: a ring the
+  reference draws non-aromatic with an exocyclic double on a ring C (benzothiazoline and thiazoline ylidenes EAE,
+  A1AEC-A1AEF; thiamine ylides THD, TDM, TDN, TD7, TOT) is made aromatic, as the C counts 1 electron before its double
+  is placed. Reaching for the exocyclic bond in Hückel is not the answer (the ring would not be aromatic): a scoring
+  scheme instead, penalizing a stranded C and an N⁺ (the thiazolium).
 - **Linear (sp) atoms**: no step places two doubles on an sp atom (1X2, SZH, 0CN, NCS). The anti-aliasing pass even
   demotes an sp atom whose neighbours are all sp2 to sp2, and the open-valence check keeps an sp N from two doubles or a
   triple and a single (it would need a + charge). Labute (2005): once the candidate multiple bonds are placed, the sp
@@ -43,6 +41,17 @@ then). The spec: [\_spec](_spec/README.md).
   a single terminal O): no pattern, and after the functional groups only sp2 atoms are considered for doubles, so the
   S=O is never placed (11 tier A failures in a 1,000 sample half made of failures: 6AF, BSC, LNI, ...). The
   three-substituent case is the `sulfinyl` pattern.
+- **C–S single-bond threshold**: Labute's 1.75 Å (`thresholds.ts`) sits below Allen et al. (1987) Car–S 1.76 Å and only
+  a few hundredths above aromatic C–S (thiophene, thiazole ~1.71–1.74 Å): a thiophene C–S over it is assigned single
+  (8C3: 1.755 and 1.760 Å, ideal coordinates). Right in any Kekulé structure, and a ring S no longer leaves the aromatic
+  candidates for it (`isRingLonePairDonor`, `markAmbiguous`); but the threshold separates C–S single from aromatic
+  poorly. Labute (2005) is less exposed: sulfur is standardized in a post-processing step.
+- **Stranded planar C next to a long C–O**: UF8 tier B, the ring C2=O1 is 1.399 Å in the model coordinates (no carbonyl
+  by distance, no keto typing in Hückel), so C2 ends planar with single bonds only and its ring is not aromatic.
+  4FAB_FLU (Labute 2005, fluorescein): the xanthene's C1–O1 and C6–O3 are 1.358 and 1.359 Å, so neither takes the C=O
+  (either would do, the reference has C6=O3). A post-processing step could give such a stranded C its double to the
+  terminal O despite the length: it fixes the stranded atom and makes the ring aromatic. Check why
+  `assignStrandedToTerminal` (the last pass) does not take it.
 - **Benchmark report: no highlight for Kekulé swaps**: the L0 diff highlights every bond whose order differs, the
   swapped doubles of an aromatic ring and of a carboxylate included (197 in tier C: three phenyls lit, the failure is
   the thioacid's C71-O72). Highlight only what the canonical SMILES does not absorb.
