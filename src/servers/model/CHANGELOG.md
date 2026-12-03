@@ -1,4 +1,4 @@
-# 0.9.14
+# Unreleased
 * update documentation for transformation matrix format
 * fix the structure cache leaking every entry (molstar#1816), see molstar#2079; operators note: `cacheMaxSizeInBytes` now counts approximate memory (about 2.5x the source size), requests run at most `maxConcurrentJobs` (new, default 2) at a time, a full queue answers 503, failures answer 400/404/500/502 (were all 404), remote sources get `fetchTimeoutMs` (new, default 30 s)
 * query-many: `encoding` honored, a `filename` per query in tar.gz, entries sized in bytes; web requests can no longer name the `_local_` data source (security); JSON params validated as REST ones, see molstar#2084
