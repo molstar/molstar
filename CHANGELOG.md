@@ -275,10 +275,18 @@ here.
 - Strips of lines (streamlines, fibers) get the bounding sphere of their points: it read past their buffers
 - Fix 'volume too large for gpu isosurface extraction' on periodic volumes: the GPU fallback check sizes the texture of
   the wrapped grid
-- ModelServer: fix the structure cache leaking every entry until the heap ran out (issue #1816); bound concurrent
-  requests (`maxConcurrentJobs`) and the queue (`maxQueueLength`, 503); `cacheMaxSizeInBytes` counts approximate memory;
-  remote sources no longer time out after 500 ms (`fetchTimeoutMs`); 400/404/502/503 status codes; graceful shutdown
-  (see `servers/model/src/CHANGELOG.md`)
+- ModelServer (details in `servers/model/src/CHANGELOG.md`):
+  - security: web requests can no longer name the `_local_` data source, which read any CIF/BinaryCIF file on the server
+    and fetched any URL given as the entry id
+  - fix the structure cache leaking every entry until the heap ran out (#1816); `cacheMaxSizeInBytes` counts approximate
+    memory
+  - bound concurrent requests (`maxConcurrentJobs`) and the queue (`maxQueueLength`, 503); remote sources no longer time
+    out after 500 ms (`fetchTimeoutMs`); 400/404/502/503 status codes; graceful shutdown
+  - JSON query params (POST, query-many) get the REST defaults and validation (`radius`); fix atom tests of four or more
+    fields matching nothing
+  - query-many: honor `encoding` (`sdf`, `mol`, `mol2` came out as CIF); `filename` per query in tar.gz archives (e.g.
+    one SDF per ligand instance); fix archives corrupted by non-ASCII text and empty archives hanging; 400 for invalid
+    specs
 
 ## [v5.13.1] - 2026-10-08
 

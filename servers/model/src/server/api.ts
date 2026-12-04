@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import {
@@ -15,6 +16,7 @@ import { getAtomsTests } from '@molstar/model-server/query/atoms';
 import { CifWriter } from '@molstar/io/writer/cif';
 import { QuerySchemas } from '@molstar/model-server/query/schemas';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { HttpError } from './errors.js';
 
 export enum QueryParamType {
   JSON,
@@ -49,6 +51,9 @@ export interface QueryDefinition<Params = any> {
   '@params': Params;
 }
 
+export type Encoding = 'cif' | 'bcif' | 'sdf' | 'mol' | 'mol2';
+export const Encodings: readonly Encoding[] = ['cif', 'bcif', 'sdf', 'mol', 'mol2'];
+
 export const CommonQueryParamsInfo: QueryParamInfo[] = [
   {
     name: 'model_nums',
@@ -60,7 +65,7 @@ export const CommonQueryParamsInfo: QueryParamInfo[] = [
     type: QueryParamType.String,
     defaultValue: 'cif',
     description: `Determines the output encoding (text based 'CIF' or binary 'BCIF'). Ligands can also be exported as 'SDF', 'MOL', or 'MOL2'.`,
-    supportedValues: ['cif', 'bcif', 'sdf', 'mol', 'mol2'],
+    supportedValues: [...Encodings],
   },
   {
     name: 'copy_all_categories',
@@ -94,7 +99,6 @@ export const CommonQueryParamsInfo: QueryParamInfo[] = [
   },
 ];
 
-export type Encoding = 'cif' | 'bcif' | 'sdf' | 'mol' | 'mol2';
 export interface CommonQueryParamsInfo {
   model_nums?: number[];
   encoding?: Encoding;
@@ -408,6 +412,85 @@ function _normalizeQueryParams(
 export function normalizeRestQueryParams(query: QueryDefinition, params: any) {
   // return params;
   return _normalizeQueryParams(params, query.restParams);
+}
+
+function invalidParam(p: QueryParamInfo, value: unknown, expected: string) {
+  return new HttpError(
+    400,
+    `Invalid value ${JSON.stringify(value)} of the parameter '${p.name}': ${expected} expected.`,
+  );
+}
+
+/**
+ * A JSON parameter's value of the parameter's type. Strings are read as the REST parameters are (a client may send
+ * `"radius": "5"`), anything else of another type is an error.
+ */
+function jsonParamValue(p: QueryParamInfo, value: unknown) {
+  switch (p.type) {
+    case QueryParamType.JSON: {
+      let v = value;
+      if (typeof v === 'string') {
+        try {
+          v = JSON.parse(v);
+        } catch {
+          throw invalidParam(p, value, 'JSON');
+        }
+      }
+      if (typeof v !== 'object' || v === null) throw invalidParam(p, value, 'an object or array');
+      if (Array.isArray(v) && v.some((e) => typeof e !== 'object' || e === null || Array.isArray(e))) {
+        throw invalidParam(p, value, 'an array of objects');
+      }
+      return v;
+    }
+    case QueryParamType.String:
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number' || typeof value === 'boolean') return '' + value;
+      throw invalidParam(p, value, 'a string');
+    case QueryParamType.Integer:
+    case QueryParamType.Float: {
+      const v = typeof value === 'string' ? Number(value.trim() || NaN) : value;
+      const integer = p.type === QueryParamType.Integer;
+      if (typeof v !== 'number' || !Number.isFinite(v) || (integer && !Number.isInteger(v))) {
+        throw invalidParam(p, value, integer ? 'an integer' : 'a number');
+      }
+      return v;
+    }
+    case QueryParamType.Boolean:
+      if (typeof value === 'boolean') return value;
+      if (typeof value === 'string' || typeof value === 'number') return isTrue(value);
+      throw invalidParam(p, value, 'a boolean');
+  }
+}
+
+/**
+ * The JSON parameters of a query (a POST body, a query-many query's `params`, a local job's), as the REST parameters
+ * are normalized: absent ones (`undefined`, `null`, `''`) get their default, the others the parameter's type and its
+ * validation. Without it a query ran with `radius` undefined (no surroundings) or 50 (the REST limit is 10).
+ * Parameters the query does not define are kept; normalized params pass unchanged (`JobEntry` normalizes them all).
+ */
+export function normalizeJsonQueryParams(query: QueryDefinition, params: unknown): { [p: string]: unknown } {
+  if (params === void 0 || params === null) params = {};
+  if (typeof params !== 'object' || Array.isArray(params)) {
+    throw new HttpError(400, `The parameters of '${query.name}' must be an object.`);
+  }
+  const ret: { [p: string]: unknown } = { ...(params as object) };
+  for (const p of query.jsonParams) {
+    const value = ret[p.name];
+    if (value === void 0 || value === null || value === '') {
+      if (p.required) throw new HttpError(400, `The parameter '${p.name}' is required.`);
+      if (p.defaultValue !== void 0) ret[p.name] = p.defaultValue;
+      else delete ret[p.name];
+      continue;
+    }
+    const v = jsonParamValue(p, value);
+    try {
+      p.validation?.(v as never);
+    } catch (e) {
+      throw new HttpError(400, e instanceof Error ? e.message : '' + e);
+    }
+    ret[p.name] = v;
+  }
+  return ret;
 }
 
 export function normalizeRestCommonParams(params: any): CommonQueryParamsInfo {
