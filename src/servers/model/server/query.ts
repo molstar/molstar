@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import * as path from 'path';
@@ -16,7 +17,7 @@ import { PerformanceMonitor } from '../../../mol-util/performance-monitor';
 import { ModelServerConfig as Config } from '../config';
 import { createModelPropertiesProviderFromConfig, ModelPropertiesProvider } from '../property-provider';
 import { VERSION } from '../version';
-import { Job, JobEntry } from './jobs';
+import { Job, JobEntry, checkEncodingSupported, isJobCancelled, LocalSourceId } from './jobs';
 import { createStructureWrapperFromJobEntry, resolveStructures, StructureWrapper } from './structure-wrapper';
 import CifField = CifWriter.Field
 import { splitCamelCase } from '../../../mol-util/string';
@@ -31,6 +32,7 @@ import { Mol2Encoder } from '../../../mol-io/writer/mol2/encoder';
 import { ComponentAtom } from '../../../mol-model-formats/structure/property/atoms/chem_comp';
 import { Mat4 } from '../../../mol-math/linear-algebra';
 import { GlobalModelTransformInfo } from '../../../mol-model/structure/model/properties/global-transform';
+import { tarEntryName, uniqueName } from '../utils/filename';
 
 export interface Stats {
     structure: StructureWrapper,
@@ -38,8 +40,6 @@ export interface Stats {
     encodeTimeMs: number,
     resultSize: number
 }
-
-const perf = new PerformanceMonitor();
 
 let _propertyProvider: ModelPropertiesProvider;
 function propertyProvider() {
@@ -49,6 +49,8 @@ function propertyProvider() {
 }
 
 export async function resolveJob(job: Job) {
+    // before any output: the web API checks it when the request comes, the local API here
+    checkEncodingSupported(job.entries, job.responseFormat.encoding, job.responseFormat.tarball);
     if (job.responseFormat.tarball) {
         return resolveMultiFile(job);
     } else {
@@ -74,17 +76,14 @@ function createEncoder(job: Job): Encoder {
                 binaryAutoClassifyEncoding: true
             });
         case 'sdf':
-            ensureCompatibleQueryType(job);
             return SdfWriter.createEncoder({
                 ...SharedLigandWritingParams
             });
         case 'mol':
-            ensureCompatibleQueryType(job);
             return MolWriter.createEncoder({
                 ...SharedLigandWritingParams
             });
         case 'mol2':
-            ensureCompatibleQueryType(job);
             return Mol2Writer.createEncoder({
                 ...SharedLigandWritingParams
             });
@@ -97,30 +96,62 @@ function createEncoder(job: Job): Encoder {
     }
 }
 
-function ensureCompatibleQueryType(job: Job) {
-    job.entries.forEach(e => {
-        if (e.queryDefinition.niceName !== 'Ligand') {
-            throw Error("sdf, mol and mol2 encoding are only available for queries of type 'Ligand'");
+/**
+ * The structure of each entry of a job, the previous entry's reused when an entry has the same key: a query-many
+ * of many queries of one entry (its ligands) reads it once, even with the cache off or the entry evicted meanwhile.
+ * Only the previous one: a job of many entries holds one structure at a time, not all of them.
+ */
+export function jobStructures() {
+    let key: string | undefined;
+    let structure: Promise<StructureWrapper> | undefined;
+    return (entry: JobEntry) => {
+        if (entry.key !== key || !structure) {
+            key = entry.key;
+            structure = createStructureWrapperFromJobEntry(entry, propertyProvider());
         }
-    });
+        return structure;
+    };
+}
+
+/**
+ * Between the entries of a job: lets the event loop reach its I/O (poll) phase, where a client's hang-up is read
+ * (`isJobCancelled`) and other requests (the health-check) are answered. Entries of a cached structure do no I/O of
+ * their own; two `setImmediate`s, as in `JobRunner.run`.
+ */
+function yieldToEventLoop() {
+    return new Promise<void>((resolve) => setImmediate(() => setImmediate(resolve)));
+}
+
+function isLigandEncoding(encoding: Encoding) {
+    return encoding === 'sdf' || encoding === 'mol' || encoding === 'mol2';
 }
 
 async function resolveSingleFile(job: Job) {
     ConsoleLogger.logId(job.id, 'Query', `Starting (format: ${job.responseFormat.encoding}).`);
 
-    const encoder = createEncoder(job);
+    // a ligand encoder holds one molecule: a file of several (sdf, mol2) is the records of an encoder per entry
+    const perEntry = isLigandEncoding(job.responseFormat.encoding);
+    let encoder = createEncoder(job);
+    const structures = jobStructures();
 
     const headerMap = new Map<string, number>();
 
-    for (const entry of job.entries) {
+    for (let i = 0; i < job.entries.length; i++) {
+        const entry = job.entries[i];
+        if (i > 0) await yieldToEventLoop();
+        if (isJobCancelled(job)) {
+            ConsoleLogger.logId(job.id, 'Query', 'Stopped: the client is gone.');
+            return;
+        }
+        if (perEntry && i > 0) encoder = createEncoder(job);
         let hasDataBlock = false;
         try {
-            const structure = await createStructureWrapperFromJobEntry(entry, propertyProvider());
+            const structure = await structures(entry);
             let header = structure.cifFrame.header.toUpperCase();
             if (headerMap.has(header)) {
-                const i = headerMap.get(header)! + 1;
-                headerMap.set(header, i);
-                header += ' ' + i;
+                const n = headerMap.get(header)! + 1;
+                headerMap.set(header, n);
+                header += ' ' + n;
             } else {
                 headerMap.set(header, 0);
             }
@@ -139,29 +170,44 @@ async function resolveSingleFile(job: Job) {
                 ConsoleLogger.errorId(entry.job.id, '' + e);
             }
         }
+        if (perEntry) {
+            encoder.encode();
+            encoder.writeTo(job.writer);
+        }
     }
 
+    if (perEntry) return;
     ConsoleLogger.logId(job.id, 'Query', 'Encoding.');
     encoder.encode();
     encoder.writeTo(job.writer);
 }
 
-function getFilename(i: number, entry: JobEntry, header: string, encoding: Encoding) {
-    return `${i}_${header.toLowerCase()}_${splitCamelCase(entry.queryDefinition.name.replace(/\s/g, '_'), '-').toLowerCase()}.${encoding}`;
+/** The entry's file in a tarball: the requested name or `<n>_<data block>_<query>`, safe, unique in `used`. */
+function getFilename(i: number, entry: JobEntry, header: string, encoding: Encoding, used: Set<string>) {
+    const name =
+        entry.filename ||
+        `${i}_${header.toLowerCase()}_${splitCamelCase(entry.queryDefinition.name.replace(/\s/g, '_'), '-').toLowerCase()}`;
+    return uniqueName(tarEntryName(name, encoding), used);
 }
 
 async function resolveMultiFile(job: Job) {
     ConsoleLogger.logId(job.id, 'Query', 'Starting.');
 
-    let i = 0;
-    for (const entry of job.entries) {
-
+    const structures = jobStructures();
+    const filenames = new Set<string>();
+    for (let i = 0; i < job.entries.length; i++) {
+        const entry = job.entries[i];
+        if (i > 0) await yieldToEventLoop();
+        if (isJobCancelled(job)) {
+            ConsoleLogger.logId(job.id, 'Query', 'Stopped: the client is gone.');
+            return;
+        }
         const encoder = createEncoder(job);
 
         let hasDataBlock = false;
         let header = '';
         try {
-            const structure = await createStructureWrapperFromJobEntry(entry, propertyProvider());
+            const structure = await structures(entry);
             header = structure.cifFrame.header;
             encoder.startDataBlock(structure.cifFrame.header);
             hasDataBlock = true;
@@ -177,18 +223,17 @@ async function resolveMultiFile(job: Job) {
         ConsoleLogger.logId(job.id, 'Query', `Encoding ${entry.key}/${entry.queryDefinition.name}`);
         encoder.encode();
 
-        job.writer.beginEntry(getFilename(++i, entry, header, job.responseFormat.encoding), encoder.getSize());
+        const filename = getFilename(i + 1, entry, header, job.responseFormat.encoding, filenames);
+        job.writer.beginEntry(filename, encoder.getSize());
         encoder.writeTo(job.writer);
         job.writer.endEntry();
-        ConsoleLogger.logId(job.id, 'Query', `Written ${entry.key}/${entry.queryDefinition.name}`);
-
-        // await fileEntry;
+        ConsoleLogger.logId(job.id, 'Query', `Written ${entry.key}/${entry.queryDefinition.name} as ${filename}`);
     }
 }
 
 function createErrorDataBlock(job: JobEntry, encoder: CifWriter.Encoder<any>) {
     let header;
-    if (job.sourceId === '_local_') header = path.basename(job.entryId).replace(/[^a-z0-9\-]/gi, '').toUpperCase();
+    if (job.sourceId === LocalSourceId) header = path.basename(job.entryId).replace(/[^a-z0-9\-]/gi, '').toUpperCase();
     else header = job.entryId.replace(/[^a-z0-9\-]/gi, '').toUpperCase();
     encoder.startDataBlock(header);
     return header;
@@ -197,6 +242,9 @@ function createErrorDataBlock(job: JobEntry, encoder: CifWriter.Encoder<any>) {
 async function resolveJobEntry(entry: JobEntry, structure: StructureWrapper, encoder: CifWriter.Encoder<any>) {
     ConsoleLogger.logId(entry.job.id, 'Query', `Start ${entry.key}/${entry.queryDefinition.name}.`);
 
+    // one monitor per entry: the entries of concurrent jobs must not share timers
+    const perf = new PerformanceMonitor();
+    let metaWritten = false;
     try {
         perf.start('query');
         const sourceStructures = await resolveStructures(structure, entry.modelNums);
@@ -235,11 +283,19 @@ async function resolveJobEntry(entry: JobEntry, structure: StructureWrapper, enc
         // TODO: this actually needs to "reversible" in case of error.
         encoder.writeCategory(_model_server_result, entry);
         encoder.writeCategory(_model_server_params, entry);
+        metaWritten = true;
 
         if (entry.queryDefinition.niceName === 'Ligand') {
             if (encoder instanceof MolEncoder || encoder instanceof Mol2Encoder) {
-                encoder.setComponentAtomData(ComponentAtom.Provider.get(structure.models[0])!);
-                encoder.setComponentBondData(ComponentBond.Provider.get(structure.models[0])!);
+                const atoms = ComponentAtom.Provider.get(structure.models[0]);
+                const bonds = ComponentBond.Provider.get(structure.models[0]);
+                if (!atoms || !bonds) {
+                    throw new Error(
+                        `No Chemical Component Dictionary atoms or bonds for ${entry.key}: '${entry.job.responseFormat.encoding}' needs the server's 'wwpdb' custom property source.`,
+                    );
+                }
+                encoder.setComponentAtomData(atoms);
+                encoder.setComponentBondData(bonds);
             }
         }
         // TODO propagate data for cif/bcif as well?
@@ -263,7 +319,7 @@ async function resolveJobEntry(entry: JobEntry, structure: StructureWrapper, enc
         return encoder;
     } catch (e) {
         ConsoleLogger.errorId(entry.job.id, e);
-        doError(entry, encoder, e);
+        doError(entry, encoder, e, metaWritten);
     } finally {
         encoder.binaryEncodingProvider = void 0;
     }
@@ -274,9 +330,12 @@ function getEncodingProvider(structure: StructureWrapper) {
     return CifWriter.createEncodingProviderFromCifFrame(structure.cifFrame);
 }
 
-function doError(entry: JobEntry, encoder: CifWriter.Encoder<any>, e: any) {
-    encoder.writeCategory(_model_server_result, entry);
-    encoder.writeCategory(_model_server_params, entry);
+/** Writes the error, and the result and params categories unless the data block has them already (`metaWritten`). */
+function doError(entry: JobEntry, encoder: CifWriter.Encoder<any>, e: any, metaWritten = false) {
+    if (!metaWritten) {
+        encoder.writeCategory(_model_server_result, entry);
+        encoder.writeCategory(_model_server_params, entry);
+    }
     encoder.writeCategory(_model_server_error, '' + e);
 }
 

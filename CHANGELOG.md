@@ -5,6 +5,9 @@ Note that since we don't clearly distinguish between a public and private interf
 
 ## [Unreleased]
 - ModelServer and VolumeServer: add `idNormalization` config prop (`pdb-extended`, `pdb-legacy`) to serve requests by legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the same storage
+- ModelServer: fix the structure cache leaking memory until the heap ran out (#1816); bound concurrent requests and the queue, `cacheMaxSizeInBytes` counts approximate memory, proper status codes, graceful shutdown (#2079)
+- ModelServer: query-many honors `encoding` and names tar.gz files per query; tar.gz entries sized in bytes; web requests can no longer use the `_local_` data source (#2084)
+- `utf8ByteCount`/`utf8Write`: a surrogate pair is one 4-byte code point (was written as two invalid 3-byte sequences)
 
 ## [v5.13.1] - 2026-10-08
 - ModelServer and VolumeServer: support chained string operations in path templates and fix `substring` to use an exclusive end index instead of a length (#1963)

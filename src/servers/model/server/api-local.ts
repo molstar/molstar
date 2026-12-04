@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import { Mat4 } from '../../../mol-math/linear-algebra';
@@ -9,7 +10,7 @@ import { ConsoleLogger } from '../../../mol-util/console-logger';
 import { now } from '../../../mol-util/now';
 import { PerformanceMonitor } from '../../../mol-util/performance-monitor';
 import { FileResultWriter, TarballFileResultWriter } from '../utils/writer';
-import { QueryName, QueryParams } from './api';
+import { Encoding, QueryName, QueryParams } from './api';
 import { Job, JobEntry, JobManager } from './jobs';
 import { resolveJob } from './query';
 import { StructureCache } from './structure-wrapper';
@@ -22,12 +23,16 @@ export type Entry<Q extends QueryName = QueryName> = {
     // column major 4x4 transformation matrix, provided as array of 16 float values
     transform?: number[],
     params?: QueryParams<Q>,
+    /** The name of the query's file in a tarball (`asTarGz`), as `filename` of a query-many query. */
+    filename?: string,
 }
 
 export type LocalInput = {
     queries: Entry[],
     output: string,
     binary?: boolean,
+    /** Default `bcif` for an output named `.bcif`, `cif` otherwise; `sdf`, `mol` and `mol2` for `ligand` queries. */
+    encoding?: Encoding,
     asTarGz?: boolean,
     gzipLevel?: number
 }[];
@@ -47,7 +52,8 @@ export async function runLocal(input: LocalInput) {
                 queryParams: q.params || { },
                 modelNums: q.modelNums,
                 transform: q.transform as Mat4 ?? Mat4.identity(),
-                copyAllCategories: !!q.copyAllCategories
+                copyAllCategories: !!q.copyAllCategories,
+                filename: q.filename
             })),
             writer: job.asTarGz
                 ? new TarballFileResultWriter(job.output, job.gzipLevel)
@@ -55,6 +61,7 @@ export async function runLocal(input: LocalInput) {
             options: {
                 outputFilename: job.output,
                 binary,
+                encoding: job.encoding,
                 tarball: job.asTarGz
             }
         });
@@ -72,8 +79,7 @@ export async function runLocal(input: LocalInput) {
             job.writer.end();
             ConsoleLogger.logId(job.id, 'Query', 'Written.');
 
-            if (job.entries.length > 0) StructureCache.expireAll();
-
+            // jobs are sorted by key: the entry is read once for all its jobs, and dropped when the key changes
             if (JobManager.hasNext()) {
                 job = JobManager.getNext();
                 if (key !== job.entries[0].key) StructureCache.expire(key);
