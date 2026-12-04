@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  */
@@ -81,7 +81,7 @@ export abstract class LigandEncoder implements Encoder<string> {
     }
 
     getSize() {
-        return StringBuilder.getSize(this.builder);
+        return StringBuilder.getByteSize(this.builder);
     }
 
     getData() {

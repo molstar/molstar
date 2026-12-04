@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
 
 import { QueryPredicate, StructureElement, StructureProperties as Props } from '../../../mol-model/structure';
@@ -112,7 +113,7 @@ function andEqual(props: StructureElement.Property<any>[], values: any[]): Query
         default: {
             const len = props.length;
             return ctx => {
-                for (let i = 0; i < len; i++) if (!props[i](ctx.element) !== values[i]) return false;
+                for (let i = 0; i < len; i++) if (props[i](ctx.element) !== values[i]) return false;
                 return true;
             };
         }
