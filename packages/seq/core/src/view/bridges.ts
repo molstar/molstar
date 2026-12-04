@@ -10,7 +10,7 @@
 // projected). The stack is the view's sections and bridges in order.
 
 import { defineIssues, exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import { ViewIssues } from './issues.js';
 import { dataOf, layerData } from './layer-data.js';
 import type { ResolvedLayer, ResolvedSection } from './view.js';

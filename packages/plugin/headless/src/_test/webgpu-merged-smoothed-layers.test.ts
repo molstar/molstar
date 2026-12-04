@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // a smoothed layer on a merged surface: drawn as the per-group visuals' (their grids), not as the plain layer; sampled
@@ -123,7 +124,7 @@ describe.skipIf(!WebGPU.module)('smoothed layers on merged surfaces (WebGPU)', (
         const draw = async () => covered((await plugin.getImageRaw({ width: Size, height: Size })).data);
         const plain = await draw();
         expect(plain).toBeGreaterThan(0);
-        // as the state tree's sync and Prism's marks: setState, then the canvas updated (not added again)
+        // as the state tree's sync and a viewer's marks: setState, then the canvas updated (not added again)
         const objects = repr.renderObjects.length;
         repr.setState({ overpaint });
         canvas.update(repr);

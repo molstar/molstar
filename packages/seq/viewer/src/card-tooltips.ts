@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location } from '@molstar/seqx-core/query';
-import type { RangesLay, TooltipOut, TooltipPart, TooltipRow, ValuesLay } from '@molstar/seqx-core/render';
-import { type TooltipContext, tooltipsAt } from '@molstar/seqx-core/render/tooltips';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
+import type { Location } from '@molstar/seq-core/query';
+import type { RangesLay, TooltipOut, TooltipPart, TooltipRow, ValuesLay } from '@molstar/seq-core/render';
+import { type TooltipContext, tooltipsAt } from '@molstar/seq-core/render/tooltips';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 import type { CardAt, CardParts } from './card-provider.js';
 
 // The spec's tooltips on the card (_spec/README.md "Hover card", Tooltips): the body of the built-in `seq:tooltips`

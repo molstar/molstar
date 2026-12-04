@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
+import type { ExampleView } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -16,8 +16,8 @@ import {
   printedSpec,
 } from '../../features/editing/compose.js';
 import { followSvg } from '../../follow-svg.js';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 import { holdReadout, readout } from './compose.js';
 
 // A Complex view with its edits: the viewer, a button an edit (one
@@ -47,7 +47,7 @@ const Row = 'display: flex; gap: var(--msui-space-2); align-items: center; flex-
 const Mono = 'margin: 0; font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono);';
 
 class ComplexEditRoot extends UiElement<ComplexEditModel> {
-  static readonly tag = 'seqx-complex-edit-root';
+  static readonly tag = 'seq-complex-edit-root';
 
   protected render(model: ComplexEditModel): HTMLElement {
     const root = document.createElement('div');

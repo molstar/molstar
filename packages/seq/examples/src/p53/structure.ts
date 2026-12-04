@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers } from '@molstar/seq-core/lang';
 import { addDomains, P53 } from './data.js';
 
 // p53's structure: PDB 2OCJ, four copies of the DNA-binding domain

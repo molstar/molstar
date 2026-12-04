@@ -5,8 +5,8 @@
  */
 
 import { CategoryColumn, isColumn, isNode, type Node, type Value } from '@molstar/core/repr/tree';
-import { isColorSpelling } from '@molstar/seqx-core/theme/spelling';
-import { ChannelWords, ClauseKinds, PaletteKinds, ThemeChannels, ThemeForms } from '@molstar/seqx-core/theme/forms';
+import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
+import { ChannelWords, ClauseKinds, PaletteKinds, ThemeChannels, ThemeForms } from '@molstar/seq-core/theme/forms';
 
 // The checks of a layer's channel slots the description cannot make (_spec/README.md "Themes", Forms; the
 // `seq.lang.theme.*` codes): a value of the channel's kind, colors that read, a scale that exists, edges and stops in

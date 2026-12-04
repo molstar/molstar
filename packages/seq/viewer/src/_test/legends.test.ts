@@ -10,13 +10,13 @@
 // color keeping the others'); the scheme picker's fitting schemes; the reader's substitution redraws without a patch.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ThemingBehavior } from '../behaviors/theming.js';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
-import { toMolLegend } from '@molstar/seqx-core/theme';
+import { toMolLegend } from '@molstar/seq-core/theme';
 import { legendRows } from '../legends.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';

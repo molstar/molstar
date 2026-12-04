@@ -19,13 +19,13 @@ import {
   type PairsLay,
   PlacePoint,
   recordDrawLists,
-} from '@molstar/seqx-core/render';
-import { ComplexViews } from '@molstar/seqx-examples';
-import { Data, entryLigands, ligand } from '@molstar/seqx-examples/complex/data';
-import { transplantUnit } from '@molstar/seqx-examples/complex/units';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/render';
+import { ComplexViews } from '@molstar/seq-examples';
+import { Data, entryLigands, ligand } from '@molstar/seq-examples/complex/data';
+import { transplantUnit } from '@molstar/seq-examples/complex/units';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession } from '../../features/editing/compose.js';
 import { atpForm, toggleAtpForm } from '../complex/compose.js';

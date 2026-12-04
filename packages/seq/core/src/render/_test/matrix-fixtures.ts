@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** The matrix's states system and the section's positions system. */
 export const States = '/data/gt/(states)';

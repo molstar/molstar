@@ -36,7 +36,7 @@ import { failure, IndexHint, refuse, wholeSource } from './internal/answers.js';
 import { wholeLines } from './internal/whole-lines.js';
 import { textBytes } from './internal/text.js';
 
-// The BED family (_spec/README.md "Data", BED family), the opt-in runtime `@molstar/seqx-core/runtimes/bed`: BED (BED3
+// The BED family (_spec/README.md "Data", BED family), the opt-in runtime `@molstar/seq-core/runtimes/bed`: BED (BED3
 // to BED12, `bed N+M` by `fields`), bedGraph, BEDPE and chrom.sizes. BED and bedGraph read whole, or by region at level
 // 1 through a tabix `index` (`bed-indexed.ts`, loaded then), by one line parser either way; BEDPE read whole and indexed
 // by both ends; chrom.sizes a coverage of lengths. Positions as the formats write them (base 0, ends exclusive): the

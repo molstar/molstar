@@ -8,8 +8,8 @@
 // carry no fields, so the filter is not applied to them: said once, `seq.render.pairs.filter` (info). Zoomed in to the
 // items the filter applies and nothing is said; a layer with no filter says nothing either.
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import type { PairsLay } from '../pairs.js';
 import { settle } from './helpers.js';

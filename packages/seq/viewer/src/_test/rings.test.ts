@@ -9,7 +9,7 @@
 // pieces; a pan or a zoom asked of the detail moving the ring's window (`follow.followerMoves: lead`, EC-114); a ring
 // following a detail; a rotated linear view panned across its origin.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { SpecModel } from '../models/spec.js';
 import { ViewModel } from '../models/view.js';

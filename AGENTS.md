@@ -1,32 +1,31 @@
 # Mol\*
 
 Mol\* is a library and set of apps for viewing and analyzing molecular structures and volumes. This branch line is
-**v6**: a pnpm workspace of ESM packages, explicit plugin composition, per-app builds, and a new UI (Prism) with an
-optional AI assistant. Start with the [v6 summary](.v6/designs/summary.md), the
+**v6**: a pnpm workspace of ESM packages, explicit plugin composition, per-app builds, and a new viewer (Struct\*): a
+headless plugin and its default UI. Start with the [v6 summary](.v6/designs/summary.md), the
 [workspace guide](.v6/plans/workspace-usage.md) and the [checklist](.v6/plans/checklist.md) (what is done and what is
 not).
 
 ## Where things are
 
-| Path                                         | What                                                                                                                                                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/{core,io,model,graphics}`          | library layers, imports one way: `plugin → graphics → model → io → core`; state [_spec](packages/core/src/state/_spec/README.md), model [_spec](packages/model/_spec/README.md), io [_spec](packages/io/_spec/README.md) |
-| `packages/plugin/{core,ui,headless}`         | the plugin runtime, its classic React UI, Node capture                                                                                                                                                                   |
-| `packages/mvs/{builder,runtime}`             | MolViewSpec: standalone builder, Mol\* runtime                                                                                                                                                                           |
-| `packages/query-language`                    | MolScript and the PyMOL, VMD and Jmol transpilers                                                                                                                                                                        |
-| `packages/ui`                                | a JSX DOM runtime on core's reactive states (`@molstar/ui/dom`, [_spec](packages/ui/src/dom/_spec/README.md))                                                                                                            |
-| `packages/prism/*`                           | Prism, the new UI ([AGENTS.md](packages/prism/AGENTS.md), [_spec](packages/prism/viewer/_spec/README.md))                                                                                                                |
-| `packages/ai/*`                              | the agent harness and what runs on it ([AGENTS.md](packages/ai/AGENTS.md), [_spec](packages/ai/_spec/README.md))                                                                                                         |
-| `packages/sequences/*`                       | Seq\*, the sequence viewer and SeqViewSpec ([AGENTS.md](packages/sequences/AGENTS.md), [_spec](packages/sequences/_spec/README.md))                                                                                      |
-| `packages/extensions/`, `apps/`, `examples/` | each owns its dependencies and build                                                                                                                                                                                     |
-| `servers/`, `cli/`, `distributions/`         | servers, command-line packages, the `molstar` distribution                                                                                                                                                               |
-| `smoke/`                                     | packed-consumer and browser checks                                                                                                                                                                                       |
-| `apps/docs`                                  | the documentation site (Astro Starlight): the v5 and v6 docs in `src/content/docs/`                                                                                                                                      |
-| `storybook/`                                 | Storybook for the packages registered in `storybook/packages.ts` (stories in `_stories/` folders)                                                                                                                        |
-| `.v6/`                                       | v6-wide designs and plans (`designs/`, `plans/`); a package's own decisions are in its `_spec/`                                                                                                                          |
-| `.scaffolds/`                                | development scaffolds: a principles package, and one folder per scaffold (`seq/`: Seq\*'s designs, sources, work and records); agent context, never cited by code ([AGENTS.md](.scaffolds/AGENTS.md))                    |
-| `scripts/workspace/`                         | the package inventory (`inventory.json`) and the workspace checks                                                                                                                                                        |
-| `test-harness/`                              | the allocation, heap, scaling and timing guards the packages' opt-in tiers share (`@molstar/test-harness/*`, a dev dependency)                                                                                           |
+| Path                                         | What                                                                                                                                                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/{core,io,model,graphics}`          | library layers, imports one way: `plugin → graphics → model → io → core`; state [_spec](packages/core/src/state/_spec/README.md), model [_spec](packages/model/_spec/README.md), io [_spec](packages/io/_spec/README.md)     |
+| `packages/plugin/{core,ui,headless}`         | the plugin runtime, its classic React UI, Node capture                                                                                                                                                                       |
+| `packages/mvs/{builder,runtime}`             | MolViewSpec: standalone builder, Mol\* runtime                                                                                                                                                                               |
+| `packages/query-language`                    | MolScript and the PyMOL, VMD and Jmol transpilers                                                                                                                                                                            |
+| `packages/ui`                                | a JSX DOM runtime on core's reactive states (`@molstar/ui/dom`, [_spec](packages/ui/src/dom/_spec/README.md))                                                                                                                |
+| `packages/seq/*`                             | Seq\*, the sequence viewer ([AGENTS.md](packages/seq/AGENTS.md))                                                                                                                                                             |
+| `packages/extensions/`, `apps/`, `examples/` | each owns its dependencies and build                                                                                                                                                                                         |
+| `servers/`, `cli/`, `distributions/`         | servers, command-line packages, the `molstar` distribution                                                                                                                                                                   |
+| `smoke/`                                     | packed-consumer and browser checks                                                                                                                                                                                           |
+| `apps/docs`                                  | the documentation site (Astro Starlight): the v5 and v6 docs in `src/content/docs/`                                                                                                                                          |
+| `storybook/`                                 | Storybook for the packages registered in `storybook/packages.ts` (stories in `_stories/` folders)                                                                                                                            |
+| `.v6/`                                       | v6-wide designs and plans (`designs/`, `plans/`); a package's own decisions are in its `_spec/`                                                                                                                              |
+| `packages/struct/*`                          | Struct\*, the structure module: the headless plugin, its default UI and the app (`apps/struct-viewer`) ([AGENTS.md](packages/struct/AGENTS.md))                                                                              |
+| `.scaffolds/`                                | development scaffolds: a principles package, and one folder per scaffold (`seq/`: Seq\*'s, `struct/`: Struct\*'s designs, sources, work and records); agent context, never cited by code ([AGENTS.md](.scaffolds/AGENTS.md)) |
+| `scripts/workspace/`                         | the package inventory (`inventory.json`) and the workspace checks                                                                                                                                                            |
+| `test-harness/`                              | the allocation, heap, scaling and timing guards the packages' opt-in tiers share (`@molstar/test-harness/*`, a dev dependency)                                                                                               |
 
 ## Commands
 
@@ -40,13 +39,12 @@ pnpm dev:apps -- viewer    # one app in watch mode
 pnpm lint                  # Biome
 pnpm format                # Biome (code, JSON) and Prettier (Markdown, YAML, SCSS); format:check in CI
 pnpm test:unit             # the quick test lane (Vitest, ESM; one run for every package, `vitest.config.ts`)
-pnpm test:unit packages/ai # a folder or file filter; `pnpm test:watch` for watch mode
+pnpm test:unit packages/ui # a folder or file filter; `pnpm test:watch` for watch mode
 pnpm test                  # lint and the quick lane
 pnpm test:medium           # the medium lane; `pnpm test:native -- medium` with the native GL backend
 pnpm test:heavy            # the heavy lane (after `npx tsc -b`: its CLIs run built)
-pnpm test:live             # live agent runs on real models (opt in: keys in .env.local; costs money)
 pnpm check:workspace       # package boundaries, exports, imports, the inventory
-pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, prism/, ui-storybook/)
+pnpm deploy:local          # build, then the GitHub Pages folder in deploy/data (apps, struct-viewer/beta/, ui-storybook/)
 npx tsc -b                 # every project, by references
 ```
 
@@ -122,8 +120,7 @@ can hold its tests.
   on a PR labelled `visual tests` (`visual-tests.yml`).
 - **Not lanes**: the packages' opt-in tiers on the shared harness (`test-harness/`), by hand at checkpoints and never in
   CI: `test:perf` (allocation, the `*.quick.ts` cases: not the quick lane), `test:scaling`, `test:browser` and the heap
-  guards (`test:heap`, `*.heap.ts`). See the [Seq\*](packages/sequences/AGENTS.md) and [Prism](packages/prism/AGENTS.md)
-  guides.
+  guards (`test:heap`, `*.heap.ts`). See the [Seq\*](packages/seq/AGENTS.md) guide.
 - **Files share their worker's module registry** (`isolate: false`: importing the libraries again per file was about a
   third of the run's CPU). So a file restores the module state it changes (a registry, a config default);
   `vitest.setup.ts` restores spies, stubbed globals and env and real timers after every file, and disposes the root

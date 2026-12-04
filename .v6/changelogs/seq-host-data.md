@@ -1,4 +1,4 @@
-## Seq* (next): host data
+## Seq*: host data
 
 - Seq*: the Storybook's fake structure viewer serves PDB 2OCJ to a Seq* view through a data adapter (`withAdapter`)
   with no file read; its Drop chain edit reopens the source in place, and the view lists the issues a dropped unit

@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { theme } from '@molstar/seqx-core/lang';
+import { theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { keepHiddenLegends, layerName, viewLegends } from '../index.js';
 import { settle } from './helpers.js';
 import { moleculesSpec } from './molecules-fixtures.js';

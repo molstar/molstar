@@ -7,7 +7,7 @@
 // A test fixture: a heavy chain's start with Kabat and IMGT numberings (declared `numbering` children).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** A heavy chain's start, numbered twice: Kabat (an expression tag unnumbered, insertion codes) and IMGT. */
 export const H = 'EVQLVESGGGLVQPGGSLRL';

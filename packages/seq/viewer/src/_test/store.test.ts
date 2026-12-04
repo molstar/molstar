@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type FormatRuntime, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { type FormatRuntime, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { DomHost } from '@molstar/ui/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { viewerConfig } from '../config.js';

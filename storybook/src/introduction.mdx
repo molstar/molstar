@@ -1,0 +1,26 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Introduction" />
+
+# Mol\*
+
+Mol\* is a library and a set of apps for viewing and analyzing molecular structures and volumes.
+
+**Mol\* 6 is a rewrite** of the library as ESM packages grouped by layer (`@molstar/core`, `io`, `model`, `graphics`,
+and the plugin on top of them), with explicit plugin composition and a build per app. The packages import one way:
+plugin, graphics, model, io, core.
+
+## What is in this Storybook
+
+Three groups, in the sidebar's order; each opens on its own introduction.
+
+- **[Struct\*](?path=/docs/struct-viewer-docs-introduction--docs)** is the structure viewer, in beta: a headless plugin
+  that loads, draws and analyzes structures and volumes, a default UI over it, and the app that puts the two together.
+  Every action is a named command, so people, scripts and other apps drive it the same way.
+- **[Seq\*](?path=/docs/seq-docs-introduction--docs)** is the sequence viewer: a library for sequence pictures, with a
+  language for describing them, layers and layouts, navigators and data read by region.
+- **[UI](?path=/docs/ui-introduction--docs)** (`@molstar/ui`) is the component library both are built on: a small JSX
+  DOM runtime on reactive states, and the foundations (color, type, spacing, icons, motion) with the components and
+  views made from them.
+
+Switch themes in the toolbar; the stories and the pages follow it.

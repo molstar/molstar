@@ -31,8 +31,8 @@
       "private": false
     },
     {
-      "name": "@molstar/prism-viewer-app",
-      "path": "apps/prism-viewer",
+      "name": "@molstar/struct-viewer-app",
+      "path": "apps/struct-viewer",
       "kind": "app",
       "private": true
     },
@@ -67,8 +67,8 @@
       "private": false
     },
     {
-      "name": "@molstar/seqx-render-cli",
-      "path": "cli/seqx-render",
+      "name": "@molstar/seq-render-cli",
+      "path": "cli/seq-render",
       "kind": "cli",
       "private": true
     },
@@ -165,12 +165,6 @@
     {
       "name": "@molstar/bond-providers-example",
       "path": "examples/bond-providers",
-      "kind": "example",
-      "private": true
-    },
-    {
-      "name": "@molstar/minimal-prism-viewer-example",
-      "path": "examples/minimal-prism-viewer",
       "kind": "example",
       "private": true
     },
@@ -403,36 +397,6 @@
       "private": false
     },
     {
-      "name": "@molstar/ai",
-      "path": "packages/ai",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-ui",
-      "path": "packages/prism/ui",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-assistant",
-      "path": "packages/prism/assistant",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-stories",
-      "path": "packages/prism/stories",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/prism-viewer",
-      "path": "packages/prism/viewer",
-      "kind": "library",
-      "private": true
-    },
-    {
       "name": "@molstar/plugin-headless",
       "path": "packages/plugin/headless",
       "kind": "library",
@@ -524,61 +488,51 @@
     },
     {
       "name": "@molstar/seq-core",
-      "path": "packages/sequences/core",
+      "path": "packages/seq/core",
+      "kind": "library",
+      "private": true,
+      "pinnedBy": ["@molstar/seq-storybook"]
+    },
+    {
+      "name": "@molstar/struct-plugin",
+      "path": "packages/struct/plugin",
+      "kind": "library",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-viewer",
+      "path": "packages/struct/viewer",
       "kind": "library",
       "private": true
     },
     {
       "name": "@molstar/seq-viewer",
-      "path": "packages/sequences/viewer",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-nightingale",
-      "path": "packages/sequences/nightingale",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-scripts",
-      "path": "packages/sequences/scripts",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seq-storybook",
-      "path": "packages/sequences/storybook",
-      "kind": "storybook",
-      "private": true
-    },
-    {
-      "name": "@molstar/seqx-core",
-      "path": "packages/seq/core",
-      "kind": "library",
-      "private": true
-    },
-    {
-      "name": "@molstar/seqx-viewer",
       "path": "packages/seq/viewer",
       "kind": "library",
-      "private": true
+      "private": true,
+      "pinnedBy": ["@molstar/seq-storybook"]
     },
     {
-      "name": "@molstar/seqx-examples",
+      "name": "@molstar/seq-examples",
       "path": "packages/seq/examples",
       "kind": "library",
       "private": true
     },
     {
-      "name": "@molstar/seqx-ext-rondo",
+      "name": "@molstar/seq-ext-rondo",
       "path": "packages/seq/ext-rondo",
       "kind": "library",
       "private": true
     },
     {
-      "name": "@molstar/seqx-storybook",
+      "name": "@molstar/seq-storybook",
       "path": "packages/seq/storybook",
+      "kind": "storybook",
+      "private": true
+    },
+    {
+      "name": "@molstar/struct-storybook",
+      "path": "packages/struct/storybook",
       "kind": "storybook",
       "private": true
     }

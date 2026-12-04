@@ -5,18 +5,18 @@
  */
 
 import { readFileSync } from 'node:fs';
-import type { Box } from '@molstar/seqx-core/render';
-import { ExampleViews, type ExampleView } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
+import type { Box } from '@molstar/seq-core/render';
+import { ExampleViews, type ExampleView } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
 import {
   HeaderEntryNames,
   type HeadersParams,
   type HeaderGeometry,
   type HeaderTarget,
-} from '@molstar/seqx-viewer/header-entries';
-import { type UiHistory, uiHistory } from '@molstar/seqx-viewer/ui-history';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-viewer/header-entries';
+import { type UiHistory, uiHistory } from '@molstar/seq-viewer/ui-history';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColorByEntry, colorByBehavior } from '../../../support/host-adapter.js';
 import { fakeClock } from '../../structure-link/_test/open.js';

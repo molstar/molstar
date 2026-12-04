@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews } from '@molstar/seqx-examples';
-import { legendRows } from '@molstar/seqx-viewer/legends';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { FeatureViews } from '@molstar/seq-examples';
+import { legendRows } from '@molstar/seq-viewer/legends';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 

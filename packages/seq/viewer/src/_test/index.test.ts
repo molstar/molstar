@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { LanguageVersion } from '@molstar/seqx-core';
+import { LanguageVersion } from '@molstar/seq-core';
 import { ViewerLanguageVersion } from '../index.js';
 
 describe('the viewer entry', () => {

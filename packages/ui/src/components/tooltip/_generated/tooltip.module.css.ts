@@ -27,10 +27,11 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
   text-overflow: ellipsis;
   pointer-events: none;
   animation: msui-tooltip-tooltip-in var(--msui-motion-fast) var(--msui-ease);
+  border: 0;
+  margin: 0;
   line-height: 1.3;
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0 auto auto 0;
   overflow: hidden;
 
   &[hidden] {

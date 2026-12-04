@@ -5,10 +5,10 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import { SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import {
   type GridLay,

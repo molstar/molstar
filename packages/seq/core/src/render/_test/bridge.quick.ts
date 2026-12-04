@@ -12,7 +12,7 @@ import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { drawView, type FrameInput, type Hit, hitView } from '../index.js';
 import type { RibbonsLay } from '../pairs-ribbons.js';
-import { SeqRuntime } from '@molstar/seqx-core/data';
+import { SeqRuntime } from '@molstar/seq-core/data';
 import { bridgeSpec, randomBridgePairs } from './bridge-fixtures.js';
 import { AlnLength, randomAlignments, regionBridgeSpec } from './bridge-region-fixtures.js';
 import { BottomSection, ChrLength, sideBlocks, sidesBridgeSpec, TopSection } from './bridge-sides-fixtures.js';

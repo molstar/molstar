@@ -8,7 +8,7 @@
 // nearest a drawn major first), each where it clears what is drawn; its scratch kept between layouts, so a fit allocates
 // nothing once warm. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { H, Imgt } from '../../resolve/_test/antibody.js';

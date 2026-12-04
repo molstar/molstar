@@ -15,6 +15,7 @@ speak about the same thing (package rules, tests, headers, the changelog) the ro
 | [principles/](principles/README.md) | the principles package, shared by every scaffold: rule modules, patterns, skills, the three package checks; copied from its upstream, edited only as its manifest's provenance says |
 | [_method/](_method/README.md) | the method: templates for a work folder's files and a design, and the checks every scaffold runs on itself (`--instance .scaffolds/<name>`) |
 | [seq/](seq/AGENTS.md) | Seq\*'s scaffold (`packages/seq`): its manifest and own modules, sources, designs, records, work folders and its own check |
+| [struct/](struct/AGENTS.md) | Struct\*'s scaffold (`packages/struct`, `apps/struct-viewer`): its manifest, sources, designs, records and work folders |
 
 One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README says: `AGENTS.md`, `status.md`,
 `principles/README.md` (the manifest), `_skills/<name>/`, `sources/`, `design/`, `records/`, `execution/`, `_checks/`.
@@ -44,8 +45,8 @@ One folder per scaffold, `.scaffolds/<name>/`, laid out as the method's README s
   `no-design-citations` check fails all three in the code it governs; specs and comments elsewhere are held to it by
   review. Outside `.scaffolds/`, only the root `AGENTS.md`'s table and the governed package's
   `AGENTS.md` point at a scaffold. Another scaffold's designs may cite one.
-- **A module moves into the package when a second scaffold needs it.** A scaffold's own principles modules (Seq\*'s
-  `queries` and `agent-interface`, from meso\*) stay in its instance until then (the author, 2026-11-23: "keep inside
+- **A module moves into the package when a second scaffold needs it.** A scaffold's own principles module (Seq\*'s
+  `agent-interface`, from meso\*) stays in its instance until then (`queries` moved on 2026-11-25; before that the author, 2026-11-23: "keep inside
   for now, once we have more scaffolds we generalize"). Likewise a scaffold's own check moves into `_method/_checks/`
   when a second scaffold needs it, and the rules an instance's fold-backs add stand in its manifest until the package
   takes them.

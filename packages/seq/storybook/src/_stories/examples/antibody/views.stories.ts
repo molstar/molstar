@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { AntibodyViews } from '@molstar/seqx-examples';
+import { AntibodyViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { complexEditStory } from '../complex/edit-root.js';
 import { exampleStory } from '../example-root.js';
-import { LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
+import { LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
 import {
   bookmark,
   bookmarkLines,

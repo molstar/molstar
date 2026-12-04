@@ -5,7 +5,7 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import {
   blockSpan,
   placeOfUnit,
@@ -14,7 +14,7 @@ import {
   type ResolvedView,
   sameBlocks,
   unitOfPlace,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { DefaultRenderConfig, type RenderConfig } from './config.js';
 import { Anchor, DrawLists, EmphasisPasses, NoColor, type PassName, type PassWriter, Round } from './draw-lists.js';
 import { RenderIssues } from './issues.js';

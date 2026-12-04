@@ -13,10 +13,10 @@
 // @module-tag medium
 
 import type { Node } from '@molstar/core/repr/tree';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome, loadTooltips } from '@molstar/seqx-core/resolve';
-import { type ExampleView, ExampleViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome, loadTooltips } from '@molstar/seq-core/resolve';
+import { type ExampleView, ExampleViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 import { sweepHover } from './hover-sweep.js';
@@ -30,7 +30,7 @@ beforeAll(async () => {
   await loadBridges();
   // the tooltips' door, landed before the first view (the fake clock waits on no import)
   await loadTooltips();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

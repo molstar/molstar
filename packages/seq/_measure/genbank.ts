@@ -8,4 +8,4 @@
 // read whole; the protocol, issues and tree it imports are every viewer's already, so `sizes.mjs` leaves them out of
 // this row). Bundled by `sizes.mjs`, never run.
 
-export { GenbankRuntime } from '@molstar/seqx-core/runtimes/genbank';
+export { GenbankRuntime } from '@molstar/seq-core/runtimes/genbank';

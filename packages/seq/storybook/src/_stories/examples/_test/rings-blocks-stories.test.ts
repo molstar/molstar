@@ -16,9 +16,9 @@ import {
   hitView,
   type RingPlacement,
   recordDrawLists,
-} from '@molstar/seqx-core/render';
-import { ComplexViews, PlasmidViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/render';
+import { ComplexViews, PlasmidViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

@@ -5,10 +5,10 @@
  */
 
 import type { Issue, Value } from '@molstar/core/repr/tree';
-import { matchLeaves, readNewick } from '@molstar/seqx-core/data/alignment-readers';
-import type { Key, Location } from '@molstar/seqx-core/query';
-import type { Channel, MeasureEntry } from '@molstar/seqx-core/theme/index';
-import type { Axis, ResolvedLayer } from '@molstar/seqx-core/view';
+import { matchLeaves, readNewick } from '@molstar/seq-core/data/alignment-readers';
+import type { Key, Location } from '@molstar/seq-core/query';
+import type { Channel, MeasureEntry } from '@molstar/seq-core/theme/index';
+import type { Axis, ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { channelForms, type LayerChannels, PlainDatum } from './channels.js';
 import { type RenderConfig } from './config.js';

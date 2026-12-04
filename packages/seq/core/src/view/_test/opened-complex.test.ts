@@ -9,9 +9,9 @@
 // (a unit dropped leaves its place, one gained takes one), the complex dropped said once; one rebuild a node version.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type NodeEntry, nodeKey } from '@molstar/seqx-core/data';
-import { structureNodes } from '@molstar/seqx-core/io/structure';
-import { checkSeqSpec, createSeqSpec } from '@molstar/seqx-core/lang';
+import { type NodeEntry, nodeKey } from '@molstar/seq-core/data';
+import { structureNodes } from '@molstar/seq-core/io/structure';
+import { checkSeqSpec, createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { Source, zincFinger } from '../../io/_test/fixtures.js';
 import { resolveSpec } from '../../resolve/model.js';

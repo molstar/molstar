@@ -13,7 +13,7 @@
 // fit view, zoomed onto one copy and across a tile edge; hit as its pair, carets too; canvas and SVG alike.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { drawListsToSvg, type Frame, hitView, type PairsLay, PlacePoint } from '../index.js';
 import { BigRuntime } from './fixtures.js';

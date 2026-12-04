@@ -10,9 +10,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { makeDir } from '@molstar/core/util/make-dir';
 import { encodeTarHeader, END_OF_TAR } from './tar.js';
+import { contentDispositionFilename } from './filename.js';
 import * as zlib from 'zlib';
 
 export interface ResultWriter {
+  /** Starts a file of `size` bytes in an archive (tarball writers only). */
   beginEntry(name: string, size: number): void;
   endEntry(): void;
   writeBinary(data: Uint8Array): boolean;
@@ -40,6 +42,19 @@ function trackCancellation(res: express.Response) {
 
 export interface WebResutlWriter extends ResultWriter {
   doError(code?: number, message?: string): void;
+}
+
+/** A tar entry's header; throws for a name the header cannot hold (non-ASCII, or over 100 bytes without a `/`). */
+function tarEntryHeader(name: string, size: number) {
+  const header = encodeTarHeader({ name, size });
+  if (!header) throw new Error(`'${name}' cannot be the name of a tar entry.`);
+  return header;
+}
+
+/** The zeros that fill an entry's data up to a 512-byte block (`%`, not `& 511`: sizes may exceed 32 bits). */
+function tarEntryPadding(size: number) {
+  const rest = size % 512;
+  return rest ? END_OF_TAR.subarray(0, 512 - rest) : undefined;
 }
 
 export class SimpleResponseResultWriter implements WebResutlWriter {
@@ -76,7 +91,7 @@ export class SimpleResponseResultWriter implements WebResutlWriter {
       'Content-Type': this.isBinary ? 'application/octet-stream' : 'text/plain; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'X-Requested-With',
-      'Content-Disposition': `${this.isDownload ? 'attachment' : 'inline'}; filename="${this.fn}"`,
+      'Content-Disposition': `${this.isDownload ? 'attachment' : 'inline'}; filename="${contentDispositionFilename(this.fn)}"`,
     });
   }
 
@@ -108,11 +123,17 @@ export class SimpleResponseResultWriter implements WebResutlWriter {
   ) {}
 }
 
+/**
+ * A tar.gz archive, one entry per query. The 200 goes out with the first entry: an error before it is answered with its
+ * status, an error after it aborts the response, so that the client sees a failed download and not an archive that
+ * merely lacks the rest (errors of a single query are its entry's error data block, not errors of the writer).
+ */
 export class TarballResponseResultWriter implements WebResutlWriter {
-  private ended = false;
-  private headerWritten = false;
-  private stream = zlib.createGzip({ level: 6, memLevel: 9, chunkSize: 16 * 16384 });
+  /** `idle`: nothing sent; `streaming`: the 200 sent and entries going out; `done`: ended, answered or aborted. */
+  private state: 'idle' | 'streaming' | 'done' = 'idle';
+  private stream: zlib.Gzip | undefined = void 0;
   private entrySize = 0;
+  private inEntry = false;
   private connection = trackCancellation(this.res);
 
   isCancelled() {
@@ -120,63 +141,84 @@ export class TarballResponseResultWriter implements WebResutlWriter {
   }
 
   beginEntry(name: string, size: number) {
-    this.writeHeader();
-    const header = encodeTarHeader({ name, size });
+    const header = tarEntryHeader(name, size);
+    this.start();
+    if (this.state !== 'streaming') return;
     this.entrySize = size;
-    this.stream.write(header);
+    this.inEntry = true;
+    this.stream!.write(header);
   }
 
   endEntry() {
-    const size = this.entrySize & 511;
-    if (size) this.stream.write(END_OF_TAR.slice(0, 512 - size));
+    if (this.state !== 'streaming') return;
+    const padding = tarEntryPadding(this.entrySize);
+    if (padding) this.stream!.write(padding);
+    this.inEntry = false;
   }
 
   doError(code = 404, message = 'Not Found.') {
-    if (!this.headerWritten) {
-      this.headerWritten = true;
+    if (this.state === 'idle') {
+      this.state = 'done';
       this.res.status(code).send(message);
+      return;
     }
-    this.end();
+    if (this.state === 'streaming') {
+      this.state = 'done';
+      // the archive cannot say so: without its end the client sees a failed download
+      this.stream!.destroy();
+      this.res.destroy();
+    }
   }
 
-  private writeHeader() {
-    if (this.headerWritten) return;
+  private start() {
+    if (this.state !== 'idle') return;
+    this.state = 'streaming';
 
-    this.stream.pipe(this.res, { end: true });
-    // gone clients leave the gzip stream unpiped and unfinished: free its native memory now, not at GC
-    this.res.on('close', () => {
-      if (!this.res.writableFinished) this.stream.destroy();
-    });
-
-    this.headerWritten = true;
+    // created here: an error answer or a skipped job needs no gzip stream (and its native memory)
+    const stream = zlib.createGzip({ level: 6, memLevel: 9, chunkSize: 16 * 16384 });
+    this.stream = stream;
     this.res.writeHead(200, {
       'Content-Type': 'application/tar+gzip',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'X-Requested-With',
-      'Content-Disposition': `inline; filename="${this.fn}"`,
+      'Content-Disposition': `attachment; filename="${contentDispositionFilename(this.fn)}"`,
+    });
+    stream.pipe(this.res, { end: true });
+    // gone clients leave the gzip stream unpiped and unfinished: free its native memory now, not at GC
+    this.res.on('close', () => {
+      if (!this.res.writableFinished) stream.destroy();
     });
   }
 
+  // Written right away, as `SimpleResponseResultWriter` does (see there): waiting for a slow client between entries
+  // would hold one of the few job slots for as long as the client takes.
   writeBinary(data: Uint8Array) {
-    this.writeHeader();
-    return !!this.stream.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+    if (this.state !== 'streaming') return false;
+    return !!this.stream!.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
   }
 
   writeString(data: string) {
-    this.writeHeader();
-    return !!this.stream.write(data);
+    if (this.state !== 'streaming') return false;
+    return !!this.stream!.write(data);
   }
 
   end() {
-    if (this.ended) return;
-    this.ended = true;
-
-    if (!this.headerWritten) {
+    if (this.state === 'done') return;
+    if (this.state === 'idle' && this.connection.cancelled) {
+      this.state = 'done';
+      this.res.end();
       return;
     }
-
-    this.stream.write(END_OF_TAR);
-    this.stream.end();
+    if (this.inEntry) {
+      // ended inside an entry: its size is in the header already, the archive would be corrupt
+      this.doError(500);
+      return;
+    }
+    // no entries yet (all of them skipped): still an archive, an empty one
+    this.start();
+    this.state = 'done';
+    this.stream!.write(END_OF_TAR);
+    this.stream!.end();
   }
 
   constructor(
@@ -234,14 +276,15 @@ export class TarballFileResultWriter implements ResultWriter {
   private entrySize = 0;
 
   beginEntry(name: string, size: number) {
-    const header = encodeTarHeader({ name, size });
+    const header = tarEntryHeader(name, size);
+    this.open();
     this.entrySize = size;
     this.stream.write(header);
   }
 
   endEntry() {
-    const size = this.entrySize & 511;
-    if (size) this.stream.write(END_OF_TAR.slice(0, 512 - size));
+    const padding = tarEntryPadding(this.entrySize);
+    if (padding) this.stream.write(padding);
   }
 
   open() {

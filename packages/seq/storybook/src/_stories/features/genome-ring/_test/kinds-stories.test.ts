@@ -5,15 +5,15 @@
  */
 
 import { resolveAddress } from '@molstar/core/repr/tree';
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { ColorMode, describeRondo, Kind, type RondoLay } from '@molstar/seqx-ext-rondo';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { ColorMode, describeRondo, Kind, type RondoLay } from '@molstar/seq-ext-rondo';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample, turnUntil } from '../../../examples/_test/draw-checks.js';
-import { legendRows } from '@molstar/seqx-viewer/legends';
+import { legendRows } from '@molstar/seq-viewer/legends';
 import { hideKind, kindLayer, kindsOf, ringStoryView } from '../views.js';
 
 // Features/Genome Ring's kinds of links, headless on a fake clock as the stories compose them (a viewer with

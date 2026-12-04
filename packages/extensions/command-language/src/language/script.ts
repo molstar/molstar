@@ -30,7 +30,7 @@ export type ExecResult =
     }
   | { readonly ok: false; readonly message: string; readonly hint?: string };
 
-/** Where commands run (_spec §5): the Prism viewer's API, or a test's fake. */
+/** Where commands run (_spec §5): Struct*'s commands (§11.1), or a test's fake. */
 export interface ScriptHost {
   /** What names mean now (read once a submission). */
   env(): ScriptEnv;

@@ -6,11 +6,11 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { RingViews, registry, ringSpec } from '@molstar/seqx-examples/genomes/ring/views';
-import { rondo, type RondoLay, rondoRing } from '@molstar/seqx-ext-rondo';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import type { ExampleView } from '@molstar/seq-examples';
+import { RingViews, registry, ringSpec } from '@molstar/seq-examples/genomes/ring/views';
+import { rondo, type RondoLay, rondoRing } from '@molstar/seq-ext-rondo';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { toyContigs, toyKaryotype } from '../genome/views.js';
 
 // The genome ring's stories (Design › Genome ring, its defaults): the showcase's views (`RingViews`) and the

@@ -10,10 +10,10 @@
 // flag as described, on the zinc finger and 1EHZ (quick) through the mmCIF runtime's own reading of the file.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type NodeEntry, nodeKey } from '@molstar/seqx-core/data';
-import { type StructureDescription, structureNodes } from '@molstar/seqx-core/io/structure';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { buildOverlay, nodeAddress, resolveSpec } from '@molstar/seqx-core/resolve';
+import { type NodeEntry, nodeKey } from '@molstar/seq-core/data';
+import { type StructureDescription, structureNodes } from '@molstar/seq-core/io/structure';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { buildOverlay, nodeAddress, resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { Source, zincFinger } from '../../io/_test/fixtures.js';
 import { mmcifDescription } from '../../runtimes/mmcif-description.js';

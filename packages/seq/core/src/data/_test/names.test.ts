@@ -185,6 +185,9 @@ describe('a seq source’s nodes found by key', () => {
   });
 
   it('a delayed source finds after its delay, and an abort rejects at once', async () => {
+    // the index's lazy chunk loaded first: its first import is I/O, which no fake timer advances (run first, shuffled,
+    // the find would answer after the test looked)
+    await import('../seq-node-keys.js');
     vi.useFakeTimers();
     try {
       // real timers, faked: the store's clock as a test drives it

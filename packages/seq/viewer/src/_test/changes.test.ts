@@ -9,7 +9,7 @@
 // preview, the session, what is shown without the spec, or nothing); and undo touches only spec patches.
 
 import { hashNode, type Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditingBehavior } from '../behaviors/editing.js';
 import { type ChangeKind, changeKindOf } from '../commands.js';

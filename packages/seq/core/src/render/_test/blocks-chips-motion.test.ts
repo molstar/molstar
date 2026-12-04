@@ -10,8 +10,8 @@
 // chips in text flowing like words; a pill on a ring's letters; the chips' floor (half the width at most, their labels
 // elided); the pill's hairline (dark), ink (4.5:1) and SVG rect; a label that does not fit its block elided or dropped.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { contrastRgba } from '@molstar/seqx-core/theme/index';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { contrastRgba } from '@molstar/seq-core/theme/index';
 import { describe, expect, it } from 'vitest';
 import {
   type BlockPlacement,

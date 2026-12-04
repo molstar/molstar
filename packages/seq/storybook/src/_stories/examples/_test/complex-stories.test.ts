@@ -11,13 +11,13 @@
 // ligands' arcs and refs, the confidence read from AlphaFold DB's files; every view in both themes, canvas and SVG.
 
 import { readFileSync } from 'node:fs';
-import { DarkTokens, type GridLay, type PairsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { ComplexViews } from '@molstar/seqx-examples';
-import { copiesScale } from '@molstar/seqx-examples/complex/blocks';
-import { Data, entryLigands, Files } from '@molstar/seqx-examples/complex/data';
-import { nodeFixtureAssets, PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { Describer } from '@molstar/seqx-viewer/describe';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, type GridLay, type PairsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { ComplexViews } from '@molstar/seq-examples';
+import { copiesScale } from '@molstar/seq-examples/complex/blocks';
+import { Data, entryLigands, Files } from '@molstar/seq-examples/complex/data';
+import { nodeFixtureAssets, PackageFolder } from '@molstar/seq-examples/node-assets';
+import { Describer } from '@molstar/seq-viewer/describe';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession, historyRows } from '../../features/editing/compose.js';

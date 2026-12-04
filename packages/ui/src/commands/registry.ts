@@ -206,7 +206,10 @@ export class CommandRegistry<Ctx> {
     const groups = this.#groups.value
       .filter((g) => parentOf(g.parent) === id)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const commands = this.#commands.value.filter((c) => parentOf(c.group) === id);
+    // a stable sort: equal orders keep their registration order
+    const commands = this.#commands.value
+      .filter((c) => parentOf(c.group) === id)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     return { groups, commands };
   }
 
@@ -219,41 +222,48 @@ export class CommandRegistry<Ctx> {
     });
   }
 
-  /** Makes the stale lazy commands; each contribution's swap is one change of the lists. */
+  /**
+   * Makes the stale lazy commands, every contribution's swap in one change of the lists (commands §4.2): one made later
+   * reads the commands of one made before it, so a make derived from the lists settles in the same change.
+   */
   #make(): void {
     if (this.#making || !this.#staleCount) return;
     this.#making = true;
     try {
-      for (const lazy of this.#lazy) {
-        if (!lazy.stale) continue;
-        lazy.stale = false;
-        this.#staleCount--;
-        // A make that throws (or an id already taken) is said here, not to the read that asked: the lists stay as they
-        // are, and the next change tries again.
-        try {
-          const made = lazy.source.make();
-          if (!made) continue;
-          batch(() => {
-            lazy.drop?.();
-            lazy.drop = undefined;
-            lazy.ids = new Set();
-            const dropGroups = this.registerGroups(made.groups);
-            let dropCommands: () => void;
-            try {
-              dropCommands = this.register(made.commands);
-            } catch (e) {
-              dropGroups();
-              throw e;
-            }
-            lazy.drop = () => batch(() => (dropCommands(), dropGroups()));
-            lazy.ids = new Set(made.commands.map((c) => c.id));
-          });
-        } catch (e) {
-          console.error('Lazy commands could not be made:', e);
-        }
-      }
+      batch(() => this.#makeEach());
     } finally {
       this.#making = false;
+    }
+  }
+
+  #makeEach(): void {
+    for (const lazy of this.#lazy) {
+      if (!lazy.stale) continue;
+      lazy.stale = false;
+      this.#staleCount--;
+      // A make that throws (or an id already taken) is said here, not to the read that asked: the lists stay as they
+      // are, and the next change tries again.
+      try {
+        const made = lazy.source.make();
+        if (!made) continue;
+        batch(() => {
+          lazy.drop?.();
+          lazy.drop = undefined;
+          lazy.ids = new Set();
+          const dropGroups = this.registerGroups(made.groups);
+          let dropCommands: () => void;
+          try {
+            dropCommands = this.register(made.commands);
+          } catch (e) {
+            dropGroups();
+            throw e;
+          }
+          lazy.drop = () => batch(() => (dropCommands(), dropGroups()));
+          lazy.ids = new Set(made.commands.map((c) => c.id));
+        });
+      } catch (e) {
+        console.error('Lazy commands could not be made:', e);
+      }
     }
   }
 

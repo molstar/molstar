@@ -13,8 +13,9 @@ import {
   readSeq,
   type SeqData,
   seqToValue,
-} from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { itWithin } from '@molstar/test-harness/timing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGenome } from '../genome.js';
 import { resolveSpec, sourceLengths } from '../model.js';
@@ -376,22 +377,26 @@ describe('inline pairs, grids and matrices over an assembly', () => {
     expect(systems).toEqual(['a1', 'a2', 'a3', 'c1', 'c2', 'c3']);
   });
 
-  it('a grid over 3,400 one-base scaffolds serves the pairs with values alone; a pair past the bound refused unread', () => {
-    const b = createSeqSpec();
-    const n = 3400;
-    const seqs = Array.from({ length: n }, (_, i) => ({ name: `scaffold_${i}`, length: 1 }));
-    const g = b.data.assembly('g', assembly('S', [...seqs, { name: 'chrBig', length: 5000 }], { order: 'source' }));
-    const names = [...seqs.map((q) => q.name), 'chrBig'];
-    b.data.grid('h', { x: g, values: names.map(() => 1), x_name: names, y_name: names });
-    const t = performance.now();
-    const m = resolveSpec(b.build());
-    const a = m.annotations.get('/data/h')!;
-    const value = (a.access as { source: { value: unknown } }).source.value;
-    const data = readSeq(value as never).data!;
-    expect(data.pairs.length).toBe(n);
-    expect(performance.now() - t).toBeLessThan(2000);
-    expect(m.issues.filter((i) => i.code === 'seq.resolve.grid.size').map((i) => i.message)).toEqual([
-      "A sequence pair's grid of 25000000 values is past 16777216",
-    ]);
-  });
+  itWithin(
+    'a grid over 3,400 one-base scaffolds serves the pairs with values alone; a pair past the bound refused unread',
+    (within) => {
+      const b = createSeqSpec();
+      const n = 3400;
+      const seqs = Array.from({ length: n }, (_, i) => ({ name: `scaffold_${i}`, length: 1 }));
+      const g = b.data.assembly('g', assembly('S', [...seqs, { name: 'chrBig', length: 5000 }], { order: 'source' }));
+      const names = [...seqs.map((q) => q.name), 'chrBig'];
+      b.data.grid('h', { x: g, values: names.map(() => 1), x_name: names, y_name: names });
+      const spec = b.build();
+      const { m, data } = within(2000, () => {
+        const m = resolveSpec(spec);
+        const a = m.annotations.get('/data/h')!;
+        const value = (a.access as { source: { value: unknown } }).source.value;
+        return { m, data: readSeq(value as never).data! };
+      });
+      expect(data.pairs.length).toBe(n);
+      expect(m.issues.filter((i) => i.code === 'seq.resolve.grid.size').map((i) => i.message)).toEqual([
+        "A sequence pair's grid of 25000000 values is past 16777216",
+      ]);
+    },
+  );
 });

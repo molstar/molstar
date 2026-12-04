@@ -8,7 +8,7 @@
 // "Behaviors", Cursor; EC-154, amended): ← → and ↑ ↓ cross from a block's last position to the next block's first, and
 // stay at the ends, as the cursor of a row of blocks does.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';

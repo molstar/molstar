@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type NavigatorExport, NavigatorSvgExport } from '@molstar/seqx-core/render/navigator-export';
+import { type NavigatorExport, NavigatorSvgExport } from '@molstar/seq-core/render/navigator-export';
 import type { Node } from '@molstar/core/repr/tree';
-import { isSquareNavigator } from '@molstar/seqx-core/render/navigator-square-kind';
-import { withViewKind } from '@molstar/seqx-core/resolve';
-import type { ResolvedNavigator, ResolvedView } from '@molstar/seqx-core/view';
+import { isSquareNavigator } from '@molstar/seq-core/render/navigator-square-kind';
+import { withViewKind } from '@molstar/seq-core/resolve';
+import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
 import { loadSquare, type NavigatorDef, NavigatorModel, SquareDoor, squareLoaded } from './navigator.js';
 import type { SeqViewer } from './viewer.js';
 

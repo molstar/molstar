@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { HeadersBehavior } from '@molstar/seqx-viewer/behaviors/headers';
-import type { NavigatorModel } from '@molstar/seqx-viewer/navigator';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { HeadersBehavior } from '@molstar/seq-viewer/behaviors/headers';
+import type { NavigatorModel } from '@molstar/seq-viewer/navigator';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { ribbonsOf, strongestStem } from './views.js';
 
 // The genome ring stories' gestures (Features/Genome Ring, the square and the stem menu): each an opening a story runs

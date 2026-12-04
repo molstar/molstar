@@ -19,14 +19,13 @@ import { Structure } from '@molstar/model/model/structure';
 import { to_mmCIF } from '@molstar/model/model/structure/export/mmcif';
 import { ROOT } from './common.js';
 
-const PRISM = 'packages/prism/viewer/src/sequence/molstar/_test/fixtures/structures';
 /** 1.2k–11.5k atoms: protein–ligand, protein–DNA, multi-chain, an AlphaFold model; 5.3k atoms on average */
 export const MANY_SOURCES = [
   'data/examples/1cbs_full.bcif',
-  `${PRISM}/1tup.bcif`,
-  `${PRISM}/2ocj.bcif`,
-  `${PRISM}/2xwr.bcif`,
-  `${PRISM}/AF-P04637-F1-model_v6.bcif`,
+  'data/examples/1tup.bcif',
+  'data/examples/2ocj.bcif',
+  'data/examples/2xwr.bcif',
+  'data/examples/AF-P04637-F1-model_v6.bcif',
   'data/examples/7qpd.fw2.cif',
 ];
 

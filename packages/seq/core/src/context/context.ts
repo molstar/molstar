@@ -6,9 +6,15 @@
 
 import type { Issue, Node } from '@molstar/core/repr/tree';
 import { type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
-import type { AssetReader, FormatRuntime } from '@molstar/seqx-core/data';
-import { runtimesByFormat } from '@molstar/seqx-core/data/channels';
-import { checkSeqSpec, type SpecBounds, specBounds } from '@molstar/seqx-core/lang';
+import {
+  type AssetPolicy,
+  type AssetReader,
+  HeadlessAssetPolicy,
+  policyAssets,
+} from '@molstar/core/util/assets-policy';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { runtimesByFormat } from '@molstar/seq-core/data/channels';
+import { checkSeqSpec, type SpecBounds, specBounds } from '@molstar/seq-core/lang';
 import {
   type QueryExtensionEntry,
   type QueryExtensions,
@@ -17,7 +23,7 @@ import {
   type QueryOperatorEntry,
   type QueryPropertyEntry,
   queryExtensions,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import {
   type RenderConfig,
   type RenderConfigOverrides,
@@ -38,10 +44,10 @@ import {
   createTextMetrics,
   NoAssets,
   refuseMuteTypes,
-} from '@molstar/seqx-core/render';
-import { type ResolveConfig, resolveSpec, type StaticModel } from '@molstar/seqx-core/resolve';
-import { checkMatcherNames, type SearchMatcherEntry } from '@molstar/seqx-core/search/entries';
-import type { SchemeEntry, SchemeRegistry } from '@molstar/seqx-core/theme';
+} from '@molstar/seq-core/render';
+import { type ResolveConfig, resolveSpec, type StaticModel } from '@molstar/seq-core/resolve';
+import { checkMatcherNames, type SearchMatcherEntry } from '@molstar/seq-core/search/entries';
+import type { SchemeEntry, SchemeRegistry } from '@molstar/seq-core/theme';
 import {
   BuiltInLayerKinds,
   type LayerKinds,
@@ -49,8 +55,7 @@ import {
   type ResolvedView,
   resolveView,
   resolveViews,
-} from '@molstar/seqx-core/view';
-import { type AssetPolicy, HeadlessAssetPolicy, policyAssets } from './assets.js';
+} from '@molstar/seq-core/view';
 import { checkExtensions, type ExtensionTables, type SeqExtension } from './extension.js';
 
 // The headless composition (_spec/README.md "Context"): what a render needs, listed in one place: the registry (the

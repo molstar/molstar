@@ -7,8 +7,8 @@
 // Size entry 1, reading a spec: decode JSON, validate, resolve. Bundled by `sizes.mjs`, never run.
 
 import { parseJson } from '@molstar/core/repr/codecs/json';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 
 export function readSpec(json: string) {
   const decoded = parseJson(json);

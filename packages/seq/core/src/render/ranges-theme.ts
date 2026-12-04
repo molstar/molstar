@@ -6,7 +6,7 @@
 
 import { CategoryColumn } from '@molstar/core/repr/tree';
 import type { ItemRows } from './items.js';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import type { LayoutContext } from './layer-type.js';
 import { rangesColorFallback } from './layer-color.js';
 import { withAlpha } from './tokens.js';

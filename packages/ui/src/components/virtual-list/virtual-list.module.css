@@ -62,7 +62,7 @@
 }
 
 .enter {
-  animation: msui-reveal-fade var(--msui-motion-base) var(--msui-ease-in-out);
+  animation: msui-reveal-fade var(--msui-enter);
 }
 
 /* In a scroll area at the panel's edge (ScrollArea `edge`): the content's end padding is the scrollbar's gutter, and the

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/structure (_spec/README.md "Structures"): the translation between Seq*'s Locations and a
+// @molstar/seq-core/structure (_spec/README.md "Structures"): the translation between Seq*'s Locations and a
 // structure's units, for a host wiring a structure viewer beside a sequence view. A library, not a port: plain data in
 // and out, no structure viewer's types, nothing registered. Named re-exports only.
 

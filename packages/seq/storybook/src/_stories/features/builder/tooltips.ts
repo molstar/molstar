@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // Words on rendered marks: `views.tooltip` for every view, `view.tooltip` for one. By data, a node's items speak their
 // own fields; by range, a table's rows speak on every mark they cover. Markdown is the template's; values are text.

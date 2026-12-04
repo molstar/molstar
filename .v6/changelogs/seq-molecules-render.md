@@ -1,4 +1,4 @@
-## Seq* (next): molecules drawn
+## Seq*: molecules drawn
 
 - A section `of` a complex shows a block per unit: polymers first, then branched, ligand and ion (water left out);
   copies merge into one `×N` block.

@@ -6,10 +6,10 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
-import { type HiddenTrack, hiddenTrackName } from '@molstar/seqx-core/render';
-import { idRunOf } from '@molstar/seqx-core/lang/check';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { tracksOf } from '@molstar/seqx-core/view';
+import { type HiddenTrack, hiddenTrackName } from '@molstar/seq-core/render';
+import { idRunOf } from '@molstar/seq-core/lang/check';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { tracksOf } from '@molstar/seq-core/view';
 
 /** A track the spec hides, with the section it is in (`SeqViewer.hiddenTracks`). */
 export interface HiddenTrackEntry extends HiddenTrack {

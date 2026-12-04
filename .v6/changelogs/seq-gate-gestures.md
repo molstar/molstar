@@ -1,4 +1,4 @@
-## Seq* (next): several ranges in one selection, followers that lead
+## Seq*: several ranges in one selection, followers that lead
 
 - Several ranges in one selection: Cmd/Ctrl+drag adds a range, Alt/Option+drag removes one, Shift+click, Shift+drag
   and Shift+arrows extend only the range the anchor is in (`selection.extendScope`: `range`; `selection` for the old

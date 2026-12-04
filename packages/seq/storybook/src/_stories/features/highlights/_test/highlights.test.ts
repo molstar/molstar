@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens, recordDrawLists, type SeqTokens } from '@molstar/seqx-core/render';
+import { DarkTokens, LightTokens, recordDrawLists, type SeqTokens } from '@molstar/seq-core/render';
 
 type TokenName = keyof SeqTokens['colors'];
-import { P53Views } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeViewer } from '../../selection/compose.js';

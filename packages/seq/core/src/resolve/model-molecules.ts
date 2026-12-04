@@ -9,7 +9,7 @@
 // compounds by code. The model's build calls it with its own placing, caching and refs.
 
 import { categoryColumn, type Issue, issueOf, type Node, printAddress, type Value } from '@molstar/core/repr/tree';
-import { inlineSeq, type RangesList, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
+import { inlineSeq, type RangesList, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
 import { type PairsData, readPairs } from './held.js';
 import { ResolveIssues } from './issues.js';
 import type { AccessPlan, AnnotationEntry, LinkEnds, ResolveConfig, SystemEntry } from './model.js';

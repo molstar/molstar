@@ -24,7 +24,7 @@ import type { MemberLabels } from './grid-members.js';
 import { MemberHooks } from '../members-hooks.js';
 import { type PlacePoint, StripPlacement } from './strips.js';
 import { clampWindow, sameWindow, TracksNav } from './tracks.js';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import type { NavContext, PlaceContext, SectionLayoutType, SectionNav } from './types.js';
 
 // the anchors as numbers read once: a draw reads no property of an imported object

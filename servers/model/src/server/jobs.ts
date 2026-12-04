@@ -6,7 +6,14 @@
  */
 
 import { UUID } from '@molstar/core/util';
-import { getQueryByName, type QueryDefinition, type QueryName, type QueryParams, type Encoding } from './api.js';
+import {
+  getQueryByName,
+  normalizeJsonQueryParams,
+  type QueryDefinition,
+  type QueryName,
+  type QueryParams,
+  type Encoding,
+} from './api.js';
 import { LinkedList } from '@molstar/core/data/generic';
 import type { ResultWriter } from '@molstar/model-server/utils/writer';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
@@ -35,9 +42,12 @@ export interface JobDefinition {
   options?: { outputFilename?: string; binary?: boolean; tarball?: boolean; encoding?: Encoding };
 }
 
+/** The local API's source: the entry id is the path or URL of the input. */
+export const LocalSourceId = '_local_';
+
 export interface JobEntry {
   job: Job;
-  sourceId: '_local_' | string;
+  sourceId: typeof LocalSourceId | string;
   entryId: string;
   key: string;
 
@@ -46,16 +56,50 @@ export interface JobEntry {
   modelNums?: number[];
   copyAllCategories: boolean;
   transform?: Mat4;
+  /** The name of the entry's file in a tarball, as requested (`tarEntryName` makes it safe); a default one otherwise. */
+  filename?: string;
 }
 
 interface JobEntryDefinition<Name extends QueryName> {
-  sourceId?: string; // = '_local_',
+  sourceId?: string; // = LocalSourceId,
   entryId: string;
   queryName: Name;
   queryParams: QueryParams<Name>;
   modelNums?: number[];
   copyAllCategories: boolean;
   transform?: Mat4;
+  filename?: string;
+}
+
+/**
+ * The source of a web request's entry, `defaultSource` when none is given. The local source is refused: it takes the
+ * entry id for a path or URL, so a client naming it could read any file on the server or have it fetch any URL.
+ */
+export function webSourceId(dataSource: unknown, defaultSource: string): string {
+  if (dataSource === void 0 || dataSource === null || dataSource === '') return defaultSource;
+  if (typeof dataSource !== 'string') throw new HttpError(400, `'data_source' must be a string.`);
+  if (dataSource === LocalSourceId) throw new HttpError(400, `Unsupported data_source '${dataSource}'.`);
+  return dataSource;
+}
+
+/**
+ * Ligand formats (sdf, mol, mol2) are for `ligand` queries only, and a mol file holds one molecule (several go into a
+ * tarball). Checked before a job runs: the request fails (400) before anything is sent, not after the first files of a
+ * tarball.
+ */
+export function checkEncodingSupported(entries: JobEntry[], encoding: Encoding, tarball = false) {
+  if (encoding !== 'sdf' && encoding !== 'mol' && encoding !== 'mol2') return;
+  for (const e of entries) {
+    if (e.queryDefinition.niceName !== 'Ligand') {
+      throw new HttpError(
+        400,
+        `The '${encoding}' encoding is only available for 'ligand' queries ('${e.queryDefinition.name}' given).`,
+      );
+    }
+  }
+  if (encoding === 'mol' && !tarball && entries.length > 1) {
+    throw new HttpError(400, `A 'mol' file holds one molecule: use 'sdf' or 'mol2' for several, or a tarball.`);
+  }
 }
 
 export interface ResultWriterParams {
@@ -70,8 +114,9 @@ export function JobEntry<Name extends QueryName>(definition: JobEntryDefinition<
   const queryDefinition = getQueryByName(definition.queryName);
   if (!queryDefinition) throw new HttpError(400, `Query '${definition.queryName}' is not supported.`);
 
-  const normalizedParams = definition.queryParams;
-  const sourceId = definition.sourceId || '_local_';
+  // REST params come normalized already, and pass unchanged
+  const normalizedParams = normalizeJsonQueryParams(queryDefinition, definition.queryParams);
+  const sourceId = definition.sourceId || LocalSourceId;
 
   return {
     job: void 0 as any,
@@ -83,6 +128,7 @@ export function JobEntry<Name extends QueryName>(definition: JobEntryDefinition<
     modelNums: definition.modelNums,
     copyAllCategories: !!definition.copyAllCategories,
     transform: definition.transform,
+    filename: definition.filename,
   };
 }
 

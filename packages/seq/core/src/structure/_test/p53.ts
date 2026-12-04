@@ -9,7 +9,7 @@
 // unobserved ends, a zinc per chain, and optionally an `alignment`-like map of the same pair. Synthetic letters.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 
 export const Up = '/data/p53';
 export const Ent = '/data/ent';

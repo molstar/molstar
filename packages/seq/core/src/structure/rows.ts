@@ -10,14 +10,14 @@
 // EC-169). Ungated: a representation is written once, not a frame.
 
 import { CategoryColumn, type Atom, type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
+import type { Want } from '@molstar/seq-core/data';
 import {
   type LayerSource,
   readTiles,
   type StoreReader,
   type TileContext,
   type TileRead,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import {
   EmptyLocation,
   type Location,
@@ -25,8 +25,8 @@ import {
   type PartInput,
   type QueryModel,
   rangesLocation,
-} from '@molstar/seqx-core/query';
-import { type AnnotationEntry, overlayQueryModel } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/query';
+import { type AnnotationEntry, overlayQueryModel } from '@molstar/seq-core/resolve';
 import { StructureSyncIssues } from './issues.js';
 import { type StructureBinding, type StructureModel, type StructureReads, structureReads } from './model.js';
 import { type StructureTarget, toUnits } from './units.js';

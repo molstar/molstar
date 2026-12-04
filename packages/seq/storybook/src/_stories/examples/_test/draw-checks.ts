@@ -4,16 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seqx-core/data';
-import { type Frame, type RangesLay, recordDrawLists } from '@molstar/seqx-core/render';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { uiHistory } from '@molstar/seqx-viewer/ui-history';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
+import { type Frame, type RangesLay, recordDrawLists } from '@molstar/seq-core/render';
+import type { ExampleView } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { uiHistory } from '@molstar/seq-viewer/ui-history';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { withViewRegistry } from '../view-registry.js';

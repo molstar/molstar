@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Fuzzy matching (commands §4.3): command titles, aliases, presets and a field's choices.
+// The UI's text matching: fuzzy matching (commands §4.3: command titles, aliases, presets and a field's choices), and a
+// search's words (styles §8: a form's search, Help's over keys). No imports: every layer reads it.
 
 /** Subsequence match, case-insensitive: letters in order; start, word-start and contiguous hits score more. */
 export function fuzzyScore(text: string, query: string): number | undefined {
@@ -47,4 +48,28 @@ export function matchPositions(text: string, query: string): number[] {
     j++;
   }
   return j === q.length ? at : [];
+}
+
+/**
+ * The words of a (normalized) search a level does not match: a search's words may each match at any level of a row's
+ * path (a settings group, a nested group, the row's own label or description), so "perf qua" finds Performance ›
+ * Quality. Each level takes the words its text contains and passes the rest down; nothing left: the level shows whole.
+ */
+export function searchRest(text: string, q: string): string {
+  if (!q) return q;
+  const t = text.toLowerCase();
+  if (!q.includes(' ')) return t.includes(q) ? '' : q;
+  return q
+    .split(' ')
+    .filter((w) => w && !t.includes(w))
+    .join(' ');
+}
+
+/**
+ * Whether a search takes a text: every word of the search (trimmed, any case, any order) is in it, as a form's search
+ * reads a row (`searchRest`); blank takes every text. Help's search over keys and its Basics reads the same way.
+ */
+export function searchTakes(text: string, query: string): boolean {
+  const q = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  return !q || !searchRest(text, q);
 }

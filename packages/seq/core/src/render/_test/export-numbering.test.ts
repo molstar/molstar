@@ -10,11 +10,11 @@
 // export said it settled with no tick drawn.
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { encodeSeq, FastaRuntime, inlineSeq, SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { encodeSeq, FastaRuntime, inlineSeq, SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { viewSources } from '../export.js';
 import { renderSvg } from '../render-svg.js';
 

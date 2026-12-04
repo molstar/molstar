@@ -9,20 +9,20 @@
 // allocates nothing once warm (the projector's answers kept for the store's version; the hover's projection for its
 // version). By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import type { Hit } from '@molstar/seqx-core/render';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { NewSection } from '@molstar/seqx-examples/across/liftover';
-import { AcrossViews } from '@molstar/seqx-examples/across/views';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { Hit } from '@molstar/seq-core/render';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { NewSection } from '@molstar/seq-examples/across/liftover';
+import { AcrossViews } from '@molstar/seq-examples/across/views';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { quickCase } from '@molstar/test-harness/quick';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 const view = AcrossViews.find((v) => v.id === 'across-liftover')!;

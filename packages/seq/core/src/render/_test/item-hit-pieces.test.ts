@@ -8,7 +8,7 @@
 // across the origin and its other piece, whatever is in view; a repeated key elsewhere (exons of one gene) is not one.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay } from '../index.js';
 import { settle } from './helpers.js';

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
-import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
+import type { ExampleView } from '@molstar/seq-examples';
+import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -33,7 +33,7 @@ function section(title: string, body: HTMLElement): HTMLElement {
 }
 
 class HighlightsRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-highlights-root';
+  static readonly tag = 'seq-highlights-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

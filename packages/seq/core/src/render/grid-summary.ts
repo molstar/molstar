@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
+import type { Location } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 import { keeps, type Triangle } from './grid.js';
 
 // A summary of a view's grids over a rect (_spec/README.md "Render", The grid layer, A summary over a rect).

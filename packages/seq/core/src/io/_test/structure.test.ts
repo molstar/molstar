@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { validateAndNormalize } from '@molstar/core/repr/schema';
 import { hashNode, type Node, nodesEqual } from '@molstar/core/repr/tree';
-import { checkDataNode, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seqx-core/lang';
+import { checkDataNode, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DefaultStructureLimits, type StructureDescription, structureNodes } from '../structure.js';
 import { permuted, Source, withoutChain, zincFinger, zincFingerNodes } from './fixtures.js';

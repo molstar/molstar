@@ -8,9 +8,9 @@
 // A click on a matrix cell selects its item as a ranges click does (_spec/README.md "Behaviors"): the matrix's y is
 // its states, not a grid's second axis, so the click is no grid cell.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { partOf } from '@molstar/seqx-core/query';
-import type { MatrixLay } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { partOf } from '@molstar/seq-core/query';
+import type { MatrixLay } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';

@@ -9,9 +9,9 @@
 // their first position), placement as the inverse of hit-testing in both, hits naming their block, the rings layout's
 // arcs, a follow across blocks of several systems refused, drawing against the data.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { type BlockPlacement, type Frame, hitView, PlacePoint, type RingPlacement } from '../index.js';
 import { settle } from './helpers.js';
@@ -182,7 +182,7 @@ describe('blocks on a ring', () => {
   });
 
   it('a section of blocks on several systems neither follows nor is followed', async () => {
-    const { createSeqSpec } = await import('@molstar/seqx-core/lang');
+    const { createSeqSpec } = await import('@molstar/seq-core/lang');
     const b = createSeqSpec({ title: 'follow blocks' });
     const a = b.data.sequence('a', { alphabet: 'protein', letters: 'ACDEFGHIKL' });
     const c = b.data.sequence('c', { alphabet: 'protein', letters: 'MNPQRSTVWY' });

@@ -11,8 +11,8 @@
 // past the window taken `reach` past it so an arc moves continuously; `split` against a brute force; `maxArcs`; chords
 // on a ring; arcs between blocks and a caret for an end not shown; the pairs as dots, mirrored and by kind.
 
-import { location, rangesLocation } from '@molstar/seqx-core/query';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { location, rangesLocation } from '@molstar/seq-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   crosses,

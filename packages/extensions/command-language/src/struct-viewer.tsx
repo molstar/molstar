@@ -1,0 +1,32 @@
+/** @jsxImportSource @molstar/ui/dom */
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructViewerExtension } from '@molstar/struct-viewer';
+import { chunkView } from '@molstar/struct-viewer/places';
+import { CommandLanguageId, ConsoleTabId } from './struct/stub.js';
+
+// The command language's Struct* viewer part (_spec §11.2; extensions' two entries): the Console, a rail tab always
+// shown (the conditional rail tab place, no `when`), named "PyMOL / VMD console" (what it is: "Console" alone reads as
+// a log). Its view is a chunk, loaded at the first open with the plugin part it draws.
+
+/** Loads the Console's chunk (once; a test or a host may load it ahead). */
+export const loadConsole = () => import('./struct/console-view.js');
+
+export const CommandLanguageViews: StructViewerExtension = {
+  id: CommandLanguageId,
+  places: [
+    {
+      place: 'rail-tab',
+      id: ConsoleTabId,
+      label: 'PyMOL / VMD console',
+      icon: 'terminal',
+      dock: 'foot',
+      fill: true,
+      view: chunkView(() => loadConsole().then((m) => m.ConsoleTabView), 'The console'),
+    },
+  ],
+};

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { Hsl } from '@molstar/core/util/color/spaces/hsl';
 import { Rgb } from '@molstar/core/util/color/spaces/rgb';
@@ -132,7 +133,7 @@ export function parseColorAlpha(text: string): readonly [color: number, alpha: n
 
 /** `0xRRGGBB` as `#rrggbb`. */
 export function colorHex(color: number): string {
-  return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
+  return Color.toHexStyle(Color(color & 0xffffff));
 }
 
 /**

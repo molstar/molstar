@@ -9,8 +9,8 @@
 // a hit on a cell, an arc or a caret allocates no hit object, the pairs on split copies too. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import {

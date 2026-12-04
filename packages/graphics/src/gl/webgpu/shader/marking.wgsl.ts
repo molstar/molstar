@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
@@ -148,7 +149,10 @@ fn getTracedShading(baseLuminance: f32, shadedLuminance: f32, fogAlpha: f32) -> 
 }
 `;
 
-/** Marking edges, fill and dimming of one sample; the shading's reads and helpers by the variant's defines */
+/**
+ * Marking edges, fill and dimming of one sample; the shading's reads and helpers by the variant's defines. A tone read
+ * across a highlight|select seam is resolved as overlay.frag's `resolveKind` says.
+ */
 export const overlay_wgsl = (d: DefineLookup) => /* wgsl */ `
 ${depth_wgsl}
 ${packing_wgsl}
@@ -159,8 +163,18 @@ ${texture_read_wgsl('tTransparentDepth')}
 ${d('dMarkingShading_ssao') ? overlay_ssao_wgsl(d) : ''}
 ${d('dMarkingShading_traced') ? overlay_traced_wgsl : ''}
 
+fn kindAt(m: vec4<f32>) -> f32 {
+    let c = 1.0 - m.r;
+    return select((m.b - m.r) / max(c, 0.001), -1.0, c < 0.25);
+}
+fn resolveKind(k: f32, n: vec4<f32>) -> f32 {
+    if (abs(k - 0.5) > 0.33) { return k; }
+    if (max(max(n.x, n.y), max(n.z, n.w)) > 0.83) { return 1.0; }
+    return select(k, 0.0, any(abs(n - 0.08) < vec4<f32>(0.09)));
+}
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), highlight
+// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
 fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let texSizeInv = uObject.uTexSizeInv;
     let edgeScale = uObject.uEdgeScale;
@@ -187,9 +201,8 @@ fn getEdge(coords: vec2<f32>) -> vec4<f32> {
 
     let visibility = select(0.0, 1.0, marked.x > 0.5);
     let mask = read_tMaskTexture(coords).r;
-    let marker = select(0.0, 1.0, marked.y > 0.5);
     let fogAlpha = marked.z;
-    return vec4<f32>(visibility, mask, marker, edge * fogAlpha);
+    return vec4<f32>(visibility, mask, resolveKind(marked.y, vec4<f32>(kindAt(m1), kindAt(m2), kindAt(m3), kindAt(m4))), edge * fogAlpha);
 }
 
 fn unpackMarkingOpacity(g: f32) -> f32 {
@@ -218,10 +231,13 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         let m = read_tMaskTexture(coords);
         let coverage = 1.0 - m.r;
         if (coverage > 0.0) {
-            let marked = clamp((m.gba - m.r) / max(coverage, 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
-            let isHighlight = marked.y > 0.5;
-            fillRgb = select(uObject.uSelectFillColor, uObject.uHighlightFillColor, isHighlight);
-            let fillStrength = select(uObject.uSelectFillStrength, uObject.uHighlightFillStrength, isHighlight);
+            var marked = clamp((m.gba - m.r) / max(coverage, 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
+            if (abs(marked.y - 0.5) < 0.33) {
+                let o = vec3<f32>(uObject.uTexSizeInv, 0.0);
+                marked.y = resolveKind(marked.y, vec4<f32>(kindAt(read_tMaskTexture(coords + o.xz)), kindAt(read_tMaskTexture(coords - o.xz)), kindAt(read_tMaskTexture(coords + o.zy)), kindAt(read_tMaskTexture(coords - o.zy))));
+            }
+            fillRgb = select(select(select(uObject.uSelectFillColor, uObject.uMarkSecondaryFillColor, marked.y > 0.17), uObject.uMarkPrimaryFillColor, marked.y > 0.5), uObject.uHighlightFillColor, marked.y > 0.83);
+            let fillStrength = select(uObject.uSelectFillStrength, uObject.uHighlightFillStrength, marked.y > 0.17);
             fillFogAlpha = marked.z;
             // marked.x: 1.0 = hidden, 0.0 = visible; without depth test every marked texel reads as hidden
             let visibility = select(1.0, 0.0, uObject.uDepthTest != 0u && marked.x > 0.5);
@@ -279,13 +295,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     var edgeAlpha = 0.0;
     if (e.a > 0.0) {
         let edgeValue = e.rgb;
-        let isHighlight = edgeValue.z > 0.5;
-        edgeRgb = select(uObject.uSelectEdgeColor, uObject.uHighlightEdgeColor, isHighlight);
+        edgeRgb = select(select(select(uObject.uSelectEdgeColor, uObject.uMarkSecondaryEdgeColor, edgeValue.z > 0.17), uObject.uMarkPrimaryEdgeColor, edgeValue.z > 0.5), uObject.uHighlightEdgeColor, edgeValue.z > 0.83);
         if (edgeValue.y <= 0.5) {
             edgeRgb *= uObject.uInnerEdgeFactor;
         }
         edgeAlpha = select(1.0, uObject.uGhostEdgeStrength, edgeValue.x > 0.5) * e.a;
-        edgeAlpha *= select(uObject.uSelectEdgeStrength, uObject.uHighlightEdgeStrength, isHighlight);
+        edgeAlpha *= select(uObject.uSelectEdgeStrength, uObject.uHighlightEdgeStrength, edgeValue.z > 0.17);
     }
 
     // premultiplied, so that partially covered pixels are not weighted by alpha twice; dim, fill, edge from bottom to top

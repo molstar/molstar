@@ -7,7 +7,7 @@
 // A tracks section past its cap: the fixture its tests and its allocation case share.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** A ruler and `n` gene tracks of one feature each; `height` the section's own. */
 export function geneTracks(n = 30, height?: number | 'content'): Node {

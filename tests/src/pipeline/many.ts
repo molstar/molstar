@@ -58,7 +58,7 @@ const allocMode = args.includes('--alloc');
 const meshMode = args.includes('--mesh');
 const preset = arg('preset', 'auto')!;
 const represet = arg('represet', 'polymer-cartoon')!;
-/** none: every commit notifies (plugin API scripts); each: one data transaction per structure; stage: one per stage (Prism's load.files) */
+/** none: every commit notifies (plugin API scripts); each: one data transaction per structure; stage: one per stage (a viewer's open of many files) */
 const transaction = arg('transaction', 'none') as 'none' | 'each' | 'stage';
 const quality = arg('quality');
 const fixtureDir = arg('fixtures', path.join(ROOT, 'tests/build/pipeline/fixtures/many'))!;

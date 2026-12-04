@@ -8,9 +8,9 @@
 // once its axes' lengths are the source's, not dropped at resolve; a section of blocks over such sequences has its
 // axis from their coverages, never pending once the sources are open.
 
-import { inlineSeq, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { inlineSeq, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import type { GridLay } from '../index.js';
 import { settle } from './helpers.js';

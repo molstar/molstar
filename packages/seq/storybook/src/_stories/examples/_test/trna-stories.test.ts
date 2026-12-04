@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { theme } from '@molstar/seqx-core/lang';
-import { evaluateQuery, partOf } from '@molstar/seqx-core/query';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { theme } from '@molstar/seq-core/lang';
+import { evaluateQuery, partOf } from '@molstar/seq-core/query';
 import {
   DarkTokens,
   type GridLay,
@@ -19,14 +19,14 @@ import {
   recordDrawLists,
   type RowsLay,
   viewLegends,
-} from '@molstar/seqx-core/render';
-import { TrnaViews } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { DerivedData } from '@molstar/seqx-examples/trna/derived-data';
-import { ModifiedResidues } from '@molstar/seqx-examples/trna/data';
-import { ModifiedRef, without } from '@molstar/seqx-examples/trna/trna';
-import type { UiHistory } from '@molstar/seqx-viewer/ui-history';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/render';
+import { TrnaViews } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { DerivedData } from '@molstar/seq-examples/trna/derived-data';
+import { ModifiedResidues } from '@molstar/seq-examples/trna/data';
+import { ModifiedRef, without } from '@molstar/seq-examples/trna/trna';
+import type { UiHistory } from '@molstar/seq-viewer/ui-history';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

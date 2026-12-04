@@ -10,9 +10,9 @@
 // (the source opened and names no system after the sequence) is said once it opened.
 
 import type { Issue } from '@molstar/core/repr/tree';
-import { inlineSeq, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import { inlineSeq, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { shownModelIssues } from '../model-issues.js';

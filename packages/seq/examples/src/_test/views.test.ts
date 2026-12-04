@@ -8,14 +8,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { openModel, recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { openModel, recordDrawLists } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
 import { GeneFile, geneSeqText, P53 } from '../p53/data.js';
 import { RegionFile, regionSeqText, Transcripts } from '../p53/region.js';
 import { type ExampleView, ExampleViews } from '../views.js';
+import { canSymlink } from '@molstar/test-harness/platform';
 
 // Every view: built, validated, resolved, laid out with no unexpected issue, rendered to SVG; two keep a draw-list
 // record. A fixture file is compared with what generates it: `SEQ_RECORDS=update` writes records and fixtures again.
@@ -298,14 +299,15 @@ describe('the Node assets adapter', () => {
     await expect(read('fixtures/p53')).rejects.toThrow();
   });
 
-  it('refuses a link that leads out of the folder, by the real path', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'seqx-assets-'));
+  // links need a right Windows gives only in Developer Mode or to an administrator
+  it.skipIf(!canSymlink())('refuses a link that leads out of the folder, by the real path', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'seq-assets-'));
     try {
       mkdirSync(join(dir, 'fixtures'));
       writeFileSync(join(dir, 'secret.txt'), 'secret');
       writeFileSync(join(dir, 'fixtures', 'ok.txt'), 'fine');
       symlinkSync(join(dir, 'secret.txt'), join(dir, 'fixtures', 'link.txt'));
-      symlinkSync(dir, join(dir, 'fixtures', 'up'));
+      symlinkSync(dir, join(dir, 'fixtures', 'up'), 'junction');
       const reader = nodeFixtureAssets(dir).reader;
       const signal = new AbortController().signal;
       expect(await reader.readText('fixtures/ok.txt', signal)).toBe('fine');

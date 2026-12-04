@@ -12,9 +12,9 @@
 // field): numbers by value, text by code points, missing last, ties in data order. Made once a node and order, kept.
 
 import { CategoryColumn, exactAddress, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
-import { readNewick } from '@molstar/seqx-core/data/alignment-readers';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { MemberAxis, MemberOrder } from '@molstar/seqx-core/view';
+import { readNewick } from '@molstar/seq-core/data/alignment-readers';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { MemberAxis, MemberOrder } from '@molstar/seq-core/view';
 
 let Versions = 0;
 

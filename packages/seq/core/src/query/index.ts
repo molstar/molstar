@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/query: locations, element keys, the three result types and the first query forms as `repr` form
+// @molstar/seq-core/query: locations, element keys, the three result types and the first query forms as `repr` form
 // resolvers over a model of systems, numberings and annotations (_spec/README.md "Queries"); addresses resolved and printed back
 // ("Addressing").
 

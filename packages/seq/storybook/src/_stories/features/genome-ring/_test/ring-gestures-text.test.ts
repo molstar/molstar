@@ -10,9 +10,9 @@
 // "Show only", the square; the partner keys on their story. Read through the story's own render, the element its model
 // carries.
 
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
 import { describe, expect, it } from 'vitest';
-import { RingViews } from '@molstar/seqx-examples/genomes/ring/views';
+import { RingViews } from '@molstar/seq-examples/genomes/ring/views';
 import { exampleStory } from '../../../examples/example-root.js';
 import { KindsViews, RingStoryViews, ringStoryView } from '../views.js';
 

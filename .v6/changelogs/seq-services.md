@@ -1,4 +1,4 @@
-## Seq* (next): services in Storybook
+## Seq*: services in Storybook
 
 - Seq* storybook: Examples/Services composes UniProt, PDBe SIFTS and AlphaFold DB from recorded fixtures with a live
   switch through the asset policy's hosts; a lab's predictions onto a structure, addressing beside a fake structure

@@ -152,6 +152,13 @@ class PluginState extends PluginComponent {
 
   readonly snapshotParams = this.ev.behavior<PluginState.SnapshotParams>(PluginState.DefaultSnapshotParams);
 
+  /**
+   * Each snapshot `setSnapshot` applied, once its state is set and before its on-load commands: a story's step shown
+   * (the snapshot manager's current entry's own snapshot), an undo, a session. A host tells a step shown from an edit of
+   * the list by it: the list's edits set `current` without applying.
+   */
+  readonly snapshotApplied = this.ev<PluginState.Snapshot>();
+
   setSnapshotParams = (params?: PluginState.SnapshotParams) => {
     this.snapshotParams.next({ ...PluginState.DefaultSnapshotParams, ...params });
   };
@@ -159,8 +166,8 @@ class PluginState extends PluginComponent {
   private readonly customState = new Map<string, PluginState.CustomStateEntry>();
 
   /**
-   * Registers state owned by a component outside the plugin's own state (for example the sequence viewer of Prism,
-   * `'prism-viewer.sequence'`). `getSnapshot` writes `get()` of every registered key into `snapshot.custom`;
+   * Registers state owned by a component outside the plugin's own state (for example a viewer's sequence view,
+   * `'my-viewer.sequence'`). `getSnapshot` writes `get()` of every registered key into `snapshot.custom`;
    * `setSnapshot` calls `set` after the data tree is applied, with `undefined` when the snapshot has no value for the
    * key (reset to defaults). Transition frames do not apply it. Returns the unregister function; registering a key
    * twice throws.
@@ -322,6 +329,8 @@ class PluginState extends PluginComponent {
       });
     }
 
+    this.snapshotApplied.next(snapshot);
+
     if (
       typeof snapshot?.onLoadMarkdownCommands === 'object' &&
       Object.keys(snapshot.onLoadMarkdownCommands).length > 0
@@ -351,9 +360,10 @@ class PluginState extends PluginComponent {
     }
   }
 
-  private settingsUpdatedTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+  /** Cancels the scheduled `settingsUpdated` (counted as pending work until it fires). */
+  private cancelSettingsUpdated: (() => void) | undefined = undefined;
   private emitSettingsUpdated = () => {
-    this.settingsUpdatedTimer = undefined;
+    this.cancelSettingsUpdated = undefined;
     this.plugin.events.canvas3d.settingsUpdated.next(void 0);
   };
 
@@ -371,8 +381,12 @@ class PluginState extends PluginComponent {
       // frame would wake every settings reader at the scrub's rate.
       const settings = PD.normalizeParams(Canvas3DParams, frame.canvas3d.props, 'children');
       this.plugin.canvas3d.setProps(settings);
-      clearTimeout(this.settingsUpdatedTimer);
-      this.settingsUpdatedTimer = setTimeout(this.emitSettingsUpdated, SettingsUpdatedDebounceMs);
+      this.cancelSettingsUpdated?.();
+      this.cancelSettingsUpdated = this.plugin.pendingWork.schedule(
+        'canvas settings update',
+        this.emitSettingsUpdated,
+        SettingsUpdatedDebounceMs,
+      );
     }
     if (frame.camera?.current) {
       PluginCommands.Camera.Reset(this.plugin, {
@@ -429,7 +443,7 @@ class PluginState extends PluginComponent {
   }
 
   dispose() {
-    clearTimeout(this.settingsUpdatedTimer);
+    this.cancelSettingsUpdated?.();
     this.behaviors.cells.forEach((cell) => {
       if (PluginBehavior.Behavior.is(cell.obj)) {
         cell.obj.data.unregister?.();
@@ -516,8 +530,8 @@ namespace PluginState {
     transition?: StateTransition;
     onLoadMarkdownCommands?: Record<string, any>;
     /**
-     * Owner-keyed state registered with `PluginState.registerCustomState` (for example Prism's sequence viewer,
-     * `'prism-viewer.sequence'`). Keys nobody registered are kept as they are and ignored on restore.
+     * Owner-keyed state registered with `PluginState.registerCustomState` (for example a viewer's sequence view,
+     * `'my-viewer.sequence'`). Keys nobody registered are kept as they are and ignored on restore.
      */
     custom?: { [key: string]: unknown };
   }

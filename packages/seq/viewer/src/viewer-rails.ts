@@ -6,9 +6,9 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import { type RailRow, railRows, railSections } from '@molstar/seqx-core/render';
-import type { ResolvedNavigator, ResolvedView } from '@molstar/seqx-core/view';
-import { windowIdle } from '@molstar/seqx-viewer/behaviors/window';
+import { type RailRow, railRows, railSections } from '@molstar/seq-core/render';
+import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
+import { windowIdle } from '@molstar/seq-viewer/behaviors/window';
 import { ViewerIssues } from './issues.js';
 import { narrowedVersion, rowsRailsOf } from './narrowed.js';
 import type { NavigatorDef, NavigatorModel } from './navigator.js';

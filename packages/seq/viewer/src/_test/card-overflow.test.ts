@@ -11,7 +11,7 @@
 // a card with a link takes the pointer and is entered across the gap (EC-261), one without never takes it. Canvas-free:
 // the card's box as styled (jsdom lays nothing out).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BridgeMs, HoverCardProvider } from '../behaviors/hover-card.js';
@@ -59,7 +59,7 @@ describe('the card’s overflow', () => {
     const port = hoverCardOverlay()(host);
     const card: HoverCard = { title: 'p.R175H', rows: [{ label: 'CLNDISDB', value: LongValue }], text: '' };
     port.show(card, place, { lines: 3 });
-    const box = host.querySelector<HTMLElement>('.seqx-hover-card')!;
+    const box = host.querySelector<HTMLElement>('.seq-hover-card')!;
     expect(box.style.maxWidth).toBe(`${CardMaxPx}px`);
     const form = box.querySelector<HTMLElement>('.msui-form')!;
     expect(form.style.gridTemplateColumns).toBe('max-content minmax(0, 1fr)');
@@ -110,7 +110,7 @@ describe('the enterable card (EC-261)', () => {
     const port = hoverCardOverlay()(host);
     const plain: HoverCard = { title: 'x', rows: [{ label: 'Note', value: 'text' }], text: '' };
     port.show(plain, place, { lines: 3 });
-    const box = host.querySelector<HTMLElement>('.seqx-hover-card')!;
+    const box = host.querySelector<HTMLElement>('.seq-hover-card')!;
     expect(box.style.pointerEvents).toBe('none');
     const ran: string[] = [];
     const entered: string[] = [];

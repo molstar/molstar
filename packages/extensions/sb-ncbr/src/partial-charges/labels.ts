@@ -1,6 +1,6 @@
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import type { LociLabel } from '@molstar/plugin/state/manager/loci-label';
-import { SbNcbrPartialChargesPropertyProvider, hasPartialChargesCategories } from './property.js';
+import { readTypeId, SbNcbrPartialChargesPropertyProvider, hasPartialChargesCategories } from './property.js';
 import { Loci } from '@molstar/model/model/loci';
 import { PluginContext } from '@molstar/plugin/context';
 import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
@@ -26,7 +26,7 @@ export function SbNcbrPartialChargesLociLabelProvider(ctx: PluginContext): LociL
       const atomId = StructureProperties.atom.id(loc);
       const { typeIdToAtomIdToCharge, typeIdToResidueToCharge } = data;
 
-      const typeId = SbNcbrPartialChargesPropertyProvider.props(model).typeId;
+      const typeId = readTypeId(model);
       const showResidueCharge = granularity === 'residue';
       const charge = showResidueCharge
         ? typeIdToResidueToCharge.get(typeId)?.get(atomId)

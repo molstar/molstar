@@ -115,27 +115,37 @@ defineStyles('components/transfer-function/transfer-function.module.css', `@laye
 }
 
 .msui-transfer-function-handle {
-  top: var(--msui-space-1);
-  left: calc(-1 * var(--msui-space-2) / 2);
-  width: var(--msui-space-2);
-  height: var(--msui-space-3);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-stop, var(--msui-text-muted));
-  box-shadow: 0 0 0 1px var(--msui-surface),
-    0 0 0 2px color-mix(in oklab, var(--msui-text), transparent 60%);
+  top: 0;
+  left: calc(-1 * var(--msui-space-4) / 2);
+  width: var(--msui-space-4);
+  height: var(--msui-space-4);
   pointer-events: auto;
   cursor: pointer;
+  background: none;
   border: 0;
   outline: none;
   padding: 0;
   position: absolute;
 
-  &:hover {
+  &:before {
+    content: "";
+    top: var(--msui-space-1);
+    left: calc(50% - var(--msui-space-2) / 2);
+    width: var(--msui-space-2);
+    height: var(--msui-space-3);
+    border-radius: var(--msui-radius-sm);
+    background: var(--msui-stop, var(--msui-text-muted));
+    box-shadow: 0 0 0 1px var(--msui-surface),
+      0 0 0 2px color-mix(in oklab, var(--msui-text), transparent 60%);
+    position: absolute;
+  }
+
+  &:hover:before {
     box-shadow: 0 0 0 1px var(--msui-surface),
       0 0 0 2px var(--msui-text);
   }
 
-  &:focus-visible, &[aria-expanded="true"] {
+  &:focus-visible:before, &[aria-expanded="true"]:before {
     box-shadow: 0 0 0 1px var(--msui-surface),
       0 0 0 2px var(--msui-focus);
   }

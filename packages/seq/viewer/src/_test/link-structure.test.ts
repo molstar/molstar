@@ -9,15 +9,17 @@
 // jump's duration, the clearing at each of the three ends, a binding's `via`, the gate, the directions; Seq*'s frame
 // and the side as two consumers of one link.
 
+import { State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { EmptyLocation, type Location, location, locationsEqual } from '@molstar/seqx-core/query';
-import { seqToValue } from '@molstar/seqx-core/data';
-import { atomsSystemOf, nodeAddress } from '@molstar/seqx-core/resolve';
-import type { RangesLay } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { EmptyLocation, type Location, location, locationsEqual, unionLocations } from '@molstar/seq-core/query';
+import { seqToValue } from '@molstar/seq-core/data';
+import { atomsSystemOf, nodeAddress } from '@molstar/seq-core/resolve';
+import type { RangesLay } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
-import { type LinkStructureOptions, linkStructure } from '../link-structure.js';
+import { type ChannelLook, type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
+import type { PickModifiers } from '../models/selection.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 import {
@@ -45,7 +47,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function make(options: LinkStructureOptions = {}, root: Node = p53Structure()) {
+async function make(
+  options: LinkStructureOptions = {},
+  root: Node = p53Structure(),
+  side: RecordingSide = recordingSide(),
+) {
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   frames = installFrames();
   const v = createSeqViewer({ ...DefaultSeqViewerSpec(), ui: undefined });
@@ -54,7 +60,6 @@ async function make(options: LinkStructureOptions = {}, root: Node = p53Structur
   v.resize(800);
   await v.settle();
   frames.flush();
-  const side = recordingSide();
   const dispose = linkStructure(v, side, options);
   return { v, side, dispose, frames };
 }
@@ -190,6 +195,92 @@ describe('linkStructure', () => {
     expect(side.told).toHaveLength(2);
   });
 
+  it("the side's channels in: each on Seq*'s highlight channel of its name, null clears it, the link's end every one", async () => {
+    let emit: ((channel: string, target: StructureTarget | null, look?: ChannelLook) => void) | undefined;
+    const side: RecordingSide = Object.assign(recordingSide(), {
+      onChannel: (fn: typeof emit & {}) => {
+        emit = fn;
+        return () => void (emit = undefined);
+      },
+    });
+    const { v, dispose, frames } = await make({}, p53Structure(), side);
+    emit!('mark-primary', onChains(150, 160, ['A']));
+    emit!('mark-secondary', onChains(20, 30, ['A']));
+    expect(same(v.highlight.get('mark-primary')?.shown, onChains(150, 160, ['A']))).toBe(true);
+    expect(same(v.highlight.get('mark-secondary')?.shown, onChains(20, 30, ['A']))).toBe(true);
+    // in only: nothing told the side, the hover and the selection untouched
+    expect(side.told).toEqual([]);
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    // a color of the side's own over the config's, and a change of it alone redraws
+    expect(v.highlight.get('mark-primary')?.color).toBeUndefined();
+    const version = v.highlight.version.value;
+    emit!('mark-primary', onChains(150, 160, ['A']), { color: '#22aa44', label: 'Marked (primary)' });
+    expect(v.highlight.get('mark-primary')?.color).toBe('#22aa44');
+    expect(v.highlight.get('mark-primary')?.label).toBe('Marked (primary)');
+    expect(v.highlight.version.value).toBe(version + 1);
+    frames.flush();
+    // drawn in it (Seq*'s packed RGBA)
+    expect(v.emphasis.highlights?.some((h) => h.color === 0x22aa44ff)).toBe(true);
+    emit!('mark-secondary', null);
+    expect(v.highlight.get('mark-secondary')).toBeUndefined();
+    dispose();
+    expect(v.highlight.names.value).toEqual([]);
+    expect(emit).toBeUndefined();
+  });
+
+  it("a host's clicks (`clicks: 'pick'`): told at once with the modifiers, on units; Seq*'s selection unchanged", async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    frames = installFrames();
+    const spec = DefaultSeqViewerSpec();
+    const behaviors = spec.behaviors!.map((b) =>
+      b.provider.name === 'select' ? { ...b, params: { ...b.params, clicks: 'pick' as const } } : b,
+    );
+    const v = createSeqViewer({ ...spec, behaviors, ui: undefined });
+    viewer = v;
+    await v.load(p53Structure());
+    v.resize(800);
+    await v.settle();
+    frames.flush();
+    const side = recordingSide();
+    const picks: { target: StructureTarget; shift: boolean; mod: boolean; count: number }[] = [];
+    Object.assign(side, {
+      pick: (target: StructureTarget, m: PickModifiers, count: number) => picks.push({ target, ...m, count }),
+    });
+    linkStructure(v, side);
+    const select = v.behaviors.get('select');
+    const hit = { system: Up, position: EntStart + 12.5, section: UpSection, layer: 'letters' };
+    const none = { shift: false, mod: false, alt: false, space: false };
+    expect(select.click(UpSection, hit, none)).toBe(true);
+    expect(select.click(UpSection, hit, { ...none, shift: true })).toBe(true);
+    expect(picks.map((x) => [x.shift, x.mod])).toEqual([
+      [false, false],
+      [true, false],
+    ]);
+    expect(same(picks[0].target, onChains(12, 13))).toBe(true);
+    // the selection is the side's to send back: nothing selected here, nothing sent
+    frames.flush();
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    expect(side.told).toEqual([]);
+    // a click on nothing stays the grammar's (clears)
+    expect(select.click(UpSection, undefined, none)).toBe(true);
+    expect(picks).toHaveLength(2);
+    // a double-click's second click: told with its count (the side's double-click decides it)
+    expect(select.click(UpSection, hit, none, 2)).toBe(true);
+    expect(picks.map((x) => x.count)).toEqual([1, 1, 2]);
+    // a group's label (features grouped when zoomed out): its members' union, as a pick; never Seq*'s own set
+    const member = (at: number) => ({ ...hit, position: EntStart + at + 0.5 });
+    const group = { ...hit, target: 'group' as const, members: [member(20), member(30)] };
+    expect(select.click(UpSection, group, none)).toBe(true);
+    expect(same(picks[3].target, unionLocations(onChains(20, 21), onChains(30, 31)))).toBe(true);
+    // an item with no extent: its position, a pick too
+    const bare = { ...hit, element: { owner: 'x', key: 1 }, extent: EmptyLocation };
+    expect(select.click(UpSection, bare, none)).toBe(true);
+    expect(picks).toHaveLength(5);
+    frames.flush();
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    expect(side.told).toEqual([]);
+  });
+
   it('selection in: set and revealed, never sent back; a null clears it', async () => {
     const { v, side, frames } = await make();
     v.addresses.focusLocation(onUp(0, 20));
@@ -269,6 +360,19 @@ describe('linkStructure', () => {
     v.addresses.focusLocation(onUp(EntStart + 100, EntStart + 120));
     expect(kinds(side)).toEqual(['focus']);
     v.view.back();
+    expect(kinds(side)).toEqual(['focus']);
+  });
+
+  it('focus in inside a flush (the side tells it from a state listener): the jump told later, still not sent back', async () => {
+    const { v, side } = await make();
+    const jumps = v.view.jumps.value;
+    const trigger = new State(0);
+    const off = trigger.listen(() => side.doubleClick(onChains(50, 60, ['B'])));
+    trigger.set(1);
+    off();
+    expect(v.view.jumps.value).toBe(jumps + 1);
+    expect(side.told).toEqual([]);
+    v.addresses.focusLocation(onUp(EntStart + 100, EntStart + 120));
     expect(kinds(side)).toEqual(['focus']);
   });
 

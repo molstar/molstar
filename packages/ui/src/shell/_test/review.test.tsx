@@ -186,6 +186,30 @@ describe('shell review regressions', () => {
     m.dispose();
   });
 
+  it('a moment of a narrow shell does not keep the panel narrow: its size comes back as the shell widens', () => {
+    // the Select-mode squeeze (slice-4): a shell measured narrow once (under 620 px while a page lays out) left Scene's
+    // panel at `MinGroupSize` for good
+    const m = mountShell(views());
+    m.shell.setWidth(1280);
+    m.shell.show('home');
+    m.shell.resize('right', 340);
+    const size = () => (rightColumn(m.shell.layout.value) as { size?: number }).size;
+    m.shell.setWidth(400);
+    expect(size()).toBe(MinGroupSize);
+    // kept as the person's: a save while narrow writes their size
+    expect((rightColumn(m.shell.save()) as { size?: number }).size).toBe(340);
+    m.shell.setWidth(560);
+    expect(size()).toBe(560 - RailWidth - MinMainSize);
+    m.shell.setWidth(1280);
+    expect(size()).toBe(340);
+    // the person's own resize while narrow is their size from then on
+    m.shell.setWidth(500);
+    m.shell.resize('right', 200);
+    m.shell.setWidth(1280);
+    expect(size()).toBe(200);
+    m.dispose();
+  });
+
   it('the busy overlay holds the focus and makes the rest inert', async () => {
     const busy = new State<{ label: string; cancel?: () => void } | undefined>(undefined);
     const m = mountShell(views(), {}, { busy });

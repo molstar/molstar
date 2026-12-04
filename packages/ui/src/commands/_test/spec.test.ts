@@ -486,9 +486,13 @@ describe('matching', () => {
     expect(manager.query('add scene').direct).toBeUndefined();
     expect(manager.query('add scene').matches[0]?.command.id).toBe('scene.new');
     expect(manager.query('add scene Heme').direct?.command.id).toBe('scene.new');
-    const q = manager.query('add sticks');
-    expect(q.direct).toMatchObject({ command: { id: 'look.add' }, blocked: 'No scene in view.', tail: 'sticks' });
-    expect(q.matches.map((m) => m.command.id)).toEqual(['look.add', 't.other']);
+    const q = manager.query('add cartoon');
+    expect(q.direct).toMatchObject({ command: { id: 'look.add' }, blocked: 'No scene in view.', tail: 'cartoon' });
+    expect(q.matches.map((m) => m.command.id)).toEqual(['look.add']);
+    // the whole text names another command (its title): that one, listed, not "add" with words (commands §4.3)
+    const named = manager.query('add sticks');
+    expect(named.direct).toBeUndefined();
+    expect(named.matches[0]?.command.id).toBe('t.other');
   });
 
   it("among commands with one chord, one that can run wins; else the first one's reason", () => {

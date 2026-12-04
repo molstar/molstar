@@ -12,8 +12,8 @@
 // for 100 tracks under 1 ms, and 100 layers half hidden kept in place under 1 ms.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { compileChannel, legendOf, mergeLegends } from '@molstar/seqx-core/theme/index';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { compileChannel, legendOf, mergeLegends } from '@molstar/seq-core/theme/index';
 import { bestOf, itWithin, ratioWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import {

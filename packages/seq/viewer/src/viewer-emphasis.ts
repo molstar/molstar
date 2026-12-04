@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Emphasis, EmphasisHighlight, Hit as RenderHit, RenderSvgOptions } from '@molstar/seqx-core/render';
-import type { Location } from '@molstar/seqx-core/query';
-import { isNothing, Projector } from '@molstar/seqx-viewer/models';
+import type { Emphasis, EmphasisHighlight, Hit as RenderHit, RenderSvgOptions } from '@molstar/seq-core/render';
+import type { Location } from '@molstar/seq-core/query';
+import { isNothing, Projector } from '@molstar/seq-viewer/models';
 import { highlightColorOf } from './legends.js';
 import type { SeqViewer } from './viewer.js';
 
@@ -154,7 +154,7 @@ export class ViewerEmphasis {
       // its element keys too: a layer of keyed items draws those it holds (a pair's arc, EmphasisHighlight.elements)
       out.push({
         location,
-        color: highlightColorOf(viewer, name),
+        color: highlightColorOf(viewer, name, h.color),
         ...(h.elements.keys.length ? { elements: h.elements } : {}),
         ...(h.style ? { style: h.style } : {}),
       });

@@ -1,4 +1,4 @@
-## Seq* (next): hidden tracks and flyout submenus
+## Seq*: hidden tracks and flyout submenus
 
 - Seq*: hiding a track adds nothing to the view (no section line or chip); a section with every track hidden
   collapses fully; the application lists and restores hidden tracks (`viewer.hiddenTracks`, `track.show` with `all`,

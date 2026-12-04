@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { MatrixItems, SeqData, SeqPair } from '@molstar/seqx-core/data';
+import type { MatrixItems, SeqData, SeqPair } from '@molstar/seq-core/data';
 import { binValues } from '../../regions/methylation.js';
 import type { ToyAssembly } from './assemblies.js';
 import type { ToyGene } from './genes.js';

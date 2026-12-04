@@ -6,7 +6,7 @@
 
 import type { ColorSpec, Command, RepType, Sel } from './ir.js';
 
-// One line per command, before it runs: what the menu's Run row says (_spec §9), in Mol*'s words.
+// One line per command, before it runs: what the menu's Run row says (_spec §11.3), in Mol*'s words.
 
 const sel = (s: Sel) => (s.text === 'all' ? 'everything' : `'${s.text}'`);
 
@@ -57,7 +57,7 @@ export function describeCommand(c: Command): string {
     case 'color':
       return `Color ${sel(c.sel)} ${color(c.color)}`;
     case 'transparency':
-      return `Make ${sel(c.sel)} ${Math.round(c.alpha * 100)}% transparent`;
+      return `Make ${sel(c.sel)} ${Math.round(c.transparency * 100)}% transparent`;
     case 'size':
       return `Size ${sel(c.sel)}${c.reps ? ` (${c.reps.join(', ')})` : ''} ×${c.factor}`;
     case 'hide-contents':

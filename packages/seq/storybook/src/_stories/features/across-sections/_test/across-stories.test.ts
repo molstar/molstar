@@ -4,16 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import {
   AcrossViews,
   GrapeSection,
   PeachBelowSection,
   PeachSection,
   PlumSection,
-} from '@molstar/seqx-examples/across/views';
+} from '@molstar/seq-examples/across/views';
 import {
   BinsPitch,
   type Blocks,
@@ -23,9 +23,9 @@ import {
   ItemsPitch,
   PeachToGrape,
   Translocation,
-} from '@molstar/seqx-examples/across/genomes';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples/across/genomes';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { openZoomed, openZoomedGrape } from '../openings.js';
@@ -42,7 +42,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

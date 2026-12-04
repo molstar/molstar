@@ -6,7 +6,7 @@
 
 import { applyPatch, type Patch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { addRefPatch, createSeqSpec, identifiers, type RefInput, SeqLanguage } from '@molstar/seqx-core/lang';
+import { addRefPatch, createSeqSpec, identifiers, type RefInput, SeqLanguage } from '@molstar/seq-core/lang';
 import { HemoglobinFile } from './data.js';
 import { HemeAtoms, HemeContacts, HemeUnitContacts, HemoglobinChains } from './hemes.js';
 

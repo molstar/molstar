@@ -1,4 +1,4 @@
-## Seq* (next): the p53 example stories
+## Seq*: the p53 example stories
 
 - Storybook, Examples/p53: Edit and undo (add a track, hide one, color a layer, with undo and redo through a host
   stack; a height slider previews and commits one step, Esc cancels), Bookmarks and links (refs and links on

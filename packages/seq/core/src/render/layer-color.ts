@@ -16,8 +16,8 @@ import {
   type ScaleParams,
   type ThemeBody,
   type ThemeEnv,
-} from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer, ResolvedTrack, ResolvedView } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer, ResolvedTrack, ResolvedView } from '@molstar/seq-core/view';
 import {
   type ChannelContext,
   channelForms,

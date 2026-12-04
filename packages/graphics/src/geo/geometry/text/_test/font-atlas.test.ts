@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { setImmediate } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
@@ -110,7 +111,7 @@ describe('font family table and web fonts', () => {
     vi.stubGlobal('document', { fonts });
     const settled = async () => {
       await arrived.catch(() => {});
-      for (let i = 0; i < 4; ++i) await Promise.resolve();
+      await setImmediate(); // node's: the fake timers below never hold it
     };
     return {
       fonts,

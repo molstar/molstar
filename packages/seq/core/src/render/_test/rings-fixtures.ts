@@ -8,7 +8,7 @@
 // a ring with a linear detail following its window, and a small complex's chains and ligands as blocks.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { seeded } from './fixtures.js';
 
 export const RingLength = 600;

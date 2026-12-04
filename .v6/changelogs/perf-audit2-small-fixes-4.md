@@ -16,8 +16,6 @@
 - Fix: segment highlight and selection over a whole segmentation (slice, direct volume) mark the instance the loci
   names and each element's own segments
 - Fix: the plugin log keeps its last 1000 entries; it grew by every transform's timing line for the whole session
-- Fix (Prism): a trajectory or model-index step with the sequence linked keeps the 3D hover and records nothing; each
-  step cleared the hover and recorded a `select.set`
 - Performance: interaction features are reused when only contact params change (a distance slider). 186k atoms: a
   recompute 284–299 → 236–244 ms, and no ~4 MB kept per change
 - Performance: gzip files decode with the platform's gzip decoder, without a CRC-32 pass in JS. 100 MB of mmCIF:

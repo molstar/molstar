@@ -14,13 +14,21 @@ import { classes } from './_generated/footer.module.css.js';
  * A key or a chord as caps: one `kbd` per key inside a `kbd` for the whole (the HTML way to write a combination), so
  * its text reads as the chord (`⌥J`). A string is one cap (`↵`, `esc`).
  */
-export function Keys(props: { keys: KeyChord | string; mac?: boolean; class?: string }) {
+export function Keys(props: {
+  keys: KeyChord | string;
+  mac?: boolean;
+  class?: string;
+  /** More keys of the same command (commands §6.3): "+N" after the first, every one in `title`. */
+  more?: number;
+  title?: string;
+}) {
   const caps = typeof props.keys === 'string' ? [props.keys] : chordKeys(props.keys, props.mac);
   return (
-    <kbd class={props.class ? `${classes.keys} ${props.class}` : classes.keys}>
+    <kbd class={props.class ? `${classes.keys} ${props.class}` : classes.keys} title={props.title}>
       {caps.map((k) => (
         <kbd class={classes.cap}>{k}</kbd>
       ))}
+      {props.more ? <span class={classes.capMore}>{`+${props.more}`}</span> : null}
     </kbd>
   );
 }

@@ -8,7 +8,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node, Value } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** Rows `S0…` with a random `score` each, a kinship-like grid over rows × rows (`i·n + j`), the plot in an order. */
 export function kinship(

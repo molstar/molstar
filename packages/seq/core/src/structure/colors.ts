@@ -11,10 +11,10 @@
 // cut, uncolored ones in no run, data not held pending, never an empty run (EC-169).
 
 import { type Atom, type Issue, issueOf } from '@molstar/core/repr/tree';
-import { type Location, location, rangesLocation } from '@molstar/seqx-core/query';
-import { builtInTokens, type LayerColors, layerSource, type SeqTokens } from '@molstar/seqx-core/render';
-import type { Channel, ThemeDatum } from '@molstar/seqx-core/theme';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { type Location, location, rangesLocation } from '@molstar/seq-core/query';
+import { builtInTokens, type LayerColors, layerSource, type SeqTokens } from '@molstar/seq-core/render';
+import type { Channel, ThemeDatum } from '@molstar/seq-core/theme';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { StructureSyncIssues } from './issues.js';
 import { type StructureBinding, type StructureModel, structureReads } from './model.js';
 import { annotationItems, type HeldOptions, readHeld, type StoreRead } from './rows.js';

@@ -5,11 +5,11 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import type { NameHit, OpenedSource } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { EmptyKeys } from '@molstar/seqx-core/query';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { blockPositionAt, blockSpan, placeOfUnit, type ResolvedSection } from '@molstar/seqx-core/view';
+import type { NameHit, OpenedSource } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { EmptyKeys } from '@molstar/seq-core/query';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { blockPositionAt, blockSpan, placeOfUnit, type ResolvedSection } from '@molstar/seq-core/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { acrossBlocks, selectBehavior } from '../behaviors/select.js';
 import { viewerItem } from '../config.js';
@@ -153,7 +153,7 @@ describe('a genome in the viewer', () => {
     await viewer.settle();
     frames.flush();
     viewer.draw();
-    const p = viewer.frame!.layout.sections[0].placement as import('@molstar/seqx-core/render').BlockPlacement;
+    const p = viewer.frame!.layout.sections[0].placement as import('@molstar/seq-core/render').BlockPlacement;
     const a = p.strips.axes[1];
     viewer.input.move(a.x0 + a.width / 2, p.strips.bandY[p.strips.bands] + p.strips.bandH[p.strips.bands] / 2);
     const { Describer } = await import('../describe.js');
@@ -508,7 +508,7 @@ describe('a genome in the viewer', () => {
     await viewer.settle();
     frames.flush();
     viewer.draw();
-    const p = viewer.frame!.layout.sections[0].placement as import('@molstar/seqx-core/render').BlockPlacement;
+    const p = viewer.frame!.layout.sections[0].placement as import('@molstar/seq-core/render').BlockPlacement;
     expect(p.runN).toBe(1);
     const x = p.runX[0] + p.runW[0] / 2;
     // over the ruler at the fit the rail is the target (its gestures), carrying the run's count and state

@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -204,7 +210,7 @@ async function buildPackage(rawPkg, variant) {
   await fs.promises.mkdir(outdir, { recursive: true });
   const filename = cfg.filename ?? (pkg.kind === 'example' ? 'index.js' : 'molstar.js');
   const outfile = path.join(outdir, filename);
-  // `format: "esm"` (the Prism viewer, app.md §2): an ES module entry with lazy chunks beside it, loaded by
+  // `format: "esm"` (the Struct* viewer, viewer › The app): an ES module entry with lazy chunks beside it, loaded by
   // `<script type="module">`; the default is one IIFE file with a global.
   const esm = cfg.format === 'esm';
   if (esm && cfg.themes?.length) throw new Error(`${pkg.name}: themes are built as IIFE files; an esm app takes none`);
@@ -276,7 +282,7 @@ async function buildPackage(rawPkg, variant) {
       );
     if (esm) startMeta = result.metafile;
   }
-  // `single` (the single-file Prism viewer, app.md §2): one more entry built as one ES module, its lazy parts inlined
+  // `single` (the single-file Struct* viewer, viewer › The app): one more entry built as one ES module, its lazy parts inlined
   // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request.
   if (cfg.single) {
     const singleOptions = {
@@ -307,8 +313,8 @@ async function buildPackage(rawPkg, variant) {
       }
     }
   }
-  // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes, `molstar.budgets`). An
-  // ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
+  // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes: the app's `budgets.json`,
+  // else `molstar.budgets`). An ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
   if (!dev) {
     // stale maps of a dev build removed, the build's own kept with `--sourcemap`
     if (!sourcemap) {
@@ -318,12 +324,23 @@ async function buildPackage(rawPkg, variant) {
       startMeta && file === filename
         ? startBytes(startMeta, path.relative(root, path.join(outdir, file)))
         : fs.statSync(path.join(outdir, file)).size;
-    const over = Object.entries(cfg.budgets ?? {})
+    // `budgets.json` beside the manifest (one key per output file; a lane raises its entry in its own commit, so merges
+    // do not conflict on the manifest), else `molstar.budgets`
+    const budgetsFile = path.join(dir, 'budgets.json');
+    let budgets = cfg.budgets ?? {};
+    if (fs.existsSync(budgetsFile)) {
+      try {
+        budgets = JSON.parse(fs.readFileSync(budgetsFile, 'utf8'));
+      } catch (e) {
+        throw new Error(`${pkg.name}: cannot read ${budgetsFile}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    const over = Object.entries(budgets)
       .map(([file, budget]) => [file, budget, sizeOf(file)])
       .filter(([, budget, size]) => size > budget);
     if (over.length) {
       throw new Error(
-        `${pkg.name}: over budget: ${over.map(([f, b, s]) => `${f} ${(s / 1e6).toFixed(2)} MB > ${(b / 1e6).toFixed(2)} MB`).join(', ')}`,
+        `${pkg.name}: over budget: ${over.map(([f, b, s]) => `${f} ${s} B > ${b} B (+${s - b} B)`).join(', ')}`,
       );
     }
   }

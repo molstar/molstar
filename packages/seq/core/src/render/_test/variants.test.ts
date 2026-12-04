@@ -9,7 +9,7 @@
 // and density steps, the same on a reversed, collapsed axis and through a codon map, the fallback to ranges.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type VariantsLay } from '../index.js';
 import { BigRuntime, GENE_EXONS, geneLetters, P53, VariantRows } from './fixtures.js';

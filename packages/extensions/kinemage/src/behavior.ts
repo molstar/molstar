@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Russ Taylor <russ@reliasolve.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 /** Based on the ../anvil extension. */
@@ -14,8 +15,8 @@ import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/co
 import { KINFormatProvider, KinemageDragAndDropHandler } from '@molstar/kinemage-extension/model';
 import { KinemageControls } from '@molstar/kinemage-extension/ui';
 
-// The v5 plugin behavior: the data model and the .kin format are in model.ts (shared with the Prism extension), this
-// adds the right-panel controls.
+// The v5 plugin behavior: the data model and the .kin format are in model.ts (shared with the Struct* part), this adds
+// the right-panel controls.
 
 export * from '@molstar/kinemage-extension/model';
 

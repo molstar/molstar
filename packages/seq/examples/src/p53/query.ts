@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, conservation, GeneExons, geneLetters, P53 } from './data.js';
 
 // p53 for the query stories (`Features/Query`): the protein with its domains and conservation, and its gene reading

@@ -6,12 +6,12 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec, SeqLanguage } from '@molstar/seqx-core/lang';
-import { locationOfResult, locationsEqual, rangesLocation, resolveAddressIn } from '@molstar/seqx-core/query';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec, SeqLanguage } from '@molstar/seq-core/lang';
+import { locationOfResult, locationsEqual, rangesLocation, resolveAddressIn } from '@molstar/seq-core/query';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AddressingBehavior } from '../behaviors/addressing.js';
 import { AddressingProvider } from '../behaviors/providers.js';

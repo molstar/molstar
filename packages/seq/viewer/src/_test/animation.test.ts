@@ -8,8 +8,8 @@
 // requests are made from inside its tick (a plan's `done` starting the next, a `progress` requesting another).
 
 import { State } from '@molstar/core/reactive';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { plan } from '@molstar/seqx-core/story';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { plan } from '@molstar/seq-core/story';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { frameAnimation } from '../animation.js';
 import type { SeqAnimationParticipant } from '../ports/index.js';

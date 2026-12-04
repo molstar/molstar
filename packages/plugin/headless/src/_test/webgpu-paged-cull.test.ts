@@ -2,8 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
 import { Frustum3D } from '@molstar/core/math/geometry/primitives/frustum3d';
@@ -74,10 +76,20 @@ async function readRegions(culler: ReturnType<typeof createPagedCuller>, counts:
   return { regions, poses, total, counts: c };
 }
 
-/** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved) */
+/** `culler`'s frame version advanced past `v` (a readback of its, not tracked itself, resolved): a test that expects it */
 async function advancedPast(culler: { readonly frameVersion: number }, v: number) {
   await landed();
-  for (let i = 0; i < 5 && culler.frameVersion === v; ++i) await new Promise((r) => setTimeout(r, 10));
+  await until(() => !(culler.frameVersion === v));
+  return culler.frameVersion > v;
+}
+
+/**
+ * Did `culler`'s frame version advance past `v`? For a step where it may not (no page wanted, nothing to write): a
+ * short wait for the readback, never a failure (`advancedPast` throws when the version stays)
+ */
+async function advancedIfAny(culler: { readonly frameVersion: number }, v: number) {
+  await landed();
+  await until(() => culler.frameVersion !== v, { timeout: 50 }).catch(() => {});
   return culler.frameVersion > v;
 }
 
@@ -1232,7 +1244,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
         const v = culler.frameVersion;
         culler.cull({ ...near, maxInstances: max });
         await readRegions(culler, culler.counts);
-        if (!(await advancedPast(culler, v))) break;
+        if (!(await advancedIfAny(culler, v))) break;
       }
       return (await readRegions(culler, culler.counts)).total;
     };
@@ -1387,7 +1399,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
         const v = culler.frameVersion;
         culler.cull(view);
         await readRegions(culler, culler.counts);
-        if (await advancedPast(culler, v)) culler.cull(view);
+        if (await advancedIfAny(culler, v)) culler.cull(view);
         return drawnPages();
       };
       // the first page in view: wanted, the copy split meanwhile (near: its leaves, none written, none drawn); it alone
@@ -1460,7 +1472,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       const v = culler.frameVersion;
       culler.cull(view);
       await readRegions(culler, culler.counts);
-      if (await advancedPast(culler, v)) culler.cull(view);
+      if (await advancedIfAny(culler, v)) culler.cull(view);
       return drawn();
     };
     // the first two pages in view (the third past the far plane, its padded sphere too): written, drawn whole
@@ -1531,7 +1543,7 @@ describe.skipIf(!WebGPU.module)('a page store culled on the GPU', () => {
       const v = culler.frameVersion;
       culler.cull(view);
       await readRegions(culler, culler.counts);
-      if (await advancedPast(culler, v)) culler.cull(view);
+      if (await advancedIfAny(culler, v)) culler.cull(view);
       return drawnPages();
     };
     expect([...(await settle(at(0)))]).toEqual([pages[0]]);

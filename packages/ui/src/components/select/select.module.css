@@ -81,10 +81,30 @@
   box-shadow: inset 0 0 0 1px var(--msui-line);
 }
 
+/* A long list with its search on top (`SearchFrom`): the field stays, the options scroll under it. */
+.withSearch {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: 276px;
+}
+
+.search {
+  display: grid;
+  padding: var(--msui-surface-pad) var(--msui-surface-pad) var(--msui-space-1);
+  box-shadow: 0 1px 0 var(--msui-line);
+}
+
+.listScroll {
+  min-height: 0;
+  max-height: 240px;
+}
+
 /* It pads by the surface's pad; its rows pad the rest of the control inset, so their text starts where the field's
    does: over the field, the current option lies on the field's text. */
 .listContent {
   display: grid;
+  /* its rows never wider than the list (a list at the window's width, 100vw less 16 px: a long name wraps, never past) */
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
@@ -115,24 +135,61 @@
   &[aria-selected="true"] {
     color: var(--msui-accent-strong);
   }
+
+  /* Cannot be picked now (its reason under the label, and the tooltip): greyed, no hover, the row as tall as its two
+     lines. */
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+
+    &:hover {
+      background: none;
+      color: var(--msui-text-subtle);
+    }
+  }
 }
 
 .optionLabel {
   min-width: 0;
 }
 
-.group {
+/* An option's label over its reason while it is unavailable (styles §2: the reason 11/16, subtle), a unit's padding in
+   its row then. */
+.optionText {
   display: grid;
+  min-width: 0;
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
 }
 
-/* A group's fold: its name where the options' text starts (all of a list's text in one column, the field's: over the
-   field, any option lies on its text), the chevron where the checks are, turned while it is open. */
+.optionReason {
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+}
+
+/* A group: apart from the one before it (a rule and a gap), so a category never reads as an option. */
+.group {
+  display: grid;
+
+  & + &,
+  :not(.group) + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+    box-shadow: 0 -1px 0 var(--msui-line);
+  }
+}
+
+/* A group's fold: its name a small muted capital label where the options' text starts (all of a list's text in one
+   column, the field's: over the field, any option lies on its text), the chevron where the checks are, turned while it
+   is open. Shorter than an option and spaced, so the options under it read as its. */
 .groupHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--msui-space-2);
-  min-height: var(--msui-row);
+  min-height: calc(5 * var(--msui-unit));
   padding-inline: calc(var(--msui-control-inset) - var(--msui-surface-pad))
     calc(var(--msui-space-1) - var(--msui-surface-pad));
   border-radius: var(--msui-radius-md);
@@ -140,6 +197,8 @@
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-weight: var(--msui-weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   text-align: left;
 
   &:hover,
@@ -159,9 +218,13 @@
   }
 }
 
-/* Its options: in the list's text column (the group's head marks where it begins). */
+/* Its options: indented under its head, so they read as the group's. */
 .groupBody {
   display: grid;
+
+  & > .option {
+    padding-inline-start: calc(var(--msui-control-inset) - var(--msui-surface-pad) + var(--msui-space-2));
+  }
 }
 
 .check {
@@ -217,6 +280,11 @@
 
   & .option {
     white-space: nowrap;
+  }
+
+  /* a name wraps only where the list met the window's width (its width is its content's otherwise: max-content) */
+  & .optionLabel {
+    white-space: normal;
   }
 
   & > .list {

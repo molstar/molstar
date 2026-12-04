@@ -1,0 +1,50 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// @molstar/seq-viewer/headless (_spec/README.md "Composition", Headless entry): what a host with no view of Seq*'s
+// composes a viewer from (a structure plugin keeping the sequence model, its link and its history headless): the viewer
+// made with no target, the spec model, the ports' types, the structure link, the core's entries a headless spec lists
+// (the seq runtime, the render registry), the viewer's config items, the spec builder and the archive reader. Never a view: no mount, no canvas
+// backend, no overlay, no default spec (it lists the UI's parts).
+
+export { createSeqViewer, SeqViewer, type ViewerCommand } from './viewer.js';
+export type { BehaviorProvider, SeqViewerBehavior, SeqViewerSpec } from './viewer-spec.js';
+export type {
+  EditContext,
+  EditOrigin,
+  EditRunOptions,
+  EditStep,
+  SeqAnimationPort,
+  SeqHistory,
+  SeqHistoryParticipant,
+  SeqHistoryPort,
+  SpecCommit,
+} from './ports/index.js';
+export {
+  AddressingProvider,
+  EditingProvider,
+  HoverProvider,
+  NavigateProvider,
+  SelectProvider,
+} from './behaviors/providers.js';
+export {
+  type LinkDirection,
+  type LinkStructureOptions,
+  linkStructure,
+  type StructureBinding,
+  type StructureSide,
+  type StructureTarget,
+  type SyncLimits,
+} from './link-structure.js';
+export { DefaultSyncLimits, type StructureFacts, structureFacts, type UnitFacts } from '@molstar/seq-core/structure';
+export { isEmptyLocation, type Location, location, locationsEqual } from '@molstar/seq-core/query';
+export { checkSeqSpec, createSeqSpec } from '@molstar/seq-core/lang';
+export { BuiltInRenderRegistry } from '@molstar/seq-core/context/default';
+export { SeqCoreConfig } from '@molstar/seq-core/context';
+export { viewerItem } from './config.js';
+export type { PickModifiers } from './models/selection.js';
+export type { RenderConfigOverrides } from '@molstar/seq-core/render';
+export { type Archive, archiveReader, readArchive, SeqRuntime } from '@molstar/seq-core/data';

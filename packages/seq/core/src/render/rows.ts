@@ -5,10 +5,10 @@
  */
 
 import { exactAddress, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
-import { DefaultMaxBlockValues } from '@molstar/seqx-core/data';
-import { readNewick } from '@molstar/seqx-core/data/alignment-readers';
-import { rowsSystemOf, type StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
+import { readNewick } from '@molstar/seq-core/data/alignment-readers';
+import { rowsSystemOf, type StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { channelForms, channelLegends } from './channels.js';
 import type { RenderConfig } from './config.js';
 import { drawPass, passDraws, type PassName, type PassWriter } from './draw-lists.js';

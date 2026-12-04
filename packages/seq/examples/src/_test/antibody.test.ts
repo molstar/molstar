@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { decodeSeq } from '@molstar/seqx-core/data';
+import { decodeSeq } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { cdrAddress, cdrRows, Data, Files, Lengths, SystemNames, theDesign, wildType } from '../antibody/data.js';
 import { DesignEdits, design } from '../antibody/design.js';

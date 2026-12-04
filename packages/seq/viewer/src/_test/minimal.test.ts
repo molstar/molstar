@@ -9,9 +9,9 @@
 // story it cannot enter), the canvas and its SVG from the same registry (two consumers, one composition).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
-import { type DrawLists, LettersType, TracksLayout } from '@molstar/seqx-core/render';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
+import { type DrawLists, LettersType, TracksLayout } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HoverProvider, NavigateProvider } from '../behaviors/providers.js';
 import type { RowsBehavior } from '../behaviors/rows.js';

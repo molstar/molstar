@@ -212,4 +212,94 @@ describe('the help view', () => {
     flush();
     expect(await axeViolations(p.container)).toBe('');
   });
+
+  it('names the command that runs in a conflict', async () => {
+    const p = setup();
+    p.manager.keymap.remap('reset', { key: 'ArrowRight' });
+    flush();
+    expect(p.container.querySelector('[aria-label="Shortcut conflicts"]')?.textContent).toContain(
+      'is used by Next step and Reset camera: Next step runs, as only the first that can run takes it.',
+    );
+  });
+
+  it('draws a bindings table by mode, the commands by area and scope, and narrows all of it by the search', () => {
+    KeyPlatform.mac = true;
+    const manager = new CommandManager<object>({
+      context: new State<object>({}).asReadonly,
+      formats: { get: () => undefined },
+    });
+    manager.register([
+      { id: 'undo', title: 'Undo', category: 'History', shortcut: { key: 'z', mod: true }, run: () => ({}) },
+      { id: 'frame', title: 'Frame', category: 'Camera', scope: 'canvas', shortcut: { key: 'f' }, run: () => ({}) },
+    ]);
+    manager.keymap.setApp({ frame: [{ key: 'f' }, { key: 'Home' }] });
+    const keys = new KeysModel(manager);
+    const tables = new State([
+      {
+        title: 'Clicks',
+        modes: ['Interact', 'Select'],
+        rows: [
+          { input: ['Click'], actions: ['Focus', 'Select'] },
+          { input: ['⇧', 'Click'], actions: ['Extend', undefined] },
+        ],
+      },
+    ]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    dispose = render(() => <HelpView keys={keys} tables={tables} intro={() => <p>Basics</p>} />, container);
+    const table = () => container.querySelector('[aria-label="Clicks"] table') as HTMLTableElement | null;
+    expect([...table()!.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual([
+      'Input',
+      'Interact',
+      'Select',
+    ]);
+    expect([...table()!.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual([
+      'ClickFocusSelect',
+      '⇧ClickExtend–',
+    ]);
+    const areas = () =>
+      [...container.querySelectorAll('[data-help-area]')].map((a) => a.querySelector('p')?.textContent);
+    expect(areas()).toEqual(['History', 'Camera · on the canvas']);
+    // several keys per command, "or" between
+    expect(container.querySelector('[data-help-command="frame"] dd')?.textContent).toBe('ForHome');
+    keys.query.set('select');
+    flush();
+    expect([...table()!.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['ClickFocusSelect']);
+    expect(areas()).toEqual([]);
+    expect((container.querySelector('[aria-label="Commands"]') as HTMLElement).hidden).toBe(true);
+    const intro = () => [...container.querySelectorAll('p')].find((x) => x.textContent === 'Basics')!.parentElement!;
+    expect(intro().hidden).toBe(true);
+    keys.query.set('⌘z');
+    flush();
+    expect(table()).toBeNull();
+    expect(areas()).toEqual(['History']);
+    keys.query.set('xyz');
+    flush();
+    expect(container.textContent).toContain('No key or command matches.');
+    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Clear the search')!.click();
+    flush();
+    expect(keys.query.value).toBe('');
+    expect(intro().hidden).toBe(false);
+    // a table that changes (a behavior replaced) is drawn again
+    tables.set([{ title: 'Clicks', modes: ['Any'], rows: [{ input: ['Click'], actions: ['Inspect'] }] }]);
+    flush();
+    expect(table()!.textContent).toContain('Inspect');
+  });
+
+  it('says a key a scoped command takes before a global one, under the conflicts', () => {
+    const p = setup();
+    p.manager.register([
+      {
+        id: 'frame',
+        title: 'Frame',
+        category: 'Camera',
+        scope: 'canvas',
+        shortcut: { key: 'ArrowRight' },
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const note = p.container.querySelector('[aria-label="Shortcut conflicts"] [data-help-shadow]');
+    expect(note?.textContent).toBe('→ runs Frame on the canvas, Next step elsewhere.');
+  });
 });

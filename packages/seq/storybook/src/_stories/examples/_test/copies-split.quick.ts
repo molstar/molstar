@@ -8,10 +8,10 @@
 // allocates follows its blocks, each block's new lays bounded (a ranges lay made as one literal, its arrays made at
 // their first need). By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { copiesScale } from '@molstar/seqx-examples/complex/blocks';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors/editing';
+import { ComplexViews } from '@molstar/seq-examples';
+import { copiesScale } from '@molstar/seq-examples/complex/blocks';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors/editing';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, it } from 'vitest';
 import { composeEditing } from '../../features/editing/compose.js';

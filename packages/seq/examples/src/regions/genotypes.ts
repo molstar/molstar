@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { MatrixSummary, MatrixItems, SeqData } from '@molstar/seqx-core/data';
+import type { MatrixSummary, MatrixItems, SeqData } from '@molstar/seq-core/data';
 
 // A generated genotype matrix (Features/Region reads): 40 samples over one
 // chromosome's variants, a code each (`0` no copy, `1` one, `2` both, `255` uncalled), with one long deletion that a

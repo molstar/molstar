@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/render: tier 3 (_spec/README.md "Render"): the layer-type contract and the built-in types, the
+// @molstar/seq-core/render: tier 3 (_spec/README.md "Render"): the layer-type contract and the built-in types, the
 // section layouts (strips, warps, placements, navigation) and the tracks layout, the window mark, draw lists in passes, hit-testing, the token table, the text metrics port, the recording and SVG
 // backends. Named re-exports only; what a minimal composition does not ask for is on its own entry:
 // `render/render-svg` (`renderSvg`, the built-ins), `render/export-png`, `render/built-ins`, `render/navigator`,

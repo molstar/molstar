@@ -9,8 +9,8 @@
 // (a pan to the other tiles does not grow it), and a band still loading draws no label outside its box (EC-169: a
 // pending tile is never drawn as empty, and its placeholder lane is the band's).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { delayedRuntime } from '@molstar/seqx-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { delayedRuntime } from '@molstar/seq-core/data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import type { RangesLay } from '../index.js';

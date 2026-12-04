@@ -18,8 +18,8 @@ import {
   partOf,
   positionCount,
   rangesLocation,
-} from '@molstar/seqx-core/query';
-import { resolveSpec, type StaticModel } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/query';
+import { resolveSpec, type StaticModel } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { fromUnits, toUnits } from '../units.js';
 import { chainId, Complex, Ent, EntLength, EntStart, Observed, p53Spec, Up, UpLength, Zn } from './p53.js';

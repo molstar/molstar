@@ -81,8 +81,14 @@ describe('browsing a group', () => {
     t.dispose();
   });
 
-  it('previews and counts the highlighted row only, and clears the preview when the menu closes', async () => {
+  it('previews and counts the highlighted row only, once the person moves; clears the preview as the menu closes', async () => {
     const { t, m, preview } = selectGroup();
+    await tick();
+    // opening the group previews nothing (commands §5.1): its first row is not a choice yet
+    expect(preview.set).not.toHaveBeenCalled();
+    expect(t.rows()[0]).not.toContain('3 residues');
+    // a move through the list (the pointer here; an arrow key below) previews where it rests
+    t.options()[0]!.dispatchEvent(new Event('pointermove', { bubbles: true }));
     await tick();
     expect(preview.set).toHaveBeenLastCalledWith('light Ligands');
     expect(t.rows()[0]).toContain('3 residues');
@@ -118,6 +124,19 @@ describe('browsing a group', () => {
 });
 
 describe('browsing from the top', () => {
+  it('suggests the commands whose priority is above 0 now, first, highest first (commands §4.3)', async () => {
+    const m = manager([
+      { id: 'a', title: 'Alpha', category: 'View', run: () => ({}) },
+      { id: 'b', title: 'Beta', category: 'Data', priority: () => 10, run: () => ({}) },
+      { id: 'c', title: 'Gamma', category: 'Data', priority: () => 20, run: () => ({}) },
+    ]);
+    const t = mount({ manager: m });
+    const captions = [...t.container.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
+    expect(captions).toEqual(['Suggested', 'View']);
+    expect(t.rows().map((r) => r.slice(0, 5))).toEqual(['Gamma', 'Beta', 'Alpha']);
+    t.dispose();
+  });
+
   it('lists Recent, the groups, then the ungrouped commands by category', async () => {
     const m = manager([
       { id: 'a', title: 'Alpha', category: 'View', run: () => ({}) },

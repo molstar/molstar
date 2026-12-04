@@ -9,7 +9,7 @@
 // Shared by the heavy time bounds (`frame-time.test.ts`) and the allocation case (`frame.quick.ts`).
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
+import type { FormatRuntime } from '@molstar/seq-core/data';
 import { type Emphasis, type FrameInput, type Hit, hitView, type RenderConfigOverrides } from '../index.js';
 import {
   BIG,

@@ -10,7 +10,7 @@ import { Scheduler } from '@molstar/core/task/util/scheduler';
 import { sameShallow } from '@molstar/core/util/object';
 import { DomHost } from './host.js';
 import type { Child, Component } from './jsx-types.js';
-import { playClose, swapIn } from './motion.js';
+import { markReveal, playClose, type RevealKind, swapIn } from './motion.js';
 import { insert, Passthrough, regionWriter, removeBetween, renderIn } from './render.js';
 import { type MaybeReactive, onCleanup, requireScope, runInScope, toStream, type ViewScope } from './scope.js';
 import { bind, follow } from './watch.js';
@@ -25,6 +25,10 @@ function region(): { node: Node; write: (child: Child) => void } {
   const node = document.createDocumentFragment();
   return { node, write: regionWriter(node, null, true) };
 }
+
+/** `Show`'s `reveal` as a reveal kind: `true` is a fold's grow; `false` none. */
+const revealKind = (reveal: boolean | 'side' | 'fade' | undefined): RevealKind | undefined =>
+  reveal === true ? 'grow' : reveal || undefined;
 
 /**
  * Renders `children` with the value while it is truthy, else `fallback`. The content is rendered again (in a fresh
@@ -56,8 +60,8 @@ export function Show<T>(props: {
   const content = (v: NonNullable<T>, reveal: boolean) => () => {
     const child = props.children(v);
     tops = topElements(child);
-    if (reveal)
-      for (const el of tops) el.setAttribute('data-reveal', props.reveal === true ? '' : String(props.reveal));
+    const kind = revealKind(props.reveal);
+    if (reveal && kind) for (const el of tops) markReveal(el, kind);
     return child;
   };
   const { node, write } = region();
@@ -104,7 +108,7 @@ export function Show<T>(props: {
         return;
       }
       shownValue = shownFn = undefined;
-      const kind = props.reveal === true ? 'grow' : props.reveal;
+      const kind = revealKind(props.reveal);
       const animations = closingNow && kind ? tops.map((el) => playClose(el, kind)) : [];
       if (animations.length === 0 || animations.some((a) => !a)) {
         // Not all of them play: the content goes now, and those that started stop with it (dom §5).

@@ -7,8 +7,8 @@
 import '@nightingale-elements/nightingale-linegraph-track';
 import '@nightingale-elements/nightingale-sequence';
 import '@nightingale-elements/nightingale-track';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
+import type { ExampleView } from '@molstar/seq-examples';
+import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../../follow-svg.js';
@@ -16,7 +16,7 @@ import { composeViewer } from '../../features/selection/compose.js';
 import { highlightOf, nightingaleData, type NightingaleData, Window } from './compose.js';
 import type { ThemeName } from './nightingale-adapter.js';
 
-// The Nightingale showcase's root (seqx-core _spec "Resolved view"). Seq* opens p53's tracks view;
+// The Nightingale showcase's root (seq-core _spec "Resolved view"). Seq* opens p53's tracks view;
 // the adapter reads its letters, its domains and its conservation from the resolved view and the store, and what it
 // reads is set on Nightingale's own web components (`nightingale-sequence`, `nightingale-track`,
 // `nightingale-linegraph-track`), in the colors of Seq*'s theme tokens. The `link` story adds Seq*'s canvas, whose
@@ -82,7 +82,7 @@ const themeOf = (el: HTMLElement): ThemeName =>
     : 'light';
 
 class NightingaleRoot extends UiElement<NightingaleStory> {
-  static readonly tag = 'seqx-nightingale-root';
+  static readonly tag = 'seq-nightingale-root';
 
   protected render({ view, kind, reads }: NightingaleStory): HTMLElement {
     const root = document.createElement('div');

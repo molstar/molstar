@@ -10,9 +10,9 @@
 // source's system has none.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore, inlineSeq, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec, sourceLengths } from '@molstar/seqx-core/resolve';
+import { DataStore, inlineSeq, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec, sourceLengths } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { openModel } from '../export.js';
 

@@ -7,9 +7,9 @@
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
-import type { Coverage, DataEntry, Want } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { Coverage, DataEntry, Want } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { Viewport } from './axis.js';
 import type { ThemeContext } from './channels.js';
 import { type LayerColors, layerColors, viewTheme } from './layer-color.js';
@@ -89,6 +89,13 @@ export interface FrameInput {
   readonly cvdSafe?: boolean;
   /** Lays out a text section's every line, its box its content (an export: the figure). */
   readonly figure?: boolean;
+  /**
+   * The page height a text section of `height: fill` fills (a host's room for the view: a band's pane), px; its lines
+   * scroll inside past it. Absent: such a text is capped by `section.maxPx`. Part of the key.
+   */
+  readonly fillHeight?: number;
+  /** A text section's density: `compact` shorter lines (its bands and gaps tighter); `regular` when absent. In the key. */
+  readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows a figure leaves out by default (a ring's, in an export: `export.window`). */
   readonly windows?: boolean;
   /**
@@ -154,6 +161,8 @@ class KeyParts {
   settled = false;
   cvdSafe = false;
   figure = false;
+  fillHeight = Number.NaN;
+  compact = false;
   windows = false;
   folds: FrameInput['folds'] = undefined;
   groups: FrameInput['groups'] = undefined;
@@ -184,6 +193,8 @@ class KeyParts {
       this.settled === (input.settled ?? false) &&
       this.cvdSafe === (input.cvdSafe ?? false) &&
       this.figure === (input.figure ?? false) &&
+      (this.fillHeight === input.fillHeight || (Number.isNaN(this.fillHeight) && input.fillHeight === undefined)) &&
+      this.compact === (input.textDensity === 'compact') &&
       this.windows === (input.windows ?? false) &&
       this.folds === input.folds &&
       this.groups === input.groups &&
@@ -212,6 +223,8 @@ class KeyParts {
     this.folds = input.folds;
     this.groups = input.groups;
     this.figure = input.figure ?? false;
+    this.fillHeight = input.fillHeight ?? Number.NaN;
+    this.compact = input.textDensity === 'compact';
     this.windows = input.windows ?? false;
     this.rails = input.rails;
     this.rowsZoom = input.rowsZoom;
@@ -239,6 +252,8 @@ class KeyParts {
       this.settled ? 's' : 'm',
       this.cvdSafe ? 'cvd' : '',
       this.figure ? 'figure' : '',
+      Number.isNaN(this.fillHeight) ? '' : `fill:${this.fillHeight}`,
+      this.compact ? 'compact' : '',
       this.windows ? 'windows' : '',
       this.rails ? `rails:${Object.keys(this.rails).sort().join(',')}` : '',
       this.rowsZoom ? `rows:${this.rowsZoom.minPx}:${this.rowsZoom.maxPx}:${this.rowsZoom.enabled}` : '',
@@ -304,7 +319,7 @@ export class Renderer {
   /**
    * Its view's layers' color channels as its frames compile them (_spec/README.md "Render", Layer colors): its schemes
    * and measures, the reader's substitution of its last frame, its held domains (another renderer's when it reads
-   * those). What a host colors a structure by a track with (`@molstar/seqx-core/structure`'s `colorRuns`).
+   * those). What a host colors a structure by a track with (`@molstar/seq-core/structure`'s `colorRuns`).
    */
   layerColors(): LayerColors {
     const d = this.options.domains;
@@ -451,6 +466,8 @@ export class Renderer {
         ...(this.options.picture ? { picture: true } : {}),
         theme: { ...this.options.theme, cvdSafe: input.cvdSafe ?? false },
         ...(input.figure ? { figure: true } : {}),
+        ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
+        ...(input.textDensity === 'compact' ? { textDensity: 'compact' as const } : {}),
         ...(input.windows ? { windows: true } : {}),
         ...(input.folds ? { folds: input.folds } : {}),
         ...(input.groups ? { groups: input.groups } : NoGroups),

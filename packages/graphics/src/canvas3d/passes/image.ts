@@ -3,9 +3,10 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, GraphicsLimits } from '@molstar/graphics/gl/context';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { type Renderer, RendererParams } from '@molstar/graphics/gl/renderer';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
@@ -13,9 +14,11 @@ import type { Scene } from '@molstar/graphics/gl/scene';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DrawPass } from './draw.js';
 import { PostprocessingParams } from './postprocessing.js';
+import { BloomPass } from './bloom.js';
 import { MultiSamplePass, MultiSampleParams, MultiSampleHelper } from './multi-sample.js';
 import { createSupportedPropsLimiter } from './supported-props.js';
 import { Camera } from '../camera.js';
+import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Viewport } from '../camera/util.js';
 import { PixelData } from '@molstar/core/util/image';
 import type { Helper } from '../helper/helper.js';
@@ -33,6 +36,7 @@ import { ShaderManager } from '../helper/shader-manager.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import { PassTargets } from './pass-targets.js';
+import { type ImageRect, type ImageTileGrid, ImageTiles, type TileEffects } from './image-tiles.js';
 
 export const ImageParams = {
   transparentBackground: PD.Boolean(false),
@@ -63,10 +67,39 @@ const MaxRerenders = 3;
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
 const MaxContextChanges = 3;
 
+/** How `ImagePass.getPixels` renders: the part of the frame it reads, and past which size it tiles */
+export interface ImagePixelsOptions {
+  /** The part of the frame read (window coordinates); default the whole frame */
+  readonly region?: ImageRect;
+  /**
+   * The largest side of a render target: a frame past it renders as tiles (sub-frusta of the one camera,
+   * `Camera.Crop`). Default and cap: the device's (`ImagePass.maxTargetSize`)
+   */
+  readonly maxTargetSize?: number;
+  /** Pixels each tile renders past its own part, for screen-space effects; default `ImagePass.tileOverlap(props)` */
+  readonly overlap?: number;
+  /** Called before each tile renders (`done` of `of`); a rejection stops the render (an abort) */
+  readonly onTile?: (done: number, of: number) => void | Promise<void>;
+}
+
+/** Pixels of an image, RGBA, rows top to bottom, not premultiplied */
+export interface ImagePixels {
+  readonly data: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+  /** The tiles the frame was rendered as: one when it fit the render target */
+  readonly grid: ImageTileGrid;
+}
+
+/** The overlap of tiles when no effect needs more, in pixels */
+const MinTileOverlap = 16;
+
 export class ImagePass {
   private _width = 0;
   private _height = 0;
   private _camera = new Camera();
+  /** where the render is a tile of a larger frame (`getPixels`); disabled otherwise */
+  private readonly _crop = Camera.Crop();
   /** bumped once per render() call, shared by every sub-render issued during that call */
   private _frame: Frame = createFrame();
 
@@ -260,11 +293,14 @@ export class ImagePass {
   private getRenderContext(): RenderContext<Camera> {
     Camera.copySnapshot(this._camera.state, this.camera.state);
     Viewport.set(this._camera.viewport, 0, 0, this._width, this._height);
+    // a tile: the sub-frustum of the frame's camera its part of the frame sees
+    Camera.copyCrop(this._camera.crop, this._crop);
     this._camera.update();
     // the screen layer (the axes, the scale line) as large in the image as on the canvas: an image of twice the
-    // canvas's height draws it twice as large
+    // canvas's height draws it twice as large (the frame's height: a tile's is a part of it)
     const canvasHeight = this.camera.viewport.height;
-    this.helper.screen.pixelScale = canvasHeight > 0 ? this._height / canvasHeight : 1;
+    const frameHeight = this._crop.enabled ? this._crop.fullHeight : this._height;
+    this.helper.screen.pixelScale = canvasHeight > 0 ? frameHeight / canvasHeight : 1;
     // the scale line at this camera (the image's size, not the canvas's)
     this.helper.scaleLine.update(this._camera, this.helper.screen.pixelRatio);
     // culled against no pyramid: the canvas's is of its last frame's view, and an image has no second phase to bring
@@ -330,11 +366,114 @@ export class ImagePass {
     }
   }
 
-  async getImageData(runtime: RuntimeContext, width: number, height: number, viewport?: Viewport) {
-    const w = viewport?.width ?? width,
-      h = viewport?.height ?? height;
-    const x = viewport?.x ?? 0;
-    const y = viewport?.y ?? 0;
+  /** The largest render target side of `graphics`: a frame past it renders as tiles (`getPixels`) */
+  static maxTargetSize(graphics: { readonly resources: { readonly limits: GraphicsLimits } }) {
+    const { maxRenderbufferSize, maxTextureSize } = graphics.resources.limits;
+    return Math.min(maxRenderbufferSize, maxTextureSize);
+  }
+
+  /**
+   * The effects on in `props` that cannot render as tiles: bloom (its mip chain spans the frame; in emissive mode only
+   * when `scene` has something emissive), depth of field (its blur over the whole frame), progressive illumination
+   * (its accumulation); a tiled render turns them off or refuses
+   */
+  static untileable(
+    props: Pick<ImageProps, 'postprocessing' | 'illumination'>,
+    scene?: Pick<Scene, 'emissiveAverage'>,
+  ): ('bloom' | 'dof' | 'illumination')[] {
+    const out: ('bloom' | 'dof' | 'illumination')[] = [];
+    const pp = props.postprocessing;
+    const bloom = scene ? BloomPass.isActive(scene as Scene, pp) : BloomPass.isEnabled(pp);
+    if (bloom) out.push('bloom');
+    if (pp.enabled && pp.dof.name === 'on') out.push('dof');
+    if (props.illumination.enabled) out.push('illumination');
+    return out;
+  }
+
+  /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
+  untileableEffects() {
+    return ImagePass.untileable(this.props, this.scene);
+  }
+
+  /** The screen-space effects on in `props`, by what decides their reach (`ImageTiles.reach`) */
+  static tileEffects(props: Pick<ImageProps, 'postprocessing'>): TileEffects {
+    const { occlusion, shadow, outline } = props.postprocessing;
+    return {
+      ...(occlusion.name === 'on' ? { occlusion: occlusion.params } : {}),
+      ...(shadow.name === 'on' ? { shadow: shadow.params } : {}),
+      ...(outline.name === 'on' ? { outline: outline.params } : {}),
+    };
+  }
+
+  /**
+   * The overlap tiles need for the screen-space effects on in `props`, at least `floor`, in pixels: each effect's reach
+   * (`ImageTiles.reach`) at `ppu` pixels per world unit (`ImageTiles.pixelsPerUnit`; without it, only the blur and
+   * the outline's scale count)
+   */
+  static tileOverlap(props: Pick<ImageProps, 'postprocessing'>, floor = MinTileOverlap, ppu = 0) {
+    const r = ImageTiles.reach(ImagePass.tileEffects(props), ppu);
+    return Math.max(floor, r.occlusion ?? 0, r.shadow ?? 0, r.outline ?? 0);
+  }
+
+  /**
+   * The frame of `width` × `height` as pixels (`ImagePixels`): rendered whole, or past the render target's limit
+   * (`options.maxTargetSize`) as tiles, each a sub-frustum of the one camera with an overlap (`options.overlap`) for
+   * screen-space effects, stitched without seams. Effects that cannot tile (`ImagePass.untileable`) are the
+   * caller's to turn off.
+   */
+  async getPixels(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    options?: ImagePixelsOptions,
+  ): Promise<ImagePixels> {
+    const region = options?.region ?? { x: 0, y: 0, width, height };
+    const device = ImagePass.maxTargetSize(this.graphics);
+    const maxSide = Math.min(options?.maxTargetSize ?? device, device);
+    const s = this.camera.state;
+    const ppu = ImageTiles.pixelsPerUnit({
+      distance: Vec3.distance(s.position, s.target),
+      radius: s.radius,
+      near: this.camera.near,
+      fov: s.fov,
+      mode: s.mode,
+      frameHeight: height,
+    });
+    const overlap = Math.min(
+      options?.overlap ?? ImagePass.tileOverlap(this.props, MinTileOverlap, ppu),
+      ImageTiles.maxOverlap(maxSide),
+    );
+    const grid = ImageTiles.grid(width, height, maxSide, overlap);
+
+    if (grid.tiles.length === 1) {
+      await options?.onTile?.(0, 1);
+      const data = await this.renderAndRead(runtime, width, height, region);
+      return { data, width: region.width, height: region.height, grid };
+    }
+
+    const out = new Uint8Array(region.width * region.height * 4);
+    const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
+    try {
+      for (let i = 0; i < tiles.length; ++i) {
+        const { inner, outer } = tiles[i];
+        await options?.onTile?.(i, tiles.length);
+        Camera.setCrop(this._crop, width, height, outer.x, outer.y);
+        const pixels = await this.renderAndRead(runtime, outer.width, outer.height, {
+          x: 0,
+          y: 0,
+          width: outer.width,
+          height: outer.height,
+        });
+        ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
+      }
+    } finally {
+      this._crop.enabled = false;
+    }
+    return { data: out, width: region.width, height: region.height, grid };
+  }
+
+  /** Renders at `width` × `height` and reads `rect`, not premultiplied; a read across a context change renders again */
+  private async renderAndRead(runtime: RuntimeContext, width: number, height: number, rect: ImageRect) {
     // a read in flight while the context changes (it may fail with the previous one) renders again on the new one
     for (let changes = 0; ; ++changes) {
       const version = this.contextVersion;
@@ -342,14 +481,28 @@ export class ImagePass {
       await this.render(runtime);
       let array: Uint8Array;
       try {
-        array = await this.graphics.readRenderTarget(this.colorTarget, x, y, w, h);
+        array = await this.graphics.readRenderTarget(this.colorTarget, rect.x, rect.y, rect.width, rect.height);
       } catch (e) {
         if (version === this.contextVersion || changes >= MaxContextChanges) throw e;
         continue;
       }
       if (version !== this.contextVersion && changes < MaxContextChanges) continue;
-      PixelData.divideByAlpha(PixelData.create(array, w, h));
-      return new ImageData(new Uint8ClampedArray(array), w, h);
+      PixelData.divideByAlpha(PixelData.create(array, rect.width, rect.height));
+      return array;
     }
+  }
+
+  async getImageData(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    viewport?: Viewport,
+    options?: Omit<ImagePixelsOptions, 'region'>,
+  ) {
+    const region = viewport
+      ? { x: viewport.x, y: viewport.y, width: viewport.width, height: viewport.height }
+      : { x: 0, y: 0, width, height };
+    const { data, width: w, height: h } = await this.getPixels(runtime, width, height, { ...options, region });
+    return new ImageData(new Uint8ClampedArray(data), w, h);
   }
 }

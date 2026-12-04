@@ -9,7 +9,7 @@
 // following `a` across and `b` down; optionally pairs between two blocks as dots and diagonals.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { letters } from './pairs-fixtures.js';
 
 export interface TwoSectionsOptions {

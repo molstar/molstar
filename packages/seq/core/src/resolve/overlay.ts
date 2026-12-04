@@ -15,9 +15,9 @@ import {
   type Segment,
   type Value,
 } from '@molstar/core/repr/tree';
-import type { FormatRuntime, NodeEntry } from '@molstar/seqx-core/data';
-import { runtimeFor } from '@molstar/seqx-core/data/channels';
-import { checkDataNode, LangIssues, SeqLanguage, SeqLanguageVersion } from '@molstar/seqx-core/lang';
+import type { FormatRuntime, NodeEntry } from '@molstar/seq-core/data';
+import { runtimeFor } from '@molstar/seq-core/data/channels';
+import { checkDataNode, LangIssues, SeqLanguage, SeqLanguageVersion } from '@molstar/seq-core/lang';
 import { ResolveIssues } from './issues.js';
 import {
   type AnnotationEntry,

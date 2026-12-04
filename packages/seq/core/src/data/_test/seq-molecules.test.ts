@@ -19,7 +19,7 @@ import {
   SeqLanguage,
   SeqLanguageVersion,
   SeqValidateOptions,
-} from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { decodeSeq, encodeSeq, readSeq, type SeqData, seqToNode } from '../seq-format.js';
 

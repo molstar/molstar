@@ -9,7 +9,7 @@
 // wherever the pointer goes; over its body `grab`, `grabbing` while dragged; outside `pointer`; idle the default. One
 // rule for the ruler rail, the rows rail, the strip, the overview and the miniature, headless through the models.
 
-import { createSeqSpec, miniatureNavigator, overviewNavigator, stripNavigator } from '@molstar/seqx-core/lang';
+import { createSeqSpec, miniatureNavigator, overviewNavigator, stripNavigator } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

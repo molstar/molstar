@@ -8,9 +8,9 @@
 // matrix's states are named by the one part, in one view: the same font, ink and column, a name a row, none below the
 // label minimum, and the matrix's names replace its track's label.
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { LightTokens, recordDrawLists } from '@molstar/seqx-core/render';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { LightTokens, recordDrawLists } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { DefaultRenderConfig } from '../config.js';
 import type { MatrixLay } from '../matrix.js';

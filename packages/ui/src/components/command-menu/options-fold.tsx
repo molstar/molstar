@@ -6,18 +6,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The params the sentence does not hold (commands §5.3): a fold, closed by default, its summary what differs from the
-// defaults; open, a params form whose edits go to the invocation (`set`), so the run, the preview and `check` see them.
+// The params the sentence does not hold (commands §5.3): the concise fold (`Expandable`, styles §8.5), closed by
+// default, "2 changed" muted after its label; open, a params form whose edits go to the invocation (`set`), so the
+// run, the preview and `check` see them.
 
 import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import type { ChangedOption } from '../../commands/sentence.js';
-import { effect, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
-import { ParamsFormModel } from '../../forms/params-form.js';
+import { deepActiveElement, effect, focusables, onCleanup, Show, setAttr, setText, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
-import { Icon } from '../icon/icon.js';
+import { ParamsFormModel } from '../../forms/params-form.js';
+import { Expandable } from '../expandable/expandable.js';
 import { ParamsForm } from '../params/params-form.js';
 import { classes } from './_generated/options-fold.module.css.js';
 
@@ -29,29 +30,37 @@ export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
     (s) => ({ params: s.params, formOnly: s.formOnly }),
     (a, b) => a.params === b.params && a.formOnly === b.formOnly,
   );
+  // Kept over a reshape (a provider picked in the form builds the params again, the form with them): the fold stays
+  // open, and the control that had the focus (by its place among the form's) has it again.
+  const open = state(false);
+  let refocus = -1;
   return (
     <Show when={derive(shape, (x) => (x.formOnly.length ? x : undefined))}>
       {(x) => {
-        const open = state(false);
-        const bodyId = uniqueId('msui-command-options');
+        let root: HTMLElement | undefined;
+        onCleanup(() => {
+          const at = root ? deepActiveElement(root.ownerDocument) : null;
+          refocus = root && at && root.contains(at) ? focusables(root).indexOf(at as HTMLElement) : -1;
+        });
+        if (refocus >= 0) {
+          const i = refocus;
+          refocus = -1;
+          queueMicrotask(() => {
+            const to = root ? focusables(root)[i] : undefined;
+            to?.focus({ preventScroll: true });
+          });
+        }
         const summary = document.createTextNode('');
-        const head = (
-          <button type="button" class={classes.head} aria-controls={bodyId} onClick={() => open.set(!open.value)}>
-            <span class={classes.chevron}>
-              <Icon name="chevron-right" />
-            </span>
-            <span class={classes.title}>Options</span>
-            <span class={classes.summary}>{summary}</span>
-          </button>
-        ) as HTMLElement;
-        watch([open, invocation.options], () => {
-          setAttr(head, 'aria-expanded', String(open.value));
-          setText(summary, summarize(invocation.options.value.changed, x.params, x.formOnly.length));
+        const trailing = (<span data-options-summary="">{summary}</span>) as HTMLElement;
+        watch([invocation.options], () => {
+          const changed = invocation.options.value.changed;
+          setText(summary, changed.length ? `${changed.length} changed` : '');
+          // what differs, whole, on the summary's tooltip
+          setAttr(trailing, 'title', changed.length ? summarize(changed, x.params, x.formOnly.length) : undefined);
         });
         return (
-          <div class={classes.fold}>
-            {head}
-            <Show when={open}>
+          <div class={classes.fold} ref={(el: HTMLElement) => (root = el)}>
+            <Expandable variant="concise" title="Options" trailing={trailing} open={open}>
               {() => {
                 const own: PD.Params = {};
                 for (const name of x.formOnly) own[name] = x.params[name];
@@ -67,13 +76,9 @@ export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
                     if (x.formOnly.some((k) => !Object.is(v[k], shown[k]))) form.load(v as PD.Values<PD.Params>);
                   },
                 );
-                return (
-                  <div id={bodyId} class={classes.body}>
-                    <ParamsForm form={form} />
-                  </div>
-                );
+                return <ParamsForm form={form} />;
               }}
-            </Show>
+            </Expandable>
           </div>
         );
       }}

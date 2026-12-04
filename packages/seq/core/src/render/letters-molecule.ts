@@ -11,9 +11,9 @@
 // letters; `code`, the component's code in place of the letter where three letters fit, the mark elsewhere; `tint`,
 // the cell outlined in `seq-modified`; `none`). No value changes a cell's width (compact by default).
 
-import { projectRanges, type ModifiedIndex, type StaticModel } from '@molstar/seqx-core/resolve';
-import type { Channel } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { projectRanges, type ModifiedIndex, type StaticModel } from '@molstar/seq-core/resolve';
+import type { Channel } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { letterSize, type RenderConfig } from './config.js';
 import { Anchor, grown, NoColor, type PassName, type PassWriter } from './draw-lists.js';

@@ -13,21 +13,24 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./struct-viewer": {
+      "molstar-src": "./src/struct-viewer.tsx",
+      "types": "./lib/struct-viewer.d.ts",
+      "import": "./lib/struct-viewer.js"
+    },
     "./quality-assessment/pairwise/ui": {
       "molstar-src": "./src/quality-assessment/pairwise/ui.tsx",
       "types": "./lib/quality-assessment/pairwise/ui.d.ts",
       "import": "./lib/quality-assessment/pairwise/ui.js"
     },
-    "./pae/ui": {
-      "molstar-src": "./src/pae/ui.tsx",
-      "types": "./lib/pae/ui.d.ts",
-      "import": "./lib/pae/ui.js"
-    },
-    "./pae/plot": {
-      "molstar-src": "./src/pae/plot.tsx",
-      "types": "./lib/pae/plot.d.ts",
-      "import": "./lib/pae/plot.js"
-    },
+    "./struct/pane": null,
+    "./struct/plot": null,
+    "./struct/viewer": null,
     "./_test/*": null
   },
   "files": [
@@ -51,14 +54,16 @@
     "@molstar/graphics": "workspace:*",
     "@molstar/plugin-ui": "workspace:*",
     "@molstar/io": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*"
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "catalog:",
+    "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0"

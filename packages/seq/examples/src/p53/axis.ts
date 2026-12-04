@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, GeneExons, GeneFile, P53 } from './data.js';
 
 // The axis's p53 views (the application drives the composition: each spells its direction and pieces): the protein

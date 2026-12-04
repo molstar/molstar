@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
+import type { ExampleView } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../../follow-svg.js';
-import { createDragSession } from '@molstar/seqx-viewer/drag-session';
+import { createDragSession } from '@molstar/seq-viewer/drag-session';
 import { composeViewer, describeSelection } from './compose.js';
 
 // The selection story's root, a story of the gene-and-protein pair gives its own hint: the default
@@ -54,7 +54,7 @@ export interface SelectionStory {
 }
 
 class SelectionRoot extends UiElement<SelectionStory> {
-  static readonly tag = 'seqx-selection-root';
+  static readonly tag = 'seq-selection-root';
 
   protected render({ view, shape, hint: text }: SelectionStory): HTMLElement {
     const root = document.createElement('div');

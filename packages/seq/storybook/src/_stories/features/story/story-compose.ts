@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
-import { Section } from '@molstar/seqx-examples/p53/story';
-import { frameView, sample, storySteps, type TransitionPlan } from '@molstar/seqx-core/story';
-import { headlessAnimation, type HeadlessClock } from '@molstar/seqx-viewer/animation';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { SeqAnimationPort } from '@molstar/seqx-viewer/ports';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { ExampleView } from '@molstar/seq-examples';
+import { Section } from '@molstar/seq-examples/p53/story';
+import { frameView, sample, storySteps, type TransitionPlan } from '@molstar/seq-core/story';
+import { headlessAnimation, type HeadlessClock } from '@molstar/seq-viewer/animation';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { SeqAnimationPort } from '@molstar/seq-viewer/ports';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The p53 story's composition, DOM-free: the story and its headless twin call these. The application owns the clock:
 // the page's frames in the story, a fake clock in the twin and the export. A stand-in structure camera follows the same

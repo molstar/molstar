@@ -10,11 +10,11 @@
 // zinc's chip lighting its four ligands, the alignment's map taken by `via` (no issue), both themes alike
 // in the SVG.
 
-import { type BlockPlacement, DarkTokens, type PairsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { Chains, positionOf, ZincSites } from '@molstar/seqx-examples/p53/structure';
-import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type BlockPlacement, DarkTokens, type PairsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { Chains, positionOf, ZincSites } from '@molstar/seq-examples/p53/structure';
+import { LinksHoverChannel, LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

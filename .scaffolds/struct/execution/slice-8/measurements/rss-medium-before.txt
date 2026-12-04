@@ -1,0 +1,112 @@
+# vitest run --mode medium --exclude **/*particle*/** --exclude **/*particle*: exit 0, 24 s, 65 files, 14 workers, 10 cores, 16 GB
+peak RSS of the tree: 6333 MB, 10 processes, at 15 s
+peak RSS per worker: max 1032 MB, median 673 MB (over 14 workers)
+heap at a file's end: max 552 MB
+
+## At the peak: each process, its RSS and the file it ran
+    836 MB  packages/seq/storybook/src/_stories/examples/_test/tooltips-contract.test.ts
+    739 MB  packages/seq/storybook/src/_stories/examples/_test/empty-wells.test.ts
+    657 MB  packages/struct/plugin/src/features/snapshots/_test/click-links.test.ts
+    638 MB  packages/seq/storybook/src/_stories/examples/_test/legend-rows.test.ts
+    634 MB  packages/seq/storybook/src/_stories/examples/_test/hover-contract.test.ts
+    624 MB  packages/seq/storybook/src/_stories/features/selection/_test/drag-work.test.ts
+    608 MB  packages/struct/plugin/src/features/sequence/_test/size-gate.test.ts
+    566 MB  packages/struct/plugin/src/features/mvs/_test/parity.test.ts
+    534 MB  packages/graphics/src/geo/geometry/mesh/_test/color-smoothing-instances.test.ts
+    497 MB  (main)
+
+## By the file's own heap growth (MB, end - start)
+ +400  heap  130→530  rss  228→703  ext   22  packages/seq/storybook/src/_stories/features/themes/_test/themes-stories.test.ts
+ +388  heap  137→525  rss  208→695  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +253  heap  209→462  rss  579→884  ext   36  packages/seq/core/src/structure/_test/hover-time.test.ts
+ +141  heap  199→340  rss  301→506  ext   39  packages/struct/storybook/_test/docs.test.ts
+ +128  heap   71→199  rss  133→491  ext   89  packages/seq/examples/src/_test/views.test.ts
+ +117  heap  129→246  rss  228→374  ext   12  packages/seq/storybook/src/_stories/features/legends/_test/legends-stories.test.ts
+  +93  heap  179→272  rss  331→917  ext  138  packages/struct/plugin/src/features/mvs/_test/parity.test.ts
+  +86  heap  119→205  rss  510→477  ext   77  packages/seq/storybook/src/_stories/examples/_test/lanes-twin.test.ts
+  +83  heap  125→208  rss  490→579  ext   33  packages/seq/viewer/src/_test/changes.test.ts
+  +74  heap  122→196  rss  192→304  ext    3  packages/mvs/runtime/src/_test/conversion-memo.test.ts
+  +73  heap  106→179  rss  228→311  ext   16  packages/seq/core/src/render/_test/assembly-data.test.ts
+  +50  heap   88→138  rss  178→246  ext   22  packages/seq/storybook/src/_stories/features/story/_test/story-stories.test.ts
+  +50  heap   88→138  rss  183→268  ext    8  packages/seq/core/src/render/_test/accessibility.test.ts
+  +44  heap   88→132  rss  172→283  ext   46  packages/seq/storybook/src/_stories/examples/_test/globins-stories.test.ts
+  +37  heap   67→104  rss  130→286  ext   14  packages/seq/examples/src/_test/archives.test.ts
+  +37  heap  163→200  rss  620→644  ext   28  packages/seq/core/src/query/_test/language.test.ts
+  +36  heap  139→175  rss  429→440  ext   32  packages/seq/core/src/render/_test/navigator-time.test.ts
+  +34  heap  182→216  rss  522→416  ext   32  packages/seq/core/src/runtimes/_test/mmcif.test.ts
+  +31  heap  139→170  rss  414→419  ext   68  packages/seq/examples/src/_test/plasmid.test.ts
+  +26  heap  119→145  rss  222→233  ext    9  packages/seq/storybook/src/_stories/features/navigators/_test/navigators-mounted.test.ts
+  +25  heap  102→127  rss  183→226  ext   18  packages/seq/core/src/render/_test/rows.test.ts
+  +24  heap  203→227  rss  645→647  ext   28  packages/seq/core/src/lang/_test/bounds.test.ts
+  +22  heap   79→101  rss  133→211  ext    4  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+  +22  heap  116→138  rss  330→429  ext   27  packages/seq/examples/src/_test/headers.test.ts
+  +20  heap  273→293  rss  510→556  ext   99  packages/seq/core/src/runtimes/_test/mmcif-pdb.test.ts
+  +19  heap  127→146  rss  288→292  ext   16  packages/seq/storybook/src/_stories/examples/_test/rings-blocks-stories.test.ts
+  +18  heap   55→73   rss   92→155  ext    3  packages/graphics/src/gl/_test/shader-preprocessor.test.ts
+  +18  heap  144→162  rss  594→620  ext   28  packages/seq/core/src/render/_test/themes.test.ts
+  +15  heap   61→76   rss   97→200  ext   52  packages/seq/core/src/render/_test/pairs-grids-time.test.ts
+  +12  heap  218→230  rss  416→417  ext   32  packages/seq/storybook/src/_stories/examples/_test/adc-stories.test.ts
+
+## By the file's own RSS growth (MB, end - start)
+ +586  heap  179→272  rss  331→917  ext  138  packages/struct/plugin/src/features/mvs/_test/parity.test.ts
+ +487  heap  137→525  rss  208→695  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +475  heap  130→530  rss  228→703  ext   22  packages/seq/storybook/src/_stories/features/themes/_test/themes-stories.test.ts
+ +358  heap   71→199  rss  133→491  ext   89  packages/seq/examples/src/_test/views.test.ts
+ +305  heap  209→462  rss  579→884  ext   36  packages/seq/core/src/structure/_test/hover-time.test.ts
+ +286  heap  126→97   rss  223→509  ext   40  packages/graphics/src/geo/geometry/mesh/_test/color-smoothing.test.ts
+ +247  heap  601→324  rss  785→1032 ext   69  packages/seq/storybook/src/_stories/examples/_test/tooltips-contract.test.ts
+ +242  heap  288→272  rss  565→807  ext  294  packages/seq/storybook/src/_stories/features/selection/_test/drag-work.test.ts
+ +214  heap  295→287  rss  448→662  ext  113  packages/struct/plugin/src/features/snapshots/_test/click-links.test.ts
+ +209  heap  115→112  rss  275→484  ext   38  packages/graphics/src/repr/structure/_test/marking.test.ts
+ +205  heap  199→340  rss  301→506  ext   39  packages/struct/storybook/_test/docs.test.ts
+ +156  heap   67→104  rss  130→286  ext   14  packages/seq/examples/src/_test/archives.test.ts
+ +146  heap  129→246  rss  228→374  ext   12  packages/seq/storybook/src/_stories/features/legends/_test/legends-stories.test.ts
+ +127  heap  133→124  rss  283→410  ext   63  packages/seq/storybook/src/_stories/examples/_test/hover-items.test.ts
+ +121  heap  173→142  rss  482→603  ext  114  packages/graphics/src/geo/geometry/mesh/_test/color-smoothing-instances.test.ts
+ +112  heap  122→196  rss  192→304  ext    3  packages/mvs/runtime/src/_test/conversion-memo.test.ts
+ +111  heap   88→132  rss  172→283  ext   46  packages/seq/storybook/src/_stories/examples/_test/globins-stories.test.ts
+ +110  heap  160→137  rss  304→414  ext   62  packages/seq/storybook/src/_stories/features/navigators/_test/navigators-stories.test.ts
+ +108  heap  292→271  rss  534→642  ext  116  packages/struct/plugin/src/features/sequence/_test/size-gate.test.ts
+ +103  heap   61→76   rss   97→200  ext   52  packages/seq/core/src/render/_test/pairs-grids-time.test.ts
+  +99  heap  116→138  rss  330→429  ext   27  packages/seq/examples/src/_test/headers.test.ts
+  +99  heap  147→157  rss  474→573  ext   39  packages/seq/storybook/src/_stories/examples/_test/hover-contract.test.ts
+  +98  heap  341→293  rss  554→652  ext   60  packages/seq/storybook/src/_stories/examples/_test/empty-wells.test.ts
+  +89  heap  125→208  rss  490→579  ext   33  packages/seq/viewer/src/_test/changes.test.ts
+  +85  heap   88→138  rss  183→268  ext    8  packages/seq/core/src/render/_test/accessibility.test.ts
+  +83  heap  106→179  rss  228→311  ext   16  packages/seq/core/src/render/_test/assembly-data.test.ts
+  +82  heap  145→133  rss  248→330  ext   18  packages/seq/storybook/src/_stories/examples/_test/complex-stories.test.ts
+  +78  heap   79→101  rss  133→211  ext    4  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+  +68  heap   88→138  rss  178→246  ext   22  packages/seq/storybook/src/_stories/features/story/_test/story-stories.test.ts
+  +63  heap   17→25   rss   34→97   ext   17  packages/io/src/reader/cif/text/_test/parser.test.ts
+
+## By how far the file raised its worker's peak RSS (MB)
+ +493  heap  179→272  rss  331→917  ext  138  packages/struct/plugin/src/features/mvs/_test/parity.test.ts
+ +456  heap  137→525  rss  208→695  ext    3  packages/mvs/runtime/src/_test/load-animation.golden.test.ts
+ +447  heap  130→530  rss  228→703  ext   22  packages/seq/storybook/src/_stories/features/themes/_test/themes-stories.test.ts
+ +407  heap   71→199  rss  133→491  ext   89  packages/seq/examples/src/_test/views.test.ts
+ +286  heap  209→462  rss  579→884  ext   36  packages/seq/core/src/structure/_test/hover-time.test.ts
+ +284  heap  126→97   rss  223→509  ext   40  packages/graphics/src/geo/geometry/mesh/_test/color-smoothing.test.ts
+ +210  heap  288→272  rss  565→807  ext  294  packages/seq/storybook/src/_stories/features/selection/_test/drag-work.test.ts
+ +208  heap  115→112  rss  275→484  ext   38  packages/graphics/src/repr/structure/_test/marking.test.ts
+ +207  heap  295→287  rss  448→662  ext  113  packages/struct/plugin/src/features/snapshots/_test/click-links.test.ts
+ +198  heap  199→340  rss  301→506  ext   39  packages/struct/storybook/_test/docs.test.ts
+ +174  heap  119→205  rss  510→477  ext   77  packages/seq/storybook/src/_stories/examples/_test/lanes-twin.test.ts
+ +157  heap   67→104  rss  130→286  ext   14  packages/seq/examples/src/_test/archives.test.ts
+ +154  heap  116→138  rss  330→429  ext   27  packages/seq/examples/src/_test/headers.test.ts
+ +140  heap  129→246  rss  228→374  ext   12  packages/seq/storybook/src/_stories/features/legends/_test/legends-stories.test.ts
+ +126  heap  133→124  rss  283→410  ext   63  packages/seq/storybook/src/_stories/examples/_test/hover-items.test.ts
+ +110  heap  601→324  rss  785→1032 ext   69  packages/seq/storybook/src/_stories/examples/_test/tooltips-contract.test.ts
+ +109  heap   88→132  rss  172→283  ext   46  packages/seq/storybook/src/_stories/examples/_test/globins-stories.test.ts
+ +106  heap  160→137  rss  304→414  ext   62  packages/seq/storybook/src/_stories/features/navigators/_test/navigators-stories.test.ts
+ +104  heap  122→196  rss  192→304  ext    3  packages/mvs/runtime/src/_test/conversion-memo.test.ts
+ +103  heap   88→138  rss  178→246  ext   22  packages/seq/storybook/src/_stories/features/story/_test/story-stories.test.ts
+  +98  heap   61→76   rss   97→200  ext   52  packages/seq/core/src/render/_test/pairs-grids-time.test.ts
+  +89  heap  125→208  rss  490→579  ext   33  packages/seq/viewer/src/_test/changes.test.ts
+  +85  heap  106→179  rss  228→311  ext   16  packages/seq/core/src/render/_test/assembly-data.test.ts
+  +83  heap   88→138  rss  183→268  ext    8  packages/seq/core/src/render/_test/accessibility.test.ts
+  +79  heap  145→133  rss  248→330  ext   18  packages/seq/storybook/src/_stories/examples/_test/complex-stories.test.ts
+  +76  heap   79→101  rss  133→211  ext    4  packages/seq/storybook/src/_stories/features/genome-ring/_test/stem-menu.test.ts
+  +63  heap  173→142  rss  482→603  ext  114  packages/graphics/src/geo/geometry/mesh/_test/color-smoothing-instances.test.ts
+  +59  heap   17→25   rss   34→97   ext   17  packages/io/src/reader/cif/text/_test/parser.test.ts
+  +58  heap   55→73   rss   92→155  ext    3  packages/graphics/src/gl/_test/shader-preprocessor.test.ts
+  +56  heap   63→68   rss  103→165  ext    5  packages/seq/examples/src/_test/globins.test.ts

@@ -13,7 +13,7 @@ import {
   type RefInput,
   SeqLanguage,
   theme,
-} from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/lang';
 import {
   covariationGrid,
   ehzPairs,

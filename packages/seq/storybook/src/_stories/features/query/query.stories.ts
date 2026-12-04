@@ -5,7 +5,7 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { type ExampleView, FeatureViews } from '@molstar/seqx-examples';
+import { type ExampleView, FeatureViews } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -50,7 +50,7 @@ const FreeQueries = QueryExamples.filter((e) => e.view === 'query').flatMap((e) 
 const DebounceMs = 100;
 
 class QueryRoot extends UiElement<QueryModel> {
-  static readonly tag = 'seqx-query-root';
+  static readonly tag = 'seq-query-root';
 
   protected render({ view, example }: QueryModel): HTMLElement {
     const root = document.createElement('div');

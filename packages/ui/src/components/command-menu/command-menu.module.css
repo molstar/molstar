@@ -11,6 +11,16 @@
  */
 
 /* Fills its positioned container; what is behind stays visible (previews draw there). */
+/* The pointer through the scrim (`passThrough`): only the menu takes it; the host closes on a press outside. */
+.scrim.through {
+  pointer-events: none;
+  background: transparent;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 .scrim {
   position: absolute;
   inset: 0;
@@ -18,8 +28,15 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 12vh var(--msui-space-4) var(--msui-space-4);
+  /* Narrow (its container under the menu's width): full width, no side gutter (commands §5.1). */
+  padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
+
+  /* Anchored: the menu is placed under its button (`placeUnder`). */
+  &[data-placement="anchored"],
+  &[data-placement="within"] {
+    padding: 0;
+  }
 }
 
 .menu {
@@ -114,6 +131,19 @@
   color: var(--msui-text-muted);
 }
 
+/* The highlighted row's description whole, while its row does not show it whole (commands §5.1): the menu's own line,
+   never a tooltip over what the menu sits on (a preview draws there). */
+.detail {
+  flex: none;
+  margin: 0;
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+}
+
 .list {
   flex: 1 1 auto;
   min-height: 0;
@@ -157,7 +187,7 @@
 .row {
   display: grid;
   /* The icon slot, the title (whole: never cut, styles §2), what trails at the end (a path, a count, a detail: it
-     yields and fades first), the key. */
+     yields first: cut with an ellipsis), the key. */
   grid-template-columns: var(--msui-icon-slot) minmax(max-content, 1fr) minmax(0, auto) auto;
   column-gap: var(--msui-icon-gap);
   align-items: center;
@@ -178,6 +208,14 @@
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+}
+
+/* A row's picture (a painted preset) in the icon's slot: rows stay one height (styles §4). */
+.rowThumb {
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  object-fit: cover;
 }
 
 .rowSlot {
@@ -211,19 +249,18 @@
   color: var(--msui-text-muted);
 }
 
-/* Variable content (a path, a count, a reason): cut off, it fades (reset.css). */
+/* Variable content (a path, a count, a reason, a description): in its own cell, never past it (the label keeps its
+   width, `.row`'s columns), at the end while it fits, cut with an ellipsis when it does not; the whole text is its
+   title. Why not `justify-self: end`: a box at the end wider than its cell spills over the label from the left. */
 .rowMeta {
-  justify-self: end;
+  min-width: 0;
   overflow: hidden;
   text-align: end;
+  text-overflow: ellipsis;
   padding-inline-start: var(--msui-space-2);
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* What ends a row (a key, a group's chevron): quiet, clear of the meta. */

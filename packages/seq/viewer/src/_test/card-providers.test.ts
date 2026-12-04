@@ -9,7 +9,7 @@
 // order, then name; the built-ins in the default spec; a host's added, filtered out, replaced; the floor said; a
 // provider that throws dropped and said once (EC-262).
 
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type CardProviderEntry, composeCardProviders } from '../card-provider.js';

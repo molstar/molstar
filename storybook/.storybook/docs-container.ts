@@ -13,8 +13,8 @@ type Props = ComponentProps<typeof DocsContainer>;
 type Globals = Record<string, unknown>;
 
 /**
- * The docs container: a docs page follows the toolbar's theme as a story does (`data-msp-theme` on the document root,
- * which the page's own components and Prism's tokens read; Storybook's dark theme for the page itself on dark and blue).
+ * The docs container: a docs page follows the toolbar's theme as a story does (`data-msui-theme` on the document root,
+ * which the page's own components read; Storybook's dark theme for the page itself on dark and blue).
  */
 export function ThemedDocsContainer(props: Props) {
   const docs = props.context as unknown as {
@@ -23,7 +23,7 @@ export function ThemedDocsContainer(props: Props) {
   };
   const [theme, setTheme] = useState<unknown>(() => docs.store.userGlobals.get().theme ?? 'light');
   useLayoutEffect(() => {
-    document.documentElement.dataset.mspTheme = String(theme ?? 'light');
+    document.documentElement.dataset.msuiTheme = String(theme ?? 'light');
   }, [theme]);
   useLayoutEffect(() => {
     const update = (e: { globals: Globals }) => setTheme(e.globals.theme ?? 'light');

@@ -22,8 +22,8 @@ import {
   type ShapeInfo,
   type SystemInfo,
   seqToValue,
-} from '@molstar/seqx-core/data';
-import { channelAddress } from '@molstar/seqx-core/data/channels';
+} from '@molstar/seq-core/data';
+import { channelAddress } from '@molstar/seq-core/data/channels';
 import type { AssemblyEntry } from './genome.js';
 import { GenomeIssues } from './genome-issues.js';
 import { inlineOverAssembly } from './genome-inline.js';

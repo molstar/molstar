@@ -20,7 +20,6 @@ None open: 08/B6 is fixed (below).
 | 04/B8        | new          | `molstar_bond_site` bonds built in element order but read as source rows                       | [mmcif.ts:106](../../packages/model/src/formats/structure/mmcif.ts#L106)                                                                               | Reload a sorted Mol\*-written mmCIF (assembly with ligands): 0 of 2 inter-unit bonds; models 2..N with their own topology get no explicit bonds                      | confirmed | [04](04-model-formats.md#b8-molstar_bond_site-index-space)                     |
 | 04/B10       | new          | Volume sigma computed as RMS, not standard deviation (CCP4 without ARMS, DX, Cube, DSN6)       | [ccp4.ts:122](../../packages/model/src/formats/volume/ccp4.ts#L122)                                                                                    | Map with mean 103, sd 7.35, max 117: sigma 103.26, so a 1σ level (206) lies above the map maximum and nothing shows                                                  | confirmed | [04](04-model-formats.md#b10-sigma-as-rms)                                     |
 | 01/B1, 04/B1 | still open   | `memoize1` never evicts; `getUniqueComponentNames` keyed by `BasicData` pins each load          | [properties.ts:189](../../packages/model/src/formats/structure/basic/properties.ts#L189), [memoize.ts:29](../../packages/core/src/util/memoize.ts#L29) | Every mmCIF load without `chem_comp` keeps its source text: +2.7–4.1 MB per load, forever; plugin/ui `parameters.tsx:962/964` add one entry per color array          | confirmed | [01](01-core-data-util.md#bugs), [04](04-model-formats.md#b1-b7-b3-12b3)        |
-| 10/B4        | new          | While any animation (camera spin included) or a snapshot plays, outside edits never make checkpoints unsafe | [checkpoint.ts:205](../../packages/prism/viewer/src/sources/checkpoint.ts#L205)                                                           | A script commits during camera spin, the user presses Undo: the outside edit is silently lost                                                                         | confirmed | [10](10-prism-viewer.md#bugs)                                                  |
 | 03/B6        | still open   | `doError` clears objects and caches without transformer `dispose`                              | [state.ts:1257](../../packages/core/src/state/state.ts#L1257)                                                                                          | A structure update returns Null or throws: theme and custom-property refcounts, component descriptors and Download assets below it leak, per re-apply                  | confirmed | [03](03-core-state-task.md#bugs)                                               |
 | 03/B11       | new          | Flags carried into a builder commit override a tree passed in after them (from the 03/B1 fix)  | [state.ts:467](../../packages/core/src/state/state.ts#L467)                                                                                            | Builder outstanding across a queued `setSnapshot` or undo: cell hidden-flag undefined, tree true; the saved session and undo history hide what is shown               | confirmed | [03](03-core-state-task.md#bugs)                                               |
 | 06/B2        | still open   | Interaction features cached on shared Units but computed from the local substructure's bonds   | [interactions.ts:406](../../packages/model/src/props/computed/interactions/interactions.ts#L406)                                                       | Features depend on which component computed first (7qpd units 1 and 3 differ by one feature)                                                                          | confirmed | [06](06-model-props-script.md#bugs)                                            |
@@ -63,17 +62,9 @@ Reachable today first, then latent (no in-repo trigger; the latent one-liners we
 | 07/12/B1 | #1987 | isosurface ids kept on the unfilled space                                                    |
 | 09/B1  | #2004 | intra `includeParent` filter reads `elements[members[i]]`                                      |
 | 09/B4  | #2004 | bridge visual no longer rebuilds on every update                                               |
-| 10/B1  | #2008 | the followed structure's sequence source gets its CIF frame                                    |
-| 10/B2  | #2008 | `paintMarks` prunes removed representations                                                    |
-| 10/B3  | #2008 | one interval per touched chain instance (10/B5 is a different gap there)                       |
-| 11/B2  | #2008 | no snapshot within 30 s of one over the hard limit                                             |
 | 14/N7  | #2014 | builder removal no longer writes into `state.tree` (`renewOwner`)                              |
 | 02/B5  | #2025 | no coordinate read without a backbone atom (v2 bug; root of 02/P10)                     |
 | 12/B2  | #2026 | v2 bug: the ESM entry's budget is on its start closure (5.5 MB; Prism now 5.16 MB)             |
-| 11/B1  | #2029 | `For` has no `key` prop (a type error); the 49 sites pass `by=`                              |
-| 11/B3  | #2029 | v2 bug: task pills follow their task by id (`lineTaskIds`, `lineTask`), made once             |
-| 11/B4  | #2029 | v2 bug: History says the time of day, not "N min ago" written once                            |
-| 11/B5  | #2029 | v2 bug: one Log bound (300) for every source, warnings and errors dropped last                |
 | 08/B6  | #2028 | v2 bug (high): font atlas cache keyed by the font fields only, LRU of 4                        |
 | 05/B9 | #2032 | `ofParent` also requires equal operators (structure.md §3) |
 | 07/B2 | #2032 | new visuals get any non-identity repr transform (`isNew`) |
@@ -107,7 +98,6 @@ Reachable today first, then latent (no in-repo trigger; the latent one-liners we
 | 07/B5 | #2034 | impostors rebuild on a size change with multiple or aromatic bonds or shortened cylinders |
 | 08/B3 | #2034 | the weight is `v - floor(v)` (the cell is 1 or 0 wide) |
 | 02/B2 | #2034 | chunks of ~2M visited voxels by the atom box |
-| 10/B5 | #2034 | `wholeChains` uses the chain's atom span in its unit |
 | 05/B2 | #2044 | coarse units read their own chain segments |
 | 04/B4 | #2044 | `row + minSeqId`; the chain end is exclusive |
 | 04/B12 | #2044 | bond atom ids mapped to rows; a bond to an unknown id dropped |
@@ -116,7 +106,6 @@ Reachable today first, then latent (no in-repo trigger; the latent one-liners we
 | 07/N3 | #2044 | the loci's instance, a set of labels per element |
 | 08/B2 | #2044 | buckets and offsets over `maxId + 1` groups |
 | 08/B4 | #2044 | vertex ids in a Uint32Array |
-| 10/B6 | #2044 | a frame step starts the views without the clear and the replay |
 | 12/B3 | #2044 | the last 1000 entries (`LogSize`) |
 | 01/B16 | #2044 | a masked field's storage reads as its values (0 or '') |
 | 03/B8 | #2045 | chunks sized from what was processed since the last update, a quarter per interval |

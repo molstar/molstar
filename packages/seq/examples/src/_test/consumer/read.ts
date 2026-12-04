@@ -5,8 +5,8 @@
  */
 
 import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { DataStore, Tables, Want } from '@molstar/seqx-core/data';
-import type { LayerSource } from '@molstar/seqx-core/render';
+import type { DataStore, Tables, Want } from '@molstar/seq-core/data';
+import type { LayerSource } from '@molstar/seq-core/render';
 
 // The second consumer's reading (EC-183, `_spec` Resolved view): what a layer draws is in the store, found through
 // `layerSource`, the render entry's data access (a layer's source, system and shape from the model's plans: not a layout

@@ -24,10 +24,26 @@ two heavy test runs at once.
 - **The orchestrator stays in its own directory**: every command it runs on a lane's tree names it, by absolute path
   or `git -C <worktree>`, `pnpm -C <worktree>`; never a bare `cd` into a lane's worktree. Why: a `cd` moved the
   session's working directory, and the next commands ran against the wrong tree until it was noticed.
+- **Lanes never stage or commit on a shared checkout**: a lane reports the paths it changed; the orchestrator
+  stages and commits those paths only (`git commit -- <paths>`), never a whole tree. Why: on Struct\*'s foundations
+  one lane's lines landed in another change's commit, and a staged copy could differ from the tree.
 - **A lane's model follows its scope**: a closed item list and named outputs (a fix lane, a showcase,
   a pure split, a fast review) runs on the fast model; a lane that builds a design's core (<the language, the model,
   runtimes on untrusted input>) and its independent review keep the strong one. The brief names the model, the
   findings row records it; the orchestrator's look and checks gate both alike.
+- **One agent in the browser pane at a time**; a hidden pane is read by text. A lane opens one tab and closes it at its
+  report; the orchestrator closes a lane's tabs at its merge. Why: finished lanes' tabs filled the pane (slice-6).
+- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator.
+  Why: wide runs together reached load 85 and timed tests out (slice-6).
+- **A report may predate a message**: after a SendMessage, a lane's answer is its next notification. Why: two
+  approvals crossed a report (slice-6).
+- **Owners resumed while warm**: a lane in an area someone built goes to that agent (a new brief, worktree and branch,
+  reset first) only while its cache is warm (last turn within about an hour, or a small context); a cold owner's area
+  gets a fresh agent briefed from its records; the queue runs an owner's lanes and an area's follow-ups back to back;
+  reviews stay fresh; an engine change found mid-slice goes to the agent that found it. Why: rebuilt context cost more
+  than a resume, and a cold resume more than a fresh read.
+- **Nothing left running**: a look's server stops when the look ends, one at a time; each merge sweeps stray dev
+  servers and watchers. Why: background processes piled up (a Storybook ran four days).
 
 ## Each step
 
@@ -42,16 +58,27 @@ two heavy test runs at once.
    (its rule in the design or `_spec` it belongs to, a sweep test over every case the rule covers, briefed to a strong
    lane), never a new line per instance.
 3. **Brief**: every lane has its brief in `briefs/` ([brief.md](brief.md)), its base set to <the integration branch>'s
-   head and the files it names checked to still exist.
-4. **Start the lane** as a subagent in its own git worktree, on `<prefix>/<lane>` cut from <the integration branch>,
+   head and the files it names checked to still exist. An item that changes existing behaviour quotes the spec line it
+   changes and the author's words; the rest stays as the spec says (a brief's wording made a regression, slice-6). A
+   lane commits its manifests, references, lockfile and lint blocks in one commit of their own, listed in its report
+   with any rule it broke.
+4. **Start the lane** in a worktree the orchestrator made and installed, with the dependencies its brief names already
+   added (a lane never edits a manifest or installs), on `<prefix>/<lane>` cut from <the integration branch>,
    the brief its whole instructions and the model it names. Its first step is `git reset --hard <the integration
-   branch>` (a worktree can start on a stale base). It commits small green steps on its branch (§commit-often), never
+   branch>` (a worktree can start on a stale base), then `git log --oneline -1` shows the head commit its launch names, or
+   a later one, or it stops: a stated commit is checkable, a stated step gets skipped. It commits small green steps on its branch (§commit-often), never
    merges, never edits the work folder or a hot file (§lanes-report-not-write, §orchestrator-owns-lockfile), and
    writes only in its worktree and its own temporary space.
 5. **On a lane's report**, never trust it as proof:
+   - **base**: the head commit its launch named is an ancestor of its branch (`git merge-base --is-ancestor`).
    - **check**: run its checks yourself on its branch (Checks, below), with its own quick-lane time for the folders
      it touched (<budget> a folder; a lane over it moves its slow tests, a quick representative kept, before its
-     review). A red check goes back to the lane once; red twice after a fix stops the lane and comes to the author.
+     review). A red check goes back to the lane once; red twice after a fix stops the lane and comes to the author. A lane that
+     touches module-level state (a registry, a layer stack, a config default) has run its package's quick lane three
+     times, one shuffled (`--sequence.shuffle`), and the merged tree runs it so again: leaks between files show only so.
+     Green is exit 0: an unhandled error fails the run whatever its test count; a check asserts it measured what it
+     claims (its pages, rows or cases above zero). The lane ran `file-size`, the
+     workspace check and lint before its review, so the review spends no finding on them.
    - **items landed, not reported**: tick each numbered item of the brief against a test or an output by name in the
      findings row (`features-planned.ts --brief` fails an item the row leaves unanswered); an unticked item goes back to
      the lane or into `fixes.md`. A design's "Built" note lists ticked
@@ -61,9 +88,18 @@ two heavy test runs at once.
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
      with a second one after the pointer moved off, or with the DOM or the pixels agreeing.
-   - **review**: a separate reviewer **in a worktree of its own**, given the diff, the designs and the screenshots,
-     never the lane's conclusions; strong for a design's core, fast for a pure split (with the "no behaviour change"
-     check). It checks:
+     It runs when the review lands, its items joining the review's fix round (a follow-up lane is for the author's
+     later finds), walks the product's core tasks in the app with live data, beside the lane's stories, and reads every
+     new person-facing string. Look items
+     are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
+     jsdom alone. A look item names its controls, and the look uses each in a fresh tab of the built app; reading the
+     code or the tests never proves one (two "done" items were broken, Struct* slice-5).
+   - **review**: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
+     once on the parent (a "red on parent" checked, not read), given the diff, the designs and the screenshots,
+     never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
+     touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
+     read finds, leaving looks,
+     the composition and sizes to the look and the checks; its cost goes in the findings row. It checks:
      - the design followed: its rules, its Configuration table, its matrix cells;
      - host neutrality: nothing the host owns taken (<the undo stack, the keymap, the chrome, the animation loop>);
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
@@ -73,6 +109,7 @@ two heavy test runs at once.
      - a test over lazy parts awaits them before the gesture it measures (a flake under fake timers suspects a late
        part or a real clock first);
      - a changed test expectation explained against the design;
+     - a configured value never replaced at runtime: an adaptation is an option (§settings-as-set);
      - each fix's test failing on the fix's parent (a fix of an unreachable state says so instead);
      - a lane that rewrites text across many files (citations, ids, links): the identifiers it touched (`EC-<n>`, rule
        ids, spec sections), the set before and the set after, from its report, compared; one gone with no reason is a
@@ -80,10 +117,17 @@ two heavy test runs at once.
    - **fix round**: one round (SendMessage to the lane), or the orchestrator's; a finding that is a design question
      becomes a drift note.
    - **merge** with `--no-ff`, after the size check shows no failing row on the merged tree (read its rows, never only
-     its exit code). The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply
-     the hot-file changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file
-     shrank; delete the design's mock when this merge lands the built view; install, run the checks on the merged
-     tree, remove the lane's worktree and branch. The orchestrator stages by path, never `commit -a` or `.`, and keeps its own scripts in its scratchpad.
+     its exit code); a merge that conflicts is aborted, and the lane merges <the integration branch> in and resolves.
+     The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
+     changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
+     delete the design's mock when this merge lands the built view; install, run the checks (the scaffold's too) on the
+     merged tree, scoped to what the merge changed (the changed packages, the product's packages that import them, the
+     touched views' layout; the wide run at gates and the close, §tests-replace), remove the lane's worktree and branch. The orchestrator
+     stages by path, never `commit -a` or `.`, and
+     keeps its own scripts in its scratchpad. The merge checks include the layout and fidelity sweeps where the work
+     has them (a replaced action run with the old defaults, its request compared with the old builder's) and the
+     app's tests for what the app composes. Size budgets are loose tripwires the orchestrator raises at
+     the merge, named in its commit; performance and allocations gate.
    - **record**: the lane's row appended to `findings.md` ([findings.md](findings.md)): the model, the items answered
      (`<n> ✓ <proof>` or `<n> ✗ not landed: <where it went>`, one per numbered item, checked by `features-planned.ts
      --brief <brief.md> --findings <findings.md>`), the review's and the look's findings by kind (bug, missing
@@ -134,16 +178,36 @@ At every `GATE` in `checklist.md`:
   a fix lane's;
 - the heavy lane alone (no other run beside it); a bound under <n> ms runs isolated in its worker, and no bound is
   raised to pass under contention;
-- the allocation tiers: a warm frame allocates nothing, a regression fixed before the gate passes;
+- the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
+  regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded
   only where it is rare, then raised with its cause. Timing and allocation bounds are hard: never loosened to land a
   lane;
+- a check a lane found red at its base gets an owner here (`fixes.md` or the fix point's brief), never only a followup;
 - drawing checked against the data in every view the stage touched;
 - the interaction matrix's cells the stage fills: a cell built (a test names its gesture), or "no, because" stated;
 - the gaps and drift notes raised since the last gate, each a yes or no with a recommendation;
 - a short report to the author: what merged, the checks, screenshots from a visible pane, the representatives' numbers,
   the sizes, the decisions needed. The gate's row goes into `findings.md` and its line of `checklist.md` is ticked. The
   loop continues unless a decision is needed.
+
+**A review gate** keeps a file: the author's remarks filed as they come (where, saw, expected, the screenshot), diagnosed
+where cheap, never fixed on the way; the next plan is written from it.
+
+**A design gate** (the gate that agrees drafts into `design/`) adds, before the author is asked:
+
+- **the code mocks compile**: the public API as types and every draft's code examples compiled against them, so a
+  disagreement between drafts, or with the libraries' real types, fails the build first (Struct\*'s code mocks found
+  about forty that four reviews and the gate missed); every typed path (an overload, a typed table) has a negative
+  probe (`@ts-expect-error` on a wrong call), so a typing that loosens fails too, and a lane that changes the API keeps
+  a strong review;
+- **one gate sheet**: every open question with its recommendation, the ones the author's earlier words already
+  answer marked, so the author answers "as recommended, except …" (Struct\*'s 115 items in one line); it ends with where each
+  answer goes (a file or a lane), so the answer becomes briefs in one commit;
+- **promotion as a checked step**: the drafts copied into `design/` (the drafts stay as the record), their relative
+  links rewritten (never example links inside text), numbered spec citations written as words, a Defaults section
+  where the check asks, the designs without a package yet in `designs-in-specs.json`'s `pending`, every check run
+  before the gate's commit.
 
 **The novice pass** runs after the last lane that draws: a light agent plays a user in a visible browser with a task
 script per new view (a pointer path onto each menu and submenu), split by groups from the start. The orchestrator
@@ -192,7 +256,7 @@ run, cut by the author's word or carried to the next plan, and ticked so ("cut (
 1. **Reconcile**: designs and their pages; `drift/` emptied (each note resolved and deleted, or turned into a
    followup); `followups.md` filed (each an issue or a line in <the TODO>) and cleared; the `_spec`s and
    their Configuration tables; `status.md`, the features rows, the edge cases' outcomes; `fixes.md`'s open items fixed
-   or placed.
+   or placed; the tests pruned (§tests-replace).
 2. **Fold back**: `foldback.md` ([foldback.md](foldback.md)). The author decides on its own line; what was decided is
    applied and committed before the record.
 3. Run the gate once more.
@@ -200,5 +264,6 @@ run, cut by the author's word or carried to the next plan, and ticked so ("cut (
    with "Closed <date>: <record file>" in the same commit, and edit nothing in this folder after that. The closed-work
    check fails a closed folder with an unticked line.
 5. Write the next plan with what this work taught.
-6. **Clean up**: every merged lane's worktree and branch removed; a parked lane's kept and named in the record;
+6. **Clean up**: every merged lane's worktree and branch removed; screenshots only in ignored `shots/` folders, never
+   committed (a branch's history checked before its first push); a parked lane's kept and named in the record;
    nothing unmerged deleted without the author's word.

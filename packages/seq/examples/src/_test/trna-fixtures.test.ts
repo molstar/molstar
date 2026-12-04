@@ -7,8 +7,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { decodeSeq } from '@molstar/seqx-core/data';
-import { readStockholm } from '@molstar/seqx-core/data/alignment-readers';
+import { decodeSeq } from '@molstar/seq-core/data';
+import { readStockholm } from '@molstar/seq-core/data/alignment-readers';
 import { describe, expect, it } from 'vitest';
 import { PackageFolder } from '../node-assets.js';
 import { DerivedData } from '../trna/derived-data.js';
@@ -114,7 +114,7 @@ describe('the tRNA fixtures', () => {
       'trna/RF00005.sto',
     ]);
     for (const r of rows) {
-      expect(r.licence).toEqual([r.file.startsWith('src/') ? 'LicenseRef-seqx-generated' : 'CC0-1.0']);
+      expect(r.licence).toEqual([r.file.startsWith('src/') ? 'LicenseRef-seq-generated' : 'CC0-1.0']);
       if (!r.bytesFixture) continue;
       const t = text(r.file.startsWith('src/') ? r.file : `fixtures/${r.file}`);
       expect(new TextEncoder().encode(t).byteLength).toBe(r.bytesFixture);

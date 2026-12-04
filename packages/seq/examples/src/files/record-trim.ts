@@ -14,7 +14,7 @@ export const AllowedLicences = [
   'CC-BY-4.0',
   'LicenseRef-NCBI-public-data',
   'LicenseRef-EMBL-EBI-terms',
-  'LicenseRef-seqx-generated',
+  'LicenseRef-seq-generated',
   // UCSC's hgdownload directories: "freely usable for any purpose" (their README.txt)
   'LicenseRef-UCSC-freely-usable',
 ] as const;

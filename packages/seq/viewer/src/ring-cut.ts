@@ -5,8 +5,8 @@
  */
 
 import { resolveAddress } from '@molstar/core/repr/tree';
-import type { ModifierState } from '@molstar/seqx-viewer/bindings';
-import type { HitTarget } from '@molstar/seqx-viewer/models';
+import type { ModifierState } from '@molstar/seq-viewer/bindings';
+import type { HitTarget } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 // The zoom of a ring nobody follows is a cut (_spec/README.md "Input", The ring's zoom is a cut): a ring shows its whole axis, so its window is idle; the zoom gesture opens the chromosome under the

@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedTrack } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedTrack } from '@molstar/seq-core/view';
 import { RowHeight } from './rows-model.js';
 
 // A rows band's height when it fills (_spec/README.md "Render", The rows layer: the band's height).

@@ -48,6 +48,8 @@ export function SentenceHead(props: {
   onFocusField(id: string): void;
   onRun(): void;
   onView?: () => void;
+  /** Where it lives ("Export › Image"), with `onView`. */
+  viewTitle?: string;
 }) {
   const { invocation, edit, input } = props;
   const command = invocation.command;
@@ -70,9 +72,9 @@ export function SentenceHead(props: {
         </For>
         {tail}
         <span class={classes.end}>
-          {props.onView && command.view ? (
-            <Button variant="ghost" title={`Open ${command.view.title} (⌥↵)`} onClick={() => props.onView?.()}>
-              {command.view.title}
+          {props.onView && props.viewTitle ? (
+            <Button variant="ghost" title={`Open ${props.viewTitle} (⌥↵)`} onClick={() => props.onView?.()}>
+              {props.viewTitle}
             </Button>
           ) : null}
           <Button variant="primary" class={classes.run} onClick={() => props.onRun()}>
@@ -86,8 +88,9 @@ export function SentenceHead(props: {
 }
 
 /**
- * One field: its quiet before-word, then its token. Not active, a button showing its value (or its name, dashed, when
- * required and empty; its default, muted, when optional and empty); active, the input inside it.
+ * One field: its quiet before-word, then its token: its name, muted, then its value (commands §5.3; a bare value never
+ * stands alone). Not active, a button showing its value (or only its name, dashed, when required and empty; its
+ * default, muted, when optional and empty); active, the input inside it, after the name.
  */
 function Token(props: {
   field: FormFieldView;
@@ -111,8 +114,15 @@ function Token(props: {
     </button>
   ) as HTMLElement;
   const slot = (<span class={classes.slot} />) as HTMLElement;
+  const nameText = document.createTextNode('');
+  const name = (
+    <span class={classes.name} aria-hidden="true" onMouseDown={(e) => e.preventDefault()}>
+      {nameText}
+    </span>
+  ) as HTMLElement;
   const box = (
-    <span class={classes.token}>
+    <span class={classes.token} onClick={(e) => e.target === name && props.onFocus(field.id)}>
+      {name}
       {button}
       {slot}
     </span>
@@ -126,6 +136,13 @@ function Token(props: {
     setAttr(box, 'data-error', !!f.error);
     setAttr(box, 'data-proposed', f.proposed);
     setText(text, t.text);
+    // the name says which param; a required empty one reads as its name already
+    // a boolean named like one of its values ("on": on, off) says it once, by its value
+    const echoes = f.kind === 'boolean' && !!f.options?.some((o) => o.label.toLowerCase() === f.label.toLowerCase());
+    const named = t.state !== 'missing' && !echoes;
+    setText(nameText, named ? f.label : '');
+    setShown(name, named);
+    setAttr(box, 'data-named', named);
     setAttr(button, 'aria-label', `${f.label}: ${t.state === 'missing' ? 'empty' : t.text}`);
     setShown(button, !f.active);
     if (f.active) moveInto(slot, edit, input);

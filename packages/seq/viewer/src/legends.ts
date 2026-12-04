@@ -12,11 +12,11 @@ import {
   type SeqTokens,
   type ViewLayout,
   viewLegends,
-} from '@molstar/seqx-core/render';
-import { type Key, type Location, location } from '@molstar/seqx-core/query';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { type Key, type Location, location } from '@molstar/seq-core/query';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
-import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seqx-core/theme/index';
+import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seq-core/theme/index';
 
 // The viewer's legends (_spec/README.md "Legends"): derived from the layout's channels when the view settles, a theme,
 // scale or token table changes, or the hover moves onto another entry; never per frame, compared structurally. The
@@ -381,15 +381,17 @@ export function legendRows(viewer: { readonly legends: LegendModel }, options: L
 }
 
 /**
- * A highlight channel's color: `highlight.colors[name]`, else `highlight.color`, resolved through the tokens (the viewer
- * draws it, the Legend part shows it).
+ * A highlight channel's color: its own (`own`, the channel's `Emphasized.color`), else `highlight.colors[name]`, else
+ * `highlight.color`, resolved through the tokens (the viewer draws it, the Legend part shows it).
  */
 export function highlightColorOf(
   viewer: { readonly config: ViewerConfig; readonly tokens: SeqTokens },
   name: string,
+  own?: string,
 ): number {
   const { color, colors } = viewer.config.highlight;
   return (
+    (own === undefined ? undefined : resolveColor(own, viewer.tokens)) ??
     resolveColor(Object.hasOwn(colors, name) ? colors[name] : color, viewer.tokens) ??
     resolveColor(color, viewer.tokens) ??
     viewer.tokens.colors['seq-cat-5']

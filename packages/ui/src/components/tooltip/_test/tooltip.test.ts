@@ -47,6 +47,13 @@ describe('tooltips', () => {
     expect(tip().hidden).toBe(true);
   });
 
+  it('is never shown empty (an empty data-tip: a tooltip without a name)', () => {
+    a().dataset.tip = '';
+    over(a());
+    vi.advanceTimersByTime(400);
+    expect(tip().hidden).toBe(true);
+  });
+
   it('hides when its anchor is removed, at the next pointer event in the root', () => {
     over(a());
     vi.advanceTimersByTime(400);
@@ -180,5 +187,98 @@ describe('tooltips', () => {
     off();
     scope.dispose();
     scoped.remove();
+  });
+
+  describe('groups', () => {
+    const out = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+    const move = (from: Element, to: Element) => {
+      out(from);
+      over(to);
+    };
+    beforeEach(() => {
+      // In the panel: the root's own child is the tip.
+      document.getElementById('panel')!.innerHTML =
+        '<div role="toolbar" id="t"><button id="b1" data-tip="One">1</button><button id="b2" data-tip="Two">2</button></div>' +
+        '<div role="toolbar" id="u"><button id="c1" data-tip="Other">1</button></div>' +
+        '<div id="plain"><button id="p1" data-tip="P1">1</button><button id="p2" data-tip="P2">2</button></div>' +
+        '<div data-tip-group="g"><i id="g1" data-tip="G1"></i><i id="g2" data-tip="G2"></i></div>' +
+        '<div role="toolbar"><div data-tip-group="none"><button id="n1" data-tip="N1">1</button><button id="n2" data-tip="N2">2</button></div></div>';
+    });
+    const $ = (id: string) => root.querySelector('#' + id) as HTMLElement;
+
+    it('a tip moves to the next item of its group at once', () => {
+      over($('b1'));
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('One');
+      move($('b1'), $('b2'));
+      expect(tip().hidden).toBe(false);
+      expect(tip().textContent).toBe('Two');
+    });
+
+    it('a tip in another group, or in none, waits', () => {
+      over($('b1'));
+      vi.advanceTimersByTime(400);
+      move($('b1'), $('c1'));
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('Other');
+      move($('c1'), $('p1'));
+      vi.advanceTimersByTime(100);
+      expect(tip().hidden).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('P1');
+      move($('p1'), $('p2'));
+      expect(tip().hidden).toBe(true);
+    });
+
+    it('warm while the pointer stays in the group (a toolbar, an explicit group); left, the grace, then it waits', () => {
+      for (const [first, gap, next] of [
+        ['b1', 't', 'b2'],
+        ['g1', 'g1', 'g2'],
+      ]) {
+        over($(first));
+        vi.advanceTimersByTime(400);
+        // out onto the group's own gap, resting there long past the grace
+        $(first).dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: $(gap).parentElement }));
+        over(gap === first ? $(first).parentElement! : $(gap));
+        vi.advanceTimersByTime(2000);
+        over($(next));
+        expect(tip().hidden, `${next}: at once in its group`).toBe(false);
+        // out of the group: within the grace still at once, after it the group waits again
+        out($(next));
+        vi.advanceTimersByTime(250);
+        over($(first));
+        expect(tip().hidden).toBe(false);
+        out($(first));
+        vi.advanceTimersByTime(400);
+        over($(next));
+        expect(tip().hidden, `${next}: waits once left`).toBe(true);
+        vi.advanceTimersByTime(400);
+        out($(next));
+      }
+    });
+
+    it('an explicit group hands off; data-tip-group="none" opts out of an implicit one', () => {
+      over($('g1'));
+      vi.advanceTimersByTime(400);
+      move($('g1'), $('g2'));
+      expect(tip().textContent).toBe('G2');
+      move($('g2'), $('n1'));
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe('N1');
+      move($('n1'), $('n2'));
+      expect(tip().hidden).toBe(true);
+    });
+
+    it("keeps the keyboard's own rule: focus shows at once, in any group", () => {
+      const focus = (el: HTMLElement) => {
+        el.matches = (() => true) as unknown as typeof el.matches;
+        el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      };
+      focus($('p1'));
+      expect(tip().textContent).toBe('P1');
+      focus($('c1'));
+      expect(tip().textContent).toBe('Other');
+    });
   });
 });

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import {
   isSafeMarkdownHref,
@@ -187,10 +188,8 @@ describe('adversarial input', () => {
     'mixed openers': fill('*_[`<!**__'),
   };
   for (const [name, text] of Object.entries(inputs)) {
-    it(name, () => {
-      const start = performance.now();
-      parseMarkdown(text);
-      expect(performance.now() - start).toBeLessThan(200);
+    itWithin(name, (within) => {
+      within(200, () => parseMarkdown(text));
     });
   }
 });

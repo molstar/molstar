@@ -10,9 +10,9 @@
 // data clipped to it with the same path in the lists and the SVG; and every emphasis a squircle: round where it really
 // ends, square where cut or below the minimum, an outline concentric.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import type { Node } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import {

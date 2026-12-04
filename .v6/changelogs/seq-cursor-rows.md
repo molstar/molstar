@@ -1,4 +1,4 @@
-## Seq* (next): the keyboard cursor reaches an alignment's rows
+## Seq*: the keyboard cursor reaches an alignment's rows
 
 - ↑ ↓ step rows (the pinned band, a folded clade one stop; from the section's other tracks onto its rows), Page Up and
   Page Down a page, Cmd/Ctrl+↑ ↓ the first and last row, ← onto a row's header and → back, Shift+arrows extend a block

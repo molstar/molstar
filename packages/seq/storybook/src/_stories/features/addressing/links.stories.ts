@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, FeatureViews } from '@molstar/seqx-examples';
-import { Passages } from '@molstar/seqx-examples/p53/addressing';
+import { type ExampleView, FeatureViews } from '@molstar/seq-examples';
+import { Passages } from '@molstar/seq-examples/p53/addressing';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -23,7 +23,7 @@ const Link = 'color: var(--msui-accent); cursor: pointer; text-decoration: under
 const Mono = 'font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono); color: var(--msui-text-muted);';
 
 class LinksRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-links-root';
+  static readonly tag = 'seq-links-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

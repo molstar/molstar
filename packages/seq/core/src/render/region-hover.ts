@@ -11,7 +11,7 @@
 // and its mean or majority with its share. Texts only: a
 // host's card lays them out (the viewer's hover card), nothing is drawn. Read on a hover, from what the frame drew.
 
-import { tableRows } from '@molstar/seqx-core/data';
+import { tableRows } from '@molstar/seq-core/data';
 import { spanText } from './accessibility.js';
 import type { GridLay } from './grid.js';
 import { regionCellAt } from './grid-region.js';

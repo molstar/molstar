@@ -29,7 +29,7 @@ export function Popover(props: {
   align?: 'start' | 'end';
   /**
    * The column it covers: its left edge and width. Default: the surface its anchor is in (`.msui-surface`), so it is
-   * never wider than the panel it opens from; `null` for none (as wide as its content, at most 340px, by the anchor).
+   * never wider than the panel it opens from; `null` for none (as wide as its content, from 280px to 340px, by the anchor).
    */
   column?: HTMLElement | null;
 }) {

@@ -12,9 +12,9 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import { describe, expect, it } from 'vitest';
-import { checkSeqChanges } from '@molstar/seqx-core/lang/changes';
-import { checkSeqSpec, createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seqx-core/lang';
-import { addressFor, type QueryResult, rangesLocation, resolveAddressIn } from '@molstar/seqx-core/query';
+import { checkSeqChanges } from '@molstar/seq-core/lang/changes';
+import { checkSeqSpec, createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
+import { addressFor, type QueryResult, rangesLocation, resolveAddressIn } from '@molstar/seq-core/query';
 import { resolveSpec } from '../model.js';
 import { antibodySpec, H } from './antibody.js';
 

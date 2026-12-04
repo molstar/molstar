@@ -12,9 +12,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { blockElementAt, blockSpan, placesOf } from '@molstar/seqx-core/view';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { blockElementAt, blockSpan, placesOf } from '@molstar/seq-core/view';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type BlockPlacement,
@@ -513,7 +513,7 @@ describe('the export', () => {
 describe('equal block lists follow', () => {
   it('a ring of the genome and its linear detail: the detail’s window is the ring’s, no issue', async () => {
     const b = createSeqSpec();
-    const { assembly, genome } = await import('@molstar/seqx-core/lang');
+    const { assembly, genome } = await import('@molstar/seq-core/lang');
     b.data.assembly('g', assembly('g', toyGenome(6, 0)));
     b.views.view('v', (v) => {
       genome(v, 'ring', '/data/g', { layout: 'rings' });
@@ -536,7 +536,7 @@ describe('equal block lists follow', () => {
 
   it('unequal block lists are refused: an `include` of five of six chromosomes does not follow the six', async () => {
     const b = createSeqSpec();
-    const { assembly, genome } = await import('@molstar/seqx-core/lang');
+    const { assembly, genome } = await import('@molstar/seq-core/lang');
     b.data.assembly('g', assembly('g', toyGenome(6, 0)));
     b.views.view('v', (v) => {
       genome(v, 'ring', '/data/g', { layout: 'rings' });

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ViewLayout } from '@molstar/seqx-core/render';
+import type { ViewLayout } from '@molstar/seq-core/render';
 
 // A layer's ARIA words (_spec/README.md "Input", Announcements, A layer's summary): each layer whose type says a
 // `summary` (core's `LayerType`: an extension's ribbons, "612 ribbons, 23 chromosomes") a group beside the canvas,

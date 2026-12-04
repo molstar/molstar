@@ -16,7 +16,6 @@
 - Fix: molecular surfaces and CPU gaussian densities yield and can be aborted for small radii (a size factor below
   ~0.55 ran the whole structure in one chunk)
 - Fix: a nested MolScript `pick` keeps the outer query's current structure
-- Fix (Prism): a whole-chain selection or highlight (past the size gates) takes a ligand's hydrogens
 - Performance: particle-hierarchy and particle-entity colors index the particles once per list. 10M particles, a theme
   update: 0.97–1.12 s → 11 ms and 0.23–0.35 s → 0.1 ms
 - Performance: the focus representation updates its selections without a mutative walk of the new params and its

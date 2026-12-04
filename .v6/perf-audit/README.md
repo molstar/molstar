@@ -34,8 +34,6 @@ repeated. Bugs are listed in [bugs.md](bugs.md).
 | [07-graphics-repr](07-graphics-repr.md)               | `packages/graphics/src/repr`                                               |  10 / 11 |
 | [08-graphics-geo](08-graphics-geo.md)                 | `packages/graphics/src/geo` (not GPU gaussian density)                     |   11 / 5 |
 | [09-graphics-theme-props](09-graphics-theme-props.md) | `packages/graphics/src/theme`, `packages/graphics/src/props`               |    6 / 4 |
-| [10-prism-viewer](10-prism-viewer.md)                 | `packages/prism/viewer/src` (plus two plugin hot spots on its paths)       |   11 / 3 |
-| [11-prism-ui-assistant](11-prism-ui-assistant.md)     | `packages/prism/ui/src`, `packages/prism/assistant/src`                    |    7 / 2 |
 | [12-tensor-access](12-tensor-access.md)               | every `Tensor` `get`/`dataOffset`/`getCoords` site; strides (#1987)         |    10 / 3 |
 | [14-many-structures](14-many-structures.md)           | `packages/plugin` state managers and behaviors, `core/src/state` diff (500 structures) | 8 fixed / 1 |
 

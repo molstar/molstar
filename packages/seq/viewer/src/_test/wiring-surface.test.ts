@@ -9,7 +9,7 @@
 // and owned (EC-141); a reveal by Location; the last jump's kind, Location and duration, a step back keeping the
 // Location of the jump that left the view there; the retire's signal.
 
-import { EmptyLocation, locationsEqual } from '@molstar/seqx-core/query';
+import { EmptyLocation, locationsEqual } from '@molstar/seq-core/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { Describer } from '../describe.js';

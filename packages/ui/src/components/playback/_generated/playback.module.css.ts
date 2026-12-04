@@ -10,6 +10,13 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'bar': 'msui-playback-bar',
+  'barClip': 'msui-playback-barClip',
+  'barFold': 'msui-playback-barFold',
+  'barGroup': 'msui-playback-barGroup',
+  'barMark': 'msui-playback-barMark',
+  'barPosition': 'msui-playback-barPosition',
+  'barSr': 'msui-playback-barSr',
+  'barTime': 'msui-playback-barTime',
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
   'counter': 'msui-playback-counter',
@@ -28,11 +35,14 @@ export const classes = {
   'listRowsContent': 'msui-playback-listRowsContent',
   'listTitle': 'msui-playback-listTitle',
   'plain': 'msui-playback-plain',
+  'playbackBar': 'msui-playback-playbackBar',
   'position': 'msui-playback-position',
   'rowWrap': 'msui-playback-rowWrap',
   'scrubber': 'msui-playback-scrubber',
   'speed': 'msui-playback-speed',
   'status': 'msui-playback-status',
+  'stepFooter': 'msui-playback-stepFooter',
+  'stepRow': 'msui-playback-stepRow',
   'title': 'msui-playback-title',
 } as const;
 
@@ -72,6 +82,24 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   overflow: clip;
 }
 
+.msui-playback-stepRow {
+  min-width: 0;
+  padding: 0 var(--msui-surface-pad) var(--msui-space-2);
+  align-items: center;
+  display: flex;
+}
+
+.msui-playback-stepFooter {
+  min-width: 0;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+  box-shadow: inset 0 1px var(--msui-line);
+  flex: none;
+}
+
+.msui-playback-stepRow:empty, .msui-playback-stepFooter:empty {
+  display: none;
+}
+
 .msui-playback-bare {
   --msui-icon-size: var(--msui-icon-sm);
   flex-direction: column;
@@ -83,6 +111,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   & .msui-playback-description {
     flex: 1 1 0;
     max-height: none;
+  }
+
+  & .msui-playback-bar, & .msui-playback-descriptionContent {
+    padding-inline: var(--msui-inner);
   }
 }
 
@@ -168,7 +200,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   appearance: none;
   cursor: pointer;
   background: none;
-  flex: 1 0 96px;
+  flex: 96px;
 
   &::-webkit-slider-runnable-track {
     background: linear-gradient(to right,
@@ -233,7 +265,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-dot {
-  width: var(--msui-space-3);
+  width: var(--msui-icon);
   height: var(--msui-control-height);
   cursor: pointer;
   background: none;
@@ -367,6 +399,170 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 .msui-playback-plain {
   white-space: pre-wrap;
   margin: 0;
+}
+
+@container msui-row-content (width < 200px) {
+  .msui-playback-bar > .msui-playback-label {
+    display: none;
+  }
+}
+
+@container msui-row-content (width < 150px) {
+  .msui-playback-bar > .msui-playback-counter {
+    display: none;
+  }
+}
+
+.msui-playback-playbackBar {
+  --msui-icon-size: var(--msui-icon);
+  align-items: center;
+  gap: var(--msui-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  width: var(--msui-playback-width, 448px);
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+  animation: msui-playback-enter var(--msui-enter) both;
+  display: flex;
+  container: msui-playback / inline-size;
+
+  &[data-layout="compact"] {
+    width: var(--msui-playback-compact-width, 320px);
+    gap: var(--msui-space-1);
+  }
+
+  &:not(:has([data-grow])) {
+    width: fit-content;
+    container-type: normal;
+  }
+
+  &[data-variant="inline"] {
+    width: 100%;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+    padding: 0;
+    animation: none;
+  }
+
+  & button {
+    color: var(--msui-text-muted);
+
+    &:hover:not(:disabled), &[aria-pressed="true"], &[aria-expanded="true"] {
+      color: var(--msui-text);
+    }
+  }
+}
+
+@keyframes msui-playback-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--msui-rise);
+  }
+}
+
+.msui-playback-barGroup {
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  display: flex;
+
+  & + & {
+    border-inline-start: 1px solid var(--msui-line);
+    padding-inline-start: var(--msui-space-2);
+  }
+
+  &[data-grow] {
+    flex: 1 1 0;
+  }
+
+  & .msui-playback-scrubber {
+    min-width: var(--msui-playback-scrubber-min, 64px);
+  }
+}
+
+.msui-playback-barClip {
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  display: flex;
+}
+
+.msui-playback-barFold {
+  flex: none;
+  display: inline-flex;
+  position: relative;
+
+  &[data-playing]:after {
+    inset-inline: 4px;
+    background: linear-gradient(to right,
+      var(--msui-text-muted) var(--msui-progress, 0%),
+      var(--msui-line) var(--msui-progress, 0%));
+    content: "";
+    pointer-events: none;
+    border-radius: 1px;
+    height: 2px;
+    position: absolute;
+    bottom: 1px;
+  }
+}
+
+.msui-playback-barPosition, .msui-playback-barTime {
+  min-width: 40px;
+  padding-inline: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  flex: none;
+}
+
+.msui-playback-barTime {
+  min-width: 72px;
+}
+
+.msui-playback-barSr {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+
+.msui-playback-barPosition:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
+  border-radius: var(--msui-radius-sm);
+}
+
+.msui-playback-barMark {
+  width: var(--msui-row);
+  height: var(--msui-row);
+  color: var(--msui-text-muted);
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  display: inline-flex;
+}
+
+@container msui-playback (width < 360px) {
+  .msui-playback-barTime {
+    display: none;
+  }
+}
+
+@container msui-playback (width < 280px) {
+  .msui-playback-barPosition, .msui-playback-barMark {
+    display: none;
+  }
 }
 }
 `);

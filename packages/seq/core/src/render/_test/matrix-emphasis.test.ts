@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { location, rangesLocation } from '@molstar/seqx-core/query';
+import { location, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { type DrawLists, type Emphasis, type FrameInput, MatrixLay, recordDrawLists } from '../index.js';
 import { settle } from './helpers.js';

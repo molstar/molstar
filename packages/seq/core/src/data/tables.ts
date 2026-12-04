@@ -5,7 +5,7 @@
  */
 
 import { CategoryColumn, isNode, type Value } from '@molstar/core/repr/tree';
-import { measureNode, specBounds } from '@molstar/seqx-core/lang';
+import { measureNode, specBounds } from '@molstar/seq-core/lang';
 import {
   type CellsCodes,
   type CellsMajority,

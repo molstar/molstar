@@ -23,12 +23,12 @@ import {
   type RangesLay,
   type RowsLay,
   type ViewLayout,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import { DefaultViewerConfig, type ViewerConfig, validRowsZoom } from '@molstar/seqx-viewer/config';
-import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seqx-viewer/models';
-import type { EditOrigin } from '@molstar/seqx-viewer/ports';
-import { CladeActions } from '@molstar/seqx-viewer/bindings';
+import { DefaultViewerConfig, type ViewerConfig, validRowsZoom } from '@molstar/seq-viewer/config';
+import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
+import type { EditOrigin } from '@molstar/seq-viewer/ports';
+import { CladeActions } from '@molstar/seq-viewer/bindings';
 import { bandFolds, lanesBand, lanesKeyAt, lanesTopOf, pagedTop, setBandFolds } from './rows-band.js';
 import { RowsRailGesture } from './rows-rail.js';
 import { trackOfLayer } from './two-axes.js';

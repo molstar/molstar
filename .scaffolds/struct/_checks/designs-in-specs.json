@@ -1,0 +1,21 @@
+{
+  "why": "The packages' specs a design's In the specs rows name by key; pending: designs agreed before their package exists (only shrinks once the packages are created).",
+  "specs": {
+    "plugin": "packages/struct/plugin/_spec/README.md",
+    "viewer": "packages/struct/viewer/_spec/README.md"
+  },
+  "pending": [
+    "commands",
+    "composition",
+    "events",
+    "extensions",
+    "formats",
+    "packages",
+    "plugin-context",
+    "presets",
+    "security",
+    "themes",
+    "ux-principles",
+    "views"
+  ]
+}
