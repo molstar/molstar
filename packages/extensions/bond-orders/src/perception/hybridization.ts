@@ -258,17 +258,20 @@ function markAmbiguous(state: State) {
     seen.add(u);
   }
 
-  // "Antialiasing": check for stranded sp or sp2 atoms. Demote to sp2 or sp3.
+  // "Antialiasing": check for stranded sp or sp2 atoms. Demote to sp2 or sp3. A linear atom keeps its geometry with a
+  // terminal or linear neighbour (a triple), or with two trigonal ones (the centre of a cumulene: allene, ketenimine)
   for (let i = 0; i < n; i++) {
     if (geometry[i] !== AtomGeometry.Linear) continue;
     let found = false;
+    let trigonal = 0;
     for (const j of state.heavyNeighbours[i]) {
       if (geometry[j] === AtomGeometry.Terminal || geometry[j] === AtomGeometry.Linear) {
         found = true;
         break;
       }
+      if (geometry[j] === AtomGeometry.Trigonal) trigonal++;
     }
-    if (!found) {
+    if (!found && trigonal < 2) {
       geometry[i] = AtomGeometry.Trigonal;
     }
   }
@@ -281,8 +284,10 @@ function markAmbiguous(state: State) {
     const u = unitIndices[i];
     let found = false;
     for (const j of state.heavyNeighbours[i]) {
-      if (geometry[j] !== AtomGeometry.Terminal && geometry[j] !== AtomGeometry.Trigonal && ambiguous[j] === 0)
-        continue;
+      // a linear neighbour too, for a trigonal atom: the end of an allene, the N of an isothiocyanate
+      const g = geometry[j];
+      const linear = g === AtomGeometry.Linear && geometry[i] === AtomGeometry.Trigonal;
+      if (g !== AtomGeometry.Terminal && g !== AtomGeometry.Trigonal && !linear && ambiguous[j] === 0) continue;
       // a neighbour across an unambiguous single bond cannot share a double: otherwise a chain of borderline sp3
       // atoms (the CH2s of a saturated ring fused to an aromatic one, H removed) keeps itself sp2
       const v = unitIndices[j];
