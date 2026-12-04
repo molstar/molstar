@@ -1,5 +1,5 @@
 {
-  "known": {
+  "notes": {
     "A1IPL": "CCD inconsistency: tetrahedral boronate B (4 bonds) stated neutral, so its InChI has no /q-1 (tier 0)",
     "A1L": "CCD standardization: the azide is written as its resonance form N7(-)-N8(+)#N9, where the CCD's other azides (about 140) are N=[N+]=[N-] as perceived. With the charges removed, both forms are charged by valence with H instead of N(-), so the InChIs differ in where the H goes",
     "1AAQ_PSI": "Labute 2005 (v5 skipBonds): C5-O4: GEOMETRY: terminal methyl-ester carbonyl C5=O4 missed. C5 is pyramidal, and C5-O distance is 1.47A. Missed in Labute (2005) too for same reasons.",

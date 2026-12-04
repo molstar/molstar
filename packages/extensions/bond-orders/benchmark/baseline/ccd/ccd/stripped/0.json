@@ -8,7 +8,6 @@
     "pass": 50545,
     "excluded": 1477,
     "unsanitizable": 27,
-    "fail": 140,
-    "known": 1
+    "fail": 141
   }
 }

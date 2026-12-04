@@ -6,8 +6,7 @@
   "components": 12469,
   "counts": {
     "excluded": 7316,
-    "pass": 4236,
-    "fail": 916,
-    "known": 1
+    "pass": 4238,
+    "fail": 915
   }
 }
