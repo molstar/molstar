@@ -35,7 +35,7 @@ type RingAtomType = { electrons: number; ambiguous: 'N' | null };
 
 type ExoSpec =
   | { order: 0 } // no exocyclic heavy bond (implicit H / 2-connected)
-  | { order: 1 | 2; el: 'O' | 'S' | '*' }; // exocyclic single/double; partner a terminal O or S, or any heavy
+  | { order: 1 | 2; el: 'O' | 'S' | 'N' | '*' }; // exocyclic single/double; partner a terminal O, S or N, or any heavy
 
 interface AromaticAtomConfig {
   name: string;
@@ -54,6 +54,9 @@ const AromaticAtomConfigs: AromaticAtomConfig[] = [
   { name: '*C(=O)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'O' }, electrons: 0 },
   // a thione, as a ketone: the exocyclic π bond leaves the ring carbon no electron (the thio patterns place its C=S)
   { name: '*C(=S)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'S' }, electrons: 0 },
+  // an imine, as a ketone (RDKit: an exocyclic double to a more electronegative atom leaves the carbon vacant); a
+  // terminal N, as the O and S: a ring N's double belongs to a fused ring (RDKit counts only acyclic doubles)
+  { name: '*C(=N)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: 'N' }, electrons: 0 },
   { name: '*C(=*)*', el: Elements.C, ringDoubles: 0, exo: { order: 2, el: '*' }, electrons: 1 },
   // carbon, ringDoubles 1
   { name: '*C=*', el: Elements.C, ringDoubles: 1, exo: { order: 0 }, electrons: 1 },
@@ -124,8 +127,8 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
     // a partner outside the residue has another heavy neighbour there
     exoTerminal = false;
   }
-  // the O- and S-specific configurations (ketone, thione) need a terminal partner: an ether O (aryl methyl ether)
-  // has no room for C=O
+  // the O-, S- and N-specific configurations (ketone, thione, imine) need a terminal partner: an ether O (aryl methyl
+  // ether) has no room for C=O
   const terminalPartner = exoTerminal ? exoPartner : undefined;
 
   for (const cfg of AromaticAtomConfigs) {
