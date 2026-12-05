@@ -619,6 +619,15 @@ export const PostprocessingCases: VisualTestCase[] = [
       postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } } },
     },
   },
+  // a flat grey background with a bloom (the output step on half-float): the background one colour, not dithered (a
+  // channel at an 8-bit value is left as it is)
+  {
+    ...pp('output/flat-background', {}, emissiveScene, { requires: Impostor }),
+    canvasProps: {
+      renderer: { backgroundColor: Color(0x808080) },
+      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive' } } },
+    },
+  },
   pp('tone-mapping/agx', toneMapping('agx').postprocessing),
   pp('tone-mapping/aces', toneMapping('aces').postprocessing),
   pp('tone-mapping/neutral', toneMapping('neutral').postprocessing),

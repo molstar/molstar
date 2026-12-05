@@ -23,9 +23,11 @@ const LinearOf = [
   'postprocessing/bloom/emissive-wide',
   'postprocessing/glow-light/emissive',
   'postprocessing/tone-mapping/bloom',
+  'postprocessing/output/flat-background',
   'renderer/camera/fog',
   'renderer/multisample/on',
   'renderer/illumination/default',
+  'renderer/illumination/multisample',
   // the helpers: the overlay after the output step in display values (the renderer's colours too), as in display
   'overlay/occlusion/x-ray',
   'overlay/handles',
