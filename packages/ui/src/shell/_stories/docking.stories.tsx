@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Button } from '../../components/button/button.js';
 import { domView } from '../../dom/index.js';
@@ -43,14 +43,25 @@ function sideView(id: string, title: string, icon: ShellViewDef['icon'], extra: 
 
 const px = (r: Rect) => `left: ${r.x}px; top: ${r.y}px; width: ${r.width}px; height: ${r.height}px;`;
 
-/** A stand-in scene: a grid filling its box, the free rectangle outlined over it, its centre marked, the box's size read. */
+/**
+ * A stand-in scene: a grid filling its box, the free rectangle outlined over it, its centre marked, the box's size read.
+ * A labelled focusable group that takes keys (a canvas box): a press on it focuses it (`focusOnPress`, on in `over`),
+ * the last key read.
+ */
 function Scene(props: { shell: ShellModel }) {
   const { shell } = props;
   const box = derive(shell.area, (a) => `content ${a.width}×${a.height}`);
   const free = derive(shell.free, (f) => `free ${f.x},${f.y} ${f.width}×${f.height}`);
+  const last = new State('none');
+  const keys = derive(last, (k) => `last key: ${k}`);
   return (
     <div
       data-scene=""
+      role="group"
+      tabIndex={0}
+      aria-label="Scene"
+      onKeyDown={(e: KeyboardEvent) => last.set(e.key)}
+      onPointerDown={(e: PointerEvent) => e.preventDefault()}
       style="position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #10141c; background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px); background-size: 32px 32px;"
     >
       <div
@@ -77,7 +88,7 @@ function Scene(props: { shell: ShellModel }) {
             `position: absolute; left: ${f.x + 8}px; top: ${f.y + 8}px; color: #f3a712; white-space: nowrap; pointer-events: none;`,
         )}
       >
-        {box} · {free}
+        {box} · {free} · {keys}
       </div>
     </div>
   );
@@ -117,6 +128,8 @@ function DockingShell(props: { docking: Docking; folded?: boolean }) {
 /**
  * The same layout `beside` (above) and `over` (below): fold and unfold a part in each. `beside`: the content's box
  * changes with every fold. `over`: the content's box keeps its size; the free rectangle (dashed) and its centre slide.
+ * The scene prevents its press's default (as a canvas does): in `over` a press still focuses it and keys reach it
+ * (`focusOnPress`); in `beside` they do not until it is tabbed to.
  */
 export const Docking: StoryObj = {
   render: () =>

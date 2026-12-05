@@ -36,7 +36,7 @@ import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
-import { followFree, overMain } from './docking-view.js';
+import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -164,6 +164,7 @@ export function ShellView(props: ShellViewProps) {
   }
   observeResize(mainArea, () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight));
   followFree(shell, mainArea);
+  focusOnPress(shell, mainArea, mainContent);
   // Under a page, the app's main view takes no pointer or focus (the page covers it).
   watch([shell.page], () => setAttr(mainContent, 'inert', !!shell.page.value));
 

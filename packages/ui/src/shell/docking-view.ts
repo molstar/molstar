@@ -5,9 +5,10 @@
  */
 
 // The main area in `over` (shell §2.1, Docking), the view's side: the main area fills the layout's box under the docked
-// parts (its place in the docked tree an empty slot), its own layers follow the free rectangle (`--msui-shell-free-*`).
+// parts (its place in the docked tree an empty slot), its own layers follow the free rectangle (`--msui-shell-free-*`);
+// a press on it focuses its content (`focusOnPress`).
 
-import { setStyle, watch } from '../dom/index.js';
+import { on, setStyle, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -45,4 +46,42 @@ export function followFree(shell: ShellModel, main: HTMLElement): void {
     setStyle(main, '--msui-shell-free-bottom', `${i.bottom}px`);
     setStyle(main, '--msui-shell-free-left', `${i.left}px`);
   });
+}
+
+/** What takes a press itself (the browser focuses it, or it acts): a control, a link, an editable, a focusable box. */
+const Takes = 'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]';
+/** The content's focusable group (a stage's labelled canvas box, stage §2): where its keys are bound. */
+const Group = '[role="group"][tabindex]:not([tabindex="-1"])';
+
+/**
+ * The press focuses the content (`ShellOptions.focusOnPress`, shell §2.1): a press in the app's content (`content`)
+ * that nothing inside takes (the canvas, a box with nothing focusable) moves the focus to its focusable group (the
+ * group around the press, else the content's first), without scrolling; a press on a control is the control's. In the
+ * browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it the browser's focus), then,
+ * if the browser's own focus at `mousedown` lands on the main area (a press outside the group), back to the group.
+ */
+export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
+  if (!shell.focusOnPress) return;
+  let pressed: HTMLElement | undefined;
+  on<PointerEvent>(main, 'pointerdown', (e) => {
+    pressed = undefined;
+    const t = e.target;
+    if (e.button !== 0 || !(t instanceof Element) || !content.contains(t)) return;
+    const near = t.closest(Takes);
+    const taker = near && content.contains(near) ? near : null;
+    if (taker && !taker.matches(Group)) return;
+    const group = taker ?? content.querySelector(Group);
+    if (!(group instanceof HTMLElement)) return;
+    pressed = group;
+    const active = group.ownerDocument.activeElement;
+    if (!active || !group.contains(active)) group.focus({ preventScroll: true });
+  });
+  on<FocusEvent>(main, 'focusin', (e) => {
+    if (pressed && e.target === main) pressed.focus({ preventScroll: true });
+  });
+  const done = () => {
+    pressed = undefined;
+  };
+  on(main, 'pointerup', done);
+  on(main, 'pointercancel', done);
 }
