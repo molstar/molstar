@@ -230,26 +230,67 @@ export function fitSphericalHarmonics(
   // calls below, for a value that never changes within one fit
   const norm = getNormFactors(L);
 
+  // The samples' basis values, term-major (`phi[a * n + j]`, term `a` of sample `j`), then each
+  // entry of the normal matrix as one dot product over the samples: the same sums in the same
+  // order as accumulating `A += basis basis^T` sample by sample (from 0, in sample order), so the
+  // same bits, but the inner loop keeps its sums in registers and serves four of them per load of
+  // term `a`, where the per-sample update loaded and stored an entry of `A` for every multiply-add
+  // (the accumulation 1.8x, a fit 1.5x at degree 6).
+  // at least one: a `maxPoints` of 0 makes the stride Infinity, and sample 0 is still taken
+  const capacity = Math.max(1, Math.ceil(pointCount / stride)) || 1; // NaN for no points and maxPoints 0
+  const phi = fitScratch(K * capacity);
+  const rs = fitRadiusScratch(capacity);
+  let n = 0;
   for (let i = 0; i < pointCount; i += stride) {
     toSpherical(points[i * 3] - cx, points[i * 3 + 1] - cy, points[i * 3 + 2] - cz, sc);
     if (sc.r <= 1e-12) continue;
     if (sc.r > rMax) rMax = sc.r;
     realSph(L, sc.cosTheta, sc.phi, basis, legendreScratch, norm);
+    for (let a = 0; a < K; ++a) phi[a * capacity + n] = basis[a];
+    rs[n] = sc.r;
+    ++n;
+  }
 
-    // accumulate A += basis basis^T (upper triangle) and rhs += basis * r
-    for (let a = 0; a < K; ++a) {
-      const ba = basis[a];
-      if (ba === 0) continue;
-      rhs[a] += ba * sc.r;
-      for (let b = a; b < K; ++b) {
-        A.data[a * K + b] += ba * basis[b];
+  const Ad = A.data;
+  for (let a = 0; a < K; ++a) {
+    const oa = a * capacity;
+    let r = 0;
+    for (let j = 0; j < n; ++j) r += phi[oa + j] * rs[j];
+    rhs[a] = r;
+    // four entries at a time: each load of term `a` serves four sums (each still summed in sample order)
+    let b = a;
+    for (; b + 3 < K; b += 4) {
+      const o0 = b * capacity,
+        o1 = o0 + capacity,
+        o2 = o1 + capacity,
+        o3 = o2 + capacity;
+      let s0 = 0,
+        s1 = 0,
+        s2 = 0,
+        s3 = 0;
+      for (let j = 0; j < n; ++j) {
+        const p = phi[oa + j];
+        s0 += p * phi[o0 + j];
+        s1 += p * phi[o1 + j];
+        s2 += p * phi[o2 + j];
+        s3 += p * phi[o3 + j];
       }
+      Ad[a * K + b] = s0;
+      Ad[a * K + b + 1] = s1;
+      Ad[a * K + b + 2] = s2;
+      Ad[a * K + b + 3] = s3;
+    }
+    for (; b < K; ++b) {
+      const ob = b * capacity;
+      let sum = 0;
+      for (let j = 0; j < n; ++j) sum += phi[oa + j] * phi[ob + j];
+      Ad[a * K + b] = sum;
     }
   }
   // mirror to full symmetric matrix
   for (let a = 0; a < K; ++a) {
     for (let b = a + 1; b < K; ++b) {
-      A.data[b * K + a] = A.data[a * K + b];
+      Ad[b * K + a] = Ad[a * K + b];
     }
   }
 
@@ -308,6 +349,27 @@ export function fitSphericalHarmonics(
   }
 
   return { coeffs, L, rMax };
+}
+
+/**
+ * `fitSphericalHarmonics`'s sample basis values and radii, reused across fits (a blob surface fits
+ * thousands of groups) and grown when too small, kept only up to `FitScratchRetained` values: a
+ * fit of 8192 samples at degree 12 needs 11 MB, which would otherwise stay allocated
+ */
+const FitScratchRetained = 1 << 18;
+let fitPhi = new Float64Array(0);
+let fitR = new Float64Array(0);
+function fitScratch(size: number) {
+  if (fitPhi.length >= size) return fitPhi;
+  const a = new Float64Array(size);
+  if (size <= FitScratchRetained) fitPhi = a;
+  return a;
+}
+function fitRadiusScratch(size: number) {
+  if (fitR.length >= size) return fitR;
+  const a = new Float64Array(size);
+  if (size <= FitScratchRetained) fitR = a;
+  return a;
 }
 
 /**
@@ -405,10 +467,10 @@ export interface RadiusLUT {
  * evaluated at a very large number of DIFFERENT directions - which is exactly what
  * `computeBlobSurface`'s marching-cubes splat loop does, calling it once per grid voxel within a
  * blob's padded box (easily thousands to millions of directions for one blob). Building this
- * table ONCE per blob - a fixed O(tableSize * L^2) cost, independent of how many voxels will
+ * table ONCE per blob - a fixed O(nTheta * L^2 + tableSize * L) cost (separable, see below), independent of how many voxels will
  * query it - and then looking values up via `sampleRadiusLUT` (O(1): 4 array reads + a bilinear
  * blend, no trigonometry or Legendre recursion at all) changes the TOTAL complexity of
- * reconstructing one blob's surface from O(voxels * L^2) to O(tableSize * L^2 + voxels), which is
+ * reconstructing one blob's surface from O(voxels * L^2) to O(nTheta * L^2 + tableSize * L + voxels), which is
  * a genuine asymptotic win whenever (as is typical) voxels >> tableSize.
  *
  * `minR`/`maxR` clamp each table entry once at build time (rather than after every lookup).
@@ -431,20 +493,59 @@ export function buildRadiusLUT(
       ? out.values
       : new Float64Array(size);
 
-  const K = shTermCount(L);
-  const basis = new Float64Array(K);
+  // Separable: R = sum_m (A_m(theta) cos(m phi) + B_m(theta) sin(m phi)), with the per-order
+  // weights A_m, B_m (the coefficients folded with the normalised Legendre values) once per row,
+  // O(L^2), and each entry a sum over m, O(L); `realSph` per entry is O(L^2), the Legendre values
+  // recomputed for every phi. cos(m phi), sin(m phi) per column, by `realSph`'s recurrence.
+  const L1 = L + 1;
+  const cosM = new Float64Array(nPhi * L1),
+    sinM = new Float64Array(nPhi * L1);
+  for (let ip = 0; ip < nPhi; ++ip) {
+    const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
+    const cos1 = fastCos(phi),
+      sin1 = fastSin(phi);
+    let cm = 1,
+      sm = 0;
+    cosM[ip * L1] = 1;
+    for (let m = 1; m <= L; ++m) {
+      const cmNext = cos1 * cm - sin1 * sm;
+      const smNext = sin1 * cm + cos1 * sm;
+      cm = cmNext;
+      sm = smNext;
+      cosM[ip * L1 + m] = cm;
+      sinM[ip * L1 + m] = sm;
+    }
+  }
+
   const legendreScratch = new Float64Array(((L + 1) * (L + 2)) / 2);
   const norm = getNormFactors(L);
+  const A = new Float64Array(L1),
+    B = new Float64Array(L1);
+  const sqrt2 = Math.SQRT2;
 
   for (let it = 0; it <= nTheta; ++it) {
     // exact `Math.cos` rather than `fastCos`: this is once per table row, not per lookup
     const cosTheta = Math.cos((it / nTheta) * Math.PI);
-    for (let ip = 0; ip < nPhi; ++ip) {
-      const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
-      realSph(L, cosTheta, phi, basis, legendreScratch, norm);
+    const p = assocLegendre(L, cosTheta, legendreScratch);
+    let a0 = 0;
+    for (let l = 0; l <= L; ++l) a0 += coeffs[shIndex(l, 0)] * norm[legendreIndex(l, 0)] * p[legendreIndex(l, 0)];
+    A[0] = a0;
+    for (let m = 1; m <= L; ++m) {
+      let am = 0,
+        bm = 0;
+      for (let l = m; l <= L; ++l) {
+        const k = norm[legendreIndex(l, m)] * p[legendreIndex(l, m)] * sqrt2;
+        am += coeffs[shIndex(l, m)] * k;
+        bm += coeffs[shIndex(l, -m)] * k;
+      }
+      A[m] = am;
+      B[m] = bm;
+    }
 
-      let r = 0;
-      for (let k = 0; k < K; ++k) r += coeffs[k] * basis[k];
+    for (let ip = 0; ip < nPhi; ++ip) {
+      const o = ip * L1;
+      let r = A[0];
+      for (let m = 1; m <= L; ++m) r += A[m] * cosM[o + m] + B[m] * sinM[o + m];
       if (r < minR) r = minR;
       else if (r > maxR) r = maxR;
       values[it * nPhi + ip] = r;

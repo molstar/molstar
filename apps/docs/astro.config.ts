@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { unified } from '@astrojs/markdown-remark';
@@ -56,7 +57,13 @@ export default defineConfig({
       sidebar: [
         {
           label: 'v6',
-          items: [{ slug: 'v6', label: 'Introduction' }],
+          items: [
+            { slug: 'v6', label: 'Introduction' },
+            {
+              label: 'Representations',
+              items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
+            },
+          ],
         },
         {
           label: 'v5',

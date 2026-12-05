@@ -24,6 +24,26 @@ describe('distinctColors', () => {
   });
 });
 
+describe('distinctColors clustering', () => {
+  it('gives distinct colors for many, in the full and in a narrow hue range', () => {
+    for (const props of [{}, { hue: [200, 300] as [number, number] }]) {
+      for (const count of [30, 75, 150]) {
+        const colors = distinctColors(count, props).map((c) => Lab.fromColor(Lab(), c));
+        let closest = Infinity;
+        for (let i = 0; i < count; ++i) {
+          for (let j = i + 1; j < count; ++j) closest = Math.min(closest, Lab.distance(colors[i], colors[j]));
+        }
+        expect(closest).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('gives distinct colors where many clusters empty in one pass (few steps, many colors)', () => {
+    const colors = distinctColors(380, { clusteringStepCount: 10 });
+    expect(new Set(colors).size).toBe(380);
+  });
+});
+
 describe('distinctColors cache', () => {
   it('computes a count and props once, and gives each caller its own list (perf-audit-2 01/P9)', () => {
     const props = { clusteringStepCount: 2, sampleCountFactor: 3 };
