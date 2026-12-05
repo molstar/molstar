@@ -85,3 +85,15 @@ export const LockedAndUndo = play([
   'Tick Locked: nothing drags, and the tabs’ and headers’ menus offer no layout rows.',
   'Untick it and drop a view anywhere; Undo (the button, or mod+alt+Z with the focus in the shell) puts the layout back, one drop at a time.',
 ]);
+
+/**
+ * Touch (draft L4: on touch, a long press starts the drag). Try it with the browser's device toolbar (a touch device):
+ * hold a tab or a rail button for half a second, then drag; a move before that is a scroll. The shells are narrower
+ * here so two fit a tablet's width.
+ */
+export const Touch = play(
+  [
+    'Turn on the browser’s device toolbar (a touch device). Hold a tab or a rail button for half a second, then drag it: the same zones and preview. A move before the half second is a scroll, not a drag.',
+  ],
+  { width: '720px', height: '420px' },
+);
