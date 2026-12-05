@@ -71,6 +71,64 @@ function place(s: ShellModel, ref: string, rect: Rect) {
   if (id) s.setWindowRect(id, rect);
 }
 
+/**
+ * The edge containers (shell §2): Layers in a column at the left, Inspect in a group at the bottom between the
+ * columns, the rail's column at the right; each made at its side at `sizes`.
+ */
+export const Edges = shellStory({
+  sizes: { left: 300, bottom: 200 },
+  setup: (s) => {
+    s.show('home');
+    s.move('layers', { kind: 'edge', home: 'left' });
+    s.move('inspect', { kind: 'edge', home: 'bottom' });
+  },
+});
+
+/**
+ * Chosen views (docking L1, the default `moves: 'chosen'`): only Inspect opts in; Layers' menu (right-click its header)
+ * has no Float, Dock or Beside the main view; Inspect's has them. Locked: no layout row at all.
+ */
+export const ChosenViews = shellStory({
+  moves: 'chosen',
+  setup: (s) => {
+    s.registerViews([{ ...s.view('inspect')!, moves: true }]);
+    s.show('layers');
+    s.splitBelow('inspect');
+  },
+});
+
+/** The layout locked (`ShellOptions.locked`): ✕ and the rail's folds still work; no layout row, no reset, no undo. */
+export const Locked = shellStory({ locked: true, setup: (s) => s.show('layers') });
+
+/**
+ * One close rule (docking L2): Layers was closed in the lower group, Inspect in its window; each a hidden place that
+ * draws nothing. A rail button's right-click lists Show for each: Put back returns it where it was closed.
+ */
+export const ClosedInPlace = shellStory({
+  setup: (s) => {
+    s.show('home');
+    s.splitBelow('layers');
+    s.float('inspect');
+    s.asPerson(() => {
+      s.close('layers');
+      s.close('inspect');
+    });
+  },
+});
+
+/**
+ * Undo (docking L2): Inspect floated and Layers docked at the left by the person; the rail's Undo (an app's
+ * `view.undo-layout`, ⌥⌘Z) takes each back, one a press.
+ */
+export const UndoLayout = shellStory({
+  setup: (s) => {
+    s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', title: s.labels.undoLayout, run: () => s.undoLayout() }]);
+    s.show('home');
+    s.asPerson(() => s.float('inspect'));
+    s.asPerson(() => s.move('layers', { kind: 'edge', home: 'left' }));
+  },
+});
+
 /** A card in the right column's place: Export, its sections from contributors, opened at one. */
 export const Card = shellStory({ setup: (s) => s.show('export', { section: 'data' }) });
 

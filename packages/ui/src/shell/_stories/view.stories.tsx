@@ -257,7 +257,8 @@ let next = 0;
 function Framed(props: { view: () => Child; options?: FrameOptions }) {
   const o = props.options ?? {};
   const placement = o.placement ?? 'docked';
-  const shell = new ShellModel();
+  // its ⋯ shows the layout rows: the view movable (docking L1)
+  const shell = new ShellModel({ moves: 'all' });
   const id = `story-view-${next++}`;
   const def: ShellViewDef = {
     id,
