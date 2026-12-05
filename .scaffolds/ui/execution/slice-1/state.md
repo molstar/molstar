@@ -20,7 +20,7 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 
 ## Next
 
-1. FOLDS' and DRAG's reports; a review each; merge (FOLDS first: DRAG may need the frame's attributes and `unfold`).
+1. FOLDS: fixing its default fold and merging `ui/scaffold` in; then merge it. DRAG: done at `b478826c6`; after FOLDS merges, it merges `ui/scaffold` in, moves `collapse` to `fold`/`unfold`, adds `data-ref` on tabs and rail buttons, fixes its look items (a pill over the compass, the guides' ink over the canvas, `touch-action`); then merge it.
 2. RESETS merged (`69c8a06d7`).
 3. `briefs/move-to.md`; MOVE-TO after FOLDS and DRAG.
 
