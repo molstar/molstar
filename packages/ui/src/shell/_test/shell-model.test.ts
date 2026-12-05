@@ -463,6 +463,21 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     expect(s.undoLayout()).toBe(false);
   });
 
+  it('an undone value is placed as a restore places it: a view registered after the step keeps its place', () => {
+    const s = undoing();
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.registerViews([view('later', { order: 3 })]);
+    expect(groupOf(s, 'later').group.id).toBe(RightGroup);
+    expect(s.undoLayout()).toBe(true);
+    expect(groupOf(s, 'layers').window).toBeUndefined();
+    expect(findView(s.layout.value, 'later')?.group.id).toBe(RightGroup);
+    // value undo: an app's own move made after the step goes back with it (shell §2, Undo)
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.move('notes', { kind: 'float', rect });
+    s.undoLayout();
+    expect(groupOf(s, 'notes').window).toBeUndefined();
+  });
+
   it('keeps the last layoutUndoDepth steps; a restore clears them; locked refuses', () => {
     const s = undoing({ layoutUndoDepth: 2 });
     s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });

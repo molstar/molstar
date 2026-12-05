@@ -199,8 +199,11 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   resize), and a gesture over time one step at its end (`layoutStep()`, its commit: a splitter's or a window's drag, a ✕
   that closes a group's views; an operation inside an open step is part of it; it changes no rules), kept as `save`
   keeps them (the person's sizes); the app's own calls are no steps, nor a press that only shows a view, nor an undo
-  itself; a `restore` from outside clears them; a locked layout refuses. Why: a drop in the wrong place is one key back,
-  without the app's document undo (a layout is not the document).
+  itself, nor a write of the same value; a `restore` from outside clears them; a locked layout refuses. An undone value
+  is written as a `restore` writes one (the views registered since at their homes, folds that cannot fold opened, sizes
+  clamped), the steps kept. It is value undo: the whole layout goes back to the step's, so an app's own write made after
+  the step (a move, a view placed) goes back with it. Why: a drop in the wrong place is one key back, without the app's
+  document undo (a layout is not the document); values, not inverse operations, so a step never fails to apply.
 - **Close** (`close`, the one way out; the menus' Hide is it; docking L2's one close rule): a layer's view leaves its
   layer; a placed view is hidden where it is, its place kept: in any group (the rail's too: ✕ never folds), an edge
   container, the region, a window; a group holding only hidden views stays (a hidden place: its node draws nothing, a

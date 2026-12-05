@@ -202,18 +202,10 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
-    this.#acts = new PersonActs(
-      {
-        layout: this.#layout,
-        moves: (r) => this.view(r)?.moves,
-        persisted: () => this.#sizing.persisted(this.#layout.value),
-        apply: (l) => {
-          this.#sizing.reset();
-          this.#setLayout(this.#sizing.clampSizes(l));
-        },
-      },
-      options,
-    );
+    const persisted = () => this.#sizing.persisted(this.#layout.value);
+    // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
+    const acts = { layout: this.#layout, moves: (r: ViewRef) => this.view(r)?.moves, persisted, apply: this.#apply };
+    this.#acts = new PersonActs(acts, options);
     this.#moves = new ShellMoves({
       layout: this.#layout,
       setLayout: (l, reveal) => this.#setLayout(l, reveal),
@@ -387,12 +379,16 @@ export class ShellModel {
     if (!l) return false;
     // a layout from outside: the person's steps were on another one
     this.#acts.clear();
-    this.#sizing.reset();
-    this.#setLayout(
-      this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, [...this.#views.value.values()]))),
-    );
+    this.#apply(l);
     return true;
   }
+
+  /** A whole layout value written (`restore`, an undo): the registered views it lacks at their homes, sizes clamped. */
+  readonly #apply = (l: ShellLayout): void => {
+    this.#sizing.reset();
+    const views = [...this.#views.value.values()];
+    this.#setLayout(this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, views))));
+  };
 
   /**
    * Back to the default layout: every view at its home, nothing hidden, windows closed, the rail shown (the person's:
