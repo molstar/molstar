@@ -28,7 +28,7 @@ export interface Zone {
   readonly preview: Rect;
   /** Read out in the move mode ("Beside Notes, on its right"). */
   readonly label: string;
-  /** The innermost wins: a strip before a band, a band before a group's edge, an edge before its centre. */
+  /** The hit order (draft L3): a band before a strip, a strip before a group's edge, an edge before its centre. */
   readonly rank: number;
   /** The group whose cross the overlay draws while this zone is hit (`#content`: the content's). */
   readonly group?: string;
@@ -74,19 +74,28 @@ export interface ZoneInput {
   readonly edges: { readonly left: Rect; readonly right: Rect; readonly bottom: Rect };
 }
 
-/** The shell's edge bands (draft L3). */
-export const EdgeBandPx = 24;
+/** The shell's edge bands (draft L3: 32 px along each edge). */
+export const EdgeBandPx = 32;
 
-const Rank = {
-  centre: 20,
-  edge: 30,
-  windowCentre: 42,
-  windowEdge: 45,
-  band: 50,
-  strip: 60,
+/**
+ * The hit order (draft L3): an edge band, then a tab strip, then the innermost group's edge, then its centre (the
+ * content's below every group's: it is under them). Within its band, a band wins over the group under it (the bottom
+ * band was missed under a group's edge when played). A window is over the docked groups: its strip and centre over
+ * theirs, under the bands; a higher window over a lower one (`z`).
+ */
+export const Rank = {
   contentCentre: 10,
   contentEdge: 15,
+  centre: 20,
+  edge: 30,
+  strip: 60,
+  windowCentre: 64,
+  windowStrip: 66,
+  band: 70,
 };
+
+/** A window's rank over another's: its stacking order, a fraction (never past the next kind). */
+const windowZ = (g: GroupBox) => Math.min(g.z ?? 0, 999) / 1000;
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
@@ -163,7 +172,7 @@ export function dockZones(input: ZoneInput): Zone[] {
         hit: b,
         preview: b,
         label: `With ${g.title}, as a tab`,
-        rank: g.window ? Rank.windowCentre + (g.z ?? 0) : Rank.centre,
+        rank: g.window ? Rank.windowCentre + windowZ(g) : Rank.centre,
         group: g.id,
       });
     }
@@ -179,7 +188,10 @@ export function dockZones(input: ZoneInput): Zone[] {
       rank: Rank.band,
     });
   band('left', rect(s.x, s.y, EdgeBandPx, s.height));
-  band('right', rect(s.x + s.width - EdgeBandPx, s.y, EdgeBandPx, s.height));
+  // The right band sits under the rail's buttons (the rail is on that edge: its strip takes the drops between them).
+  const railEnd = railStripEnd(input.groups);
+  const rightTop = railEnd === undefined ? s.y : Math.min(s.y + s.height, railEnd);
+  band('right', rect(s.x + s.width - EdgeBandPx, rightTop, EdgeBandPx, s.y + s.height - rightTop));
   band('bottom', rect(s.x, s.y + s.height - EdgeBandPx, s.width, EdgeBandPx));
   // The main area: its content's four edges (the region); none for a view kept out of it.
   const c = input.content;
@@ -220,6 +232,18 @@ export function dockZones(input: ZoneInput): Zone[] {
   return zones;
 }
 
+/** Where the rail's strip's drops end (a tab's length past its last button, in its box), or none without a rail. */
+function railStripEnd(groups: readonly GroupBox[]): number | undefined {
+  for (const g of groups) {
+    const st = g.strip;
+    if (!st || st.dir !== 'column') continue;
+    const last = st.tabs[st.tabs.length - 1];
+    if (!last) return st.box.y;
+    return Math.min(st.box.y + st.box.height, last.y + 2 * last.height);
+  }
+  return undefined;
+}
+
 function stripZones(g: GroupBox, ownIndex: number): Zone[] {
   const st = g.strip!;
   const n = st.tabs.length;
@@ -250,7 +274,7 @@ function stripZones(g: GroupBox, ownIndex: number): Zone[] {
       hit: row ? rect(from, cross, to - from, depth) : rect(cross, from, depth, to - from),
       preview: row ? rect(at - 1, cross + 4, 2, depth - 8) : rect(cross + 4, at - 1, depth - 8, 2),
       label: i === n ? `In ${g.title}'s tabs, at the end` : `In ${g.title}'s tabs, before ${st.titles[i]}`,
-      rank: Rank.strip,
+      rank: g.window ? Rank.windowStrip + windowZ(g) : Rank.strip,
       group: g.id,
     });
   }

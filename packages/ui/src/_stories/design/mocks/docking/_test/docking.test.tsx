@@ -195,6 +195,28 @@ describe('drag-tab', () => {
     expect(railGroup(l)?.views).toEqual(['notes', 'outline']);
   });
 
+  it('bottom band wins over the group’s bottom edge', () => {
+    const m = mount();
+    // The left group's bottom edge zone is 520–600; the shell's bottom band 568–600 (32 px) wins within it.
+    drag(m, railButton(m, 'Outline'), [980, 50], [100, 585], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('edge');
+    railButton(m, 'Outline').dispatchEvent(pointer('pointerup', 100, 585));
+    flush();
+    const l = m.shell.layout.value;
+    const g = findView(l, 'outline')!.group;
+    expect(g.views).toEqual(['outline']);
+    expect(g.id).not.toBe(leftId(m.shell));
+    // Under the main area: the main area's column holds it, not the left column.
+    expect(findView(l, 'files')!.group.views).toEqual(['files', 'properties']);
+  });
+
+  it('just above the bottom band, the group’s bottom edge splits it', () => {
+    const m = mount();
+    drag(m, railButton(m, 'Outline'), [980, 50], [100, 550], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('split');
+    expect(overlay(m).getAttribute('aria-label')).toMatch(/Files/);
+  });
+
   it('beside the content: into the main area’s region', () => {
     const m = mount();
     drag(m, tab(m, 'Files'), [40, 16], [250, 300]);

@@ -663,10 +663,7 @@ export class DockingMock {
       parts.push(el);
       return el;
     };
-    const s = d.shellBox;
-    box('data-dock-band', { x: s.x, y: s.y, width: 24, height: s.height });
-    box('data-dock-band', { x: s.x + s.width - 24, y: s.y, width: 24, height: s.height });
-    box('data-dock-band', { x: s.x, y: s.y + s.height - 24, width: s.width, height: 24 });
+    for (const k of d.zones) if (k.target.kind === 'edge') box('data-dock-band', k.hit);
     // The cross: the five marks of the group (or the content) under the zone hit.
     const crossOf = z?.group;
     if (crossOf) {
