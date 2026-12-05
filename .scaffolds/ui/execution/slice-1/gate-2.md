@@ -9,6 +9,13 @@ Play the built shell in `packages/ui`'s Storybook (`pnpm -C storybook storybook`
 (`pnpm dev:apps -- struct-viewer`), at 1440 and 800, light and dark, with a real pointer, and on touch if you can
 (a tablet, or the browser's device toolbar). Then answer the questions; each has a recommendation.
 
+## Answered so far
+
+- 3 (Struct\*'s look): not as built (the authors: "actually this doesn't make much sense and i don't like it. for
+  example, it's possible to remove the "home tab" with it ... i think we need an option to make a tab
+  "non-removable""). Decided: `ShellViewDef.removable?: false` (docking L2), and every Struct\* built-in view sets it
+  (the authors chose "All built-in views"): only the panels its extensions contribute keep ✕. Lane REMOVABLE.
+
 ## What to play
 
 | Story | Try |

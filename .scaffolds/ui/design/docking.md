@@ -116,6 +116,11 @@ type DockTarget =
   makes a place that closing destroys: an edge container or a region pane left with only hidden views stays in the
   layout as a hidden place (normalize keeps a group holding only hidden views, shell › 2's invariants). Why: a view
   dropped at the bottom and closed went away for good, while one dropped elsewhere came back (gate 0b, the authors).
+- **A view the person cannot remove** (`ShellViewDef.removable?: false`, removable by default): no ✕ on its tab or
+  header, no Remove from layout row, and the person's `close` refused (`ShellLabels.cannotRemove(title)`); it still
+  folds with its group, and the app's own calls may hide it (whose moves the locks govern, L1). Why: the authors at
+  gate 2, of Struct\*'s rail panel: "it's possible to remove the "home tab" with it"; an app's frame views (its home,
+  its main panels) are not the person's to remove, as they are not the person's to move.
 - **Undo** (`ShellModel.undoLayout()`, `view.undo-layout`): the last `layoutUndoDepth` (default 20) layout values the
   person's moves wrote, kept for the session; a reset, a named layout and a reset location are one step of it
   (shell D11), and only a `restore` from outside (the app's, a stored layout loaded) clears it. Why: a drop in the

@@ -19,6 +19,7 @@
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the header's end decided
+- [ ] **REMOVABLE** (`briefs/removable.md`, fast) `ShellViewDef.removable: false`; Struct\*'s built-in views non-removable (GATE 2, question 3)
 - [ ] **FIXES** (`briefs/fixes.md`, fast) `fixes.md`'s open items after GATE 2
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell bundle (+8 kB), a drag's frame (0 B warm)

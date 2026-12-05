@@ -98,7 +98,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   …, Remove from layout, Reset location, Layouts ›, Reset layout; D11), then the fold button **last**, at the header's
   outer end, where a ✕ is in every frame and window (shell › 3.1). Why: the authors, at gate 0b: "should the ... menu be to the left and "collapse" is
   the "last" thing?"; one place for the button that puts a part away.
-- **✕ and fold, two acts**: ✕ is the open view's (docking L2's one close rule): it hides that view where it is, its
+- **✕ and fold, two acts**: ✕ is the open view's (docking L2's one close rule; none on a view the person cannot
+  remove, `removable: false`): it hides that view where it is, its
   place kept, in every group, the rail's too (✕ never folds); a group whose views
   are all hidden draws nothing. Folding is the group's: the fold button, ⋯'s Fold, a press on the open view's rail
   button (the rail as now, shell › 3.2), its key. **Put back** rows for the hidden views are in the rail's button
