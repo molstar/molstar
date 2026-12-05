@@ -619,6 +619,17 @@ describe('ShellView: the header’s order and its end (shell §3.1)', () => {
   });
 });
 
+const exactItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent?.trim() === label);
+/** The rows under Put back ›, its flyout opened (a frame's menu), or the rows of a Put back control's menu. */
+const putBackRows = () => {
+  exactItem('Put back')?.click();
+  flush();
+  return [...document.querySelectorAll('[role="menuitem"]')]
+    .map((i) => i.textContent?.trim() ?? '')
+    .filter((r) => r.startsWith('Put back '));
+};
+
 describe('ShellView: Put back (shell §3.1, docking L2)', () => {
   const views = () => [
     probeView('home', { place: 'head', order: 0 }),
@@ -649,20 +660,20 @@ describe('ShellView: Put back (shell §3.1, docking L2)', () => {
     m.dispose();
   });
 
-  it('⋯ lists the views hidden in its group, each “Put back <title>”; a group of only hidden views draws nothing', () => {
+  it('⋯ lists every hidden view under “Put back ›”, each “Put back <title>”; a group of only hidden views draws nothing', () => {
     const m = mountShell(views(), {});
     m0 = (r) => m.frame(r)!;
     m.shell.show('outline');
+    m.shell.close('layers');
     flush();
     closeOf('outline', 'Outline').click();
     flush();
     expect(m.frame('files')).not.toBeNull();
     m.frame('files')!.querySelector<HTMLElement>('[aria-label="Files: layout"]')!.click();
     flush();
-    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
-    expect(rows).toContain('Put back Outline');
-    expect(rows.filter((r) => r?.startsWith('Put back'))).toEqual(['Put back Outline']);
-    menuItem('Put back Outline')!.click();
+    // a hidden view of another group too (Layers, the rail's): every frame reaches every hidden view
+    expect(putBackRows()).toEqual(['Put back Layers', 'Put back Outline']);
+    exactItem('Put back Outline')!.click();
     flush();
     expect(findView(m.shell.layout.value, 'outline')!.group).toMatchObject({ id: 'left', active: 'outline' });
     expect(m.frame('outline')).not.toBeNull();
@@ -673,6 +684,89 @@ describe('ShellView: Put back (shell §3.1, docking L2)', () => {
     flush();
     expect(m.groupNode('left')!.getAttribute('data-shown')).toBe('false');
     expect(findView(m.shell.layout.value, 'files')!.group.id).toBe('left');
+    m.dispose();
+  });
+});
+
+describe('ShellView: Put back is in reach in every layout (shell §3.1)', () => {
+  // The visible controls a pointer starts from: a frame's ⋯, the rail's foot, the main area's corner.
+  const controls = (m: ReturnType<typeof mountShell>) =>
+    m
+      .qa('[aria-label$=": layout"], [aria-label="Put back"]')
+      .filter(
+        (el) => !el.closest('[role="menu"]') && !el.closest('[hidden], [data-shown="false"], [data-folded="true"]'),
+      );
+  /** Every hidden view's Put back row, from a control: the rows reachable, the control's menu left open. */
+  const reach = (m: ReturnType<typeof mountShell>, control: HTMLElement) => {
+    document.querySelectorAll('[role="menu"]').forEach((el) => el.remove());
+    control.click();
+    flush();
+    return putBackRows();
+  };
+  const walk = (m: ReturnType<typeof mountShell>, titles: string[]) => {
+    const cs = controls(m);
+    expect(cs.length).toBeGreaterThan(0);
+    for (const c of cs) expect(reach(m, c).sort()).toEqual(titles.map((t) => `Put back ${t}`).sort());
+    // pressed, the row puts its view back
+    reach(m, cs[0]);
+    exactItem(`Put back ${titles[0]}`)!.click();
+    flush();
+    expect(m.shell.layout.value.hidden).not.toContain(titles[0].toLowerCase());
+  };
+
+  it('no rail column: every view hidden, the main area’s corner', () => {
+    const m = mountShell([
+      probeView('files', { home: 'left', order: 0 }),
+      probeView('outline', { home: 'left', order: 1 }),
+    ]);
+    m.shell.show('files');
+    m.shell.show('outline');
+    flush();
+    expect(m.rail()).toBeNull();
+    m.shell.close('files', { by: 'person' });
+    m.shell.close('outline', { by: 'person' });
+    flush();
+    walk(m, ['Files', 'Outline']);
+    m.dispose();
+  });
+
+  it('every view of the rail’s group hidden: the rail’s foot', () => {
+    const m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })]);
+    m.shell.close('home', { by: 'person' });
+    m.shell.close('layers', { by: 'person' });
+    flush();
+    walk(m, ['Home', 'Layers']);
+    m.dispose();
+  });
+
+  it('only the content left: every docked view hidden', () => {
+    const m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+      probeView('log', { home: 'bottom', order: 0 }),
+    ]);
+    for (const id of ['files', 'log']) m.shell.show(id);
+    flush();
+    for (const id of ['home', 'layers', 'files', 'log']) m.shell.close(id, { by: 'person' });
+    flush();
+    // no frame shows (no ⋯ in reach)
+    expect(controls(m).filter((c) => c.getAttribute('aria-label') !== 'Put back')).toEqual([]);
+    walk(m, ['Home', 'Layers', 'Files', 'Log']);
+    m.dispose();
+  });
+
+  it('a frame shows: its ⋯ lists every hidden view, its own group’s and others’', () => {
+    const m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+    ]);
+    m.shell.show('files');
+    m.shell.close('layers', { by: 'person' });
+    flush();
+    const more = m.frame('files')!.querySelector<HTMLElement>('[aria-label="Files: layout"]')!;
+    expect(reach(m, more)).toEqual(['Put back Layers']);
     m.dispose();
   });
 });

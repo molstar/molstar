@@ -258,6 +258,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   top: var(--msui-surface-pad);
   right: var(--msui-surface-pad);
   z-index: 1;
+  gap: var(--msui-space-1);
+  display: flex;
   position: absolute;
 }
 
