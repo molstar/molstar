@@ -6,14 +6,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
 import { Icon } from '../../../../components/icon/icon.js';
-import { type Child, domView, onCleanup, Show } from '../../../../dom/index.js';
+import { type Child, domView, For, onCleanup } from '../../../../dom/index.js';
 import { findView, type Rect } from '../../../../shell/layout.js';
 import { ShellModel, type ShellViewDef } from '../../../../shell/shell-model.js';
 import { ShellView } from '../../../../shell/shell-view.js';
-import { DockingMock, type OverState } from './docking.js';
+import { DockingMock } from './docking.js';
 
 // The docking mock's stand-in app: four neutral views (Notes, Outline, Files, Properties) in two groups beside a main
 // area that is a canvas of shapes. Fake data; nothing of any app's domain.
@@ -78,8 +78,8 @@ const shapes: readonly { kind: 'circle' | 'rect' | 'triangle'; x: number; y: num
   { kind: 'rect', x: 14, y: 72, s: 8, fill: '#9b72cf' },
 ];
 
-/** The app's content: a canvas of shapes, and the view shown over it (the faked `over`). */
-function Content(props: { over: ReadonlyState<OverState | undefined>; putBack(): void }) {
+/** The app's content: a canvas of shapes. */
+function Content() {
   return (
     <div
       data-mock-content=""
@@ -105,30 +105,6 @@ function Content(props: { over: ReadonlyState<OverState | undefined>; putBack():
           ),
         )}
       </svg>
-      <Show when={props.over}>
-        {(o) => (
-          <div
-            data-mock-over=""
-            role="group"
-            aria-label={`${o.title}, over the content`}
-            style="position: absolute; inset: 25%; display: grid; grid-template-rows: auto 1fr; background: var(--msui-surface-raised); color: var(--msui-text); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-md); box-shadow: var(--msui-shadow-float);"
-          >
-            <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-1) var(--msui-space-2); border-bottom: 1px solid var(--msui-line);">
-              <span style="flex: 1; font-weight: var(--msui-weight-strong);">{o.title}</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                icon={<Icon name="x" />}
-                title="Put it back"
-                onClick={() => props.putBack()}
-              />
-            </div>
-            <div style="padding: var(--msui-space-2); color: var(--msui-text-muted);">
-              Over the content (faked: the shell has no such place yet).
-            </div>
-          </div>
-        )}
-      </Show>
     </div>
   );
 }
@@ -139,7 +115,18 @@ const css = `
 [data-docking-mock][data-dock-dragging], [data-docking-mock][data-dock-dragging] * { user-select: none; cursor: grabbing; }
 [data-dock-source] { opacity: 0.45; }
 [data-dock-overlay] { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
-[data-dock-overlay] [data-dock-band], [data-dock-overlay] [data-dock-mark], [data-dock-preview], [data-dock-ghost] { position: fixed; box-sizing: border-box; }
+[data-docking-mock][data-dock-refused], [data-docking-mock][data-dock-refused] * { cursor: no-drop; }
+[data-dock-overlay] [data-dock-band], [data-dock-overlay] [data-dock-outline], [data-dock-overlay] [data-dock-guide], [data-dock-preview], [data-dock-label], [data-dock-ghost] { position: fixed; box-sizing: border-box; }
+[data-dock-outline] { border: 1px dashed color-mix(in srgb, var(--msui-text) 40%, transparent); border-radius: var(--msui-radius-md); }
+[data-dock-band] { display: none; }
+[data-dock-guide] { display: grid; place-items: center; background: var(--msui-surface-raised); color: var(--msui-text); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-sm); box-shadow: var(--msui-shadow-float); }
+[data-dock-guide][data-on] { color: var(--msui-accent); border-color: var(--msui-accent); box-shadow: var(--msui-shadow-float), inset 0 0 0 1px var(--msui-accent); }
+[data-dock-guide][data-refused] { opacity: 0.35; filter: grayscale(1); box-shadow: none; }
+[data-dock-preview] { background: color-mix(in srgb, var(--msui-accent) 16%, transparent); border: 2px solid var(--msui-accent); border-radius: var(--msui-radius-md); transition: left var(--msui-motion-fast, 90ms), top var(--msui-motion-fast, 90ms), width var(--msui-motion-fast, 90ms), height var(--msui-motion-fast, 90ms); }
+[data-dock-preview][data-caret] { background: var(--msui-accent); border: 0; border-radius: 1px; }
+[data-dock-label] { transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: var(--msui-accent); color: var(--msui-on-accent); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); white-space: nowrap; transition: left var(--msui-motion-fast, 90ms), top var(--msui-motion-fast, 90ms); }
+@media (prefers-reduced-motion: reduce) { [data-dock-preview], [data-dock-label] { transition: none; } }
+[data-dock-ghost] { position: fixed; box-sizing: border-box; }
 [data-dock-band] { background: color-mix(in srgb, var(--msui-text) 7%, transparent); }
 [data-dock-mark] { border: 1.5px solid color-mix(in srgb, var(--msui-text) 60%, transparent); border-radius: var(--msui-radius-sm); background: color-mix(in srgb, var(--msui-surface) 70%, transparent); }
 [data-dock-mark][data-on] { border-color: var(--msui-accent); background: color-mix(in srgb, var(--msui-accent) 35%, transparent); }
@@ -148,7 +135,7 @@ const css = `
 @media (prefers-reduced-motion: reduce) { [data-dock-preview] { transition: none; } }
 [data-dock-ghost] { padding: 4px 10px; background: var(--msui-surface-raised); color: var(--msui-text); box-shadow: var(--msui-shadow-float); border-radius: var(--msui-radius-md); white-space: nowrap; }
 [data-dock-live] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[hidden][data-dock-overlay], [data-dock-preview][hidden], [data-dock-ghost][hidden] { display: none; }
+[hidden][data-dock-overlay], [data-dock-preview][hidden], [data-dock-label][hidden], [data-dock-ghost][hidden] { display: none; }
 `;
 
 export interface DockingShellProps {
@@ -164,20 +151,18 @@ export interface DockingShellProps {
   measure?(el: Element): Rect;
 }
 
-/** The stand-in shell with the docking mock on it, a bar above: Undo, Locked, and the status of the last move. */
+/** The stand-in shell with the docking mock on it, a bar above: Undo, Locked, Put back, and the status of the last move. */
 export function DockingShell(props: DockingShellProps): Child {
   const shell = new ShellModel({ mode: 'desktop' });
   shell.registerViews(standInViews());
   arrangeStandIns(shell);
   const locked = new State(!!props.locked);
   const status = new State('Drag a tab, a rail button or a group header.');
-  const over = new State<OverState | undefined>(undefined);
-  let mock: DockingMock | undefined;
   const box = (
     <div
       style={`display: flex; width: ${props.width ?? '760px'}; height: ${props.height ?? '440px'}; border: 1px solid var(--msui-line);`}
     >
-      <ShellView shell={shell} main={() => <Content over={over} putBack={() => mock?.putBack()} />} />
+      <ShellView shell={shell} main={() => <Content />} />
     </div>
   ) as HTMLElement;
   const out = props.outOfRegion ?? [];
@@ -185,18 +170,16 @@ export function DockingShell(props: DockingShellProps): Child {
     shell,
     root: box,
     locked,
-    over,
     mayEnterRegion: (ref) => !out.includes(ref),
     measure: props.measure,
     onStatus: (t) => status.set(t),
   });
-  mock = m;
   onCleanup(() => m.dispose());
   props.ready?.(m, shell);
   return (
     <div style="display: grid; gap: var(--msui-space-2); justify-items: start;">
       <style>{css}</style>
-      <div style="display: flex; align-items: center; gap: var(--msui-space-3);">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-3);">
         <Button
           size="sm"
           icon={<Icon name="undo-2" />}
@@ -215,6 +198,20 @@ export function DockingShell(props: DockingShellProps): Child {
           />
           Locked
         </label>
+        <span
+          data-mock-put-back=""
+          style="display: flex; align-items: center; gap: var(--msui-space-1);"
+          hidden={derive(shell.hiddenViews, (h) => h.length === 0)}
+        >
+          Put back:
+          <For each={shell.hiddenViews} by={(r) => r}>
+            {(ref) => (
+              <Button size="sm" icon={<Icon name="undo-2" />} onClick={() => m.putBack(ref)}>
+                {shell.view(ref)?.title ?? ref}
+              </Button>
+            )}
+          </For>
+        </span>
         <span data-mock-status="" style="color: var(--msui-text-muted);">
           {status}
         </span>

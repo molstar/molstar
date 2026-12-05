@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../../../../components/context-menu/context-menu.js';
 import {
   containsMain,
@@ -13,14 +13,18 @@ import {
   DefaultWindowSize,
   findGroup,
   findView,
+  inRegion,
   type LayoutNode,
+  nodeOf,
   type Rect,
   RightGroup,
   railGroup,
   rightColumn,
   type ShellLayout,
+  setHidden,
 } from '../../../../shell/layout.js';
 import type { ShellModel } from '../../../../shell/shell-model.js';
+import { applyHairlines } from './hairline.js';
 import {
   type Direction,
   dockZones,
@@ -28,6 +32,7 @@ import {
   hitZone,
   type MockTarget,
   nearestZone,
+  type Pictogram,
   readingOrder,
   type StripBox,
   type Zone,
@@ -35,8 +40,8 @@ import {
 } from './zones.js';
 
 // A mock of the docking draft (L3 the targets, L4 the drag, L5 the move mode, undo and the lock): crude on purpose. It
-// drives the real `ShellModel` where its targets exist (`group`, `edge`, `float`, the region's `split`) and fakes the
-// rest in its own overlay (`over`; the edge containers are approximated by `edge` moves). It reads the shell's DOM from
+// drives the real `ShellModel` where its targets exist (`group`, `edge`, `float`, the region's `split`); the edge
+// containers are approximated by `edge` moves. It reads the shell's DOM from
 // outside (tabs, the rail's buttons, group headers): the built drag lives in the shell and replaces all of it.
 
 /** The draft's `DragSlopPx`: a press moves this far before a drag starts, so a click stays a click. */
@@ -58,8 +63,6 @@ export interface DockingOptions {
   measure?(el: Element): Rect;
   /** The story's status line: what a drop did, the move mode's place. */
   onStatus?(text: string): void;
-  /** Where the faked `over` view is kept (the story's content draws it). */
-  readonly over?: State<OverState | undefined>;
 }
 
 type Dragged = ZoneInput['dragged'];
@@ -86,17 +89,8 @@ interface Active {
   /** The move mode (the keyboard's drag), not a pointer's. */
   readonly keyboard: boolean;
   float?: Zone;
-}
-
-/** The view the mock shows over the content (the draft's `over`, faked: the shell has no such place yet). */
-export interface OverState {
-  readonly ref: string;
-  readonly title: string;
-}
-
-interface Snapshot {
-  readonly layout: ShellLayout;
-  readonly over: OverState | undefined;
+  /** Where a drop can go at all (every group and the content): outlined from the drag's start. */
+  readonly outlines: readonly Rect[];
 }
 
 /** Undo's depth (the draft's `layoutUndoDepth`). */
@@ -110,21 +104,19 @@ export class DockingMock {
   readonly #marks: HTMLElement;
   readonly #preview: HTMLElement;
   readonly #ghost: HTMLElement;
-  readonly #undo: Snapshot[] = [];
+  readonly #pill: HTMLElement;
+  readonly #undo: ShellLayout[] = [];
   readonly #cleanups: (() => void)[] = [];
   #pending: Pending | undefined;
   #drag: Active | undefined;
   #closeMenu: (() => void) | undefined;
   /** How many drops Undo can put back. */
   readonly undoCount = new State(0);
-  /** The view shown over the content (faked `over`). */
-  readonly over: State<OverState | undefined>;
   /** Whether a drag (or the move mode) is on. */
   readonly dragging = new State(false);
 
   constructor(options: DockingOptions) {
     this.#o = options;
-    this.over = options.over ?? new State<OverState | undefined>(undefined);
     const root = options.root;
     this.#doc = root.ownerDocument;
     root.setAttribute('data-docking-mock', '');
@@ -133,7 +125,8 @@ export class DockingMock {
     this.#marks = this.#el('div', 'data-dock-marks');
     this.#preview = this.#el('div', 'data-dock-preview');
     this.#ghost = this.#el('div', 'data-dock-ghost');
-    this.#overlay.append(this.#marks, this.#preview, this.#ghost);
+    this.#pill = this.#el('div', 'data-dock-label');
+    this.#overlay.append(this.#marks, this.#preview, this.#pill, this.#ghost);
     this.#live = this.#el('div', 'data-dock-live');
     this.#live.setAttribute('aria-live', 'polite');
     this.#live.setAttribute('role', 'status');
@@ -141,6 +134,24 @@ export class DockingMock {
     this.#listen(root, 'pointerdown', (e) => this.#down(e as PointerEvent), true);
     this.#listen(root, 'contextmenu', (e) => this.#contextMenu(e as MouseEvent), true);
     this.#listen(root, 'keydown', (e) => this.#rootKey(e as KeyboardEvent), true);
+    this.#listen(root, 'click', (e) => this.#closeClick(e as MouseEvent), true);
+    // The hairline on each docked part's side toward the main area (draft Defaults), after each render.
+    let queued = false;
+    const hairline = () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        applyHairlines(root, options.shell.layout.value);
+      });
+    };
+    const stopLayout = listen(options.shell.layout, hairline);
+    const observer = new MutationObserver((records) => {
+      if (records.some((r) => !this.#overlay.contains(r.target))) hairline();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    this.#cleanups.push(stopLayout, () => observer.disconnect());
+    hairline();
   }
 
   get #locked(): boolean {
@@ -160,19 +171,52 @@ export class DockingMock {
     const s = this.#undo.pop();
     this.undoCount.set(this.#undo.length);
     if (!s) return false;
-    this.#o.shell.restore(s.layout);
-    this.over.set(s.over);
+    this.#o.shell.restore(s);
     this.#say('Layout put back');
     return true;
   }
 
-  /** Puts the view shown over the content back where it was. */
-  putBack(): void {
-    const o = this.over.value;
-    if (!o) return;
+  // -------------------------------------------------------------------------------------------------------------------
+  // One close rule (draft L2): where a view is, is its home; ✕ hides it there, Put back returns it there
+
+  /**
+   * ✕ on a view's header, wherever the view is (a group, an edge, the region, a window): hidden in its place, kept
+   * (the shell's own ✕ closes a group into the rail's, a pane out of the layout, a window back home). The rail's
+   * group keeps the shell's rule: its ✕ folds it to the rail, whose buttons open it again.
+   */
+  #closeClick(e: MouseEvent): void {
+    const button = (e.target as Element).closest?.('button');
+    const frame = button?.closest('[data-msui-view]');
+    if (!button || !frame || button.closest('header')?.parentElement !== frame) return;
+    const ref = frame.getAttribute('data-msui-view')!;
+    const shell = this.#o.shell;
+    const title = shell.view(ref)?.title;
+    if (!title || button.getAttribute('aria-label') !== shell.labels.close(title)) return;
+    const place = findView(shell.layout.value, ref);
+    if (!place || (!place.window && place.group.id === railGroup(shell.layout.value)?.id)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.hide(ref);
+  }
+
+  /** Hides a view where it is: its place kept, a group or a window holding only hidden views kept with it. */
+  hide(ref: string): void {
+    const shell = this.#o.shell;
+    if (!findView(shell.layout.value, ref) || shell.layout.value.hidden.includes(ref)) return;
     this.#remember();
-    this.over.set(undefined);
-    this.#o.shell.show(o.ref);
+    // The shell has no public write of a hide in place for every place: its layout value, hidden, restored.
+    shell.restore(setHidden(shell.layout.value, ref, true));
+    this.#say(`Closed ${shell.view(ref)?.title ?? ref}: Put back returns it here`);
+  }
+
+  /** Puts a hidden view back where it was hidden (the shell's `show`: a placed view shown in its place). */
+  putBack(ref: string): void {
+    const shell = this.#o.shell;
+    if (!shell.layout.value.hidden.includes(ref)) return;
+    this.#remember();
+    shell.show(ref);
+    this.#say(`Put back ${shell.view(ref)?.title ?? ref}`);
+    this.#focusView(ref);
   }
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -198,12 +242,13 @@ export class DockingMock {
       return ref ? { dragged: { kind: 'view', ref }, el: tab } : undefined;
     }
     // A header's empty part (not a button, a field): the group when it shows tabs, else its view. A window's header
-    // is the shell's (it moves the window).
+    // drags its window's group (draft L4: it moves the window, and docks it on a target).
     const header = target.closest<HTMLElement>('header');
-    if (!header || !root.contains(header) || header.closest('[data-window]')) return undefined;
+    if (!header || !root.contains(header)) return undefined;
     if (target.closest('button, input, select, textarea, a')) return undefined;
     const id = this.#groupIdOf(header);
     if (!id) return undefined;
+    if (header.closest('[data-window]')) return { dragged: { kind: 'group', id }, el: header };
     if (header.querySelector('[role="tablist"]')) return { dragged: { kind: 'group', id }, el: header };
     const ref = header.closest('[data-msui-view]')?.getAttribute('data-msui-view');
     return ref ? { dragged: { kind: 'view', ref }, el: header } : undefined;
@@ -232,6 +277,12 @@ export class DockingMock {
     if (e.button !== 0 || this.#locked) return;
     const s = this.#source(e.target as Element);
     if (!s) return;
+    // A window's header: the mock's drag, not the shell's move (it moves the window at the drop, or docks it).
+    const win0 = s.el.closest('[data-window]');
+    if (win0 && s.dragged.kind === 'group') {
+      e.stopPropagation();
+      this.#o.shell.raise(s.dragged.id);
+    }
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const p: Pending = { dragged: s.dragged, source: s.el, x: e.clientX, y: e.clientY, touch };
     this.#pending = p;
@@ -320,9 +371,15 @@ export class DockingMock {
     const ref = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
     const def = ref ? shell.view(ref) : undefined;
     const title = dragged.kind === 'view' ? (def?.title ?? ref ?? '') : `${def?.title ?? ''} and its group`;
+    const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
+    const outlines = input.groups
+      .filter((g) => g.id !== draggedGroup && g.box.width > 0 && g.box.height > 0)
+      .map((g) => g.box);
+    if (input.content) outlines.push(input.content);
     this.#drag = {
       dragged,
       source,
+      outlines,
       zones: dockZones(input),
       main: this.#mainBox(),
       shellBox: input.shell,
@@ -435,7 +492,21 @@ export class DockingMock {
     } else {
       mayRegion = this.#shown(dragged.id).every((v) => may(v));
     }
-    return { dragged, from, groups, shell: shellBox, content, mayRegion, edges: this.#edgePreviews(l, shellBox) };
+    const edgeLabels = {
+      left: leftColumn(l) ? 'New group at the left' : 'New column at the left',
+      right: rightColumn(l) ? 'New group at the right' : 'New column at the right',
+      bottom: bottomGroup(l) ? 'Join the bottom group' : 'New group at the bottom',
+    };
+    return {
+      dragged,
+      from,
+      groups,
+      shell: shellBox,
+      content,
+      mayRegion,
+      edges: this.#edgePreviews(l, shellBox),
+      edgeLabels,
+    };
   }
 
   /** What a drop on the shell's edge bands makes: a new column, a group at the end of one, a group under the main area. */
@@ -469,18 +540,22 @@ export class DockingMock {
     const d = this.#drag;
     if (!d) return;
     let i = hitZone(d.zones, x, y);
-    if (i < 0) {
-      d.float = this.#floatZone(x, y);
+    if (i < 0 || d.zones[i].atPointer) {
+      // Nowhere, or the content's centre: a window at the pointer.
+      d.float = this.#floatZone(x, y, i < 0 ? undefined : d.zones[i]);
       i = d.zones.length;
     } else d.float = undefined;
     d.current = i;
     this.#paint(x, y);
   }
 
-  #floatZone(x: number, y: number): Zone {
+  #floatZone(x: number, y: number, from?: Zone): Zone {
     const d = this.#drag!;
+    const l = this.#o.shell.layout.value;
     const ref = d.dragged.kind === 'view' ? d.dragged.ref : undefined;
-    const size = (ref && this.#o.shell.view(ref)?.size) || DefaultWindowSize;
+    // A window dragged by its header keeps its size.
+    const win = d.dragged.kind === 'group' ? findGroup(l, d.dragged.id)?.window?.rect : undefined;
+    const size = win ?? ((ref && this.#o.shell.view(ref)?.size) || DefaultWindowSize);
     const m = d.main;
     // At the pointer, kept in the main area (the shell clamps it the same at the write).
     const w = Math.min(size.width, m.width);
@@ -488,7 +563,7 @@ export class DockingMock {
     const rx = Math.max(m.x, Math.min(m.x + m.width - w, x - 24));
     const ry = Math.max(m.y, Math.min(m.y + m.height - h, y - 12));
     const r = { x: rx, y: ry, width: w, height: h };
-    return { target: { kind: 'float', rect: r }, hit: r, preview: r, label: 'In a window of its own', rank: 0 };
+    return { target: { kind: 'float', rect: r }, hit: r, preview: r, label: 'Window', rank: 0, group: from?.group };
   }
 
   get #zone(): Zone | undefined {
@@ -502,15 +577,51 @@ export class DockingMock {
     const z = this.#zone;
     this.#cancel();
     if (!d || !z) return;
+    if (z.refused) {
+      this.#say(`Cannot move ${d.title} there`);
+      return;
+    }
     this.#remember();
+    // The view that leads the move (a group's open one): its group, after the move, is the new place.
+    const lead =
+      d.dragged.kind === 'view' ? d.dragged.ref : findGroup(this.#o.shell.layout.value, d.dragged.id)?.group.active;
     if (d.dragged.kind === 'view') this.#moveView(d.dragged.ref, z.target, d.main);
     else this.#moveGroup(d.dragged.id, z.target, d.main);
+    this.#keepMain(lead);
     this.#say(`Moved ${d.title}: ${lower(z.label)}`);
     if (d.dragged.kind === 'view') this.#focusView(d.dragged.ref);
   }
 
+  /**
+   * A drop that would push the main area under its least size: the new group at its least, the others give way (draft
+   * Consequences). Each docked node beside the main area has its size written again through the shell's `resize`,
+   * which clamps it to leave the main area `MinMainSize`: the one holding the moved view first, then the rest.
+   */
+  #keepMain(ref: string | undefined): void {
+    const shell = this.#o.shell;
+    const l = shell.layout.value;
+    const place = ref ? findView(l, ref) : undefined;
+    if (!place || place.window || inRegion(l, place.group.id)) return;
+    const beside: LayoutNode[] = [];
+    const walk = (n: LayoutNode) => {
+      if (n.kind !== 'split' || !containsMain(n)) return;
+      for (const c of n.children) {
+        if (containsMain(c)) walk(c);
+        else if (n.dir === 'row' && c.kind !== 'main' && c.kind !== 'content') beside.push(c);
+      }
+    };
+    walk(l.root);
+    const holds = (n: LayoutNode): boolean =>
+      n.kind === 'group' ? n.id === place.group.id : n.kind === 'split' && n.children.some(holds);
+    beside.sort((a, b) => Number(holds(b)) - Number(holds(a)));
+    for (const n of beside) {
+      const now = nodeOf(shell.layout.value, n.id);
+      if (now && (now.kind === 'group' || now.kind === 'split')) shell.resize(n.id, now.size ?? DefaultGroupSize);
+    }
+  }
+
   #remember(): void {
-    this.#undo.push({ layout: this.#o.shell.save(), over: this.over.value });
+    this.#undo.push(this.#o.shell.save());
     if (this.#undo.length > UndoDepth) this.#undo.shift();
     this.undoCount.set(this.#undo.length);
   }
@@ -519,7 +630,6 @@ export class DockingMock {
   #moveView(ref: string, t: MockTarget, main: Rect): void {
     const shell = this.#o.shell;
     const l = shell.layout.value;
-    if (this.over.value?.ref === ref) this.over.set(undefined);
     switch (t.kind) {
       case 'tab': {
         // Moving within its own group: the index counts the list without it.
@@ -541,15 +651,6 @@ export class DockingMock {
       }
       case 'edge':
         return this.#toEdge(ref, t.home);
-      case 'over': {
-        // Faked: out of the layout (hidden, its place kept) and drawn over the content by the story; one at a time.
-        const before = this.over.value;
-        this.over.set(undefined);
-        if (before) shell.show(before.ref);
-        shell.close(ref);
-        this.over.set({ ref, title: shell.view(ref)?.title ?? ref });
-        return;
-      }
     }
   }
 
@@ -575,8 +676,15 @@ export class DockingMock {
   /** A group dragged by its header: every view of it, its open one kept open (the draft's `moveGroup`). */
   #moveGroup(id: string, t: MockTarget, main: Rect): void {
     const shell = this.#o.shell;
-    const g = findGroup(shell.layout.value, id)?.group;
+    const place = findGroup(shell.layout.value, id);
+    const g = place?.group;
     if (!g) return;
+    // A window dropped as a window: moved there (its rect in the main area's px).
+    if (place.window && t.kind === 'float') {
+      const r = t.rect;
+      shell.setWindowRect(id, { ...r, x: r.x - main.x, y: r.y - main.y });
+      return;
+    }
     const views = this.#shown(id);
     const active = g.active;
     const [first, ...rest] = views;
@@ -617,6 +725,7 @@ export class DockingMock {
     if (!d) return;
     d.source?.removeAttribute('data-dock-source');
     this.#o.root.removeAttribute('data-dock-dragging');
+    this.#o.root.removeAttribute('data-dock-refused');
     this.#overlay.hidden = true;
     this.#marks.replaceChildren();
     this.dragging.set(false);
@@ -624,7 +733,7 @@ export class DockingMock {
   }
 
   // -------------------------------------------------------------------------------------------------------------------
-  // The overlay: the cross of the group under the pointer, the shell's edge bands, the preview, the ghost
+  // The overlay (draft L3, L4): outlines, edge guides, the compass under the pointer, the preview, its label, the ghost
 
   #paint(x: number, y: number): void {
     const d = this.#drag!;
@@ -636,51 +745,48 @@ export class DockingMock {
       parts.push(el);
       return el;
     };
-    const s = d.shellBox;
-    box('data-dock-band', { x: s.x, y: s.y, width: 24, height: s.height });
-    box('data-dock-band', { x: s.x + s.width - 24, y: s.y, width: 24, height: s.height });
-    box('data-dock-band', { x: s.x, y: s.y + s.height - 24, width: s.width, height: 24 });
-    // The cross: the five marks of the group (or the content) under the zone hit.
-    const crossOf = z?.group ?? (z?.target.kind === 'region' || z?.target.kind === 'over' ? '#content' : undefined);
-    if (crossOf) {
-      const zs = d.zones.filter((k) =>
-        crossOf === '#content'
-          ? k.target.kind === 'region' || k.target.kind === 'over'
-          : k.group === crossOf && k.target.kind !== 'tab',
-      );
-      const centre = d.zones.find((k) =>
-        crossOf === '#content'
-          ? k.target.kind === 'over'
-          : k.group === crossOf && k.target.kind === 'tab' && k.hit === k.preview,
-      );
-      const area = crossOf === '#content' ? d.zones.find((k) => k.target.kind === 'over')?.hit : centre?.hit;
-      const b = area ?? zs[0]?.hit;
-      if (b) {
-        const cx = b.x + b.width / 2;
-        const cy = b.y + b.height / 2;
-        const mark = (mx: number, my: number, on: boolean) => {
-          const el = box('data-dock-mark', { x: mx - 16, y: my - 16, width: 32, height: 32 });
-          if (on) el.setAttribute('data-on', '');
-        };
-        if (centre) mark(cx, cy, z === centre);
-        for (const k of zs) {
-          const t = k.target;
-          const side = t.kind === 'split' || t.kind === 'region' ? t.side : undefined;
-          if (!side) continue;
-          const mx = side === 'left' ? (b.x + cx) / 2 : side === 'right' ? (cx + b.x + b.width) / 2 : cx;
-          const my = side === 'top' ? (b.y + cy) / 2 : side === 'bottom' ? (cy + b.y + b.height) / 2 : cy;
-          mark(mx, my, z === k);
-        }
-      }
+    // From the drag's start: a faint outline on every group and the content (where a drop can go at all).
+    for (const r of d.outlines) box('data-dock-outline', r);
+    // The guides: the edge guides always; over a group or the content, its compass (draft L3).
+    const owner = z?.group;
+    for (const k of d.zones) {
+      if (!k.guide || (k.group !== undefined && k.group !== owner)) continue;
+      const on = k === z || (k.atPointer === true && z === d.float && z !== undefined);
+      const el = box('data-dock-guide', k.guide);
+      if (k.pictogram) el.innerHTML = pictogramSvg(k.pictogram);
+      el.setAttribute('data-pictogram', k.pictogram ?? '');
+      el.setAttribute('title', k.label);
+      setFlag(el, 'data-on', on);
+      setFlag(el, 'data-refused', !!k.refused);
     }
-    // The preview and the ghost are kept across frames (the preview moves between zones with a short transition).
+    // The preview (never for a refused target) and its label's pill, kept across frames (they move with a transition).
     const p = this.#preview;
-    p.hidden = !z;
-    if (z) {
-      place(p, z.preview);
-      setFlag(p, 'data-caret', z.target.kind === 'tab' && (z.preview.width <= 2 || z.preview.height <= 2));
-      p.setAttribute('data-kind', z.target.kind);
+    const pill = this.#pill;
+    const shown = !!z && !z.refused;
+    // Shown again: placed at once (the transition is for moving between targets, not from a stale place).
+    const appearing = shown && p.hidden;
+    p.hidden = !shown;
+    pill.hidden = !shown;
+    if (appearing) {
+      p.style.transition = 'none';
+      pill.style.transition = 'none';
     }
+    if (z && shown) {
+      place(p, z.preview);
+      const caret = z.target.kind === 'tab' && (z.preview.width <= 2 || z.preview.height <= 2);
+      setFlag(p, 'data-caret', caret);
+      p.setAttribute('data-kind', z.target.kind);
+      pill.textContent = z.label;
+      pill.style.left = `${z.preview.x + z.preview.width / 2}px`;
+      pill.style.top = `${caret ? Math.max(0, z.preview.y - 26) : z.preview.y + 6}px`;
+    }
+    if (appearing) {
+      // One read so the place is taken without the transition, then the transition back.
+      void p.offsetWidth;
+      p.style.transition = '';
+      pill.style.transition = '';
+    }
+    setFlag(this.#o.root, 'data-dock-refused', !!z?.refused);
     this.#ghost.hidden = d.keyboard;
     if (!d.keyboard) {
       this.#ghost.style.left = `${x + 12}px`;
@@ -688,8 +794,8 @@ export class DockingMock {
       this.#ghost.textContent = d.title;
     }
     this.#marks.replaceChildren(...parts);
-    this.#overlay.setAttribute('data-zone', z ? z.target.kind : 'none');
-    this.#overlay.setAttribute('aria-label', z?.label ?? '');
+    this.#overlay.setAttribute('data-zone', z ? (z.refused ? 'refused' : z.target.kind) : 'none');
+    this.#overlay.setAttribute('aria-label', z ? (z.refused ? `${z.label}: not here` : z.label) : '');
   }
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -706,10 +812,11 @@ export class DockingMock {
     const m = d.main;
     const size = this.#o.shell.view(ref)?.size ?? DefaultWindowSize;
     const fr = { x: m.x + (m.width - size.width) / 2, y: m.y + (m.height - size.height) / 2, ...size };
-    const zones = readingOrder([
-      ...d.zones,
-      { target: { kind: 'float', rect: fr }, hit: fr, preview: fr, label: 'In a window of its own', rank: 0 },
-    ]);
+    // A window: the content's centre when it is offered, else one in the middle of the main area.
+    const window: Zone[] = d.zones.some((z) => z.atPointer)
+      ? []
+      : [{ target: { kind: 'float', rect: fr }, hit: fr, preview: fr, label: 'Window', rank: 0 }];
+    const zones = readingOrder([...d.zones.filter((z) => !z.refused), ...window]);
     d.zones.splice(0, d.zones.length, ...zones);
     d.current = 0;
     this.#paint(0, 0);
@@ -760,7 +867,12 @@ export class DockingMock {
     ];
     if (findView(shell.layout.value, ref)?.group.id !== RightGroup)
       items.push({ id: 'dock', label: 'Dock right', run: () => this.#act(() => shell.dock(ref, RightGroup)) });
-    items.push({ id: 'hide', label: 'Hide', separated: true, run: () => this.#act(() => shell.close(ref)) });
+    items.push({ id: 'hide', label: 'Hide', separated: true, run: () => this.hide(ref) });
+    // The rail's menu: Put back for every hidden view (where it was hidden).
+    for (const h of shell.layout.value.hidden) {
+      const def = shell.view(h);
+      if (def) items.push({ id: `put-back:${h}`, label: `Put back ${def.title}`, run: () => this.putBack(h) });
+    }
     if (this.#undo.length)
       items.push({ id: 'undo', label: 'Undo layout change', shortcut: 'mod+alt+Z', run: () => this.undo() });
     return items;
@@ -857,6 +969,35 @@ export class DockingMock {
     el.addEventListener(type, fn, capture);
     this.#cleanups.push(() => el.removeEventListener(type, fn, capture));
   }
+}
+
+/**
+ * A guide's pictogram (draft L3): a 20 px frame with the landing part filled (a split's half, the whole for a join with
+ * its tab, a small window, an edge's column or band). Drawn in `currentColor`: the surface's ink, the accent when hit.
+ */
+function pictogramSvg(p: Pictogram): string {
+  const fill = (x: number, y: number, w: number, h: number) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor" fill-opacity="0.55"/>`;
+  const part =
+    p === 'left'
+      ? fill(2, 2, 8, 16)
+      : p === 'right'
+        ? fill(10, 2, 8, 16)
+        : p === 'top'
+          ? fill(2, 2, 16, 8)
+          : p === 'bottom'
+            ? fill(2, 10, 16, 8)
+            : p === 'join'
+              ? `${fill(2, 6, 16, 12)}<rect x="3" y="3" width="6" height="3" rx="1" fill="currentColor"/>`
+              : p === 'window'
+                ? `${fill(6, 6, 9, 8)}<rect x="6" y="6" width="9" height="2" fill="currentColor"/>`
+                : p === 'edge-left'
+                  ? fill(2, 2, 5, 16)
+                  : p === 'edge-right'
+                    ? fill(13, 2, 5, 16)
+                    : fill(2, 13, 16, 5);
+  const dash = p === 'window' ? ' stroke-dasharray="2 2"' : '';
+  return `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"${dash}/>${part}</svg>`;
 }
 
 function setFlag(el: HTMLElement, attr: string, on: boolean): void {

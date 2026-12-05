@@ -17,7 +17,6 @@ export type MockTarget =
   | { readonly kind: 'split'; readonly group: string; readonly side: Side }
   | { readonly kind: 'edge'; readonly home: 'left' | 'right' | 'bottom' }
   | { readonly kind: 'region'; readonly side: Side }
-  | { readonly kind: 'over' }
   /** `rect` in client px (the drop converts it to the main area's). */
   | { readonly kind: 'float'; readonly rect: Rect };
 
@@ -27,13 +26,24 @@ export interface Zone {
   readonly hit: Rect;
   /** What the overlay draws for it: the half, the group, the caret, the column. */
   readonly preview: Rect;
-  /** Read out in the move mode ("Beside Notes, on its right"). */
+  /** What the result is (draft L3: "Split right of Notes", "Join Outline", "Window"): the preview's pill, read out. */
   readonly label: string;
-  /** The innermost wins: a strip before a band, a band before a group's edge, an edge before its centre. */
+  /** The hit order (draft L3): a band before a strip, a strip before a group's edge, an edge before its centre. */
   readonly rank: number;
-  /** The group whose cross the overlay draws while this zone is hit. */
+  /** The group whose compass the overlay draws while this zone is hit (`#content`: the content's). */
   readonly group?: string;
+  /** A window at the pointer (the content's centre): the drag puts its rect where the pointer is, each frame. */
+  readonly atPointer?: boolean;
+  /** Its guide (draft L3): a 32 px button the pointer aims at, hit before any area (a compass's only while it shows). */
+  readonly guide?: Rect;
+  /** What its guide draws: the result, a frame with the landing part filled. */
+  readonly pictogram?: Pictogram;
+  /** Offered but not allowed (a lock, the view's `moves`, a move that changes nothing): greyed, never a preview. */
+  readonly refused?: boolean;
 }
+
+/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group. */
+export type Pictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom';
 
 /** A tab strip: the rail's buttons (a column) or a group's tabs (a row), one rect and one ref a tab. */
 export interface StripBox {
@@ -71,21 +81,37 @@ export interface ZoneInput {
   readonly mayRegion: boolean;
   /** What the shell's edge bands preview: the column or the group a drop there makes. */
   readonly edges: { readonly left: Rect; readonly right: Rect; readonly bottom: Rect };
+  /** What a drop on each edge makes, in words ("New column at the left"). */
+  readonly edgeLabels?: { readonly left: string; readonly right: string; readonly bottom: string };
 }
 
-/** The shell's edge bands (draft L3). */
-export const EdgeBandPx = 24;
+/** A guide's size, the gap between a compass's guides, an edge guide's inset (draft Defaults). */
+export const GuidePx = 32;
+export const GuideGapPx = 8;
+export const EdgeGuideInsetPx = 8;
 
-const Rank = {
-  centre: 20,
-  edge: 30,
-  windowCentre: 42,
-  windowEdge: 45,
-  band: 50,
-  strip: 60,
+/** The shell's edge bands (draft L3: 32 px along each edge). */
+export const EdgeBandPx = 32;
+
+/**
+ * The hit order (draft L3): an edge band, then a tab strip, then the innermost group's edge, then its centre (the
+ * content's below every group's: it is under them). Within its band, a band wins over the group under it (the bottom
+ * band was missed under a group's edge when played). A window is over the docked groups: its strip and centre over
+ * theirs, under the bands; a higher window over a lower one (`z`).
+ */
+export const Rank = {
   contentCentre: 10,
   contentEdge: 15,
+  centre: 20,
+  edge: 30,
+  strip: 60,
+  windowCentre: 64,
+  windowStrip: 66,
+  band: 70,
 };
+
+/** A window's rank over another's: its stacking order, a fraction (never past the next kind). */
+const windowZ = (g: GroupBox) => Math.min(g.z ?? 0, 999) / 1000;
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
@@ -122,10 +148,32 @@ function half(b: Rect, side: Side): Rect {
 
 const sides: readonly Side[] = ['left', 'right', 'top', 'bottom'];
 
-function besideLabel(name: string, side: Side): string {
-  if (side === 'top') return `Above ${name}`;
-  if (side === 'bottom') return `Below ${name}`;
-  return `Beside ${name}, on its ${side}`;
+/** The draft's words for a split: "Split right of Notes", "Split above Notes". */
+function splitLabel(name: string, side: Side): string {
+  if (side === 'top') return `Split above ${name}`;
+  if (side === 'bottom') return `Split below ${name}`;
+  return `Split ${side} of ${name}`;
+}
+
+const none = rect(0, 0, 0, 0);
+
+/** A compass's guide on a side of its centre (or the centre itself): 32 px, 8 apart (draft L3). */
+function compassGuide(b: Rect, at: Side | 'centre'): Rect {
+  const cx = b.x + b.width / 2 - GuidePx / 2;
+  const cy = b.y + b.height / 2 - GuidePx / 2;
+  const step = GuidePx + GuideGapPx;
+  switch (at) {
+    case 'centre':
+      return rect(cx, cy, GuidePx, GuidePx);
+    case 'left':
+      return rect(cx - step, cy, GuidePx, GuidePx);
+    case 'right':
+      return rect(cx + step, cy, GuidePx, GuidePx);
+    case 'top':
+      return rect(cx, cy - step, GuidePx, GuidePx);
+    case 'bottom':
+      return rect(cx, cy + step, GuidePx, GuidePx);
+  }
 }
 
 /** Every zone the dragged view (or group) may drop on: never one a lock forbids, never one that changes nothing. */
@@ -137,80 +185,117 @@ export function dockZones(input: ZoneInput): Zone[] {
     const own = input.from?.group === g.id;
     const alone = own && input.from!.count === 1;
     const b = g.box;
-    if (b.width <= 0 || b.height <= 0) continue;
-    // The strip: an insertion point between tabs (before its group).
+    // The strip: an insertion point between tabs (before its group; the rail's while its group is folded too).
     if (g.strip && !alone) zones.push(...stripZones(g, own ? input.from!.index : -1));
-    // Crowded: under 48 px wide, the centre only; a group under the least size offers no split that way.
-    const splits = !g.window && !alone && b.width >= 48;
-    if (splits) {
-      for (const side of sides) {
-        const along = side === 'left' || side === 'right' ? b.width : b.height;
-        if (along < MinGroupSize) continue;
-        zones.push({
-          target: { kind: 'split', group: g.id, side },
-          hit: sideHit(b, side, edgeDepth(along)),
-          preview: half(b, side),
-          label: besideLabel(g.title, side),
-          rank: Rank.edge,
-          group: g.id,
-        });
-      }
-    }
-    if (!own) {
+    if (b.width <= 0 || b.height <= 0) continue;
+    // The compass: four splits and the join. A split the layout cannot hold (a window, the view alone in its group,
+    // crowded: under 48 px wide, under the least size that way) is a refused guide: greyed, no area, no preview.
+    for (const side of sides) {
+      const along = side === 'left' || side === 'right' ? b.width : b.height;
+      const ok = !g.window && !alone && b.width >= 48 && along >= MinGroupSize;
       zones.push({
-        target: { kind: 'tab', group: g.id, index: g.views.length },
-        hit: b,
-        preview: b,
-        label: `With ${g.title}, as a tab`,
-        rank: g.window ? Rank.windowCentre + (g.z ?? 0) : Rank.centre,
+        target: { kind: 'split', group: g.id, side },
+        hit: ok ? sideHit(b, side, edgeDepth(along)) : none,
+        preview: half(b, side),
+        label: splitLabel(g.title, side),
+        rank: Rank.edge,
         group: g.id,
+        guide: compassGuide(b, side),
+        pictogram: side,
+        refused: !ok || undefined,
       });
     }
+    // The join: its centre (a refused one on its own group: no change).
+    zones.push({
+      target: { kind: 'tab', group: g.id, index: g.views.length },
+      hit: b,
+      preview: b,
+      label: `Join ${g.title}`,
+      rank: g.window ? Rank.windowCentre + windowZ(g) : Rank.centre,
+      group: g.id,
+      guide: compassGuide(b, 'centre'),
+      pictogram: 'join',
+      refused: own || undefined,
+    });
   }
-  // The shell's edges: a band at the left, the right and the bottom.
+  // The shell's edges: a band at the left, the right and the bottom, each with its guide (shown for the whole drag).
   const s = input.shell;
-  const band = (home: 'left' | 'right' | 'bottom', hit: Rect) =>
+  const labels = input.edgeLabels ?? {
+    left: 'New column at the left',
+    right: 'New column at the right',
+    bottom: 'New group at the bottom',
+  };
+  const midY = s.y + s.height / 2 - GuidePx / 2;
+  const band = (home: 'left' | 'right' | 'bottom', hit: Rect, guide: Rect) =>
     zones.push({
       target: { kind: 'edge', home },
       hit,
       preview: input.edges[home],
-      label: `At the shell's ${home} edge`,
+      label: labels[home],
       rank: Rank.band,
+      guide,
+      pictogram: `edge-${home}`,
     });
-  band('left', rect(s.x, s.y, EdgeBandPx, s.height));
-  band('right', rect(s.x + s.width - EdgeBandPx, s.y, EdgeBandPx, s.height));
-  band('bottom', rect(s.x, s.y + s.height - EdgeBandPx, s.width, EdgeBandPx));
-  // The main area: its content's four edges (the region) and its centre (over); none for a view kept out of it.
+  band('left', rect(s.x, s.y, EdgeBandPx, s.height), rect(s.x + EdgeGuideInsetPx, midY, GuidePx, GuidePx));
+  // The right band sits under the rail's buttons (the rail is on that edge: its strip takes the drops between them).
+  const railEnd = railStripEnd(input.groups);
+  const rightTop = railEnd === undefined ? s.y : Math.min(s.y + s.height, railEnd);
+  band(
+    'right',
+    rect(s.x + s.width - EdgeBandPx, rightTop, EdgeBandPx, s.y + s.height - rightTop),
+    rect(s.x + s.width - EdgeGuideInsetPx - GuidePx, midY, GuidePx, GuidePx),
+  );
+  band(
+    'bottom',
+    rect(s.x, s.y + s.height - EdgeBandPx, s.width, EdgeBandPx),
+    rect(s.x + s.width / 2 - GuidePx / 2, s.y + s.height - EdgeGuideInsetPx - GuidePx, GuidePx, GuidePx),
+  );
+  // The content's compass: its four edges (the region; refused guides for a view kept out of it) and its centre, a
+  // window at the pointer (draft L2: over the content is not a drag target).
   const c = input.content;
-  if (c && input.mayRegion && c.width > 0 && c.height > 0) {
+  if (c && c.width > 0 && c.height > 0) {
     for (const side of sides) {
       const along = side === 'left' || side === 'right' ? c.width : c.height;
       zones.push({
         target: { kind: 'region', side },
-        hit: sideHit(c, side, edgeDepth(along)),
+        hit: input.mayRegion ? sideHit(c, side, edgeDepth(along)) : none,
         preview: half(c, side),
-        label:
-          side === 'top'
-            ? 'Above the content'
-            : side === 'bottom'
-              ? 'Below the content'
-              : besideLabel('the content', side),
+        label: splitLabel('the content', side),
         rank: Rank.contentEdge,
+        group: '#content',
+        guide: compassGuide(c, side),
+        pictogram: side,
+        refused: !input.mayRegion || undefined,
       });
     }
-    if (draggedGroup === undefined) {
-      const inset = Math.min(c.width, c.height) / 4;
-      zones.push({
-        target: { kind: 'over' },
-        hit: c,
-        preview: rect(c.x + inset, c.y + inset, c.width - 2 * inset, c.height - 2 * inset),
-        label: 'Over the content',
-        rank: Rank.contentCentre,
-      });
-    }
+    const w = Math.min(c.width / 2, 360);
+    const h = Math.min(c.height / 2, 320);
+    const mid = rect(c.x + (c.width - w) / 2, c.y + (c.height - h) / 2, w, h);
+    zones.push({
+      target: { kind: 'float', rect: mid },
+      hit: c,
+      preview: mid,
+      label: 'Window',
+      rank: Rank.contentCentre,
+      group: '#content',
+      atPointer: true,
+      guide: compassGuide(c, 'centre'),
+      pictogram: 'window',
+    });
   }
-  // Windows' zones (higher ranks) placed after, so ties keep the stacking order.
   return zones;
+}
+
+/** Where the rail's strip's drops end (a tab's length past its last button, in its box), or none without a rail. */
+function railStripEnd(groups: readonly GroupBox[]): number | undefined {
+  for (const g of groups) {
+    const st = g.strip;
+    if (!st || st.dir !== 'column') continue;
+    const last = st.tabs[st.tabs.length - 1];
+    if (!last) return st.box.y;
+    return Math.min(st.box.y + st.box.height, last.y + 2 * last.height);
+  }
+  return undefined;
 }
 
 function stripZones(g: GroupBox, ownIndex: number): Zone[] {
@@ -242,8 +327,8 @@ function stripZones(g: GroupBox, ownIndex: number): Zone[] {
       target: { kind: 'tab', group: g.id, index: i === n ? g.views.length : g.views.indexOf(st.refs[i]) },
       hit: row ? rect(from, cross, to - from, depth) : rect(cross, from, depth, to - from),
       preview: row ? rect(at - 1, cross + 4, 2, depth - 8) : rect(cross + 4, at - 1, depth - 8, 2),
-      label: i === n ? `In ${g.title}'s tabs, at the end` : `In ${g.title}'s tabs, before ${st.titles[i]}`,
-      rank: Rank.strip,
+      label: i === n ? `Join ${g.title}, at the end` : `Join ${g.title}, before ${st.titles[i]}`,
+      rank: g.window ? Rank.windowStrip + windowZ(g) : Rank.strip,
       group: g.id,
     });
   }
@@ -252,14 +337,25 @@ function stripZones(g: GroupBox, ownIndex: number): Zone[] {
 
 const inside = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 
-/** The innermost zone under the point (the highest rank; a tie, the later one), or -1. No allocation. */
+/**
+ * The zone under the point (draft L3's hit order), or -1: a guide first (an edge guide always; a compass's only while it
+ * shows, over the group whose area is hit), then the highest-ranked area (a tie, the later one). No allocation.
+ */
 export function hitZone(zones: readonly Zone[], x: number, y: number): number {
   let best = -1;
   for (let i = 0; i < zones.length; i++) {
     if (!inside(zones[i].hit, x, y)) continue;
     if (best < 0 || zones[i].rank >= zones[best].rank) best = i;
   }
-  return best;
+  const owner = best < 0 ? undefined : zones[best].group;
+  let guide = -1;
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (!z.guide || !inside(z.guide, x, y)) continue;
+    if (z.group !== undefined && z.group !== owner) continue;
+    if (guide < 0 || z.rank >= zones[guide].rank) guide = i;
+  }
+  return guide >= 0 ? guide : best;
 }
 
 /** The zones in reading order (by their preview's centre: rows of 16 px, then left to right): the move mode's Tab. */
