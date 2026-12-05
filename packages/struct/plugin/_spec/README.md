@@ -2401,12 +2401,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   lists every engine prop: a new one fails until classified. Why: a session opened elsewhere looks the same (the look
   travels) and runs as well as that machine allows (the device stays).
 - **The look** (`plugin.models.canvas.look(view)`, `StructView.canvas`) is by section, each item the engine's param of
-  the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure), occlusion, shadow,
-  outline, depth of field, bloom (each `{ on, params }`, the params kept while off), fog, illumination (its look; its
-  iteration budget is the device's), marking (the 3D marks' colors and strengths, dimming, edges), camera (projection,
-  field of view in degrees; stereo is the device's: the viewer's hardware), clipping (radius, near, far, minimum near,
-  the scene's radius factor, the clip ghost; `near` off keeps the near plane at the scene's radius, the engine's
-  `cameraClipping.near`, as `far` does the far plane).
+  the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure, colour space),
+  occlusion, shadow, outline, depth of field, bloom, glow light, tone mapping (each `{ on, params }`, the params kept
+  while off), fog, illumination (its look; its iteration budget is the device's), marking (the 3D marks' colors and
+  strengths, dimming, edges), camera (projection, field of view in degrees; stereo is the device's: the viewer's
+  hardware), clipping (radius, near, far, minimum near, the scene's radius factor, the clip ghost; `near` off keeps the
+  near plane at the scene's radius, the engine's `cameraClipping.near`, as `far` does the far plane).
 - **The model follows the engine's own writes** of the view's props (`settingsUpdated`, the bridge's `settings` canvas
   event: a snapshot step's canvas, the MolViewSpec runtime's reset): their look items become the model's look (a
   background equal to the shown one is the model's own draw; another is the engine's, taken, and the shown one drawn
@@ -2440,20 +2440,20 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   read by the engine only when drawn.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
-  and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
-  (v5's group: mode, level, flicker, occlusion reuse), sharpening (its params), hierarchical-Z culling (its group),
-  illumination's budget and pace (renders per frame, target frame rate), the trackball's spin or rock (`animate`,
-  `camera.spin`: the toolbar's Spin), the camera helper (axes, scale bar), the controls' speeds, stereo; reduced motion
-  makes camera moves cuts. The rest of v5's Viewport, each the engine's param with its default: postprocessing on and
-  its antialiasing, the checkered transparent background, depth peeling's passes, the volumes' resolution, pick padding
-  and alpha threshold, the interaction release time, the engine's own camera reset (duration, easing, trajectory: a
-  reset Canvas3D asks for without a duration; the plugin's moves ease by `config.camera.transition`, Camera), manual
-  reset, the trackball's other params, stereo's eyes (`stereoCamera`, while `stereo` is on), the interaction helper, the
-  renderer's device items (`rendering`), the viewport, the XR pointer and XR's scene (`xrView`). Every engine prop of
-  the device side has a device setting that reaches it, every look prop is read into the look and written back
-  (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until routed). The backend, power
-  preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs
-  the loop).
+  and on each change: pixel scale, resolution mode, pick scale, transparency and the display range (the canvas context),
+  multi-sampling (v5's group: mode, level, flicker, occlusion reuse), sharpening (its params), hierarchical-Z culling
+  (its group), illumination's budget and pace (renders per frame, target frame rate), the trackball's spin or rock
+  (`animate`, `camera.spin`: the toolbar's Spin), the camera helper (axes, scale bar), the controls' speeds, stereo;
+  reduced motion makes camera moves cuts. The rest of v5's Viewport, each the engine's param with its default:
+  postprocessing on and its antialiasing, the checkered transparent background, depth peeling's passes, the volumes'
+  resolution, pick padding and alpha threshold, the interaction release time, the engine's own camera reset (duration,
+  easing, trajectory: a reset Canvas3D asks for without a duration; the plugin's moves ease by
+  `config.camera.transition`, Camera), manual reset, the trackball's other params, stereo's eyes (`stereoCamera`, while
+  `stereo` is on), the interaction helper, the renderer's device items (`rendering`), the viewport, the XR pointer and
+  XR's scene (`xrView`). Every engine prop of the device side has a device setting that reaches it, every look prop is
+  read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until
+  routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply
+  (it makes the canvas and runs the loop).
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`). Why: the canvas settings card draws every item with the

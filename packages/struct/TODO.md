@@ -136,3 +136,9 @@
   (a feature naming its kinds, its chunk loaded before the tree is read, as a stub's `session.kinds`) would keep them in
   the chunk. Structure formats other than mmCIF (PDB, GRO, …) are probably not in the language either (not checked: the
   built-in list has only mmCIF's; v5's test expects `trajectory-from-pdb` dropped): a test, then the same fix.
+- **The output chain's effect order in the look**: `postprocessing.priority` (the person's order of the output chain's
+  effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
+  MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
+  lists.
+- **JPEG HDR export**: v5's screenshot has a `jpeg-hdr` format (a gain map over the standard image, from
+  `ImagePass.getHdrImagePixels`); the Export tab's Image does not offer it yet.

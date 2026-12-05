@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
@@ -95,6 +96,7 @@ const V5Settings: Record<string, readonly [group: string, key: string, value: un
   'Canvas3DContext.pixelScale': ['performance', 'pixelScale', 1.5],
   'Canvas3DContext.pickScale': ['performance', 'pickScale', 0.5],
   'Canvas3DContext.transparency': ['performance', 'transparency', 'blended'],
+  'Canvas3DContext.displayRange': ['advanced', 'displayRange', 'extended'],
   'Canvas3DParams.multiSample': [
     'performance',
     'multiSample',

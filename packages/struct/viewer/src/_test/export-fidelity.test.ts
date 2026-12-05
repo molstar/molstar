@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -76,7 +77,8 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
     }
   },
   format: () => {
-    expect(v5Screenshot().formats.sort()).toEqual(['jpeg', 'png', 'webp']);
+    // v5's JPEG HDR (a gain map over the standard image) is not an export format here yet
+    expect(v5Screenshot().formats.sort()).toEqual(['jpeg', 'jpeg-hdr', 'png', 'webp']);
     for (const f of ['png', 'jpeg', 'webp'] as const) {
       const m = image();
       m.form.set('format', f);
