@@ -200,6 +200,29 @@ describe('ShellModel', () => {
     expect(findView(s.layout.value, 'tools')!.group.fold).toBeUndefined();
   });
 
+  it('a person’s move into a folded column unfolds it (an explicit act); an app’s keeps the fold', () => {
+    const make = () => {
+      const s = new ShellModel({ moves: 'all' });
+      s.setArea(1000, 700);
+      s.registerViews([view('home', { order: 0 }), view('files', { home: 'left' }), view('notes', { home: 'left' })]);
+      // the right group folded by its part (nothing opened it)
+      expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'part' });
+      return s;
+    };
+    const s = make();
+    expect(s.move('files', { kind: 'edge', home: 'right' }, { by: 'person' })).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(findView(s.layout.value, 'files')!.group.fold).toBeUndefined();
+    // a split below the rail's group, the column folded by the person
+    s.fold(RightGroup);
+    expect(s.move('notes', { kind: 'split', node: RightGroup, side: 'bottom' }, { by: 'person' })).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    // the app's move keeps the fold
+    const t = make();
+    expect(t.move('files', { kind: 'edge', home: 'right' })).toBeUndefined();
+    expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'part' });
+  });
+
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
     const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([
