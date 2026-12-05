@@ -27,7 +27,7 @@ export interface ShellLabels {
   /** The rail's groups of tools (the app's rail items, by group; its foot's; its corner's). */
   readonly railTools: string;
   readonly more: string;
-  /** The rail's Hide button, and the button that shows it again. */
+  /** The rail's Hide button (its tip says what it hides: the rail and its views), and the button that shows it again. */
   readonly hideViews: string;
   readonly showViews: string;
   /** A window none of whose views shows. */
@@ -186,7 +186,7 @@ export const DefaultShellLabels: ShellLabels = {
   railViews: 'Views',
   railTools: 'Tools',
   more: 'More',
-  hideViews: 'Hide controls',
+  hideViews: 'Hide the rail and the views beside it',
   showViews: 'Show controls',
   window: 'Window',
   cancel: 'Cancel',

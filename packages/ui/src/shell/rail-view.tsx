@@ -261,7 +261,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                 data-tip={t.hideViews}
                 onClick={() => shell.toggleRail(false, { by: 'person' })}
               >
-                <Icon name="chevrons-right" />
+                <Icon name="eye-off" />
               </button>
             </div>
           ) : null}

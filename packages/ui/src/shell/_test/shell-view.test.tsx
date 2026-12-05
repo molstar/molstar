@@ -321,7 +321,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('home');
     flush();
-    m.q<HTMLButtonElement>('nav button[aria-label="Hide controls"]')!.click();
+    m.q<HTMLButtonElement>('nav button[data-tip^="Hide"]')!.click();
     flush();
     expect(m.shell.railShown.value).toBe(false);
     expect(m.rail()).toBeNull();
@@ -331,9 +331,24 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     m.dispose();
   });
 
+  it('the rail’s Hide is no fold: its own icon, and its tip names what it hides (§3.2)', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('home');
+    flush();
+    const hide = m.q<HTMLButtonElement>('nav button[data-tip^="Hide"]')!;
+    const fold = m.frame('home')?.querySelector<HTMLElement>('[aria-label="Fold Home"]');
+    expect(hide).toBeTruthy();
+    expect(fold).toBeTruthy();
+    expect(hide.querySelector('svg')!.innerHTML).not.toBe(fold!.querySelector('svg')!.innerHTML);
+    // what it hides: the rail and the views beside it (the fold hides one column)
+    expect(hide.getAttribute('data-tip')).toMatch(/rail/i);
+    expect(hide.getAttribute('data-tip')).toBe(hide.getAttribute('aria-label'));
+    m.dispose();
+  });
+
   it('without `railToggle` the rail has no Hide', () => {
     const m = mountShell(views(), {}, { railToggle: false });
-    expect(m.q('nav button[aria-label="Hide controls"]')).toBeNull();
+    expect(m.q('nav button[data-tip^="Hide"]')).toBeNull();
     m.dispose();
   });
 });

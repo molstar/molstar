@@ -502,7 +502,7 @@ keeps its state (a canvas is not rebuilt).
   edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
   the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
   overlay.
-- **The rail's toggle** (`railToggle` prop, default on): a Hide button (», "Hide controls") ends the rail's foot; with
+- **The rail's toggle** (`railToggle` prop, default on): a Hide button (the eye-off icon, never the fold's chevrons: "Hide the rail and the views beside it") ends the rail's foot; with
   `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
   top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in compact) shows them again. Why the words: v5's
   `showControls` (the author, 2026-11-30). The same in embedded, where the rail starts hidden. Showing a view of the
