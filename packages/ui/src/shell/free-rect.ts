@@ -9,18 +9,15 @@
 // so it is the whole main area; in `over` the main area fills the shell's box and the parts lie over its margins.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { columnFolded } from './folds.js';
-import { foldPlace } from './fold-place.js';
 import {
   DefaultGroupSize,
-  edgeNodes,
   type GroupNode,
-  type LayoutIndex,
+  type Home,
   type LayoutNode,
-  layoutIndex,
   RailWidth,
   type Rect,
   type ShellLayout,
+  type SplitNode,
 } from './layout.js';
 import { type Docking, type Insets, type ShellMode, UnmeasuredArea } from './shell-types.js';
 
@@ -37,22 +34,34 @@ type Area = { readonly width: number; readonly height: number };
  * tree's root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside the
  * main area); a left column folded whole as its edge strip, the bottom group folded as nothing (its button is the
  * rail's, or a handle over the main area), the rail at the right (the right column's fold). What shows is what the
- * docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows).
+ * docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows). Read
+ * from the tree's places, nothing made but the result: a splitter drag writes the layout every frame.
  */
 export function overInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean): Insets {
-  const ix = layoutIndex(l);
   let top = 0;
   let right = 0;
   let bottom = 0;
   let left = 0;
-  let n: LayoutNode = l.root;
+  const root = l.root;
+  const rootRow = root.kind === 'split' && root.dir === 'row';
+  // the edge containers (shell §2): the root row's first and last children, the bottom of the node holding main
+  const middle = rootRow ? root.children[mainIndex(root)] : root;
+  let n: LayoutNode = root;
   while (n.kind === 'split') {
-    const at = n.children.findIndex((c) => holdsMain(c));
+    const at = mainIndex(n);
     if (at < 0) break;
     const row = n.dir === 'row';
-    for (let i = 0; i < n.children.length; i++) {
+    const last = n.children.length - 1;
+    for (let i = 0; i <= last; i++) {
+      if (i === at) continue;
       const c = n.children[i];
-      if (i === at || !shows(l, ix, c, groupShows)) continue;
+      let home: Home | undefined;
+      if (n === root && rootRow) home = i === 0 ? 'left' : i === last ? 'right' : undefined;
+      else if (n === middle && !row && i === last) home = 'bottom';
+      if (!(home ? containerShows(l, c, home, groupShows) : anyShown(c, groupShows))) {
+        if (home === 'left' && anyShown(c, groupShows)) left += EdgeWidth;
+        continue;
+      }
       const size = (c as GroupNode).size ?? DefaultGroupSize;
       if (row) {
         if (i < at) left += size;
@@ -62,10 +71,14 @@ export function overInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean
     }
     n = n.children[at];
   }
-  const e = edgeNodes(l.root);
-  if (e.left && !shows(l, ix, e.left, groupShows) && anyShown(e.left, groupShows)) left += EdgeWidth;
-  if (ix.rail && l.rail) right += RailWidth;
+  if (l.rail && rootRow && headOf(root.children[root.children.length - 1], 'right')) right += RailWidth;
   return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+}
+
+/** The child of a split that holds the main area, or -1. */
+function mainIndex(n: SplitNode): number {
+  for (let i = 0; i < n.children.length; i++) if (holdsMain(n.children[i])) return i;
+  return -1;
 }
 
 /** Whether a node holds the shell's main area (`main`). */
@@ -76,26 +89,43 @@ function holdsMain(n: LayoutNode): boolean {
   return false;
 }
 
-/** Whether a node of the shell's tree draws (`nodeShows`, pure on the layout). */
-function shows(l: ShellLayout, ix: LayoutIndex, n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
-  if (n.kind === 'main' || n.kind === 'content') return true;
-  if (n.kind === 'group') {
-    if (!groupShows(n)) return false;
-    if (!l.rail && ix.rightGroups.has(n.id)) return false;
-    const place = foldPlace(l, n.id);
-    if (!place) return true;
-    if (place.head.fold) return false;
-    return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && groupShows(g));
-  }
-  for (const c of n.children) if (shows(l, ix, c, groupShows)) return true;
-  return false;
+/** An edge container's head (`containerFolded`'s: the right column's toward the shell's edge, else its first group). */
+function headOf(c: LayoutNode | undefined, home: Home): GroupNode | undefined {
+  let h = c;
+  while (h?.kind === 'split')
+    h = home === 'right' && h.dir === 'row' ? h.children[h.children.length - 1] : h.children[0];
+  return h?.kind === 'group' ? h : undefined;
+}
+
+/**
+ * Whether an edge container draws in the tree (`nodeShows` over its groups): a side column unless its head is folded or
+ * none of its groups is open (the right one not while the rail is hidden); the bottom unless every group that shows is
+ * its folded head.
+ */
+function containerShows(l: ShellLayout, c: LayoutNode, home: Home, groupShows: (g: GroupNode) => boolean): boolean {
+  const head = headOf(c, home);
+  if (home === 'bottom') return anyShownBut(c, head?.fold ? head : undefined, groupShows);
+  if (home === 'right' && !l.rail) return false;
+  return !head?.fold && anyOpen(c, groupShows);
 }
 
 /** Whether a container has a group with a view that shows (its folded part draws buttons). */
 function anyShown(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
-  if (n.kind === 'group') return groupShows(n);
+  return anyShownBut(n, undefined, groupShows);
+}
+
+function anyShownBut(n: LayoutNode, skip: GroupNode | undefined, groupShows: (g: GroupNode) => boolean): boolean {
+  if (n.kind === 'group') return n !== skip && groupShows(n);
   if (n.kind !== 'split') return false;
-  for (const c of n.children) if (anyShown(c, groupShows)) return true;
+  for (const c of n.children) if (anyShownBut(c, skip, groupShows)) return true;
+  return false;
+}
+
+/** Whether a container has an open group (not folded) with a view that shows. */
+function anyOpen(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
+  if (n.kind === 'group') return !n.fold && groupShows(n);
+  if (n.kind !== 'split') return false;
+  for (const c of n.children) if (anyOpen(c, groupShows)) return true;
   return false;
 }
 

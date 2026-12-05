@@ -374,8 +374,9 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
   right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
   Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
-  drag's frame keep the same object; `_test/free.quick.ts`: 0 B a frame). Why a state: what to do with it is the app's
-  (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the content is.
+  drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
+  only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
+  slides to its middle, a document pads by its insets); the shell does not know what the content is.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
