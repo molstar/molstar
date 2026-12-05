@@ -46,10 +46,16 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                       |
 | `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                      |
 | `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                             |
+| `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                 |
+| `dock-read.ts`                        | `dockSource`, `dockBoxes`: what a press drags, the boxes read at a drag's start (§3.10)                                         |
+| `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                            |
+| `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                        |
+| `dock-drag.tsx`                       | `DockDrag`: the gesture, its one listener, the drop (§3.10)                                                                     |
 | `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                         |
 | `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                |
 | `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                            |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                              |
+| `dock.module.css`                     | the drag's overlay (§3.10)                                                                                                      |
 
 ## 1. Principles
 
@@ -394,7 +400,7 @@ into the other):
   first, in columns filled top to bottom, equal sizes over the main area (asked before the main area is measured: again
   at its first size, unless a reset or a restore came first); a full grid is lined up, one with a short column is not. A
   group that does not show keeps a place after the grid's lines (no room; the grid is then not lined up).
-- Not yet: dragging a view onto a pane's edge (the layout menu moves views).
+- **A drag** moves a view beside the content, onto a pane's edge or into its tabs (§3.10), as the layout menu does.
 
 ## 3. The views
 
@@ -433,6 +439,11 @@ keeps its state (a canvas is not rebuilt).
   frame that shows it now; released by every frame it is paused and detached, not disposed. It is disposed when the view
   leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
   folding.
+- **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
+  `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a window's header (its window:
+  §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Not a header's
+  buttons or fields. A tab, a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads
+  it. Why: titles repeat (two instances, two views of one name), and a badge changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
   over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. The
@@ -534,11 +545,17 @@ keeps its state (a canvas is not rebuilt).
 - A window (`WindowView`) floats over the main area, never over a docked group: a raised surface with an edge and a
   float shadow, a 32 px header (its title, or tabs when it holds several views), `role="dialog"`, `aria-modal="false"`.
 - Its header drags it (not from a button, tab or field), its right edge, bottom edge and corner resize it, both in the
-  frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A press or focus in
-  it raises it; the windows' nodes keep a stable order (by id), so a raise moves none (moving one would drop the focus
-  in it): the stack is each window's `z-index`. A window none of whose views can show is hidden. The windows' layer is
-  over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a window) and
-  under a card, a maximized pane and a page. Why: a window floats over the work, a card or a page is the work.
+  frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A window whose views
+  the person may move is dragged by the drag (§3.10, docking L4): it follows the pointer (the press's offset kept)
+  across groups and edges, the guides shown; only a drop on a guide docks it (its preview while on it), a drop elsewhere
+  leaves it there, Escape puts it back. It moves by a transform while the drag lasts (`DockWindowMove`,
+  `--msui-dock-wx/wy`), the layout written once at the drop: one undo step, no layout write a frame (0 B warm,
+  `dock-drag.quick.ts`). Why: a window's way to its place crosses the areas a view's drag docks on, and docked as soon
+  as it touched one (gate 0b). A press or focus in it raises it; the windows' nodes keep a stable order (by id), so a
+  raise moves none (moving one would drop the focus in it): the stack is each window's `z-index`. A window none of whose
+  views can show is hidden. The windows' layer is over everything the region draws (its hairlines, splitters and pane
+  marks: a band's divider never over a window) and under a card, a maximized pane and a page. Why: a window floats over
+  the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;
@@ -654,6 +671,69 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   lock does not govern (undo is the person's only: refused while locked either way). Every person-facing operation of
   the shell is a model method; these are the ones a person asks for by name.
 
+### 3.10 The drag
+
+Every move of a view as one drag onto a target (docking L3, L4); the drop is one `move` (`moveGroup` for a group) of the
+person's.
+
+- **Pointer events** (in the frame lane: a move offers a tick, the frame runs the hit test and the overlay's writes
+  once), never HTML5 drag and drop (a file drop, §3.6, is never confused with it). One listener on the document
+  (capture), mounted with the desktop layout (`DockDrag`; compact has no drag). A press moves `DragSlopPx` (4) before a
+  drag starts, so a click stays a click; on touch a long press (`DragLongPressMs`, 500, a move past 10 px before it a
+  scroll). The click after a drop, or after a drag cancelled while still down, is the drag's. While a long press can
+  start a drag (`data-msui-drags` on the shell: desktop, not locked) a rail button, an edge button and a header take no
+  pan (`touch-action: none`); a tab takes `pan-x`, so a scrolling strip scrolls under a swipe before the long press, and
+  a drag once started takes the touch's moves (`touchmove` prevented). Why: a tab strip must scroll on touch, and
+  `touch-action` is read at the touch's start, before the long press decides. A long press on a drag source is the
+  drag's alone: the `contextmenu` a touch press brings (Android, near 500 ms) is swallowed while it is pending or the
+  drag is live (a view's menu stays on ⋯).
+- **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
+  tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
+  `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
+  splits refused), the content's compass (four `region` sides and Window, a window at the pointer), the three edge
+  guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one under
+  the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its strip's)
+  and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or not). A
+  target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
+  `standsAlone`, `layoutLocked`, and `tooSmall`: a group under `MinGroupSize` along a split, or under 48 px wide, offers
+  no split); a caret that changes nothing is not offered; a refused guide takes no area, an edge band keeps its own.
+- **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
+  only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
+  the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the
+  content's under them. Between windows the stacking comes first, then the kind (a window's strip over its own centre
+  only): the point is the topmost window's, never a lower one's strip under it. A window's drag takes guides only.
+- **What shows** (`DockOverlay`, `dock.module.css`): from the start every group, the content and the rail outlined (a 1
+  px dashed edge, the ink at 40 %), the edge guides and the rail's slot; over a group or the content its compass (32 px
+  guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 16 %, a 2 px
+  edge, a group's radius; a caret for a tab's place) and its label in a pill, moving in `--msui-motion-fast` (none under
+  reduced motion); a ghost of the tab at the pointer. The pill never covers a guide that shows: at its preview's top,
+  else moved past the guides in its way (down inside the preview, else up). Over the main area holding the stage, a
+  guide takes the canvas's ink (the stage's chrome `data-msui-theme`, stage §2), not over a view in it (a pane, a
+  window). A refused target: its guide greyed, `no-drop`, its reason in a quiet pill, no preview. The overlay takes the
+  pointer for the drag (nothing under it hovers). Nothing in the layout moves before the drop: the main area is never
+  resized mid-drag. The overlay's parts are made once, the guides once a drag; a frame writes the ghost's transform and,
+  when the target changes, the guides, the preview and the pill (0 B warm, `dock-drag.quick.ts`).
+- **Drop**: the target's move, the person's (one undo step); the view active and focused in its group (its tab, its rail
+  button, its frame's first control); the status says where (`labels.moved(title, where)`, polite). Outside every
+  target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`), a zone as any other: refused
+  where the content's Window is (a view that may not float, a group with one), greyed with its reason, no preview. A
+  refused drop moves nothing and says why.
+- **Cancel**: Escape, a press of another button (a move whose `buttons` gained one: a mouse sends no second
+  `pointerdown`; the `contextmenu` after it swallowed, no menu) or finger, `pointercancel`, the window's blur, the
+  pointer leaving the window; nothing moved (`labels.moveCancelled`).
+- **Changes under a drag**: the drag watches the registry and the layout. The dragged view (or group) gone cancels it,
+  said; anyone else's layout change reads the boxes and targets again (so no drop goes to a place that is gone). A drop
+  is never silent: moved, refused with its reason (`unchanged`: `layoutUnchanged`; a place gone: `dockNowhere`), or
+  `moveCancelled`.
+- **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
+  strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
+  unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
+  once; the pointer leaving it (its group, or its edge container when its column unfolded; and where it was rested on),
+  or the drag ending without a drop into it, folds it again as found: the same groups, the person's fold by `fold`, the
+  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again). The first
+  unfold opens the person's step (`layoutStep`) and the drop's move closes it: undoing a drop into an unfolded part puts
+  the view and the fold back; folded back with no drop, no step.
+
 ## 4. Keyboard and accessibility
 
 - **Where the focus goes when a layer opens** (`focusInitial`, WAI-ARIA dialog): a modal focuses the first control of
@@ -711,9 +791,11 @@ functions for those with a title in them (`close(title)`, `moveToWindow(title)`)
 `resetLocationTitle`, `locationResetMessage(title)`, `atHome(title)`, `layoutsTitle`, `layoutAppliedMessage(label)`,
 `layoutResetMessage`, `layoutUnchanged`, `noSuchView`, `noSuchLayout` (a named layout's own label is the app's); folds
 have `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
-`badged(title, count)`, `removeFromLayout`, `putBack(title)`, `putBackMenu`, `showViewTitle`. Why: the shell is a base
-library; an app in another language replaces its words without forking it. A view's own words are the view's. Search
-aliases of the commands stay English.
+`badged(title, count)`, `removeFromLayout`, `putBack(title)`, `putBackMenu`, `showViewTitle`; the drag's targets are
+named in them (`dockSplit`, `dockJoin`, `dockJoinBefore`, `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`,
+`dockWindow`; a dragged group `dockGroup`: "Files and 2 more"; `dockTooSmall`), and what a drop says (`moved`,
+`windowMoved`, `moveCancelled`, `dockNowhere`). Why: the shell is a base library; an app in another language replaces
+its words without forking it. A view's own words are the view's. Search aliases of the commands stay English.
 
 ## 7. Configuration
 
@@ -727,4 +809,5 @@ aliases of the commands stay English.
 | `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to | a list of `{ id, label, layout }`                          |
 | `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area               | `handle`                                                   |
 | `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked              | `close-last`                                               |
+| `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                     | `cancel`                                                   |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                             | (styles §8.1)                                              |

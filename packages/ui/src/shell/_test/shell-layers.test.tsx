@@ -341,7 +341,10 @@ describe('ShellView: windows', () => {
     expect(rectOf(w)).toEqual(r0);
     flushFrame();
     flush();
-    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 30, y: r0.y + 20 });
+    // A window of views that move: the drag's (shell §3.10), by a transform; the layout written at the release.
+    expect(rectOf(w)).toEqual(r0);
+    expect(w.style.getPropertyValue('--msui-dock-wx')).toBe('30px');
+    expect(w.style.getPropertyValue('--msui-dock-wy')).toBe('20px');
     header.dispatchEvent(pointer('pointerup', { x: 140, y: 130 }));
     // The release's place goes through the frame lane (a commit beside it would be overwritten by its pending value).
     flushFrame();

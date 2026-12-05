@@ -287,6 +287,8 @@ export interface ShellOptions {
    * Provisional: kept or removed by the authors' answer at the look of slice-1.
    */
   readonly headerEnd?: 'close-last' | 'fold-last';
+  /** A view dragged and dropped outside every target (shell §3.10): `float` (default), a window there; `cancel`. */
+  readonly dropOutside?: 'float' | 'cancel';
 }
 
 /**

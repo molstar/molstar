@@ -34,6 +34,7 @@ import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
+import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { ViewBodies } from './view-bodies.js';
 
@@ -178,6 +179,10 @@ export function ShellView(props: ShellViewProps) {
   // menus open on the press, a release on a row runs it (context-menu §3)
   installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
+  // Where a long press can start a drag (shell §3.10: the desktop layout, not locked): its sources take no pan.
+  watch([shell.mode, shell.locked], () =>
+    setAttr(root, 'data-msui-drags', shell.mode.value !== 'compact' && !shell.locked.value),
+  );
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
     setAttr(root, 'data-expanded', shell.expanded.value);
@@ -307,6 +312,8 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
       >
         {() => <Rail shell={shell} hideable={bodies.ui.railToggle} />}
       </Show>
+      {/* Every move of a view as one drag onto a target (shell §3.10): the overlay and its one listener. */}
+      <DockDrag shell={shell} />
     </>
   );
 }
