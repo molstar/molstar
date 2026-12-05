@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PairsData, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { PairsData, StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { LayoutContext, StoreReader } from './layer-type.js';
 import { type PairsPrep, prepare } from './pairs-lay.js';
 import { heldBins } from './pairs-held.js';

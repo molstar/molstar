@@ -8,8 +8,8 @@
 // layout, the ribbons) load the first time a spec holds a bridge, a model waiting for it as for the genome chunk
 // (`withViewKind`), so a view with a bridge is never drawn without it. Why lazy: a view without a bridge pays nothing.
 
-import { withViewKind } from '@molstar/seqx-core/resolve';
-import { BridgePass } from '@molstar/seqx-core/view';
+import { withViewKind } from '@molstar/seq-core/resolve';
+import { BridgePass } from '@molstar/seq-core/view';
 import { BridgeHooks } from './bridge-hooks.js';
 
 /** Loads the bridge chunk and the view's bridge pass. */
@@ -19,7 +19,7 @@ export function loadBridges(): Promise<void> {
       BridgeHooks.rooms = m.bridgeRooms;
       BridgeHooks.layout = m.layoutBridges;
     }),
-    import('@molstar/seqx-core/view/bridges').then((m) => {
+    import('@molstar/seq-core/view/bridges').then((m) => {
       BridgePass.resolve = m.resolveBridges;
     }),
   ]).then(() => undefined);

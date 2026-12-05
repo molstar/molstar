@@ -20,10 +20,15 @@ export const classes = {
   'label': 'msui-select-label',
   'list': 'msui-select-list',
   'listContent': 'msui-select-listContent',
+  'listScroll': 'msui-select-listScroll',
   'menuPopover': 'msui-select-menuPopover',
   'option': 'msui-select-option',
   'optionLabel': 'msui-select-optionLabel',
+  'optionReason': 'msui-select-optionReason',
+  'optionText': 'msui-select-optionText',
+  'search': 'msui-select-search',
   'select': 'msui-select-select',
+  'withSearch': 'msui-select-withSearch',
 } as const;
 
 defineStyles('components/select/select.module.css', `@layer msui.components {
@@ -93,8 +98,26 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   box-shadow: inset 0 0 0 1px var(--msui-line);
 }
 
+.msui-select-withSearch {
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: 276px;
+  display: grid;
+}
+
+.msui-select-search {
+  padding: var(--msui-surface-pad) var(--msui-surface-pad) var(--msui-space-1);
+  box-shadow: 0 1px 0 var(--msui-line);
+  display: grid;
+}
+
+.msui-select-listScroll {
+  min-height: 0;
+  max-height: 240px;
+}
+
 .msui-select-listContent {
   padding: var(--msui-space-1) var(--msui-surface-pad);
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
 }
 
@@ -121,21 +144,51 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   &[aria-selected="true"] {
     color: var(--msui-accent-strong);
   }
+
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+
+    &:hover {
+      color: var(--msui-text-subtle);
+      background: none;
+    }
+  }
 }
 
 .msui-select-optionLabel {
   min-width: 0;
 }
 
+.msui-select-optionText {
+  min-width: 0;
+  display: grid;
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
+}
+
+.msui-select-optionReason {
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+}
+
 .msui-select-group {
   display: grid;
+
+  & + &, :not(.msui-select-group) + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+    box-shadow: 0 -1px 0 var(--msui-line);
+  }
 }
 
 .msui-select-groupHead {
   justify-content: space-between;
   align-items: center;
   gap: var(--msui-space-2);
-  min-height: var(--msui-row);
+  min-height: calc(5 * var(--msui-unit));
   padding-inline: calc(var(--msui-control-inset) - var(--msui-surface-pad))
     calc(var(--msui-space-1) - var(--msui-surface-pad));
   border-radius: var(--msui-radius-md);
@@ -143,6 +196,8 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-weight: var(--msui-weight-strong);
+  letter-spacing: .04em;
+  text-transform: uppercase;
   text-align: left;
   display: flex;
 
@@ -164,6 +219,10 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
 .msui-select-groupBody {
   display: grid;
+
+  & > .msui-select-option {
+    padding-inline-start: calc(var(--msui-control-inset) - var(--msui-surface-pad) + var(--msui-space-2));
+  }
 }
 
 .msui-select-check {
@@ -212,6 +271,10 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
   & .msui-select-option {
     white-space: nowrap;
+  }
+
+  & .msui-select-optionLabel {
+    white-space: normal;
   }
 
   & > .msui-select-list {

@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { Grape, Peach } from './genomes.js';
 
 // Grids across sections (Features/Across sections): a grid over two sections of blocks (a dot plot of peach against

@@ -27,6 +27,37 @@ describe('LogModel', () => {
     stop();
   });
 
+  it('keeps an entry’s code, context and action; a repeat raises its count in place, batched (log §1, §2)', async () => {
+    const log = new LogModel({ now: () => 7 });
+    const changes: number[] = [];
+    const stop = log.entries.listen!((list) => changes.push(list.length));
+    const e = log.write({
+      text: 'Skipped a residue',
+      kind: 'warning',
+      code: 'app.skip',
+      context: { run: 3 },
+      action: { label: 'Show issues', command: 'issues.show', params: { run: 3 } },
+    });
+    // a repeat of one still waiting: raised in what waits
+    expect(log.repeat(e.id)).toMatchObject({ id: e.id, count: 2 });
+    log.write({ text: 'other' });
+    await Promise.resolve();
+    expect(changes).toEqual([2]);
+    expect(log.entries.value[0]).toMatchObject({ code: 'app.skip', count: 2, context: { run: 3 }, time: 7 });
+    expect(log.entries.value[0].action).toEqual({ label: 'Show issues', command: 'issues.show', params: { run: 3 } });
+    // a repeat of one landed: one change, in its place
+    expect(log.repeat(e.id)?.count).toBe(3);
+    expect(log.repeat(e.id)?.count).toBe(4);
+    await Promise.resolve();
+    expect(changes).toEqual([2, 2]);
+    expect(log.entries.value.map((x) => x.count)).toEqual([4, undefined]);
+    // the text filter finds the code; a repeat of an unknown entry is none
+    log.setQuery('APP.SKIP');
+    expect(log.filtered.value.map((x) => x.text)).toEqual(['Skipped a residue']);
+    expect(log.repeat(999)).toBeUndefined();
+    stop();
+  });
+
   it('writes at once on flush or save, and the scheduled write then finds nothing', async () => {
     const log = new LogModel();
     log.write({ text: 'a' });

@@ -8,9 +8,9 @@
 // in the hover ink) and the frame drawn again allocate what the same hover on an item without one does (the exons').
 // By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { CoordinatesViews } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { CoordinatesViews } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

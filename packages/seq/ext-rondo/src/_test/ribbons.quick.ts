@@ -8,8 +8,8 @@
 // ribbons lit over the wash, a ribbon outlined) of a ring of 23 blocks and 12,000 links allocate nothing. By hand,
 // never in CI: `npx vitest run -c packages/seq/ext-rondo/vitest.perf.config.ts`.
 
-import type { Hit, PassWriter } from '@molstar/seqx-core/extension';
-import { DrawLists } from '@molstar/seqx-core/render';
+import type { Hit, PassWriter } from '@molstar/seq-core/extension';
+import { DrawLists } from '@molstar/seq-core/render';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { install, perLayer } from '../card.js';

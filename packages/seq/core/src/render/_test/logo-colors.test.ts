@@ -5,7 +5,7 @@
  */
 
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { BuiltInSchemes, contrastRgba, glyphAgainst, GreyChroma, toRgb } from '../../theme/index.js';
 import { DarkTokens, LightTokens, recordDrawLists } from '../index.js';

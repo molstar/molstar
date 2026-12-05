@@ -7,13 +7,13 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord } from '../commands/keys.js';
+import { ariaKeyShortcut, formatChord, keyHint } from '../commands/keys.js';
 import type { CommandManager } from '../commands/manager.js';
 import type { KeyChord } from '../commands/types.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { VirtualList } from '../components/virtual-list/virtual-list.js';
-import { Show } from '../dom/index.js';
+import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';
+import { effect, frames, Show } from '../dom/index.js';
 import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
 import { classes } from './_generated/history-view.module.css.js';
 import { HistoryCommandIds, HistoryShortcuts } from './history-commands.js';
@@ -59,8 +59,12 @@ export interface HistoryViewLabels {
   /** The list's accessible name. */
   readonly list: string;
   readonly empty: string;
-  /** A group's runs above those shown (folded, or no longer kept). */
+  /** A group's earliest runs no longer kept (past the model's `maxRuns`), the only ones not shown. */
   readonly earlierRuns: (count: number) => string;
+  /** A group's runs past the first shown ("+7 more": folded, or no longer kept). */
+  readonly moreRuns: (count: number) => string;
+  /** A run repeated in a row, merged ("Remove component ×3"). */
+  readonly repeated: (label: string, count: number) => string;
   /** A group's every kept run shown. */
   readonly allRuns: (count: number) => string;
   /** The toggle's text (pressed: every kept run listed). */
@@ -69,8 +73,13 @@ export interface HistoryViewLabels {
   readonly showRunsName: (step: string) => string;
   /** An origin's name by its kind ("You", "The assistant"; an unknown kind: itself). */
   readonly origin: (kind: string) => string;
-  /** A step's description: its origin's name and its time (ms, the model's `now`). */
-  readonly description: (origin: string, time: number) => string;
+  /** A step's description: what it changed (its `target`, if any), its origin's name and its time (ms, the model's `now`). */
+  readonly description: (origin: string, time: number, target?: string) => string;
+  /** The Log's button in the toolbar (`onOpenLog`): its text and its tooltip. */
+  readonly log: string;
+  readonly logTip: string;
+  /** Said once checkpoints are off (a large scene, history §3): the unsafe steps' warnings mark where Undo stops. */
+  readonly largeScene: string;
 }
 
 export const DefaultHistoryViewLabels: HistoryViewLabels = {
@@ -87,13 +96,28 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   count: (n) => (n ? `${n} step${n === 1 ? '' : 's'}` : ''),
   list: 'Steps',
   empty: 'Nothing has happened yet. Each change shows here; Undo takes the latest back.',
-  earlierRuns: (n) => `${n} earlier run${n === 1 ? '' : 's'}`,
+  earlierRuns: (n) => `${n} earlier not kept`,
+  moreRuns: (n) => `+${n} more`,
+  repeated: (label, n) => `${label} ×${n}`,
   allRuns: (n) => `All ${n} runs`,
   showRuns: 'Show all',
   showRunsName: (step) => `Show all runs of ${step}`,
   origin: (kind) => DefaultOriginNames[kind] ?? kind,
-  description: (origin, at) => `${origin} · ${time.format(at)}`,
+  description: (origin, at, target) => `${target ? `${target} · ` : ''}${origin} · ${time.format(at)}`,
+  log: 'Log',
+  logTip: 'Show the log: every message, warning and error',
+  largeScene: 'History marks where undo now stops: this scene is too large to keep a checkpoint for every step.',
 };
+
+/**
+ * What History's controls run instead of the model's methods (history §4): an app's commands (Undo, Redo, the go-to by
+ * step), so a key, the menu, an agent and the view do the same; a step's `moveTo` id, undefined for Start.
+ */
+export interface HistoryViewActions {
+  undo(): Promise<unknown>;
+  redo(): Promise<unknown>;
+  moveTo(step: number | undefined): Promise<unknown>;
+}
 
 /** A row of History (oldest first): the start, a step done or undone, a group's earlier runs, or one of its runs. */
 export type HistoryRow =
@@ -119,7 +143,7 @@ export type HistoryRow =
       readonly kind: 'more';
       readonly key: string;
       readonly step: HistoryStep;
-      /** Runs above those shown: folded, or past the model's `maxRuns`. */
+      /** Runs past those shown ("+N more"): folded, or past the model's `maxRuns`. */
       readonly earlier: number;
       /** Every kept run is listed. */
       readonly expanded: boolean;
@@ -148,14 +172,18 @@ interface CachedStep {
 }
 
 /**
- * History's rows (history §4), kept between calls: the start, the steps done oldest first (a group's latest `runs` (10)
- * runs under it, a row for the earlier ones), the position at the latest, then the undone steps Redo would put back, the
+ * History's rows (history §4), kept between calls: the start, the steps done oldest first (a group's runs under it,
+ * collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run that says the step's own title
+ * left out, the first `runs` (3) shown and "+N more" for the rest, opened by its toggle), the position at the latest, then the undone steps Redo would put back, the
  * next first. A step whose object and place are unchanged keeps its rows as they were, and a changed one keeps those of
  * its rows that are the same: a long turn published per run rebuilds its own step's rows and the list's order, not
  * every row (a row is `lastRuns`' at most `runs`, never the whole list). DOM-free: a headless host lists the same.
  */
-export function createHistoryRows(options: { readonly runs?: number } = {}): HistoryRows {
-  const cap = Math.max(1, options.runs ?? 10);
+export function createHistoryRows(
+  options: { readonly runs?: number; readonly repeated?: (label: string, count: number) => string } = {},
+): HistoryRows {
+  const cap = Math.max(1, options.runs ?? 3);
+  const repeated = options.repeated ?? DefaultHistoryViewLabels.repeated;
   let cache = new Map<number, CachedStep>();
   let start: Extract<HistoryRow, { kind: 'start' }> | undefined;
   return (steps, redoable, expanded = NoneExpanded) => {
@@ -191,7 +219,7 @@ export function createHistoryRows(options: { readonly runs?: number } = {}): His
           current,
           reachable,
           expanded: open,
-          rows: stepRows(step, undone, current, reachable, open, cap, c?.rows),
+          rows: stepRows(step, undone, current, reachable, open, cap, repeated, c?.rows),
         };
       }
       next.set(step.id, c);
@@ -204,6 +232,20 @@ export function createHistoryRows(options: { readonly runs?: number } = {}): His
   };
 }
 
+/** The runs a folded step reads at most to find its first rows (repeats merged: a long run of one label). */
+const FoldedScan = 64;
+
+/** Runs in order with repeats in a row merged: each label and how many times it ran in a row. */
+export function mergedRuns(runs: readonly string[]): { label: string; count: number }[] {
+  const out: { label: string; count: number }[] = [];
+  for (const r of runs) {
+    const last = out[out.length - 1];
+    if (last && last.label === r) last.count++;
+    else out.push({ label: r, count: 1 });
+  }
+  return out;
+}
+
 /** A step's rows, those the same as before (`previous`, by key) kept as they were. */
 function stepRows(
   step: HistoryStep,
@@ -212,20 +254,49 @@ function stepRows(
   reachable: boolean,
   open: boolean,
   cap: number,
+  repeated: (label: string, count: number) => string,
   previous: readonly HistoryRow[] | undefined,
 ): HistoryRow[] {
   const made: HistoryRow[] = [{ kind: 'step', key: `s${step.id}`, step, undone, current, reachable }];
-  const count = step.runCount;
-  if (count > 1) {
-    const kept = count - step.droppedRuns;
-    const expanded = kept > cap && open;
-    const shown = step.lastRuns(expanded ? kept : cap);
-    const first = count - shown.length;
-    if (first > 0 || expanded) {
-      made.push({ kind: 'more', key: `m${step.id}`, step, earlier: first, expanded, expandable: kept > cap, undone });
+  if (step.runCount > 1) {
+    const kept = step.runCount - step.droppedRuns;
+    // folded, a prefix is enough (a long turn republishes its step per run: never every run per publish); open, all
+    const read = (n: number) => (step.firstRuns ? step.firstRuns(n) : step.lastRuns(kept).slice(0, n));
+    let raw = read(open ? kept : Math.min(kept, FoldedScan));
+    let runs = mergedRuns(raw);
+    // the first run kept is the step's first (none dropped) and says its own title: nothing new ("VMD: mol pdbload
+    // 1cbs" under itself), its repeats neither (a drag's "Change a cut ×2" under "Change a cut")
+    const titled = step.droppedRuns === 0 && runs[0]?.label === step.label ? 1 : 0;
+    // a scan cut inside a run it shows (its ×N, or a step all its own title) reads every kept run (at most `maxRuns`)
+    if (raw.length < kept && runs.length - titled <= cap) {
+      raw = read(kept);
+      runs = mergedRuns(raw);
     }
+    if (titled) runs.shift();
+    const expandable = runs.length > cap || raw.length < kept;
+    const shown = expandable && !open ? runs.slice(0, cap) : runs;
     for (let i = 0; i < shown.length; i++) {
-      made.push({ kind: 'run', key: `r${step.id}:${first + i}`, label: shown[i], undone });
+      const r = shown[i];
+      made.push({
+        kind: 'run',
+        key: `r${step.id}:${i}`,
+        label: r.count > 1 ? repeated(r.label, r.count) : r.label,
+        undone,
+      });
+    }
+    // the rest: those folded and those past the scan, and those no longer kept (past the model's `maxRuns`)
+    let hidden = step.droppedRuns + (kept - raw.length);
+    for (let i = shown.length; i < runs.length; i++) hidden += runs[i].count;
+    if (hidden > 0 || (expandable && open)) {
+      made.push({
+        kind: 'more',
+        key: `m${step.id}`,
+        step,
+        earlier: hidden,
+        expanded: open && expandable,
+        expandable,
+        undone,
+      });
     }
   }
   if (!previous?.length) return made;
@@ -255,9 +326,6 @@ function sameRow(a: HistoryRow, b: HistoryRow): boolean {
   const c = b as typeof a;
   return a.step === c.step && a.undone === c.undone && a.current === c.current && a.reachable === c.reachable;
 }
-
-/** ARIA's key syntax as a hint ("Control+Shift+Z" → "Ctrl+Shift+Z"). */
-const keyHint = (keys: string) => keys.replace('Control', 'Ctrl');
 
 interface KeyLook {
   /** `aria-keyshortcuts`. */
@@ -297,8 +365,12 @@ export interface HistoryViewProps {
   /** Runs listed under a group's step before "Show all" (10). */
   runs?: number;
   labels?: Partial<HistoryViewLabels>;
-  /** What an action gave back (the app says a failure: its status line). */
+  /** What its controls run (an app's commands, history §4); absent: the model's methods, their results to `onResult`. */
+  actions?: HistoryViewActions;
+  /** What a model method gave back (the app says a failure: its status line). */
   onResult?(result: UndoResult): void;
+  /** Opens the app's log: a Log button at the toolbar's end (history §4). */
+  onOpenLog?(): void;
   class?: string;
 }
 
@@ -322,7 +394,7 @@ export function HistoryView(props: HistoryViewProps) {
     if (!next.delete(id)) next.add(id);
     expanded.set(next);
   };
-  const list = createHistoryRows({ runs: props.runs });
+  const list = createHistoryRows({ runs: props.runs, repeated: l.repeated });
   const rows = derive([history.steps, history.redoable, expanded], list);
   const busy = derive(history.running, (n) => n > 0);
   const undoTip = derive(
@@ -339,6 +411,18 @@ export function HistoryView(props: HistoryViewProps) {
   );
   const count = derive(history.steps, (steps) => l.count(steps.length));
   const act = (p: Promise<UndoResult>) => void p.then((r) => props.onResult?.(r));
+  const a = props.actions;
+  const undo = () => (a ? void a.undo() : act(history.undo()));
+  const redo = () => (a ? void a.redo() : act(history.redo()));
+  const moveTo = (id: number | undefined) => (a ? void a.moveTo(id) : act(history.moveTo(id)));
+  // Opened at the position (history §4): the current row in view once the list is laid out; a move later scrolls it
+  // in again, so the position never leaves the screen when a key or the status line moved it.
+  let handle: VirtualListHandle | undefined;
+  const toCurrent = frames(() => {
+    const i = rows.value.findIndex((r) => (r.kind === 'start' || r.kind === 'step') && r.current);
+    if (i >= 0) handle?.scrollToIndex(i);
+  });
+  effect(history.lastMove, () => toCurrent.request());
 
   const row = (r: HistoryRow) => {
     if (r.kind === 'start') {
@@ -360,7 +444,7 @@ export function HistoryView(props: HistoryViewProps) {
                 icon={<Icon name="undo-2" />}
                 title={l.undoAll}
                 disabled={r.reachable ? busy : true}
-                onClick={() => act(history.moveTo(undefined))}
+                onClick={() => moveTo(undefined)}
               />
             )
           }
@@ -384,7 +468,14 @@ export function HistoryView(props: HistoryViewProps) {
           class={classes.row}
           role="listitem"
           level={1}
-          label={r.earlier ? l.earlierRuns(r.earlier) : l.allRuns(r.step.runCount)}
+          label={
+            // only runs no longer kept: none can be shown ("12 earlier not kept")
+            r.earlier && r.earlier === r.step.droppedRuns
+              ? l.earlierRuns(r.earlier)
+              : r.earlier
+                ? l.moreRuns(r.earlier)
+                : l.allRuns(r.step.runCount)
+          }
           data-state={r.undone ? 'undone' : 'run'}
           data-more=""
           trailing={
@@ -420,7 +511,7 @@ export function HistoryView(props: HistoryViewProps) {
             icon={<Icon name={r.undone ? 'redo-2' : 'undo-2'} />}
             title={r.undone ? l.redoTo(step.label) : l.undoTo(step.label)}
             disabled={r.reachable ? busy : true}
-            onClick={() => act(history.moveTo(step.id))}
+            onClick={() => moveTo(step.id)}
           />
         )}
       </>
@@ -431,7 +522,7 @@ export function HistoryView(props: HistoryViewProps) {
         role="listitem"
         icon={icons[step.origin.kind] ?? 'history'}
         label={step.label}
-        description={l.description(l.origin(step.origin.kind), step.time)}
+        description={l.description(l.origin(step.origin.kind), step.time, step.target)}
         data-state={r.undone ? 'undone' : r.current ? 'current' : 'done'}
         data-unsafe={step.unsafe ? '' : undefined}
         aria-current={r.current ? 'step' : undefined}
@@ -442,7 +533,7 @@ export function HistoryView(props: HistoryViewProps) {
 
   return (
     <div class={props.class ? `${classes.history} ${props.class}` : classes.history}>
-      <ViewToolbar label={l.toolbar}>
+      <ViewToolbar label={l.toolbar} class={classes.toolbar}>
         <Button
           variant="ghost"
           size="sm"
@@ -452,7 +543,7 @@ export function HistoryView(props: HistoryViewProps) {
           aria-description={derive(history.undoBlocked, (b) => b?.reason)}
           aria-keyshortcuts={derive(undoKey, (k) => k.aria)}
           disabled={derive(history.undoBlocked, (b) => !!b)}
-          onClick={() => act(history.undo())}
+          onClick={undo}
         >
           {l.undo}
         </Button>
@@ -464,12 +555,30 @@ export function HistoryView(props: HistoryViewProps) {
           aria-label={l.redo}
           aria-keyshortcuts={derive(redoKey, (k) => k.aria)}
           disabled={derive([history.canRedo, busy], (can, b) => !can || b)}
-          onClick={() => act(history.redo())}
+          onClick={redo}
         >
           {l.redo}
         </Button>
         <span class={classes.count}>{count}</span>
+        {props.onOpenLog ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="scroll-text" />}
+            title={l.logTip}
+            aria-label={l.log}
+            onClick={() => props.onOpenLog?.()}
+          />
+        ) : null}
       </ViewToolbar>
+      <Show when={history.checkpointsOff}>
+        {() => (
+          <p class={classes.blocked} role="note" data-large-scene="">
+            <Icon name="triangle-alert" />
+            <span>{l.largeScene}</span>
+          </p>
+        )}
+      </Show>
       <Show when={blocked}>
         {(reason) => (
           <p class={classes.blocked} role="note">
@@ -480,7 +589,18 @@ export function HistoryView(props: HistoryViewProps) {
       </Show>
       <Show when={derive(rows, (list) => list.length > 1)} fallback={() => <ViewEmpty>{l.empty}</ViewEmpty>}>
         {() => (
-          <VirtualList items={rows} itemKey={(r) => r.key} class={classes.steps} edge role="list" aria-label={l.list}>
+          <VirtualList
+            items={rows}
+            itemKey={(r) => r.key}
+            class={classes.steps}
+            edge
+            role="list"
+            aria-label={l.list}
+            ref={(h) => {
+              handle = h;
+            }}
+            contentRef={() => toCurrent.request()}
+          >
             {row}
           </VirtualList>
         )}

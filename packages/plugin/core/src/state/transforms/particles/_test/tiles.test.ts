@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Subject } from 'rxjs';
@@ -1009,14 +1010,11 @@ describe('particle tile views following the camera', () => {
     const camera = { changed, getSnapshot: () => snapshot, viewport: { width: 512, height: 512 }, view, projection };
     // what a representation's behavior asks of a canvas: nothing drawn
     const none = () => {};
-    (plugin as unknown as { canvas3d: unknown }).canvas3d = {
-      camera,
-      add: none,
-      remove: none,
-      requestDraw: none,
-      dispose: none,
-    };
+    const canvas3d = { camera, add: none, remove: none, requestDraw: none, dispose: none };
+    (plugin as unknown as { canvas3d: unknown }).canvas3d = canvas3d;
     (plugin as unknown as { canvas3dInit: Subject<boolean> }).canvas3dInit.next(true);
+    // the tiles behavior follows the canvas attached (`behaviors.canvas3d.attached`)
+    (plugin as unknown as { canvas3dAttached: Subject<unknown> }).canvas3dAttached.next(canvas3d);
     return {
       lookAt(x: number, y: number) {
         snapshot = { ...snapshot, position: Vec3.create(x, y, 400), target: Vec3.create(x, y, 0) };

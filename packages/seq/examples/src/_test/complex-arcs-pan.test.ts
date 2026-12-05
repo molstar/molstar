@@ -15,8 +15,8 @@
 // one block the end was clamped in the section's units against the block's (a partner left of cyclin's block drawn
 // rising off its right edge). Canvas and SVG draw one list: each arc's curve is in the SVG.
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
 import {
   drawListsToSvg,
   type Frame,
@@ -25,7 +25,7 @@ import {
   PlacePoint,
   Renderer,
   renderConfig,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets } from '../node-assets.js';
 import { ExampleViews } from '../views.js';

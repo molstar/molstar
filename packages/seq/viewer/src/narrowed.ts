@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { rowsRailTracks } from '@molstar/seqx-core/render';
-import type { ResolvedNavigator, ResolvedView } from '@molstar/seqx-core/view';
+import { rowsRailTracks } from '@molstar/seq-core/render';
+import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
 
 // The navigators a narrow frame hid (core's "Render", A narrow frame; _spec/README.md "Composition", Navigators): a

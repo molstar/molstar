@@ -17,7 +17,10 @@ Test tiers, application-level checks, CI, and the conformance library.
 - Tests stay honest (§honest-tests): a new test is mutation-checked once (break the code, see it fail), a changed
   expectation says why, and a catalogued case is named in its test's title. Responses consumed by other modules or agents have
   pinned shapes.
-- Wait on conditions, never fixed sleeps; size load budgets for a busy machine; a lane's "gate green" is re-run.
+- Tests replace, not pile up: a one-bug test folds into its contract test; each close prunes; the quick lane's time is a
+  budget (§tests-replace).
+- Wait on conditions, never fixed sleeps or counted turns; size load budgets for a busy machine; a lane's "gate green"
+  is re-run.
 - Evals sit next to the code as their own tier, run N of M times with near-miss cases for anything that acts unasked,
   results in `.tmp/`, scored over time. Apps are headless and their state reconstructible, so an eval viewer can show the
   UI where an agent's run left it (§replay-in-ui; aimed at, not built).
@@ -51,6 +54,7 @@ Test tiers, application-level checks, CI, and the conformance library.
 
 8. **Evals measure behavior that tests cannot pin down** {#evals} (agent workflows through the project's agent tools; model-backed features; quality of results). They are their own tier (§test-tier-suffixes), kept next to the code they exercise like any test (a suffix marks the tier), and run on the in-memory composition with only the model real (§compositions-are-values). They run **only on explicit acknowledgement with a stated budget** (who asked, how many runs, the cost ceiling; one `evals` task with an acknowledgement, `--runs N` and `--budget <usd>`), never in the gate and never by default, since they spend real money; results are recorded (gitignored scratch, §machine-invariant) and scored over time rather than pass/fail. Each case runs several times (N of M), and every behavior that acts without being asked has **near-miss cases**, inputs that must not trigger it: a model offered a ready action applies it where it should not, which no scripted test shows. A deterministic eval case that guards a fixed behavior is promoted to a test tier.
 9. **Agent runs can be replayed in the UI.** {#replay-in-ui} Every app has a headless mode (§headless-mode) and its model and view state are reconstructible from data (§reconstructible-state), so a viewer in `tooling/` can render the app where an agent's run left it, from the run's recorded state, beside its transcript and scores.
+10. **Tests replace, not pile up.** {#tests-replace} A one-bug test extends its behaviour's contract test or goes at the merge; a lane's scaffold tests never outlive it; each close prunes; the quick lane's wall time is a budget, measured at each merge. Why: accumulated tests made check runs 30–60 min (Struct* slice-5).
 
 ## Conformance {#conformance-suites}
 

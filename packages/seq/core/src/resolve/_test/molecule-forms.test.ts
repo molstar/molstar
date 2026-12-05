@@ -10,8 +10,8 @@
 // chain, operator and author chain, atoms by name, the atoms system.
 
 import { type Node, printAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { type Evaluation, evaluateQuery, partOf } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { type Evaluation, evaluateQuery, partOf } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { moleculesSpec } from '../../lang/_test/molecules.js';
 import { resolveSpec } from '../model.js';

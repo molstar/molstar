@@ -8,11 +8,11 @@
 // chromosome's 83 Mb, at the fit and at a density between two of its levels (512 positions a device pixel, between
 // 256 and 1,024). By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { bundledTextMetrics, type FrameInput, LightTokens, openModel, Renderer } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { chromosomeRuntime, DefaultChromosome } from '@molstar/seqx-examples/p53/chromosome-data';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { bundledTextMetrics, type FrameInput, LightTokens, openModel, Renderer } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { chromosomeRuntime, DefaultChromosome } from '@molstar/seq-examples/p53/chromosome-data';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, it } from 'vitest';
 

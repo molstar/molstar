@@ -13,7 +13,7 @@ import {
   printAddress,
   type Value,
 } from '@molstar/core/repr/tree';
-import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seqx-core/lang';
+import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seq-core/lang';
 
 // Tooltip tables as data (_spec/README.md "Resolve", Tooltip tables): a by-range tooltip's `ranges` table, inline
 // `rows` or a `source`'s, is an annotation at the tooltip's address, read through the store as every data is (inline

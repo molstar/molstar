@@ -1,0 +1,824 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
+// (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other
+// with its extensions' rows;
+// then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
+// lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
+// the person's. The view draws it (`scene-view.tsx`).
+
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { Child } from '@molstar/ui/dom';
+import { Pending } from '@molstar/ui/components/button/pending';
+import {
+  type Ref,
+  type SceneNode,
+  type SceneNodeKind,
+  type StructPlugin,
+  type StructResult,
+  sceneDisplayLabels,
+} from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
+import {
+  type OtherItem,
+  placeBodyKey,
+  placeKey,
+  placeOf,
+  SceneOther,
+  type SceneOtherHost,
+  sameItem,
+} from './scene-other.js';
+import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
+import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
+import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+import { densityKey, densityOf } from '../volume/volume-words.js';
+import { SceneVolumes } from './scene-density.js';
+import { SceneParticles } from '../particles/scene-particles.js';
+import { nodeMenu } from './scene-menus.js';
+import { delayed, type WaitTimers } from '../delayed.js';
+import { BusyAfterMs } from '../../status.js';
+import { pickedOf } from './scene-pick.js';
+
+export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
+export { shareScenePicked } from './scene-picked.js';
+
+/** The groups under a structure, in their order; `frames`: a particle list's frame row (viewer › Particles). */
+export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other' | 'frames';
+/** The root sections after the structures, in their order. */
+export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' | 'focus';
+
+/** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
+export interface SceneRow {
+  /**
+   * `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on; `place-body`: an
+   * other row's compact body, under its row (viewer › Scene › Other rows).
+   */
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place' | 'place-body';
+  readonly key: string;
+  readonly level: number;
+  /** It opens (it has children, or may: a lazy group). */
+  readonly expandable: boolean;
+  /** A node's id and kind (a node row, a match). */
+  readonly id?: Ref;
+  readonly kind?: SceneNodeKind;
+  readonly group?: SceneGroup;
+  readonly section?: SceneSection;
+  /** The structure a group row is under. */
+  readonly structure?: Ref;
+  /** Show all: the list's key and its length. */
+  readonly list?: string;
+  readonly count?: number;
+  /** The row after a list shown in full: Show fewer, back to its first few. */
+  readonly fewer?: boolean;
+  /** A Focus row (viewer › Scene › Focus): what is focused, the Recent fold, a recent focus. */
+  readonly focus?: 'current' | 'recent-fold' | 'recent';
+  readonly recent?: RecentFocus;
+  /** An extension's row of the Other group (viewer › Scene › Other rows), or its lazy part's placeholder. */
+  readonly place?: OtherItem;
+}
+
+export interface SceneTreeHost extends SceneOtherHost {
+  readonly plugin: StructPlugin;
+  /** Runs a command as the person's (the viewer's `run`). */
+  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  /** The first children of a long list shown before Show all (default 8, EC-35). */
+  readonly showAllAfter?: number;
+  /** Extensions' rows of a node's menu, after its own (viewer › Places, Menu rows). */
+  rows?(node: SceneNode): ContextMenuItem[];
+  /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
+  parts?(node: SceneNode): Child;
+  /** How long a node is pending before its row says "loading" (the status bridge's `busyAfterMs`, 1,000 ms). */
+  readonly pendingAfterMs?: number;
+  /** The timers that wait runs on (a test's fake ones). */
+  readonly timers?: WaitTimers;
+}
+
+/**
+ * Rows open until the person closes them: a structure, its Components and Extras, each component, a section, a volume, a particle
+ * list, a Density.
+ */
+const OpenByDefault = (r: SceneRow) =>
+  (r.type === 'section' && r.section !== 'focus') ||
+  (r.type === 'group' && (r.group === 'components' || r.group === 'other')) ||
+  (r.type === 'node' && r.level === 0) ||
+  (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume' || r.kind === 'particles')) ||
+  r.type === 'density';
+
+const sameRow = (a: SceneRow, b: SceneRow) =>
+  a.type === b.type &&
+  a.level === b.level &&
+  a.expandable === b.expandable &&
+  a.count === b.count &&
+  a.recent?.key === b.recent?.key &&
+  sameItem(a.place, b.place);
+
+const count = (n: number) => n.toLocaleString('en-US');
+const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
+
+/** The tree's model (viewer › Scene › Tree). */
+export class SceneTreeModel {
+  readonly #rows = new State<readonly SceneRow[]>([]);
+  readonly #expanded = new State<ReadonlySet<string>>(new Set());
+  readonly #labels = new State<ReadonlyMap<Ref, string>>(new Map());
+  /** The rows the person opened or closed (others take their default). */
+  readonly #open = new Map<string, boolean>();
+  readonly #showAll = new Set<string>();
+  /** What a flatten read: told, the rows are made again (one pass for a burst of changes). */
+  readonly #watched = new Map<ReadonlyState<unknown>, () => void>();
+  readonly #lists = new Map<string, ReadonlyState<readonly SceneNode[]>>();
+  readonly #factStates = new Map<Ref, ReturnType<SceneTreeModel['factsOf']>>();
+  /** Which structures have frames (the frame row's), followed per structure and let go when one goes. */
+  readonly framed: FramedStructures;
+  /** What the flatten in progress read: the rest is let go after it. */
+  #touched = new Set<ReadonlyState<unknown>>();
+  readonly #kept = new Map<string, SceneRow>();
+  /** The list each lazy row (an entity, a chain) came from: such rows are no scene model nodes. */
+  readonly #lazyLists = new Map<Ref, ReadonlyState<readonly SceneNode[]>>();
+  readonly #lazyNodes = new Map<Ref, ReadonlyState<SceneNode | undefined>>();
+  #types: readonly { value: string; label: string }[] = [];
+  /** The types a component's Add representation offers (read once from a representation's definition). */
+  get types() {
+    return this.#types;
+  }
+  #typesAsked = false;
+  #dirty = false;
+  #disposed = false;
+
+  /** The shown rows. */
+  readonly rows: ReadonlyState<readonly SceneRow[]> = this.#rows.asReadonly;
+  /** The open rows' keys (the chevrons follow it). */
+  readonly expanded: ReadonlyState<ReadonlySet<string>> = this.#expanded.asReadonly;
+  /** The search's text: non-empty, the rows are its matches (EC-36: what a lazy group computed too). */
+  readonly query = new State('');
+  /** The search field shows in the toolbar's place. */
+  readonly searching = new State(false);
+  /** The component whose label is being edited. */
+  readonly renaming = new State<Ref | undefined>(undefined);
+  /** The picked row: the node the inspector shows. The view's state (per Scene view), never the plugin's. */
+  readonly picked: ReadonlyState<Ref | undefined>;
+  readonly #picked = new State<Ref | undefined>(undefined);
+  #stopPicked?: () => void;
+  /** Nothing loaded, or a search with no match: the view's empty states. */
+  readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
+  /** The focus, with the focus feature (viewer › Scene › Focus). */
+  readonly focus: SceneFocus | undefined;
+  /** The volume and Density rows, from their chunks (viewer › Volume › Rows). */
+  readonly volumes: SceneVolumes;
+  /** The particle rows, from their chunk, and the lists' frame rows (viewer › Particles › Rows). */
+  readonly particles: SceneParticles;
+  /** The extensions' rows of each Other group, from their chunk (viewer › Scene › Other rows). */
+  readonly other: SceneOther;
+  /** The rows' eyes at work, by row key: busy from the press until the run settles (ui's `Pending`, styles §8.5). */
+  readonly pending = new Pending<string>();
+
+  constructor(readonly host: SceneTreeHost) {
+    const { scene } = host.plugin.models;
+    this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
+    // a chunk arrived: every row drawn anew (its words, facts and marks are the chunk's from now on)
+    const arrived = () => {
+      this.#kept.clear();
+      this.#invalidate();
+    };
+    this.volumes = new SceneVolumes(host, arrived);
+    this.particles = new SceneParticles(host, arrived);
+    this.other = new SceneOther(host, arrived);
+    this.framed = new FramedStructures(host.plugin);
+    this.picked = this.#picked.asReadonly;
+    this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
+      roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
+    );
+    this.#flatten();
+  }
+
+  get #scene() {
+    return this.host.plugin.models.scene;
+  }
+
+  #watch(state: ReadonlyState<unknown>) {
+    this.#touched.add(state);
+    if (this.#watched.has(state)) return;
+    this.#watched.set(
+      state,
+      listen(state, () => this.#invalidate()),
+    );
+  }
+
+  #invalidate() {
+    if (this.#dirty || this.#disposed) return;
+    this.#dirty = true;
+    queueMicrotask(() => {
+      this.#dirty = false;
+      if (!this.#disposed) this.#flatten();
+    });
+  }
+
+  /** The children list of a node (a group's), its state cached (a lazy group starts on its first read). */
+  #children(id: Ref, group?: string): readonly SceneNode[] {
+    const key = group ? `${id}\0${group}` : id;
+    let list = this.#lists.get(key);
+    if (!list) {
+      list = this.#scene.children(id, group);
+      this.#lists.set(key, list);
+    }
+    this.#watch(list);
+    if (group === 'entities' || this.#lazyLists.has(id)) for (const n of list.value) this.#lazyLists.set(n.id, list);
+    return list.value;
+  }
+
+  isOpen(row: SceneRow): boolean {
+    // Focus opens by itself while something is focused (closed, its entries are not read)
+    const focused = row.section === 'focus' && !!this.focus?.current.value;
+    return this.#open.get(row.key) ?? (focused || OpenByDefault(row));
+  }
+
+  /** The rows again, now (the view and the tests call it after a change they made). */
+  #flatten() {
+    this.#touched = new Set();
+    // a node gone takes its pending wait with it (its subscription and timer), not kept until dispose
+    for (const [id, p] of this.#pendings) if (!this.#scene.node(id).value && this.#pendings.delete(id)) p.stop();
+    const out: SceneRow[] = [];
+    const open = new Set<string>();
+    const labels = new Map<Ref, string>();
+    const scene = this.#scene;
+    this.#watch(scene.roots);
+    const roots = scene.roots.value;
+    this.volumes.need(roots);
+    this.particles.need(roots);
+    const q = this.query.value.trim().toLowerCase();
+    const row = (r: SceneRow) => {
+      const old = this.#kept.get(r.key);
+      const kept = old && sameRow(old, r) ? old : r;
+      out.push(kept);
+      if (kept.expandable && this.isOpen(kept)) open.add(kept.key);
+      return kept.expandable && this.isOpen(kept);
+    };
+    const name = (list: readonly SceneNode[]) => {
+      for (const [id, label] of sceneDisplayLabels(list)) labels.set(id, label);
+    };
+    /** A list under `key`, its first few unless shown in full, each node and what is under it. */
+    const list = (key: string, nodes: readonly SceneNode[], level: number, under: (n: SceneNode) => void) => {
+      name(nodes);
+      const first = this.host.showAllAfter ?? 8;
+      const all = this.#showAll.has(key);
+      const limit = all ? nodes.length : first;
+      for (let i = 0; i < nodes.length && i < limit; i++) under(nodes[i]);
+      if (nodes.length > limit)
+        row({ type: 'show-all', key: `${key}:all`, level, expandable: false, list: key, count: nodes.length });
+      // shown in full: the way back to its first few (the author: "now ability to collapse subtree once show more was
+      // clicked")
+      else if (all && nodes.length > first)
+        row({
+          type: 'show-all',
+          key: `${key}:fewer`,
+          level,
+          expandable: false,
+          list: key,
+          count: nodes.length,
+          fewer: true,
+        });
+    };
+    const node = (n: SceneNode, level: number) => {
+      if (n.kind === 'representation') this.#askTypes(n.id);
+      const kids = n.kind === 'structure' ? [] : this.#children(n.id);
+      // a particle list's frame row first under it, while it has frames (viewer › Particles › Rows)
+      const framed = n.kind === 'particles' && this.particles.hasFrames(n.id, (st) => this.#watch(st));
+      const expandable = n.kind === 'structure' || kids.length > 0 || framed;
+      if (!row({ type: 'node', key: n.id, id: n.id, kind: n.kind, level, expandable })) return;
+      if (framed) group(n.id, 'frames', level + 1, false);
+      if (n.kind === 'structure') structure(n, level + 1);
+      else list(n.id, kids, level + 1, (c) => node(c, level + 1));
+    };
+    const group = (structure: Ref, g: SceneGroup, level: number, expandable: boolean) =>
+      row({ type: 'group', key: `${structure}/${g}`, level, expandable, group: g, structure });
+    const structure = (s: SceneNode, level: number) => {
+      const facts = this.#facts(s.id);
+      // the frame row first, while it has frames (viewer › Trajectory; EC-110: one frame, no row)
+      if (this.framed.has(s.id, (st) => this.#watch(st))) group(s.id, 'trajectory', level, false);
+      if (group(s.id, 'entities', level, true)) {
+        const state = scene.group(s.id, 'entities');
+        this.#watch(state);
+        const entities = this.#children(s.id, 'entities');
+        if (state.value.state !== 'ready' && entities.length === 0) {
+          row({ type: 'loading', key: `${s.id}/entities:loading`, level: level + 1, expandable: false });
+        } else list(`${s.id}/entities`, entities, level + 1, (e) => node(e, level + 1));
+      }
+      if (hasSequenceNode(this.host.plugin, facts)) group(s.id, 'sequence', level, false);
+      const components = this.#children(s.id, 'components');
+      if (group(s.id, 'components', level, components.length > 0)) {
+        list(`${s.id}/components`, components, level + 1, (c) => node(c, level + 1));
+      }
+      // a structure's Density (viewer › Volume › Rows): offered, on or failed; its channels under it
+      const all = this.#children(s.id, 'other');
+      const { other, density, streamed } = this.volumes.density?.split(s, all, (st) => this.#watch(st)) ?? {
+        other: all,
+        streamed: false,
+      };
+      const places = this.other.items(s.id, (st) => this.#watch(st));
+      if ((other.length || streamed || places.length) && group(s.id, 'other', level, true)) {
+        list(`${s.id}/other`, other, level + 1, (c) => node(c, level + 1));
+        if (streamed) {
+          const channels = density ? this.#children(density.id) : [];
+          const d = {
+            type: 'density',
+            key: densityKey(s.id),
+            level: level + 1,
+            expandable: channels.length > 0,
+            structure: s.id,
+          } as const;
+          if (row(density ? { ...d, id: density.id } : d))
+            list(density!.id, channels, level + 2, (c) => node(c, level + 2));
+        }
+        for (const p of places) {
+          const key = placeKey(s.id, p.entry.id);
+          // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
+          const compact = this.other.hasCompact(key, s.id, p, (st) => this.#watch(st));
+          const at = { level: level + 1, structure: s.id, place: p } as const;
+          row({ type: 'place', key, expandable: false, ...at });
+          if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
+        }
+      }
+    };
+    if (q) {
+      this.#search(
+        q,
+        roots,
+        (n) => row({ type: 'node', key: n.id, id: n.id, kind: n.kind, level: 0, expandable: false }),
+        name,
+      );
+    } else {
+      const structures = roots.filter((n) => n.kind === 'structure');
+      name(structures);
+      for (const s of structures) node(s, 0);
+      for (const [section, , kinds] of Sections) {
+        // a shape a row owns (the unit cell) is that row's, not listed again
+        const members = roots.filter((n) => kinds.includes(n.kind) && !n.owned);
+        if (!members.length) continue;
+        const key = `section:${section}`;
+        if (row({ type: 'section', key, level: 0, expandable: true, section, count: members.length })) {
+          list(key, members, 1, (m) => node(m, 1));
+        }
+      }
+      this.focus?.rows({ row, watch: (s) => this.#watch(s) });
+    }
+    this.#kept.clear();
+    for (const r of out) this.#kept.set(r.key, r);
+    this.framed.keep(roots.map((n) => n.id));
+    this.other.keep(roots.filter((n) => n.kind === 'structure').map((n) => n.id));
+    this.particles.keep(roots);
+    // what this pass did not read (a closed group, a removed node) is let go
+    for (const [state, stop] of this.#watched) {
+      if (this.#touched.has(state)) continue;
+      stop();
+      this.#watched.delete(state);
+    }
+    for (const [key, list] of this.#lists) if (!this.#touched.has(list)) this.#lists.delete(key);
+    for (const [key, facts] of this.#factStates) if (!this.#touched.has(facts)) this.#factStates.delete(key);
+    this.#labels.set(labels);
+    this.#expanded.set(open);
+    this.#rows.set(out);
+    if (!q) for (const kept of [this.other.rows, this.pending]) kept?.keep(new Set(this.#kept.keys()));
+    // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
+    const picked = this.#picked.value;
+    if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);
+  }
+
+  /** The matches of a search, in tree order: every node, and the rows a lazy group computed (EC-36). */
+  #search(
+    q: string,
+    roots: readonly SceneNode[],
+    hit: (n: SceneNode) => void,
+    name: (list: readonly SceneNode[]) => void,
+  ) {
+    const visit = (nodes: readonly SceneNode[]) => {
+      name(nodes);
+      for (const n of nodes) {
+        if (n.label.toLowerCase().includes(q)) hit(n);
+        visit(this.#children(n.id));
+        if (n.kind === 'structure' && this.#lists.has(`${n.id}\0entities`)) visit(this.#children(n.id, 'entities'));
+      }
+    };
+    visit(roots);
+  }
+
+  #facts(structure: Ref) {
+    let facts = this.#factStates.get(structure);
+    if (!facts) {
+      facts = this.factsOf(structure);
+      this.#factStates.set(structure, facts);
+    }
+    this.#watch(facts);
+    return facts.value;
+  }
+
+  /** A structure's facts (counted off the frame; `pending` until then). */
+  factsOf(structure: Ref) {
+    return this.#scene.facts(structure);
+  }
+
+  // --- the person's actions ---
+
+  setOpen(row: SceneRow, open: boolean) {
+    if (this.isOpen(row) === open) return;
+    this.#open.set(row.key, open);
+    this.#flatten();
+  }
+
+  /** Show all of a long list (it stays open after a search). */
+  showAll(list: string) {
+    this.#showAll.add(list);
+    this.#flatten();
+  }
+
+  /** Show fewer: a list shown in full back to its first few. */
+  showFewer(list: string) {
+    if (!this.#showAll.delete(list)) return;
+    this.#flatten();
+  }
+
+  search(text: string) {
+    if (text === this.query.value) return;
+    this.query.set(text);
+    this.#flatten();
+  }
+
+  closeSearch() {
+    this.searching.set(false);
+    this.search('');
+  }
+
+  /**
+   * A click on a row: its node is picked (the inspector shows it), and a second click on the picked row unpicks it
+   * (`toggle`; the view waits out a double-click, which activates: `unpicks`); Show all shows the rest; `add`: Shift.
+   */
+  pick(row: SceneRow, add = false, toggle = true) {
+    const id = pickedOf(row);
+    if (id !== undefined) {
+      if (toggle && id === this.#picked.value) return this.unpick();
+      this.pickNode(id);
+      if (row.type === 'place') this.other.rows?.picked(row);
+    } else if (row.type === 'show-all') {
+      if (row.fewer) this.showFewer(row.list!);
+      else this.showAll(row.list!);
+    } else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
+    else if (row.focus === 'recent') void this.focus?.pick(row);
+    else if (row.type === 'focus') {
+      // the focused row: its options in the inspector, the camera to it again
+      this.pickNode(FocusKey);
+      void this.focus?.frame();
+    }
+  }
+
+  /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
+  unpicks(row: SceneRow): boolean {
+    const id = pickedOf(row);
+    return id !== undefined && id === this.#picked.value;
+  }
+
+  /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */
+  pickNode(id: Ref | undefined) {
+    if (id === this.#picked.value) return;
+    this.#stopPicked?.();
+    this.#stopPicked = undefined;
+    if (id === FocusKey) {
+      const current = this.focus?.current;
+      if (!current?.value) return;
+      this.#picked.set(id);
+      // unpicked when nothing is focused any more (EC-37's rule for the Focus row)
+      this.#stopPicked = listen(current, () => {
+        if (!current.value) this.pickNode(undefined);
+      });
+      return;
+    }
+    // a Sequence, frame or Density row (no node of its own): picked while its structure is there (EC-37)
+    const of = densityOf(id) ?? pickedGroup(id)?.structure ?? placeOf(id)?.structure;
+    if (of && this.#get(of)) {
+      this.#picked.set(id);
+      const structure = this.node(of);
+      this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
+      return;
+    }
+    if (id !== undefined && !this.#get(id)) id = undefined;
+    this.#picked.set(id);
+    if (id === undefined) return;
+    const node = this.node(id);
+    this.#stopPicked = listen(node, () => {
+      if (!node.value) this.pickNode(undefined);
+    });
+  }
+
+  /** Escape: nothing picked. */
+  unpick() {
+    this.pickNode(undefined);
+  }
+
+  /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
+  activate(row: SceneRow) {
+    if (row.type === 'place') return void this.other.rows?.open(row);
+    const target = this.target(row);
+    const n = row.type === 'node' ? this.#get(row.id!) : undefined;
+    if (target && n && isEntitiesRow(n.kind) && this.focus) {
+      // an Entities row focuses by its words (viewer › Scene › Focus)
+      void this.focus.focus(target, focusWords(n, this.#get(n.parent ?? '')?.label));
+      return;
+    }
+    if (target && this.#has('focus.set')) {
+      void this.host.run('focus.set', { target });
+      return;
+    }
+    // a particle list: the camera on it (it addresses no atoms)
+    if (row.kind === 'particles' && this.#has('particles.focus')) {
+      void this.host.run('particles.focus', { ref: row.id });
+      return;
+    }
+    const opens = row.id ? this.#scene.get(row.id)?.opens : undefined;
+    if (opens) void this.host.run(opens, { node: row.id });
+  }
+
+  /** The row of a key among the shown ones (the view's one pointer listener finds a row by it). */
+  rowOf(key: string): SceneRow | undefined {
+    return this.#kept.get(key);
+  }
+
+  /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
+  familyTarget(): string | undefined {
+    const picked = this.#picked.value;
+    const structure = picked ? (pickedGroup(picked)?.structure ?? this.#scene.structureOf(picked)) : undefined;
+    return structure ? `@${structure}` : undefined;
+  }
+
+  /** The types a component's Add representation offers: a representation's definition read once (`scene.read-node`). */
+  #askTypes(ref: Ref) {
+    if (this.#typesAsked || !this.#has('scene.read-node')) return;
+    this.#typesAsked = true;
+    const commands = this.host.plugin.commands as unknown as {
+      run(id: string, args: object): Promise<StructResult<{ definition: Record<string, unknown> } | null>>;
+    };
+    void commands.run('scene.read-node', { node: ref }).then((r) => {
+      const type = r.ok
+        ? (r.value?.definition.type as { select?: { options: [string, string][] } } | undefined)
+        : undefined;
+      if (type?.select) this.#types = type.select.options.map(([value, label]) => ({ value, label }));
+      else this.#typesAsked = false;
+    });
+  }
+
+  /** The plugin has this command. */
+  has(id: string) {
+    return this.#has(id);
+  }
+
+  #has(id: string) {
+    return this.host.plugin.commands.get(id) !== undefined;
+  }
+
+  /** The atoms a row stands for, as a target (`@<node>`; a representation's: its component's). */
+  target(row: SceneRow): string | undefined {
+    if (row.type === 'group' && row.group === 'components') return `@${row.structure}`;
+    if (row.type !== 'node') return undefined;
+    const n = this.#get(row.id!);
+    if (!n) return undefined;
+    if (n.kind === 'representation' && n.parent) return `@${n.parent}`;
+    if (n.kind === 'structure' || n.kind === 'component' || isEntitiesRow(n.kind)) return `@${n.id}`;
+    return undefined;
+  }
+
+  /** The pointer over a row lights what it stands for (`hover.set` on the scene's surface); none, cleared. */
+  hover(row: SceneRow | undefined) {
+    const target = row && this.target(row);
+    if (target) void this.host.run('hover.set', { target, surface: 'scene' });
+    else void this.host.run('hover.clear', { surface: 'scene' });
+  }
+
+  // --- what a row shows ---
+
+  /** A row's node, a lazy row's too (read from its list). */
+  node(id: Ref): ReadonlyState<SceneNode | undefined> {
+    const list = this.#lazyLists.get(id);
+    if (!list) return this.#scene.node(id);
+    let state = this.#lazyNodes.get(id);
+    if (!state) {
+      state = derive(list, (l) => l.find((n) => n.id === id));
+      this.#lazyNodes.set(id, state);
+    }
+    return state;
+  }
+
+  #get(id: Ref): SceneNode | undefined {
+    return this.node(id).value;
+  }
+
+  /** The label as the row shows it: same names told apart (EC-32, EC-33). */
+  label(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus') return this.focus!.label(row);
+    if (row.type === 'group') return new State(GroupLabels[row.group!]);
+    if (row.type === 'section') return new State(SectionLabels[row.section!]);
+    if (row.type === 'show-all') return new State(row.fewer ? 'Show fewer' : `Show all (${count(row.count!)})`);
+    if (row.type === 'loading') return new State('Loading…');
+    if (row.type === 'density') return new State('Density');
+    if (row.type === 'place' || row.type === 'place-body') return new State(row.place!.entry.label ?? '');
+    const node = this.node(row.id!);
+    return (
+      this.particles.label(row) ??
+      this.volumes.label(row, node) ??
+      derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '')
+    );
+  }
+
+  /** The facts on the label's line (B6): a structure's counts, a group's size, a node's state. */
+  facts(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus' || (row.type === 'section' && row.section === 'focus')) return this.focus!.facts(row);
+    if (row.type === 'section') return new State(count(row.count!));
+    if (row.type === 'group' && row.group === 'trajectory') {
+      return derive(this.factsOf(row.structure!), (f) => (f === 'pending' ? '' : plural(f.models, 'model')));
+    }
+    if (row.type === 'group' && row.group === 'components') {
+      return derive(this.#scene.children(row.structure!, 'components'), (c) => (c.length ? count(c.length) : ''));
+    }
+    if (row.type === 'group' && row.group === 'sequence') {
+      return sequenceFacts(this.host.plugin, this.host.plugin.models.sequence, row.structure!);
+    }
+    const own = this.particles.facts(row) ?? this.volumes.facts(row);
+    if (own || row.type !== 'node') return own ?? new State('');
+    const node = this.#scene.node(row.id!);
+    if (node.value?.kind === 'structure') {
+      return derive([this.factsOf(row.id!), node], (f, n) =>
+        n?.state === 'error'
+          ? 'failed'
+          : f === 'pending'
+            ? ''
+            : [plural(f.atoms, 'atom'), plural(f.chains.length, 'chain')].join(' · '),
+      );
+    }
+    // pending says "loading" only past the wait (a hide, a show, a quick update never flash it)
+    const loading = this.#pending(row.id!);
+    return derive([node, loading], (n, l) =>
+      n?.fetch
+        ? `${n.fetch.label} · ${n.fetch.state}`
+        : n?.state === 'error'
+          ? 'failed'
+          : n?.state === 'pending' && l
+            ? 'loading'
+            : '',
+    );
+  }
+
+  readonly #pendings = new Map<Ref, { readonly state: ReadonlyState<boolean>; stop(): void }>();
+
+  /** Whether a node has been pending past the wait (`pendingAfterMs`): one per node, kept while the node is. */
+  #pending(id: Ref): ReadonlyState<boolean> {
+    let p = this.#pendings.get(id);
+    if (!p) {
+      const pending = derive(this.#scene.node(id), (n) => n?.state === 'pending');
+      p = delayed(pending, this.host.pendingAfterMs ?? BusyAfterMs, this.host.timers);
+      this.#pendings.set(id, p);
+    }
+    return p.state;
+  }
+
+  /** Whether what the row stands for is shown; undefined for a row with no eye. */
+  visible(row: SceneRow): ReadonlyState<boolean> | undefined {
+    if (row.type === 'group' && row.group === 'components') {
+      return derive(this.#scene.children(row.structure!, 'components'), (c) => c.some((n) => n.visible));
+    }
+    if (row.type === 'group' && row.group === 'sequence') {
+      // the band shows this structure (and some style): the eye shows or hides the band
+      return bandShownFor(this.host.plugin.models.sequence, row.structure!);
+    }
+    if (row.type === 'density') return this.volumes.density?.on(row.structure!);
+    if (row.type !== 'node') return undefined;
+    return derive(this.node(row.id!), (n) => !!n?.visible);
+  }
+
+  /** A row's color mark (a volume representation's, a density channel's): none for the rest. */
+  color(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    return this.particles.color(row) ?? this.volumes.color(row);
+  }
+
+  /** A row's warning mark, its why the tooltip: a particle list with a failed target, its Target row (EC-373). */
+  warning(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    return this.particles.warning(row);
+  }
+
+  /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
+  toggleVisible(row: SceneRow) {
+    const shown = this.visible(row)?.value;
+    if (shown !== undefined) return this.pending.run(row.key, () => this.#toggle(row, shown));
+  }
+
+  #toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined {
+    if (row.type === 'group' && row.group === 'components')
+      return this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
+    if (row.type === 'group' && row.group === 'sequence')
+      return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
+    const volume = this.volumes.toggle(row, shown);
+    if (volume !== false) return volume;
+    const n = this.#get(row.id!);
+    if (!n) return;
+    const target = isEntitiesRow(n.kind) ? { structure: this.#scene.structureOf(n.id), target: `@${n.id}` } : undefined;
+    if (target) return this.host.run('contents.set-visibility', { ...target, visible: !shown });
+    return this.host.run('scene.set-visibility', { node: n.id, visible: !shown });
+  }
+
+  /** The dot: a representation carrying its own look (its own values of the look's defaults, F-LOOK-2). */
+  ownLook(row: SceneRow): ReadonlyState<boolean> {
+    const looks = this.host.plugin.models.looks;
+    if (row.type !== 'node' || !looks) return new State(false);
+    const node = this.#scene.node(row.id!);
+    return derive(node, (n) => n?.kind === 'representation' && looks.overrides(n.id).length > 0);
+  }
+
+  /** The row's kind icon, following its node (a representation's type: its label after a type change). */
+  icon(row: SceneRow): ReadonlyState<string> {
+    if (row.type === 'focus') return new State(this.focus!.icon(row));
+    const own = this.particles.icon(row) ?? this.volumes.icon(row);
+    if (own || row.type !== 'node') return own ?? new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
+    return derive(this.node(row.id!), nodeIcon);
+  }
+
+  // --- menus ---
+
+  /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
+  hasMenu(row: SceneRow): boolean {
+    if (row.type === 'focus') return row.focus !== 'recent-fold';
+    if (row.type === 'density') return true;
+    if (row.type === 'group' && row.group === 'sequence') return true;
+    if (row.type !== 'node') return false;
+    switch (row.kind) {
+      case 'structure':
+      case 'component':
+      case 'representation':
+        return true;
+      case 'entity':
+      case 'chain':
+      case 'residue':
+        return this.#has('focus.set') || this.#has('selection.set');
+      case 'volume':
+        return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
+      case 'volume-representation':
+        return this.#has('volume.remove');
+      case 'particles':
+        return this.#has('particles.remove') || this.#has('particles.focus') || this.#has('move.start');
+      case 'particles-representation':
+        return this.#has('particles.remove');
+      case 'shape':
+        return this.#has('move.start');
+      case 'measurement':
+        return this.#has('measurement.remove');
+      default:
+        return false;
+    }
+  }
+
+  /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
+  menu(row: SceneRow): ContextMenuItem[] {
+    if (row.type === 'focus') return this.focus?.menu(row) ?? [];
+    if (row.type === 'density') return this.volumes.menu(row);
+    if (row.type === 'group' && row.group === 'sequence')
+      return sequenceMenu(this.host.plugin, (id, args) => this.host.run(id, args), row.structure!);
+    if (row.type !== 'node') return [];
+    const n = this.#get(row.id!);
+    return n ? [...nodeMenu(this, n, row), ...(this.host.rows?.(n) ?? [])] : [];
+  }
+
+  /** Clip this…: a plane through what the node draws (or a slab), made the active cut and shown in Selection's Clipping. */
+  async clipThis(ref: Ref, place?: 'slab') {
+    const r = await this.host.run('clipping.add', { node: ref, ...(place ? { place } : {}) });
+    const cut = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
+    if (!cut) return;
+    await this.host.run('tool.set', { tool: 'clip', args: { ref: cut } });
+    await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+  }
+
+  /** Move…: the move tool on the node (its handles), shown in Selection's Move. */
+  async moveThis(ref: Ref) {
+    const r = await this.host.run('tool.set', { tool: 'move', args: { ref } });
+    if (r.ok) await this.host.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
+  }
+
+  /** A component's new name (`component.rename`); an empty one keeps the old. */
+  async rename(id: Ref, label: string) {
+    this.renaming.set(undefined);
+    const text = label.trim();
+    if (!text || text === this.#get(id)?.label) return;
+    await this.host.run('component.rename', { ref: id, label: text });
+  }
+
+  dispose() {
+    this.#disposed = true;
+    this.focus?.dispose();
+    this.volumes.dispose();
+    this.particles.dispose();
+    this.other.dispose();
+    this.#stopPicked?.();
+    for (const stop of this.#watched.values()) stop();
+    this.#watched.clear();
+    for (const p of this.#pendings.values()) p.stop();
+    this.#pendings.clear();
+  }
+}

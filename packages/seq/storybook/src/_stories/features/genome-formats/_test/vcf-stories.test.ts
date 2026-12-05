@@ -5,21 +5,21 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { GenomeFormatsViews } from '@molstar/seqx-examples';
-import { GenotypeSampleCount, LongDeletionCarriers, LongDeletionExtent } from '@molstar/seqx-examples/genomes/files';
+import { GenomeFormatsViews } from '@molstar/seq-examples';
+import { GenotypeSampleCount, LongDeletionCarriers, LongDeletionExtent } from '@molstar/seq-examples/genomes/files';
 import {
   ClinvarSection,
   GeneratedVcfSection,
   GenotypesSection,
   MisreadVcfSection,
-} from '@molstar/seqx-examples/genomes/vcf';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seqx-core/data';
-import type { MatrixLay, RangesLay } from '@molstar/seqx-core/render';
-import { DarkTokens, LightTokens, matrixCellHover, recordDrawLists, viewLegends } from '@molstar/seqx-core/render';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples/genomes/vcf';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
+import type { MatrixLay, RangesLay } from '@molstar/seq-core/render';
+import { DarkTokens, LightTokens, matrixCellHover, recordDrawLists, viewLegends } from '@molstar/seq-core/render';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { statusIssues } from '../../../examples/status-issues.js';

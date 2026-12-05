@@ -1,0 +1,555 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import {
+  bind,
+  type Child,
+  deepActiveElement,
+  insert,
+  type MaybeReactive,
+  observeResize,
+  onCleanup,
+  requireScope,
+  runInScope,
+  TreeNavigation,
+  type ViewScope,
+} from '../../dom/index.js';
+import { ViewRow } from '../../shell/view-frame.js';
+import { held, state } from '../../state.js';
+import { milliseconds } from '../../styles/transitions.js';
+import { Icon, type IconRef } from '../icon/icon.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
+import { classes } from './_generated/tree.module.css.js';
+import { type Fold, foldOf } from './fold.js';
+
+export { type Fold, foldOf } from './fold.js';
+
+/** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */
+export interface TreeRowView {
+  /** The kind icon: a leaf's. A row that opens shows its chevron in the slot instead (one slot). */
+  readonly icon?: IconRef | Child;
+  readonly label: MaybeReactive<string>;
+  readonly description?: MaybeReactive<string>;
+  /** What trails (the eye, "…", a status): its buttons stop their clicks, or they pick the row too. */
+  readonly trailing?: Child;
+  /** Content of the host's own in place of the label and description (`ViewRow`'s `content`: a playback row). */
+  readonly content?: Child;
+  /** Dimmed: what it stands for is hidden. */
+  readonly muted?: MaybeReactive<boolean>;
+  /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
+  readonly busy?: boolean;
+  /**
+   * Work the row's control started runs (styles §8.5, a row's async state: `Pending`): `aria-busy` while it does, the
+   * row still an item to pick; its control shows the spinner (`Button`'s `busy`).
+   */
+  readonly working?: ReadonlyState<boolean>;
+}
+
+export interface TreeProps<R> {
+  /** The shown rows, flattened by what is open (`flattenTree`); kept by key (`keepRows`) so a row keeps its element. */
+  readonly rows: ReadonlyState<readonly R[]>;
+  readonly rowKey: (row: R) => string;
+  /** 0 at the roots (`aria-level` is one more). */
+  readonly level: (row: R) => number;
+  /** Whether the row opens (it has children, or may: a lazy one). */
+  readonly expandable?: (row: R) => boolean;
+  /** The open rows' keys: the host's state, which the chevrons and `aria-expanded` follow. */
+  readonly expanded?: ReadonlyState<ReadonlySet<string>>;
+  /** The person opened or closed the row: set `expanded` (and the rows); the tree plays the fold (tree §3). */
+  readonly onToggle?: (row: R, open: boolean) => void;
+  /** What the row shows; called once per row element (a row follows its own record by key for changes). */
+  readonly render: (row: R) => TreeRowView;
+  /** The picked row's key (`aria-selected`). */
+  readonly selected?: ReadonlyState<string | undefined>;
+  /** A click on the row, Space; Enter too without `onActivate`. The event, for its modifiers (Shift adds, say). */
+  readonly onPick?: (row: R, e: MouseEvent | KeyboardEvent) => void;
+  /**
+   * Space: shows or hides the row (its eye), where it can be; false where it cannot (a row with no eye): Space then picks
+   * it, as without this.
+   */
+  readonly onShowHide?: (row: R) => boolean | void;
+  /**
+   * Enter and a double-click: what the row opens (a view of its own). With `onShowHide`, Enter picks the row first and
+   * Shift+Enter only picks it (tree §1).
+   */
+  readonly onActivate?: (row: R) => void;
+  /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
+  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement) => void;
+  /** Its place among its siblings (`aria-posinset`, `aria-setsize`; `flattenTree` gives both). */
+  readonly place?: (row: R) => readonly [posinset: number, setsize: number];
+  readonly 'aria-label'?: string;
+  readonly class?: string;
+  /** Reaches into its parent's side padding (`ScrollArea`'s `edge`): a tree that fills a panel. */
+  readonly edge?: boolean;
+  /** A row's height (px) until the first row lays out (default 24, `--msui-row`); measured from then on. */
+  readonly rowHeight?: number;
+  readonly overscan?: number;
+  readonly ref?: (tree: VirtualListHandle) => void;
+}
+
+interface Entry<R> {
+  readonly key: string;
+  readonly item: R;
+  readonly el: HTMLElement;
+  readonly scope: ViewScope;
+  /** Its offset as last written (px). */
+  y: number;
+}
+
+/** A fold playing (tree §3): the block's clip, the animations, what the list is once it ends. */
+interface Motion {
+  readonly key: string;
+  readonly fold: Fold;
+  readonly wrap: HTMLElement;
+  readonly block: HTMLElement[];
+  readonly anims: Animation[];
+}
+
+/** A row's focused control, by what names it (its accessible name), else its place among the row's controls. */
+interface FocusAt {
+  readonly label: string | null;
+  readonly index: number;
+}
+
+const RowControls = 'button, [tabindex], input, select, textarea, a[href]';
+
+/** The focused control in a row (the row itself: index -1), if the focus is in it. */
+function focusIn(row: HTMLElement): FocusAt | undefined {
+  const active = deepActiveElement(row.ownerDocument);
+  if (!active || !row.contains(active)) return undefined;
+  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
+  return { label: active.getAttribute('aria-label'), index: controls.indexOf(active as HTMLElement) };
+}
+
+/** The focus back on the same control of a row made again: by its name, else its place, else the row. */
+function refocus(row: HTMLElement, at: FocusAt) {
+  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
+  const to =
+    (at.label !== null ? controls.find((c) => c.getAttribute('aria-label') === at.label) : undefined) ??
+    controls[at.index] ??
+    controls[0];
+  to?.focus({ preventScroll: true });
+}
+
+/** How long a toggle waits for its rows (a host that sets them a little later): past this, a change is not its fold. */
+const ToggleMs = 300;
+
+/**
+ * A tree (tree §1): the shown rows of a tree, flattened, virtualized (`listWindow`, a row's height each, placed by
+ * transform), each a `ViewRow` with its indent, its chevron (the row's toggle) or kind icon, label, description and
+ * what trails; the keyboard of a tree (`TreeNavigation`), one picked row, a menu. Opening or closing a node by hand
+ * plays the fold (tree §3): its rows come out of, or go back under, their parent as one block, the rows below moving
+ * with it; anything else (a first render, a scroll, a filter, an expand-all) is instant.
+ */
+export function Tree<R>(props: TreeProps<R>) {
+  const owner = requireScope('Tree');
+  const keyOf = props.rowKey;
+  const levelOf = props.level;
+  // The rows laid out: the host's, as of the last change taken (a fold sets them as it starts).
+  const laid = state<readonly R[]>([], (a, b) => a === b);
+  let content: HTMLElement | undefined;
+  let entries = new Map<string, Entry<R>>();
+  let motion: Motion | undefined;
+  // While a fold is set up: the list is the new one, the rows are placed by the fold, not the layout.
+  let holding = false;
+  let pending: { key: string; open: boolean; at: number } | undefined;
+  const list = listWindow({
+    items: laid.asReadonly,
+    rowHeight: props.rowHeight,
+    overscan: props.overscan,
+    onScroll: () => settle(),
+  });
+  const { rowHeight } = list;
+
+  const nav = new TreeNavigation<R>({
+    rows: () => laid.value,
+    key: keyOf,
+    level: (r) => levelOf(r) + 1,
+    scrollTo: (i) => list.handle.scrollToIndex(i),
+    selected: () => props.selected?.value,
+  });
+
+  // --- A row ---
+  const toggle = (item: R, open: boolean) => {
+    pending = { key: keyOf(item), open, at: performance.now() };
+    props.onToggle?.(item, open);
+  };
+  const rowView = (item: R) => {
+    const key = keyOf(item);
+    const level = levelOf(item);
+    const v = props.render(item);
+    const opens = !!props.expanded && !!props.expandable?.(item);
+    const open = opens ? derive(props.expanded!, (s) => s.has(key)) : undefined;
+    const place = props.place?.(item);
+    const menu = (e: Event, at?: { x: number; y: number }) => {
+      if (!props.onMenu) return;
+      e.preventDefault();
+      const el = e.currentTarget as HTMLElement;
+      const r = el.getBoundingClientRect();
+      props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
+    };
+    return (
+      <ViewRow
+        role="treeitem"
+        class={classes.item}
+        level={level}
+        aria-level={String(level + 1)}
+        aria-expanded={open ? derive(open, String) : undefined}
+        aria-selected={props.selected ? derive(props.selected, (s) => String(s === key)) : undefined}
+        aria-posinset={place ? String(place[0]) : undefined}
+        aria-setsize={place ? String(place[1]) : undefined}
+        aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
+        data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+        icon={
+          open ? (
+            // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
+            // clicks it for Right and Left); a press on it opens or closes without picking the row.
+            <span
+              class={classes.toggle}
+              data-tree-toggle=""
+              aria-hidden="true"
+              onClick={(e: MouseEvent) => {
+                e.stopPropagation();
+                toggle(item, !open.value);
+              }}
+            >
+              <Icon name="chevron-down" class={classes.chevron} />
+            </span>
+          ) : (
+            v.icon
+          )
+        }
+        label={v.label}
+        description={v.description}
+        trailing={v.trailing}
+        content={v.content}
+        onClick={(e: MouseEvent) => {
+          if (!v.busy) props.onPick?.(item, e);
+        }}
+        onDblClick={() => props.onActivate?.(item)}
+        onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
+        onKeyDown={(e: KeyboardEvent) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row,
+            // Shift+Enter adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter
+            // opens, else picks (tree §1)
+            if (props.onShowHide) {
+              if (!v.busy) props.onPick?.(item, e);
+            } else if (props.onActivate) props.onActivate(item);
+            else props.onPick?.(item, e);
+          } else if (e.key === ' ') {
+            e.preventDefault();
+            if (v.busy) return;
+            if (props.onShowHide && props.onShowHide(item) !== false) return;
+            props.onPick?.(item, e);
+          } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
+        }}
+      />
+    );
+  };
+
+  // --- The rows in the DOM ---
+  let measured: HTMLElement | undefined;
+  const sizes = observeResize(undefined, (es) => {
+    if (motion) return;
+    list.setRowHeight(es[es.length - 1].contentRect.height);
+  });
+  const make = (key: string, item: R, parent: HTMLElement): Entry<R> => {
+    const scope = owner.child();
+    const el = document.createElement('div');
+    el.className = classes.row;
+    runInScope(scope, () => {
+      insert(el, rowView(item), null);
+      nav.row(key)(el);
+    });
+    parent.append(el);
+    if (!measured && sizes) {
+      measured = el;
+      sizes.observe(el);
+    }
+    return { key, item, el, scope, y: Number.NaN };
+  };
+  const drop = (entry: Entry<R>) => {
+    entry.scope.dispose();
+    entry.el.remove();
+    if (measured === entry.el) {
+      sizes?.unobserve(entry.el);
+      measured = undefined;
+    }
+  };
+  const put = (entry: Entry<R>, y: number) => {
+    if (entry.y === y) return;
+    entry.y = y;
+    entry.el.style.transform = `translateY(${y}px)`;
+  };
+  /** The entry of `item` in `next`: the one it had (the same value), else made in `parent`. */
+  const take = (next: Map<string, Entry<R>>, item: R, parent: HTMLElement): Entry<R> => {
+    const key = keyOf(item);
+    let entry = next.get(key);
+    if (entry) return entry;
+    entry = entries.get(key);
+    // the same row made again for a new value (its node changed: Density turned on): the focus in it is kept on the
+    // same control of the new one (tree §1), never dropped to the page's body
+    let focus: FocusAt | undefined;
+    if (entry && entry.item !== item) {
+      focus = focusIn(entry.el);
+      entries.delete(key);
+      drop(entry);
+      entry = undefined;
+    }
+    if (entry) {
+      if (entry.el.parentElement !== parent) {
+        // a move takes the focus out of a row (a fold's clip and back): put back where it was
+        const at = focusIn(entry.el);
+        parent.append(entry.el);
+        if (at && !entry.el.contains(deepActiveElement(entry.el.ownerDocument) ?? null)) refocus(entry.el, at);
+      }
+    } else {
+      entry = make(key, item, parent);
+      if (focus) refocus(entry.el, focus);
+    }
+    next.set(key, entry);
+    return entry;
+  };
+  const keep = (next: Map<string, Entry<R>>) => {
+    for (const [key, entry] of entries) if (next.get(key) !== entry) drop(entry);
+    entries = next;
+  };
+
+  /**
+   * The window laid out as the list is (no fold playing). Not re-entered: a row being made can change what the list
+   * follows (its render reads a state that settles), and a layout inside a layout would make that row twice; it runs
+   * again once the first is done.
+   */
+  let laying = false;
+  let again = false;
+  const layout = () => {
+    if (!content || motion || holding) return;
+    if (laying) {
+      again = true;
+      return;
+    }
+    laying = true;
+    try {
+      do {
+        again = false;
+        layoutOnce(content);
+      } while (again && !motion);
+    } finally {
+      laying = false;
+    }
+  };
+  const layoutOnce = (box: HTMLElement) => {
+    const items = laid.value;
+    const rh = rowHeight.value;
+    const w = list.range.value;
+    const last = Math.min(w.last, items.length);
+    box.style.height = `${items.length * rh}px`;
+    const next = new Map<string, Entry<R>>();
+    for (let i = Math.min(w.first, last); i < last; i++) put(take(next, items[i], box), i * rh);
+    keep(next);
+    // In screen order in the DOM too (what a screen reader walks; `next` is in it): only a row out of place moves (a
+    // block just made).
+    // A move takes the focus out of the row (a row just made for a new value, its focus put back in `take`): kept.
+    const focused = [...next.values()].find((e) => focusIn(e.el));
+    const was = focused && focusIn(focused.el);
+    let at: Node | null = box.firstChild;
+    for (const entry of next.values()) {
+      if (entry.el === at) at = at.nextSibling;
+      else box.insertBefore(entry.el, at);
+    }
+    if (focused && was && !focusIn(focused.el)) refocus(focused.el, was);
+  };
+  bind(
+    derive([laid.asReadonly, list.range, rowHeight], (items, w, rh) => ({ items, w, rh })),
+    () => layout(),
+  );
+
+  // --- The fold (tree §3) ---
+  function settle() {
+    if (motion) end(motion);
+  }
+  function end(m: Motion) {
+    if (motion !== m) return;
+    motion = undefined;
+    for (const a of m.anims) a.cancel();
+    // The block's rows (an opening's) go back among the others; a closing's leave with the layout.
+    for (const el of m.block) if (el.isConnected) content!.append(el);
+    m.wrap.remove();
+    layout();
+  }
+  const timing = (open: boolean) => {
+    const style = content && typeof getComputedStyle === 'function' ? getComputedStyle(content) : undefined;
+    const token = (name: string) => style?.getPropertyValue(name).trim() ?? '';
+    // Opening enters (base, eased out); closing exits (fast, eased in): styles §7.1. No token (no styles): the defaults.
+    const d = token(open ? '--msui-motion-base' : '--msui-motion-fast');
+    const duration = d ? milliseconds(d) : open ? 200 : 100;
+    const easing = token(open ? '--msui-ease' : '--msui-ease-in') || (open ? 'ease-out' : 'ease-in');
+    return { duration, easing };
+  };
+  /** Plays `fold` from `prev` to `next`; false when nothing plays (no motion, the block not on screen). */
+  const play = (key: string, fold: Fold, prev: readonly R[], next: readonly R[]): boolean => {
+    if (!content || typeof content.animate !== 'function') return false;
+    const { duration, easing } = timing(fold.open);
+    if (!duration) return false;
+    const rh = rowHeight.value;
+    const top = list.top.value;
+    const bottom = top + viewHeight(list.height.value);
+    const blockTop = (fold.at + 1) * rh;
+    // The node itself on screen (it was pressed): else nothing to watch.
+    if (blockTop <= top || blockTop >= bottom) return false;
+    const H = fold.count * rh;
+    // How far the rows move: the block's height, or past the screen's end in whole rows (a block taller than the screen
+    // moves only what shows: its rows past that, and the rows below, are off screen from end to end).
+    const L = Math.min(H, Math.ceil((bottom - blockTop) / rh) * rh);
+    const before = list.range.value;
+    holding = true;
+    try {
+      laid.set(next);
+      motion = setUp(key, fold, prev, next, before, L, duration, easing);
+    } finally {
+      holding = false;
+    }
+    const m = motion;
+    m.anims[0].finished.then(
+      () => end(m),
+      () => {},
+    );
+    return true;
+  };
+  const setUp = (
+    key: string,
+    fold: Fold,
+    prev: readonly R[],
+    next: readonly R[],
+    before: ListRange,
+    L: number,
+    duration: number,
+    easing: string,
+  ): Motion => {
+    // Set while `play` holds the layout (`holding`): `content` is there.
+    const box = content!;
+    const rh = rowHeight.value;
+    const { at, count, open } = fold;
+    const H = count * rh;
+    const blockTop = (at + 1) * rh;
+    const after = list.range.value;
+    const long = open ? next : prev;
+
+    const wrap = document.createElement('div');
+    wrap.className = classes.fold;
+    wrap.style.transform = `translateY(${blockTop}px)`;
+    wrap.style.height = `${L}px`;
+    const inner = document.createElement('div');
+    inner.className = classes.foldInner;
+    wrap.append(inner);
+    box.append(wrap);
+
+    const next_ = new Map<string, Entry<R>>();
+    // Above the block (the node included): where they are, in either window.
+    const aboveTo = Math.min(at + 1, Math.max(before.last, after.last));
+    for (let i = Math.min(before.first, after.first); i < aboveTo; i++) {
+      const inBefore = i >= before.first && i < before.last;
+      const inAfter = i >= after.first && i < after.last;
+      if (inBefore || inAfter) put(take(next_, next[i], box), i * rh);
+    }
+    // The block: what shows of it, in its clip.
+    const block: HTMLElement[] = [];
+    for (let j = 0; j < count && j * rh < L; j++) {
+      const e = take(next_, long[at + 1 + j], inner);
+      put(e, j * rh);
+      block.push(e.el);
+    }
+    // Below the block: those on screen before and after, at the end of their move (the list `next`'s indices).
+    const below = new Set<number>();
+    const prevBelow = open ? 0 : count;
+    const shift = open ? count : -count;
+    for (let p = Math.max(before.first, at + 1 + prevBelow); p < before.last; p++) below.add(p + shift);
+    for (let i = Math.max(after.first, at + 1 + (open ? count : 0)); i < after.last; i++) below.add(i);
+    const moved: HTMLElement[] = [];
+    for (const i of below) {
+      if (i < 0 || i >= next.length) continue;
+      const e = take(next_, next[i], box);
+      put(e, open ? i * rh - H + L : i * rh);
+      moved.push(e.el);
+    }
+    keep(next_);
+    box.style.height = `${Math.max(prev.length, next.length) * rh}px`;
+
+    const options: KeyframeAnimationOptions = { duration, easing };
+    const from = open ? -L : L;
+    const anims: Animation[] = [];
+    anims.push(
+      inner.animate(
+        open ? [{ translate: `0 ${-L}px` }, { translate: '0 0' }] : [{ translate: '0 0' }, { translate: `0 ${-L}px` }],
+        options,
+      ),
+    );
+    for (const el of moved) anims.push(el.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], options));
+    return { key, fold, wrap, block, anims };
+  };
+
+  const sameItems = (a: readonly R[], b: readonly R[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  bind(props.rows, (next) => {
+    const prev = laid.value;
+    const p = pending;
+    pending = undefined;
+    const asked = p && performance.now() - p.at < ToggleMs ? p : undefined;
+    const fold = asked && prev.length ? foldOf(prev, next, asked.key, keyOf, levelOf) : undefined;
+    const m = motion;
+    if (m) {
+      if (sameItems(prev, next)) {
+        laid.set(next);
+        return;
+      }
+      // The same node toggled back mid-fold: the fold plays back from where it is, and ends as the list now is.
+      if (
+        fold &&
+        asked!.key === m.key &&
+        fold.open !== m.fold.open &&
+        fold.at === m.fold.at &&
+        fold.count === m.fold.count
+      ) {
+        for (const a of m.anims) a.reverse();
+        laid.set(next);
+        return;
+      }
+      end(m);
+    }
+    if (fold && fold.open === asked!.open && play(asked!.key, fold, prev, next)) return;
+    laid.set(next);
+    layout();
+  });
+  // The rows' scopes are the tree's children: they go with it.
+  onCleanup(() => {
+    if (motion) for (const a of motion.anims) a.cancel();
+    motion = undefined;
+  });
+  props.ref?.(list.handle);
+
+  return (
+    <ScrollArea
+      class={props.class ? `${classes.tree} ${props.class}` : classes.tree}
+      contentClass={classes.content}
+      edge={props.edge}
+      fade={false}
+      viewportRef={(el) => list.attach(el)}
+      role="tree"
+      aria-label={props['aria-label']}
+      ref={(el: HTMLElement) => {
+        content = el;
+        nav.tree(el);
+        layout();
+      }}
+    />
+  );
+}

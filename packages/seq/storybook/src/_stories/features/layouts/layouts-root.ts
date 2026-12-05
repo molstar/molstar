@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../../follow-svg.js';
@@ -54,7 +54,7 @@ function theme(name: 'light' | 'dark', cap: CapEntry): HTMLElement {
 
 /** Each cap, light and dark, a canvas beside its SVG. */
 export class LayoutsRoot extends UiElement<readonly CapEntry[]> {
-  static readonly tag = 'seqx-layouts-cap-root';
+  static readonly tag = 'seq-layouts-cap-root';
 
   protected render(caps: readonly CapEntry[]): HTMLElement {
     const root = document.createElement('div');

@@ -5,16 +5,16 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { GenomeFormatsViews } from '@molstar/seqx-examples';
-import { MisreadGffSection, Tp53Section } from '@molstar/seqx-examples/genomes/gff';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import type { RangesLay } from '@molstar/seqx-core/render';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { HoverCardBehavior } from '@molstar/seqx-viewer/behaviors/hover-card';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GenomeFormatsViews } from '@molstar/seq-examples';
+import { MisreadGffSection, Tp53Section } from '@molstar/seq-examples/genomes/gff';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import type { RangesLay } from '@molstar/seq-core/render';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { HoverCardBehavior } from '@molstar/seq-viewer/behaviors/hover-card';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../../../examples/view-registry.js';

@@ -1,4 +1,4 @@
-## Seq* (next): pairs and grids
+## Seq*: pairs and grids
 
 - A `pairs` data kind (two ends each, kinds, strands), drawn as arcs standing on the sequence, ring chords, or dots in
   a grid; crossing pairs split above and below; colours from themes (by kind by default); pairs follow the layer's

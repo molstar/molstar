@@ -40,6 +40,23 @@
   width: max-content;
 }
 
+/* At the top right, below the band: the first of the stage's top-right column (stage §2), in its flow, so what is
+   under it moves down while it shows. Hidden, it leaves the flow once faded (what is under it moves up after the fade,
+   never under the fading label). */
+.top {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+}
+
+.top.out {
+  display: none;
+  transition:
+    opacity var(--msui-motion-fast) var(--msui-ease-in),
+    visibility 0s var(--msui-motion-fast),
+    display var(--msui-motion-fast) allow-discrete;
+}
+
 /* The lines, at most `--msui-hover-label-height` tall: past it the label is cut and fades over its last lines (it takes
    no pointer, so it cannot scroll). The fade is placed from the top: a shorter label is never faded, with no measuring.
    On the body, not the label: a mask on the label would clip its edge and shadow. */

@@ -19,9 +19,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 const flush = async () => {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
 };
 
 function fixture(

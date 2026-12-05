@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/resolve: the static model (_spec/README.md "Resolve"): coordinate systems, maps in their
+// @molstar/seq-core/resolve: the static model (_spec/README.md "Resolve"): coordinate systems, maps in their
 // encodings, paths, projection and closure, sources bound to runtimes, annotations' access plans; the query forms'
 // model over a real spec. Named re-exports only.
 

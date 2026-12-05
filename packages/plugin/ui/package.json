@@ -19,6 +19,7 @@
       "default": "./lib/*.scss"
     },
     "./*.css": "./lib/*.css",
+    "./_test/*": null,
     "./context": {
       "molstar-src": "./src/context.ts",
       "types": "./lib/context.d.ts",

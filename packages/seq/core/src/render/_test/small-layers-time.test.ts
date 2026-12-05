@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { expect } from 'vitest';
 import { itWithin } from '@molstar/test-harness/timing';
 import { conservation, P53, SecondaryRows, VariantRows } from './fixtures.js';

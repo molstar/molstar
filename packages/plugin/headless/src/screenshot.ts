@@ -6,6 +6,7 @@
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
  * @author Ke Ma <mark.ma@rcsb.org>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import fs from 'fs';
@@ -181,11 +182,10 @@ export class HeadlessScreenshotHelper {
   }
 
   private async getImageData(runtime: RuntimeContext, width: number, height: number): Promise<RawImageData> {
-    // rows top to bottom, straight alpha, through the image pass's copy (the rendered image may be half-float); the
-    // reader's buffers released after (an image at a time: no read buffer kept)
-    const { array } = await this.imagePass.getImagePixels(runtime, width, height, undefined, { release: true });
+    // the image pass's one path: whole, or tiled past the render target's limit; rows top to bottom
+    const { data } = await this.imagePass.getPixels(runtime, width, height, { release: true });
     // ImageData is not defined in Node.js
-    return { data: new Uint8ClampedArray(array.buffer as ArrayBuffer, array.byteOffset, array.length), width, height };
+    return { data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), width, height };
   }
 
   async getImageRaw(
@@ -285,6 +285,8 @@ export function defaultCanvas3DParams(): Partial<Canvas3DProps> {
       mode: 'orthographic',
       helper: {
         axes: { name: 'off', params: {} },
+        // a screenshot draws no gizmos: the scale line off beside the axes (its type requires it since v6's scale line)
+        scale: { name: 'off', params: {} },
       },
       stereo: {
         name: 'off',

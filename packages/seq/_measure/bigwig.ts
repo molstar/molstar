@@ -7,4 +7,4 @@
 // Size entry, the bigWig runtime: what composing it adds to a viewer (its own code; the protocol, issues and tree it
 // imports are every viewer's already, so `sizes.mjs` leaves them out of this row). Bundled by `sizes.mjs`, never run.
 
-export { BigWigRuntime } from '@molstar/seqx-core/runtimes/bigwig';
+export { BigWigRuntime } from '@molstar/seq-core/runtimes/bigwig';

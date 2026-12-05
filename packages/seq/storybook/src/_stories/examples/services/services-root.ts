@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Passages } from '@molstar/seqx-examples/services/addressing';
+import { Passages } from '@molstar/seq-examples/services/addressing';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -59,7 +59,7 @@ const fetchBytes = async (file: string) => {
 };
 
 class ServicesRoot extends UiElement<ServicesStory> {
-  static readonly tag = 'seqx-services-root';
+  static readonly tag = 'seq-services-root';
 
   protected render(story: ServicesStory): HTMLElement {
     const scenario = Scenarios[story.scenario];

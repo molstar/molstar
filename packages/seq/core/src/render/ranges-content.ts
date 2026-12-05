@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { QueryItem } from '@molstar/seqx-core/query';
+import type { QueryItem } from '@molstar/seq-core/query';
 import { toSection } from './layer-data.js';
 import type { ContentContext } from './layer-type.js';
 import type { LayerContent } from './sizing.js';

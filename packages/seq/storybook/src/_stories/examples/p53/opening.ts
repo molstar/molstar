@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // Gene by region opens on a region of the gene, not on all of it: the viewer's first move is a jump (the toolbar's Back
 // goes to the whole gene, then Forward comes back), and the regions beyond it are read as the view moves to them.

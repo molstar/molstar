@@ -16,6 +16,7 @@ export const classes = {
   'askText': 'msui-command-menu-askText',
   'caption': 'msui-command-menu-caption',
   'crumb': 'msui-command-menu-crumb',
+  'detail': 'msui-command-menu-detail',
   'empty': 'msui-command-menu-empty',
   'head': 'msui-command-menu-head',
   'headLine': 'msui-command-menu-headLine',
@@ -30,6 +31,7 @@ export const classes = {
   'rowEnd': 'msui-command-menu-rowEnd',
   'rowMeta': 'msui-command-menu-rowMeta',
   'rowSlot': 'msui-command-menu-rowSlot',
+  'rowThumb': 'msui-command-menu-rowThumb',
   'rowTitle': 'msui-command-menu-rowTitle',
   'scrim': 'msui-command-menu-scrim',
   'shared': 'msui-command-menu-shared',
@@ -37,18 +39,32 @@ export const classes = {
   'sharedTitle': 'msui-command-menu-sharedTitle',
   'srOnly': 'msui-command-menu-srOnly',
   'tail': 'msui-command-menu-tail',
+  'through': 'msui-command-menu-through',
 } as const;
 
 defineStyles('components/command-menu/command-menu.module.css', `@layer msui.components {
+.msui-command-menu-scrim.msui-command-menu-through {
+  pointer-events: none;
+  background: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+
 .msui-command-menu-scrim {
   z-index: var(--msui-z-dialog);
-  padding: 12vh var(--msui-space-4) var(--msui-space-4);
+  padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
   justify-content: center;
   align-items: flex-start;
   display: flex;
   position: absolute;
   inset: 0;
+
+  &[data-placement="anchored"], &[data-placement="within"] {
+    padding: 0;
+  }
 }
 
 .msui-command-menu-menu {
@@ -134,6 +150,17 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   margin: 0;
 }
 
+.msui-command-menu-detail {
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+  flex: none;
+  margin: 0;
+}
+
 .msui-command-menu-list {
   flex: auto;
   min-height: 0;
@@ -195,6 +222,13 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
   }
 }
 
+.msui-command-menu-rowThumb {
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  object-fit: cover;
+}
+
 .msui-command-menu-rowSlot {
   width: var(--msui-icon-slot);
   height: var(--msui-icon);
@@ -225,15 +259,12 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
 
 .msui-command-menu-rowMeta {
   text-align: end;
+  text-overflow: ellipsis;
+  min-width: 0;
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  justify-self: end;
   padding-inline-start: var(--msui-space-2);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 

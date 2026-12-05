@@ -5,8 +5,8 @@
  */
 
 import { sortArrayRange } from '@molstar/core/data/util/sort';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { perPosition } from './config.js';
 import { drawPass, grown, NoColor, type PassName, type PassWriter, passDraws } from './draw-lists.js';
 import {
@@ -26,7 +26,7 @@ import {
 import { layerSource, toSection } from './layer-data.js';
 import type { Emphasis, Hit, LayerType, LayoutContext, Overlay, StoreReader } from './layer-type.js';
 import { drawFailed, drawSpans } from './marks.js';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
 
 // The `variants` layer type (_spec/README.md "Render", Layer types): a site a stem from the track's floor and a round

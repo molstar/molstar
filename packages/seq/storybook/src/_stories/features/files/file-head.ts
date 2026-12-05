@@ -8,12 +8,12 @@ import { decodeMsgPack } from '@molstar/core/data/msgpack';
 import { msgPackColumnDecoder } from '@molstar/core/repr/codecs/msgpack';
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Node } from '@molstar/core/repr/tree';
-import type { AssetReader } from '@molstar/seqx-core/data';
-import { SeqLanguage } from '@molstar/seqx-core/lang';
-import { RecordedFiles } from '@molstar/seqx-examples';
-import { genbankSummary } from '@molstar/seqx-examples/genomes/genbank';
-import { vcfHeaderSummary } from '@molstar/seqx-examples/genomes/vcf';
-import { recordedAssets } from '@molstar/seqx-examples/recorded-pages';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { SeqLanguage } from '@molstar/seq-core/lang';
+import { RecordedFiles } from '@molstar/seq-examples';
+import { genbankSummary } from '@molstar/seq-examples/genomes/genbank';
+import { vcfHeaderSummary } from '@molstar/seq-examples/genomes/vcf';
+import { recordedAssets } from '@molstar/seq-examples/recorded-pages';
 
 // What the Files stories print beside a view: the head of the file the view reads (the text as it is, or a MessagePack
 // file decoded to the JSON it holds, a compact JSON file indented; a VCF's header summary), and the `source` nodes of

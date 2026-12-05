@@ -71,8 +71,7 @@ defineStyles('components/params/help.module.css', `@layer msui.components {
   grid-template-columns: subgrid;
   row-gap: var(--msui-space-2);
   margin-block: 0 var(--msui-space-1);
-  margin-inline: calc(var(--msui-params-level, 0) * var(--msui-form-indent) - var(--msui-control-inset))
-    calc(-1 * var(--msui-control-inset));
+  margin-inline: calc(var(--msui-params-level, 0) * var(--msui-form-indent)) 0;
   padding: var(--msui-space-1) var(--msui-control-inset);
   border-radius: var(--msui-radius-md);
   background: color-mix(in oklab, var(--msui-control), transparent 40%);

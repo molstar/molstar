@@ -22,14 +22,14 @@ import {
   type PatchResult,
 } from '@molstar/core/repr/patch';
 import { hashNode, type Issue, issueOf, type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
-import { checkSpecBounds, SeqLanguage, SeqValidateOptions } from '@molstar/seqx-core/lang';
+import { checkSpecBounds, SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
 // the change validators are their own entry: reading a spec carries no editing (core _spec, "Checks of a change")
-import { SeqPatchValidator, seqBoundsValidator, seqPatchValidator } from '@molstar/seqx-core/lang/changes';
-import { createResolver, type Lengths, type ResolveOptions, type StaticModel } from '@molstar/seqx-core/resolve';
-import type { StepState } from '@molstar/seqx-core/story';
-import type { SeqStorySteps } from '@molstar/seqx-viewer/story';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import { ViewerIssues } from '@molstar/seqx-viewer/issues';
+import { SeqPatchValidator, seqBoundsValidator, seqPatchValidator } from '@molstar/seq-core/lang/changes';
+import { createResolver, type Lengths, type ResolveOptions, type StaticModel } from '@molstar/seq-core/resolve';
+import type { StepState } from '@molstar/seq-core/story';
+import type { SeqStorySteps } from '@molstar/seq-viewer/story';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import { ViewerIssues } from '@molstar/seq-viewer/issues';
 import type {
   EditContext,
   EditOrigin,
@@ -37,7 +37,7 @@ import type {
   SeqHistoryParticipant,
   SeqHistoryPort,
   SpecCommit,
-} from '@molstar/seqx-viewer/ports';
+} from '@molstar/seq-viewer/ports';
 
 /** A whole new root, or a function of the current one (a document loaded, a host's own setting). */
 export type SpecChange = Node | ((root: Node) => Node);

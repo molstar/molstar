@@ -8,9 +8,9 @@
 // its band hatched with "Zoom in to read: ⌘/Ctrl+scroll, or +", an info issue said, distinct from pending (which settles by
 // itself); zoomed in, the layer reads and draws again. The drawn list is what the canvas and the SVG both draw.
 
-import type { Coverage, FormatRuntime, OpenedSource } from '@molstar/seqx-core/data';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { Coverage, FormatRuntime, OpenedSource } from '@molstar/seq-core/data';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import type { Frame } from '../index.js';
 import { EmptyNote } from '../layout/tracks.js';

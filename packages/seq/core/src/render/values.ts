@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ValuesTable } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { ValuesTable } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { type DensityStep, densityStep, perPosition, type RenderConfig } from './config.js';
 import { ValueColorFallback, ValueEnv } from './layer-color.js';
@@ -38,7 +38,7 @@ import { ReferenceHooks, registerReference } from './values-reference-hooks.js';
 import type { Held, ReferenceLine, ReferenceState } from './values-reference.js';
 import type { SeqTokens } from './tokens.js';
 import { sortArrayRange } from '@molstar/core/data/util/sort';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, Extents, type LayerChannels, PlainDatum } from './channels.js';
 
 // The `values` layer type (_spec/README.md "Render", Layer types): bars of continuous data. A position of 4 CSS px or

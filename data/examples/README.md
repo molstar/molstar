@@ -1,0 +1,9 @@
+`volume-blob.ccp4`: a 9 x 9 x 9 Gaussian blob (CCP4), made as the volume tests' `ccp4Map` makes it.
+
+`2ocj.bcif` (p53 core domain, four chains) and `2xwr.bcif` (its DNA-binding domain, P04637 89–293): PDBe's BinaryCIF
+with the SIFTS categories (wwPDB CC0 1.0, SIFTS via PDBe), recorded 2026-10-12 from
+`https://www.ebi.ac.uk/pdbe/entry-files/download/<id>.bcif`; `AF-P04637-F1-model_v6.bcif`: AlphaFold DB's P04637 model
+(pLDDT in the B-factors and `ma_qa_metric_local`, CC BY 4.0) from `https://alphafold.ebi.ac.uk/files/`; with `1tup.bcif`
+the pipeline benchmarks' sources (`tests/src/pipeline`). `ins1.cif`: synthetic, written by hand (no source, no license):
+one chain H of nine residues numbered 50, 51, 52, 52A, 52B, 53, 54, 55, 55A, a CA atom per observed residue; a CIF
+parser case.

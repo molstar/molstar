@@ -9,8 +9,8 @@
 // `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { RangesList } from '@molstar/seqx-core/data';
-import { alleleOf } from '@molstar/seqx-viewer/describe-allele';
+import type { RangesList } from '@molstar/seq-core/data';
+import { alleleOf } from '@molstar/seq-viewer/describe-allele';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

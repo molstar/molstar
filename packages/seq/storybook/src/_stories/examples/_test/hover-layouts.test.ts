@@ -8,10 +8,10 @@
 // (`hover-contract.test.ts`, medium lane, every view) over one view a layout: tracks, text, a ring, blocks, rows, a
 // grid and a bridge.
 
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { AcrossViews, type ExampleView, ExampleViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { AcrossViews, type ExampleView, ExampleViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 import { sweepHover } from './hover-sweep.js';
@@ -34,7 +34,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

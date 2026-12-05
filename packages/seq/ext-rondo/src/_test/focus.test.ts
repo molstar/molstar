@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PassWriter } from '@molstar/seqx-core/extension';
-import { DrawLists } from '@molstar/seqx-core/render';
+import type { PassWriter } from '@molstar/seq-core/extension';
+import { DrawLists } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { DefaultRondoConfig } from '../config.js';
 import { rondoWith } from '../index.js';

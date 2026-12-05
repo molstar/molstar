@@ -5,9 +5,9 @@
  */
 
 import { columnValues } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DefaultOpenLimits, SeqRuntime } from '@molstar/seqx-core/data';
-import { GenbankRuntime } from '@molstar/seqx-core/runtimes/genbank';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DefaultOpenLimits, SeqRuntime } from '@molstar/seq-core/data';
+import { GenbankRuntime } from '@molstar/seq-core/runtimes/genbank';
 import {
   findSites,
   genbankText,
@@ -17,8 +17,8 @@ import {
   qualifierLines,
 } from '../plasmid/derive.js';
 import { PublishedLetters } from '../plasmid/record.js';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import * as plasmidGff from '../files/plasmid-gff.js';
 import * as genbank from '../genomes/genbank.js';

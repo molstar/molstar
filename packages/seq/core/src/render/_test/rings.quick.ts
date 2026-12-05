@@ -9,7 +9,7 @@
 // ring (the emphasis redraw through the warp, the window lit), the selection and cursor walking on it. By hand, never
 // in CI: `pnpm -C packages/seq/core test:perf`. A row of blocks hovered the same.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { type BlockPlacement, drawView, type FrameInput, type Hit, hitView, type RingPlacement } from '../index.js';

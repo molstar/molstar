@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Location, type LocationPart, rangesLocation } from '@molstar/seqx-core/query';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import { type Location, type LocationPart, rangesLocation } from '@molstar/seq-core/query';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import type { RenderConfig } from './config.js';
 import { NoColor, type PassWriter, Round } from './draw-lists.js';

@@ -7,7 +7,8 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import { type AssetReader, DefaultOpenLimits } from '../../data/protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { DefaultOpenLimits } from '../../data/protocol.js';
 import { SourceOpenError } from '../../data/seq-runtime.js';
 import { openIndexedLines, wholeLines } from '../internal/lines.js';
 import { decodeText, textBytes } from '../internal/text.js';

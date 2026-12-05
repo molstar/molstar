@@ -9,9 +9,9 @@
 // system (never the section's units as a system's), a double-click focuses the block under it (its offset in the
 // section), and the cursor crosses into the next block's first position (EC-154, amended).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import type { BlockPlacement } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
+import type { BlockPlacement } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';

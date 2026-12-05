@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Want } from '@molstar/seqx-core/data';
-import { type AccessPlan, inversePath, type StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { Want } from '@molstar/seq-core/data';
+import { type AccessPlan, inversePath, type StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { dataRegions, type LayerSource, layerLevel } from './layer-data.js';
 import type { StoreReader } from './layer-type.js';

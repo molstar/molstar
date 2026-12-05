@@ -8,7 +8,7 @@
 // area and points, by value and uniform, at a per-position step (dots) and at a device-column step, and the hover on a
 // dot, allocate nothing once warm. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { drawView, type FrameInput, type Hit, hitView } from '../index.js';

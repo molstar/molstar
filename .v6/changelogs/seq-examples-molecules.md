@@ -1,4 +1,4 @@
-## Seq* (next): examples on molecules
+## Seq*: examples on molecules
 
 - 4HHB's hemes as molecules with their atoms; 1EHZ's modified residues marked and found by query; p53 over PDB 2OCJ
   (units, zinc links, SIFTS and alignment maps, the fake viewer's chain table); an IgG1 Fc's N297 glycan (PDB 3AVE) as

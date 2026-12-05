@@ -43,9 +43,10 @@
   padding-inline: var(--msui-inner) calc(var(--msui-inner) + var(--msui-space-1));
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
-  font-size: var(--msui-text-md);
+  /* The UI's size, strong (styles §2): a section is a step under its view's title, never a second title. */
+  font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-strong);
-  line-height: var(--msui-leading-md);
+  line-height: var(--msui-leading-sm);
   text-align: start;
   transition: background-color var(--msui-motion-fast) var(--msui-ease);
 
@@ -62,7 +63,7 @@
 
 /* One line: cut off, it fades (styles §2: a panel's title is the UI's own, but a host may put a name there). */
 .title {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -72,17 +73,53 @@
   animation-timeline: scroll(self inline);
 }
 
+/* A file drop target (`dropTarget`) with a drag over it, folded or open. */
+.expandable[data-dragging] {
+  outline: 1px dashed var(--msui-line-strong);
+  outline-offset: -1px;
+}
+
+/* `fixedTitle`: the title keeps its text at the start (cut with an ellipsis only where the header is narrower than it,
+   whole in its tooltip); the trailing text (a description) takes the room left, aligned
+   to the end against the chevron, muted, and gives way first with an ellipsis (its whole text in its tooltip); never
+   under the chevron (styles §5, a header's description). */
+[data-title-fixed] .title {
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  mask-image: none;
+  animation: none;
+}
+
+[data-title-fixed] .trailing {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline-start: var(--msui-space-2);
+}
+
+/* Its meta or description gives way before the title does (styles §2: the label keeps its width first, then the facts
+   fade), cut with an ellipsis and whole in its tooltip (`data-tip-overflow`); never past the header. */
 .trailing {
-  flex: none;
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-regular);
   line-height: var(--msui-leading-sm);
 }
 
-/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. */
+/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. At the
+   header's end whatever the title does (styles §5, one section row): a fixed title (Home's wells) and a fading one (an
+   extension's section) put it on one column. */
 .chevron {
   flex: none;
+  margin-inline-start: auto;
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
 
@@ -104,6 +141,26 @@
   &[hidden] {
     display: none;
   }
+
+  /* A strip the body holds itself (`data-strip`): at the inset, as a form is. */
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
+  /* A bare field the body holds itself: its box on the inset, as a strip's well (styles §8.2). */
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
+
+  /* A footer (an `ActionFooter`, a row) is the well's last row: two units under the body's content, a unit over the
+     well's bottom, so its action reads as the section's, not as one more field. */
+  &[data-footer] {
+    padding-block-end: var(--msui-space-1);
+
+    & > :last-child {
+      margin-block-start: var(--msui-space-2);
+    }
+  }
 }
 
 /* Flat: inside a surface that already is one; no backgrounds, a header a row high, the hover in its text. */
@@ -121,5 +178,55 @@
 
   & .body {
     padding-block: 0 var(--msui-space-2);
+  }
+}
+
+/* Concise: a sub-panel's fold (styles §8.5): a row high, the label muted and regular, the chevron right after it, the
+   meta after that (subtle); nothing at the far end. Its body inset a form level; a form in it keeps the section's
+   columns. */
+.expandable[data-variant="concise"] {
+  & .header {
+    gap: var(--msui-space-1);
+    height: var(--msui-row);
+    color: var(--msui-text-muted);
+    font-weight: var(--msui-weight-regular);
+
+    &:hover {
+      background: none;
+      color: var(--msui-text);
+    }
+  }
+
+  & .title {
+    flex: 0 1 auto;
+  }
+
+  & .chevron {
+    order: 1;
+    margin-inline-start: 0;
+  }
+
+  & .trailing {
+    order: 2;
+    color: var(--msui-text-subtle);
+  }
+
+  & .body {
+    padding-block: 0 var(--msui-space-1);
+    padding-inline-start: var(--msui-form-indent);
+
+    /* a form keeps its section's columns (styles §5): its box back at the section's edge, its labels a level in and
+       capped at the least width (params-form's label), so its values stay on the section's column; a bare wrapper's
+       form too (a gesture's listener) */
+    & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
+    & > :where(div:not([class])) > .msui-params-params-form-form {
+      --msui-params-level: 1;
+      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+      margin-inline-start: calc(-1 * var(--msui-form-indent));
+    }
+
+    & > :where(.msui-params-params-form-group) > * {
+      --msui-params-level: 1;
+    }
   }
 }

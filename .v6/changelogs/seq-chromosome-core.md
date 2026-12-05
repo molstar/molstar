@@ -1,4 +1,4 @@
-## Seq* (next): the chromosome's core
+## Seq*: the chromosome's core
 
 - A ruler's `units: bases` labels a genome's positions in bp, kb or Mb by the tick step (p53's chromosome uses it).
 - A numbering's ruler ticks its step's round values and labels insertion codes (52A, 100A–E, 111.1) where they have

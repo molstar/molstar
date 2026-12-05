@@ -1,0 +1,25 @@
+# DNATCO: the Struct\* entry
+
+`@molstar/dnatco-extension`'s Struct\* entry: DNATCO's NtC annotations (the confal pyramids and the NtC tube), read from
+the file as v5 reads them. The engine part (`property.ts`, `confal-pyramids/`, `ntc-tube/`) is v5's and stays as it is.
+This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code comments cite its sections.
+
+## Plugin part
+
+- **Lazy** (plugin › Extensions › Lazy): the stub declares the two color themes (`confal-pyramids`, `ntc-tube`, in
+  Residue Property), v5's two presets and the commands; the first use (a pick of a theme, a preset, a command) loads
+  `src/struct/plugin.ts`.
+- **Where it applies** (v5's `Dnatco.isApplicable`): a model whose mmCIF carries DNATCO's NtC steps
+  (`ndb_struct_ntc_step` and `ndb_struct_ntc_step_summary`); the themes' `applies` reads the categories, the presets'
+  the facts (`polymerLengths.nucleic` and `categories`): a fact, never a guess from the residue names. Elsewhere the
+  presets are greyed with the reason and the commands refused naming why.
+- **The engine hook** registers v5's NtC properties (read from the file when a view or a theme asks: auto-attach off),
+  the two representations and their color themes; all undone with the part.
+- **Commands**, each a step: `dnatco.show { structure, kind?: 'pyramids' | 'tube', visible? }` (v5's presets' component:
+  the nucleic acids, labelled "Confal Pyramids" or "NtC Tube", with the view's representation colored by its theme;
+  shown already: unchanged; `visible: false` is `hide`), `dnatco.hide { structure, kind? }`.
+- **The presets** `ext:dnatco-confal-pyramids` and `ext:dnatco-ntc-tube` (v5's ids their aliases): the automatic look,
+  then `dnatco.show` with the view, one step.
+- **The hover text** is v5's: the steps' loci carry their label (chain, the two residues, NtC, confal score, RMSD).
+- **Not yet**: the representations are in the pickers only once the part is loaded (the stub declares themes, not
+  representations); the theme's per-class color map editor and its legend of classes (the design's Editor place).

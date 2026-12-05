@@ -5,11 +5,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { location } from '@molstar/seqx-core/query';
-import { AssetRefused } from '@molstar/seqx-core/context';
-import { Recorded, serviceUrl } from '@molstar/seqx-examples/services/endpoints';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { ServiceAddresses } from '@molstar/seqx-examples/services/composed';
+import { location } from '@molstar/seq-core/query';
+import { AssetRefused } from '@molstar/core/util/assets-policy';
+import { Recorded, serviceUrl } from '@molstar/seq-examples/services/endpoints';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { ServiceAddresses } from '@molstar/seq-examples/services/composed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chainTableOf } from '../../features/structure-link/compose.js';
 import { fakeClock } from '../../features/structure-link/_test/open.js';
@@ -241,7 +241,7 @@ describe('the services application, on recorded answers', () => {
   });
 
   it('every link of the addressing text runs: the three numberings of one residue name the same place', async () => {
-    const { Passages } = await import('@molstar/seqx-examples/services/addressing');
+    const { Passages } = await import('@molstar/seq-examples/services/addressing');
     const app = await open(Scenarios.addressing);
     await started(app);
     const viewer = app.viewer!;

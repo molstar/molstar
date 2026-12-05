@@ -1,4 +1,4 @@
-## Seq* (next): section layouts and the text layout
+## Seq*: section layouts and the text layout
 
 - Sections are laid out by a layout: `tracks` or `text` (lines of whole groups of ten wrapped to the width, numbers per
   line and per group by a layer's numbering, thin bands under the letters collapsed where empty, scrolling inside a box

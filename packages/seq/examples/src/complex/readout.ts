@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { DataStore, Want } from '@molstar/seqx-core/data';
-import { type Location, location } from '@molstar/seqx-core/query';
-import { gridSummary } from '@molstar/seqx-core/render';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { DataStore, Want } from '@molstar/seq-core/data';
+import { type Location, location } from '@molstar/seq-core/query';
+import { gridSummary } from '@molstar/seq-core/render';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
 
 // The readout of a grid over a complex, as a host's panel writes it (the panel is the application's: the story draws
 // one): a hovered cell named by both residues with their chains and its value; a selected rect named by its parts,

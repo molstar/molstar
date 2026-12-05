@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dataFilter, itemsAddress } from '../behaviors/theming.js';
 import { viewerItem } from '../config.js';
@@ -13,7 +13,7 @@ import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// A feature-type track (seqx-core _spec "Data", Records): its layer's data holds a leading form (the track), and the
+// A feature-type track (seq-core _spec "Data", Records): its layer's data holds a leading form (the track), and the
 // legend's select, hover and hide act on the items of the track, whatever form leads.
 
 const rows = {

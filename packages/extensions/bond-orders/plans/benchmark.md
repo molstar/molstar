@@ -295,8 +295,8 @@ Not yet: a set of `Aromatic` bonds whose written Kekulé form is not 4n+2 (G2).
 The example is adapted to inspect failures (the maintainers' request). In the workspace, built from the sources
 (`pnpm dev:examples -- bond-providers`): an edit to the algorithm shows on reload. No RDKit.
 
-One page, two Prism viewers side by side, cameras linked (`syncCameras`, `@molstar/prism-viewer`). mmCIF / BinaryCIF
-only (5-character codes); loading a local file comes later.
+One page, two Struct\* viewers side by side, cameras linked (the example's `linkCameras`). mmCIF / BinaryCIF only
+(5-character codes); loading a local file comes later.
 
 - **Header**: one field for a PDB ID or a CCD code. 4 characters starting with a digit read as a PDB ID, anything else
   as a CCD code; a PDB / CCD switch overrides the guess (the rule cannot tell every code). A CCD code has an ideal /

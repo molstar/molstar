@@ -14,6 +14,7 @@ import {
   type MaybeReactive,
   Motion,
   onCleanup,
+  markReveal,
   Show,
   setAttr,
   toStream,
@@ -39,9 +40,12 @@ export interface ExpandableProps {
   trailing?: Child;
   /**
    * `well` (default): an open panel is a well (`--msui-surface-sunken`) holding its header and body, the header hovers
-   * as a row; `flat`: no backgrounds, a header a row high (inside a surface that already is one: an inspector).
+   * as a row; `flat`: no backgrounds, a header a row high (inside a surface that already is one: an inspector);
+   * `concise`: a sub-panel's fold (styles §8.5): its label muted, the chevron right after it, its `trailing` (what
+   * differs: "2 changed") muted after that, its body inset a form level (a form in it keeps its section's value
+   * column, its labels indented).
    */
-  variant?: 'well' | 'flat';
+  variant?: 'well' | 'flat' | 'concise';
   /** The heading level of the header (an ARIA heading around its button, WAI-ARIA accordion). Default 3. */
   level?: number;
   /**
@@ -49,15 +53,27 @@ export interface ExpandableProps {
    * inert and paused (`activity`: its bindings hold no subscriptions), so what lives in it (a scroll, a draft) stays.
    */
   children: () => Child;
+  /**
+   * The well's last row, inside it under the body while open (an `ActionFooter`: set defaults at the start, an info
+   * line, the section's one action at the end). Placed in the body, so Enter in a field of the body applies it.
+   */
+  footer?: () => Child;
   /** Render the body at once, not on first open. */
   eager?: boolean;
   class?: string;
+  /**
+   * The title never cuts: the trailing text takes the room that is left and ends in an ellipsis (a title that names the
+   * panel, a description after it).
+   */
+  fixedTitle?: boolean;
 }
 
 /**
  * An expandable panel: a header (its title, what trails it, a chevron that turns) that opens and closes a body under it.
- * Opened, it is a quiet well (`variant="well"`) holding both, the header its top; closed, only the header shows, a row
- * that hovers. Opening grows the body in, closing plays it back (styles §7.1, `Motion.close`) before it hides. The body
+ * Opened, it is a quiet well (`variant="well"`) holding both, the header its top and an optional `footer` its bottom;
+ * closed, only the header shows, a row that hovers. A person's opening grows the body in, once (never a mount open or a
+ * restored one, nor again when the view is shown again), closing plays it back (styles §7.1, `Motion.close`) before it
+ * hides. The body
  * stays mounted once rendered, inert and paused while closed (dom §6). Stack several in a grid (`ExpandableList`): each
  * keeps its own state. WAI-ARIA disclosure in an accordion's markup: a button in a heading, `aria-expanded`,
  * `aria-controls` the body, a region named by the header.
@@ -77,8 +93,9 @@ export function Expandable(props: ExpandableProps) {
   const shown = new State(source.value);
   // Rendered once it first opened (or at once, `eager`).
   const rendered = new State(!!props.eager || source.value);
-  // Opened from here on: the body is revealed (styles §7.1); the first render stays still.
-  const animate = new State(false);
+  // A person's press on the header is under way: only that opening is revealed (styles §7.1), never a mount open or a
+  // kept open state the host restores.
+  let pressed = false;
   const id = uniqueId('msui-expandable');
   let body!: HTMLElement;
   let header!: HTMLElement;
@@ -92,13 +109,16 @@ export function Expandable(props: ExpandableProps) {
 
   // The panel as a function of its source: open at once, close after the closing played (where it plays).
   const apply = (open: boolean) => {
+    const byPerson = pressed;
+    pressed = false;
     if (open === expanded.value) return;
-    animate.set(true);
     stopClosing();
     expanded.set(open);
     if (open) {
       rendered.set(true);
       shown.set(true);
+      // revealed once (`markReveal`): put back or shown again later (a kept view, a tab), it does not replay
+      if (byPerson) markReveal(body, 'grow');
       return;
     }
     const anim = shown.value ? Motion.close?.(body, 'grow') : undefined;
@@ -122,8 +142,11 @@ export function Expandable(props: ExpandableProps) {
 
   const toggle = () => {
     const next = !expanded.value;
+    // consumed here: the press is applied now (or its scope is paused and it is not), never kept for a later change
+    pressed = true;
     if (own) own.set(next);
     else apply(next);
+    pressed = false;
     props.onToggle?.(next);
   };
 
@@ -131,6 +154,7 @@ export function Expandable(props: ExpandableProps) {
     <section
       class={props.class ? `${classes.expandable} ${props.class}` : classes.expandable}
       data-variant={props.variant ?? 'well'}
+      data-title-fixed={props.fixedTitle ? '' : undefined}
     >
       <div class={classes.head} role="heading" aria-level={String(props.level ?? 3)}>
         <button
@@ -141,8 +165,14 @@ export function Expandable(props: ExpandableProps) {
           ref={(el: HTMLElement) => (header = el)}
           onClick={toggle}
         >
-          <span class={classes.title}>{props.title}</span>
-          {props.trailing != null ? <span class={classes.trailing}>{props.trailing}</span> : null}
+          <span class={classes.title} data-tip-overflow="">
+            {props.title}
+          </span>
+          {props.trailing != null ? (
+            <span class={classes.trailing} data-tip-overflow="">
+              {props.trailing}
+            </span>
+          ) : null}
           <Icon name="chevron-down" class={classes.chevron} />
         </button>
       </div>
@@ -151,21 +181,33 @@ export function Expandable(props: ExpandableProps) {
         id={`${id}-body`}
         role="region"
         aria-labelledby={`${id}-header`}
+        data-footer={props.footer ? '' : undefined}
         ref={(el: HTMLElement) => (body = el)}
       >
         {/* Kept once rendered; closed, inert and paused (`activity`). Its `hidden` is written outside it (below), or it
             would pause with it. */}
-        <Show when={rendered}>{() => activity(shown.asReadonly, props.children)}</Show>
+        <Show when={rendered}>
+          {() =>
+            activity(shown.asReadonly, () =>
+              props.footer ? (
+                <>
+                  {props.children()}
+                  {props.footer()}
+                </>
+              ) : (
+                props.children()
+              ),
+            )
+          }
+        </Show>
       </div>
     </section>
   ) as HTMLElement;
 
-  watch([expanded, shown, animate], () => {
+  watch([expanded, shown], () => {
     setAttr(header, 'aria-expanded', String(expanded.value));
     setAttr(root, 'data-open', shown.value);
     setAttr(body, 'hidden', !shown.value);
-    // Revealed each time it shows again (an animation restarts when its element leaves `display: none`).
-    setAttr(body, 'data-reveal', animate.value);
   });
   return root;
 }

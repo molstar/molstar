@@ -5,13 +5,13 @@
  */
 
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
-import { SeqLanguage } from '@molstar/seqx-core/lang';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
+import { SeqLanguage } from '@molstar/seq-core/lang';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import { type SearchBoxOptions, toolbarWithSearch } from '../support/search-box.js';
 import { toolbarWithHiddenTracks } from '../support/toolbar.js';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../follow-svg.js';
@@ -69,7 +69,7 @@ function section(title: string, body: HTMLElement): HTMLElement {
 
 /** The viewer and the SVG of one view, and its printed spec. */
 class ExampleRoot extends UiElement<ExampleModel> {
-  static readonly tag = 'seqx-example-root';
+  static readonly tag = 'seq-example-root';
 
   protected render(view: ExampleModel): HTMLElement {
     const root = document.createElement('div');

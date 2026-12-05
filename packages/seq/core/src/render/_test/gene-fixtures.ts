@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { generateGff3 } from '../../runtimes/_test/gff-fixtures.js';
 
 // Gene models for the frame scenarios (`scenarios.ts`): a generated GFF3 of 400 genes over 2 Mb read by the GFF runtime,

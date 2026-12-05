@@ -6,5 +6,4 @@
   `@molstar/graphics/gl/backends/webgl` or `@molstar/graphics/gl/backends/webgpu`
 - [Breaking] WebGL1 preferences are removed: `PluginConfig.General.PreferWebGl1` (replaces "still selects WebGL1 when
   set"; list only its backend, `PluginConfig.General.GraphicsBackends: [WebGLBackend]`), `Canvas3DContext.Attribs`'
-  `preferWebGl1`, the Prism viewer's `renderer.preferWebgl1` and `prefer-webgl1` URL parameter (replaces "keeps v5's
-  `prefer-webgl1`"; `graphics-backend=webgl1`)
+  `preferWebGl1`

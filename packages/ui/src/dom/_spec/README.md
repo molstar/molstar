@@ -12,6 +12,8 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
+| `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
+| `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
 
@@ -115,10 +117,14 @@ its sections (`dom §2.2`). The code is the truth for how.
 ## 5. Control flow
 
 - **`Show`** renders anew, in a fresh scope, when the value changes identity (a flag: when it flips); resumed with a
-  value shallow-equal to the shown one, it keeps the content. `reveal` marks opening content with `data-reveal` and
-  plays a closing back through `Motion.close` (the content is `inert` while it closes; when it plays for only some top
-  elements, the content goes at once and the started animations are cancelled); `swap` runs a replacement through
-  `Motion.swap`. Motion is the application's (`motion.ts`): unset, content goes at once.
+  value shallow-equal to the shown one, it keeps the content. `reveal` marks opening content with `data-reveal` once
+  (`markReveal`, one reveal an element at a time: marked again, the last one's handlers go and it restarts; the mark
+  goes when its animation ends, or on the next frame when none runs, none started (reduced motion, `animation: none`) or
+  it was cancelled (a cancel the last reveal's delivered after a restart leaves the running one marked), so content
+  shown again, a kept view put back or an ancestor out of `display: none`, never replays it; the shell's node and view
+  reveals use it too) and plays a closing back through `Motion.close` (the content is `inert` while it closes; when it
+  plays for only some top elements, the content goes at once and the started animations are cancelled); `swap` runs a
+  replacement through `Motion.swap`. Motion is the application's (`motion.ts`): unset, content goes at once.
 - **`Switch`/`Match`** decides once every case has a value, then on each change; **`Dynamic`** renders the current
   component.
 - **`For each by`**: an entry keeps its nodes and scope while its key stays **and** its item is the same value; a new
@@ -143,6 +149,17 @@ its sections (`dom §2.2`). The code is the truth for how.
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
   with no button held waits 100 ms for its release on the document (Chrome drops the capture just before it). Why: a
   release lost to a window switch leaves no listener and no drag on.
+- **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
+  scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
+  the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says
+  copy; a drop calls `onDrop` once with every file and prevents its default, so the shell's whole-area drop leaves it
+  alone, and does not stop it, so the shell clears its overlay; a drop already taken by a target inside it (default
+  prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
+  overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
+- **`longPress(el, { onPress, ms?, slopPx? })`** (`long-press.ts`): a touch or pen press held `ms` (500) without moving
+  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired, the
+  `contextmenu` and `click` the browser sends for that press are prevented. Why: iOS sends no `contextmenu`, so a view's
+  menu on touch is this one gesture, never each view's own timer.
 
 ## 7. Elements, views, focus
 
@@ -152,10 +169,18 @@ its sections (`dom §2.2`). The code is the truth for how.
   is mounted while rendered. `defineElements` registers once.
 - **The view contract** (`ViewRenderer`, `domView`, `elementView`): render into a host under the host's scope, return a
   disposer.
+- **Late parts read now** (§late-parts-read-now): a view or form that mounts late (a lazily loaded chunk, a form made
+  after a read) takes the state as it is first, then its changes, and is made again on a new definition (its choices
+  changed), never only from the first one it saw; a picker lists the whole catalog, the choices not loaded yet by name,
+  never only what has loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a
+  panel showed only what had loaded before them.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
-  swaps ← and →; `rovingTabs` is it over tabs), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's
-  keyboard by its rows' model, roving focus), across shadow roots; `events.ts` for composed targets. A menu's
-  `aria-disabled` items take the focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
+  swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
+  control is focusable; `itemControls: 'out'` takes the controls inside an item out of the Tab order; `rovingTabs` is it
+  over tabs, `rovingOptions` over a listbox's options, the arrows stopping at its ends (`wrap: false`): Snapshots', the
+  particle targets'), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's keyboard by its rows' model,
+  roving focus), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus
+  (APG: their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 

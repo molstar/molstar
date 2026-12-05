@@ -33,8 +33,8 @@ import {
   type StaticModel,
   viaList,
   withTooltips,
-} from '@molstar/seqx-core/resolve';
-import { viaUnusedIssue } from '@molstar/seqx-core/resolve/maps-via';
+} from '@molstar/seq-core/resolve';
+import { viaUnusedIssue } from '@molstar/seq-core/resolve/maps-via';
 import { wholePieces } from './axis.js';
 import {
   assemblyBlocks,
@@ -206,7 +206,7 @@ export interface ResolvedLayer {
   readonly params: Readonly<Record<string, Value>>;
   /**
    * Its channels' theme forms as written (_spec/README.md "Resolved view"; "Themes"): a slot's body is read by the
-   * render's channels, renderer-independent (another reader evaluates it with `@molstar/seqx-core/theme`).
+   * render's channels, renderer-independent (another reader evaluates it with `@molstar/seq-core/theme`).
    */
   readonly theme: Readonly<Partial<Record<(typeof ThemeChannelNames)[number], Value>>>;
   readonly data?: LayerData;

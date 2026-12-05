@@ -1,0 +1,92 @@
+{
+  "name": "@molstar/struct-plugin",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct*: the headless plugin over the Mol* plugin engine.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "molstar-src": "./src/index.ts",
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./*": {
+      "molstar-src": "./src/*.ts",
+      "types": "./lib/*.d.ts",
+      "import": "./lib/*.js"
+    },
+    "./engine/_test/*": null,
+    "./_test/*": null,
+    "./commands/_test/*": null,
+    "./reporting/_test/*": null,
+    "./models/_test/*": null,
+    "./features/data/_test/*": null,
+    "./features/scene/_test/*": null,
+    "./features/structure/_test/*": null,
+    "./features/component/_test/*": null,
+    "./features/representation/_test/*": null,
+    "./features/camera/_test/*": null,
+    "./security/_test/*": null,
+    "./persistence/_test/*": null,
+    "./selection/_test/*": null,
+    "./session/_test/*": null,
+    "./features/snapshots/_test/*": null,
+    "./features/look/_test/*": null,
+    "./events/_test/*": null,
+    "./features/hover/_test/*": null,
+    "./load/_test/*": null,
+    "./features/data-loads/_test/*": null,
+    "./features/trajectory/_test/*": null,
+    "./features/mvs/_test/*": null,
+    "./features/canvas/_test/*": null,
+    "./features/export/_test/*": null,
+    "./extensions/_test/*": null,
+    "./features/volume/_test/*": null,
+    "./features/particles/_test/*": null,
+    "./features/sequence/_test/*": null,
+    "./features/shape/_test/*": null,
+    "./features/clipping/_test/*": null,
+    "./features/move/_test/*": null,
+    "./features/superposition/_test/*": null,
+    "./features/state-tree/_test/*": null,
+    "./features/audio/_test/*": null,
+    "./features/measurement/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "size": "node ../_measure/sizes.mjs",
+    "test:perf": "vitest run -c vitest.perf.config.ts"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:*",
+    "@molstar/graphics": "workspace:*",
+    "@molstar/model": "workspace:*",
+    "@molstar/mvs": "workspace:*",
+    "@molstar/plugin": "workspace:*",
+    "@molstar/plugin-headless": "workspace:*",
+    "@molstar/query-language": "workspace:*",
+    "@molstar/seq-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*",
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@molstar/mvs-stories-example": "workspace:*",
+    "@molstar/test-harness": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

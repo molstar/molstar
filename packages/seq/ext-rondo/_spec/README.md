@@ -1,10 +1,10 @@
-# `@molstar/seqx-ext-rondo`: the genome ring
+# `@molstar/seq-ext-rondo`: the genome ring
 
 A genome ring like Rondo's, as an extension on the public surface: ribbons between stems wide by count, stubs to blocks
 not shown, 24 hues. Two entries: `.` (`rondo`, headless: the layer type, the scheme, params, `rondoRing`) and `./viewer`
 (`rondoViewer`: `rondo` and its commands and binding). Why two: the CLI and `createSeqContext` compose the first and pay
-nothing for the viewer's parts. It imports `@molstar/seqx-core/extension` and `@molstar/seqx-viewer`'s root only: a gap
-is the contract's, brought to the core, never a reach into `src`.
+nothing for the viewer's parts. It imports `@molstar/seq-core/extension` and `@molstar/seq-viewer`'s root only: a gap is
+the contract's, brought to the core, never a reach into `src`.
 
 The descriptors carry `version` (0.1.0, what a spec's `extensions: { rondo: '0.1' }` is read against) and `requires`
 (`'0.10'`, the language version that has `section.center`). A host lists `rondoViewer` in its spec or registers it late

@@ -60,16 +60,6 @@ export default defineConfig({
           items: [
             { slug: 'v6', label: 'Introduction' },
             {
-              label: 'Prism viewer',
-              items: [
-                { slug: 'v6/prism-viewer', label: 'Overview' },
-                { slug: 'v6/prism-viewer/embedding', label: 'Embedding' },
-                { slug: 'v6/prism-viewer/api', label: 'API' },
-                { slug: 'v6/prism-viewer/extensions', label: 'Extensions' },
-                { slug: 'v6/prism-viewer/assistant', label: 'Assistant' },
-              ],
-            },
-            {
               label: 'Graphics',
               items: [
                 { slug: 'v6/graphics/host-sync', label: 'Driving the canvas' },

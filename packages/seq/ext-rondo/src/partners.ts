@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqViewer } from '@molstar/seqx-viewer';
+import type { SeqViewer } from '@molstar/seq-viewer';
 import type { RondoLay } from './lay.js';
 
 // A viewer's ribbons and a stem's partners (_spec/README.md, Hits, emphasis, words: The stem menu): one list, by

@@ -9,7 +9,7 @@
 // frame over 25 blocks fits nothing again and allocates nothing once warm. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.
 
-import type { Coverage } from '@molstar/seqx-core/data';
+import type { Coverage } from '@molstar/seq-core/data';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { fittedLevel, type LayerSource } from '../layer-data.js';

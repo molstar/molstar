@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -11,7 +12,7 @@ import { Representation } from '@molstar/graphics/repr/representation';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { ScaleLineParams } from '@molstar/graphics/canvas3d/helper/scale-line';
 import { PassTargets } from '@molstar/graphics/canvas3d/passes/pass-targets';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
@@ -393,8 +394,9 @@ describe.skipIf(!WebGPU.module)('HeadlessPluginContext on WebGPU', () => {
       expect(await image()).toEqual(drawn);
     } finally {
       plugin.dispose();
-      // the module state put back (files share their worker's modules)
+      // the module state put back (files share their worker's modules): the canvas module and its atlases
       setCanvasModule(undefined as never);
+      clearFontAtlasCache();
     }
   });
 });

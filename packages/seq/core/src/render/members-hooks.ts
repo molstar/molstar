@@ -10,7 +10,7 @@
 // never drawn without them. Why lazy: a categorical axis is rare; a view without one pays nothing for it.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { memberSystem, withViewKind } from '@molstar/seqx-core/resolve';
+import { memberSystem, withViewKind } from '@molstar/seq-core/resolve';
 
 export const MemberHooks: {
   /** The members of a categorical axis in its order (`members.ts`), once landed. */

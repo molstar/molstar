@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens, type RangesLay } from '@molstar/seqx-core/render';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { DarkTokens, LightTokens, type RangesLay } from '@molstar/seq-core/render';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import {
   chainRuns,
   Deleted,
@@ -15,11 +15,11 @@ import {
   NewSection,
   OldSection,
   roseGenes,
-} from '@molstar/seqx-examples/across/liftover';
-import { AcrossViews } from '@molstar/seqx-examples/across/views';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { goToLocus } from '@molstar/seqx-viewer/locus';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples/across/liftover';
+import { AcrossViews } from '@molstar/seq-examples/across/views';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { goToLocus } from '@molstar/seq-viewer/locus';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 
@@ -34,7 +34,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

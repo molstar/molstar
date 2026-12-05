@@ -5,10 +5,10 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { Op } from '@molstar/seqx-core/render';
-import { SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { Op } from '@molstar/seq-core/render';
+import { SquareNavigator } from '@molstar/seq-core/render/navigator-square';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import type { NavigatorModel } from '../navigator.js';

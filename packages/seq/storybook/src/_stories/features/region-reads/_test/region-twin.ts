@@ -5,9 +5,9 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { DarkTokens, LightTokens, recordDrawLists } from '@molstar/seqx-core/render';
-import { RegionReadsViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, LightTokens, recordDrawLists } from '@molstar/seq-core/render';
+import { RegionReadsViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';

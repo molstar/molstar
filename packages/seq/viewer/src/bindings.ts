@@ -12,7 +12,7 @@
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
 import { type ChangeKind, changeKindOf, isMethodAction } from './commands.js';
 import { ViewerIssues } from './issues.js';
-import type { HitTarget } from '@molstar/seqx-viewer/models';
+import type { HitTarget } from '@molstar/seq-viewer/models';
 
 /** `back-button`, `forward-button`: a mouse's side buttons (its fourth and fifth). */
 export type PointerGesture =

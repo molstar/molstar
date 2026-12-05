@@ -6,8 +6,8 @@
 
 import { sortArrayRange } from '@molstar/core/data/util/sort';
 import { issueOf } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import { type AxisTransform, Cut } from './axis.js';
 import { fontSize } from './config.js';
 import { drawPass, grown, type PassName, type PassWriter, Round } from './draw-lists.js';

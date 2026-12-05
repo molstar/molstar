@@ -8,7 +8,7 @@
 // picture with nothing allocated once warm (the windows carried from the view's layouts, the marks); a rail drawn with
 // its window lit; a window move on a zoom strip. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { stripNavigator } from '@molstar/seqx-core/lang';
+import { stripNavigator } from '@molstar/seq-core/lang';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { type FrameInput, hitView, type ViewLayout } from '../index.js';

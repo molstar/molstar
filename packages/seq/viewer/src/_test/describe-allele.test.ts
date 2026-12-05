@@ -9,7 +9,7 @@
 // listed as INFO, and a hover held over one reading it once.
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { RangesList } from '@molstar/seqx-core/data';
+import type { RangesList } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { AlleleInfoChars, AlleleInfoRows, alleleOf } from '../describe-allele.js';
 

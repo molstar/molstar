@@ -20,7 +20,7 @@
 // for a stretch, at (a, b) and with `mirror` at (b, a) too; kinds at one cell side by side.
 
 import { issueOf } from '@molstar/core/repr/tree';
-import type { ChannelName } from '@molstar/seqx-core/theme/index';
+import type { ChannelName } from '@molstar/seq-core/theme/index';
 import { channelLegends } from './channels.js';
 import { grown, NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import { RenderIssues } from './issues.js';

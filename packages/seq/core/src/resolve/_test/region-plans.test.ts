@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Coverage } from '@molstar/seqx-core/data';
-import { channelAddress } from '@molstar/seqx-core/data/channels';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { Coverage } from '@molstar/seq-core/data';
+import { channelAddress } from '@molstar/seq-core/data/channels';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { resolveSpec, sourceLengths } from '../model.js';
 import { StatesSystemName, statesSystemOf } from '../model-region.js';

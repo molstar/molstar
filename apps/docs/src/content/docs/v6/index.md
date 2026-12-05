@@ -4,7 +4,7 @@ description: An introduction to Mol* v6 and what to expect from its documentatio
 ---
 
 Mol\* is a library and a set of apps for viewing and analyzing molecular structures and volumes. Version 6 is a rewrite
-of how the library is packaged and composed, with a new user interface and an optional AI assistant.
+of how the library is packaged and composed, with a new viewer, Struct\*, built on a headless plugin.
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
@@ -20,13 +20,13 @@ These are the v6 pages written so far. For everything else, see the [v5 document
   file formats and behaviors it includes. This keeps what you do not use out of your bundle.
 - **Per-app builds.** The viewer, the docking viewer, the mesoscale explorer and the other apps each own their
   dependencies and their build.
-- **Prism, a new UI,** and an optional **AI assistant** built on an agent harness.
+- **Struct\*, a new viewer:** a headless plugin (every action a command, with undo) and its default UI.
 - **MolViewSpec** has a standalone builder package, separate from the Mol\* runtime.
 
 ## Where to find more
 
-- The [Prism viewer](/docs/v6/prism-viewer/) pages cover the new viewer: running it, embedding it, its API, extensions
-  and the assistant.
+- The [Struct\* viewer](/struct-viewer/beta/) is the new viewer; its documentation (running it, embedding it, extending
+  it) is in the [UI Storybook](/ui-storybook/), under Struct\* › Viewer › Docs.
 - The graphics pages cover code that draws next to Mol\* or into its frames:
   [driving the canvas](/docs/v6/graphics/host-sync/) from a host's loop and following its frames, and
   [composition](/docs/v6/graphics/composition/) with a renderer of the host's own.

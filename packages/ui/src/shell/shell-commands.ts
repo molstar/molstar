@@ -26,6 +26,19 @@ export function shellCommands<Ctx = unknown>(
       : t.onePane;
   return [
     {
+      // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
+      id: 'view.back',
+      title: t.backTitle,
+      category,
+      icon: 'chevron-left',
+      effect: 'view',
+      when: () => (shell.backTarget(shell.card.value) ? true : t.noBack),
+      run: () => {
+        shell.back();
+        return {};
+      },
+    },
+    {
       id: 'view.expand',
       title: t.expandTitle,
       category,

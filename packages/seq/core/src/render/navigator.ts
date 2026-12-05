@@ -5,8 +5,8 @@
  */
 
 import { type Issue } from '@molstar/core/repr/tree';
-import { projectEnd, projectPoint } from '@molstar/seqx-core/resolve';
-import { blockPositionAt, blockSpan, nearestOffsetOf, offsetOf, placesInto, positionAt } from '@molstar/seqx-core/view';
+import { projectEnd, projectPoint } from '@molstar/seq-core/resolve';
+import { blockPositionAt, blockSpan, nearestOffsetOf, offsetOf, placesInto, positionAt } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { type RenderConfig } from './config.js';
 import { type DrawLists, NoColor, type PassName, type PassWriter } from './draw-lists.js';

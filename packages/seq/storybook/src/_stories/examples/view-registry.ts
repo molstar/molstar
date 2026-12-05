@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type SeqRegistryEntry, withAdapter } from '@molstar/seqx-core/context';
+import { type SeqRegistryEntry, withAdapter } from '@molstar/seq-core/context';
 
 // How a story composes a view's registry over the default viewer spec's (`example-root.ts` and the headless twins).
 

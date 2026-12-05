@@ -328,6 +328,9 @@ duplicate and unknown-removal behavior of each registry is listed in the
   today (`PluginConfig.Background.Styles`, set by the `Backgrounds` behavior) and could move onto a kind.
 - `clear()` (representation and theme registries, `lociLabels.clearProviders()`) drops all providers and counts; later
   decrements of a cleared provider are no-ops. Apps should prefer registering a narrower set over clearing.
+- `lociLabels` labels highlights only for a consumer: each highlight while `behaviors.labels.highlight` has an
+  observer (the classic UI's label), else at the first read of its value's `labels` after a change (one reused value,
+  its `labels` a non-enumerable getter); a plugin reading the providers itself (Struct\*) pays nothing per hover move.
 
 ### 4.3 Defaults and lookup
 

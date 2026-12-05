@@ -5,7 +5,7 @@
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { type PairsBins, sidedName, type Want } from '@molstar/seqx-core/data';
+import { type PairsBins, sidedName, type Want } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { dataRegions, itemsGate, type LayerSource, pairsLevels, readTiles } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';

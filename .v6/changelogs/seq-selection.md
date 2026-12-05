@@ -1,4 +1,4 @@
-## Seq* (next): selection, highlights and the keyboard cursor
+## Seq*: selection, highlights and the keyboard cursor
 
 - Click selects (again: clears), Shift+click extends from the anchor, Cmd/Ctrl+click toggles, a drag on the data
   selects a range (whole items when it begins on one), Esc or a click on empty space clears; the arrow keys move a

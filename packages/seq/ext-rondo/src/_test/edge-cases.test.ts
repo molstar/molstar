@@ -8,7 +8,7 @@
 // (EC-169); a hue per chromosome stable across sections (EC-218); a minimum by the data filter, counted (EC-225);
 // two assemblies on one ring, sided (EC-210); the words a reader hears (the card, ARIA, the cursor).
 
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { rondo } from '../index.js';
 import { Kind, type RondoLay } from '../lay.js';

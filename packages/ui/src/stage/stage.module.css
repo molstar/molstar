@@ -34,6 +34,12 @@
     opacity: 0;
   }
 
+  /* a canvas the keys reach (`canvasLabel`): its ring inside the stage, shown from the keyboard only */
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
@@ -91,6 +97,8 @@
   top: calc(var(--msui-stage-top-inset) + var(--msui-stage-edge));
   left: var(--msui-stage-edge);
   display: grid;
+  /* Its column never past its own width (the stage's less the edges): a wide item (the playback bar) fits it. */
+  grid-template-columns: minmax(0, auto);
   justify-items: start;
   gap: var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-stage-edge));
@@ -122,6 +130,7 @@
 
 .chips {
   grid-area: chips;
+  min-width: var(--msui-stage-reserve, 0px);
   display: flex;
   justify-content: center;
   gap: var(--msui-space-1);
@@ -138,6 +147,23 @@
   justify-content: flex-end;
   align-items: end;
   min-width: 0;
+}
+
+/* The bottom row's slots (`row`), before the toolbar: one each, side by side, the newest nearest it; wrapped above it on
+   a narrow stage, never over it. */
+.row {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  align-items: end;
+  gap: var(--msui-space-2);
+  margin-right: var(--msui-space-2);
+  min-width: 0;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
 }
 
 /* The corner's toolbar. Hidden by the app (`toolbarShown` false: a stage that is not the active one): faded out and
@@ -158,6 +184,16 @@
   }
 }
 
+/* A bar in the corner's row (the selection bar, stage §2): the status on a row of its own above it, as compact, so a
+   message and its actions are never under the bar at any width (the shared rule: the status never shares a line with
+   the row). */
+.bottom:has(> .corner > .row > *) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "status status"
+    "chips corner";
+}
+
 /* Compact (`StageModel.compact`, its `compactWidth`): the status on a row of its own above the chips and the corner. */
 .stage[data-compact] {
   .bottom {
@@ -168,6 +204,7 @@
   }
 
   .chips {
+    min-width: 0;
     justify-content: flex-start;
   }
 }
@@ -175,4 +212,67 @@
 .overlays {
   position: absolute;
   inset: 0;
+}
+
+/* The top right (stage §2): one column below the band, the hover label (`top-right`) first, then the app's (legends),
+   stacked: they never overlap. Each its own width, at the right edge. */
+.topRight {
+  position: absolute;
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
+  right: var(--msui-stage-edge, var(--msui-space-2));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--msui-space-2);
+  max-width: min(calc(70 * var(--msui-unit)), 60%);
+}
+
+/* A tool's hint over the canvas (stage §3.3): a raised pill at the top centre, below the band, its text whole (it
+   wraps, never cut), an end button after it. In the canvas's ink: the overlay layer's theme. */
+.hint {
+  position: absolute;
+  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  left: 50%;
+  z-index: var(--msui-z-raised, 1);
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-2);
+  max-width: calc(100% - 2 * var(--msui-space-3));
+  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  transform: translateX(-50%);
+  width: max-content;
+}
+
+/* Whole: it wraps inside the pill's width, never fades nor cuts. */
+.hintText {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hintTitle {
+  font-weight: var(--msui-weight-strong);
+}
+
+.hintStatus {
+  color: var(--msui-text-muted);
+}
+
+/* The Escape key named, as a key cap: it ends the tool as Done does. */
+.hintKey {
+  flex: none;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+  color: var(--msui-text-muted);
+  font-family: inherit;
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-sm);
 }

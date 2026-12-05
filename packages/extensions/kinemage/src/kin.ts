@@ -2,6 +2,7 @@
  * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author ReliaSolve <russ@reliasolve.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { RuntimeContext, Task } from '@molstar/core/task';
@@ -21,11 +22,16 @@ import { Shape } from '@molstar/model/model/shape';
 import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
-import type { KinemageVisibilityState } from '@molstar/kinemage-extension/behavior';
+import type { KinemageVisibilityState } from '@molstar/kinemage-extension/model';
 
 export type KinData = {
   source: Kinemage;
   transforms?: Mat4[];
+  /**
+   * What is shown, in the data: a representation keeps the getter it was made with and is given new data on an update,
+   * so a getter reads the visibility from here (else from the one it was made with).
+   */
+  visibilityState?: KinemageVisibilityState;
 };
 
 function createKinShapePointsParams(kinemage?: Kinemage) {
@@ -512,7 +518,11 @@ function makePointsShapeGetter(visibilityState?: KinemageVisibilityState) {
     shape?: Shape<Points>,
   ) => {
     // Get our points, adding them from all of the entries in the dot lists
-    const { points: _points, colors, labels } = await getPoints(ctx, kinData.source, visibilityState);
+    const {
+      points: _points,
+      colors,
+      labels,
+    } = await getPoints(ctx, kinData.source, kinData.visibilityState ?? visibilityState);
 
     // Color function signature: (groupId: number, instanceId: number) => Color
     // For Lines the groupId corresponds to the line index (order added).
@@ -547,7 +557,12 @@ function makeLineShapeGetter(visibilityState?: KinemageVisibilityState) {
     shape?: Shape<Lines>,
   ) => {
     // Get our lines, adding them from all of the entries in the vector lists
-    const { lines: _lines, widths, colors, labels } = await getLines(ctx, kinData.source, visibilityState);
+    const {
+      lines: _lines,
+      widths,
+      colors,
+      labels,
+    } = await getLines(ctx, kinData.source, kinData.visibilityState ?? visibilityState);
 
     // Size function signature: (groupId: number, instanceId: number) => number
     // For Lines the groupId corresponds to the line index (order added).
@@ -592,7 +607,11 @@ function makeMeshShapeGetter(visibilityState?: KinemageVisibilityState) {
     props: PD.Values<KinShapeMeshParams>,
     shape?: Shape<Mesh>,
   ) => {
-    let { mesh: _mesh, colors, labels } = await getMesh(ctx, kinData.source, visibilityState);
+    let {
+      mesh: _mesh,
+      colors,
+      labels,
+    } = await getMesh(ctx, kinData.source, kinData.visibilityState ?? visibilityState);
     // Ensure that _mesh is not undifined before we pass it to Shape.create.  If it is undefined, create an empty mesh instead.
     if (!_mesh) {
       console.warn('No mesh could be created from the KIN data.  Creating an empty mesh instead.');
@@ -633,7 +652,12 @@ function makeSpheresShapeGetter(visibilityState?: KinemageVisibilityState) {
     shape?: Shape<Spheres>,
   ) => {
     // Build spheres geometry and collect per-center radii
-    const { spheres: _spheres, radii, colors, labels } = await getSpheres(ctx, kinData.source, visibilityState);
+    const {
+      spheres: _spheres,
+      radii,
+      colors,
+      labels,
+    } = await getSpheres(ctx, kinData.source, kinData.visibilityState ?? visibilityState);
 
     // size function signature: (groupId: number, instanceId: number) => number
     // For Spheres the groupId corresponds to the center index (order added).
@@ -676,7 +700,7 @@ export function shapePointsFromKin(
   return Task.create<ShapeProvider<KinData, Points, KinShapePointsParams>>('Kin Shape Points Provider', async (ctx) => {
     return {
       label: label ?? 'Points',
-      data: { source, transforms: params?.transforms },
+      data: { source, transforms: params?.transforms, visibilityState },
       params: createKinShapePointsParams(source),
       getShape: makePointsShapeGetter(visibilityState),
       geometryUtils: Points.Utils,
@@ -693,7 +717,7 @@ export function shapeLinesFromKin(
   return Task.create<ShapeProvider<KinData, Lines, KinShapeLinesParams>>('Kin Shape Lines Provider', async (ctx) => {
     return {
       label: label ?? 'Lines',
-      data: { source, transforms: params?.transforms },
+      data: { source, transforms: params?.transforms, visibilityState },
       params: createKinShapeLinesParams(source),
       getShape: makeLineShapeGetter(visibilityState),
       geometryUtils: Lines.Utils,
@@ -710,7 +734,7 @@ export function shapeMeshFromKin(
   return Task.create<ShapeProvider<KinData, Mesh, KinShapeMeshParams>>('Kin Shape Mesh Provider', async (ctx) => {
     return {
       label: label ?? 'Meshes',
-      data: { source, transforms: params?.transforms },
+      data: { source, transforms: params?.transforms, visibilityState },
       params: createKinShapeMeshParams(source),
       getShape: makeMeshShapeGetter(visibilityState),
       geometryUtils: Mesh.Utils,
@@ -729,7 +753,7 @@ export function shapeSpheresFromKin(
     async (ctx) => {
       return {
         label: label ?? 'Spheres',
-        data: { source, transforms: params?.transforms },
+        data: { source, transforms: params?.transforms, visibilityState },
         params: createKinShapeSpheresParams(source),
         getShape: makeSpheresShapeGetter(visibilityState),
         geometryUtils: Spheres.Utils,

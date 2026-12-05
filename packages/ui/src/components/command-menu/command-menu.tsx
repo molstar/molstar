@@ -6,7 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { effect, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import { deepActiveElement, effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import { placeWhenLaid } from './place.js';
+import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { ListMode } from './list.js';
@@ -23,6 +25,17 @@ export type {
   CommandViewProps,
 } from './types.js';
 
+/** An anchored menu's place: under the anchor, its left edge on the anchor's, kept inside the scrim. */
+function placeUnder(scrim: HTMLElement, menu: HTMLElement | undefined, anchor: Element) {
+  if (!menu) return;
+  const box = scrim.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect();
+  const left = Math.max(0, Math.min(at.left - box.left, box.width - menu.offsetWidth));
+  menu.style.position = 'absolute';
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(0, at.bottom - box.top)}px`;
+}
+
 /**
  * The command menu (commands §5): a modal dialog over its positioned container (a scrim fills it; the content behind
  * stays visible for previews). Empty, it browses (Recent, groups, categories); typed, it searches; a command with
@@ -36,19 +49,73 @@ export function CommandMenu(props: CommandMenuProps) {
   onCleanup(manager.want());
   // The words the assistant proposed the open sentence from, until it closes.
   const proposed = state<string | undefined>(undefined);
+  // Its own sentence: the `done` of that invocation's run closes the menu, nothing else's (a key's, a host's, the run
+  // that opened the menu; commands §5.1). Back to the list without a run, it is forgotten (the manager closes the
+  // invocation before it reports, so a run's `done` is matched by its result).
+  let sentence: CommandInvocation<any> | undefined;
   effect(manager.active, (a) => {
-    if (!a) proposed.set(undefined);
+    if (!a) {
+      proposed.set(undefined);
+      if (sentence && sentence.state.value.result === undefined) sentence = undefined;
+    } else sentence = a;
   });
   effect(manager.outcomes, (o) => {
-    if (o.kind === 'done') props.onClose();
+    if (o.kind !== 'done' || !sentence || sentence.state.value.result !== o.result) return;
+    sentence = undefined;
+    props.onClose();
   });
   onCleanup(() => manager.close());
-  const restore = rememberFocus();
+  // where the focus goes when what opened it went (a run removed it): the host's, else nowhere (commands §5.1)
+  const fallback = () => props.returnFocus?.() ?? undefined;
+  const restore = rememberFocus(fallback);
+  // what opened it: under `passThrough` the focus may have gone to nothing (a press on the canvas leaves it on the
+  // page's body), and closing gives it back there too (commands §5.1)
+  const opener = deepActiveElement();
   let menu: HTMLElement | undefined;
-  onCleanup(() => restore(menu));
+  onCleanup(() => {
+    const now = deepActiveElement();
+    if (props.passThrough && (!now || now === now.ownerDocument.body)) {
+      const to = opener?.isConnected ? opener : fallback();
+      if (to?.isConnected) {
+        to.focus({ preventScroll: true });
+        return;
+      }
+    }
+    restore(menu);
+  });
+  const anchored = props.placement === 'anchored' && props.anchor ? props.anchor : undefined;
+  // centred on what it commands (`within`: a stage, else the scrim, which fills it), once laid out and at each resize
+  const centre = (scrim: HTMLElement) => {
+    if (anchored || !props.within) return;
+    placeWhenLaid(
+      () => ({
+        scrim: scrim.getBoundingClientRect(),
+        target: (props.within?.(scrim) ?? scrim).getBoundingClientRect(),
+      }),
+      (box) => {
+        if (!menu) return;
+        menu.style.position = 'absolute';
+        menu.style.left = `${box.left}px`;
+        menu.style.top = `${box.top}px`;
+        menu.style.width = `${box.width}px`;
+      },
+      (retry) => requestAnimationFrame(retry),
+      props.narrowBelow !== undefined ? { narrowBelow: props.narrowBelow } : {},
+    );
+  };
   return (
     <div
-      class={classes.scrim}
+      class={props.passThrough ? `${classes.scrim} ${classes.through}` : classes.scrim}
+      data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
+      ref={(scrim: HTMLElement) => {
+        // Anchored: under its button, inside the container (commands §5.1).
+        if (anchored) queueMicrotask(() => placeUnder(scrim, menu, anchored));
+        else if (props.within) {
+          // after layout (the scrim connected, its stage sized); again whenever the scrim (the stage's size) changes
+          requestAnimationFrame(() => centre(scrim));
+          observeResize(scrim, () => centre(scrim));
+        }
+      }}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) props.onClose();
       }}
@@ -56,13 +123,14 @@ export function CommandMenu(props: CommandMenuProps) {
       <div
         class={classes.menu}
         role="dialog"
-        aria-modal="true"
+        // not modal while what is behind stays usable (`passThrough`): no aria-modal, no Tab trap
+        aria-modal={props.passThrough ? undefined : 'true'}
         aria-label="Commands"
         ref={(el) => {
           menu = el;
         }}
         onKeyDown={(e) => {
-          trapTab(e, e.currentTarget);
+          if (!props.passThrough) trapTab(e, e.currentTarget);
           // Escape anywhere in the menu not taken by what has the focus (a select's list) closes it.
           if (e.key !== 'Escape' || e.defaultPrevented) return;
           e.preventDefault();
@@ -78,6 +146,7 @@ export function CommandMenu(props: CommandMenuProps) {
               proposed={proposed.asReadonly}
               onClose={props.onClose}
               {...(props.direct ? { direct: true } : {})}
+              {...(props.openIn ? { openIn: props.openIn } : {})}
               {...(props.forms?.[invocation.command.id] ? { form: props.forms[invocation.command.id] } : {})}
               {...(props.fieldViews ? { fieldViews: props.fieldViews } : {})}
             />

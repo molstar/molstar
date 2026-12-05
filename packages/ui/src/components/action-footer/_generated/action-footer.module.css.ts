@@ -12,8 +12,10 @@ export const classes = {
   'apply': 'msui-action-footer-apply',
   'footer': 'msui-action-footer-footer',
   'info': 'msui-action-footer-info',
+  'reason': 'msui-action-footer-reason',
   'reset': 'msui-action-footer-reset',
   'secondary': 'msui-action-footer-secondary',
+  'secondaryLabel': 'msui-action-footer-secondaryLabel',
   'spin': 'msui-action-footer-spin',
 } as const;
 
@@ -42,7 +44,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
     outline-offset: -2px;
   }
 
-  &:disabled {
+  &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
   }
@@ -86,7 +88,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   flex: none;
   margin-inline-start: auto;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-accent-strong);
 
     & > span {
@@ -97,11 +99,17 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
 }
 
 .msui-action-footer-secondary {
+  min-width: 0;
   padding-inline: var(--msui-control-inset);
   color: var(--msui-text-muted);
-  flex: none;
+  flex: 0 auto;
 
-  &:hover:not(:disabled) {
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-text);
 
     & > span {
@@ -109,6 +117,12 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
       text-decoration: underline;
     }
   }
+}
+
+.msui-action-footer-secondaryLabel {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .msui-action-footer-footer:not(:has(.msui-action-footer-info)) .msui-action-footer-secondary {
@@ -133,6 +147,15 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   .msui-action-footer-spin {
     animation-duration: 2.7s;
   }
+}
+
+.msui-action-footer-reason {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
 }
 }
 `);

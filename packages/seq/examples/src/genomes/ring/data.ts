@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 
-// The genome ring's data (the showcase of `@molstar/seqx-ext-rondo`): GRCh38's chromosomes by their lengths (facts from
+// The genome ring's data (the showcase of `@molstar/seq-ext-rondo`): GRCh38's chromosomes by their lengths (facts from
 // the GRC's assembly report, typed here: no file, no fetch), a seeded generator of links between them (60 % within a
 // chromosome with a distance decay, 40 % between, a few named translocations, made up, and the contacts about them; a
 // `type`, strands, a `q`, a fusion's genes), written held

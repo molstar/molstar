@@ -6,10 +6,10 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import { hashNode, type Node } from '@molstar/core/repr/tree';
-import { DataStore, openSeq, type Wanter } from '@molstar/seqx-core/data';
-import { addRefPatch, checkSeqLang, SeqLanguage } from '@molstar/seqx-core/lang';
-import { resolveAddressIn } from '@molstar/seqx-core/query';
-import { buildOverlay, overlayQueryModel, resolveSpec } from '@molstar/seqx-core/resolve';
+import { DataStore, openSeq, type Wanter } from '@molstar/seq-core/data';
+import { addRefPatch, checkSeqLang, SeqLanguage } from '@molstar/seq-core/lang';
+import { resolveAddressIn } from '@molstar/seq-core/query';
+import { buildOverlay, overlayQueryModel, resolveSpec } from '@molstar/seq-core/resolve';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { build as bookmarksSpec } from '../p53/bookmarks.js';
 import { GeneOffset, RegionSource, RegionSystem, regionData } from '../p53/region.js';

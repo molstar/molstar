@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { openAlignment } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rowsSystemOf } from '@molstar/seqx-core/resolve';
+import { openAlignment } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rowsSystemOf } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, hitView, Passes, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

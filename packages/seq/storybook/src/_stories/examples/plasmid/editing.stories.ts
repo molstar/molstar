@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, PlasmidViews } from '@molstar/seqx-examples';
+import { type ExampleView, PlasmidViews } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -23,7 +23,7 @@ const BlaStart = 2311;
 const BlaEnd = 486;
 
 class PlasmidEditingRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-plasmid-editing-root';
+  static readonly tag = 'seq-plasmid-editing-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

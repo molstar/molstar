@@ -6,9 +6,9 @@
 
 // @module-tag medium
 
-import { location } from '@molstar/seqx-core/query';
-import { ComplexViews } from '@molstar/seqx-examples';
-import { ComplexAddress } from '@molstar/seqx-examples/complex/units';
+import { location } from '@molstar/seq-core/query';
+import { ComplexViews } from '@molstar/seq-examples';
+import { ComplexAddress } from '@molstar/seq-examples/complex/units';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { linkFake } from '../compose.js';
 import { fakeClock, openView, tableOf } from './open.js';

@@ -5,10 +5,10 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { delayedRuntime, type StoreClock } from '@molstar/seqx-core/data';
-import { createSeqSpec, ideogramNavigator } from '@molstar/seqx-core/lang';
-import { BedFormats, BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { delayedRuntime, type StoreClock } from '@molstar/seq-core/data';
+import { createSeqSpec, ideogramNavigator } from '@molstar/seq-core/lang';
+import { BedFormats, BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { withRecordedPages } from '../recorded-pages.js';
 import {
   Chr17Length,

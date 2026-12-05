@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { PluginStateObject } from '@molstar/plugin/state/objects';
@@ -219,3 +220,6 @@ export const ChemicalComponentPreset = StructureRepresentationPresetProvider({
     return { components, representations };
   },
 });
+
+/** The hierarchy preset's superposition, by two structures' cells, for Struct*'s port (the package's `_spec`). */
+export const ChemicalComponentSuperposition = { positions: getPositionTables, transform };

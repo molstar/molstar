@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer } from '../viewer.js';

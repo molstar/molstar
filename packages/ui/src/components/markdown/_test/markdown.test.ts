@@ -41,6 +41,52 @@ describe('Markdown', () => {
   });
 });
 
+describe('button links', () => {
+  it('[[label]](!cmd) is a button-styled link the host runs; [label](!cmd) is unchanged', () => {
+    const calls: string[] = [];
+    const host: MarkdownHost = {
+      link: (href) => (href.startsWith('!') ? (e) => calls.push(`${href} ${e}`) : undefined),
+    };
+    const el = Markdown({
+      source: 'Go\n\n[[**⏵ Play**]](!play-snapshots) [[Stop]](!stop-animation) and [plain](!next-snapshot=1)',
+      host,
+    });
+    expect(el.textContent).not.toContain('](');
+    expect(el.textContent).not.toContain('[');
+    const [play, stop, plain] = [...el.querySelectorAll('a')];
+    expect(play.textContent).toBe('⏵ Play');
+    expect(play.querySelector('strong')).not.toBeNull();
+    expect(play.className).toBe(stop.className);
+    expect(play.className).not.toBe('');
+    expect(plain.className).toBe('');
+    play.click();
+    stop.click();
+    plain.click();
+    expect(calls).toEqual(['!play-snapshots click', '!stop-animation click', '!next-snapshot=1 click']);
+  });
+
+  it('a button link to a non-command goes to onLink like a link', () => {
+    const links: string[] = [];
+    const el = Markdown({ source: '[[Go]](#key)', onLink: (h) => links.push(h) });
+    el.querySelector('a')!.click();
+    expect(links).toEqual(['#key']);
+  });
+});
+
+describe('link destinations', () => {
+  it('hold balanced parentheses (a MolScript query left unencoded), nested; unbalanced ends at the first )', () => {
+    const href = '!query=(sel.atom.atom-groups%20%3Aresidue-test%20(%3D%20atom.label_entity_id%201))&lang=mol-script';
+    const links: string[] = [];
+    const el = Markdown({ source: `Compare [whale](${href}) and [b](#k) (aside).`, onLink: (h) => links.push(h) });
+    expect(el.textContent).toBe('Compare whale and b (aside).');
+    const [whale, b] = [...el.querySelectorAll('a')];
+    whale.click();
+    b.click();
+    expect(links).toEqual([href, '#k']);
+    expect(Markdown({ source: '[x](a(b)' }).textContent).toBe('[x](a(b)');
+  });
+});
+
 describe('emphasis', () => {
   it('holds links and code: a command link in bold goes to the host', () => {
     const calls: string[] = [];
@@ -139,6 +185,82 @@ describe('Markdown with a host', () => {
     expect(web.target).toBe('_blank');
   });
 
+  it('a host link: the focus is enter and blur leave (Enter is the click); leave once, however it goes', () => {
+    const events: string[] = [];
+    const el = Markdown({ source: '[pocket](!a)', host: { link: () => (event) => events.push(event) } });
+    document.body.append(el);
+    const a = el.querySelector('a')!;
+    a.focus();
+    a.dispatchEvent(new Event('pointerenter'));
+    a.blur();
+    a.dispatchEvent(new Event('pointerleave'));
+    expect(events).toEqual(['enter', 'leave']);
+    el.remove();
+  });
+
+  it('on touch a tap is the click; a link that only highlights shows it until the next press elsewhere', () => {
+    const events: string[] = [];
+    const hover = Object.assign((event: string) => events.push(`hover ${event}`), { hoverOnly: true });
+    const el = Markdown({
+      source: '[lig](!h) [site](!f)',
+      host: { link: (href) => (href === '!h' ? hover : (event) => events.push(`focus ${event}`)) },
+    });
+    document.body.append(el);
+    const [lig, site] = [...el.querySelectorAll('a')];
+    const touch = (target: Element, type: string) => {
+      const e = new Event(type, { bubbles: true }) as Event & { pointerType: string };
+      e.pointerType = 'touch';
+      target.dispatchEvent(e);
+    };
+    touch(site, 'pointerenter');
+    touch(site, 'pointerdown');
+    site.click();
+    touch(lig, 'pointerdown');
+    lig.click();
+    expect(events).toEqual(['focus click', 'hover enter']);
+    touch(document.body, 'pointerdown');
+    expect(events).toEqual(['focus click', 'hover enter', 'hover leave']);
+    el.remove();
+  });
+
+  it('a link the host marks inert or blocked is muted text with its reason, running nothing', () => {
+    const links: string[] = [];
+    const el = Markdown({
+      source: '[the heme](#cofactor) [remove](!cmd=scene.remove)',
+      onLink: (href) => links.push(href),
+      host: {
+        link: (href) =>
+          href === '#cofactor'
+            ? { state: 'inert', reason: 'No snapshot "cofactor"' }
+            : { state: 'blocked', reason: '`scene.remove` is not safe for links' },
+      },
+    });
+    expect(el.querySelector('a')).toBeNull();
+    const [inert, blocked] = [...el.querySelectorAll<HTMLElement>('[data-link-state]')];
+    expect(inert.textContent).toBe('the heme');
+    expect(inert.dataset.linkState).toBe('inert');
+    expect(inert.dataset.tip).toBe('No snapshot "cofactor"');
+    expect(blocked.dataset.linkState).toBe('blocked');
+    expect(blocked.getAttribute('aria-description')).toContain('not safe');
+    expect(blocked.tabIndex).toBe(0);
+    inert.click();
+    expect(links).toEqual([]);
+  });
+
+  it('maxImageHeight bounds an image; a click or Enter shows it whole and bounds it again', () => {
+    const el = Markdown({ source: '![fold](data:image/png;base64,AA)', maxImageHeight: 320 });
+    const img = el.querySelector('img')!;
+    expect(img.style.getPropertyValue('--md-image-max')).toBe('320px');
+    expect(img.getAttribute('aria-expanded')).toBe('false');
+    img.click();
+    expect(img.getAttribute('aria-expanded')).toBe('true');
+    img.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(img.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      Markdown({ source: '![x](data:image/png;base64,AA)' }).querySelector('img')!.hasAttribute('data-bounded'),
+    ).toBe(false);
+  });
+
   it('resolves images through the host: a URL, a promise of one, an element; another origin only on opt-in', async () => {
     const swatch = document.createElement('span');
     let resolve!: (url: string) => void;
@@ -160,8 +282,7 @@ describe('Markdown with a host', () => {
     expect(a.alt).toBe('A');
     expect(b.hidden).toBe(true);
     resolve('data:image/png;base64,BB');
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(b.getAttribute('src')).toBe('data:image/png;base64,BB');
     expect(b.hidden).toBe(false);
     expect(el.contains(swatch)).toBe(true);

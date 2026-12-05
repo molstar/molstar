@@ -10,8 +10,8 @@
 // second axis drawn in the emphasis passes, reused buffers against fresh ones.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   AxisTransform,

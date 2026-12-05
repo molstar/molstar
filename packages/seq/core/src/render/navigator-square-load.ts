@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ResolvedView } from '@molstar/seqx-core/view';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import { isSquareNavigator } from './navigator-square-kind.js';
 
 // The square's door (_spec/README.md "Render", Navigators, The square: lazy): `navigator-square.ts` and what it imports

@@ -12,7 +12,7 @@
 // evaluated: a filter's result a subset of its prefix, of its type; a combinator's operands one type.
 
 import type { Node, Value } from '@molstar/core/repr/tree';
-import { isExtensionName } from '@molstar/seqx-core/lang';
+import { isExtensionName } from '@molstar/seq-core/lang';
 import { ExpressionKinds, type ExprValue, type QueryOperator } from './expressions.js';
 import type { QueryModel, PropertyRead } from './model.js';
 import {

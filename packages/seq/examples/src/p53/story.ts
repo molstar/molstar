@@ -6,8 +6,8 @@
 
 import { applyPatch, type Op } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { StepApplyOptions, type StepInput, storeSteps, withSteps } from '@molstar/seqx-core/story';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { StepApplyOptions, type StepInput, storeSteps, withSteps } from '@molstar/seq-core/story';
 import { addDomains, conservation, P53 } from './data.js';
 
 // p53 as a story: four steps over its tracks, each a view of the protein and a small change of the spec (a track's

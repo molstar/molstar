@@ -34,7 +34,7 @@ describe('formFields', () => {
     expect(fields.map((f) => [f.id, f.kind, f.label, f.required])).toEqual([
       ['label', 'text', 'Label', true],
       ['representation', 'select', 'Representation', true],
-      ['wholeResidues', 'boolean', 'Whole Residues', true],
+      ['wholeResidues', 'boolean', 'Whole residues', true],
       ['radius', 'slider', 'Radius', true],
       ['count', 'number', 'Count', true],
       ['note', 'text', 'Note', false],

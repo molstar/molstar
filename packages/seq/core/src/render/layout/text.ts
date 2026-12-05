@@ -13,9 +13,9 @@
 // `section.maxPx` and scrolls inside its box; an export lays out every line (`figure`).
 
 import { issueOf, type Value } from '@molstar/core/repr/tree';
-import { DefaultNumbering, findNumbering, type NumberingOf } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import { DefaultNumbering, findNumbering, type NumberingOf } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, type PassWriter } from '../draw-lists.js';
@@ -43,6 +43,13 @@ export interface TextParams {
   readonly height?: number;
   /** `height: content`: the whole content, no `section.maxPx` cap. */
   readonly heightContent?: boolean;
+  /**
+   * The host's (never the spec's): no `height` and a page height to fill (`FrameInput.fillHeight`): its content up to
+   * it, else up to `section.maxPx`.
+   */
+  readonly heightFill?: boolean;
+  /** The host's (`FrameInput.textDensity: compact`): shorter lines (its bands, their gaps, the gap between lines). */
+  readonly compact?: boolean;
 }
 
 export function textParams(params: Readonly<Record<string, Value>>): TextParams {
@@ -60,6 +67,28 @@ export function textParams(params: Readonly<Record<string, Value>>): TextParams 
     ...(height !== undefined ? { height } : {}),
     ...(params.height === 'content' ? { heightContent: true } : {}),
   };
+}
+
+/** A text's params with the host's (`FrameInput.fillHeight`, `textDensity`) over the spec's. */
+function hostParams(
+  params: TextParams,
+  ctx: { readonly fillHeight?: number; readonly textDensity?: 'regular' | 'compact' },
+): TextParams {
+  const fill = ctx.fillHeight !== undefined && params.height === undefined && !params.heightContent;
+  const compact = ctx.textDensity === 'compact';
+  return fill || compact
+    ? { ...params, ...(fill ? { heightFill: true } : {}), ...(compact ? { compact } : {}) }
+    : params;
+}
+
+/** A compact text: the gap between lines and between a line's bands, px, and the share of a band's height kept. */
+const CompactLineGap = 4;
+const CompactBandGap = 1;
+const CompactShare = 0.7;
+
+/** A band's height in a compact text: `CompactShare` of it, at least a letter's cell plus 2 px where it was taller. */
+function compactHeight(h: number, cell: number): number {
+  return Math.max(Math.min(h, cell + 2), Math.round(h * CompactShare));
 }
 
 /** The least px a position a text shows: its letters' threshold (a text shows letters, EC-116). */
@@ -205,6 +234,15 @@ export function unitsPerLineOf(avail: number, cell: number, group: number, gap: 
   return Math.max(1, Math.floor(avail / cell));
 }
 
+/**
+ * A text's box cap past which its lines scroll: filling (`heightFill`) the page height the host gives below its top,
+ * else `section.maxPx`.
+ */
+function textCap(params: TextParams, fill: number | undefined, top: number, config: RenderConfig): number {
+  if (!params.heightFill || fill === undefined) return config.section.maxPx;
+  return Math.max(0, fill - top - config.inset);
+}
+
 /** Line `l`'s first display unit. */
 export function lineStart(g: Pick<TextGeometry, 'starts' | 'unitsPerLine'>, l: number): number {
   return g.starts ? g.starts[l] : l * g.unitsPerLine;
@@ -294,15 +332,17 @@ export function textGeometry(
       : undefined;
   const lines = starts ? Math.max(1, starts.length) : Math.max(1, Math.ceil(total / unitsPerLine));
   const labelRow = params.groupLabels === 'above' && group > 0 ? fontSize(numberFont) + 2 : 0;
+  // compact: each band a share of its height (never under a letter's cell for the letters), tighter gaps
+  const bandH = params.compact ? heights.map((h) => compactHeight(h, cell)) : heights;
   const bandTops = new Float64Array(heights.length);
   const bandPads = new Float64Array(2 * heights.length);
   if (pads) bandPads.set(pads.slice(0, bandPads.length));
   let y = labelRow;
   for (let j = 0; j < heights.length; j++) {
-    if (j) y += t.bandGap;
+    if (j) y += params.compact ? CompactBandGap : t.bandGap;
     // a band inside its well: its padding above and below
     bandTops[j] = y + bandPads[2 * j];
-    y += bandPads[2 * j] + heights[j] + bandPads[2 * j + 1];
+    y += bandPads[2 * j] + bandH[j] + bandPads[2 * j + 1];
   }
   return {
     total,
@@ -320,10 +360,10 @@ export function textGeometry(
     lineWidth: full,
     labelRow,
     bandTops,
-    bandHeights: heights,
+    bandHeights: bandH,
     bandPads,
     lineHeight: y,
-    lineGap: t.lineGap,
+    lineGap: params.compact ? CompactLineGap : t.lineGap,
     numberFont,
     params,
   };
@@ -509,7 +549,7 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
   place(section, ctx, viewport, prev) {
     const p = prev ?? new TextPlacement();
     const { config } = ctx;
-    const params = textParams(section.params);
+    const params = hostParams(textParams(section.params), ctx);
     const g = textGeometry(
       ctx.axis.total,
       params,
@@ -550,7 +590,9 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     const figure = ctx.figure === true;
     // its content's up to `section.maxPx` (a host sizing its canvas to the content reads it), or its `height`
     const boxOf = () =>
-      figure || params.heightContent ? content() : (params.height ?? Math.min(content(), config.section.maxPx));
+      figure || params.heightContent
+        ? content()
+        : (params.height ?? Math.min(content(), textCap(params, ctx.fillHeight, top, config)));
     let boxH = boxOf();
     const from = figure ? 0 : first;
     let y = figure ? top : top - frac * p.heights[first];
@@ -669,7 +711,7 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     return p;
   },
   followWindow(section, axis, viewport, ctx) {
-    const params = textParams(section.params);
+    const params = hostParams(textParams(section.params), ctx);
     const g = textGeometry(
       axis.total,
       params,
@@ -685,7 +727,7 @@ export const TextLayout: SectionLayoutType<TextPlacement> = {
     const pitch = g.lineHeight + g.lineGap;
     const boxH = params.heightContent
       ? g.laid * pitch
-      : (params.height ?? Math.min(g.laid * pitch, ctx.config.section.maxPx));
+      : (params.height ?? Math.min(g.laid * pitch, textCap(params, ctx.fillHeight, 0, ctx.config)));
     lineFrac(g, Math.max(0, Math.min(viewport?.start ?? 0, g.total)), LineFrac);
     const first = LineFrac.line;
     const lines = Math.max(1, Math.ceil(boxH / pitch + LineFrac.frac));

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { itWithin } from '@molstar/test-harness/timing';
 import { beforeAll, describe, expect } from 'vitest';
 import type { ViewLayout } from '../index.js';

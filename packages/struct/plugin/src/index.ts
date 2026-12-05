@@ -1,0 +1,224 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin, Names): the types, the minimal
+// spec and its features, `createStructPlugin` and the stock values a host writes. The default spec and the optional
+// features are `@molstar/struct-plugin/default`, apart so a minimal bundle never reaches them; `toLoci` is
+// `@molstar/struct-plugin/loci`; the testing entry `@molstar/struct-plugin/testing`; the Node renderer's canvas host
+// `@molstar/struct-plugin/engine/canvas-host` (`headlessCanvasHost`), apart so a browser bundle never resolves the native
+// modules.
+
+export { defineCommands } from './commands/types.js';
+export type {
+  RunScope,
+  SceneDiff,
+  StructCommand,
+  StructCommandContext,
+  StructCommandReturn,
+  StructModels,
+  StructOrigin,
+  StructResult,
+  StructRunOptions,
+} from './commands/types.js';
+export type { CheckpointLevel } from './commands/checkpoint.js';
+export type { RunGuard } from './commands/runner.js';
+export type {
+  ApiFn,
+  ArgsOf,
+  DryRunOf,
+  ResultOf,
+  RunRest,
+  RunResult,
+  StructApi,
+  StructCommandId,
+  StructCommandManager,
+  StructCommandTable,
+  StructDryRunTable,
+  StructGroupScope,
+} from './commands/table.js';
+export {
+  applyConfigPatch,
+  type ConfigPatch,
+  type CoreConfig,
+  DefaultStructPluginConfig,
+  type ExtensionConfigs,
+  type StructPluginConfig,
+  type StructPluginConfigPatch,
+} from './config.js';
+export type { CanvasHost } from './engine/canvas-host.js';
+export type {
+  StructMediaPlayer,
+  StructMediaPort,
+  StructMediaSource,
+  StructMediaState,
+} from './engine/ports.js';
+export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
+export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
+export { loadCodeCatalog, StructCodeCatalog } from './reporting/codes.js';
+export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
+export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
+export type {
+  CanvasEvent,
+  ClickEvent,
+  DragEvent,
+  EventFilter,
+  FrameEvent,
+  HoverEvent,
+  InteractionSurface,
+  KeyEvent,
+  StructEvents,
+  StructOn,
+} from './events/types.js';
+export type { LabelFormat } from './events/config.js';
+export { escapeHtml, type LabelContext, type LabelLine, type LabelProvider, lineText } from './models/hover-labels.js';
+export type { HoverState, StructHoverModel } from './models/hover.js';
+export type { HighlightChannel, HighlightMark, StructHighlightModel } from './models/highlight.js';
+export type {
+  NamedSelection,
+  NodeSelected,
+  SelectionEntry,
+  SelectionSummary,
+  StructSelectionModel,
+} from './selection/model.js';
+export { LevelWords, noAtomsReason } from './selection/kind-words.js';
+export type {
+  Address,
+  Counts,
+  Granularity,
+  IndexRanges,
+  NodeKind,
+  NodeLevel,
+  NodePart,
+  ParticlesLevel,
+  QueryLanguage,
+  QueryLanguageEntry,
+  ResolvedTarget,
+  SelectionKind,
+  SelectionLevels,
+  ShapeLevel,
+  Target,
+  TargetInput,
+  TargetKeyword,
+  TargetReader,
+  VolumeLevel,
+} from './selection/types.js';
+export {
+  type BuiltInFeature,
+  type FeatureDisposal,
+  featureWithOptions,
+  type LazyStructExtension,
+  lazy,
+  type StructExtension,
+  type StructExtensionCommands,
+  type StructExtensionContext,
+  type StructFeature,
+  type StructFeatureContext,
+  type StructPluginSpec,
+  type StructRunById,
+} from './spec.js';
+export type { BuiltInFeatureId, SequenceTrackProvider, StructAssetsContext, StructOverrides } from './spec.js';
+
+// the minimal spec and its features (the default ones are `/default`'s)
+export { MinimalStructPluginSpec } from './spec-minimal.js';
+export { Camera, type SavedView } from './features/camera/index.js';
+export { Canvas } from './features/canvas/index.js';
+export { Component } from './features/component/index.js';
+export { Core } from './features/core/index.js';
+export type { ActiveTool, StructTool, ToolLevel, ToolRun } from './features/tools/tool.js';
+export { Data, type DataOptions } from './features/data/index.js';
+export { DataLoads } from './features/data-loads/index.js';
+export { Export } from './features/export/index.js';
+export { Look, type LookOptions } from './features/look/index.js';
+export { LookParams, type LookValues } from './features/look/look-defaults.js';
+export { Representation, type RepresentationOptions } from './features/representation/index.js';
+export { Scene, type SceneNodeParams, type ScenePick, type ScenePickArgs } from './features/scene/index.js';
+export { sceneDisplayLabels } from './models/scene-labels.js';
+export { Security } from './features/security/index.js';
+export { Settings } from './features/settings/index.js';
+export { Structure } from './features/structure/index.js';
+export type { StructurePropertyRow } from './features/structure/index.js';
+export { Session } from './session/index.js';
+
+// the stock values: the engine's entries `Data.with` and `Representation.with` take, the pure presets
+export type { PluginRegistryEntry } from '@molstar/plugin/spec';
+export { Mmcif as MmcifFormat } from '@molstar/plugin/state/formats/trajectory/mmcif';
+export { BallAndStick as BallAndStickRepr } from '@molstar/plugin/registry/structure/ball-and-stick';
+export { Cartoon as CartoonRepr } from '@molstar/plugin/registry/structure/cartoon';
+export { Spacefill as SpacefillRepr } from '@molstar/plugin/registry/structure/spacefill';
+export {
+  AtomicDetailPreset,
+  type AutoRule,
+  autoPreset,
+  CommonPresetParams,
+  type CommonPresetValues,
+  component,
+  EmptyPreset,
+  PolymerAndLigandPreset,
+  PolymerCartoonPreset,
+  type PresetResult,
+  type PresetRun,
+  PurePresets,
+  repr,
+  type StructPreset,
+  type StructureFacts,
+} from './features/look/presets.js';
+
+// the names a host's parts write: behaviors, scene and session kinds, v5 translators, ports, formats
+export type {
+  BehaviorId,
+  BehaviorInfo,
+  BehaviorOverride,
+  BehaviorParams,
+  BehaviorTrigger,
+  Bindings,
+  EventOf,
+  KeyTable,
+  StructBehavior,
+  StructBehaviorContext,
+  StructBehaviorParamsContext,
+  StructBehaviors,
+  StructBehaviorTable,
+  StructEventKind,
+  StructEventTable,
+} from './behaviors/types.js';
+export type {
+  CellView,
+  Ref,
+  SceneKind,
+  SceneModel,
+  SceneNode,
+  SceneNodeKind,
+  SceneSaccharide,
+  SnfgShape,
+} from './models/scene-types.js';
+export type {
+  SavedFile,
+  SessionKind,
+  SessionLevel,
+  SessionNode,
+  SessionOpenReport,
+  V5Cell,
+  V5Translator,
+  V5TranslatorContext,
+} from './session/types.js';
+export type { SessionModel } from './session/index.js';
+export type { SessionSummary } from './session/summary.js';
+export {
+  type AssetManagerProvider,
+  type AssetReadSeam,
+  bytesFileSink,
+  type ClockStepper,
+  type HoldableClock,
+  memoryStorage,
+  type StructClock,
+  type StructFile,
+  type StructFileSink,
+  type StructStorage,
+} from './engine/ports.js';
+export type { LoadAction, LoadEvent, LoadResult, StructFormat } from './load/types.js';
+export type { HostSecurityDefaults, StructSecurityPolicy } from './security/policy.js';
+export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './features/export/plan.js';
+export type { LinkCommand } from './features/snapshots/links.js';

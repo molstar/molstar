@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GlobinsViews } from '@molstar/seqx-examples';
+import { GlobinsViews } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -23,7 +23,7 @@ const Mono = 'margin: 0; font: var(--msui-text-xs) / var(--msui-leading-xs) var(
 type Edit = 'family' | 'folded' | 'hemoglobin';
 
 class GlobinsEditingRoot extends UiElement<Edit> {
-  static readonly tag = 'seqx-globins-editing-root';
+  static readonly tag = 'seq-globins-editing-root';
 
   protected render(id: Edit): HTMLElement {
     const view = GlobinsViews.find((v) => v.id === id)!;

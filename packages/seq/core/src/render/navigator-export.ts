@@ -5,8 +5,8 @@
  */
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { Want } from '@molstar/seq-core/data';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { DrawLists } from './draw-lists.js';
 import type { Overlay } from './layer-type.js';
 import {

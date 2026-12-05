@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { withoutTitle } from '../stepper-model.js';
+import { headingRepeatsTitle, withoutTitle } from '../stepper-model.js';
 
 // A step's description without a first heading that only repeats its title (the card's bar shows the title).
 
@@ -38,5 +38,19 @@ describe('a description without its repeated title', () => {
     expect(withoutTitle(tbp, 'TBP: Arginine [2/5]')).toBe(tbp);
     const conserved = '### TATA-Binding Protein Is Highly Conserved in Eukaryotes\nText';
     expect(withoutTitle(conserved, 'TBP: Highly Conserved in Eukaryotes [1/2]')).toBe(conserved);
+  });
+});
+
+describe('a heading that repeats the title (the card drops its title, keeps the heading)', () => {
+  it('trimmed, case and whitespace aside, either one a prefix of the other', () => {
+    expect(headingRepeatsTitle('#  ATP   binding \n\nText', 'atp binding')).toBe(true);
+    expect(headingRepeatsTitle('## ATP Binding', 'ATP Binding [1/2]')).toBe(true);
+    expect(headingRepeatsTitle('# The Birth of a Rogue Kinase, in four acts', 'The birth of a rogue kinase')).toBe(
+      true,
+    );
+    expect(headingRepeatsTitle('# Something else', 'ATP Binding')).toBe(false);
+    expect(headingRepeatsTitle('No heading', 'No heading')).toBe(false);
+    expect(headingRepeatsTitle('# Title', '')).toBe(false);
+    expect(headingRepeatsTitle(undefined, 'Title')).toBe(false);
   });
 });

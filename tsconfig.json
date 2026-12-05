@@ -14,9 +14,6 @@
       "path": "./apps/viewer"
     },
     {
-      "path": "./apps/prism-viewer"
-    },
-    {
       "path": "./cli/chem-comp-dict"
     },
     {
@@ -31,8 +28,12 @@
     {
       "path": "./cli/mvs-render"
     },
-    { "path": "./cli/particle-pack" },
-    { "path": "./cli/seqx-render" },
+    {
+      "path": "./cli/particle-pack"
+    },
+    {
+      "path": "./cli/seq-render"
+    },
     {
       "path": "./packages/mvs/builder"
     },
@@ -80,9 +81,6 @@
     },
     {
       "path": "./examples/canvas-host"
-    },
-    {
-      "path": "./examples/minimal-prism-viewer"
     },
     {
       "path": "./examples/mvs-stories"
@@ -205,21 +203,6 @@
       "path": "./packages/plugin/ui"
     },
     {
-      "path": "./packages/ai"
-    },
-    {
-      "path": "./packages/prism/ui"
-    },
-    {
-      "path": "./packages/prism/assistant"
-    },
-    {
-      "path": "./packages/prism/stories"
-    },
-    {
-      "path": "./packages/prism/viewer"
-    },
-    {
       "path": "./packages/plugin/headless"
     },
     {
@@ -256,19 +239,19 @@
       "path": "./packages/ui"
     },
     {
-      "path": "./packages/sequences/core"
-    },
-    {
-      "path": "./packages/sequences/viewer"
-    },
-    {
-      "path": "./packages/sequences/nightingale"
-    },
-    {
       "path": "./packages/seq/core"
     },
     {
       "path": "./packages/seq/viewer"
+    },
+    {
+      "path": "./packages/struct/plugin"
+    },
+    {
+      "path": "./packages/struct/viewer"
+    },
+    {
+      "path": "./apps/struct-viewer"
     },
     {
       "path": "./packages/seq/examples"

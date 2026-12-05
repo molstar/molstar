@@ -15,9 +15,46 @@
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
 
+/* The title folds the legend to it and unfolds it (a button: it takes the pointer where the legend sits on a layer
+   that takes none). */
 .title {
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--msui-text-muted);
+  font: inherit;
   font-weight: var(--msui-weight-strong);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+
+  /* The title's text, then the fold's chevron after it (as a fold's header). */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right when folded, down when open: a folded legend reads as one, not as an empty card. */
+.fold {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  flex: none;
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
 }
 
 /* A mark's slot, then the label: the labels share one column whatever the glyph (styles §5, icon slots). */

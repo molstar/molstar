@@ -7,7 +7,7 @@
 // A track's label in the label column (_spec/README.md "Render", Track headers): an empty one (`label: ''`) draws no
 // text at all, in the tracks layout and a grid's; a named one its name.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import type { Frame } from '../index.js';
 import { settle } from './helpers.js';

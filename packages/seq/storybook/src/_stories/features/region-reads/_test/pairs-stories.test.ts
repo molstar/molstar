@@ -5,9 +5,9 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { hitView, pairsBinHover } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { hitView, pairsBinHover } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { advance, drawn, exported, openRegion } from './region-twin.js';
 

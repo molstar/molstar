@@ -6,7 +6,7 @@
 
 import { lucideBox } from '@molstar/ui/components/icon/_generated/lucide/box';
 import type { ComponentExpressionT, HexColorT } from '@molstar/mvs-builder/tree/mvs/param-types';
-import { location } from '@molstar/seqx-core/query';
+import { location } from '@molstar/seq-core/query';
 import {
   type ColorRun,
   colorRuns,
@@ -15,12 +15,12 @@ import {
   type StructureTarget,
   structureFacts,
   type UnitFacts,
-} from '@molstar/seqx-core/structure';
-import type { BehaviorProvider, SeqViewerBehavior } from '@molstar/seqx-viewer';
-import type { ViewerCommand } from '@molstar/seqx-viewer/viewer';
-import type { HeaderActionEntry, HeaderFacts } from '@molstar/seqx-viewer/header-entries';
-import type { StructureSide } from '@molstar/seqx-viewer/link-structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/structure';
+import type { BehaviorProvider, SeqViewerBehavior } from '@molstar/seq-viewer';
+import type { ViewerCommand } from '@molstar/seq-viewer/viewer';
+import type { HeaderActionEntry, HeaderFacts } from '@molstar/seq-viewer/header-entries';
+import type { StructureSide } from '@molstar/seq-viewer/link-structure';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { FakeStructureViewer, Selectors } from './fake-structure/fake-viewer.js';
 import { type ColorNode, structureState } from './fake-structure/mvs-state.js';
 

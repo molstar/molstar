@@ -11,7 +11,7 @@
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { isColumn, type Value } from '@molstar/core/repr/tree';
-import { strings } from '@molstar/seqx-core/lang/check-maps';
+import { strings } from '@molstar/seq-core/lang/check-maps';
 import type { PairsData } from './held.js';
 import { composeLinear, ImplicitLinear, type Linear, type Run, RunsLinear, runTargets, wrapRun } from './linear.js';
 

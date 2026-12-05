@@ -23,8 +23,9 @@ import {
   type WatchSource,
   watch,
 } from '../../dom/index.js';
+import { keyHint } from '../../commands/keys.js';
 import { held, state } from '../../state.js';
-import { Icon, type IconName } from '../icon/icon.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { Floating } from '../select/select.js';
 import { classes } from './_generated/toolbar.module.css.js';
@@ -35,7 +36,7 @@ import { classes } from './_generated/toolbar.module.css.js';
 
 /** What a button looks like now, for a button whose icon and title change (a theme switch, a mode). */
 export interface ToolbarFace {
-  icon: IconName;
+  icon: IconRef;
   title: string;
 }
 
@@ -44,9 +45,11 @@ export interface ToolbarMenuRow {
   id: string;
   label: string;
   /** A 12px mark in the row's icon slot (styles §4.1: a menu's icons mark commands); the slot is kept without one. */
-  icon?: IconName;
-  /** Quiet text at the row's end (a key, a value). */
+  icon?: IconRef;
+  /** Quiet text at the row's end (a value), shown as it is. */
   hint?: string;
+  /** Its key at the row's end, written once (`M`, `mod+E`) and shown per platform (`keyHint`); over `hint`. */
+  keys?: string;
   /**
    * The rows' grouping: consecutive rows with the same `group` are a group; a hairline separates groups, or the
    * group's heading (`heading` on its first row) does.
@@ -73,13 +76,16 @@ export interface ToolbarMenuRow {
 /** A toolbar button. */
 export interface ToolbarItem {
   id: string;
-  icon: IconName;
+  icon: IconRef;
   /** Its accessible name and tooltip. */
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
   face?: ReadonlyState<ToolbarFace>;
-  /** A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word. */
-  caption?: string;
+  /**
+   * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
+   * place (a count: the button, its focus and its open menu stay).
+   */
+  caption?: string | ReadonlyState<string>;
   /** A toggle: `aria-pressed`, shown pressed while true. */
   pressed?: ReadonlyState<boolean>;
   /**
@@ -96,6 +102,12 @@ export interface ToolbarItem {
    * place of a tooltip. With `run` too, a click runs and a tap opens the menu with the button's own action first.
    */
   menu?: readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
+  /**
+   * A small icon on the button's corner, in the button's color: a setting the button works at (the picking level on a
+   * select button). On a button with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's
+   * does, a mouse click on it runs the button's action (the menu opens on hover).
+   */
+  badge?: IconRef | ReadonlyState<IconRef | undefined>;
 }
 
 /** A block of buttons. */
@@ -154,6 +166,8 @@ export function withOwnAction(
   return [own, ...rows];
 }
 
+/** How long a press on a button with both an action and a menu is held before the menu opens (and it does not run). */
+export const MenuHoldMs = 450;
 /** How long a menu stays after the pointer leaves its button or itself: time to travel between them. */
 export const MenuCloseDelayMs = 160;
 /** A menu's distance from its button (px): a block's padding (`--msui-surface-pad`) and a unit clear of the block. */
@@ -320,22 +334,63 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
   // The icon: fixed, or the face's (replaced when its name changes).
   const slot = (<span class={classes.face}>{face ? null : <Icon name={item.icon} />}</span>) as HTMLElement;
-  let shownIcon: IconName | undefined;
+  let shownIcon: IconRef | undefined;
+  // A press held on a button with an action and a menu opens the menu; the click that ends it then does not run.
+  let held = false;
+  const hold =
+    hasMenu && item.run
+      ? restartable(() => {
+          held = true;
+          menus.show(item, button, false, ctx.pointer !== 'mouse');
+        })
+      : undefined;
+  const badge = item.badge;
+  const badgeSlot = badge
+    ? ((<span class={classes.badge} data-toolbar-mark="" data-toolbar-badge="" aria-hidden="true" />) as HTMLElement)
+    : undefined;
+  let shownBadge: IconRef | undefined;
   const button = (
     <button
       type="button"
       class={classes.button}
       tabIndex={-1}
       data-toolbar-button=""
+      // its press is its own (held for its menu, its click its action): not the shared menu press (context-menu §3)
+      data-own-press=""
       data-captioned={item.caption ? '' : undefined}
       data-tip-side={ctx.tipSide}
       aria-haspopup={hasMenu ? 'menu' : undefined}
+      onPointerDown={
+        hold
+          ? (e: PointerEvent) => {
+              held = false;
+              if (e.button === 0 && !isDisabled(item)) hold.start(MenuHoldMs);
+            }
+          : undefined
+      }
+      onPointerUp={hold ? () => hold.cancel() : undefined}
+      onPointerLeave={hold ? () => hold.cancel() : undefined}
+      onPointerCancel={hold ? () => hold.cancel() : undefined}
       onClick={(e: MouseEvent) => {
         const tap = ctx.pointer !== 'mouse';
         ctx.pointer = 'mouse';
+        if (held) {
+          held = false;
+          return;
+        }
         if (isDisabled(item)) return;
         const fromKeys = e.detail === 0;
         if (hasMenu) {
+          // A press on the corner mark opens the menu, whatever the button's own action. The badge does so only where
+          // there is no hover to open it (a tap, the keyboard: the branches below): under a mouse it is part of the
+          // button, and a click on it runs the action (the author: "clicking the selection mode icon in the toolbar
+          // doesn't always accept the click", the badge being a good part of the icon).
+          const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
+          if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
+            if (expanded!.value && !fromKeys) menus.hide();
+            else menus.show(item, button, fromKeys, tap && !!item.run);
+            return;
+          }
           // A tap: no hover to show the menu, so the tap opens it (or closes it).
           if (tap && !fromKeys) {
             if (expanded!.value) menus.hide();
@@ -377,7 +432,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           {item.caption}
         </span>
       ) : null}
-      {hasMenu ? <span class={classes.mark} aria-hidden="true" /> : null}
+      {badgeSlot ?? (hasMenu ? <span class={classes.mark} data-toolbar-mark="" aria-hidden="true" /> : null)}
     </button>
   ) as HTMLButtonElement;
   ctx.items.set(button, item);
@@ -401,6 +456,14 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     if (expanded) setAttr(button, 'aria-expanded', String(expanded.value));
     if (visible) setAttr(button, 'hidden', !visible.value);
     else if (item.visible === false) setAttr(button, 'hidden', true);
+    if (badgeSlot) {
+      const b = isState(badge) ? (badge as ReadonlyState<IconRef | undefined>).value : (badge as IconRef);
+      if (b !== shownBadge) {
+        shownBadge = b;
+        badgeSlot.replaceChildren(...(b ? [Icon({ name: b })] : []));
+      }
+      setAttr(button, 'data-badged', !!b);
+    }
   };
   const sources: WatchSource[] = [];
   if (face) sources.push(face);
@@ -408,6 +471,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   if (expanded) sources.push(expanded);
   if (disabled) sources.push(disabled);
   if (visible) sources.push(visible);
+  if (isState(badge)) sources.push(badge as ReadonlyState<IconRef | undefined>);
   if (sources.length) watch(sources, render);
   else render();
   return button;
@@ -630,7 +694,7 @@ function MenuRow(props: { row: ToolbarMenuRow; open: ReadonlyState<boolean> | un
     >
       <span class={classes.slot}>{row.icon ? <Icon name={row.icon} /> : null}</span>
       <span class={classes.label}>{row.label}</span>
-      <span class={classes.hint}>{row.hint ?? ''}</span>
+      <span class={classes.hint}>{row.keys ? keyHint(row.keys) : (row.hint ?? '')}</span>
       {row.items ? (
         <span class={classes.end}>
           <Icon name="chevron-right" class={classes.chevron} />

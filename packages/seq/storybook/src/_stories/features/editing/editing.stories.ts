@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, P53Views } from '@molstar/seqx-examples';
+import { type ExampleView, P53Views } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -38,7 +38,7 @@ const Row = 'display: flex; gap: var(--msui-space-2); align-items: center; flex-
 const Mono = 'margin: 0; font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono);';
 
 class EditingRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-editing-root';
+  static readonly tag = 'seq-editing-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

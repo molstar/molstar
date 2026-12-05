@@ -26,18 +26,23 @@
     background var(--msui-motion-fast) var(--msui-ease),
     color var(--msui-motion-fast) var(--msui-ease);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled),
-  &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]),
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     /* Marked by more than a shade where contrast matters (--msui-selected-edge). */
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
-  &:disabled {
+  /* An action that cannot run now (`reason`, aria-disabled): greyed; no hover or press look in any variant (each one's
+     hover and press skip it), still focusable, its reason its tooltip. */
+  &:disabled,
+  &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
 }
@@ -48,12 +53,14 @@
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled),
-  &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]),
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
@@ -73,7 +80,7 @@
   background: transparent;
 }
 
-.danger:hover:not(:disabled) {
+.danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--msui-danger);
   color: var(--msui-on-accent);
 }
@@ -96,6 +103,8 @@
 }
 
 .iconOnly {
+  /* Square, and never squeezed by a crowded row (a toolbar, a playback bar): its target stays (styles §4). */
+  flex: none;
   width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
   padding: 0;
 }
@@ -103,4 +112,122 @@
 .icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+}
+
+/* A busy button's spinner in its icon's place (`busy`, styles §8.5: a row's async state): the icon kept, hidden. */
+.iconPart {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A busy button's spinner in its icon's place (`busy`, styles §8.5: a row's async state). */
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.7s;
+  }
+}
+
+/* A control on a drawing (`OverlayButton`: a box's ✕ on a plot, styles §8.5): a small round chip that reads over any
+   pixels under it (a dark fill, a light ring, a white icon) whatever the theme; placed by its caller. */
+.overlay {
+  position: absolute;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  --msui-icon-size: var(--msui-icon-sm);
+  background: rgba(20, 20, 24, 0.82);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(20, 20, 24, 0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 1px;
+  }
+}
+
+/* A block's actions in one row (`ActionToolbar`, styles §8.5): a size container, so the icon buttons gain their labels
+   where it is wide enough (400 px) and lose them where it is not; groups a gap apart from 300 px. */
+.toolbar {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+}
+
+.toolChevron {
+  display: inline-flex;
+}
+
+@container (width >= 300px) {
+  .toolbar > [data-group-start]:not(:first-child) {
+    margin-inline-start: var(--msui-space-2);
+  }
+}
+
+@container (width < 400px) {
+  .toolLabel[data-hideable] {
+    display: none;
+  }
+
+  .toolbar > [data-icon-tool] {
+    width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+    padding: 0;
+  }
+}
+
+/* An icon strip (`ActionToolbar`'s `strip`, styles §10): its actions as the cells of a well, the size of every icon
+   strip (a representation's type, Clipping's Cut: `Segmented` lg): a header high, large icons, sharing the width;
+   never labelled (each is named by its tooltip). */
+.toolbar[data-strip] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-strip-height), 1fr);
+  gap: 0;
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-sunken);
+  box-shadow: var(--msui-surface-edge);
+
+  & > button {
+    --msui-button-height: var(--msui-strip-height);
+    --msui-button-icon: var(--msui-strip-icon);
+
+    width: auto;
+    padding: 0;
+    border-radius: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
+    background: none;
+    color: var(--msui-text-muted);
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--msui-text);
+    }
+  }
+
+  & .toolLabel {
+    display: none;
+  }
 }

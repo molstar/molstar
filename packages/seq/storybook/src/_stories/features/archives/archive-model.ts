@@ -7,15 +7,15 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { zip } from '@molstar/core/util/zip/zip';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
   type Archive,
   ArchiveIndexName,
   type ArchiveRead,
   ArchiveSpecName,
-  type AssetReader,
   readArchive,
   writeArchive,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 
 // What the Archives stories show, DOM-free (the story and its headless twin print the same text): a view saved with
 // its data as one archive and opened again, and archives the reader refuses (EC-91).

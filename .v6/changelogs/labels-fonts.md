@@ -6,7 +6,7 @@
   `AV`, `To`, `LT` had wide gaps); glyphs reaching left of the pen or past their advance (`j`, `f`, italics) are no
   longer clipped (up to 1.5 lineheights of ink); emoji, accented letters with combining marks and astral characters are one glyph each (#2030)
 - `FontFamilyFonts` maps each label font family (`sans-serif`, `monospace`, `serif`, `cursive`) to the fonts it draws
-  with (Prism's theme stacks by default); `setFontFamilyFonts` points one at other fonts, web fonts included (CSS
+  with (`@molstar/ui`'s theme stacks by default); `setFontFamilyFonts` points one at other fonts, web fonts included (CSS
   `@font-face`, Google Fonts, a `FontFace`), which download only when a label needs them: text visuals wait for them
   (`loadFontAtlasFonts`, `withFontAtlasFonts`; `clearFontAtlasCache` drops cached atlases) (#2030)
 - `TextMeasure` and `splitGraphemes` in `@molstar/core/util/text-measure`: graphemes and kerned pen positions of a text

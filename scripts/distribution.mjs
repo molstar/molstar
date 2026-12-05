@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import * as esbuild from 'esbuild';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -182,24 +188,6 @@ for (const app of appDirs) {
   const source = path.join(root, app.package, 'build');
   await copyTree(source, path.join(destination, app.target));
 }
-// The Prism viewer (app.md §1, §2): the app as GitHub Pages serves it (its page, its script and lazy chunks, its images)
-// and the single file beside it, from a production build; no source maps or metafiles.
-const prismBuild = path.join(root, 'apps/prism-viewer/build');
-const prismParts = ['index.html', 'index.js', 'favicon.ico', 'chunks', 'images', 'prism-viewer.js'];
-for (const part of ['index.html', 'index.js', 'prism-viewer.js']) {
-  if (!(await exists(path.join(prismBuild, part))))
-    throw new Error(`Missing apps/prism-viewer/build/${part}: build the app first (production)`);
-}
-await fs.rm(path.join(destination, 'prism-viewer'), { recursive: true, force: true });
-await fs.mkdir(path.join(destination, 'prism-viewer'), { recursive: true });
-for (const part of prismParts) {
-  const from = path.join(prismBuild, part);
-  if (!(await exists(from))) continue;
-  const to = path.join(destination, 'prism-viewer', part);
-  if ((await fs.stat(from)).isDirectory()) await copyTree(from, to, (name) => !name.endsWith('.map'));
-  else await fs.copyFile(from, to);
-}
-
 const viewerEntry = path.join(root, 'apps/viewer/src/app.ts');
 const viewerEntryTsx = viewerEntry + 'x';
 const viewerSource = (await exists(viewerEntry)) ? viewerEntry : viewerEntryTsx;

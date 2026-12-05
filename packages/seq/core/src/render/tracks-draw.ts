@@ -24,7 +24,7 @@ import { TranslateWarp } from './layout/warp.js';
 import { drawRail } from './rail.js';
 import { wellClipArgs, wellCorners } from './wells.js';
 import type { LayerLayout, SectionLayout, ViewLayout } from './tracks-types.js';
-import { isExtensionName } from '@molstar/seqx-core/lang';
+import { isExtensionName } from '@molstar/seq-core/lang';
 import {
   drawExtensionHover,
   drawOwnHover,

@@ -5,7 +5,7 @@
  */
 
 import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { CellsCodes, RangesList } from '@molstar/seqx-core/data';
+import type { CellsCodes, RangesList } from '@molstar/seq-core/data';
 import { RenderIssues } from './issues.js';
 import { type LayerSource, readTiles } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { channelLegends, type Legend, type PairsSource } from '@molstar/seqx-core/extension';
+import { channelLegends, type Legend, type PairsSource } from '@molstar/seq-core/extension';
 import { ColorMode } from './colour.js';
 import type { RondoLay } from './lay.js';
 import { CardLines, links, valueText } from './words.js';

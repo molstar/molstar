@@ -8,7 +8,7 @@
 // and features, a toy assembly of chromosomes and many small contigs (runs), two assemblies on one section.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { seeded } from './fixtures.js';
 
 /** Seeded DNA letters. */

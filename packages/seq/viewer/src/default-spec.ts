@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInRenderRegistry } from '@molstar/seqx-core/context/default';
-import { BuiltInSearchRegistry } from '@molstar/seqx-core/search/entries';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { BuiltInRenderRegistry } from '@molstar/seq-core/context/default';
+import { BuiltInSearchRegistry } from '@molstar/seq-core/search/entries';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   AddressingProvider,
   CursorProvider,
@@ -23,10 +23,10 @@ import {
   RowsProvider,
   SearchProvider,
   WindowProvider,
-} from '@molstar/seqx-viewer/behaviors';
-import { GroupsProvider } from '@molstar/seqx-viewer/behaviors/groups';
-import { HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
-import { defaultPorts } from '@molstar/seqx-viewer/ports';
+} from '@molstar/seq-viewer/behaviors';
+import { GroupsProvider } from '@molstar/seq-viewer/behaviors/groups';
+import { HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
+import { defaultPorts } from '@molstar/seq-viewer/ports';
 import { frameAnimation } from './animation.js';
 import { BuiltInCardProviders } from './card-providers.js';
 import { BuiltInHeaderEntries } from './header-entries.js';

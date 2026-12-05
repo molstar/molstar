@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, P53Views } from '@molstar/seqx-examples';
+import { type ExampleView, P53Views } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -29,7 +29,7 @@ import {
 const Row = 'display: flex; gap: var(--msui-space-2); align-items: center; flex-wrap: wrap;';
 
 class StoryRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-p53-story-root';
+  static readonly tag = 'seq-p53-story-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { P53, seeded } from '../p53/data.js';
 import { compose, type ComposedOptions, structureSection } from './composed.js';
 

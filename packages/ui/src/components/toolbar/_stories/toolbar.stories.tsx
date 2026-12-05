@@ -10,7 +10,7 @@ import { derive, type State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import type { Child } from '../../../dom/index.js';
 import { onCleanup } from '../../../dom/index.js';
-import { Note, page, story } from '../../../_stories/support.js';
+import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
 import type { IconName } from '../../icon/icon.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
@@ -331,5 +331,81 @@ export const States: StoryObj = {
           );
         }}
       </Frame>
+    )),
+};
+
+/** The picking levels: id, name, icon. */
+const pickLevels: readonly (readonly [string, string, IconName])[] = [
+  ['atom', 'Atom', 'pick-atom'],
+  ['residue', 'Residue', 'pick-residue'],
+  ['chain', 'Chain', 'pick-chain'],
+  ['entity', 'Entity', 'pick-entity'],
+  ['model', 'Model', 'pick-model'],
+];
+
+/**
+ * A canvas's pill: one elevated block, hairlines between groups, menus above. The select button carries the picking
+ * level as a badge on its corner (`badge`, following the level); a press runs it, a press held (or on the badge, or on
+ * another button's corner mark) opens its menu, as hover does with a mouse. Light and dark.
+ */
+export const Pill: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => {
+          const select = state(true);
+          const level = state('residue');
+          const ran = state('nothing yet');
+          const groups: ToolbarGroup[] = [
+            {
+              id: 'interact',
+              label: 'Interaction',
+              items: [
+                { id: 'spin', icon: 'rotate-3d', title: 'Spin', run: () => ran.set('spin') },
+                {
+                  id: 'select',
+                  icon: 'mouse-pointer-click',
+                  title: 'Select',
+                  pressed: select,
+                  badge: derive(level, (l) => pickLevels.find((p) => p[0] === l)?.[2]),
+                  run: () => select.set(!select.value),
+                  menu: choice(level, 'level', pickLevels),
+                },
+              ],
+            },
+            {
+              id: 'camera',
+              label: 'Camera',
+              items: [
+                {
+                  id: 'focus',
+                  icon: 'focus',
+                  title: 'Reset the camera',
+                  run: () => ran.set('reset'),
+                  menu: [
+                    { id: 'reset', label: 'Reset', run: () => ran.set('reset') },
+                    { id: 'orient', label: 'Orient', run: () => ran.set('orient') },
+                  ],
+                },
+                { id: 'expand', icon: 'maximize-2', title: 'Expand', run: () => ran.set('expand') },
+              ],
+            },
+            {
+              id: 'look',
+              label: 'Look',
+              items: [{ id: 'light', icon: 'lightbulb', title: 'Look', run: () => ran.set('look') }],
+            },
+          ];
+          return (
+            <div
+              ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+              style="display: grid; gap: var(--msui-space-3); padding-top: 200px;"
+            >
+              <Toolbar groups={groups} grouping="separators" elevated menuSide="above" aria-label="Canvas tools" />
+              <Note>ran: {ran}</Note>
+            </div>
+          );
+        }}
+      </ThemePair>
     )),
 };

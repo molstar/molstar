@@ -8,8 +8,8 @@
 // as its items, a pair one item with a row per end on its own system, so `(items :overlapping <location>)` gives the
 // pairs with an end in the location, on either system; `extent` and a result's location cover both ends.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { evaluateQuery, type Location, locationOfResult } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { evaluateQuery, type Location, locationOfResult } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { resolveSpec } from '../model.js';
 

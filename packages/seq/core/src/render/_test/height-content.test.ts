@@ -8,7 +8,7 @@
 // no `track.maxPx` cap, a section as tall as its content with no `section.maxPx` cap; absent `height` unchanged.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DefaultRenderConfig, type RangesLay } from '../index.js';
 import { RowHeight } from '../rows-model.js';

@@ -10,8 +10,8 @@
 // track, or by a declared horizontal navigator; a drag on it pans and the overview's window follows in the same frame.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, overviewNavigator } from '@molstar/seqx-core/lang';
-import { SlimRailPx } from '@molstar/seqx-core/render';
+import { createSeqSpec, overviewNavigator } from '@molstar/seq-core/lang';
+import { SlimRailPx } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

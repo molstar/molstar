@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // Where the region reads' stories open, and what their twins move to: a window as an address, run once the view is
 // placed (`exampleStory`'s `opening`).

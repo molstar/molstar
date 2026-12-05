@@ -1,4 +1,4 @@
-## Seq* (next): the axis: direction, collapsed introns, letters through a path
+## Seq*: the axis: direction, collapsed introns, letters through a path
 
 - A section's axis can be reversed or follow a path's direction (`direction`: `genomic`, `reversed`, `follow`,
   `{ along }`), and show only some of its positions (`pieces`, `collapsed`: `coding`, ranges or a map, with `pad`);

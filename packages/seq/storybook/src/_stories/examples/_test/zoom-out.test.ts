@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesLay } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { GeneFile } from '@molstar/seqx-examples/p53/data';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { RangesLay } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { GeneFile } from '@molstar/seq-examples/p53/data';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { bestOf, itWithin } from '@molstar/test-harness/timing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 

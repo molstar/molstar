@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ExampleView, FeatureViews } from '@molstar/seqx-examples';
+import { type ExampleView, FeatureViews } from '@molstar/seq-examples';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -22,7 +22,7 @@ const Muted =
   'color: var(--msui-text-muted); font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono);';
 
 class BookmarksRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-bookmarks-root';
+  static readonly tag = 'seq-bookmarks-root';
 
   protected render(view: ExampleView): HTMLElement {
     const root = document.createElement('div');

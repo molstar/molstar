@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { LocationPart } from '@molstar/seqx-core/query';
+import type { LocationPart } from '@molstar/seq-core/query';
 
 // Overlapping highlight channels stay apart (_spec/README.md "Render", Emphasis): the runs of positions over which the
 // set of channels lighting is the same, each channel's with its stripe: the slot among the channels lighting there (the

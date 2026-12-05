@@ -5,7 +5,7 @@
  */
 
 import { issueOf } from '@molstar/core/repr/tree';
-import { formatValue } from '@molstar/seqx-core/theme/index';
+import { formatValue } from '@molstar/seq-core/theme/index';
 import { Anchor, NoColor, type PassWriter } from './draw-lists.js';
 import { RenderIssues } from './issues.js';
 import type { LayoutContext } from './layer-type.js';

@@ -8,12 +8,12 @@
 // own card adapter in place of `@molstar/ui`'s get the same data (the viewer's description, the announcer's text) and
 // the same place; the keys' data the panel and the host's list draw lists the toolbar's command with its key.
 
-import { P53Views } from '@molstar/seqx-examples';
-import { HoverCardProvider } from '@molstar/seqx-viewer/behaviors';
-import type { HeadersBehavior } from '@molstar/seqx-viewer/behaviors/headers';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { describeKeys } from '@molstar/seqx-viewer/keys';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import { HoverCardProvider } from '@molstar/seq-viewer/behaviors';
+import type { HeadersBehavior } from '@molstar/seq-viewer/behaviors/headers';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { describeKeys } from '@molstar/seq-viewer/keys';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hostCardLines, recordingCard, withCardPort } from '../compose.js';
 

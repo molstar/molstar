@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
+import type { ExampleView } from '@molstar/seq-examples';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { followSvg } from '../../follow-svg.js';
@@ -29,7 +29,7 @@ function box(label: string, css = ''): HTMLElement {
 }
 
 export class LegendPlacementsRoot extends UiElement<ExampleView> {
-  static readonly tag = 'seqx-legend-placements-root';
+  static readonly tag = 'seq-legend-placements-root';
 
   session: EditingSession | undefined;
   loaded: Promise<void> | undefined;

@@ -6,8 +6,8 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { sameIssues } from '@molstar/seqx-viewer/models';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { sameIssues } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 // The model's issues as the viewer says them (_spec/README.md "SpecModel", Issues of a pending address): an issue of a

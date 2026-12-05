@@ -13,7 +13,7 @@
 import type { AxisTransform } from '../axis.js';
 import { grown } from '../draw-lists.js';
 import type { Box } from '../layer-type.js';
-import type { ResolvedTrack } from '@molstar/seqx-core/view';
+import type { ResolvedTrack } from '@molstar/seq-core/view';
 import { type PlaceContext, PlacePoint, type Placement } from './types.js';
 
 /** How a strip's frame goes to the page: a translation (tracks, text) or the layout's polar warp (rings). */

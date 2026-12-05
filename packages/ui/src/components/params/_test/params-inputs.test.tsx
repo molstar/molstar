@@ -68,22 +68,62 @@ describe('typed numbers are rewritten to the value that holds', () => {
     expect(box.value).toBe('1.5');
   });
 
-  it('a vector’s fields: "1.50" is shown as 1.5, and text that is no number goes back to the value', async () => {
-    const form = new ParamsFormModel({ offset: PD.Vec3([1.5, 0, 0] as any) });
+  // consumers: Move's Position, Clipping's cut Position and size (a vector without a step)
+  it('a vector’s fields: a fixed precision that fits (2 decimals), the full value on focus; text that is no number goes back', async () => {
+    const form = new ParamsFormModel({ offset: PD.Vec3([-19.0573, 0, 0] as any) });
     const container = mount(form);
     await flush();
     const x = container.querySelector<HTMLInputElement>('input[aria-label$="x"], input[aria-label="x"]')!;
-    expect(x.value).toBe('1.5');
-    type(x, '1.50');
-    await flush();
-    expect(x.value).toBe('1.5');
+    expect(x.value).toBe('-19.06');
+    x.focus();
+    x.dispatchEvent(new FocusEvent('focus'));
+    expect(x.value).toBe('-19.0573');
     type(x, 'zzz');
     await flush();
-    expect(x.value).toBe('1.5');
+    expect(x.value).toBe('-19.0573');
     type(x, '2.0');
     await flush();
     expect(x.value).toBe('2');
     expect((form.values.value as any).offset[0]).toBe(2);
+    x.blur();
+    x.dispatchEvent(new FocusEvent('blur'));
+    expect(x.value).toBe('2.00');
+  });
+});
+
+describe('a vector field at a fixed precision: its focus and blur', () => {
+  const x0 = async () => {
+    const form = new ParamsFormModel({ offset: PD.Vec3([-19.0573, 0, 0] as any) });
+    const container = mount(form);
+    await flush();
+    return container.querySelector<HTMLInputElement>('input[aria-label$="x"], input[aria-label="x"]')!;
+  };
+
+  it('Tab in (the whole text selected): the full value, still all selected, so typing replaces it', async () => {
+    const x = await x0();
+    x.focus();
+    x.setSelectionRange(0, x.value.length);
+    x.dispatchEvent(new FocusEvent('focus'));
+    expect(x.value).toBe('-19.0573');
+    expect([x.selectionStart, x.selectionEnd]).toEqual([0, x.value.length]);
+  });
+
+  it('a click in: the caret where it was put, not at the end of the rewritten text', async () => {
+    const x = await x0();
+    x.focus();
+    x.setSelectionRange(2, 2);
+    x.dispatchEvent(new FocusEvent('focus'));
+    expect([x.selectionStart, x.selectionEnd]).toEqual([2, 2]);
+  });
+
+  it('a blur with typed text not applied (the window left) keeps the text', async () => {
+    const x = await x0();
+    x.focus();
+    x.dispatchEvent(new FocusEvent('focus'));
+    x.value = '-19.5';
+    x.dispatchEvent(new Event('input', { bubbles: true }));
+    x.dispatchEvent(new FocusEvent('blur'));
+    expect(x.value).toBe('-19.5');
   });
 });
 

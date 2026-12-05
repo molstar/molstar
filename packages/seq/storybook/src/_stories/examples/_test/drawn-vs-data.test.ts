@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { colorHex, type RangesLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { Domains, GeneExons, GeneFile } from '@molstar/seqx-examples/p53/data';
-import { GeneOffset, Transcripts } from '@molstar/seqx-examples/p53/region';
-import { axisBreaks, breakHolding, offsetOf } from '@molstar/seqx-core/view';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { colorHex, type RangesLay, recordDrawLists } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { Domains, GeneExons, GeneFile } from '@molstar/seq-examples/p53/data';
+import { GeneOffset, Transcripts } from '@molstar/seq-examples/p53/region';
+import { axisBreaks, breakHolding, offsetOf } from '@molstar/seq-core/view';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkMarks, openExample } from './draw-checks.js';
 

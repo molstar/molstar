@@ -6,9 +6,9 @@
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { QueryItem } from '@molstar/seqx-core/query';
-import { projectRanges } from '@molstar/seqx-core/resolve';
-import type { Want } from '@molstar/seqx-core/data';
+import type { QueryItem } from '@molstar/seq-core/query';
+import { projectRanges } from '@molstar/seq-core/resolve';
+import type { Want } from '@molstar/seq-core/data';
 import { RenderIssues } from './issues.js';
 import { type LayerSource, boundedLevel, mergeNear, readTiles } from './layer-data.js';
 import { collectItems, newItemRows } from './items.js';

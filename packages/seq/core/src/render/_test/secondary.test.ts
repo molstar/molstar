@@ -9,7 +9,7 @@
 // origin or the path, cut ends square, the copies of a chain drawn once (EC-130, EC-67), the fallback to ranges.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
 import { BigRuntime, GENE_EXONS, geneLetters, P53, SecondaryRows } from './fixtures.js';
@@ -61,6 +61,25 @@ function spec(
 const SIZE = { width: 800, height: 40 } as const;
 
 describe('secondary: drawn against the data', () => {
+  it('a block inside its track: inset by `lanePadding` above and below, as a ranges lane’s mark (one value)', async () => {
+    const b = createSeqSpec({ title: 'p53 secondary' });
+    const p53 = b.data.sequence('p53', { alphabet: 'protein', letters: P53 });
+    const ss = b.data.ranges('ss', { target: p53, rows: SecondaryRows });
+    b.views.view('main', (v) => {
+      v.section('protein', { of: p53 }).track('ss').layer('ss', { type: 'secondary', data: ss });
+    });
+    const s = await settle(b.build());
+    for (const viewport of [undefined, { start: 100, end: 140 }]) {
+      const f = await s.frame({ size: SIZE, ...(viewport ? { viewport } : {}) });
+      const lay = layerLay<SecondaryLay>(f, 0);
+      const box = f.layout.sections[0].tracks[0].box;
+      const pad = s.renderer.config.lanePadding;
+      expect(pad).toBeGreaterThan(1);
+      expect(lay.bandY - box.y).toBe(pad);
+      expect(box.y + box.height - (lay.bandY + lay.bandH)).toBe(pad);
+    }
+  });
+
   it('p53 at the fit view: a mark for each item, each mark hit as its item', async () => {
     const b = createSeqSpec({ title: 'p53 secondary' });
     const p53 = b.data.sequence('p53', { alphabet: 'protein', letters: P53 });

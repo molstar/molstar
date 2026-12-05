@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { withViewRegistry } from '../../examples/view-registry.js';
@@ -61,7 +61,7 @@ function theme(name: 'light' | 'dark', look: LookEntry): HTMLElement {
 
 /** Every look beside today's, light and dark. */
 export class RailLooksRoot extends UiElement<readonly LookEntry[]> {
-  static readonly tag = 'seqx-rail-looks-root';
+  static readonly tag = 'seq-rail-looks-root';
 
   protected render(looks: readonly LookEntry[]): HTMLElement {
     const root = document.createElement('div');

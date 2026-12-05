@@ -6,7 +6,7 @@
 
 import { fontSize } from './config.js';
 import { type ItemExtents, type ItemsBase, type ItemsPrep, newItemsBase } from './items.js';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import { Extents, type LayerChannels, RowDatum } from './channels.js';
 import { LaneIndex, StickyLanes } from './lanes.js';
 import { type GeneScratch, newGeneScratch } from './ranges-gene.js';

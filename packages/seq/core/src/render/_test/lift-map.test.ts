@@ -7,8 +7,8 @@
 // A map read by region (_spec/README.md "Resolve", Maps read by region; EC-212): its runs a sided pairs source's rows,
 // read by either end (`RegionRequest.side`), one read for the ribbons and the liftover.
 
-import { openSeq, SeqRuntime } from '@molstar/seqx-core/data';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { openSeq, SeqRuntime } from '@molstar/seq-core/data';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBridges } from '../bridge-load.js';
 import { settle } from './helpers.js';

@@ -20,14 +20,14 @@ The targets hold at these sizes, and the stories show them:
 
 - a 35,000-residue protein, and 3 million nucleotides from a file;
 - a whole human genome, read by region
-  ([links over the genome](?path=/story/seq-next-features-region-reads-hi-c--over-the-genome),
-  [3,000 contigs](?path=/story/seq-next-features-genome-coordinates--three-thousand-contigs));
-- alignments of 10,000 × 300 ([10,000 rows](?path=/story/seq-next-examples-globins-rows--scale)) and ten million rows
-  read lazily ([the view above](?path=/story/seq-next-examples-globins-rows--lazy));
-- 200 copies of one chain ([Features › Molecules](?path=/story/seq-next-features-molecules--two-hundred-copies));
+  ([links over the genome](?path=/story/seq-features-region-reads-hi-c--over-the-genome),
+  [3,000 contigs](?path=/story/seq-features-genome-coordinates--three-thousand-contigs));
+- alignments of 10,000 × 300 ([10,000 rows](?path=/story/seq-examples-globins-rows--scale)) and ten million rows read
+  lazily ([the view above](?path=/story/seq-examples-globins-rows--lazy));
+- 200 copies of one chain ([Features › Molecules](?path=/story/seq-features-molecules--two-hundred-copies));
 - 100 tracks in one view (no story shows 100 yet;
-  [a section taller than its box](?path=/story/seq-next-features-layouts--tracks-past-the-cap), a ruler, a lanes band
-  and 30 genes, scrolls within its cap);
+  [a section taller than its box](?path=/story/seq-features-layouts--tracks-past-the-cap), a ruler, a lanes band and 30
+  genes, scrolls within its cap);
 - a 4,000 × 4,000 grid.
 
 ## What is held, and how
@@ -37,11 +37,11 @@ The targets hold at these sizes, and the stories show them:
 - **Scaling is tested as ratios**, which hold on any machine: more data must not make a frame proportionally slower.
 - **Edits cost what they change.** A patch is checked against the nodes it reached, not the whole spec. A 10-op patch on
   the p53 spec, applied and diffed back, takes under 1 ms.
-- **Headless is quick to start.** `seqx-render` goes from process start to a written file in under a second.
+- **Headless is quick to start.** `seq-render` goes from process start to a written file in under a second.
 - **A retired viewer releases everything** it made.
 
 The time, memory and size targets, with how they are measured, are in
-[Design › Performance](?path=/docs/seq-next-design-performance--docs).
+[Design › Performance](?path=/docs/seq-design-performance--docs).
 
 ## Limits
 
@@ -70,5 +70,5 @@ the genome ring under 40 kB. The bounds are checked at each checkpoint.
 
 ## Where next
 
-- Back to the [Introduction](?path=/docs/seq-next-docs-introduction--docs).
-- For contributors: [Design › Performance](?path=/docs/seq-next-design-performance--docs).
+- Back to the [Introduction](?path=/docs/seq-docs-introduction--docs).
+- For contributors: [Design › Performance](?path=/docs/seq-design-performance--docs).

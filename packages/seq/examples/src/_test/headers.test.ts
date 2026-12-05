@@ -9,8 +9,8 @@
 // takes is drawn in the tip pass and hit as its entry, and every state is drawn and hit as its entry. The p53 views are
 // the quick representatives; the rest are medium.
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
 import {
   actionColumns,
   builtInHeaderStates,
@@ -20,7 +20,7 @@ import {
   recordDrawLists,
   Renderer,
   renderConfig,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets } from '../node-assets.js';
 import { type ExampleView, ExampleViews } from '../views.js';

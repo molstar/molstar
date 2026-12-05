@@ -5,7 +5,7 @@
  */
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import type { MatrixSummary, MatrixItems, SeqData } from '@molstar/seqx-core/data';
+import type { MatrixSummary, MatrixItems, SeqData } from '@molstar/seq-core/data';
 
 // Generated methylation (Features/Region reads): a fraction in 0 to 1 per CpG and
 // sample, a CpG island where it falls to near zero, and a share of values missing (a sample that did not cover a CpG:

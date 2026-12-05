@@ -1,4 +1,4 @@
-## Seq* (next): the rows' look
+## Seq*: the rows' look
 
 - A row column's cut value reads whole only while the pointer is on its cell (the keyboard cursor on the row's header
   reads them all), never over the row's data from a hover elsewhere on the row.

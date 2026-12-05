@@ -16,6 +16,8 @@ export const classes = {
   'row': 'msui-context-menu-row',
   'separator': 'msui-context-menu-separator',
   'slot': 'msui-context-menu-slot',
+  'swatch': 'msui-context-menu-swatch',
+  'title': 'msui-context-menu-title',
 } as const;
 
 defineStyles('components/context-menu/context-menu.module.css', `@layer msui.components {
@@ -87,6 +89,23 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   justify-content: center;
   align-items: center;
   display: inline-flex;
+}
+
+.msui-context-menu-swatch {
+  width: var(--msui-icon-sm);
+  height: var(--msui-icon-sm);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+}
+
+.msui-context-menu-title {
+  max-width: 280px;
+  padding: var(--msui-space-1) var(--msui-inner);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .msui-context-menu-label {

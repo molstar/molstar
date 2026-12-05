@@ -5,10 +5,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ExampleViews } from '@molstar/seqx-examples';
-import { partsDomPort } from '@molstar/seqx-viewer/header-parts-dom';
-import { uiHistory } from '@molstar/seqx-viewer/ui-history';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ExampleViews } from '@molstar/seq-examples';
+import { partsDomPort } from '@molstar/seq-viewer/header-parts-dom';
+import { uiHistory } from '@molstar/seq-viewer/ui-history';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { headersOf, headersSpec } from '../compose.js';
 

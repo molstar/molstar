@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PlasmidViews } from '@molstar/seqx-examples';
+import { PlasmidViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Figures, idOf, Tries, type Where } from './where.js';
 
@@ -39,7 +39,7 @@ export const Views: StoryObj = {
       'pUC19c, the cloning vector (INSDC L09137.2, 2,686 bp, circular). The record has no feature annotation, so its features are found in the sequence in code (bla and lacZα as the open reading frames that encode their proteins, the cloning site from EcoRI to HindIII, the pMB1 origin by its signature) and its restriction sites computed on the cyclic sequence. The rotated variant moves the origin inside bla, so bla and a generated primer site cross it.';
     const licence = document.createElement('p');
     licence.textContent =
-      'Source: INSDC L09137.2 (ENA, NCBI); Yanisch-Perron C, Vieira J, Messing J, Gene 33:103-119 (1985). NCBI places no restriction on the record (LicenseRef-NCBI-public-data); the features, sites and variants are generated in code (LicenseRef-seqx-generated).';
+      'Source: INSDC L09137.2 (ENA, NCBI); Yanisch-Perron C, Vieira J, Messing J, Gene 33:103-119 (1985). NCBI places no restriction on the record (LicenseRef-NCBI-public-data); the features, sites and variants are generated in code (LicenseRef-seq-generated).';
     const figures = list(PlasmidViews.filter((v) => Figures[v.id]).map((v) => item(Figures[v.id], v.title, v.summary)));
     const h2 = document.createElement('h3');
     h2.textContent = 'Editing, and Features shown on this data';

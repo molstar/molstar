@@ -8,7 +8,7 @@
 // lollipop hovered, a frame drawn again (the view outlines the mark the type reports, `LayerType.mark`, into one reused
 // box) makes no object. By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { DemoExtension, extensibilityComposition, extensibilitySpec } from '../compose.js';

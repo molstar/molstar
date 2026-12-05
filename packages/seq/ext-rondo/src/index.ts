@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { defineExtension, type SeqExtension } from '@molstar/seqx-core/extension';
+import { defineExtension, type SeqExtension } from '@molstar/seq-core/extension';
 import { type RondoConfig, RondoConfigItems, rondoConfig } from './config.js';
 import { CellsType, RondoSquare } from './cells.js';
 import { RondoHues } from './hues.js';

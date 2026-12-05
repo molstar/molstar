@@ -18,8 +18,8 @@ import {
   printAddress,
   type Value,
 } from '@molstar/core/repr/tree';
-import { checkLinks, checkUnit, LangIssues } from '@molstar/seqx-core/lang';
-import { labelsNumbering, type Numbering } from '@molstar/seqx-core/query';
+import { checkLinks, checkUnit, LangIssues } from '@molstar/seq-core/lang';
+import { labelsNumbering, type Numbering } from '@molstar/seq-core/query';
 import { type AnnotationEntry, type ResolveConfig, resolveSequenceNode, type SystemEntry } from './model.js';
 import { compoundEntry, linksEntry, unitsIssue } from './model-molecules.js';
 import { ResolveIssues } from './issues.js';

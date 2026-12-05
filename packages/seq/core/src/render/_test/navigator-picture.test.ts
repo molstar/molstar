@@ -10,11 +10,11 @@
 // with the composition's layer kinds); an extension's picture params checked where it is composed, kept where not.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { composeSeqContext } from '@molstar/seqx-core/context';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { defineExtension, type LayerType, type NavigatorPicture } from '@molstar/seqx-core/extension';
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { composeSeqContext } from '@molstar/seq-core/context';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { defineExtension, type LayerType, type NavigatorPicture } from '@molstar/seq-core/extension';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { navigatorBox } from '../navigator.js';
 import { BuiltInNavigatorPictures } from '../navigator-picture.js';

@@ -4,21 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/context: the headless composition (_spec/README.md "Context"): the registry, the configuration and
-// the ports a render needs, the policy wrapper of the assets port, and `createSeqContext`. Named re-exports only.
+// @molstar/seq-core/context: the headless composition (_spec/README.md "Context"): the registry, the configuration and
+// the ports a render needs and `createSeqContext`. Named re-exports only.
 
 export { withAdapter } from './adapters.js';
-export {
-  type AssetPolicy,
-  AssetRefused,
-  BrowserAssetPolicy,
-  checkLocation,
-  HeadlessAssetPolicy,
-  headlessAssetPolicy,
-  policyAssets,
-  rootUrl,
-  utf8Length,
-} from './assets.js';
 export {
   type AssetsPort,
   configItem,

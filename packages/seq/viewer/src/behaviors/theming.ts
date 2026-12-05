@@ -55,8 +55,8 @@ export function itemsAddress(data: string, field: string, value: string | readon
 
 import type { Op } from '@molstar/core/repr/patch';
 import { isNode, type Node, parseAddress, printAddress, resolveAddress, type Value } from '@molstar/core/repr/tree';
-import { EmptyLocation, type Key, keySet, type Location, unionLocations } from '@molstar/seqx-core/query';
-import { splitDataForms } from '@molstar/seqx-core/view';
+import { EmptyLocation, type Key, keySet, type Location, unionLocations } from '@molstar/seq-core/query';
+import { splitDataForms } from '@molstar/seq-core/view';
 import {
   builtInSchemes,
   colorHex,
@@ -64,12 +64,12 @@ import {
   type SchemeEntry,
   type SchemeRegistry,
   TokenLists,
-} from '@molstar/seqx-core/theme/index';
+} from '@molstar/seq-core/theme/index';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandArgs, CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { AddressModel, EditOutcome, SpecModel } from '@molstar/seqx-viewer/models';
-import type { EditOrigin } from '@molstar/seqx-viewer/ports';
-import type { LegendModel } from '@molstar/seqx-viewer/legends';
+import type { AddressModel, EditOutcome, SpecModel } from '@molstar/seq-viewer/models';
+import type { EditOrigin } from '@molstar/seq-viewer/ports';
+import type { LegendModel } from '@molstar/seq-viewer/legends';
 
 export interface ThemingContext {
   /** The layer (`layer.channel`, `theme.value-color`, `legend.*`) or the scale (`scale.set`). */

@@ -12,9 +12,9 @@
 
 import { ReactiveModel, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Location } from '@molstar/seqx-core/query';
-import type { SearchHits, SearchMatcherEntry, SearchStrands } from '@molstar/seqx-core/search';
-import type { ViewerConfig } from '@molstar/seqx-viewer/config';
+import type { Location } from '@molstar/seq-core/query';
+import type { SearchHits, SearchMatcherEntry, SearchStrands } from '@molstar/seq-core/search';
+import type { ViewerConfig } from '@molstar/seq-viewer/config';
 import type {
   AddressModel,
   Emphasized,
@@ -23,7 +23,7 @@ import type {
   SpecModel,
   StoreModel,
   ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 
 /** A search's query as run. */
 export interface SearchQuery {

@@ -60,7 +60,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
   it("shows a choice's select and a sliders button that opens the chosen case's params", async () => {
     const form = new ParamsFormModel(params);
     const container = mount(form);
-    expect(shown(container)).toEqual(['Type', 'Color Theme']);
+    expect(shown(container)).toEqual(['Type', 'Color theme']);
     const settings = container.querySelector('button[aria-label="Type settings"]') as HTMLButtonElement;
     expect(settings.getAttribute('aria-expanded')).toBe('false');
 
@@ -68,7 +68,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     await flush();
     expect(settings.getAttribute('aria-expanded')).toBe('true');
     // Essentials up front (Detail hidden by its hideIf), the rest folded under Advanced.
-    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Color Theme']);
+    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Color theme']);
     expect(fold(container, 'Advanced')).toBeDefined();
     expect(container.textContent).not.toContain('Emissive');
   });
@@ -80,19 +80,19 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     await flush();
     fold(container, 'Advanced')!.click();
     await flush();
-    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Emissive', 'Density', 'Color Theme']);
+    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Emissive', 'Density', 'Color theme']);
     fold(container, 'Shading')!.click();
     await flush();
-    expect(shown(container)).toContain('Cel Shaded');
+    expect(shown(container)).toContain('Cel shaded');
 
     // Another type and back: the button stays open, Advanced and Shading as they were left.
     form.set('type', { name: 'spacefill', params: { sizeFactor: 1 } } as any);
     await flush();
-    expect(shown(container)).toEqual(['Type', 'Size Factor', 'Color Theme']);
+    expect(shown(container)).toEqual(['Type', 'Size factor', 'Color theme']);
     expect(fold(container, 'Advanced')).toBeUndefined();
     form.set('type', params.type.defaultValue as any);
     await flush();
-    expect(shown(container)).toContain('Cel Shaded');
+    expect(shown(container)).toContain('Cel shaded');
     expect(shown(container)).toContain('Emissive');
   });
 
@@ -105,7 +105,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     const type = (form.values.value as any).type;
     form.set('type', { name: 'cartoon', params: { ...type.params, quality: 'custom' } } as any);
     await flush();
-    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Detail', 'Color Theme']);
+    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Detail', 'Color theme']);
 
     // A slider in the case's params sets the mapped value, keeping its name and the other params.
     const range = container.querySelector('input[type=range]') as HTMLInputElement;
@@ -129,12 +129,12 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
       }),
     });
     const container = mount(form);
-    expect(container.querySelector('button[aria-label="Color Theme settings"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Color theme settings"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Size settings"]')).toBeNull();
-    expect(shown(container)).toEqual(['Type', 'Color Theme', 'Size', 'Scale']);
+    expect(shown(container)).toEqual(['Type', 'Color theme', 'Size', 'Scale']);
     form.set('colorTheme', { name: 'chain-id', params: {} } as any);
     await flush();
-    expect(container.querySelector('button[aria-label="Color Theme settings"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Color theme settings"]')).toBeNull();
   });
 
   it('splits a top-level form only when it has both essentials and the rest; hides a fold with nothing to show', async () => {

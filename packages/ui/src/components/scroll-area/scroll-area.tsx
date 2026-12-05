@@ -45,7 +45,8 @@ export type ScrollAreaProps = Omit<ElementProps<HTMLDivElement>, 'class'> & {
 
 /**
  * A scrolling area that looks the same everywhere: thin overlay scrollbars (no room taken, shown on hover and while
- * scrolling, hidden when nothing overflows) and edges that fade where there is more to scroll (reset.css). Every area
+ * scrolling, hidden when nothing overflows; an `edge` area, a list that fills a panel, keeps its bar while it
+ * overflows) and edges that fade where there is more to scroll (reset.css). Every area
  * of the UI that scrolls uses it.
  */
 export function ScrollArea(props: ScrollAreaProps) {

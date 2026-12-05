@@ -8,7 +8,7 @@
 // region grid's pan frame over 4 × 4 store tiles, and a ring of 40 matrix states drawn as runs, each under 8 ms. Each
 // bound is the heavy lane's (`itWithin`, best of three); the quick lane runs them unbounded.
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
+import { SeqRuntime } from '@molstar/seq-core/data';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import type { GridLay } from '../grid.js';

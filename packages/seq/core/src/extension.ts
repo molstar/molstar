@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/extension (this file, through the package's `./*` export): the one entry an extension imports
+// @molstar/seq-core/extension (this file, through the package's `./*` export): the one entry an extension imports
 // (_spec/README.md "Context", Extensions): the descriptor and `defineExtension`, the layer-type, layout and navigator-picture
 // contracts and what they are given (the window's geometry and drawing for one that draws a window of its own), the
 // format runtime's, the scheme's. What it re-exports is the contract a review reads before
@@ -16,15 +16,15 @@ export {
   type SeqConfigItem,
   type SeqExtension,
   type SeqRegistryEntry,
-} from '@molstar/seqx-core/context';
+} from '@molstar/seq-core/context';
 export {
   coarsenBins,
   type FormatRuntime,
   type PairsBins,
   type PairsList,
   type PairsTable,
-} from '@molstar/seqx-core/data';
-export { defineExtension, requiresCovers } from '@molstar/seqx-core/context/define';
+} from '@molstar/seq-core/data';
+export { defineExtension, requiresCovers } from '@molstar/seq-core/context/define';
 export {
   type Address,
   type NavigatorParams,
@@ -34,9 +34,9 @@ export {
   theme,
   type TrackBuilder,
   type ViewBuilder,
-} from '@molstar/seqx-core/lang';
-export { type Key, type Keys, type Location, rangesLocation } from '@molstar/seqx-core/query';
-export type { Overlay, PairsData, StaticModel } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/lang';
+export { type Key, type Keys, type Location, rangesLocation } from '@molstar/seq-core/query';
+export type { Overlay, PairsData, StaticModel } from '@molstar/seq-core/resolve';
 export {
   type Box,
   channelLegends,
@@ -75,13 +75,13 @@ export {
   sectionId,
   type ThemeContext,
   TranslateWarp,
-} from '@molstar/seqx-core/render';
-export type { Legend, SchemeEntry, SchemeSubject } from '@molstar/seqx-core/theme';
-export type { NavigatorWindow } from '@molstar/seqx-core/render/navigator';
+} from '@molstar/seq-core/render';
+export type { Legend, SchemeEntry, SchemeSubject } from '@molstar/seq-core/theme';
+export type { NavigatorWindow } from '@molstar/seq-core/render/navigator';
 export {
   type BlockPlace,
   type LayerShape,
   placesOf,
   type ResolvedLayer,
   type ResolvedSection,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';

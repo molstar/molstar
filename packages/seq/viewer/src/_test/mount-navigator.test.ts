@@ -10,7 +10,7 @@
 // default placement by `place` around the canvas, the rail toggle, the canvas's cursor over a rail; a frame that changes
 // nothing it shows writes nothing; everything taken away on retire.
 
-import { createSeqSpec, overviewNavigator, stripNavigator } from '@molstar/seqx-core/lang';
+import { createSeqSpec, overviewNavigator, stripNavigator } from '@molstar/seq-core/lang';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { viewerItem } from '../config.js';
@@ -126,7 +126,7 @@ describe('the navigator part', () => {
     frames.flush();
     const part = el.querySelector<HTMLElement>('[data-navigator="strip"]')!;
     vi.spyOn(part, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 } as DOMRect);
-    const readout = part.querySelector<HTMLElement>('.seqx-navigator-readout')!;
+    const readout = part.querySelector<HTMLElement>('.seq-navigator-readout')!;
     const move = (x: number, y: number) =>
       part.dispatchEvent(
         new MouseEvent('pointermove', {
@@ -189,7 +189,7 @@ describe('the navigator part', () => {
     mountNavigator(el, viewer, 'strip');
     frames.flush();
     const part = el.querySelector<HTMLElement>('[data-navigator="strip"]')!;
-    expect(part.querySelector('.seqx-navigator-readout')!.textContent).toBe('p:1–30 of p');
+    expect(part.querySelector('.seq-navigator-readout')!.textContent).toBe('p:1–30 of p');
     const writes: string[] = [];
     const observer = new MutationObserver((records) => {
       for (const r of records)

@@ -1,139 +1,171 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Developed in collaboration with Anyfold <https://anyfold.ai/>
- *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Structure, StructureElement, StructureProperties as P, Unit } from '@molstar/model/model/structure';
+// A structure as PDB text: coordinate records only (ATOM, HETATM, TER, END) in the fixed columns of PDB v3.3. Every
+// atomic unit is written in order, symmetry copies with their own coordinates; a coarse unit has no PDB record and is
+// left out. A value that does not fit its columns (a long chain id or residue name, a wide number, a serial past
+// 99,999) is shortened to fit, and each kind of loss is listed once in `warnings`.
 
-// A structure as PDB text: coordinate records only (ATOM, HETATM, TER, END), in the fixed columns of the PDB format
-// (v3.3). Mol* has no PDB writer of its own; this one is for tools that read nothing else. What the format cannot hold
-// (more than 99,999 atoms, chain ids longer than one character, residue names longer than four) is written as best it
-// can and said in `warnings`: mmCIF holds it all.
+import { type Structure, StructureElement, StructureProperties as P, Unit } from '@molstar/model/model/structure';
 
 export interface PdbText {
   readonly text: string;
   readonly warnings: readonly string[];
 }
 
-const pad = (s: string, n: number) => (s.length >= n ? s.slice(0, n) : s.padEnd(n));
-const right = (s: string, n: number) => (s.length >= n ? s.slice(s.length - n) : s.padStart(n));
+const Warning = {
+  coarse: 'Left out the coarse-grained elements (spheres and gaussians): PDB has no record for them.',
+  chain: 'Kept only the first character of multi-character chain ids.',
+  fourLetterName:
+    'Wrote the first letter of four-letter residue names in the altLoc column, over alternate location ids.',
+  longName: 'Shortened residue names of five or more characters to three.',
+  seqNumber: 'Kept only the last four characters of residue numbers that do not fit.',
+  serial: 'Atom serial numbers wrap to 0 after 99,999.',
+  width:
+    'Some numbers did not fit their columns (huge coordinates or B-factors) and lost leading characters; mmCIF keeps them whole.',
+} as const;
 
-/** A number in a fixed column; one too wide for it (a coordinate beyond ±999.999) loses its leading characters: said. */
-function fixed(x: number, digits: number, n: number, warnings: Set<string>): string {
-  const s = x.toFixed(digits);
-  if (s.length > n)
-    warnings.add('Values too wide for their PDB columns (large coordinates, B-factors) were cut: use mmCIF.');
-  return right(s, n);
+/** `n` columns from the start of `s`, blanks after it. */
+const head = (s: string, n: number) => s.padEnd(n).slice(0, n);
+/** `n` columns from the end of `s`, blanks before it. */
+const tail = (s: string, n: number) => s.padStart(n).slice(-n);
+/** The first character of `s`, or a blank. */
+const one = (s: string) => (s.length ? s[0] : ' ');
+/** Columns 79–80: the magnitude (at most 9), then the sign; blank for none. */
+const chargeColumns = (c: number) => (c ? String(Math.min(Math.abs(c), 9)) + '-+'[Number(c > 0)] : '  ');
+
+/** The residue a TER record names: the last polymer residue written. */
+interface Residue {
+  name: string;
+  chain: string;
+  seq: string;
+  insCode: string;
 }
 
-/** Columns 13-16: a name of four fills them; a shorter one of a one-letter element starts at 14 (the convention). */
-function atomName(name: string, element: string): string {
-  if (name.length >= 4) return name.slice(0, 4);
-  return element.length === 1 ? pad(` ${name}`, 4) : pad(name, 4);
-}
+class Writer {
+  readonly lines: string[] = [];
+  readonly warnings = new Set<string>();
+  private serial = 0;
+  private open: Residue | undefined = undefined;
 
-function charge(c: number): string {
-  if (!c) return '  ';
-  return `${Math.min(9, Math.abs(c))}${c > 0 ? '+' : '-'}`;
-}
+  warn(w: string) {
+    this.warnings.add(w);
+  }
 
-/** The structure's atomic units as PDB records; coarse units (spheres, gaussians) are left out and said. */
-export function to_pdb(structure: Structure): PdbText {
-  const lines: string[] = [];
-  const warnings = new Set<string>();
-  const l = StructureElement.Location.create(structure);
-  let serial = 0;
-  // TER closes a polymer chain: after its last ATOM record, before the next chain or the end.
-  let open: { resName: string; chain: string; resSeq: string; iCode: string } | undefined;
-  let lastChain = -1;
-  let lastUnit = -1;
+  private nextSerial() {
+    this.serial++;
+    return tail(String(this.serial % 100_000), 5);
+  }
 
-  const ter = () => {
-    if (!open) return;
-    serial++;
-    lines.push(
-      `TER   ${right(String(serial % 100000), 5)}      ${right(open.resName, 3)} ${open.chain}${open.resSeq}${open.iCode}`,
+  /** A number with `digits` decimals in `width` columns; a wider one keeps its last digits and is said. */
+  number(x: number, digits: number, width: number) {
+    const s = x.toFixed(digits);
+    if (s.length > width) this.warn(Warning.width);
+    return tail(s, width);
+  }
+
+  /** Ends the open polymer chain with a TER record, if one is open. */
+  closeChain() {
+    const r = this.open;
+    if (!r) return;
+    this.open = undefined;
+    this.lines.push(`TER   ${this.nextSerial()}      ${tail(r.name, 3)} ${r.chain}${r.seq}${r.insCode}`);
+  }
+
+  atom(l: StructureElement.Location) {
+    const group = P.residue.group_PDB(l);
+    const polymerEntity = P.entity.type(l) === 'polymer';
+    const isAtom = group === 'ATOM' || (group !== 'HETATM' && polymerEntity && !P.residue.isNonStandard(l));
+    const polymer = isAtom || polymerEntity;
+
+    const element = P.atom.type_symbol(l).toUpperCase();
+
+    const asym = P.chain.auth_asym_id(l) || P.chain.label_asym_id(l);
+    if (asym.length > 1) this.warn(Warning.chain);
+    const chain = one(asym);
+
+    const alt = P.atom.label_alt_id(l);
+    let altLoc = one(alt);
+    let name = P.atom.auth_comp_id(l);
+    if (name.length === 4) {
+      // the name's first character takes the alternate location's column
+      if (alt) this.warn(Warning.fourLetterName);
+      altLoc = name[0];
+      name = name.slice(1);
+    } else if (name.length > 4) {
+      this.warn(Warning.longName);
+      name = name.slice(0, 3);
+    }
+
+    const seqId = P.residue.auth_seq_id(l);
+    if (seqId > 9999 || seqId < -999) this.warn(Warning.seqNumber);
+    const seq = tail(String(seqId), 4);
+    const insCode = one(P.residue.pdbx_PDB_ins_code(l));
+
+    const atomName = P.atom.auth_atom_id(l);
+    // a one-letter element starts in column 14, so its name lines up with the element's column
+    const atomColumns =
+      atomName.length >= 4 ? atomName.slice(0, 4) : head(element.length === 1 ? ` ${atomName}` : atomName, 4);
+
+    const charge = chargeColumns(P.atom.pdbx_formal_charge(l));
+
+    if (!polymer) this.closeChain();
+    const serial = this.nextSerial();
+    if (this.serial === 100_000) this.warn(Warning.serial);
+    this.lines.push(
+      (isAtom ? 'ATOM  ' : 'HETATM') +
+        serial +
+        ' ' +
+        atomColumns +
+        altLoc +
+        tail(name, 3) +
+        ' ' +
+        chain +
+        seq +
+        insCode +
+        '   ' +
+        this.number(P.atom.x(l), 3, 8) +
+        this.number(P.atom.y(l), 3, 8) +
+        this.number(P.atom.z(l), 3, 8) +
+        this.number(P.atom.occupancy(l), 2, 6) +
+        this.number(P.atom.B_iso_or_equiv(l), 2, 6) +
+        ' '.repeat(10) +
+        tail(element, 2) +
+        charge,
     );
-    open = undefined;
-  };
+    if (polymer) this.open = { name, chain, seq, insCode };
+  }
+}
 
+/** The structure's atoms as PDB records; a TER after each polymer chain, and at a new unit or chain. */
+export function to_pdb(structure: Structure): PdbText {
+  const w = new Writer();
+  const l = StructureElement.Location.create(structure);
+  let unitId = -1;
+  let chainIndex = -1;
   for (const unit of structure.units) {
     if (!Unit.isAtomic(unit)) {
-      warnings.add('Coarse parts (spheres, gaussians) have no PDB records: they were left out.');
+      w.warn(Warning.coarse);
       continue;
     }
     l.unit = unit;
     const { elements } = unit;
-    for (let i = 0, il = elements.length; i < il; i++) {
-      l.element = elements[i];
-      const chainIndex = unit.chainIndex[l.element];
-      if (unit.id !== lastUnit || chainIndex !== lastChain) {
-        ter();
-        lastUnit = unit.id;
-        lastChain = chainIndex;
+    for (let k = 0, n = elements.length; k < n; k++) {
+      const e = elements[k];
+      l.element = e;
+      const ci = unit.chainIndex[e];
+      if (unit.id !== unitId || ci !== chainIndex) {
+        w.closeChain();
+        unitId = unit.id;
+        chainIndex = ci;
       }
-
-      const group = P.residue.group_PDB(l);
-      const isAtom =
-        group === 'ATOM' || (group !== 'HETATM' && P.entity.type(l) === 'polymer' && !P.residue.isNonStandard(l));
-      const element = P.atom.type_symbol(l).toUpperCase();
-      let chain = P.chain.auth_asym_id(l) || P.chain.label_asym_id(l);
-      if (chain.length > 1) {
-        warnings.add('Chain ids longer than one character were cut to their first.');
-        chain = chain[0];
-      }
-      chain = chain || ' ';
-      const altLoc = P.atom.label_alt_id(l);
-      let resName = P.atom.auth_comp_id(l);
-      let altCol = pad(altLoc, 1);
-      if (resName.length === 4) {
-        // A four-character name takes the alternate location's column too.
-        if (altLoc) warnings.add('Four-character residue names replaced their atoms’ alternate locations.');
-        altCol = resName[0];
-        resName = resName.slice(1);
-      } else if (resName.length > 4) {
-        warnings.add('Residue names longer than four characters were cut.');
-        resName = resName.slice(0, 3);
-      }
-      const seq = P.residue.auth_seq_id(l);
-      if (seq > 9999 || seq < -999) warnings.add('Residue numbers beyond 4 digits were cut to their last ones.');
-      const resSeq = right(String(seq), 4);
-      const iCode = pad(P.residue.pdbx_PDB_ins_code(l), 1);
-
-      // A ligand (water, ions) after its chain's polymer: the polymer ends first. A modified residue (MSE, TPO) is a
-      // HETATM inside the polymer and does not end it.
-      const polymer = isAtom || P.entity.type(l) === 'polymer';
-      if (!polymer) ter();
-      serial++;
-      if (serial === 100000) warnings.add('More than 99,999 atoms: the serial numbers start again from 0.');
-      lines.push(
-        (isAtom ? 'ATOM  ' : 'HETATM') +
-          right(String(serial % 100000), 5) +
-          ' ' +
-          atomName(P.atom.auth_atom_id(l), element) +
-          altCol +
-          right(resName, 3) +
-          ' ' +
-          chain +
-          resSeq +
-          iCode +
-          '   ' +
-          fixed(P.atom.x(l), 3, 8, warnings) +
-          fixed(P.atom.y(l), 3, 8, warnings) +
-          fixed(P.atom.z(l), 3, 8, warnings) +
-          fixed(P.atom.occupancy(l), 2, 6, warnings) +
-          fixed(P.atom.B_iso_or_equiv(l), 2, 6, warnings) +
-          '          ' +
-          right(element, 2) +
-          charge(P.atom.pdbx_formal_charge(l)),
-      );
-      if (polymer) open = { resName, chain, resSeq, iCode };
+      w.atom(l);
     }
   }
-  ter();
-  lines.push('END', '');
-  return { text: lines.join('\n'), warnings: [...warnings] };
+  w.closeChain();
+  w.lines.push('END', '');
+  return { text: w.lines.join('\n'), warnings: [...w.warnings] };
 }

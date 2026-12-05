@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { renderConfig } from '../config.js';
 import { SquareNavigator, washRuns } from '../navigator-square.js';

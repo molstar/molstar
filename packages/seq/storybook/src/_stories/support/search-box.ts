@@ -5,9 +5,9 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import type { SearchStrands } from '@molstar/seqx-core/search';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { ToolbarMount } from '@molstar/seqx-viewer/viewer-spec';
+import type { SearchStrands } from '@molstar/seq-core/search';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { ToolbarMount } from '@molstar/seq-viewer/viewer-spec';
 import { Button } from '@molstar/ui/components/button/button';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -66,7 +66,7 @@ export interface SearchBoxOptions {
 export function mountSearchBox(viewer: SeqViewer, target: HTMLElement, options: SearchBoxOptions = {}): () => void {
   const doc = target.ownerDocument;
   const host = doc.createElement('div');
-  host.className = 'seqx-search-box';
+  host.className = 'seq-search-box';
   host.style.cssText = 'display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-2, 8px);';
   target.append(host);
   const search = viewer.search;
@@ -147,7 +147,7 @@ export function mountSearchBox(viewer: SeqViewer, target: HTMLElement, options: 
     showStrand(nucleotides.value);
     offs.push(nucleotides.listen(showStrand));
     const counter = doc.createElement('span');
-    counter.className = 'seqx-search-count';
+    counter.className = 'seq-search-count';
     counter.setAttribute('aria-live', 'off');
     counter.style.cssText =
       'min-width: 9ch; font: var(--msui-text-sm, 13px) var(--msui-font-sans, sans-serif); color: var(--msui-text-muted, inherit); font-variant-numeric: tabular-nums;';

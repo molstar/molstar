@@ -1,11 +1,12 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PluginContext } from '@molstar/plugin/context';
 import { UUID } from '@molstar/core/util';
+import type { PluginPendingWork } from '@molstar/plugin/util/pending-work';
 
 export { PluginCommand, PluginCommandManager };
 
@@ -38,6 +39,15 @@ type Instance = { cmd: PluginCommand<any>; params: any; resolve: () => void; rej
 class PluginCommandManager {
   private subs = new Map<string, PluginCommand.Action<any>[]>();
   private disposing = false;
+  private inFlightCount = 0;
+
+  /** The dispatches with actions not yet resolved or rejected. */
+  get inFlight() {
+    return this.inFlightCount;
+  }
+
+  /** `pendingWork`: where each dispatch is counted as `command` until it resolves. */
+  constructor(private readonly pendingWork?: PluginPendingWork) {}
 
   subscribe<T>(cmd: PluginCommand<T>, action: PluginCommand.Action<T>): PluginCommand.Subscription {
     let actions = this.subs.get(cmd.id);
@@ -90,6 +100,8 @@ class PluginCommandManager {
       return;
     }
 
+    this.inFlightCount++;
+    const done = this.pendingWork?.begin('command', instance.cmd.id);
     try {
       // TODO: should actions be called "asynchronously" ("setImmediate") instead?
       for (const a of actions) {
@@ -98,6 +110,9 @@ class PluginCommandManager {
       instance.resolve();
     } catch (e) {
       instance.reject(e);
+    } finally {
+      this.inFlightCount--;
+      done?.();
     }
   }
 }

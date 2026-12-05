@@ -6,8 +6,8 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
-import type { BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The keys panel (_spec/README.md "Behaviors", keysPanel): `help.keys` (`?`, and the toolbar's "Keys and gestures (?)")
 // opens a panel over the canvas listing what the view answers to (`describeKeys`, generated); `help.keys` again or Esc

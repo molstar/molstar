@@ -35,28 +35,51 @@ export interface KeyConflict<Ctx> {
 
 type Keyed = Pick<CommandDefinition<unknown>, 'id' | 'shortcut'>;
 
+/** One key in a scope and globally: inside the scope `runs` takes it first, `shadowed` only elsewhere (commands §6.4). */
+export interface KeyShadow<Ctx> {
+  chord: KeyChord;
+  scope: string;
+  runs: CommandDefinition<Ctx>;
+  shadowed: readonly CommandDefinition<Ctx>[];
+}
+
 /** Where a command's key works: `global` unless it names a scope. */
 export function scopeOf(command: { scope?: string }): string {
   return command.scope && command.scope !== 'global' ? command.scope : 'global';
 }
 
-/** A stored value read back: only chords (an object with a non-empty string `key`) and `null`, by string ids. */
+/** A chord as stored, or undefined when it is none (an object with a non-empty string `key`). */
+function readChord(v: unknown): KeyChord | undefined {
+  if (!v || typeof v !== 'object' || typeof (v as KeyChord).key !== 'string' || !(v as KeyChord).key) return undefined;
+  const c = v as KeyChord;
+  return {
+    key: c.key,
+    ...(c.mod ? { mod: true } : {}),
+    ...(c.alt ? { alt: true } : {}),
+    ...(c.shift ? { shift: true } : {}),
+  };
+}
+
+/** A stored value read back: chords, lists of chords (those that read; none left is `null`) and `null`, by string ids. */
 function readBindings(value: unknown): KeyBindings {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const out: Record<string, KeyChord | null> = {};
+  const out: Record<string, KeyChord | readonly KeyChord[] | null> = {};
   for (const [id, v] of Object.entries(value)) {
-    if (v === null) out[id] = null;
-    else if (v && typeof v === 'object' && typeof (v as KeyChord).key === 'string' && (v as KeyChord).key) {
-      const c = v as KeyChord;
-      out[id] = {
-        key: c.key,
-        ...(c.mod ? { mod: true } : {}),
-        ...(c.alt ? { alt: true } : {}),
-        ...(c.shift ? { shift: true } : {}),
-      };
-    }
+    const read = Array.isArray(v)
+      ? v.map(readChord).filter((c): c is KeyChord => !!c)
+      : v === null
+        ? null
+        : readChord(v);
+    if (read !== undefined) out[id] = Array.isArray(read) && !read.length ? null : read;
   }
   return out;
+}
+
+const None: readonly KeyChord[] = [];
+
+/** A layer's entry as a list: a chord, a list, `null` (none). */
+function listOf(v: KeyChord | readonly KeyChord[] | null | undefined): readonly KeyChord[] {
+  return v == null ? None : Array.isArray(v) ? (v as readonly KeyChord[]) : [v as KeyChord];
 }
 
 /** The keymap (commands §6.3): the person's remaps over the app's over the commands' own `shortcut`s. */
@@ -87,17 +110,26 @@ export class Keymap {
 
   /** The command's key now: the person's, else the app's, else its own; none when a layer took it away. */
   shortcut(command: Keyed): KeyChord | undefined {
-    const { app, user } = this.#layers.value;
-    if (Object.hasOwn(user, command.id)) return user[command.id] ?? undefined;
-    if (Object.hasOwn(app, command.id)) return app[command.id] ?? undefined;
-    return command.shortcut;
+    return this.shortcuts(command)[0];
+  }
+
+  /** Every key the command has now (several keys per command), the person's layer over the app's over its own. */
+  shortcuts(command: Keyed): readonly KeyChord[] {
+    const { user } = this.#layers.value;
+    if (Object.hasOwn(user, command.id)) return listOf(user[command.id]);
+    return this.defaultShortcuts(command);
   }
 
   /** The key the command has without the person's remap (what Reset goes back to). */
   defaultShortcut(command: Keyed): KeyChord | undefined {
+    return this.defaultShortcuts(command)[0];
+  }
+
+  /** Every key the command has without the person's remap. */
+  defaultShortcuts(command: Keyed): readonly KeyChord[] {
     const { app } = this.#layers.value;
-    if (Object.hasOwn(app, command.id)) return app[command.id] ?? undefined;
-    return command.shortcut;
+    if (Object.hasOwn(app, command.id)) return listOf(app[command.id]);
+    return command.shortcut ? [command.shortcut] : None;
   }
 
   /** Did the person remap (or clear) this command's key? */
@@ -105,9 +137,9 @@ export class Keymap {
     return Object.hasOwn(this.#layers.value.user, id);
   }
 
-  /** The person's key for a command (`null`: none), saved. */
-  remap(id: string, chord: KeyChord | null): void {
-    this.#setUser({ ...this.#layers.value.user, [id]: chord });
+  /** The person's key or keys for a command (`null`: none), saved. */
+  remap(id: string, keys: KeyChord | readonly KeyChord[] | null): void {
+    this.#setUser({ ...this.#layers.value.user, [id]: keys });
   }
 
   /** Back to the app's or the command's own key. */
@@ -125,15 +157,42 @@ export class Keymap {
   conflicts<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyConflict<Ctx>[] {
     const by = new Map<string, { chord: KeyChord; scope: string; commands: CommandDefinition<Ctx>[] }>();
     for (const c of commands) {
-      const chord = this.shortcut(c);
-      if (!chord) continue;
       const scope = scopeOf(c);
-      const k = `${scope} ${chordId(chord)}`;
-      const at = by.get(k);
-      if (at) at.commands.push(c);
-      else by.set(k, { chord, scope, commands: [c] });
+      for (const chord of this.shortcuts(c)) {
+        const k = `${scope} ${chordId(chord)}`;
+        const at = by.get(k);
+        if (!at) by.set(k, { chord, scope, commands: [c] });
+        else if (!at.commands.includes(c)) at.commands.push(c);
+      }
     }
     return [...by.values()].filter((x) => x.commands.length > 1);
+  }
+
+  /** Keys a scoped command takes inside its scope before the global commands on them (not conflicts). */
+  shadows<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyShadow<Ctx>[] {
+    const global = new Map<string, CommandDefinition<Ctx>[]>();
+    for (const c of commands)
+      if (scopeOf(c) === 'global')
+        for (const k of this.shortcuts(c)) {
+          const id = chordId(k);
+          const at = global.get(id);
+          if (at) at.push(c);
+          else global.set(id, [c]);
+        }
+    const out: KeyShadow<Ctx>[] = [];
+    const seen = new Set<string>();
+    for (const c of commands) {
+      const scope = scopeOf(c);
+      if (scope === 'global') continue;
+      for (const chord of this.shortcuts(c)) {
+        const id = chordId(chord);
+        const shadowed = global.get(id);
+        if (!shadowed || seen.has(`${scope} ${id}`)) continue;
+        seen.add(`${scope} ${id}`);
+        out.push({ chord, scope, runs: c, shadowed });
+      }
+    }
+    return out;
   }
 
   /** The other commands that a key would share with this one, in its scope. */
@@ -143,8 +202,7 @@ export class Keymap {
     const want = chordId(chord);
     return commands.filter((c) => {
       if (c.id === id || scopeOf(c) !== scope) return false;
-      const k = this.shortcut(c);
-      return !!k && chordId(k) === want;
+      return this.shortcuts(c).some((k) => chordId(k) === want);
     });
   }
 
@@ -196,15 +254,12 @@ export class KeyIndex<Ctx> {
     const byKey = new Map<string, KeyEntry<Ctx>[]>();
     for (let order = 0; order < commands.length; order++) {
       const command = commands[order];
-      const chord = this.#keymap.shortcut(command);
-      if (chord) push(byKey, chord.key.toLowerCase(), { command, chord, scope: scopeOf(command), order });
+      for (const chord of this.#keymap.shortcuts(command))
+        push(byKey, chord.key.toLowerCase(), { command, chord, scope: scopeOf(command), order });
     }
     const bound = new Map<string, KeyChord[]>();
     for (const layer of [layers.user, layers.app])
-      for (const id in layer) {
-        const chord = layer[id];
-        if (chord) push(bound, chord.key.toLowerCase(), chord);
-      }
+      for (const id in layer) for (const chord of listOf(layer[id])) push(bound, chord.key.toLowerCase(), chord);
     this.#of = commands;
     this.#layers = layers;
     this.#byKey = byKey;

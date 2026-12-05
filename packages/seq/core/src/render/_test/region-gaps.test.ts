@@ -5,10 +5,10 @@
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MatrixLay } from '../matrix.js';
 import { settle } from './helpers.js';

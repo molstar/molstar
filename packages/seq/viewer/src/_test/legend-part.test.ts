@@ -9,7 +9,7 @@
 // names, a click selecting a value's items, the keyboard's roving focus hovering them, a highlight's row clearing it,
 // and nothing left behind when it is taken away.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

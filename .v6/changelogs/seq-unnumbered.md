@@ -1,4 +1,4 @@
-## Seq* (next): a ruler past its numbering's reach
+## Seq*: a ruler past its numbering's reach
 
 - A ruler marks where its numbering does not reach (an antibody chain's constant domain under Kabat): the new ruler
   layer param `unnumbered` is `mark` by default, a muted dashed line and one "not numbered" note, no ticks, or

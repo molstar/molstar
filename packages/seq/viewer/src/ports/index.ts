@@ -5,15 +5,10 @@
  */
 
 import { DefaultAssetManager } from '@molstar/core/util/assets';
-import {
-  type AssetPolicy,
-  type AssetsPort,
-  BrowserAssetPolicy,
-  type SeqPorts,
-  type TextMetricsPort,
-} from '@molstar/seqx-core/context';
-import { bundledWidth } from '@molstar/seqx-core/render';
-import { browserTextMetrics } from '@molstar/seqx-viewer/canvas';
+import { type AssetPolicy, BrowserAssetPolicy } from '@molstar/core/util/assets-policy';
+import type { AssetsPort, SeqPorts, TextMetricsPort } from '@molstar/seq-core/context';
+import { bundledWidth } from '@molstar/seq-core/render';
+import { browserTextMetrics } from '@molstar/seq-viewer/canvas';
 
 export type {
   AnimationRequest,

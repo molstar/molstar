@@ -18,3 +18,28 @@ export function checkFormat<Ctx>(format: CommandFormat<Ctx>, text: string, ctx: 
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/**
+ * The format with its second control's value given to each call (commands §2.2): what the invocation reads a field
+ * through, so every reader (choices, Enter, the run's last check) sees the control the person picked.
+ */
+export function withControl<Ctx>(format: CommandFormat<Ctx>, control: string | undefined): CommandFormat<Ctx> {
+  if (control === undefined || !format.control) return format;
+  return {
+    ...(format.hint ? { hint: (ctx: Ctx) => format.hint!(ctx, control) } : {}),
+    check: (text, ctx) => format.check(text, ctx, control),
+    complete: (text, ctx) => format.complete(text, ctx, control),
+    control: (text, ctx) => format.control!(text, ctx),
+    ...(format.label ? { label: (value: string, ctx: Ctx) => format.label!(value, ctx) } : {}),
+  };
+}
+
+/** How a format's value reads (commands §2.2): its `label`, guarded (a throw or none is the value). */
+export function formatLabel<Ctx>(format: CommandFormat<Ctx> | undefined, value: string, ctx: Ctx): string | undefined {
+  if (!format?.label) return undefined;
+  try {
+    return format.label(value, ctx) || undefined;
+  } catch {
+    return undefined;
+  }
+}

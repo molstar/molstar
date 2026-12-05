@@ -286,3 +286,37 @@ describe('TransientTree.asImmutable', () => {
     expect(state.tree.transforms.get('a').state.isCollapsed).toBe(true);
   });
 });
+
+// tree.md "State flags without versions": a node's hidden parts (an entity eye) are a flag, not a version
+describe('hidden parts, a flag without a version', () => {
+  it('updateCellState sets and clears them by their items; the version stays, nothing is evaluated', async () => {
+    const state = await withLeaves('a');
+    const version = state.tree.transforms.get('a').version;
+    const obj = state.cells.get('a')!.obj;
+    const told: string[] = [];
+    state.events.cell.stateUpdated.subscribe(({ ref }) => told.push(ref));
+    state.updateCellState('a', { hiddenParts: ['1', '2'] });
+    state.updateCellState('a', { hiddenParts: ['1', '2'] });
+    expect(told).toEqual(['a']);
+    expect(state.cells.get('a')!.state.hiddenParts).toEqual(['1', '2']);
+    expect(state.tree.transforms.get('a').version).toBe(version);
+    expect(state.tree.transforms.get('a').state.hiddenParts).toEqual(['1', '2']);
+    expect(state.getSnapshot().tree.transforms.find((t) => t.ref === 'a')!.state?.hiddenParts).toEqual(['1', '2']);
+    // a builder's commit after it keeps the object (no evaluation) and the flag
+    const b = state.build();
+    await state.runTask(state.updateTree(b));
+    expect(state.cells.get('a')!.obj).toBe(obj);
+    expect(state.tree.transforms.get('a').state.hiddenParts).toEqual(['1', '2']);
+    state.updateCellState('a', { hiddenParts: [] });
+    expect(state.cells.get('a')!.state.hiddenParts).toBeUndefined();
+    expect(told).toEqual(['a', 'a']);
+  });
+
+  it('a write after build() reaches the builder’s tree', async () => {
+    const state = await withLeaves('a');
+    const b = state.build();
+    state.updateCellState('a', { hiddenParts: ['x'] });
+    await state.runTask(state.updateTree(b));
+    expect(state.tree.transforms.get('a').state.hiddenParts).toEqual(['x']);
+  });
+});

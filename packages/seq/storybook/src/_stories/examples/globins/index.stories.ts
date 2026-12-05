@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews, GlobinsViews } from '@molstar/seqx-examples';
+import { FeatureViews, GlobinsViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { UniprotAttribution } from '@molstar/seqx-examples/globins/sources';
+import { UniprotAttribution } from '@molstar/seq-examples/globins/sources';
 import { storyId } from '../../story-id.js';
 
 // The Globins dataset's index (examples-and-stories): its views (each a story), the features shown on its data, and
@@ -16,7 +16,7 @@ import { storyId } from '../../story-id.js';
 const meta: Meta = { title: 'Examples/Globins/Index' };
 export default meta;
 
-/** Where each Globins view's story is: its title under `Seq* (next)` and its export. */
+/** Where each Globins view's story is: its title under `Seq*` and its export. */
 const Where: Readonly<Record<string, readonly [string, string]>> = {
   family: ['Examples/Globins/Rows', 'Family'],
   folded: ['Examples/Globins/Rows', 'Folded'],

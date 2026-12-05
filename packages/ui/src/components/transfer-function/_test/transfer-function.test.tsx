@@ -299,8 +299,7 @@ describe('the transfer function, against its host', () => {
     plot.dispatchEvent(pointer('pointerdown', { x: 35, y: 50 }));
     // Before the host applied the insert: a move moves the new point, not the third one at its index.
     plot.dispatchEvent(pointer('pointerup', { x: 38, y: 50 }));
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(points.value.map((q) => q.x)).toEqual([0, 1, expect.closeTo(1.8, 6), 2, 3]);
     dispose();
   });

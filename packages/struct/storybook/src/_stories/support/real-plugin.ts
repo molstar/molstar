@@ -1,0 +1,277 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The real Struct* plugin in a story, beside its headless twin: `createStructPlugin` over the default spec with the
+// story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), the
+// viewer's DOM canvas attached to the stage, its clock on animation frames and its `HTMLAudioElement` media port, and a
+// story's surface over it (`surface`: its runs listed under the stage). The twin runs `createRealPlugin` headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture
+// assets, a manual clock, no stage, no media).
+
+import { State, type ReadonlyState } from '@molstar/core/reactive';
+import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
+import { Task } from '@molstar/core/task';
+import type { DataType } from '@molstar/core/util/data-source';
+import {
+  type AssetManagerProvider,
+  createStructPlugin,
+  type StructClock,
+  type StructMediaPort,
+  type StructSecurityPolicy,
+  type StructPlugin,
+  type StructPluginConfigPatch,
+  type StructPluginSpec,
+  type StructStorage,
+  type StructView,
+} from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec, readLink } from '@molstar/struct-plugin/default';
+import { appSecurityDefaults } from '@molstar/struct-plugin/security/policy';
+import { domCanvasHost, domMediaPort, frameClock } from '@molstar/struct-viewer';
+
+// --- The fixture set (the repository's files) ---
+
+/**
+ * The files the stories and mocks show, from `data/examples`: 1CBS (the mocks' structure, mmCIF and BinaryCIF), crambin,
+ * the p53-DNA complex (several chains, nucleic acids) and gramicidin (a short peptide with D-residues) and a tiny CCP4 map.
+ */
+export const FixtureNames = [
+  '1cbs_full.bcif',
+  '1cbs_updated.cif',
+  '1crn.cif',
+  '1tup.bcif',
+  '1grm_updated.cif',
+  'volume-blob.ccp4',
+] as const;
+export type FixtureName = (typeof FixtureNames)[number];
+
+/** What each shows (the story's own words). */
+export const FixtureNotes: Readonly<Record<FixtureName, string>> = {
+  '1cbs_full.bcif': '1CBS as BinaryCIF: protein, retinoic acid, waters',
+  '1cbs_updated.cif': '1CBS as mmCIF',
+  '1crn.cif': '1CRN: crambin',
+  '1tup.bcif': '1TUP: the p53 core domain bound to DNA (BinaryCIF)',
+  '1grm_updated.cif': '1GRM: gramicidin',
+  'volume-blob.ccp4': "A 9 x 9 x 9 Gaussian blob (CCP4): the volume mocks' map",
+};
+
+/** Where the Storybook serves a fixture (a Vite `import.meta.url`: the file's own URL in the dev server). */
+export function fixtureUrl(name: FixtureName): string {
+  return new URL(`../../../../../../data/examples/${name}`, import.meta.url).href;
+}
+
+const isFixture = (name: string): name is FixtureName => (FixtureNames as readonly string[]).includes(name);
+
+/** `fixture:<name>`: the location the story names; the manager below maps it to where the Storybook serves it. */
+export const fixtureLocation = (name: FixtureName) => `fixture:${name}`;
+
+/**
+ * The browser's fixture assets: a `fixture:<name>` location is read from where the Storybook serves the file; any other
+ * location goes on as it is (the read policy, wrapped around this manager, judged it first).
+ */
+export class ServedFixtureAssets extends DefaultAssetManager {
+  override resolve<T extends DataType>(
+    asset: Asset,
+    type: T,
+    options?: boolean | AssetManager.ResolveOptions,
+  ): Task<Asset.Wrapper<T>> {
+    if (Asset.isUrl(asset) && asset.url.startsWith('fixture:')) {
+      const name = asset.url.slice('fixture:'.length);
+      if (isFixture(name)) return super.resolve(Asset.Url(fixtureUrl(name)), type, options);
+      // the read policy lets any `fixture:` location by (it names no host): only the set above is read, never a path
+      return Task.create(`Read ${asset.url}`, async () => {
+        throw new Error(`Not a fixture: ${asset.url}`);
+      });
+    }
+    return super.resolve(asset, type, options);
+  }
+}
+
+/** The browser's assets port: fixtures served, and the network only where the read policy lets it. */
+export const servedAssets: AssetManagerProvider = () => ({ manager: new ServedFixtureAssets() });
+
+// --- The ports ---
+
+// The clock, the canvas host and the media port are the viewer's (`domPorts`' parts, `domCanvasHost`).
+
+// --- The read policy ---
+
+/**
+ * The stories' read policy (`config.security`): the app's exactly (plugin › Security › Defaults: any public host for
+ * every origin, nothing asked, the private network for `person` and `host` only), plus `fixture:` (the files the
+ * Storybook serves).
+ */
+export function storyPolicyDefaults() {
+  const base = appSecurityDefaults();
+  return Object.fromEntries(
+    Object.entries(base).map(([origin, p]) => [
+      origin,
+      { ...p, schemes: [...p.schemes, 'fixture:'] } satisfies StructSecurityPolicy,
+    ]),
+  ) as unknown as typeof base;
+}
+
+export function storySecurity(): StructPluginConfigPatch {
+  return { security: { host: 'app', app: storyPolicyDefaults() } };
+}
+
+// --- The plugin ---
+
+export interface RealPluginOptions {
+  /** The stage the canvas fills; none: no view (the headless twin). */
+  readonly stage?: HTMLElement;
+  /** The ports a twin swaps: the tests' fixture assets and manual clock. */
+  readonly assets?: AssetManagerProvider;
+  readonly clock?: StructClock;
+  /** The media port; default: the DOM's with a stage, none without (the twin: `audio.*` unsupported). */
+  readonly media?: StructMediaPort;
+  /** Edits the default spec (a story that leaves a feature out). */
+  readonly spec?: (base: StructPluginSpec) => StructPluginSpec;
+  /** The storage port (a story whose viewer keeps something between visits); none: it keeps nothing. */
+  readonly storage?: StructStorage;
+  /** A config patch over the stories' (a task shown at once: `reporting.tasks.showAfterMs`). */
+  readonly config?: StructPluginConfigPatch;
+}
+
+/** One command run, as `plugin.events.command` reported it. */
+export interface RealRun {
+  readonly seq: number;
+  readonly id: string;
+  readonly args: unknown;
+  readonly origin: string;
+  readonly ok: boolean;
+  /** `ok`, or the failure's code and message. */
+  readonly summary: string;
+}
+
+/**
+ * A story's surface over the plugin: `commands.run` (async: a `RunOutcome`, never a throw), `commands.has`, and `runs`
+ * (every run, newest last, from `plugin.events.command`).
+ */
+export interface RealSurface {
+  readonly commands: {
+    run(id: string, args?: object, origin?: 'person' | 'host'): ReturnType<StructPlugin['commands']['run']>;
+    has(id: string): boolean;
+  };
+  readonly runs: ReadonlyState<readonly RealRun[]>;
+}
+
+/** `plugin.commands.run` by an id a story holds as text (the typed table is for the ids it knows). */
+interface UntypedRun {
+  run(id: string, args: object, options: { origin: 'person' | 'host' }): ReturnType<StructPlugin['commands']['run']>;
+}
+
+export interface RealPlugin {
+  readonly plugin: StructPlugin;
+  readonly surface: RealSurface;
+  /** The attached view (none without a stage). */
+  readonly view: StructView | undefined;
+  /** Loads a fixture as a structure (`data.load-url` on `fixture:<name>`, origin `host`). */
+  /** `copy`: load it again when it is loaded already (`data.load-url`'s Copy). */
+  loadFixture(name: FixtureName, options?: { copy?: boolean }): Promise<{ ok: boolean; message?: string }>;
+  dispose(): Promise<void>;
+}
+
+const MaxRuns = 100;
+
+export async function createRealPlugin(options: RealPluginOptions = {}): Promise<RealPlugin> {
+  const base = DefaultStructPluginSpec();
+  const spec: StructPluginSpec = {
+    ...(options.spec ? options.spec(base) : base),
+    config: { ...storySecurity(), ...options.config },
+  };
+  const plugin = await createStructPlugin(spec, {
+    assets: options.assets ?? servedAssets,
+    clock: options.clock ?? frameClock(),
+    ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
+    ...(options.storage ? { storage: options.storage } : {}),
+  });
+  const runs = new State<readonly RealRun[]>([]);
+  let seq = 0;
+  const heard = plugin.events.command.subscribe((e) => {
+    const r = e.result;
+    runs.set(
+      [
+        ...runs.value,
+        {
+          seq: ++seq,
+          id: e.id,
+          args: e.args,
+          origin: e.origin,
+          ok: r.ok,
+          summary: r.ok ? 'ok' : `${r.code}: ${r.message}`,
+        },
+      ].slice(-MaxRuns),
+    );
+  });
+  let view: StructView | undefined;
+  try {
+    if (options.stage) view = await plugin.attachCanvas(domCanvasHost(options.stage));
+  } catch (e) {
+    heard.unsubscribe();
+    await plugin.dispose();
+    throw e;
+  }
+  const surface: RealSurface = {
+    commands: {
+      run: (id, args = {}, origin = 'person') => (plugin.commands as unknown as UntypedRun).run(id, args, { origin }),
+      has: (id) => plugin.commands.get(id) !== undefined,
+    },
+    runs: runs.asReadonly,
+  };
+  return {
+    plugin,
+    surface,
+    view,
+    loadFixture: async (name, options) => {
+      const r = await plugin.api.data.loadUrl(
+        { url: fixtureLocation(name), ...(options?.copy ? { copy: true } : {}) },
+        { origin: 'host' },
+      );
+      return r.ok ? { ok: true } : { ok: false, message: r.message };
+    },
+    async dispose() {
+      heard.unsubscribe();
+      await plugin.dispose();
+    },
+  };
+}
+
+// --- A step's links ---
+
+/** What following a link of a step's markdown did. */
+export type FollowedLink =
+  | { readonly kind: 'step' | 'command'; readonly ran: readonly string[] }
+  | { readonly kind: 'web' | 'none' }
+  | { readonly kind: 'blocked'; readonly reason: string };
+
+/**
+ * A step's link followed, as the viewer's markdown host will (slice 2): read by the plugin's `readLink` (its link table
+ * and the `safe` rule, `config.security.linkCommands`), `#key` a step, `!…` its click commands, run with origin `link`.
+ * Hover (a link's enter and leave) waits for that host: the markdown component reports clicks only.
+ */
+export async function followLink(plugin: StructPlugin, href: string): Promise<FollowedLink> {
+  const read = readLink(href, { commands: plugin.commands, linkCommands: plugin.config.security.linkCommands });
+  const run = (id: string, args: object) =>
+    (plugin.commands as unknown as UntypedLinkRun).run(id, args, { origin: 'link' });
+  if (read.kind === 'snapshot') {
+    await run('snapshot.apply', { key: read.key });
+    return { kind: 'step', ran: ['snapshot.apply'] };
+  }
+  if (read.kind === 'command') {
+    const ran: string[] = [];
+    for (const c of read.events.click ?? []) {
+      await run(c.id, c.args);
+      ran.push(c.id);
+    }
+    return { kind: 'command', ran };
+  }
+  if (read.kind === 'blocked') return { kind: 'blocked', reason: read.reason };
+  return { kind: read.kind === 'web' ? 'web' : 'none' };
+}
+
+/** `plugin.commands.run` by an id a link names, as origin `link`. */
+interface UntypedLinkRun {
+  run(id: string, args: object, options: { origin: 'link' }): ReturnType<StructPlugin['commands']['run']>;
+}

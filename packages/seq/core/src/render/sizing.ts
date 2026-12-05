@@ -9,7 +9,7 @@
 // fixed default (`fixed`); an extension registers more (`ext:` names, `track-sizing` registry entries). A track's own
 // `height` overrides any; a host's `trackSizing` port, given the tracks and the named sizing's answer, has the last word.
 
-import type { ResolvedSection, ResolvedTrack } from '@molstar/seqx-core/view';
+import type { ResolvedSection, ResolvedTrack } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 
 /** What a layer's items need over the whole data (never the view): their packed lanes, and a lane for labels beside. */

@@ -5,10 +5,10 @@
  */
 
 import { parseAddress, printAddress, type Segment } from '@molstar/core/repr/tree';
-import { type Key, type Keys, EmptyKeys, EmptyLocation, type Location, unionKeys } from '@molstar/seqx-core/query';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
-import type { Emphasized } from '@molstar/seqx-viewer/models';
-import type { BehaviorContext, BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
+import { type Key, type Keys, EmptyKeys, EmptyLocation, type Location, unionKeys } from '@molstar/seq-core/query';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
+import type { Emphasized } from '@molstar/seq-viewer/models';
+import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 
 // The `linkedPairs` behavior (_spec/README.md "Behaviors", `linkedPairs`): on
 // a hovered or selected range element (a feature, a CDR), the pairs with an end in its extent, on every pairs layer of

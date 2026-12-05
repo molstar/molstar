@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ComplexViews, type ExampleView } from '@molstar/seqx-examples';
-import { copiesScale } from '@molstar/seqx-examples/complex/blocks';
+import { ComplexViews, type ExampleView } from '@molstar/seq-examples';
+import { copiesScale } from '@molstar/seq-examples/complex/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../example-root.js';
-import { LinksHoverProvider } from '@molstar/seqx-viewer/behaviors';
+import { LinksHoverProvider } from '@molstar/seq-viewer/behaviors';
 import { hideLigandsPast, setCopies, setPlddtBins, toggleAtpForm } from './compose.js';
 import { complexEditStory } from './edit-root.js';
 

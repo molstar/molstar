@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { AssetsPort } from '@molstar/seqx-core/context';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { AssetsPort } from '@molstar/seq-core/context';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -59,7 +59,7 @@ function titled(title: string, ...body: HTMLElement[]): HTMLElement {
 }
 
 class HostDataRoot extends UiElement<HostDataStory> {
-  static readonly tag = 'seqx-host-data-root';
+  static readonly tag = 'seq-host-data-root';
 
   protected render(story: HostDataStory): HTMLElement {
     const root = document.createElement('div');

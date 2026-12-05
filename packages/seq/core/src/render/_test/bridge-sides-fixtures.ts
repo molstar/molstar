@@ -10,9 +10,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { FormatRuntime, PairsList, SeqData, SeqPair, StoreClock } from '@molstar/seqx-core/data';
-import { binPairs, delayedSource, openSeq, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import type { FormatRuntime, PairsList, SeqData, SeqPair, StoreClock } from '@molstar/seq-core/data';
+import { binPairs, delayedSource, openSeq, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 
 export const ChrLength = 1_000_000;
 export const Chromosomes = ['chr1', 'chr2'] as const;

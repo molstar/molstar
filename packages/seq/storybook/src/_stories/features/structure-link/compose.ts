@@ -5,11 +5,11 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { ChainTableFile as P53ChainTableFile, StructureAddresses } from '@molstar/seqx-examples/p53/structure';
-import { ComplexAddress } from '@molstar/seqx-examples/complex/units';
-import { readChainTable } from '@molstar/seqx-examples/p53/structure-record';
-import { type LinkStructureOptions, linkStructure, type StructureBinding } from '@molstar/seqx-viewer/link-structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ChainTableFile as P53ChainTableFile, StructureAddresses } from '@molstar/seq-examples/p53/structure';
+import { ComplexAddress } from '@molstar/seq-examples/complex/units';
+import { readChainTable } from '@molstar/seq-examples/p53/structure-record';
+import { type LinkStructureOptions, linkStructure, type StructureBinding } from '@molstar/seq-viewer/link-structure';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { ChainTable } from '../../support/fake-structure/chain-table.js';
 import { FakeStructureViewer, type Selectors } from '../../support/fake-structure/fake-viewer.js';
 import { colorByLayer, type HostAdapter, hostAdapter, viewerFacts } from '../../support/host-adapter.js';

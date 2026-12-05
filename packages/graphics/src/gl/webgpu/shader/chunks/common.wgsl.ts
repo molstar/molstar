@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { depth_wgsl } from './depth.wgsl.js';
@@ -88,9 +89,18 @@ ${pack_int_wgsl}
 
 ${size_wgsl}
 
-fn packMarkingMask(hidden: f32, highlight: bool, fogAlpha: f32, opacity: f32) -> vec4<f32> {
+fn markKind(m: f32, p: i32) -> f32 {
+    let b = m - 4.0 * floor(m / 4.0);
+    if (b > 0.0) { return select(0.0, 1.0, (p == 1 && b != 2.0) || (p != 1 && b == 1.0)); }
+    return select(select(-1.0, 0.33, m > 0.0), 0.67, m >= 8.0);
+}
+fn markColor(k: f32) -> vec4<f32> {
+    let c = select(select(select(uGlobal.uSelectColor, uGlobal.uMarkSecondaryColor, k > 0.0), uGlobal.uMarkPrimaryColor, k > 0.5), uGlobal.uHighlightColor, k == 1.0);
+    return vec4<f32>(c, select(uGlobal.uSelectStrength, uGlobal.uHighlightStrength, k > 0.0));
+}
+fn packMarkingMask(hidden: f32, tone: f32, fogAlpha: f32, opacity: f32) -> vec4<f32> {
     let g = hidden + (1.0 - 2.0 * hidden) * (1.0 - opacity) * 0.25;
-    return vec4<f32>(0.0, g, select(0.0, 1.0, highlight), fogAlpha);
+    return vec4<f32>(0.0, g, tone, fogAlpha);
 }
 
 /** Depth in [0, 1] of a view space position (the projection maps to [0, 1]) */

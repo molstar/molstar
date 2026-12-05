@@ -10,8 +10,8 @@
 // with no room floats at the data's left edge; a rows band with no height takes its rows up to `rows.maxPx`.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import { DefaultRenderConfig, type RangesLay, recordDrawLists } from '../index.js';

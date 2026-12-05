@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -7,13 +8,23 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openContextMenu, openMenuBeside } from '../context-menu.js';
+import { createRoot } from '../../../dom/index.js';
+import {
+  AimStopMs,
+  aimsAt,
+  type ContextMenuItem,
+  installMenuPress,
+  openContextMenu,
+  openMenuBelow,
+  openMenuBeside,
+} from '../context-menu.js';
 
 afterEach(() => {
-  // A menu left open keeps its listeners on the document past its DOM (the files share a worker): closed first.
-  for (const menu of document.querySelectorAll('[role="menu"]')) {
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  }
+  // A menu left open is closed first (one Escape: a layer whose element is gone releases itself, so none is left to
+  // claim the next file's keys).
+  document
+    .querySelector('[role="menu"]')
+    ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.body.innerHTML = '';
 });
 
@@ -54,6 +65,34 @@ describe('openContextMenu', () => {
     document.body.append(plain);
     openContextMenu(plain, { x: 0, y: 0 }, [{ id: 'a', label: 'Plain', run: () => {} }]);
     expect(plain.querySelector('[role="menuitem"]')!.children).toHaveLength(2);
+  });
+
+  it('a title row: muted, no item, the arrows skip it, the menu labelled by it; a picture in the icon slot', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openContextMenu(
+      root,
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'Red', picture: { color: 'rgb(225, 87, 89)' }, run: () => {} },
+        { id: 'b', label: 'Own', picture: () => <i data-own="" />, run: () => {} },
+        { id: 'c', label: 'Plain', run: () => {} },
+      ],
+      undefined,
+      { title: 'ALA 12 | A' },
+    );
+    const m = root.querySelector('[role="menu"]')!;
+    expect(m.getAttribute('aria-label')).toBe('ALA 12 | A');
+    expect(m.firstElementChild?.textContent).toBe('ALA 12 | A');
+    expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
+    const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    expect(rows).toHaveLength(3);
+    // the first item has the focus, not the title
+    expect(document.activeElement).toBe(rows[0]);
+    expect((rows[0].querySelector('span > span') as HTMLElement).style.background).toBe('rgb(225, 87, 89)');
+    expect(rows[1].querySelector('[data-own]')).not.toBeNull();
+    // the slot is kept for the row with neither
+    expect(rows[2].children).toHaveLength(3);
   });
 
   it('greys a disabled item with its reason (its tooltip and description), opens past it, reaches it by the arrows, and does not run it', () => {
@@ -166,6 +205,28 @@ describe('openMenuBeside', () => {
     close();
   });
 
+  it('an on-off row: a checkbox row with its state and check; the first row focused, not the checked one', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const run = vi.fn();
+    const close = openMenuBeside(root, button({ left: 900, top: 100, width: 32, height: 32 }), [
+      { id: 'select', label: 'Select', run: vi.fn() },
+      { id: 'legend', label: 'Show legend', checked: true, toggle: true, run },
+    ]);
+    const box = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(box.querySelector('svg, [data-icon]')).not.toBeNull();
+    expect(root.querySelector('[role="menuitemradio"]')).toBeNull();
+    expect(document.activeElement?.textContent).toContain('Select');
+    // the check's slot is the toggle's own: the other row keeps no empty column
+    const plain = root.querySelector<HTMLElement>('[role="menuitem"]')!;
+    expect(plain.lastElementChild?.className ?? '').not.toContain('check');
+    expect(box.lastElementChild?.className).toContain('check');
+    box.click();
+    expect(run).toHaveBeenCalledOnce();
+    close();
+  });
+
   it('opens to the left of the button, its top at the button’s; low on the window, its bottom at the button’s', () => {
     const root = document.createElement('div');
     document.body.append(root);
@@ -233,6 +294,16 @@ describe('a submenu (a flyout)', () => {
     expect(last.hasAttribute('data-submenu-arrow')).toBe(true);
     // the label is the row's first text cell: the arrow comes after it, at the row's end
     expect(cells.indexOf(color.querySelector('span:not([data-submenu-arrow])')!)).toBeLessThan(cells.indexOf(last));
+  });
+
+  it('a key hint written with "mod" shows as this platform says it (never "mod"), at the row\'s end', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'Save', shortcut: 'mod+S', run: () => {} }]);
+    const kbd = root.querySelector('[role="menuitem"] kbd')!;
+    expect(kbd.textContent).not.toContain('mod');
+    expect(['⌘S', 'Ctrl+S']).toContain(kbd.textContent);
+    expect(kbd.parentElement!.lastElementChild).toBe(kbd);
   });
 
   it('a row with a key and a submenu shows both: the key, then the arrow, in one trailing cell', () => {
@@ -423,6 +494,184 @@ describe('a submenu (a flyout)', () => {
       expect(menus()).toHaveLength(2);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('menu aim: a flyout kept while the pointer heads into it', () => {
+  const items = (pick: () => void): ContextMenuItem[] => [
+    { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },
+    { id: 'hide', label: 'Hide', run: vi.fn() },
+    { id: 'reset', label: 'Reset', run: vi.fn() },
+  ];
+  // the flyout right of the menu, from y 0 to 100; the pointer on the menu at x 50
+  const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
+
+  it('is a triangle from where the pointer was to the flyout’s near corners', () => {
+    expect(aimsAt({ x: 50, y: 10 }, { x: 80, y: 25 }, Flyout)).toBe(true);
+    // straight down, away from it, or still
+    expect(aimsAt({ x: 50, y: 10 }, { x: 50, y: 40 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 10 }, { x: 30, y: 20 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 10 }, { x: 50, y: 10 }, Flyout)).toBe(false);
+    // a flyout on the left: its right edge
+    expect(aimsAt({ x: 250, y: 10 }, { x: 220, y: 30 }, { left: 0, right: 160, top: 0, bottom: 100 } as DOMRect)).toBe(
+      true,
+    );
+  });
+
+  it('a menu at a point and a menu beside a button: the diagonal keeps the flyout, a stop or a turn switches', () => {
+    vi.useFakeTimers();
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (
+        this.id.startsWith('msui-cm-sub') ? Flyout : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+      ) as DOMRect;
+    });
+    try {
+      const anchor = document.createElement('button');
+      const opens = [
+        (root: HTMLElement, list: ContextMenuItem[]) => openContextMenu(root, { x: 10, y: 20 }, list),
+        (root: HTMLElement, list: ContextMenuItem[]) => openMenuBeside(root, anchor, list),
+      ];
+      for (const open of opens) {
+        const root = document.createElement('div');
+        document.body.append(root, anchor);
+        const close = open(root, items(vi.fn()));
+        const menus = () => root.querySelectorAll('[role="menu"]').length;
+        const row = (id: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[id] as HTMLElement;
+        const move = (el: Element, x: number, y: number) => {
+          el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
+          el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+        };
+        // the rest opens Controls' flyout
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        expect(menus()).toBe(2);
+        // a diagonal toward it over Hide: kept while moving
+        move(row(1), 80, 25);
+        vi.advanceTimersByTime(AimStopMs - 10);
+        move(row(1), 110, 35);
+        vi.advanceTimersByTime(AimStopMs - 10);
+        expect(menus(), 'kept while aiming').toBe(2);
+        // the pointer stops on Hide: Hide takes over
+        vi.advanceTimersByTime(20);
+        expect(menus(), 'switched once still').toBe(1);
+        // opened again, then a move straight down onto Reset: switched at once
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        expect(menus()).toBe(2);
+        move(row(2), 50, 60);
+        expect(menus(), 'switched on a turn away').toBe(1);
+        // opened again, a diagonal over Hide, then the pointer arrives in the flyout: it stays, however long
+        move(row(0), 50, 10);
+        vi.advanceTimersByTime(300);
+        move(row(1), 80, 25);
+        root.querySelectorAll('[role="menu"]')[1].dispatchEvent(new PointerEvent('pointerenter'));
+        vi.advanceTimersByTime(1000);
+        expect(menus(), 'kept once arrived').toBe(2);
+        close();
+      }
+    } finally {
+      rect.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('menus open on the press', () => {
+  it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const uninstall = createRoot((dispose) => {
+      installMenuPress(root);
+      return dispose;
+    });
+    try {
+      const runs: string[] = [];
+      const list = (name: string): ContextMenuItem[] => [
+        { id: 'a', label: 'Rename', run: () => runs.push(`${name} rename`) },
+        { id: 'b', label: 'Remove', run: () => runs.push(`${name} remove`) },
+      ];
+      // a row's ⋯ (a menu at its corner) and a toolbar's menu button (a menu under it), each opened by its own click
+      const more = document.createElement('button');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.onclick = () => void openContextMenu(root, { x: 0, y: 0 }, list('more'));
+      const tool = document.createElement('button');
+      tool.setAttribute('aria-haspopup', 'menu');
+      tool.onclick = () => void openMenuBelow(root, tool, list('tool'));
+      root.append(more, tool);
+      const menus = () => root.querySelectorAll('[role="menu"]').length;
+      const down = (el: Element, x = 0, y = 0) =>
+        el.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerType: 'mouse',
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      const up = (el: Element, x = 0, y = 0) =>
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y }));
+      const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      for (const [button, name] of [
+        [more, 'more'],
+        [tool, 'tool'],
+      ] as const) {
+        // the press opens it at once, the button its anchor
+        down(button);
+        expect(menus(), `${name}: open on the press`).toBe(1);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        // released on the button: its click is the press's, the menu stays
+        up(button);
+        click(button);
+        expect(menus(), `${name}: kept on a still release`).toBe(1);
+        // a press on its button again closes it
+        down(button);
+        up(button);
+        click(button);
+        expect(menus(), `${name}: closed by a second press`).toBe(0);
+        // one gesture: press, move onto Remove, release: it runs
+        down(button, 0, 0);
+        const remove = [...root.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === 'Remove')!;
+        up(remove, 30, 40);
+        click(root);
+        expect(menus(), `${name}: closed by the run`).toBe(0);
+      }
+      expect(runs).toEqual(['more remove', 'tool remove']);
+      // a menu that opens a moment later (its items read first: the State tree's "…") is the press's too
+      const later = document.createElement('button');
+      later.setAttribute('aria-haspopup', 'menu');
+      later.onclick = () => void Promise.resolve().then(() => openContextMenu(root, { x: 0, y: 0 }, list('later')));
+      root.append(later);
+      down(later);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(menus(), 'opened a moment later').toBe(1);
+      expect(later.getAttribute('aria-expanded'), 'its anchor the button').toBe('true');
+      const rename = [...root.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === 'Rename')!;
+      up(rename, 30, 20);
+      click(root);
+      expect(runs).toEqual(['more remove', 'tool remove', 'later rename']);
+      // a press cancelled (lost to a frame): the next click anywhere is not eaten
+      await new Promise((r) => setTimeout(r, 0));
+      down(more);
+      window.dispatchEvent(new PointerEvent('pointercancel'));
+      const elsewhere = vi.fn();
+      const other = document.createElement('button');
+      other.onclick = elsewhere;
+      root.append(other);
+      click(other);
+      expect(elsewhere).toHaveBeenCalledTimes(1);
+      document
+        .querySelector('[role="menu"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      // a key's click opens as before, and is never eaten
+      await new Promise((r) => setTimeout(r, 0));
+      more.click();
+      expect(menus()).toBe(1);
+    } finally {
+      uninstall();
     }
   });
 });

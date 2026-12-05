@@ -10,24 +10,26 @@ import {
   BallAndStickParams,
   BallAndStickRepresentationProvider,
 } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
-import { syncCameras } from '@molstar/prism-viewer';
-import { createPrismViewer } from '@molstar/prism-viewer/page';
-import type { PrismViewer } from '@molstar/prism-viewer/viewer';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { createStructViewerHost, type StructViewerHost } from '@molstar/struct-viewer/host';
+import { linkCameras } from './extension.js';
 import {
   type Bonds,
   download,
+  focusOn,
   type Removals,
   type Source,
+  setBonds,
   showServed,
   showTested,
   statesOrders,
   type Tested,
   updateRemovals,
 } from './load.js';
-import { BondProvidersViewerSpec } from './spec.js';
+import { BondProvidersPluginSpec, BondProvidersViewerSpec } from './spec.js';
 import './index.html';
 
-// The bond providers example page (the bond-order benchmark's plan §7): two viewers side by side, cameras linked. Left,
+// The bond providers example page (the bond-order benchmark's plan §7): two Struct* viewers side by side, cameras linked. Left,
 // a file as served with its built-in bonds; right, the same file with the removals asked and the bonds of the provider
 // under test. The URL follows the state, so a view is a link (the benchmark report's links fill it).
 
@@ -169,17 +171,17 @@ async function main() {
   };
   showState();
 
-  // two viewers on a page: each its own persist key (Prism README decision 29)
-  const make = (id: string) => {
-    const spec = BondProvidersViewerSpec();
-    return createPrismViewer({
-      target: element(`#${id}`),
-      spec: { ...spec, persist: { ...spec.persist, key: `bond-providers-${id}` } },
+  // two Struct* viewers on a page (viewer › Hosts › Embedding): each its own plugin, keeping nothing
+  const cameras = linkCameras();
+  const make = (id: string) =>
+    createStructViewerHost(element(`#${id}`), {
+      pluginSpec: BondProvidersPluginSpec(cameras),
+      viewerSpec: BondProvidersViewerSpec(),
+      options: { panel: 'collapsed' },
     });
-  };
-  const [served, tested] = await Promise.all([make('served'), make('tested')]);
-  (window as unknown as { viewers: PrismViewer[] }).viewers = [served, tested];
-  syncCameras([served, tested], served);
+  const hosts = await Promise.all([make('served'), make('tested')]);
+  (window as unknown as { hosts: StructViewerHost[] }).hosts = hosts;
+  const [served, tested] = hosts.map((h) => h.plugin);
 
   const bondsOf = (s: PageState): Bonds =>
     s.provider === Perception
@@ -192,15 +194,14 @@ async function main() {
 
   let current: Tested | undefined;
 
-  const focus = async (viewer: PrismViewer) => {
+  const focus = async (plugin: StructPlugin) => {
     if (!state.asym || state.seq === void 0) return;
-    const r = await viewer.api.focus.set({ target: { label_asym_id: state.asym, auth_seq_id: state.seq } });
-    if (!r.ok) throw new Error(r.message);
+    await focusOn(plugin, state.asym, state.seq);
   };
 
   // `auto` keeps the orders a model states (plan §7): disabled, and `forceCompute` taken, when the model has them
   const checkMode = async () => {
-    const stated = !!current && (await statesOrders(current));
+    const stated = !!current && (await statesOrders(tested, current));
     autoMode.disabled = stated;
     mode.title = stated ? 'auto keeps the orders the file states: nothing to perceive here' : '';
     if (stated && state.mode === 'auto') {
@@ -243,8 +244,8 @@ async function main() {
   const applyBonds = async () => {
     if (!current) return;
     const bonds = bondsOf(state);
-    const r = await tested.api.structure.bonds({ provider: bonds.provider, params: bonds.params });
-    status.textContent = r.ok ? describe() : `${r.message}${r.hint ? ` ${r.hint}` : ''}`;
+    const r = await setBonds(tested, current, bonds);
+    status.textContent = r.ok ? describe() : r.message;
   };
 
   // the removals: the right side parsed again, the camera kept

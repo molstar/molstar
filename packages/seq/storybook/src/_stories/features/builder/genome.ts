@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 
 // A genome: an assembly from its sequences, and a genome section of it (a block a sequence, a ruler in bases); the
 // second section's `include` shows one chromosome (a locus is a query, not a builder call). A link over the assembly

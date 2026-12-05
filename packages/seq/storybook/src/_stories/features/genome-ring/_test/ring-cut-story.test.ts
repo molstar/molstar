@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RingPlacement } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { RingPlacement } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { RingSectionId, ringStoryView } from '../views.js';

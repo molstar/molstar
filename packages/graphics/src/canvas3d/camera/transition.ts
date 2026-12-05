@@ -25,6 +25,11 @@ class CameraTransitionManager {
 
   private func: CameraTransitionManager.TransitionFunc = CameraTransitionManager.defaultTransition;
   private start = 0;
+  /**
+   * The transition starts at the next tick's time, not the last one's: a loop that ticks only while there is work (one
+   * on demand, Struct*'s) may have last ticked seconds before, and a start then would end the transition at once (a cut).
+   */
+  private startPending = false;
   inTransition = false;
   private durationMs = 0;
   private _source: Camera.Snapshot = Camera.createDefaultSnapshot();
@@ -73,7 +78,7 @@ class CameraTransitionManager {
     this.inTransition = true;
 
     if (!this.inTransition || durationMs > 0) {
-      this.start = this.t;
+      this.startPending = true;
       this.durationMs = durationMs;
       this.func = transition || CameraTransitionManager.defaultTransition;
       this._options = options;
@@ -85,6 +90,10 @@ class CameraTransitionManager {
     // under way keeps the time it has run, rather than extrapolating far past its source.
     if (t < this.t) this.start += t - this.t;
     this.t = t;
+    if (this.startPending) {
+      this.start = t;
+      this.startPending = false;
+    }
     this.update();
   }
 
@@ -96,6 +105,7 @@ class CameraTransitionManager {
   private finish(to: Partial<Camera.Snapshot>) {
     Camera.copySnapshot(this.camera.state, to);
     this.inTransition = false;
+    this.startPending = false;
   }
 
   private update() {

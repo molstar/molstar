@@ -19,13 +19,13 @@ import {
   type Hit as RenderHit,
   type SectionLayout,
   type WindowPart,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import type { HeaderActionEntry } from './header-entries.js';
 import { type PartCursor, partCursor } from './part-cursor.js';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
 import { DomHost } from '@molstar/ui/dom/host';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
-import { type Axis, blockSpan } from '@molstar/seqx-core/view';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
+import { type Axis, blockSpan } from '@molstar/seq-core/view';
 import {
   CladeActions,
   type KeyChord,
@@ -33,7 +33,7 @@ import {
   type ModifierState,
   modifiersOf,
   parseChord,
-} from '@molstar/seqx-viewer/bindings';
+} from '@molstar/seq-viewer/bindings';
 import { changeKindOf } from './commands.js';
 import type {
   HoverBehavior,
@@ -46,9 +46,9 @@ import type {
   RowsRailWindow,
   SelectBehavior,
   WindowBehavior,
-} from '@molstar/seqx-viewer/behaviors';
-import { isDragSelect } from '@molstar/seqx-viewer/behaviors/select';
-import { trackOfLayer } from '@molstar/seqx-viewer/behaviors/two-axes';
+} from '@molstar/seq-viewer/behaviors';
+import { isDragSelect } from '@molstar/seq-viewer/behaviors/select';
+import { trackOfLayer } from '@molstar/seq-viewer/behaviors/two-axes';
 import { RingCut } from './ring-cut.js';
 import { SectionRailGesture, SectionWheel, scrolledSection } from './section-scroll.js';
 import {
@@ -59,12 +59,14 @@ import {
   type HitTarget,
   hitTarget,
   isNothing,
+  isUnobserved,
   nearestOffsetOf,
   cellOffset,
   offsetOf,
-} from '@molstar/seqx-viewer/models';
+  unobservedRanges,
+} from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
-import { BridgeView } from '@molstar/seqx-viewer/models/bridge-hooks';
+import { BridgeView } from '@molstar/seq-viewer/models/bridge-hooks';
 
 // The viewer's input (_spec/README.md "Input"): pointer, wheel and key events in canvas coordinates (CSS px from the
 // canvas's top left), DOM-free, so the mounted UI only translates events and a test drives the same calls. Every
@@ -105,6 +107,11 @@ export interface WheelState extends KeyState {
 }
 
 const NoModifiers: ModifierState = {};
+
+/** A wheel gesture is over after this long without a wheel (ms): the next decides its axis anew. */
+const WheelGestureMs = 150;
+/** A wheel this many times larger on the other axis than the latched one turns a gesture to it. */
+const WheelClearRatio = 4;
 
 function platformIsMac(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '');
@@ -273,7 +280,15 @@ export class ViewerInput {
   private _windowHover(hit: RenderHit | undefined): void {
     const h = hit?.target === 'window' && hit.part ? hit : undefined;
     const w = this._windowHit;
-    if (h?.section === w?.section && h?.part === w?.part && h?.navigator === w?.navigator && h?.layer === w?.layer)
+    // outside a window its place is marked (the rail's `markAt`): a move along it is a change, drawn at every move
+    const place = h?.part === 'outside' && h.position !== w?.position;
+    if (
+      !place &&
+      h?.section === w?.section &&
+      h?.part === w?.part &&
+      h?.navigator === w?.navigator &&
+      h?.layer === w?.layer
+    )
       return;
     this._windowHit = h && { ...h };
     this.viewer.schedule();
@@ -645,6 +660,15 @@ export class ViewerInput {
 
   /** What the hover model (and so the card and the data hover) takes of a hit: a rail's is the rail's own, none. */
   private _hoverable(hit: Hit | undefined): Hit | undefined {
+    // a unit's unobserved position the host keeps inert (`selection.unobserved`): no hover, no card
+    if (
+      hit &&
+      !hit.element &&
+      hit.position !== undefined &&
+      this.viewer.config.selection.unobserved === 'inert' &&
+      isUnobserved(unobservedRanges(this.viewer.spec.model.value, hit.system), Math.floor(hit.position))
+    )
+      return undefined;
     if (hit?.target !== 'window') return hit;
     const n = hit.navigator;
     return n === 'rail' || upright(n) ? undefined : hit;
@@ -872,7 +896,16 @@ export class ViewerInput {
     }
     if ((e.detail ?? 1) > 1) {
       this._restoreCleared();
-      return false;
+      // a host's clicks (`clicks: 'pick'`): the second click told too, its count 2 (the host's double-click decides
+      // it); the grammar takes none
+      const select = this.selectBehavior;
+      const section = select ? this.sectionAt(y) : undefined;
+      const hit = select ? this._hitAt(x, y) : undefined;
+      return (
+        !!select &&
+        !!hit &&
+        select.click(section, { ...hit, ...(section !== undefined ? { section } : {}) }, this._modifiers(e), 2)
+      );
     }
     const chip = this.viewer.hit(x, y);
     // the hidden-columns chip: its hover names them, a click does nothing
@@ -976,6 +1009,31 @@ export class ViewerInput {
    * gesture. True when a binding took it, and always over a plot's box (the wheel over a plot is the plot's: at an
    * axis's end it stops there and the page does not scroll); elsewhere the page should not scroll when true.
    */
+  /** The axis a wheel gesture latched (`_wheelAxis`) and when its last wheel came. */
+  private _latched: 'vertical' | 'horizontal' | undefined = undefined;
+  private _latchedAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * A plain wheel's axis for `pointer.verticalWheel: page`, latched per gesture: the first wheel's (mostly vertical or
+   * not), kept until a pause of `WheelGestureMs` or a wheel clearly of the other axis (`WheelClearRatio` times larger);
+   * a modified wheel is none (the view's).
+   */
+  private _wheelAxis(e: WheelState, dx: number, dy: number): 'vertical' | 'horizontal' | undefined {
+    const now = DomHost.now();
+    const fresh = now - this._latchedAt > WheelGestureMs;
+    this._latchedAt = now;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      this._latched = undefined;
+      return undefined;
+    }
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (fresh || this._latched === undefined) this._latched = ay > ax ? 'vertical' : 'horizontal';
+    else if (this._latched === 'vertical' && ax > WheelClearRatio * ay) this._latched = 'horizontal';
+    else if (this._latched === 'horizontal' && ay > WheelClearRatio * ax) this._latched = 'vertical';
+    return this._latched;
+  }
+
   wheel(x: number, y: number, e: WheelState): boolean {
     if (this.viewer.retired) return false;
     // a jump's motion stops where it is drawn: the input reads one picture
@@ -1047,6 +1105,9 @@ export class ViewerInput {
     }
     if (textBox && !e.ctrlKey && !e.metaKey) return this._scrollBox(section, dy);
     if (overflowing && vertical) return this._scrollSection(section, dy);
+    // a plain vertical wheel nothing of the view scrolled by: the page's (`pointer.verticalWheel: page`), by the axis
+    // the gesture latched (a diagonal swipe never alternates between the page and a pan)
+    if (pointer.verticalWheel === 'page' && !plot && this._wheelAxis(e, dx, dy) === 'vertical') return false;
     if (this.ringCut.zoom(section, mods, target, dy, x, y)) return true;
     const taken = this.viewer.bindings.resolve('wheel', mods, target) !== undefined;
     if (taken) nav.wheel(section, dx, dy, local, mods, target, at, atY);

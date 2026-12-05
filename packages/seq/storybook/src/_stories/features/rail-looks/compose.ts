@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import type { RailTint } from '@molstar/seqx-core/render';
-import { FeatureViews, GenomeFormatsViews, P53Views } from '@molstar/seqx-examples';
-import type { ExampleView } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import type { RailTint } from '@molstar/seq-core/render';
+import { FeatureViews, GenomeFormatsViews, P53Views } from '@molstar/seq-examples';
+import type { ExampleView } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The rail looks story's composition, DOM-free: the story and its headless twin call these. A look is the render
 // config's `navigator.rail.tint`; each cell is one rail of

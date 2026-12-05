@@ -1,4 +1,4 @@
-## Seq* (next): the fix point after stage 2
+## Seq*: the fix point after stage 2
 
 - Seq*: an item's hover card and announcement name its track, so items of one label on two tracks (Kabat's and IMGT's
   CDR-H1) are told apart.

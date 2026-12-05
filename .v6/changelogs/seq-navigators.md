@@ -1,4 +1,4 @@
-## Seq* (next): navigators
+## Seq*: navigators
 
 - A `navigator` spec node bound to sections, in four forms with builders (`stripNavigator`, `miniatureNavigator`,
   `ideogramNavigator`, `overviewNavigator`), and a `bands` layer type (Giemsa stains, centromere triangles).

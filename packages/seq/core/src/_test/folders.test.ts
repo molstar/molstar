@@ -2,7 +2,6 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
- * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The package's folder graph (packages/seq/AGENTS.md, Imports: "inside a package each folder is an entry"): each folder
@@ -11,12 +10,12 @@
 // planted import fails it.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const Src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const Self = '@molstar/seqx-core';
+const Self = '@molstar/seq-core';
 /** Folders whose files are the entries (no index). */
 const FileEntries: ReadonlySet<string> = new Set(['io', 'runtimes']);
 
@@ -42,14 +41,14 @@ function target(spec: string, fromDir: string): string | undefined {
   else if (spec.startsWith('.')) rel = relative(Src, resolve(fromDir, spec));
   else return undefined;
   if (rel.startsWith('..')) return undefined;
+  // a native path's separator (Windows' `\`) or a specifier's `/`
   return rel.split(/[\\/]/)[0].replace(/\.js$/, '');
 }
 
 function folderGraph(files: readonly string[], read: (f: string) => string): Graph {
   const graph: Graph = new Map();
   for (const f of files) {
-    // `relative` joins with the platform's separator (a backslash on Windows)
-    const from = relative(Src, f).split(/[\\/]/)[0].replace(/\.ts$/, '');
+    const from = relative(Src, f).split(sep)[0].replace(/\.ts$/, '');
     for (const m of read(f).matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
       const to = target(m[1], dirname(f));
       if (to === undefined || to === '' || to === from) continue;

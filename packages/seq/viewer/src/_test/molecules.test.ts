@@ -10,7 +10,7 @@
 // glycan from its site; `block.form` switches a block's form in one patch, a derived block by one `block` child that overrides it alone.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers, modified } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers, modified } from '@molstar/seq-core/lang';
 import { afterAll, describe, expect, it } from 'vitest';
 import { LinksHoverChannel, LinksHoverProvider } from '../behaviors/links-hover.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

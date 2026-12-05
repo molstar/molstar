@@ -9,10 +9,10 @@
 // hover change over the ribbons builds the hit ribbon's card, never the list of every ribbon. By hand, never in CI:
 // `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { AcrossViews, GrapeSection, PeachSection } from '@molstar/seqx-examples/across/views';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { AcrossViews, GrapeSection, PeachSection } from '@molstar/seq-examples/across/views';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

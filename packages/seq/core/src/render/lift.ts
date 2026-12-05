@@ -14,7 +14,7 @@
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { CategoryColumn, type Column, categoryColumn, issueOf } from '@molstar/core/repr/tree';
-import type { DataEntry, PairsList, RangesList, Want } from '@molstar/seqx-core/data';
+import type { DataEntry, PairsList, RangesList, Want } from '@molstar/seq-core/data';
 import {
   type AccessPlan,
   type AnnotationEntry,
@@ -22,9 +22,9 @@ import {
   RunsLinear,
   runTargets,
   type StaticModel,
-} from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
-import { regionMaps } from '@molstar/seqx-core/view/lift';
+} from '@molstar/seq-core/resolve';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
+import { regionMaps } from '@molstar/seq-core/view/lift';
 import { spanText } from './accessibility.js';
 import { compileRowFilter } from './filter.js';
 import { RenderIssues } from './issues.js';

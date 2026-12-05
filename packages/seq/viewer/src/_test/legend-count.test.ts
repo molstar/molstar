@@ -5,8 +5,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesLay } from '@molstar/seqx-core/render';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import type { RangesLay } from '@molstar/seq-core/render';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

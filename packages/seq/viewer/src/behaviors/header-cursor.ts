@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ViewLayout } from '@molstar/seqx-core/render';
+import type { ViewLayout } from '@molstar/seq-core/render';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import { elementAt, type Cursor } from '@molstar/seqx-viewer/models';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { elementAt, type Cursor } from '@molstar/seq-viewer/models';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The keyboard cursor on track headers (_spec/README.md "Behaviors", Headers: the cursor), the `headers` behavior's: it
 // takes the `cursor` behavior's moves over (so a viewer without it carries none of this). `cursor.prev` at a section's

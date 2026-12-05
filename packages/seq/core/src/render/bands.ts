@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ThemeNode } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
-import type { Channel } from '@molstar/seqx-core/theme/index';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ThemeNode } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
+import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
 import { drawPass, grown, NoColor, type PassName, type PassWriter, passDraws } from './draw-lists.js';
 import {

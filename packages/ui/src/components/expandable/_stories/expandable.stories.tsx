@@ -8,10 +8,11 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { Heading, story } from '../../../_stories/support.js';
+import { Heading, story, ThemePair } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
+import { ActionFooter } from '../../action-footer/action-footer.js';
 import { Button } from '../../button/button.js';
 import { ParamsForm } from '../../params/params-form.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
@@ -20,12 +21,12 @@ import { Expandable, ExpandableList } from '../expandable.js';
 const meta: Meta = { title: 'Components/Expandable' };
 export default meta;
 
-function Panel(props: { width?: number; children: Child }) {
+function Panel(props: { width?: number; margin?: boolean; children: Child }) {
   return (
     <div
       ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
       class="msui-surface"
-      style={`width: ${props.width ?? 340}px; margin: var(--msui-space-4); padding-block: var(--msui-space-1);`}
+      style={`width: ${props.width ?? 340}px; margin: ${props.margin === false ? '0' : 'var(--msui-space-4)'}; padding: var(--msui-space-1) var(--msui-surface-pad);`}
     >
       {props.children}
     </div>
@@ -116,4 +117,78 @@ export const Variants: StoryObj = {
         </Panel>
       );
     }),
+};
+
+/**
+ * One section row (styles §5): a host's own wells (`fixedTitle`, Home's load actions) and a slot's sections (an
+ * extension's, `SectionList`) end in the chevron at the row's end, so a list of both reads as one. Light and dark.
+ */
+export const SectionRow: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => (
+          <Panel margin={false}>
+            <ExpandableList>
+              <Expandable title="Download structure" fixedTitle>
+                {() => form(camera)}
+              </Expandable>
+              <Expandable title="Open files" fixedTitle>
+                {() => form(geometry)}
+              </Expandable>
+              <Expandable title="Zenodo Import">{() => form(camera)}</Expandable>
+              <Expandable title="Tunnels">{() => form(lighting)}</Expandable>
+            </ExpandableList>
+          </Panel>
+        )}
+      </ThemePair>
+    )),
+};
+
+const geometry = {
+  format: PD.Select('glb', [
+    ['glb', 'GLB (glTF binary)'],
+    ['obj', 'OBJ'],
+    ['stl', 'STL'],
+  ]),
+};
+
+/**
+ * A section with its action (`footer`): the well's last row is an `ActionFooter` inside it, set defaults at the start
+ * and the section's one action, in the accent, at the end; a closed section above and below. Light and dark.
+ */
+export const Footer: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => (
+          <Panel margin={false}>
+            <ExpandableList>
+              <Expandable title="Scene">{() => form(camera)}</Expandable>
+              <Expandable
+                title="Geometry"
+                open
+                footer={() => <ActionFooter label="Download" onApply={() => {}} onReset={() => {}} />}
+              >
+                {() => form(geometry)}
+              </Expandable>
+              <Expandable
+                title="Image"
+                footer={() => (
+                  <ActionFooter
+                    label="Download"
+                    info="867 × 1,290 px · PNG"
+                    secondary={{ label: 'Copy', onClick: () => {} }}
+                    onApply={() => {}}
+                    onReset={() => {}}
+                  />
+                )}
+              >
+                {() => form(background)}
+              </Expandable>
+            </ExpandableList>
+          </Panel>
+        )}
+      </ThemePair>
+    )),
 };

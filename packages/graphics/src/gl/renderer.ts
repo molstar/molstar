@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { OcclusionPyramid } from './compute/cell-cull.js';
@@ -174,7 +175,13 @@ interface Renderer {
    */
   renderClipGhost: (group: Scene.Group, camera: RenderCamera, scale?: number) => void;
   renderMarkingDepth: (group: Scene.Group, camera: RenderCamera) => void;
-  renderMarkingMask: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => void;
+  /** `markInvisible`: marked fragments of opacity 0 drawn into the mask (their edge where they are), else discarded */
+  renderMarkingMask: (
+    group: Scene.Group,
+    camera: RenderCamera,
+    depthTexture: Texture | null,
+    markInvisible?: boolean,
+  ) => void;
   renderEmissiveOpaque: (
     group: Scene.Group,
     camera: RenderCamera,
@@ -261,6 +268,10 @@ export const RendererParams = {
       'Tint marked and dim unmarked objects, by the marking pass when enabled, otherwise in the material color.',
   }),
   highlightColor: PD.Color(Color.fromNormalizedRgb(1.0, 0.4, 0.6)),
+  // a mark's two tones (a marker's bits 8 and 4, marker-action.ts): under the highlight and the select; fuchsia and
+  // brown, apart from the highlight's pink, the select's green and pLDDT's blues, yellow and orange
+  markPrimaryColor: PD.Color(Color(0xc026d3)),
+  markSecondaryColor: PD.Color(Color(0x8d6e63)),
   selectColor: PD.Color(Color.fromNormalizedRgb(0.2, 1.0, 0.1)),
   dimColor: PD.Color(Color.fromNormalizedRgb(1.0, 1.0, 1.0)),
   highlightStrength: PD.Numeric(0.3, { min: 0.0, max: 1.0, step: 0.1 }),
@@ -637,6 +648,7 @@ namespace Renderer {
       uClipGhost: ValueCell.create(false),
       uPickType: ValueCell.create(PickType.None),
       uMarkingType: ValueCell.create(MarkingType.None),
+      uMarkInvisible: ValueCell.create(true),
       uSolidInteriorPass: ValueCell.create(0),
       uSolidInteriorClip: ValueCell.create(-1),
 
@@ -649,6 +661,8 @@ namespace Renderer {
       uPickingAlphaThreshold: ValueCell.create(p.pickingAlphaThreshold),
 
       uHighlightColor: ValueCell.create(colorToVec3(Vec3(), p.highlightColor, p.colorSpace)),
+      uMarkPrimaryColor: ValueCell.create(colorToVec3(Vec3(), p.markPrimaryColor, p.colorSpace)),
+      uMarkSecondaryColor: ValueCell.create(colorToVec3(Vec3(), p.markSecondaryColor, p.colorSpace)),
       uSelectColor: ValueCell.create(colorToVec3(Vec3(), p.selectColor, p.colorSpace)),
       uDimColor: ValueCell.create(colorToVec3(Vec3(), p.dimColor, p.colorSpace)),
       uHighlightStrength: ValueCell.create(p.highlightStrength),
@@ -1483,9 +1497,15 @@ namespace Renderer {
       drawPass(PassDraws.markingDepth, group);
     };
 
-    const renderMarkingMask = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => {
+    const renderMarkingMask = (
+      group: Scene.Group,
+      camera: RenderCamera,
+      depthTexture: Texture | null,
+      markInvisible = true,
+    ) => {
       updateInternal(group, camera, null, depthTexture, Mask.All, !!depthTexture);
       ValueCell.updateIfChanged(globalUniforms.uMarkingType, MarkingType.Mask);
+      ValueCell.updateIfChanged(globalUniforms.uMarkInvisible, markInvisible);
       drawingMarked = true;
       drawPass(PassDraws.markingMask, group);
       drawingMarked = false;
@@ -1610,8 +1630,10 @@ namespace Renderer {
     function setColorUniforms(cs: ColorSpace) {
       colorToVec3(bgColor, p.backgroundColor, cs);
       ValueCell.update(globalUniforms.uFogColor, Vec3.copy(globalUniforms.uFogColor.ref.value, bgColor));
-      const { uHighlightColor, uSelectColor, uDimColor } = globalUniforms;
+      const { uHighlightColor, uMarkPrimaryColor, uMarkSecondaryColor, uSelectColor, uDimColor } = globalUniforms;
       ValueCell.update(uHighlightColor, colorToVec3(uHighlightColor.ref.value, p.highlightColor, cs));
+      ValueCell.update(uMarkPrimaryColor, colorToVec3(uMarkPrimaryColor.ref.value, p.markPrimaryColor, cs));
+      ValueCell.update(uMarkSecondaryColor, colorToVec3(uMarkSecondaryColor.ref.value, p.markSecondaryColor, cs));
       ValueCell.update(uSelectColor, colorToVec3(uSelectColor.ref.value, p.selectColor, cs));
       ValueCell.update(uDimColor, colorToVec3(uDimColor.ref.value, p.dimColor, cs));
       const { ambient, keyScale } = getLightIntensities(p.ambientIntensity, p.light, cs);
@@ -1734,6 +1756,19 @@ namespace Renderer {
           if (props.highlightColor !== undefined) p.highlightColor = props.highlightColor;
           const u = globalUniforms.uHighlightColor;
           ValueCell.update(u, colorToVec3(u.ref.value, p.highlightColor, cs));
+        }
+        if (spaceChanged || (props.markPrimaryColor !== undefined && props.markPrimaryColor !== p.markPrimaryColor)) {
+          if (props.markPrimaryColor !== undefined) p.markPrimaryColor = props.markPrimaryColor;
+          const u = globalUniforms.uMarkPrimaryColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.markPrimaryColor, cs));
+        }
+        if (
+          spaceChanged ||
+          (props.markSecondaryColor !== undefined && props.markSecondaryColor !== p.markSecondaryColor)
+        ) {
+          if (props.markSecondaryColor !== undefined) p.markSecondaryColor = props.markSecondaryColor;
+          const u = globalUniforms.uMarkSecondaryColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.markSecondaryColor, cs));
         }
         if (spaceChanged || (props.selectColor !== undefined && props.selectColor !== p.selectColor)) {
           if (props.selectColor !== undefined) p.selectColor = props.selectColor;
