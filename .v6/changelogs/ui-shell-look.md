@@ -24,3 +24,8 @@
 - Named layouts from the app (`ShellOptions.layouts`, `applyLayout`, `view.layouts`); Reset layout is one undo step and
   keeps late views at their homes; Reset location puts one view back at its place (`resetLocation`, `atHome`,
   `view.reset-location`).
+- Folded parts draw as little as they can: the right column folds into the rail, the left to a 28 px strip of its views'
+  buttons, the bottom group to one button (in the rail's foot, or a handle at the main area's edge, `bottomFold`), a lower
+  group to its header; `fold`, `unfold`, `rest`, `wake`, `reveal`.
+- A view's header ends with ✕ (hides it in place) and a fold button; Put back is in every ⋯ and the rail's foot; views
+  show badges (`ShellViewDef.badge`).

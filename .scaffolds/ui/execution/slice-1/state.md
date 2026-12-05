@@ -1,6 +1,6 @@
 # State: slice-1   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold`   Head: `b25916bc2`
+Branch: `ui/scaffold`   Head: `3e48e224f`
 
 ## Where it stands
 
@@ -9,7 +9,6 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 
 ## In progress
 
-- 2026-12-05: FOLDS, strong (Opus), worktree `.claude/worktrees/ui-folds`, branch `ui/folds`.
 - 2026-12-05: DRAG, strong (Opus), worktree `.claude/worktrees/ui-drag`, branch `ui/drag`.
 
 ## Owners
@@ -20,7 +19,7 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 
 ## Next
 
-1. FOLDS: fixing its default fold and merging `ui/scaffold` in; then merge it. DRAG: done at `b478826c6`; after FOLDS merges, it merges `ui/scaffold` in, moves `collapse` to `fold`/`unfold`, adds `data-ref` on tabs and rail buttons, fixes its look items (a pill over the compass, the guides' ink over the canvas, `touch-action`); then merge it.
+1. FOLDS merged (`3e48e224f`). DRAG: merging `ui/scaffold` in with its follow-ups (`fold`/`unfold`, `data-ref`, the look items); then a check and merge. DRAG: done at `b478826c6`; after FOLDS merges, it merges `ui/scaffold` in, moves `collapse` to `fold`/`unfold`, adds `data-ref` on tabs and rail buttons, fixes its look items (a pill over the compass, the guides' ink over the canvas, `touch-action`); then merge it.
 2. RESETS merged (`69c8a06d7`).
 3. `briefs/move-to.md`; MOVE-TO after FOLDS and DRAG.
 
