@@ -352,6 +352,21 @@ export const RendererCases: VisualTestCase[] = [
       return [highlighted, selected];
     },
   },
+  {
+    id: 'renderer/marking/mark-tones',
+    description:
+      "A mark's two tones: the mesh primitives in the primary (`markPrimaryColor`), the spheres in the secondary, each " +
+      'filled and edged in its colour (the edge darkened), as the highlight and the selection are.',
+    requires: Impostor,
+    view: ObliqueView,
+    scene: async () => {
+      const primary = await shapeRepr('mesh', meshPrimitives());
+      primary.mark(EveryLoci, MarkerAction.MarkPrimary);
+      const secondary = await shapeRepr('spheres', sphereGrid(2, 2), { props: { alpha: 1 } });
+      secondary.mark(EveryLoci, MarkerAction.MarkSecondary);
+      return [primary, secondary];
+    },
+  },
   ...[true, false].map(
     (reuseOcclusion): VisualTestCase => ({
       id: `renderer/multisample/ssao${reuseOcclusion ? '-reused' : ''}`,

@@ -28,6 +28,8 @@ const LinearOf = [
   'renderer/multisample/on',
   'renderer/illumination/default',
   'renderer/illumination/multisample',
+  'renderer/marking/highlight-select',
+  'renderer/marking/mark-tones',
   // the helpers: the overlay after the output step in display values (the renderer's colours too), as in display
   'overlay/occlusion/x-ray',
   'overlay/handles',
