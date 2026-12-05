@@ -27,7 +27,7 @@ export interface KeepOptions {
 export interface LayoutKeeper {
   /** Whether a write waits for its time. */
   readonly pending: boolean;
-  /** Writes now what waits (nothing waits: nothing is written); resolves when the port's write does. */
+  /** Writes now what waits (nothing waits: nothing is written); resolves when the port's writes in flight are done. */
   flush(): Promise<void>;
   /** Stops following the layout; what waits is not written (`flush` first to keep it). */
   dispose(): void;
@@ -44,12 +44,29 @@ export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOp
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   const fail = (e: unknown) => options.onError?.(e);
-  const write = async (): Promise<void> => {
-    try {
-      await store.write(shell.save());
-    } catch (e) {
-      fail(e);
+  // one write at a time: a layout that changes meanwhile is written after it, as the layout is then
+  let running: Promise<void> | undefined;
+  let again = false;
+  const write = (): Promise<void> => {
+    if (running) {
+      again = true;
+      return running;
     }
+    running = (async () => {
+      try {
+        do {
+          again = false;
+          try {
+            await store.write(shell.save());
+          } catch (e) {
+            fail(e);
+          }
+        } while (again);
+      } finally {
+        running = undefined;
+      }
+    })();
+    return running;
   };
   try {
     shell.restore(store.read());
@@ -69,7 +86,7 @@ export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOp
       return timer !== undefined;
     },
     flush() {
-      if (timer === undefined) return Promise.resolve();
+      if (timer === undefined) return running ?? Promise.resolve();
       clearTimeout(timer);
       timer = undefined;
       return write();

@@ -152,4 +152,37 @@ describe('keepLayout', () => {
     expect(n).toBe(2);
     k.dispose();
   });
+
+  it('writes one at a time, the latest layout last, and flush waits for the one in flight', async () => {
+    const s = shellOf();
+    const done: string[] = [];
+    const gates: (() => void)[] = [];
+    let n = 0;
+    const k = keepLayout(s, {
+      read: () => undefined,
+      write: async () => {
+        const id = `w${n++}`;
+        done.push(`start ${id}`);
+        await new Promise<void>((r) => gates.push(r));
+        done.push(`end ${id}`);
+      },
+    });
+    s.close('a');
+    await vi.advanceTimersByTimeAsync(150);
+    s.close('b');
+    await vi.advanceTimersByTimeAsync(150);
+    expect(done).toEqual(['start w0']);
+    let flushed = false;
+    const f = k.flush().then(() => (flushed = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flushed).toBe(false);
+    gates[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toEqual(['start w0', 'end w0', 'start w1']);
+    expect(flushed).toBe(false);
+    gates[1]();
+    await f;
+    expect(done).toEqual(['start w0', 'end w0', 'start w1', 'end w1']);
+    k.dispose();
+  });
 });
