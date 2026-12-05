@@ -594,6 +594,16 @@ describe('dock-drag: what starts nothing, what moves nothing', () => {
     expect(m.shell.canUndoLayout.value).toBe(false);
   });
 
+  it('a release with no drag cancelled before it swallows no click (an event with no pointer id too)', () => {
+    const m = mount();
+    const t = tab(m, 'Properties');
+    t.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true }));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    t.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(groupOf(m, 'properties').active).toBe('properties');
+  });
+
   it('another button cancels', () => {
     const m = mount();
     const before = m.shell.layout.value;

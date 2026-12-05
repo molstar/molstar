@@ -405,7 +405,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     'pointerup',
     (e) => {
       if (press && e.pointerId === press.pointer) endPress();
-      const wasCancelled = cancelled === e.pointerId;
+      const wasCancelled = cancelled !== undefined && cancelled === e.pointerId;
       cancelled = undefined;
       if (!wasCancelled && (!drag || e.pointerId !== drag.pointer)) return;
       swallowClick = true;
