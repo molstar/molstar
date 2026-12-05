@@ -713,8 +713,9 @@ person's.
   target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`), a zone as any other: refused
   where the content's Window is (a view that may not float, a group with one), greyed with its reason, no preview. A
   refused drop moves nothing and says why.
-- **Cancel**: Escape, a press of another button or finger, `pointercancel`, the window's blur, the pointer leaving the
-  window; nothing moved (`labels.moveCancelled`).
+- **Cancel**: Escape, a press of another button (a move whose `buttons` gained one: a mouse sends no second
+  `pointerdown`; the `contextmenu` after it swallowed, no menu) or finger, `pointercancel`, the window's blur, the
+  pointer leaving the window; nothing moved (`labels.moveCancelled`).
 - **Changes under a drag**: the drag watches the registry and the layout. The dragged view (or group) gone cancels it,
   said; anyone else's layout change reads the boxes and targets again (so no drop goes to a place that is gone). A drop
   is never silent: moved, refused with its reason (`unchanged`: `layoutUnchanged`; a place gone: `dockNowhere`), or

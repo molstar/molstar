@@ -661,6 +661,33 @@ describe('dock-drag: what starts nothing, what moves nothing', () => {
     expect(groupOf(m, 'properties').active).toBe('properties');
   });
 
+  it('another button with a real mouse (a move whose buttons gained one, then contextmenu) cancels; no menu', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [790, 200], false);
+    t.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 790,
+        clientY: 200,
+        buttons: 3,
+        pointerType: 'mouse',
+        pointerId: 1,
+      }),
+    );
+    expect(overlay(m).hidden).toBe(true);
+    expect(status(m)).toBe('Move cancelled');
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 790, clientY: 200 });
+    t.dispatchEvent(menu);
+    flush();
+    expect(menu.defaultPrevented).toBe(true);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    up(m, t, [790, 200]);
+    expect(m.shell.layout.value).toBe(before);
+  });
+
   it('another button cancels', () => {
     const m = mount();
     const before = m.shell.layout.value;

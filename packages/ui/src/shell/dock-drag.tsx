@@ -434,6 +434,11 @@ export function DockDrag(props: { shell: ShellModel }) {
         begin(p, e.clientX, e.clientY);
       }
       if (!drag || e.pointerId !== drag.pointer) return;
+      // Another button pressed mid-drag: a real mouse sends no second pointerdown, but a move whose buttons gained one.
+      if ((e.buttons & ~1) !== 0) {
+        cancel(true);
+        return;
+      }
       e.preventDefault();
       // Leaving the window cancels.
       if (win && (e.clientX < 0 || e.clientY < 0 || e.clientX >= win.innerWidth || e.clientY >= win.innerHeight)) {
@@ -489,6 +494,17 @@ export function DockDrag(props: { shell: ShellModel }) {
       e.preventDefault();
       e.stopPropagation();
       cancel(true);
+    },
+    { capture: true },
+  );
+  // A right-click mid-drag (or the one that cancelled it, until its release) opens no menu: the press is the drag's.
+  on<MouseEvent>(
+    view,
+    'contextmenu',
+    (e) => {
+      if (!drag && cancelled === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
     },
     { capture: true },
   );
