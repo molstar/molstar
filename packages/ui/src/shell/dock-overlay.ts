@@ -108,15 +108,17 @@ export class DockOverlay {
     pill.style.left = px(at);
     // Its left edge (client px), for `#pillTop`.
     const w = this.#pillWidth;
-    return o.origin.x + (end ? at - w : start ? at : at - w / 2);
+    // Whole pixels: a small integer passes between methods without a heap number.
+    return Math.round(o.origin.x + (end ? at - w : start ? at : at - w / 2));
   }
 
   /** The pill's width now (laid out: read once per target; else from its text's length). */
   #pillWidth = 0;
   #pillHeight = PillHeightPx;
-  #measurePill(): void {
+  #measurePill(chars: number): void {
     const pill = this.#parts.pill;
-    this.#pillWidth = pill.offsetWidth || 16 + PillCharPx * (pill.textContent?.length ?? 0);
+    // Its text's length passed in: reading `textContent` back would make a string.
+    this.#pillWidth = pill.offsetWidth || 16 + PillCharPx * chars;
     this.#pillHeight = pill.offsetHeight || PillHeightPx;
   }
 
@@ -132,7 +134,7 @@ export class DockOverlay {
       for (let n = 0; n <= this.#guides.length; n++) {
         const g = this.#blocking(left, y);
         if (!g) return y;
-        y = d > 0 ? g.y + g.height + PillGapPx : g.y - this.#pillHeight - PillGapPx;
+        y = Math.round(d > 0 ? g.y + g.height + PillGapPx : g.y - this.#pillHeight - PillGapPx);
         if (y < min || y > max) break;
       }
     }
@@ -281,25 +283,27 @@ export class DockOverlay {
       setFlag(preview, 'data-caret', caret);
       this.#place(preview, r.x, r.y, r.width, r.height);
       pill.textContent = z.label;
-      this.#measurePill();
+      this.#measurePill(z.label.length);
       const left = this.#pillX(r.x, r.width);
       // At the preview's top (a caret's: above it), clear of the guides: down inside the preview, else up.
-      const top = caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6;
-      const bottom = caret ? r.y + r.height + 6 : r.y + r.height - this.#pillHeight - 6;
-      pill.style.top = px(this.#pillTop(left, top, 1, Math.max(o.origin.y, r.y - 26), bottom) - o.origin.y);
+      const top = Math.round(caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6);
+      const bottom = Math.round(caret ? r.y + r.height + 6 : r.y + r.height - this.#pillHeight - 6);
+      const min = Math.round(Math.max(o.origin.y, r.y - 26));
+      pill.style.top = px(this.#pillTop(left, top, 1, min, bottom) - o.origin.y);
     } else if (floating) {
       setFlag(preview, 'data-caret', false);
       pill.textContent = o.windowLabel;
-      this.#measurePill();
+      this.#measurePill(o.windowLabel.length);
     } else if (z && why) {
       // Above its guide (a compass's: above the compass), clear of the other guides and the ghost.
       const at = z.guide ?? z.preview;
       const lift = z.owner !== undefined ? GuidePx + GuideGapPx : 0;
       pill.textContent = `${z.label}: ${z.reason}`;
-      this.#measurePill();
+      this.#measurePill(z.label.length + 2 + (z.reason?.length ?? 0));
       const left = this.#pillX(at.x, at.width);
-      const top = Math.max(o.origin.y, at.y - lift - 26);
-      pill.style.top = px(this.#pillTop(left, top, -1, o.origin.y, at.y + at.height + lift + 6) - o.origin.y);
+      const top = Math.round(Math.max(o.origin.y, at.y - lift - 26));
+      const max = Math.round(at.y + at.height + lift + 6);
+      pill.style.top = px(this.#pillTop(left, top, -1, Math.round(o.origin.y), max) - o.origin.y);
     }
     if (appearing) {
       // One read, so the place is taken without the motion; then the motion back.
@@ -324,7 +328,13 @@ export class DockOverlay {
     pill.left = px(cx - o.origin.x);
     this.#parts.pill.setAttribute('data-anchor', 'centre');
     // At the window's top, clear of the guides (the one at the pointer among them): down inside it, else up.
-    const top = this.#pillTop(cx - this.#pillWidth / 2, f.y + 6, 1, o.origin.y, f.y + f.height - this.#pillHeight - 6);
+    const top = this.#pillTop(
+      Math.round(cx - this.#pillWidth / 2),
+      Math.round(f.y + 6),
+      1,
+      Math.round(o.origin.y),
+      Math.round(f.y + f.height - this.#pillHeight - 6),
+    );
     pill.top = px(top - o.origin.y);
   }
 
