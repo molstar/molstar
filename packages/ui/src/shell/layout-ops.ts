@@ -26,7 +26,7 @@ import {
 } from './layout-types.js';
 import { clean, normalize, withoutSize } from './layout-normalize.js';
 import { allGroups, findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
-import { bottomGroup, splitsOutside, withEdge } from './layout-edges.js';
+import { bottomGroup, homeOf, splitsOutside, withEdge } from './layout-edges.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Operations
@@ -89,6 +89,7 @@ export function removeView(layout: ShellLayout, ref: ViewRef): ShellLayout {
  */
 export function moveView(layout: ShellLayout, ref: ViewRef, target: DockTarget, id?: string): ShellLayout {
   if (target.kind === 'edge') return moveToEdge(layout, ref, target.home, { ...target, id });
+  if (target.kind === 'split') id ??= keptId(layout, ref, homeOf(layout, target.node));
   // Into its own group, at an index: a reorder.
   const from = findView(layout, ref);
   let next = from ? withoutViewKeepingGroups(layout, ref) : layout;
@@ -158,10 +159,22 @@ export function moveToEdge(
   if (joins) return moveView(layout, ref, { kind: 'tab', group: joins.id, index: options.index });
   const next = findView(layout, ref) ? withoutViewKeepingGroups(layout, ref) : layout;
   let seq = next.seq;
-  const group: GroupNode = { kind: 'group', id: options.id ?? `g${seq++}`, views: [ref], active: ref };
+  const id = options.id ?? keptId(layout, ref, home) ?? `g${seq++}`;
+  const group: GroupNode = { kind: 'group', id, views: [ref], active: ref };
   const size = options.size ?? (home === 'bottom' ? DefaultBottomSize : DefaultColumnSize);
   const root = withEdge(next.root, home, group, options.index, size, () => `s${seq++}`);
   return normalize({ ...next, root, seq, hidden: next.hidden.filter((v) => v !== ref) });
+}
+
+/**
+ * The id a group a move makes keeps (docking L2): that of the group `ref` leaves, when `ref` was its one view and the new
+ * group lands in the same edge container (`home`). The edges' well-known ids (`right`, `left`) stay across moves, and a
+ * move onto its own place comes out the same.
+ */
+function keptId(layout: ShellLayout, ref: ViewRef, home: Home | undefined): string | undefined {
+  const from = findView(layout, ref);
+  if (!home || !from || from.window || from.group.views.length !== 1) return undefined;
+  return homeOf(layout, from.group.id) === home ? from.group.id : undefined;
 }
 
 /** `ref` overlaid on the top of the main area's content (shell §2.1): a placement, not a move (docking L2). */

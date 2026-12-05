@@ -168,12 +168,15 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `float` (a window at a rect); each may give the new group's `size`. Pure, ending in `normalize`, or a `Refusal` with
   its reason's key: `layoutLocked`, `cannotMove` and `standsAlone` (the rules, below; `ref` the view titled), `nowhere`
   (no such group or node, or a split outside the edge containers), `unchanged` (onto its own place, whether or not it
-  showed there). `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view kept, its
-  hidden ones hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout write and
-  answer the refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go through it
-  (`dock` into a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move too
-  (refused, the view shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked as a
-  move into the region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one value.
+  showed there: the layouts compared by shape, ids aside). A group a move makes keeps the id of the group its view
+  leaves when that was its one view and it lands in the same edge container. Why: the edges' well-known ids (`right`,
+  `left`) stay, so a later view at that home joins its group rather than making a second one.
+  `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view kept, its hidden ones
+  hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout write and answer the
+  refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go through it (`dock` into
+  a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move too (refused, the view
+  shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked as a move into the
+  region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one value.
 - **Chosen views and locks** (`move-rules.ts`, `person-acts.ts`): `ShellOptions.moves` (`chosen`, the default: a view
   moves by the person only when it opts in; `all`: every view); `ShellViewDef.moves` (`true`, or an object that opts in
   too and says where the view may not go: `float`, `region`, `docked` false; `join: false`, it stands alone: never

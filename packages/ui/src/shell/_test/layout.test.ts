@@ -380,6 +380,26 @@ describe('one operation for every move (docking L2: moveTarget, moveGroup)', () 
     expect(homeOf(below, findView(below, 'layers')!.group.id)).toBe('right');
   });
 
+  it('a view alone in an edge container moved onto that edge is unchanged; the edges keep their ids across moves', () => {
+    const alone = rightLayout(['home'], 'home');
+    expect(moveTarget(alone, 'home', { kind: 'edge', home: 'right' })).toEqual({ refused: 'unchanged' });
+    expect(moveTarget(alone, 'home', { kind: 'split', node: RightGroup, side: 'bottom' })).toEqual({
+      refused: 'unchanged',
+    });
+    // the left column's one view moved below it in the same column: still `left`
+    let l = moveToEdge(base(), 'settings', 'left', { id: 'left' });
+    l = moveToEdge(l, 'x', 'left');
+    const moved = ok(moveTarget(l, 'settings', { kind: 'edge', home: 'left' }));
+    expect(findView(moved, 'settings')!.group.id).toBe('left');
+    // a group in the right column whose one view moves to the column's end keeps its id
+    let r = ok(moveTarget(base(), 'layers', { kind: 'edge', home: 'right' }));
+    const id = findView(r, 'layers')!.group.id;
+    r = ok(moveTarget(r, 'settings', { kind: 'edge', home: 'right' }));
+    r = ok(moveTarget(r, 'layers', { kind: 'edge', home: 'right' }));
+    expect(findView(r, 'layers')!.group.id).toBe(id);
+    expect(findView(r, 'home')!.group.id).toBe(RightGroup);
+  });
+
   it('refuses by the rules: the lock, a view not chosen, the places its moves forbid', () => {
     const l = base();
     const to: DockTarget = { kind: 'float', rect };

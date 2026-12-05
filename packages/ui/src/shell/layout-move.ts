@@ -26,12 +26,14 @@ function targetThere(layout: ShellLayout, target: DockTarget): boolean {
   return true;
 }
 
-/** Two layouts that read the same (their trees, windows and hidden views; `seq` aside). */
+/** A layout's shape: its trees, windows and hidden views, the nodes' ids and `seq` aside. */
+function shape(l: ShellLayout): string {
+  return JSON.stringify([l.root, l.windows, l.hidden, l.rail], (k, v) => (k === 'id' ? undefined : v));
+}
+
+/** Two layouts that read the same (`shape`: a move that only renames a group changes nothing). */
 function same(a: ShellLayout, b: ShellLayout): boolean {
-  return (
-    a === b ||
-    JSON.stringify([a.root, a.windows, a.hidden, a.rail]) === JSON.stringify([b.root, b.windows, b.hidden, b.rail])
-  );
+  return a === b || shape(a) === shape(b);
 }
 
 /**
