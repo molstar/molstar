@@ -8,6 +8,8 @@ import { batch, type State } from '@molstar/core/reactive';
 import {
   allGroups,
   defaultLayout,
+  type Refusal,
+  type MoveRules,
   removeView,
   setRail,
   type ShellLayout,
@@ -16,7 +18,7 @@ import {
 } from './layout.js';
 import type { RegionSizing } from './region-sizing.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
-import type { ShellViewDef } from './shell-types.js';
+import type { NamedLayout, ShellViewDef } from './shell-types.js';
 
 /** What the layout's store reads of the model and does to it. */
 export interface LayoutStoreHost {
@@ -36,16 +38,27 @@ export interface LayoutStoreHost {
   embedded(): boolean;
 }
 
+/** The layout a shell starts from and a reset returns to: the first named one (when it is a valid layout), else the shell's. */
+export function defaultLayoutOf(layouts: readonly NamedLayout[] | undefined): ShellLayout {
+  return validateLayout(layouts?.[0]?.layout) ?? defaultLayout();
+}
+
+/** Whether a write changed what a layout keeps (`save`'s value; the ids of nodes aside). */
+const kept = (host: LayoutStoreHost) => JSON.stringify(host.sizing.persisted(host.layout.value));
+
 /**
  * The layout as a value (shell §2, Persistence), a collaborator of `ShellModel`: `save` hands it out, `restore` takes a
  * stored one back, `apply` writes a whole one (a restore, an undo), `reset` writes the default.
  */
 export class LayoutStore {
   readonly #host: LayoutStoreHost;
-  readonly #default: ShellLayout = defaultLayout();
+  readonly #default: ShellLayout;
+  readonly layouts: readonly NamedLayout[];
 
-  constructor(host: LayoutStoreHost) {
+  constructor(host: LayoutStoreHost, layouts: readonly NamedLayout[] = []) {
     this.#host = host;
+    this.layouts = layouts;
+    this.#default = defaultLayoutOf(layouts);
   }
 
   /** The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out. */
@@ -75,6 +88,22 @@ export class LayoutStore {
     h.sizing.reset();
     h.setLayout(h.sizing.clampSizes(unfoldStranded(placeMissing(h.placement, l, h.views()))));
   };
+
+  /**
+   * A named layout written (`ShellOptions.layouts`), placed as a restore places a layout, the undo kept; why not when it
+   * is refused (the person's under the lock, an id not there, the layout already so).
+   */
+  applyLayout(id: string, rules: MoveRules): Refusal | undefined {
+    if (rules.locked) return { refused: 'layoutLocked' };
+    const l = validateLayout(this.layouts.find((x) => x.id === id)?.layout);
+    if (!l) return { refused: 'nowhere' };
+    const before = this.#host.layout.value;
+    const was = kept(this.#host);
+    this.apply(l);
+    if (kept(this.#host) !== was) return undefined;
+    this.#host.setLayout(before);
+    return { refused: 'unchanged' };
+  }
 
   /** The default layout: every view at its home, nothing hidden, windows closed, the rail shown. */
   reset(): void {

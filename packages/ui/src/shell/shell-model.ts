@@ -6,9 +6,6 @@
 
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
-  DefaultBottomSize,
-  DefaultColumnSize,
-  defaultLayout,
   findView,
   type GroupNode,
   inRegion,
@@ -26,13 +23,13 @@ import {
   type ViewRef,
 } from './layout.js';
 
-import { LayoutStore } from './layout-store.js';
+import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
-import { type PlacementHost, placeMissing, type WindowHost } from './view-placement.js';
+import { type PlacementHost, placeMissing, placementOf, type WindowHost } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { PersonActs } from './person-acts.js';
@@ -41,6 +38,7 @@ import {
   type ActOptions,
   isLayerHome,
   keyOf,
+  type NamedLayout,
   type OpenLayer,
   type PaneInsets,
   type PanePort,
@@ -61,6 +59,7 @@ export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
   type ActOptions,
   keyOf,
+  type NamedLayout,
   type OpenLayer,
   type PaneInsets,
   type PanePort,
@@ -158,17 +157,8 @@ export class ShellModel {
     this.#mode = this.#chrome.modeState;
     this.#expanded = this.#chrome.expandedState;
     this.#top = options.top ?? 'split';
-    const sizes = options.sizes;
-    this.#placement = {
-      view: (id) => this.view(id),
-      sizes: {
-        left: sizes?.left ?? DefaultColumnSize,
-        right: sizes?.right ?? DefaultColumnSize,
-        bottom: sizes?.bottom ?? DefaultBottomSize,
-      },
-      top: this.#top,
-    };
-    this.#layout = new State(validateLayout(options.layout) ?? defaultLayout());
+    this.#placement = placementOf((id) => this.view(id), options);
+    this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
@@ -199,24 +189,32 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
-    this.#store = new LayoutStore({
-      layout: this.#layout,
-      sizing: this.#sizing,
-      placement: this.#placement,
-      views: () => [...this.#views.value.values()],
-      view: (id) => this.view(id),
-      setLayout: (l) => this.#setLayout(l),
-      clearSteps: () => this.#acts.clear(),
-      forgetSession: () => {
-        this.#lastRects.clear();
-        this.#moves.clearOver();
-        this.#maximized.set(undefined);
+    this.#store = new LayoutStore(
+      {
+        layout: this.#layout,
+        sizing: this.#sizing,
+        placement: this.#placement,
+        views: () => [...this.#views.value.values()],
+        view: (id) => this.view(id),
+        setLayout: (l) => this.#setLayout(l),
+        clearSteps: () => this.#acts.clear(),
+        forgetSession: () => {
+          this.#lastRects.clear();
+          this.#moves.clearOver();
+          this.#maximized.set(undefined);
+        },
+        embedded: () => this.#modeOption.value === 'embedded',
       },
-      embedded: () => this.#modeOption.value === 'embedded',
-    });
+      options.layouts,
+    );
     const persisted = () => this.#sizing.persisted(this.#layout.value);
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
-    const acts = { layout: this.#layout, moves: (r: ViewRef) => this.view(r)?.moves, persisted, apply: this.#store.apply };
+    const acts = {
+      layout: this.#layout,
+      moves: (r: ViewRef) => this.view(r)?.moves,
+      persisted,
+      apply: this.#store.apply,
+    };
     this.#acts = new PersonActs(acts, options);
     this.#moves = new ShellMoves({
       layout: this.#layout,
@@ -243,19 +241,12 @@ export class ShellModel {
     return this.#acts.mayMove(ref);
   }
 
-  /**
-   * Opens one undo step of the person's over time (docking L2: a splitter's or a window's drag, a control that closes
-   * several views); returns its commit, which records the step when the layout changed. It changes no rules: each write
-   * of the gesture says who does it (`{ by: 'person' }`), and an operation of the person's inside it is part of it.
-   */
+  /** Opens one undo step of the person's over time (docking L2: a drag); returns its commit. It changes no rules. */
   layoutStep(): () => void {
     return this.#acts.step();
   }
 
-  /**
-   * Runs `fn` under the rules of who does it (`ActOptions`): the person's run is one undo step; `locks`: the lock refuses
-   * the person's (a resize, a window's drag, the grid, a reset).
-   */
+  /** Runs `fn` under the rules of who does it (`ActOptions`): the person's is one undo step; `locks`: refused while locked. */
   #act<T>(options: ActOptions | undefined, fn: (rules: MoveRules) => T, locks = false): T | undefined {
     if (locks && options?.by === 'person' && this.#acts.locked.value) return undefined;
     return this.#acts.act(options?.by ?? 'app', fn);
@@ -298,9 +289,7 @@ export class ShellModel {
 
   /**
    * Adds views; returns their undo (an extension unloads). A view with a docked home is placed there now, by its order
-   * (unless the layout has it already: a stored layout keeps where the person put it); a view with another home waits
-   * for `show`. A view registered again under its id replaces the one before (its `visible` flag followed instead);
-   * the undo of the one before then leaves it.
+   * (unless the layout has it); one with another home waits for `show`. Registered again under its id, it replaces.
    */
   registerViews(defs: readonly ShellViewDef[]): () => void {
     return this.#registry.registerViews(defs);
@@ -342,13 +331,8 @@ export class ShellModel {
   }
 
   /**
-   * Every layout write (shell §2, §2.1): the windows fitted (their views' least sizes, inside the main area), and what
-   * refers to the layout follows it in the same batch. The maximized and the active pane follow what their region
-   * group shows (a tab switch); a maximize ends when its pane is no longer one (closed, docked out of the main area)
-   * and when `reveal` (a view shown or moved) lands in the region outside it (it would stay hidden behind the
-   * maximize); the active pane falls back to `content` when its ref is no longer a pane. What was kept for a ref that
-   * left the layout and every layer goes (its port's states, its title, its subject and section focus; a port an app
-   * holds keeps working, and a new one is made on demand).
+   * Every layout write (shell §2, §2.1): the windows fitted, and what refers to the layout follows it in the same batch
+   * (the maximize and the active pane; what was kept for a ref that left the layout and every layer goes).
    */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
@@ -375,6 +359,16 @@ export class ShellModel {
   /** A stored layout back (validated: another version or a wrong shape is ignored); returns whether it was taken. */
   restore(value: unknown): boolean {
     return this.#store.restore(value);
+  }
+
+  /** The arrangements the app offers by name (`ShellOptions.layouts`); the first is the default. */
+  get layouts(): readonly NamedLayout[] {
+    return this.#store.layouts;
+  }
+
+  /** A named layout taken: one undo step when the person's, views it lacks at their homes; why not when refused. */
+  applyLayout(id: string, options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#store.applyLayout(id, rules));
   }
 
   /** Back to the default layout (shell §2, Reset; the person's: not while locked). */

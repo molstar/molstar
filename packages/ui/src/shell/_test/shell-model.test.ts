@@ -17,11 +17,12 @@ import {
   RightGroup,
   railGroup,
   rightColumn,
+  type ShellLayout,
   setGroupState,
   stacked,
 } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
-import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -548,5 +549,83 @@ describe('ShellModel: Expand and Fullscreen, headless', () => {
     expect(typeof s.fullscreenAvailable.value).toBe('string');
     s.requestFullscreen(true);
     expect(s.fullscreenRequest.value).toBeUndefined();
+  });
+});
+
+describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => {
+  const defs = () => [
+    view('home', { order: 0 }),
+    view('layers', { order: 1 }),
+    view('notes', { order: 2, moves: true }),
+    view('plot', { order: 3, home: 'bottom', moves: { float: false, join: false } }),
+  ];
+  // an arrangement as an app would keep it: a model's saved layout
+  const arrangement = (arrange: (s: ShellModel) => void): ShellLayout => {
+    const s = new ShellModel({ moves: 'all' });
+    s.registerViews(defs());
+    arrange(s);
+    return s.save();
+  };
+  const leftLayers = arrangement((s) => s.move('layers', { kind: 'edge', home: 'left' }));
+  const layouts = [
+    { id: 'default', label: 'Default', layout: arrangement(() => {}) },
+    { id: 'left', label: 'Layers left', layout: leftLayers },
+  ];
+  const withLayouts = (options: ShellOptions = {}) => {
+    const s = new ShellModel({ moves: 'all', layouts, ...options });
+    s.registerViews(defs());
+    return s;
+  };
+  const kept = (s: ShellModel) => JSON.stringify(s.save());
+  const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!.group.id;
+
+  describe('applyLayout', () => {
+    it('lists the layouts, the first the default the shell starts from', () => {
+      const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
+      expect(s.layouts.map((l) => l.id)).toEqual(['left', 'default']);
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(new ShellModel().layouts).toEqual([]);
+    });
+
+    it('takes a layout; the person’s is one undo step that puts the layout before back', () => {
+      const s = withLayouts();
+      const before = kept(s);
+      expect(s.applyLayout('left', { by: 'person' })).toBeUndefined();
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(before);
+      expect(s.canUndoLayout.value).toBe(false);
+    });
+
+    it('the app’s is no step, and never clears the person’s steps', () => {
+      const s = withLayouts();
+      s.move('notes', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, { by: 'person' });
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.applyLayout('left')).toBeUndefined();
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.undoLayout()).toBe(true);
+      expect(s.canUndoLayout.value).toBe(false);
+    });
+
+    it('a view registered late, which the layout does not hold, is at its home', () => {
+      const s = withLayouts();
+      s.registerViews([view('late', { order: 9 })]);
+      s.move('late', { kind: 'edge', home: 'left' });
+      s.applyLayout('left');
+      expect(groupOf(s, 'late')).toBe(RightGroup);
+    });
+
+    it('refuses an unknown id, a layout already so, and the person’s while locked', () => {
+      const s = withLayouts();
+      expect(s.applyLayout('nowhere')).toEqual({ refused: 'nowhere' });
+      s.applyLayout('left');
+      const l = s.layout.value;
+      expect(s.applyLayout('left')).toEqual({ refused: 'unchanged' });
+      s.locked.set(true);
+      expect(s.applyLayout('default', { by: 'person' })).toEqual({ refused: 'layoutLocked' });
+      expect(s.layout.value).toBe(l);
+      expect(s.applyLayout('default')).toBeUndefined();
+    });
   });
 });
