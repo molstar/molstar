@@ -47,6 +47,11 @@ export class DockFolds {
   #opened: Opened[] = [];
   #hover: { readonly id: string; readonly box: Rect } | undefined;
   #timer: unknown;
+  /**
+   * The person's step opened at the first unfold (`layoutStep`): a drop into the part is one step with it, so its undo
+   * puts the fold back too; folded back with no drop, the step changes nothing and records none.
+   */
+  #step: (() => void) | undefined;
 
   constructor(shell: ShellModel, changed: () => void) {
     this.#shell = shell;
@@ -110,6 +115,7 @@ export class DockFolds {
     const head = foldPlace(l, id)?.head;
     if (head && head.id !== id && head.fold) found.push({ id: head.id, by: head.fold.by });
     this.#opened.push({ id, found, at });
+    this.#step ??= this.#shell.layoutStep();
     this.#shell.unfold(id);
     this.#changed();
   }
@@ -126,6 +132,13 @@ export class DockFolds {
     if (this.#timer !== undefined) DomHost.clearTimeout(this.#timer);
     this.#timer = undefined;
     this.#hover = undefined;
+  }
+
+  /** After the drop's move (or none): the step opened at the first unfold closed, the move in it. */
+  commit(): void {
+    const step = this.#step;
+    this.#step = undefined;
+    step?.();
   }
 
   /** The drag is over: what it unfolded folds again, but where `keep` is (the group a drop goes into). */

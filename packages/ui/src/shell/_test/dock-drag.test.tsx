@@ -490,6 +490,11 @@ describe('dock-drag: folded parts', () => {
     up(m, t, [720, 520]);
     expect(groupOf(m, 'files').id).toBe(lower);
     expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
+    // One undo step: the view back, and the part folded again as it was before the hover.
+    m.shell.undoLayout();
+    expect(groupOf(m, 'files').views).toEqual(['files', 'properties']);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toEqual({ by: 'person' });
+    expect(m.shell.canUndoLayout.value).toBe(false);
   });
 
   it('a pass shorter than DockHoverMs unfolds nothing; leaving an unfolded part folds it again', () => {

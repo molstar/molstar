@@ -279,6 +279,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     cancelled = d.pointer;
     overlay.end();
     folds.end();
+    folds.commit();
     // A window moved by the drag: back where it was (no step: the layout is as it was).
     if (d.window) {
       if (d.window.moved) shell.setWindowRect(d.window.id, d.window.start, { by: 'person' });
@@ -310,6 +311,15 @@ export function DockDrag(props: { shell: ShellModel }) {
             : undefined
         : undefined;
     folds.end(into);
+    try {
+      dropOn(d, z, floating, f);
+    } finally {
+      // The drop's move and the hover's unfold before it: one step (its undo folds the part again).
+      folds.commit();
+    }
+  };
+
+  const dropOn = (d: Drag, z: DockZone | undefined, floating: boolean, f: Rect) => {
     if (d.window) return dropWindow(d, d.window, z);
     let target: DockTarget | undefined;
     let where = '';

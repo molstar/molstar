@@ -724,7 +724,9 @@ person's.
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
   once; the pointer leaving it (its group, or its edge container when its column unfolded; and where it was rested on),
   or the drag ending without a drop into it, folds it again as found: the same groups, the person's fold by `fold`, the
-  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again).
+  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again). The first
+  unfold opens the person's step (`layoutStep`) and the drop's move closes it: undoing a drop into an unfolded part puts
+  the view and the fold back; folded back with no drop, no step.
 
 ## 4. Keyboard and accessibility
 
