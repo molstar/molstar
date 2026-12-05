@@ -292,7 +292,8 @@ describe('the main area’s region', () => {
   });
 
   it('the pane menu: maximize, float, close; a view elsewhere offers the main view', () => {
-    const m = mountShell(views());
+    // every view movable: the menus' layout rows show (docking L1)
+    const m = mountShell(views(), { moves: 'all' });
     m.shell.show('home');
     m.shell.show('stage', { key: 'b' });
     flush();

@@ -90,8 +90,8 @@ export class LayoutKeeper {
     const box = this.#options.floating ?? DefaultStagePaneBox;
     const corner = freeCorner(this.#options.occupied?.() ?? []);
     const rect = this.#panes.get(id)?.rect ?? this.#cornerBox(box, corner);
-    this.#shell.close(id);
-    this.#shell.show(id, { target: { kind: 'float', rect } });
+    // one move (the shell's `move`): out of the panel or its last window into a window at its box
+    if (this.#shell.move(id, { kind: 'float', rect })) this.#shell.show(id);
     this.#panes.set(id, { floating: true, rect });
     this.#changed();
   }
@@ -110,7 +110,8 @@ export class LayoutKeeper {
 
   /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
   dock(id: string): void {
-    this.#shell.close(id);
+    // one move (the shell's `dock`): into the panel, shown there
+    this.#shell.dock(id);
     this.#shell.show(id);
     this.#panes.set(id, { floating: false, ...(this.#panes.get(id)?.rect ? { rect: this.#panes.get(id)!.rect } : {}) });
     this.#changed();
@@ -214,7 +215,7 @@ export function conditionalTabs(
         if (!before) return;
         shell.show(before);
         // a folded rail stays folded: the tab it opens to is the one before
-        if (g.collapsed) shell.collapse(g.id, true);
+        if (g.fold) shell.collapse(g.id, true);
       }),
     );
   return () => {

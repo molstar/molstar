@@ -56,7 +56,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     (a, b) => a.step === b.step && a.hidden.size === b.hidden.size && [...a.hidden].every((id) => b.hidden.has(id)),
   );
   const active = derive([railNode, shell.absent, shell.views, shell.hiddenViews], (g) =>
-    g && !g.collapsed ? activeOf(shell, g) : undefined,
+    g && !g.fold ? activeOf(shell, g) : undefined,
   );
   const rail = (<nav class={classes.rail} aria-label={t.rail} data-msui-region="" />) as HTMLElement;
   observeResize(rail, () => {
@@ -84,7 +84,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           data-tip-side="left"
           aria-label={def.title}
           data-tip={def.title}
-          onClick={() => shell.select(ref)}
+          onClick={() => shell.select(ref, { by: 'person' })}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
             openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref));
@@ -184,7 +184,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                         id: e.id,
                         label: e.view ? e.view.def.title : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
-                        run: () => (e.view ? shell.select(e.view.ref) : press(e.item!, moreButton)),
+                        run: () => (e.view ? shell.select(e.view.ref, { by: 'person' }) : press(e.item!, moreButton)),
                       })),
                     );
                   }}
@@ -205,7 +205,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                 data-tip-side="left"
                 aria-label={t.hideViews}
                 data-tip={t.hideViews}
-                onClick={() => shell.toggleRail(false)}
+                onClick={() => shell.toggleRail(false, { by: 'person' })}
               >
                 <Icon name="chevrons-right" />
               </button>
@@ -240,7 +240,7 @@ export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<bo
             variant="ghost"
             icon={derive(icon, (i) => <Icon name={i} />)}
             title={shell.labels.showViews}
-            onClick={() => shell.toggleRail(true)}
+            onClick={() => shell.toggleRail(true, { by: 'person' })}
           />
         </div>
       )}

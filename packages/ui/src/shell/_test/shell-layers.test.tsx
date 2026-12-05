@@ -10,9 +10,10 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../../components/icon/icon.js';
-import { flush, flushFrame } from '../../dom/index.js';
+import { domView, flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { findView } from '../layout.js';
+import type { ShellViewContext, ShellViewDef } from '../shell-model.js';
 import { key, microtasks, mountShell, press, probeView, stubResizeObserver } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
@@ -43,7 +44,7 @@ describe('ShellView: split below', () => {
     flush();
     const lower = findView(m.shell.layout.value, 'inspect')!.group;
     expect(lower.id).not.toBe('right');
-    m.shell.move('plot', { kind: 'group', id: lower.id });
+    m.shell.move('plot', { kind: 'tab', group: lower.id });
     m.shell.show('plot');
     flush();
     const g = m.q(`[data-group="${lower.id}"]`)!;
@@ -125,7 +126,7 @@ describe('ShellView: the docked tree', () => {
         : 0;
       return { left: 0, top: 0, right: w, bottom: 0, width: w, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
     });
-    const m = mountShell([probeView('layers')], { size: 300 });
+    const m = mountShell([probeView('layers')], { sizes: { right: 300 } });
     m.shell.show('layers');
     flush();
     const main = m.main();
@@ -149,6 +150,13 @@ describe('ShellView: the docked tree', () => {
     expect(size()).toBe(352);
     splitter.dispatchEvent(pointer('pointerup', { x: 400, y: 0 }));
     expect(m.main()).toBe(main);
+    // each arrow one undo step, the drag one at its end (docking L2, Undo)
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(252);
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(316);
     m.dispose();
   });
 
@@ -224,7 +232,8 @@ describe('ShellView: windows', () => {
   const setup = () => {
     const a = probeView('layers');
     const b = probeView('inspect');
-    const m = mountShell([a, b]);
+    // every view movable: the windows' layout rows show (docking L1)
+    const m = mountShell([a, b], { moves: 'all' });
     m.shell.float('layers');
     m.shell.float('inspect');
     flush();
@@ -362,10 +371,59 @@ describe('ShellView: windows', () => {
     m.dispose();
   });
 
+  it('a window’s drag, the rail’s hide and a view’s own close are the person’s: one step each, no drag while locked', () => {
+    let close!: () => void;
+    const own: ShellViewDef = {
+      id: 'own',
+      title: 'Own',
+      icon: 'file',
+      render: domView<ShellViewContext>(({ ctx }) => {
+        close = ctx.close;
+        return <div data-own="" />;
+      }),
+    };
+    const m = mountShell([probeView('layers'), { def: own, probe: { mounts: 0, cleanups: 0 } }], { moves: 'all' });
+    m.shell.float('layers');
+    m.shell.show('own');
+    flush();
+    const w = m.win('layers')!;
+    const r0 = rectOf(w);
+    const header = w.querySelector<HTMLElement>('header')!;
+    const dragBy = (el: HTMLElement) => {
+      el.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+      el.dispatchEvent(pointer('pointermove', { x: 130, y: 120 }));
+      el.dispatchEvent(pointer('pointerup', { x: 140, y: 130 }));
+      flushFrame();
+      flush();
+    };
+    dragBy(header);
+    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 40, y: r0.y + 30 });
+    expect(m.shell.undoLayout()).toBe(true);
+    flush();
+    expect(rectOf(w)).toEqual(r0);
+    // locked: neither its title nor a grip moves it
+    m.shell.locked.set(true);
+    dragBy(header);
+    dragBy(w.querySelector<HTMLElement>('[data-edge="corner"]')!);
+    expect(rectOf(w)).toEqual(r0);
+    m.shell.locked.set(false);
+    // the rail's hide, then the view's own close: each a step
+    m.q<HTMLButtonElement>(`[aria-label="${m.shell.labels.hideViews}"]`)!.click();
+    flush();
+    expect(m.shell.railShown.value).toBe(false);
+    close();
+    expect(m.shell.hiddenViews.value).toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.hiddenViews.value).not.toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.railShown.value).toBe(true);
+    m.dispose();
+  });
+
   it('two views in one window show as tabs; Dock brings a view home', () => {
     const { m } = setup();
     const target = findView(m.shell.layout.value, 'layers')!.group.id;
-    m.shell.move('inspect', { kind: 'group', id: target });
+    m.shell.move('inspect', { kind: 'tab', group: target });
     flush();
     const w = m.win('layers') ?? m.win('inspect')!;
     expect([...w.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Layers', 'Inspect']);

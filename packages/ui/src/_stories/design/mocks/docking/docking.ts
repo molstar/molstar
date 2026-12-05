@@ -11,6 +11,7 @@ import {
   DefaultGroupSize,
   DefaultSplitSize,
   DefaultWindowSize,
+  edgeNodes,
   findGroup,
   findView,
   inRegion,
@@ -261,9 +262,9 @@ export class DockingMock {
     if (home && findGroup(l, home.group.id)) {
       // Unfolded first: a view moved into a folded group after a `restore` shows its header without its body (a bug
       // on master, gate 0b's bugs; the slice fixes it).
-      if (findGroup(l, home.group.id)!.group.collapsed) shell.collapse(home.group.id, false);
+      if (findGroup(l, home.group.id)!.group.fold) shell.collapse(home.group.id, false);
       const index = Math.min(home.group.views.indexOf(ref), findGroup(l, home.group.id)!.group.views.length);
-      shell.move(ref, { kind: 'group', id: home.group.id, index });
+      shell.move(ref, { kind: 'tab', group: home.group.id, index });
     } else shell.dock(ref);
     if (shell.layout.value.hidden.includes(ref)) shell.show(ref);
     this.#keepMain(ref);
@@ -522,6 +523,13 @@ export class DockingMock {
       const v = views.find((r) => lone(r));
       return v ? title(v) : undefined;
     };
+    const e = edgeNodes(l.root);
+    const edge = (id: string) =>
+      id === e.left?.id || id === e.right?.id
+        ? ('row' as const)
+        : id === e.bottom?.id
+          ? ('column' as const)
+          : undefined;
     for (const el of root.querySelectorAll<HTMLElement>('[data-group]')) {
       const id = el.getAttribute('data-group')!;
       const g = findGroup(l, id)?.group;
@@ -535,6 +543,7 @@ export class DockingMock {
         views,
         strip: strip(el.querySelector('[role="tablist"]'), views),
         alone: loneIn(views),
+        edge: edge(id),
       });
     }
     // The rail: the rail group's strip (its buttons, a column), even while the group is folded.
@@ -807,38 +816,25 @@ export class DockingMock {
           const own = place.group.views.indexOf(ref);
           if (own < index) index--;
         }
-        return shell.move(ref, { kind: 'group', id: t.group, index });
+        return void shell.move(ref, { kind: 'tab', group: t.group, index });
       }
       case 'split':
-        return shell.move(ref, { kind: 'edge', of: t.group, side: t.side });
+        return void shell.move(ref, { kind: 'split', node: t.group, side: t.side });
       case 'region':
         return shell.split(ref, t.side, 'content');
       case 'float': {
         const r = t.rect;
-        return shell.move(ref, { kind: 'float', rect: { ...r, x: r.x - main.x, y: r.y - main.y } });
+        return void shell.move(ref, { kind: 'float', rect: { ...r, x: r.x - main.x, y: r.y - main.y } });
       }
       case 'edge':
         return this.#toEdge(ref, t.home);
     }
   }
 
-  /** The edge containers, approximated: the left column (or a new one), the right column's end, a group under the main area. */
+  /** The edge containers (shell §2): a group at the end of the column at its side, or the bottom group joined. */
   #toEdge(ref: string, home: 'left' | 'right' | 'bottom'): void {
-    const shell = this.#o.shell;
-    const l = shell.layout.value;
-    if (home === 'left') {
-      const left = leftColumn(l);
-      if (left) return shell.move(ref, { kind: 'edge', of: left.id, side: 'bottom' });
-      return shell.move(ref, { kind: 'edge', of: l.root.id, side: 'left', size: DefaultGroupSize });
-    }
-    if (home === 'right') {
-      const right = rightColumn(l);
-      if (right) return shell.move(ref, { kind: 'edge', of: right.id, side: 'bottom' });
-      return shell.move(ref, { kind: 'edge', of: l.root.id, side: 'right', size: DefaultGroupSize });
-    }
-    const bottom = bottomGroup(l);
-    if (bottom && !bottom.views.includes(ref)) return shell.move(ref, { kind: 'group', id: bottom.id });
-    return shell.move(ref, { kind: 'edge', of: 'main', side: 'bottom', size: DefaultSplitSize });
+    const size = home === 'bottom' ? DefaultSplitSize : DefaultGroupSize;
+    void this.#o.shell.move(ref, { kind: 'edge', home, size });
   }
 
   /** A group dragged by its header: every view of it, its open one kept open (the draft's `moveGroup`). */
@@ -863,7 +859,7 @@ export class DockingMock {
     let index =
       t.kind === 'tab' ? (findGroup(shell.layout.value, into)?.group.views.indexOf(first) ?? 0) + 1 : undefined;
     for (const v of rest) {
-      shell.move(v, { kind: 'group', id: into, index });
+      shell.move(v, { kind: 'tab', group: into, index });
       if (index !== undefined) index++;
     }
     if (active) shell.show(active);

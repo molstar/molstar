@@ -90,8 +90,18 @@ export function sameGroup(a: GroupNode | undefined, b: GroupNode | undefined): b
       !!b &&
       a.id === b.id &&
       a.active === b.active &&
-      !!a.collapsed === !!b.collapsed &&
+      a.fold?.by === b.fold?.by &&
       a.size === b.size &&
       sameList(a.views, b.views))
   );
+}
+
+/** A group's views closed by the person's ✕ (a window's, a pane's): one act, one undo step (docking L2). */
+export function closeViews(shell: ShellModel, views: readonly ViewRef[]): void {
+  const commit = shell.layoutStep();
+  try {
+    for (const v of views) shell.close(v, { by: 'person' });
+  } finally {
+    commit();
+  }
 }

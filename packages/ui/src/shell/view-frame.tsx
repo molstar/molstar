@@ -41,7 +41,7 @@ export function viewContext(
     get placement() {
       return typeof placement === 'function' ? placement() : placement;
     },
-    close: () => shell.close(ref),
+    close: () => shell.close(ref, { by: 'person' }),
     pane: shell.panePort(ref),
   };
 }

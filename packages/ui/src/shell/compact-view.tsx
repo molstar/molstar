@@ -44,7 +44,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   });
   const openDocked = derive(shell.layout, (l) =>
     sideGroups(l)
-      .map((g) => (g.collapsed ? '' : (activeOf(shell, g) ?? '')))
+      .map((g) => (g.fold ? '' : (activeOf(shell, g) ?? '')))
       .join('|'),
   );
   const picked = new State<ViewRef | undefined>(topWindow.value ?? openDocked.value.split('|').find((r) => r));
@@ -95,11 +95,11 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   placement="sheet"
                   onClose={
                     s.kind === 'card'
-                      ? () => shell.close(s.ref)
+                      ? () => shell.close(s.ref, { by: 'person' })
                       : s.kind === 'window'
                         ? () => {
                             picked.set(undefined);
-                            shell.close(s.ref);
+                            shell.close(s.ref, { by: 'person' });
                           }
                         : () => picked.set(undefined)
                   }

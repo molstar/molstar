@@ -70,7 +70,7 @@ describe('a maximize follows the layout', () => {
     expect(s.maximized.value).toBeUndefined();
     // Into the maximized pane's group itself: it stays, on what the group shows now.
     s.maximize('stage#b');
-    s.move('panel', { kind: 'group', id: g1 });
+    s.move('panel', { kind: 'tab', group: g1 });
     expect(s.maximized.value).toBe('panel');
   });
 
@@ -289,6 +289,7 @@ describe('the layout’s index', () => {
 describe('the shell’s words (shell §6)', () => {
   it('the app’s replace the defaults once, for the menus and the commands (headless too)', () => {
     const s = shellWith({
+      moves: 'all',
       labels: { float: 'Flotter', maximize: 'Agrandir', showView: (t: string) => `Montrer ${t}`, gridTitle: 'Grille' },
     });
     expect(Object.isFrozen(s.labels)).toBe(true);

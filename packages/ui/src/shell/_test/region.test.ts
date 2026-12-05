@@ -13,6 +13,7 @@ import {
   MinPaneSize,
   type LayoutNode,
   mainNode,
+  moveToTop,
   moveView,
   normalize,
   removeView,
@@ -40,7 +41,7 @@ const leaves = (n: LayoutNode | undefined): string[] =>
 
 describe('the main area’s region', () => {
   it('a view docked beside the content starts a tree: the content takes the rest, the view has a size', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top', size: 96 });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top', size: 96 });
     const region = mainNode(l).root!;
     expect(region.kind).toBe('split');
     expect(leaves(region)).toEqual(['g:seq', 'content']);
@@ -55,21 +56,21 @@ describe('the main area’s region', () => {
   });
 
   it('splits again beside a view in the region (a stage beside a stage, a plot beside it)', () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
     const b = findView(l, '3d#b')!.group.id;
-    l = moveView(l, 'plot', { kind: 'edge', of: b, side: 'bottom' });
+    l = moveView(l, 'plot', { kind: 'split', node: b, side: 'bottom' });
     expect(leaves(mainNode(l).root)).toEqual(['content', 'g:3d#b', 'g:plot']);
   });
 
   it('removing the last docked view leaves no tree: the content alone, as before', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top' });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top' });
     const back = removeView(l, 'seq');
     expect(mainNode(back).root).toBeUndefined();
     expect(back.root).toEqual(base().root);
   });
 
   it('keeps exactly one content in the region and none outside it; one main at the top', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top' });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top' });
     const main = mainNode(l);
     // A second content and a stray main in the region go; a content outside the region goes.
     const broken: ShellLayout = {
@@ -115,7 +116,7 @@ describe('the main area’s region', () => {
   });
 
   it('a region group resizes; the content has no size to set', () => {
-    let l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top', size: 200 });
+    let l = moveView(base(), 'seq', { kind: 'region', side: 'top', size: 200 });
     const g = findView(l, 'seq')!.group.id;
     l = resizeNode(l, g, 260);
     expect(findView(l, 'seq')!.group.size).toBe(260);
@@ -124,18 +125,18 @@ describe('the main area’s region', () => {
   });
 
   it('the top overlay: a group of its own, found, emptied away', () => {
-    let l = moveView(base(), 'seq', { kind: 'top' });
+    let l = moveToTop(base(), 'seq');
     expect(mainNode(l).top?.views).toEqual(['seq']);
     expect(findView(l, 'seq')?.group.id).toBe(TopGroup);
     expect(inRegion(l, TopGroup)).toBe(true);
-    l = moveView(l, 'seq', { kind: 'edge', of: 'content', side: 'top' });
+    l = moveView(l, 'seq', { kind: 'region', side: 'top' });
     expect(mainNode(l).top).toBeUndefined();
     expect(inRegion(l, findView(l, 'seq')!.group.id)).toBe(true);
   });
 
   it('a stored layout keeps its region and top overlay; a region that is the content alone is none', () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
-    l = moveView(l, 'seq', { kind: 'top' });
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
+    l = moveToTop(l, 'seq');
     const back = validateLayout(JSON.parse(JSON.stringify(l)))!;
     expect(back).toEqual(l);
     const alone = validateLayout(JSON.parse(JSON.stringify(removeView(removeView(l, '3d#b'), 'seq'))))!;
@@ -147,9 +148,9 @@ describe('the main area’s region', () => {
 describe('the region as a grid', () => {
   /** A region of the content and three stage views. */
   const four = () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
-    l = moveView(l, '3d#c', { kind: 'edge', of: 'content', side: 'bottom' });
-    return moveView(l, '3d#d', { kind: 'edge', of: findView(l, '3d#b')!.group.id, side: 'bottom' });
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
+    l = moveView(l, '3d#c', { kind: 'region', side: 'bottom' });
+    return moveView(l, '3d#d', { kind: 'split', node: findView(l, '3d#b')!.group.id, side: 'bottom' });
   };
   const area = { width: 1000, height: 800 };
   const grid = (l: ShellLayout) => mainNode(l).root as LayoutNode & { kind: 'split' };
@@ -234,16 +235,19 @@ describe('ShellModel: the main area’s region, headless', () => {
     }
   });
 
-  it('split moves a placed view beside a pane; close takes it out; shown again it goes home', () => {
+  it('split moves a placed view beside a pane; close hides it there; shown again it comes back there', () => {
     const s = shell();
     s.show('home');
     s.show('3d', { key: 'b' });
     s.split('home', 'bottom', '3d#b');
     expect(leaves(mainNode(s.layout.value).root)).toEqual(['content', 'g:3d#b', 'g:home']);
+    const pane = findView(s.layout.value, 'home')!.group.id;
     s.close('home');
-    expect(findView(s.layout.value, 'home')).toBeUndefined();
+    // one close rule (docking L2): a hidden place in the region, no pane
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
+    expect(s.layout.value.hidden).toEqual(['home']);
     s.show('home');
-    expect(findView(s.layout.value, 'home')?.group.id).toBe('right');
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
   });
 
   it('split and move clamp the region’s panes: the content keeps its least size, each pane its own (§2.1)', () => {
@@ -251,7 +255,7 @@ describe('ShellModel: the main area’s region, headless', () => {
     s.setArea(800, 440);
     s.split('3d#b', 'bottom');
     s.split('3d#c', 'bottom');
-    s.move('plot', { kind: 'edge', of: 'content', side: 'bottom' });
+    s.move('plot', { kind: 'region', side: 'bottom' });
     const root = mainNode(s.layout.value).root as LayoutNode & { kind: 'split' };
     expect(root.dir).toBe('column');
     const sizes = root.children.map((c) => (c as { size?: number }).size);

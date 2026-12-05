@@ -294,13 +294,15 @@ export async function createStructViewer(
         }),
       ),
       // the on-demand panels (`card` parts: Story, an extension's form): docked in the panel as every side panel,
-      // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout)
+      // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout); the
+      // views the person may move (`moves`: the viewer's own stay where it puts them, the shell's default `chosen`)
       ...places.cards.map(
         (c, i): ShellViewDef => ({
           id: c.id,
           title: c.label,
           icon: c.icon,
           onDemand: true,
+          moves: true,
           order: places.tabs.length + i,
           ...(c.fill ? { fill: true } : {}),
           ...(c.heading ? { heading: () => c.heading!(viewer) } : {}),

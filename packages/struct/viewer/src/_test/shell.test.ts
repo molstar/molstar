@@ -7,8 +7,9 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { DomCounts, flush } from '@molstar/ui/dom';
+import { DomCounts, domView, flush } from '@molstar/ui/dom';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { viewMenu } from '@molstar/ui/shell/view-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
 import { loadExportPanel } from '../views/export/export-view.js';
@@ -38,6 +39,33 @@ const railLabels = (root: Element) =>
   [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
 
 describe('the shell', () => {
+  it('the panels an extension contributes (card parts) are the person’s to move; the viewer’s own stay put', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'card', id: 'ext.card.plot', label: 'Plot', icon: 'layout-grid', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    expect(shell.mayMove('ext.card.plot')).toBe(true);
+    expect(shell.mayMove('core.tab.scene')).toBe(false);
+    shell.show('ext.card.plot');
+    shell.show('core.tab.scene');
+    flush();
+    const rows = (ref: string) => viewMenu(shell, ref).map((i) => i.id);
+    expect(rows('ext.card.plot')).toEqual(expect.arrayContaining(['float', 'stage-right']));
+    expect(rows('core.tab.scene')).not.toContain('float');
+    // the person's move of a built-in panel is refused; the viewer's own calls still move it
+    expect(shell.move('core.tab.scene', { kind: 'edge', home: 'left' }, { by: 'person' })).toMatchObject({
+      refused: 'cannotMove',
+    });
+    expect(shell.move('ext.card.plot', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
+    expect(findView(shell.layout.value, 'ext.card.plot')!.group.id).not.toBe('right');
+  });
+
   it("F-SHELL-1, F-SHELL-4, Home's session line, the first render: one mount from empty to loaded", async () => {
     // performance: the default spec's first render in one frame, and nothing more on the next
     const before = DomCounts.render;
@@ -85,10 +113,10 @@ describe('the shell', () => {
     flush();
     const group = findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group;
     expect(group.active).toBe('core.tab.scene');
-    expect(group.collapsed).toBeFalsy();
+    expect(group.fold).toBeUndefined();
     m.el.querySelector<HTMLButtonElement>('nav button[aria-label="Scene"]')!.click();
     flush();
-    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.collapsed).toBe(true);
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.fold?.by).toBe('person');
     // an unknown view is refused with its code
     const r = await plugin.commands.run('view.open', { view: 'nope' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });

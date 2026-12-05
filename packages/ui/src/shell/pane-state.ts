@@ -6,7 +6,7 @@
 
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { findView, type GroupNode, layoutIndex, mainNode, selectView, type ShellLayout } from './layout.js';
-import { cornerPanes, paneNodeIn, regionPanes } from './region-sizes.js';
+import { cornerPanes, followPane, paneNodeIn, regionPanes } from './region-sizes.js';
 import { NoInsets, type PaneInsets, type PanePort, type PaneStatus, type ShellViewDef } from './shell-types.js';
 
 /** What the panes' state reads of the model and does to it (shell §2.1). */
@@ -67,6 +67,25 @@ export class PaneState {
       (root, maximized) => (maximized ? { left: maximized, right: maximized } : cornerPanes(root, host.groupShows)),
       (a, b) => a.left === b.left && a.right === b.right,
     );
+  }
+
+  /**
+   * The maximized and the active pane after a layout write (`ShellModel`'s, shell §2.1): they follow what their region
+   * group shows (a tab switch); a maximize ends when its pane is no longer one (closed, docked out of the main area,
+   * moved between a window and the region, all its views hidden) and when `reveal` lands in the region outside it; the
+   * active pane falls back to `content` when its ref is no longer a pane.
+   */
+  follow(prev: ShellLayout, next: ShellLayout, reveal?: string): void {
+    const ix = layoutIndex(next);
+    // a pane all of whose views are hidden is no pane (a hidden place, docking L2)
+    const pane = (p: string | undefined) => (p !== undefined && next.hidden.includes(p) ? undefined : p);
+    const m = this.maximizedState.value;
+    if (m !== undefined) {
+      const moved = m !== 'content' && !!layoutIndex(prev).views.get(m)?.window !== !!ix.views.get(m)?.window;
+      this.maximizedState.set(moved ? undefined : pane(followPane(ix, m, true, reveal)));
+    }
+    const active = this.activeState.value;
+    if (active !== 'content') this.activeState.set(pane(followPane(ix, active, false)) ?? 'content');
   }
 
   /** What was kept for a pane whose ref left (its port and its states are made again on demand). */

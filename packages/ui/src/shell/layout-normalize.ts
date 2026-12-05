@@ -24,6 +24,7 @@ import {
   type WindowNode,
 } from './layout-types.js';
 import { containsLeaf, isGridShape, stacked0 } from './layout-tree.js';
+import { hoistEdges } from './layout-edges.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Invariants
@@ -32,8 +33,8 @@ import { containsLeaf, isGridShape, stacked0 } from './layout-tree.js';
  * The layout as it must be (every operation ends here): exactly one main area, in the tree; no empty group (a group
  * whose views are all gone leaves; one holding only hidden views stays, to come back to); no split with fewer than two
  * children (one child takes its place, with the split's size); no split directly in a split of its direction (its
- * children join the parent); a group's active view one of its views (else its first that is not hidden); each view in one
- * place; windows' rectangles at least the minimum size; ids unique. A node that needs no change is kept as it is (the
+ * children join the parent); the edge containers outermost (`hoistEdges`); a group's active view one of its views
+ * (else its first that is not hidden); each view in one place; windows' rectangles at least the minimum size; ids unique. A node that needs no change is kept as it is (the
  * same object), and so is every node above it whose children are all kept: a write that moves one node (a window's
  * move, a drag's size) rebuilds only the path to it, and readers compare nodes by identity.
  */
@@ -65,11 +66,8 @@ export function normalize(layout: ShellLayout): ShellLayout {
     if (active === undefined || isHidden(active) || !views.includes(active)) active = views.find((v) => !isHidden(v));
     const id = ids.has(g.id) ? freshId('g') : g.id;
     ids.add(id);
-    const collapsed = g.collapsed || undefined;
-    if (views === g.views && active === g.active && id === g.id && collapsed === g.collapsed && !hasUndefined(g)) {
-      return g;
-    }
-    return clean({ ...g, id, views, active, collapsed });
+    if (views === g.views && active === g.active && id === g.id && !hasUndefined(g)) return g;
+    return clean({ ...g, id, views, active });
   };
   // The tree's one leaf that takes the rest: the main area at the top, the app's content in the main area's region
   // (shell §2.1). Each level keeps exactly one of its leaf and none of the other's.
@@ -107,7 +105,8 @@ export function normalize(layout: ShellLayout): ShellLayout {
     // child has a size, at least the level's least (a group made without one gets the default).
     const flex = list.findIndex((c) => containsLeaf(c, leaf));
     const at = flex >= 0 ? flex : 0;
-    const min = leaf === 'content' ? MinPaneSize : MinGroupSize;
+    // A height's least is a pane's (a column's children, the bottom group); a docked width's a group's.
+    const min = leaf === 'content' || n.dir === 'column' ? MinPaneSize : MinGroupSize;
     let sized: LayoutNode[] | undefined;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
@@ -150,8 +149,7 @@ export function normalize(layout: ShellLayout): ShellLayout {
   for (let i = 0; i < order.length; i++) {
     const w = order[i];
     let g = group(w.group);
-    if (g && (g.size !== undefined || g.collapsed !== undefined))
-      g = clean({ ...g, size: undefined, collapsed: undefined });
+    if (g && (g.size !== undefined || g.fold !== undefined)) g = clean({ ...g, size: undefined, fold: undefined });
     const rect = g && minRect(w.rect);
     const z = (windows?.length ?? i) + 1;
     const same = g === w.group && rect === w.rect && z === w.z && order === layout.windows;
@@ -166,24 +164,25 @@ export function normalize(layout: ShellLayout): ShellLayout {
       break;
     }
   }
-  if (
+  const out: ShellLayout =
     root === layout.root &&
     !windows &&
     hiddenList === layout.hidden &&
     seq === layout.seq &&
     layout.version === LayoutVersion &&
     hasOnly(layout, 6)
-  ) {
-    return layout;
-  }
-  return {
-    version: LayoutVersion,
-    root: root!,
-    windows: windows ?? layout.windows,
-    hidden: hiddenList,
-    rail: layout.rail,
-    seq,
-  };
+      ? layout
+      : {
+          version: LayoutVersion,
+          root: root!,
+          windows: windows ?? layout.windows,
+          hidden: hiddenList,
+          rail: layout.rail,
+          seq,
+        };
+  // The edge containers outermost (shell §2): a tree that moves is normalized again (once: its root is then a row).
+  const hoisted = hoistEdges(out);
+  return hoisted === out ? out : normalize(hoisted);
 }
 
 /** The windows bottom to top: the same array when it is in order already. */

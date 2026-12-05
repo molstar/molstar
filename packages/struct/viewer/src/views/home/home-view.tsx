@@ -80,7 +80,7 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
 /** Whether Home is the view the person is looking at: the active tab of its group, not folded. */
 function shows(ctx: StructViewContext): boolean {
   const found = findView(ctx.shell.layout.value, ctx.ref);
-  return !!found && found.group.active === ctx.ref && !found.group.collapsed;
+  return !!found && found.group.active === ctx.ref && !found.group.fold;
 }
 
 /** The default Home (a `rail-tab` part's view). */

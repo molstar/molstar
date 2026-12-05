@@ -125,6 +125,11 @@ are `config.<area>.<item>` (plugin › Configuration).
   open (Settings never closes the PAE pane); its ✕ hides it, the panel it was opened over shown again (none: the panel
   folds). A saved layout leaves them out (they open when asked). The shell's card layer is unused: a layer over the
   panel could not be resized and hid the panel under it. A `card` part's `persistent` and `widthPx` are ignored.
+- **Who moves what** (ui shell §2, chosen views): the viewer's own views stay where it puts them (the shell's default
+  `moves: 'chosen'`); the `card` parts (an extension's panels) opt in (`moves: true`): the person moves them by the
+  shell's layout rows. The viewer's own calls (a pane's Pop out and Dock: the shell's `move` and `dock`) move any view.
+  Why: the viewer's frame is its design; the panels an extension brings have no better place than the one a person
+  picks.
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.set-layout`, `view.xr`,
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over

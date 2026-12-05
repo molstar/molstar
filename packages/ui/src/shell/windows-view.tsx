@@ -16,6 +16,7 @@ import { viewMenu, type WindowAdjust } from './view-menu.js';
 import { groupNode, shownState, Tabs } from './dock-tree.js';
 import { paneInputs } from './region-view.js';
 import { KeptFrame } from './layer-hosts.js';
+import { closeViews } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -92,8 +93,20 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   const adjusting = new State<WindowAdjust | undefined>(undefined);
   const rect = frameState<Rect | undefined>(undefined);
   watch([rect], () => {
-    if (rect.value) shell.setWindowRect(id, rect.value);
+    if (rect.value) shell.setWindowRect(id, rect.value, { by: 'person' });
   });
+  // a drag by the title or a grip is one act of the person's: one undo step, at its end (docking L2)
+  let step: (() => void) | undefined;
+  const endStep = () => {
+    step?.();
+    step = undefined;
+  };
+  onCleanup(endStep);
+  /** A drag's last rect: written now (its step taken after it), and offered (its pending value the same). */
+  const release = (r: Rect) => {
+    rect.offer(r);
+    shell.setWindowRect(id, r, { by: 'person' });
+  };
   const el = (
     <div
       class={classes.window}
@@ -141,9 +154,8 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   on(el, 'focusin', () => shell.raise(id));
   // Its pane's status (shell §2.1): hovered and focused, fed as the region's are.
   paneInputs(shell, el, () => view.value.active);
-  const closeAll = () => {
-    for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-  };
+  // ✕ or Escape: its views hidden in it (docking L2, one close rule), the person's act
+  const closeAll = () => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? []);
   dismissable({
     layer: () => el,
     close: (reason) => {
@@ -175,6 +187,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
       how === 'move'
         ? { ...r, x: r.x + d[0], y: r.y + d[1] }
         : { ...r, width: r.width + d[0], height: r.height + d[1] },
+      { by: 'person' },
     );
   });
   const resized = (
@@ -193,12 +206,13 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
         const w = win.value;
         if (!w) return undefined;
         e.preventDefault();
+        step = shell.layoutStep();
         return { x: e.clientX, y: e.clientY, r: w.rect };
       },
       move: (e, s) => rect.offer(resized(s, e, edge)),
       end: (s, how, e) => {
-        // The release's place, through the frame state (a commit beside it would be overwritten by its pending value).
-        if (how === 'up' && e) rect.offer(resized(s, e, edge));
+        if (how === 'up' && e) release(resized(s, e, edge));
+        endStep();
       },
     });
     return g;
@@ -236,11 +250,15 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
                       const def = shell.view(ref);
                       const area = shell.area.value;
                       const size = def?.size ?? DefaultWindowSize;
-                      shell.setWindowRect(id, {
-                        x: Math.max(0, (area.width - size.width) / 2),
-                        y: Math.max(0, (area.height - size.height) / 2),
-                        ...size,
-                      });
+                      shell.setWindowRect(
+                        id,
+                        {
+                          x: Math.max(0, (area.width - size.width) / 2),
+                          y: Math.max(0, (area.height - size.height) / 2),
+                          ...size,
+                        },
+                        { by: 'person' },
+                      );
                     },
                   })
                 }
@@ -254,11 +272,13 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
                 if (!w) return undefined;
                 // Not a text selection.
                 e.preventDefault();
+                step = shell.layoutStep();
                 return { x: e.clientX, y: e.clientY, r: w.rect };
               },
               move: (e, s) => rect.offer({ ...s.r, x: s.r.x + e.clientX - s.x, y: s.r.y + e.clientY - s.y }),
               end: (s, how, e) => {
-                if (how === 'up' && e) rect.offer({ ...s.r, x: s.r.x + e.clientX - s.x, y: s.r.y + e.clientY - s.y });
+                if (how === 'up' && e) release({ ...s.r, x: s.r.x + e.clientX - s.x, y: s.r.y + e.clientY - s.y });
+                endStep();
               },
             });
             // Away while expanded (shell §3.9): hidden and paused; a window whose view is out (expanded) has dropped it.

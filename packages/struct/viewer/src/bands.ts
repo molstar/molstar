@@ -63,8 +63,7 @@ export function bindBand(
     on
       ? shell.show(id, {
           target: {
-            kind: 'edge',
-            of: 'content',
+            kind: 'region',
             side: 'top',
             size: dragged() ? bandHeight(plugin, id) : (fit() ?? bandHeight(plugin, id, band.heightPx)),
           },

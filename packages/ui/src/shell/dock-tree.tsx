@@ -47,7 +47,17 @@ import {
 import { type ShellModel } from './shell-model.js';
 import { paneMenu, viewMenu } from './view-menu.js';
 import { KeptFrame } from './layer-hosts.js';
-import { holds, menuRoot, anchorIn, shownViews, hasShown, activeOf, sameList, sameGroup } from './view-helpers.js';
+import {
+  activeOf,
+  anchorIn,
+  closeViews,
+  hasShown,
+  holds,
+  menuRoot,
+  sameGroup,
+  sameList,
+  shownViews,
+} from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 export interface DockTreeOptions {
@@ -135,7 +145,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && !!n.collapsed && ix.rail?.id !== n.id);
+        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && ix.rail?.id !== n.id);
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         // The node that takes the rest has no splitter (hidden for assistive tech too, not only by its style).
@@ -238,15 +248,15 @@ export function nodeShows(
   if (n.kind === 'main' || n.kind === 'content') return true;
   if (n.kind === 'group') {
     if (!hasShown(shell, n)) return false;
-    if (n.collapsed && ix.rail?.id === n.id) return false;
+    if (n.fold && ix.rail?.id === n.id) return false;
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
     // A folded group shows its header only beside an open group of its column: with every group of the column folded,
     // the column closes to the rail (no header left alone over an empty column).
-    if (n.collapsed) {
+    if (n.fold) {
       const column = ix.columns.get(n.id);
       const open = (c: LayoutNode): boolean =>
         c.kind === 'group'
-          ? c.id !== n.id && !c.collapsed && hasShown(shell, c)
+          ? c.id !== n.id && !c.fold && hasShown(shell, c)
           : c.kind === 'split' && c.children.some(open);
       return !!column && column.children.some(open);
     }
@@ -262,7 +272,7 @@ export function sameTree(a: LayoutNode, b: LayoutNode): boolean {
   if (a.kind !== b.kind || a.id !== b.id) return false;
   if (a.kind === 'group') {
     const g = b as GroupNode;
-    return a.size === g.size && !!a.collapsed === !!g.collapsed && sameList(a.views, g.views);
+    return a.size === g.size && a.fold?.by === g.fold?.by && sameList(a.views, g.views);
   }
   if (a.kind === 'split') {
     const s = b as SplitNode;
@@ -295,7 +305,7 @@ export function flexIndex(
   shows: (n: LayoutNode) => boolean,
   away: (n: LayoutNode) => boolean,
 ): number {
-  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.collapsed) && !away(c);
+  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c);
   // The leaf takes the rest, unless it is away (another pane maximized): then the pane that shows does.
   let flex = n.children.findIndex((c) => holds(ix, c, leaf) && !away(c));
   if (flex < 0) flex = n.children.findIndex((c) => (c as GroupNode).size === undefined && open(c));
@@ -354,7 +364,13 @@ export function buildNode(
   // the rest), written in place.
   if (parentDir)
     wrap.append(
-      <Splitter shell={shell} id={n.id} dir={parentDir} wrap={wrap} min={ctx.region ? MinPaneSize : MinGroupSize} />,
+      <Splitter
+        shell={shell}
+        id={n.id}
+        dir={parentDir}
+        wrap={wrap}
+        min={ctx.region || parentDir === 'column' ? MinPaneSize : MinGroupSize}
+      />,
     );
   return wrap;
 }
@@ -389,13 +405,13 @@ export function Splitter(props: {
         const i = keys.indexOf(e.key);
         if (i < 0) return;
         e.preventDefault();
-        shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign());
+        shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign(), { by: 'person' });
       }}
     />
   ) as HTMLElement;
   const next = frameState(0);
   watch([next], () => {
-    if (next.value > 0) shell.resize(id, next.value);
+    if (next.value > 0) shell.resize(id, next.value, { by: 'person' });
   });
   // a double-click fits the node to its content (shell §3.3): its view's own fit, else the size it measures (the node
   // put at its least for one read, then back as it was)
@@ -405,7 +421,9 @@ export function Splitter(props: {
       props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
     );
     // across: never narrower than a column's default (a form there reflows rather than cuts: its least would squeeze it)
-    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize));
+    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize), {
+      by: 'person',
+    });
   });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {
@@ -432,6 +450,8 @@ export function Splitter(props: {
   let hovered = false;
   let focused = false;
   let dragging = false;
+  // the drag is one act of the person's: one undo step, at its end (docking L2)
+  let act: (() => void) | undefined;
   const relight = () => light(hovered || focused || dragging);
   on(el, 'pointerenter', () => {
     hovered = true;
@@ -449,11 +469,15 @@ export function Splitter(props: {
     focused = false;
     relight();
   });
-  onCleanup(() => light(false));
+  onCleanup(() => {
+    light(false);
+    act?.();
+  });
   drag(el, {
     start: (e) => {
       e.preventDefault();
       dragging = true;
+      act = shell.layoutStep();
       relight();
       el.setAttribute('data-dragging', '');
       return { from: dir === 'row' ? e.clientX : e.clientY, size: size(), sign: sign() };
@@ -463,6 +487,10 @@ export function Splitter(props: {
       el.removeAttribute('data-dragging');
       dragging = false;
       relight();
+      // the size at its end written now (the frame lane would a frame later), then the step taken
+      if (next.latest > 0) shell.resize(id, next.latest, { by: 'person' });
+      act?.();
+      act = undefined;
     },
   });
   return el;
@@ -479,7 +507,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
     (a, b) => a.active === b.active && a.rail === b.rail && sameList(a.views, b.views),
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
-  const open = derive(node, (g) => !g?.collapsed);
+  const open = derive(node, (g) => !g?.fold);
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
@@ -503,15 +531,9 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               tabs={tabs}
               open={open}
               headerRef={(el) => (header = el)}
-              // ✕: an on-demand view hides (its group back to the view it was shown over, shell §2); the rail's group
-              // folds (its rail stays to reopen it); a group under it closes the split, its views back into the rail's
-              // group (none folded out of reach).
-              onClose={() => {
-                if (shell.view(ref)?.onDemand) return shell.close(ref);
-                const rail = railGroup(shell.layout.value);
-                if (!rail || rail.id === id) shell.collapse(id);
-                else shell.closeGroup(id);
-              }}
+              // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
+              // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
+              onClose={() => shell.close(ref, { by: 'person' })}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -555,9 +577,7 @@ export function PaneGroupView(props: { shell: ShellModel; id: string; bodies: Vi
               head={def?.canvas && !tabs ? 'none' : 'header'}
               tabs={tabs}
               headerRef={(el) => (header = el)}
-              onClose={() => {
-                for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-              }}
+              onClose={() => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? [])}
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -609,7 +629,7 @@ export function Tabs(props: {
             class={classes.tab}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
-            onClick={() => shell.select(ref)}
+            onClick={() => shell.select(ref, { by: 'person' })}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault();
               openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));

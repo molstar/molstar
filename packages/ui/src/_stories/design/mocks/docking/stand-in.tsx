@@ -89,9 +89,9 @@ export function plotView(): ShellViewDef {
 /** Notes and Outline in the right group (the rail's), Files and Properties in a group on the main area's left. */
 export function arrangeStandIns(shell: ShellModel): void {
   shell.show('notes');
-  shell.move('files', { kind: 'edge', of: 'main', side: 'left', size: 240 });
+  shell.move('files', { kind: 'split', node: 'main', side: 'left', size: 240 });
   const left = findView(shell.layout.value, 'files')?.group.id;
-  if (left) shell.move('properties', { kind: 'group', id: left });
+  if (left) shell.move('properties', { kind: 'tab', group: left });
   shell.show('files');
 }
 
@@ -115,7 +115,7 @@ export function standInLayouts(shell: ShellModel): MockLayout[] {
       // the region's panes are not clamped on `split` (a bug on master the slice fixes).
       shell.split('files', 'left', 'content', 180);
       const g = findView(shell.layout.value, 'files')?.group.id;
-      if (g) shell.move('properties', { kind: 'group', id: g });
+      if (g) shell.move('properties', { kind: 'tab', group: g });
       shell.split('notes', 'right', 'content', 180);
       // The rail's column folded to the rail: the content takes the room.
       const rail = railGroup(shell.layout.value);
@@ -224,7 +224,7 @@ export function DockingShell(props: DockingShellProps): Child {
   const shell = new ShellModel({ mode: 'desktop' });
   shell.registerViews(props.plot ? [...standInViews(), plotView()] : standInViews());
   arrangeStandIns(shell);
-  if (props.plot) shell.move('plot', { kind: 'edge', of: 'main', side: 'bottom', size: 140 });
+  if (props.plot) shell.move('plot', { kind: 'split', node: 'main', side: 'bottom', size: 140 });
   const locked = new State(!!props.locked);
   const status = new State('Drag a tab, a rail button or a group header.');
   const box = (

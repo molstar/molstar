@@ -10,7 +10,16 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
-import { findView, MinGroupSize, MinMainSize, RailWidth, railGroup, rightColumn, validateLayout } from '../layout.js';
+import {
+  findView,
+  LayoutVersion,
+  MinGroupSize,
+  MinMainSize,
+  RailWidth,
+  railGroup,
+  rightColumn,
+  validateLayout,
+} from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
 
 // Regressions from an independent review of the shell (each `it` names what went wrong).
@@ -158,16 +167,21 @@ describe('shell review regressions', () => {
     m.dispose();
   });
 
-  it('closing a split keeps what the person hid hidden', () => {
+  it('closing a split’s views keeps them there, hidden: a hidden place that Put back returns them to', () => {
     const m = mountShell(views());
     m.shell.show('layers');
     m.shell.splitBelow('inspect');
     const lower = findView(m.shell.layout.value, 'inspect')!.group.id;
-    m.shell.move('settings', { kind: 'group', id: lower });
+    m.shell.move('settings', { kind: 'tab', group: lower });
     m.shell.close('settings');
-    m.shell.closeGroup(lower);
-    expect(m.shell.layout.value.hidden).toEqual(['settings']);
-    expect(railGroup(m.shell.layout.value)?.views).toContain('settings');
+    m.shell.close('inspect');
+    // one close rule (docking L2): the group stays, holding only hidden views; nothing moved to the rail's group
+    expect(m.shell.layout.value.hidden).toEqual(['settings', 'inspect']);
+    expect(findView(m.shell.layout.value, 'inspect')!.group.id).toBe(lower);
+    expect(railGroup(m.shell.layout.value)?.views).not.toContain('settings');
+    m.shell.show('settings');
+    expect(findView(m.shell.layout.value, 'settings')!.group.id).toBe(lower);
+    expect(m.shell.layout.value.hidden).toEqual(['inspect']);
     m.dispose();
   });
 
@@ -227,7 +241,7 @@ describe('shell review regressions', () => {
   it('a stored layout with a stacking order out of sequence is read renumbered; one with no number is refused', () => {
     const rect = { x: 0, y: 0, width: 300, height: 200 };
     const stored = (za: number, zb: number) => ({
-      version: 1,
+      version: LayoutVersion,
       root: { kind: 'main', id: 'main' },
       windows: [
         { group: { kind: 'group', id: 'a', views: ['x'] }, rect, z: za },

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CommandDefinition } from '../commands/types.js';
+import type { CommandDefinition, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -24,6 +24,12 @@ export function shellCommands<Ctx = unknown>(
     mainNode(shell.layout.value).root || findView(shell.layout.value, shell.activePane.value)?.window
       ? true
       : t.onePane;
+  // Who runs a command (docking L1, Whose moves the locks govern): the person when the run says so (the command
+  // manager's menu, palette and keys pass `origin: 'person'`), else the app (no origin: its own call).
+  const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
+    options?.origin === 'person' ? 'person' : 'app';
+  // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
+  const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -91,8 +97,9 @@ export function shellCommands<Ctx = unknown>(
       icon: 'layout-grid',
       alias: ['grid', 'tile panes'],
       when: () => (mainNode(shell.layout.value).root ? true : t.onePane),
-      run: () => {
-        shell.arrangeGrid();
+      run: (_args, _ctx, _signal, options) => {
+        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
+        shell.arrangeGrid(undefined, { by: by(options) });
         return { message: t.gridMessage };
       },
     },
@@ -104,19 +111,32 @@ export function shellCommands<Ctx = unknown>(
       // The app's content is no pane to close; a view beside it is.
       when: () =>
         shell.activePane.value !== 'content' && shell.paneNode(shell.activePane.value) ? true : t.nothingToClose,
-      run: () => {
+      run: (_args, _ctx, _signal, options) => {
         // The active pane falls back to the content as its ref leaves (shell §2.1).
-        shell.close(shell.activePane.value);
+        shell.close(shell.activePane.value, { by: by(options) });
         return { message: t.paneClosedMessage };
       },
+    },
+    {
+      // the person's last layout step back (docking L2, Undo): a drop in the wrong place is one key back
+      id: 'view.undo-layout',
+      title: t.undoLayout,
+      category,
+      icon: 'undo-2',
+      alias: ['undo layout', 'undo move'],
+      shortcut: { key: 'z', mod: true, alt: true },
+      when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
+      run: () =>
+        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
     },
     {
       id: 'view.reset-layout',
       title: t.resetLayoutTitle,
       category,
       icon: 'list-restart',
-      run: () => {
-        shell.resetLayout();
+      run: (_args, _ctx, _signal, options) => {
+        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
+        shell.resetLayout({ by: by(options) });
         return { message: t.layoutResetMessage };
       },
     },

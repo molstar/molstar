@@ -62,12 +62,12 @@ describe('on-demand views (shell §2, hidden views)', () => {
     s.close('story');
     expect(s.shows('story')).toBe(false);
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'snapshots' });
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // shown from a folded panel: closing it folds the panel again
     s.collapse(railGroup(s.layout.value)!.id);
     s.show('story');
     s.close('story');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
   });
 
   it('a saved layout leaves them out; a restore and a reset place them hidden', () => {
@@ -91,12 +91,15 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(ids).not.toContain('show:story');
   });
 
-  it('a window holding one closes it back home, hidden', () => {
+  it('a window holding one closes it hidden in the window, where Put back returns it (one close rule)', () => {
     const s = shell();
     s.show('plot');
     s.float('plot');
     s.close('plot');
-    expect(findView(s.layout.value, 'plot')?.window).toBeUndefined();
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
     expect(s.shows('plot')).toBe(false);
+    s.show('plot');
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
+    expect(s.shows('plot')).toBe(true);
   });
 });

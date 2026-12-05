@@ -508,7 +508,8 @@ export interface DemoOptions extends ShellOptions {
 /** A shell with the demo's views, sections and rail items, in a box of the given size. */
 export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   const o = props.options ?? {};
-  const shell = new ShellModel(o);
+  // the demo plays the layout: every view movable unless a story says `chosen` (docking L1)
+  const shell = new ShellModel({ moves: 'all', ...o });
   const toolbars = o.toolbars ?? 'pane';
   const stage = new StageModel({ empty: o.empty ?? false });
   const status = new StatusModel();

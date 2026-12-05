@@ -198,6 +198,27 @@ describe('CommandManager.query', () => {
     subscription.unsubscribe();
   });
 
+  it('a key’s run is the person’s (origin `person`); a host’s own run says nothing (the app’s)', async () => {
+    const { manager } = setup();
+    const seen: (string | undefined)[] = [];
+    manager.register([
+      {
+        id: 'view.reset',
+        title: 'Reset',
+        category: 'View',
+        shortcut: { key: 'r', alt: true },
+        run: (_args, _ctx, _signal, options) => {
+          seen.push(options?.origin);
+          return {};
+        },
+      },
+    ]);
+    expect(manager.handleKey({ key: 'r', altKey: true }, false)).toBe(true);
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    await manager.run('view.reset', {});
+    expect(seen).toEqual(['person', undefined]);
+  });
+
   it('leaves a plain key alone where its command cannot run (no refusal said)', () => {
     const { manager } = setup();
     let available = false;

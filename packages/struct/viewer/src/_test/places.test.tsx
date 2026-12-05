@@ -398,7 +398,7 @@ describe('the places, their edges', () => {
     m.on.tab.set(false);
     flush();
     expect(rail().active).toBe('core.tab.scene');
-    expect(rail().collapsed).toBe(true);
+    expect(rail().fold?.by).toBe('person');
   });
 
   it("EC-209 with no tab recorded before it: the rail's first present tab", () => {

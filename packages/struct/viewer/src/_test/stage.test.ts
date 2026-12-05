@@ -489,7 +489,8 @@ describe('the stage and its chrome', () => {
     await run('view.open', { view: 'pae' });
     await run('view.pop-out', { pane: 'pae' });
     await run('view.close', { pane: 'pae' });
-    expect(floating()).toBe(false);
+    // closed where it was (the shell's one close rule): hidden in its window, not open
+    expect(viewOpen(shell.layout.value, 'ext.pane.pae')).toBe(false);
     await run('view.open', { view: 'pae' });
     await microtasks();
     expect(floating()).toBe(true);

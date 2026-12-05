@@ -9,7 +9,16 @@
 /** A view in the layout: its id, or `id#key` for one instance of a view that has several (shell §2). */
 export type ViewRef = string;
 
-export const LayoutVersion = 1;
+/** The layout value's version (shell §2, persistence): a stored value of another version is refused. */
+export const LayoutVersion = 2;
+
+/**
+ * A group folded (shell §2, D2): by the person (it unfolds on their explicit act or a `reveal`), or by its part (the
+ * app's: it had nothing to show; it unfolds when its content comes back, and at every explicit act).
+ */
+export interface GroupFold {
+  readonly by: 'person' | 'part';
+}
 
 /** A group: views shown one at a time, a strip to switch them. */
 export interface GroupNode {
@@ -18,8 +27,8 @@ export interface GroupNode {
   readonly views: readonly ViewRef[];
   /** The view it shows; undefined only when it has none to show. */
   readonly active?: ViewRef;
-  /** Only its strip shows (a rail's panel closed, a tab row's content folded). */
-  readonly collapsed?: boolean;
+  /** Folded: only its strip shows (a rail's panel closed, a tab row's content folded), and who folded it. */
+  readonly fold?: GroupFold;
   /** Its size along its parent split, px; undefined: it takes the rest. */
   readonly size?: number;
 }
@@ -92,7 +101,7 @@ export const RightGroup = 'right';
 /** The id of the group overlaid on the top of the main area's content (shell §2.1). */
 export const TopGroup = 'top';
 
-/** Smallest size a docked group takes (px). */
+/** Smallest width a docked group or column takes (px); a height's least is `MinPaneSize`. */
 export const MinGroupSize = 180;
 
 /**
@@ -110,8 +119,36 @@ export const RailWidth = 40;
 /** A docked group's size when nothing gave it one (px). */
 export const DefaultGroupSize = 280;
 
-/** The right column's width when it is made (px; `ShellOptions.size`), and the card's without a column. */
+/** A column's width at the left or the right edge when it is made (px; `ShellOptions.sizes`), and the card's without a column. */
 export const DefaultColumnSize = 340;
+
+/** The bottom group's height when it is made (px; `ShellOptions.sizes.bottom`, shell §2). */
+export const DefaultBottomSize = 180;
+
+/**
+ * An edge container of the docked tree (docking L1, One tree; shell §2): a column at the shell's left or right edge (the
+ * right one the rail's), a group under the main area between the columns.
+ */
+export type Home = 'left' | 'right' | 'bottom';
+
+/** A side of a node. */
+export type Side = 'left' | 'right' | 'top' | 'bottom';
+
+/**
+ * Where a move puts a view (docking L2; shell §2): every way a view changes place builds one. `size` is the px of the
+ * group a move makes (default the level's: `DefaultGroupSize`, an edge's `ShellOptions.sizes`).
+ */
+export type DockTarget =
+  /** Into a group's tabs, at `index` of its views (default the end). */
+  | { readonly kind: 'tab'; readonly group: string; readonly index?: number }
+  /** A new group beside a node (a group, the main area, the app's content, a split), on `side`. */
+  | { readonly kind: 'split'; readonly node: string; readonly side: Side; readonly size?: number }
+  /** Into an edge container (`withEdge`): a new group in it at `index`, the bottom group joined. */
+  | { readonly kind: 'edge'; readonly home: Home; readonly index?: number; readonly size?: number }
+  /** Beside the main area's content (shell §2.1), on `side`. */
+  | { readonly kind: 'region'; readonly side: Side; readonly size?: number }
+  /** A window at `rect` (relative to the main area). */
+  | { readonly kind: 'float'; readonly rect: Rect };
 
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;

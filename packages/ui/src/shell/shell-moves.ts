@@ -1,0 +1,260 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+import {
+  DefaultSplitSize,
+  type DockTarget,
+  findGroup,
+  findView,
+  inRegion,
+  inRightColumn,
+  isRefusal,
+  type MoveRules,
+  moveGroup,
+  moveInColumnTarget,
+  moveRefusal,
+  moveTarget,
+  moveToTop,
+  moveView,
+  raiseWindow,
+  type Rect,
+  type Refusal,
+  removeView,
+  selectView,
+  setFold,
+  setHidden,
+  setRail,
+  type ShellLayout,
+  type Side,
+  type ViewRef,
+} from './layout.js';
+import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
+import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
+
+/** What the moves read of the model and do to it. */
+export interface MovesHost {
+  readonly layout: ReadonlyState<ShellLayout>;
+  /** The model's one layout write (`reveal`: the view moved, shown where it lands). */
+  setLayout(layout: ShellLayout, reveal?: ViewRef): void;
+  view(id: string): ShellViewDef | undefined;
+  readonly placement: PlacementHost;
+  windowHost(): WindowHost;
+  /** Each view's last window rectangle this session (a view docked from a window keeps it for its next float). */
+  readonly lastRects: Map<ViewRef, Rect>;
+  /** Whether a view shows in its strip (`ShellModel.shows`). */
+  shows(ref: ViewRef): boolean;
+  /** Ends Expand and a maximize (a split shows the panes). */
+  showPanes(): void;
+}
+
+/**
+ * The moves of views and groups (shell §2, docking L2), a collaborator of `ShellModel`: each builds a `DockTarget` and
+ * writes `moveTarget`'s layout through the model's one write, or answers its refusal; each under the rules its caller
+ * gives (the person's or the app's, docking L1).
+ */
+export class ShellMoves {
+  readonly #host: MovesHost;
+  /** The view an on-demand view was shown over in its group (shell §2, hidden views): its ✕ goes back there. */
+  readonly #over = new Map<ViewRef, ViewRef>();
+
+  constructor(host: MovesHost) {
+    this.#host = host;
+  }
+
+  /**
+   * Closes a placed view where it is (shell §2, close; docking L2, one close rule): hidden in its place, kept (a group,
+   * the rail's too, an edge container, the region, a window); `show` puts it back there. An instance, and a view whose
+   * home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their home: the app placed
+   * them, and a band's body goes with it); an on-demand view keeps its rule (`#hide`).
+   */
+  close(ref: ViewRef): void {
+    const h = this.#host;
+    const l = h.layout.value;
+    const place = findView(l, ref);
+    if (!place) return;
+    const def = h.view(ref);
+    if (place.window) h.lastRects.set(ref, place.window.rect);
+    // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
+    if (def && (def.instances === 'many' || isShownHome(def.home))) return h.setLayout(removeView(l, ref));
+    h.setLayout(this.#hide(l, ref, def));
+  }
+
+  /**
+   * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
+   * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
+   */
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef | undefined): ShellLayout {
+    const place = findView(l, ref)!;
+    const over = this.#over.get(ref);
+    this.#over.delete(ref);
+    const next = setHidden(l, ref, true);
+    if (!def?.onDemand || place.group.active !== ref || place.group.fold) return next;
+    if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.#host.shows(over))
+      return selectView(next, over);
+    return setFold(next, place.group.id, { by: 'person' });
+  }
+
+  /** An on-demand view shown in its place: the view it is shown over is where its ✕ goes back (shell §2). */
+  noteOver(ref: ViewRef, l: ShellLayout): void {
+    const place = findView(l, ref);
+    if (!place) return;
+    const over = place.group.active;
+    if (over && over !== ref && !place.group.fold && !l.hidden.includes(over)) this.#over.set(ref, over);
+    else if (over !== ref || place.group.fold) this.#over.delete(ref);
+  }
+
+  clearOver(): void {
+    this.#over.clear();
+  }
+
+  /**
+   * The layout with `ref` shown (`ShellModel.show`, shell §2): a placed view its group's active one (a window raised, a
+   * hidden view back in its place); one not placed at its home (a window for `float`); with `target`, moved there,
+   * checked as every move (refused, shown where it is or at home). The rail comes back for a view in its column.
+   */
+  shown(ref: ViewRef, def: ShellViewDef, options: ShowOptions, rules: MoveRules): ShellLayout {
+    const h = this.#host;
+    let l = h.layout.value;
+    const place = findView(l, ref);
+    if (def.onDemand && place && !options.target) this.noteOver(ref, l);
+    if (place && !options.target) {
+      l = selectView(l, ref);
+      if (place.window) l = raiseWindow(l, place.window.group.id);
+    } else if (options.target) {
+      const moved = moveTarget(l, ref, options.target, rules);
+      l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(h.placement, l, ref, def, true);
+    } else if (def.home === 'float') {
+      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(h.windowHost(), ref, def, options.anchorRect) });
+    } else {
+      l = placeAtHome(h.placement, l, ref, def, true);
+    }
+    // Shown in the right column while the rail (and the column with it) is hidden: the rail comes back.
+    const now = findView(l, ref);
+    return l.rail || !now || now.window || !inRightColumn(l, now.group.id) ? l : setRail(l, true);
+  }
+
+  /** `ref` to `target`: undefined when it moved, else why not (`Refusal`). */
+  move(ref: ViewRef, target: DockTarget, rules: MoveRules): Refusal | undefined {
+    const h = this.#host;
+    const next = moveTarget(h.layout.value, ref, target, rules);
+    if (isRefusal(next)) return next;
+    const place = findView(h.layout.value, ref);
+    if (place?.window && target.kind !== 'float') h.lastRects.set(ref, place.window.rect);
+    if (isRefusal(next)) return next;
+    h.setLayout(next, ref);
+    return undefined;
+  }
+
+  /** A group's views to `target` as one, its active view kept (`moveGroup`). */
+  moveGroup(group: string, target: DockTarget, rules: MoveRules): Refusal | undefined {
+    const h = this.#host;
+    const next = moveGroup(h.layout.value, group, target, rules);
+    if (isRefusal(next)) return next;
+    h.setLayout(next);
+    return undefined;
+  }
+
+  float(ref: ViewRef, anchorRect: Rect | undefined, rules: MoveRules): void {
+    const def = this.#host.view(ref);
+    if (def)
+      this.move(ref, { kind: 'float', rect: newWindowRect(this.#host.windowHost(), ref, def, anchorRect) }, rules);
+  }
+
+  /**
+   * Into `into` (a docked group's id; default its home): its tabs at the view's order when the group is there, else
+   * the group made (`placeAtHome`: a named home at its side, another beside the main area), checked as that move.
+   */
+  dock(ref: ViewRef, into: string | undefined, rules: MoveRules): void {
+    const h = this.#host;
+    const def = h.view(ref);
+    if (!def) return;
+    const l = h.layout.value;
+    const target = dockTarget(l, ref, def, (id) => h.view(id), into);
+    if (target.kind === 'tab') {
+      this.move(ref, target, rules);
+      return;
+    }
+    if (moveRefusal(l, [ref], target, rules, findView(l, ref)?.group.id)) return;
+    const place = findView(l, ref);
+    if (place?.window) h.lastRects.set(ref, place.window.rect);
+    h.setLayout(placeAtHome(h.placement, removeView(l, ref), ref, def, true, into), ref);
+  }
+
+  /** A window's views into another group (a window docked whole). */
+  merge(fromGroup: string, intoGroup: string, rules: MoveRules): void {
+    this.moveGroup(fromGroup, { kind: 'tab', group: intoGroup }, rules);
+  }
+
+  /**
+   * Beside a node of the main area's region (`of`: the content, a region group's id, or a view's ref: its group), on
+   * `side`, `size` px; ends Expand and a maximize.
+   */
+  split(ref: ViewRef, side: Side, of: string, size: number | undefined, rules: MoveRules): void {
+    const l = this.#host.layout.value;
+    const at = of === 'content' ? of : (findGroup(l, of)?.group.id ?? findView(l, of)?.group.id);
+    if (!at || (at !== 'content' && !inRegion(l, at))) return;
+    const target: DockTarget =
+      at === 'content' ? { kind: 'region', side, size } : { kind: 'split', node: at, side, size };
+    if (moveRefusal(l, [ref], target, rules, findView(l, ref)?.group.id)) return;
+    this.#host.showPanes();
+    this.move(ref, target, rules);
+  }
+
+  /** A docked view into a new group under its own (Split below), when its group has another view. */
+  splitBelow(ref: ViewRef, rules: MoveRules): void {
+    const place = findView(this.#host.layout.value, ref);
+    if (!place || place.window || place.group.views.length < 2) return;
+    this.move(ref, { kind: 'split', node: place.group.id, side: 'bottom', size: DefaultSplitSize }, rules);
+  }
+
+  /** Into the group above or below its own in its column. */
+  moveInColumn(ref: ViewRef, dir: -1 | 1, rules: MoveRules): void {
+    const target = moveInColumnTarget(this.#host.layout.value, ref, dir);
+    if (target) this.move(ref, target, rules);
+  }
+
+  /** Overlaid on the top of the main area's content (shell §2.1): a placement, checked as a move into the region. */
+  toTop(ref: ViewRef, rules: MoveRules): void {
+    const h = this.#host;
+    const l = h.layout.value;
+    if (moveRefusal(l, [ref], { kind: 'region', side: 'top' }, rules, findView(l, ref)?.group.id)) return;
+    h.setLayout(moveToTop(l, ref), ref);
+  }
+}
+
+/**
+ * Where docking a view goes (`dock`, Dock right): the tabs of `into` (default its home) at its order when that group is
+ * docked, else the edge its home names, else a group beside the main area on its right.
+ */
+export function dockTarget(
+  layout: ShellLayout,
+  ref: ViewRef,
+  def: ShellViewDef,
+  view: (id: string) => ShellViewDef | undefined,
+  into?: string,
+): DockTarget {
+  if (into === undefined && (def.home === 'stage' || def.home === 'top')) {
+    return { kind: 'region', side: def.home === 'top' ? 'top' : (def.region?.side ?? 'right') };
+  }
+  const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : 'right');
+  const group = findGroup(layout, home);
+  if (group && !group.window) {
+    const views = group.group.views.filter((v) => v !== ref);
+    const order = def.order ?? Number.POSITIVE_INFINITY;
+    let index = views.length;
+    for (let i = 0; i < views.length; i++) {
+      if ((view(views[i])?.order ?? Number.POSITIVE_INFINITY) > order) {
+        index = i;
+        break;
+      }
+    }
+    return { kind: 'tab', group: group.group.id, index };
+  }
+  return home === 'left' || home === 'right' || home === 'bottom'
+    ? { kind: 'edge', home }
+    : { kind: 'split', node: 'main', side: 'right' };
+}

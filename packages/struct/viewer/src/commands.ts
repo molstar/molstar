@@ -59,7 +59,7 @@ export type PanelState = 'full' | 'collapsed' | 'hidden';
 
 /** The panel's state in a layout (`view.set-layout`'s `panel`). */
 export function panelState(l: ShellLayout): PanelState {
-  return !l.rail ? 'hidden' : railGroup(l)?.collapsed ? 'collapsed' : 'full';
+  return !l.rail ? 'hidden' : railGroup(l)?.fold ? 'collapsed' : 'full';
 }
 
 /** What the commands act on: the shell, and the viewer's own (panes, the kept layout, the theme). */

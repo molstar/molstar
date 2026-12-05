@@ -14,6 +14,7 @@
 export {
   type ViewRef,
   LayoutVersion,
+  type GroupFold,
   type GroupNode,
   type MainNode,
   type ContentNode,
@@ -30,6 +31,10 @@ export {
   RailWidth,
   DefaultGroupSize,
   DefaultColumnSize,
+  DefaultBottomSize,
+  type Home,
+  type Side,
+  type DockTarget,
   DefaultSplitSize,
   DefaultTopSize,
   DefaultWindowSize,
@@ -56,14 +61,16 @@ export {
   containsMain,
 } from './layout-index.js';
 export { normalize } from './layout-normalize.js';
+export { type EdgeNodes, edgeNodes, edgeOf, homeOf, bottomGroup } from './layout-edges.js';
 export {
-  type LayoutTarget,
   removeView,
   moveView,
+  moveToEdge,
+  moveToTop,
   viewOpen,
   selectView,
   setGroupState,
-  setCollapsed,
+  setFold,
   canFold,
   unfoldStranded,
   resizeNode,
@@ -72,15 +79,17 @@ export {
   arrangeGrid,
   setWindowRect,
   raiseWindow,
-  mergeGroup,
   keepHidden,
   inRightColumn,
   moveInColumn,
+  moveInColumnTarget,
   columnOf,
   setHidden,
   setRail,
 } from './layout-ops.js';
 export { validateLayout } from './layout-persist.js';
+export { moveTarget, moveGroup } from './layout-move.js';
+export { type ViewMoves, type MoveRules, type Refusal, NoRules, isRefusal, moveRefusal } from './move-rules.js';
 export {
   clampRect,
   type AreaCorner,

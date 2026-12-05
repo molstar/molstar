@@ -108,8 +108,8 @@ function mount(props: DockingShellProps = {}): Mounted {
  * at 120 × 300, the rail group's at 790 × 300, the content's at 430 × 300.
  */
 const Guide = {
-  leftGroup: { left: [80, 300], centre: [120, 300] },
-  railGroup: { right: [830, 300], centre: [790, 300] },
+  leftGroup: { left: [80, 300], centre: [120, 300], bottom: [120, 340] },
+  railGroup: { right: [830, 300], centre: [790, 300], bottom: [790, 340] },
   content: { left: [390, 300], top: [430, 260], centre: [430, 300] },
   edge: { left: [24, 300], right: [936, 300], bottom: [500, 576] },
 } satisfies Record<string, Record<string, [number, number]>>;
@@ -183,14 +183,16 @@ describe('drag-tab', () => {
 
   it('onto a group’s edge: a new group beside it; the cross and the preview show meanwhile', () => {
     const m = mount();
-    drag(m, tab(m, 'Files'), [40, 16], [630, 300], false);
+    drag(m, tab(m, 'Files'), [40, 16], [720, 530], false);
     expect(overlay(m).hidden).toBe(false);
     expect(overlay(m).getAttribute('data-zone')).toBe('split');
     // The rail group's compass (five) and the three edge guides; the label in the preview's pill.
     expect(overlay(m).querySelectorAll('[data-dock-guide]').length).toBe(9);
-    expect(overlay(m).querySelector('[data-dock-label]')?.textContent).toBe('Split left of Notes');
-    expect(overlay(m).querySelector('[data-dock-preview]')?.getAttribute('style')).toContain('width: 170px');
-    tab(m, 'Files').dispatchEvent(pointer('pointerup', 630, 300));
+    expect(overlay(m).querySelector('[data-dock-label]')?.textContent).toBe('Split below Notes');
+    expect(overlay(m).querySelector('[data-dock-preview]')?.getAttribute('style')).toContain(
+      'top: 300px; width: 340px',
+    );
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', 720, 530));
     flush();
     const g = findView(m.shell.layout.value, 'files')!.group;
     expect(g.views).toEqual(['files']);
@@ -259,13 +261,13 @@ describe('drag-tab', () => {
     // At the pointer (24 px left of it, 12 above), kept in the main area, in its px.
     expect(place.window!.rect.x).toBe(atPointerX(430, place.window!.rect.width));
     expect(place.window!.rect.y).toBe(atPointerY(300, place.window!.rect.height));
-    // ... and docks back by its header, onto a group's guide (the left group's compass: its left split).
+    // ... and docks back by its header, onto a group's guide (the left group's compass: its split below).
     const id = place.window!.group.id;
     const head = m.root.querySelector<HTMLElement>(`[data-window="${id}"] header`)!;
     const r = place.window!.rect;
-    windowDrag(head, [Main.x + r.x + 40, r.y + 10], [Guide.leftGroup.left]);
-    expect(overlay(m).getAttribute('aria-label')).toBe('Split left of Files');
-    head.dispatchEvent(pointer('pointerup', ...Guide.leftGroup.left));
+    windowDrag(head, [Main.x + r.x + 40, r.y + 10], [Guide.leftGroup.bottom]);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Split below Files');
+    head.dispatchEvent(pointer('pointerup', ...Guide.leftGroup.bottom));
     flush();
     const back = findView(m.shell.layout.value, 'outline')!;
     expect(back.window).toBeUndefined();
@@ -399,10 +401,10 @@ describe('guides', () => {
 
   it('a split guide: a new group beside the group, its guide lit', () => {
     const m = mount();
-    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.right, false);
-    expect(overlay(m).getAttribute('aria-label')).toBe('Split right of Notes');
-    expect(overlay(m).querySelector('[data-dock-guide][data-on]')?.getAttribute('data-pictogram')).toBe('right');
-    tab(m, 'Files').dispatchEvent(pointer('pointerup', ...Guide.railGroup.right));
+    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.bottom, false);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Split below Notes');
+    expect(overlay(m).querySelector('[data-dock-guide][data-on]')?.getAttribute('data-pictogram')).toBe('bottom');
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', ...Guide.railGroup.bottom));
     flush();
     const g = findView(m.shell.layout.value, 'files')!.group;
     expect(g.views).toEqual(['files']);
@@ -669,7 +671,7 @@ describe('stands-alone', () => {
     // The rail's strip takes no drop either; a split beside the group is offered.
     drag(m, tab(m, 'Files'), [40, 16], [980, 40]);
     expect(m.shell.layout.value).toBe(before);
-    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.right);
+    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.bottom);
     expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['files']);
   });
 
@@ -786,7 +788,8 @@ describe('move-to', () => {
     const splits = [...menus[menus.length - 1].querySelectorAll<HTMLElement>('[role="menuitem"]')].map(
       (r) => r.textContent,
     );
-    expect(splits).toEqual(['Split left of Notes', 'Split right of Notes', 'Split above Notes', 'Split below Notes']);
+    // the rail's column is an edge container: a split along it would leave it (shell §2), so only across
+    expect(splits).toEqual(['Split above Notes', 'Split below Notes']);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

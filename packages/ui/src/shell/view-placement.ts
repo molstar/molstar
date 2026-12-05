@@ -10,11 +10,14 @@ import {
   DefaultWindowSize,
   findGroup,
   findView,
+  type Home,
+  moveToEdge,
+  moveToTop,
   moveView,
   RightGroup,
   type Rect,
   type ShellLayout,
-  setCollapsed,
+  setFold,
   setGroupState,
   setHidden,
   stacked,
@@ -30,12 +33,15 @@ import {
   UnmeasuredArea,
 } from './shell-types.js';
 
-/** What placing a view reads of the model: the view registry, the right group's width and the `top` option. */
+/** What placing a view reads of the model: the view registry, the edge containers' sizes and the `top` option. */
 export interface PlacementHost {
   view(id: string): ShellViewDef | undefined;
-  readonly size: number;
+  /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
+  readonly sizes: Readonly<Record<Home, number>>;
   readonly top: TopMode;
 }
+
+const isHome = (home: string): home is Home => home === 'left' || home === 'right' || home === 'bottom';
 
 /** What a new window's rectangle reads of the model. */
 export interface WindowHost {
@@ -59,7 +65,8 @@ export function placeMissing(host: PlacementHost, layout: ShellLayout, defs: rea
 
 /**
  * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` or `top` home is
- * the main area's region), at its order; a group that is not there is made beside the main area, on its right.
+ * the main area's region), at its order; a group that is not there is made: `left`, `right` and `bottom` at their side
+ * of the shell (shell §2, homes), any other beside the main area, on its right.
  */
 export function placeAtHome(
   host: PlacementHost,
@@ -84,13 +91,17 @@ export function placeAtHome(
         break;
       }
     }
-    l = moveView(layout, ref, { kind: 'group', id: home, index });
+    l = moveView(layout, ref, { kind: 'tab', group: home, index });
     // Placing is not opening: the group keeps showing what it showed, folded or not.
-    if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.collapsed === true);
+    if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.fold);
   } else {
-    // Made here (the default layout has no right group), at the option's width.
-    l = moveView(layout, ref, { kind: 'edge', of: 'main', side: 'right', id: home, size: host.size });
-    if (!activate) l = setCollapsed(l, home, true);
+    // Made here (shell §2, homes): a named home at its side (the default layout has none), at the option's size;
+    // another group beside the main area, on its right, a column's width.
+    l = isHome(home)
+      ? moveToEdge(layout, ref, home, { id: home, size: host.sizes[home] })
+      : moveView(layout, ref, { kind: 'split', node: 'main', side: 'right', size: host.sizes.right }, home);
+    // folded by its part until a view of it is shown (nothing opened it yet)
+    if (!activate) l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
   }
   return l;
 }
@@ -100,10 +111,10 @@ function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, de
   const size = def.region?.size;
   if (def.home === 'top') {
     return host.top === 'split'
-      ? moveView(layout, ref, { kind: 'edge', of: 'content', side: 'top', size: size ?? DefaultTopSize })
-      : moveView(layout, ref, { kind: 'top' });
+      ? moveView(layout, ref, { kind: 'region', side: 'top', size: size ?? DefaultTopSize })
+      : moveToTop(layout, ref);
   }
-  return moveView(layout, ref, { kind: 'edge', of: 'content', side: def.region?.side ?? 'right', size });
+  return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size });
 }
 
 /**

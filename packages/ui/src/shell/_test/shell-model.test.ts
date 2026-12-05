@@ -5,7 +5,22 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dockedGroups, findView, RightGroup, railGroup, rightColumn, setGroupState, stacked } from '../layout.js';
+import { listen } from '@molstar/core/reactive';
+import {
+  dockedGroups,
+  edgeOf,
+  findView,
+  MinGroupSize,
+  MinPaneSize,
+  MinMainSize,
+  RailWidth,
+  RightGroup,
+  railGroup,
+  rightColumn,
+  setGroupState,
+  stacked,
+} from '../layout.js';
+import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -37,19 +52,19 @@ describe('ShellModel', () => {
     const right = railGroup(s.layout.value)!;
     expect(right.id).toBe(RightGroup);
     expect(right.views).toEqual(['home', 'layers', 'settings']);
-    expect(right.collapsed).toBe(true);
+    expect(right.fold?.by).toBe('part');
     s.show('layers');
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'layers' });
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
   });
 
   it('a press on the open view folds the group; another press opens it', () => {
     const s = shell();
     s.show('home');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     s.select('layers');
     expect(railGroup(s.layout.value)!.active).toBe('layers');
   });
@@ -57,7 +72,7 @@ describe('ShellModel', () => {
   it('a group with nowhere to fold to does not fold: a press does nothing, collapse is refused, a restore unfolds it', () => {
     const s = shell();
     // `layers` alone in a group left of the main area: no rail strip, no open group beside it to fold to
-    s.move('layers', { kind: 'edge', of: 'main', side: 'left' });
+    s.move('layers', { kind: 'split', node: 'main', side: 'left' });
     s.show('layers');
     const id = findView(s.layout.value, 'layers')!.group.id;
     expect(id).not.toBe(RightGroup);
@@ -66,16 +81,55 @@ describe('ShellModel', () => {
     expect(s.layout.value).toBe(before);
     s.collapse(id);
     expect(s.layout.value).toBe(before);
-    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
     // a stored layout that holds it folded comes back unfolded
-    const stored = setGroupState(before, id, 'layers', true);
-    expect(findView(stored, 'layers')!.group.collapsed).toBe(true);
+    const stored = setGroupState(before, id, 'layers', { by: 'person' });
+    expect(findView(stored, 'layers')!.group.fold?.by).toBe('person');
     expect(s.restore(stored)).toBe(true);
-    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
     // the rail's group still folds, and a group under another folds to its header
     s.select('home');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
+  });
+
+  it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
+    const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('files', { home: 'left' }),
+      view('output', { home: 'bottom', order: 0 }),
+      view('notes', { home: 'bottom', order: 1 }),
+    ]);
+    const l = s.layout.value;
+    expect(edgeOf(l, 'left')).toMatchObject({ id: 'left', views: ['files'], size: 300 });
+    expect(edgeOf(l, 'right')).toMatchObject({ id: RightGroup, views: ['home'], size: 500 });
+    expect(edgeOf(l, 'bottom')).toMatchObject({ id: 'bottom', views: ['output', 'notes'], size: 200 });
+    // a narrower shell: the columns give way so the main area keeps its least width, the largest first
+    s.setWidth(1000);
+    const left = edgeOf(s.layout.value, 'left') as { size: number };
+    const right = edgeOf(s.layout.value, 'right') as { size: number };
+    expect(left.size + right.size).toBe(1000 - RailWidth - MinMainSize);
+    expect(left.size).toBe(300);
+    s.setWidth(400);
+    expect((edgeOf(s.layout.value, 'left') as { size: number }).size).toBe(MinGroupSize);
+    // what gave way comes back as it widens
+    s.setWidth(2000);
+    expect((edgeOf(s.layout.value, 'right') as { size: number }).size).toBe(500);
+  });
+
+  it('a bottom group’s height is any px down to a pane’s least (a height, not a column’s least width)', () => {
+    const s = new ShellModel({ sizes: { bottom: 100 } });
+    s.registerViews([view('home', { order: 0 }), view('output', { home: 'bottom' })]);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ size: 100 });
+    s.resize('bottom', 20);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ size: MinPaneSize });
+    // a group in a side column: a height too
+    s.move('output', { kind: 'split', node: RightGroup, side: 'bottom', size: 90 });
+    expect(findView(s.layout.value, 'output')!.group.size).toBe(90);
+    // a column's width keeps its least
+    s.resize(edgeOf(s.layout.value, 'right')!.id, 20);
+    expect((edgeOf(s.layout.value, 'right') as { size: number }).size).toBe(MinGroupSize);
   });
 
   it('cards, pages and modals open in their layers; a page closes a card, a docked view leaves a card', () => {
@@ -111,7 +165,7 @@ describe('ShellModel', () => {
     expect(findView(s.layout.value, 'plot#b')).toBeDefined();
   });
 
-  it('pops a docked view out and docks it back; closing a popped-out view hides it at home', () => {
+  it('pops a docked view out and docks it back; closing a popped-out view hides it in its window', () => {
     const s = shell();
     s.show('layers');
     s.float('layers');
@@ -120,9 +174,49 @@ describe('ShellModel', () => {
     expect(findView(s.layout.value, 'layers')?.group.id).toBe(RightGroup);
     s.float('layers');
     s.close('layers');
-    expect(findView(s.layout.value, 'layers')?.group.id).toBe(RightGroup);
+    // one close rule (docking L2): where the person put it is its place
+    expect(findView(s.layout.value, 'layers')?.window).toBeDefined();
     expect(s.layout.value.hidden).toEqual(['layers']);
     s.show('layers');
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(findView(s.layout.value, 'layers')?.window).toBeDefined();
+  });
+
+  it('one close rule: ✕ hides a view where it is, in every place, and Put back returns it there', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 700);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('layers', { order: 1 }),
+      view('notes', { order: 2 }),
+      view('output', { home: 'bottom' }),
+      view('plot', { order: 3 }),
+      view('scratch', { order: 4 }),
+    ]);
+    s.show('layers');
+    s.splitBelow('notes');
+    s.split('plot', 'right');
+    s.float('scratch');
+    const places = ['layers', 'notes', 'output', 'plot', 'scratch'].map((r) => [
+      r,
+      findView(s.layout.value, r)!.group.id,
+    ]);
+    // the rail's group, a lower group, the bottom edge, a region pane, a window
+    expect(places[0][1]).toBe(RightGroup);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ views: ['output'] });
+    expect(findView(s.layout.value, 'scratch')!.window).toBeDefined();
+    for (const [ref, group] of places) {
+      s.close(ref, { by: 'person' });
+      expect(s.layout.value.hidden, ref).toContain(ref);
+      // its place kept: a group of only hidden views stays (a hidden place)
+      expect(findView(s.layout.value, ref)?.group.id, ref).toBe(group);
+      expect(railGroup(s.layout.value)!.fold, ref).toBeUndefined();
+    }
+    for (const [ref, group] of places) {
+      s.show(ref);
+      expect(findView(s.layout.value, ref)?.group.id, ref).toBe(group);
+      expect(s.shows(ref), ref).toBe(true);
+    }
     expect(s.layout.value.hidden).toEqual([]);
   });
 
@@ -160,6 +254,28 @@ describe('ShellModel', () => {
     expect(findView(t.layout.value, 'layers')?.window).toBeDefined();
     expect(findView(t.layout.value, 'help')?.group.id).toBe(RightGroup);
     expect(t.restore({ version: 99 })).toBe(false);
+  });
+
+  it('a fold is kept with who made it (version 2); a version-1 layout is refused, the current or default kept', () => {
+    const s = shell();
+    s.show('layers');
+    s.collapse(RightGroup);
+    const saved = JSON.parse(JSON.stringify(s.save()));
+    expect(saved.version).toBe(2);
+    const t = new ShellModel();
+    expect(t.restore(saved)).toBe(true);
+    expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'person' });
+    // the same value as version 1 wrote it (`collapsed`): refused, in one place (`validateLayout`)
+    const right = saved.root.children[1];
+    const v1 = {
+      ...saved,
+      version: 1,
+      root: { ...saved.root, children: [saved.root.children[0], { ...right, fold: undefined, collapsed: true }] },
+    };
+    const before = t.layout.value;
+    expect(t.restore(v1)).toBe(false);
+    expect(t.layout.value).toBe(before);
+    expect(new ShellModel({ layout: v1 }).layout.value.root).toEqual({ kind: 'main', id: 'main' });
   });
 
   it('a view that is not remembered is left out of the saved layout', () => {
@@ -225,6 +341,196 @@ describe('ShellModel', () => {
     expect(s.sections('export').value.map((x) => x.id)).toEqual(['a', 'b']);
     undo();
     expect(s.sections('export').value).toEqual([]);
+  });
+});
+
+describe('ShellModel: chosen views and locks (docking L1)', () => {
+  const rect = { x: 0, y: 0, width: 300, height: 200 };
+  const moving = (options = {}) => {
+    const s = new ShellModel(options);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('layers', { order: 1 }),
+      view('notes', { order: 2, moves: true }),
+      view('plot', { order: 3, home: 'bottom', moves: { float: false, join: false } }),
+    ]);
+    return s;
+  };
+
+  it('chosen (the default): only views that opt in move by the person; the app moves any', () => {
+    const s = moving();
+    expect([s.mayMove('layers'), s.mayMove('notes')]).toEqual([false, true]);
+    const before = s.layout.value;
+    expect(s.move('layers', { kind: 'float', rect }, { by: 'person' })).toEqual({
+      refused: 'cannotMove',
+      ref: 'layers',
+    });
+    s.float('layers', undefined, { by: 'person' });
+    expect(s.layout.value).toBe(before);
+    expect(s.move('notes', { kind: 'float', rect }, { by: 'person' })).toBeUndefined();
+    expect(findView(s.layout.value, 'notes')!.window).toBeDefined();
+    // the app's own call: any view where the app says
+    expect(s.move('layers', { kind: 'float', rect })).toBeUndefined();
+    s.dock('layers');
+    expect(findView(s.layout.value, 'layers')!.group.id).toBe(RightGroup);
+    // `all`: every view
+    expect(moving({ moves: 'all' }).mayMove('layers')).toBe(true);
+  });
+
+  it('a view’s moves object holds for every move, the app’s too; join: false refuses joins both ways', () => {
+    const s = moving();
+    expect(s.move('plot', { kind: 'float', rect })).toEqual({ refused: 'cannotMove', ref: 'plot' });
+    expect(s.move('plot', { kind: 'float', rect }, { by: 'person' })).toEqual({ refused: 'cannotMove', ref: 'plot' });
+    // stands alone: joins none, none joins it
+    expect(s.move('plot', { kind: 'tab', group: RightGroup })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    const bottom = findView(s.layout.value, 'plot')!.group.id;
+    expect(s.move('notes', { kind: 'tab', group: bottom })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    expect(s.move('notes', { kind: 'edge', home: 'bottom' })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    s.dock('notes', bottom);
+    expect(findView(s.layout.value, 'notes')!.group.id).toBe(RightGroup);
+    // its own splits and edges stay
+    expect(s.move('plot', { kind: 'edge', home: 'left' })).toBeUndefined();
+  });
+
+  it('locked: the person moves nothing and the layout commands are refused; the app still moves', () => {
+    const s = moving({ locked: true });
+    expect(s.locked.value).toBe(true);
+    expect(s.mayMove('notes')).toBe(false);
+    expect(s.move('notes', { kind: 'float', rect }, { by: 'person' })).toEqual({ refused: 'layoutLocked' });
+    expect(s.move('notes', { kind: 'float', rect })).toBeUndefined();
+    // the person's run of a layout command is refused; the app's own run (no origin) is the app's
+    const reset = shellCommands(s).find((c) => c.id === 'view.reset-layout')!;
+    const signal = new AbortController().signal;
+    const floated = s.layout.value;
+    expect(reset.run({}, undefined, signal, { origin: 'person' })).toEqual({
+      message: s.labels.layoutLocked,
+      changed: false,
+    });
+    expect(s.layout.value).toBe(floated);
+    reset.run({}, undefined, signal);
+    expect(findView(s.layout.value, 'notes')!.window).toBeUndefined();
+    s.locked.set(false);
+    expect(s.mayMove('notes')).toBe(true);
+    expect(s.move('notes', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
+  });
+
+  it('who moves is said by the call, never a mode: an app’s move inside a person’s gesture or act is the app’s', () => {
+    const s = moving();
+    // a splitter's drag held open across time: an app's move then is no person's, and not part of the drag's rules
+    const commit = s.layoutStep();
+    expect(s.move('layers', { kind: 'float', rect })).toBeUndefined();
+    commit();
+    s.dock('layers');
+    // an app reacting synchronously to the person's close moves a view the person may not move
+    const stop = listen(s.hiddenViews, () => {
+      if (s.hiddenViews.value.includes('notes')) s.move('layers', { kind: 'edge', home: 'left' });
+    });
+    s.close('notes', { by: 'person' });
+    stop();
+    expect(edgeOf(s.layout.value, 'left')).toMatchObject({ views: ['layers'] });
+    // the person's calls say so, and are checked as the person's
+    expect(s.move('layers', { kind: 'float', rect }, { by: 'person' })).toEqual({
+      refused: 'cannotMove',
+      ref: 'layers',
+    });
+    // no ambient mode on the model
+    expect('asPerson' in s || 'personAct' in s).toBe(false);
+  });
+});
+
+describe('ShellModel: the layout’s undo (docking L2)', () => {
+  const rect = { x: 0, y: 0, width: 300, height: 200 };
+  const undoing = (options = {}) => {
+    const s = new ShellModel({ moves: 'all', ...options });
+    s.registerViews([view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })]);
+    s.show('home');
+    return s;
+  };
+  const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!;
+
+  it('takes the person’s move back; the app’s calls and a press that shows a view are no steps', () => {
+    const s = undoing();
+    expect(s.canUndoLayout.value).toBe(false);
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    expect(groupOf(s, 'layers').window).toBeDefined();
+    expect(s.canUndoLayout.value).toBe(true);
+    expect(s.undoLayout()).toBe(true);
+    expect(groupOf(s, 'layers').group.id).toBe(RightGroup);
+    expect(s.canUndoLayout.value).toBe(false);
+    // the app's own calls
+    s.float('layers');
+    s.dock('layers');
+    expect(s.canUndoLayout.value).toBe(false);
+    // a press on another view shows it: no step; a press on the open one folds: a step
+    s.select('notes', { by: 'person' });
+    expect(s.canUndoLayout.value).toBe(false);
+    s.select('notes', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    // a close and a put back
+    s.close('home', { by: 'person' });
+    s.show('home', { by: 'person' });
+    expect(s.undoLayout()).toBe(true);
+    expect(s.layout.value.hidden).toEqual(['home']);
+    expect(s.undoLayout()).toBe(true);
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(s.undoLayout()).toBe(true);
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(s.undoLayout()).toBe(false);
+  });
+
+  it('an undone value is placed as a restore places it: a view registered after the step keeps its place', () => {
+    const s = undoing();
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.registerViews([view('later', { order: 3 })]);
+    expect(groupOf(s, 'later').group.id).toBe(RightGroup);
+    expect(s.undoLayout()).toBe(true);
+    expect(groupOf(s, 'layers').window).toBeUndefined();
+    expect(findView(s.layout.value, 'later')?.group.id).toBe(RightGroup);
+    // value undo: an app's own move made after the step goes back with it (shell §2, Undo)
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.move('notes', { kind: 'float', rect });
+    s.undoLayout();
+    expect(groupOf(s, 'notes').window).toBeUndefined();
+  });
+
+  it('keeps the last layoutUndoDepth steps; a restore clears them; locked refuses', () => {
+    const s = undoing({ layoutUndoDepth: 2 });
+    s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });
+    s.move('notes', { kind: 'edge', home: 'bottom' }, { by: 'person' });
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    expect([s.undoLayout(), s.undoLayout(), s.undoLayout()]).toEqual([true, true, false]);
+    expect(edgeOf(s.layout.value, 'left')).toMatchObject({ views: ['layers'] });
+    s.move('notes', { kind: 'float', rect }, { by: 'person' });
+    s.locked.set(true);
+    expect(s.undoLayout()).toBe(false);
+    s.locked.set(false);
+    expect(s.restore(s.save())).toBe(true);
+    expect(s.canUndoLayout.value).toBe(false);
+    expect(s.undoLayout()).toBe(false);
+    const none = undoing({ layoutUndoDepth: 0 });
+    none.move('layers', { kind: 'float', rect }, { by: 'person' });
+    expect(none.canUndoLayout.value).toBe(false);
+  });
+
+  it('view.undo-layout: mod+alt+z, refused when empty or locked, one step a run (no step of its own)', () => {
+    const s = undoing();
+    const undo = shellCommands(s).find((c) => c.id === 'view.undo-layout')!;
+    expect(undo.shortcut).toEqual({ key: 'z', mod: true, alt: true });
+    expect(undo.when!(undefined)).toBe(s.labels.nothingToUndo);
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.move('notes', { kind: 'float', rect }, { by: 'person' });
+    expect(undo.when!(undefined)).toBe(true);
+    s.locked.set(true);
+    expect(undo.when!(undefined)).toBe(s.labels.layoutLocked);
+    s.locked.set(false);
+    // run by the person: its own write is no step, so a second run goes one further back
+    expect(undo.run({}, undefined, new AbortController().signal, { origin: 'person' })).toMatchObject({
+      message: s.labels.layoutUndoneMessage,
+    });
+    expect(groupOf(s, 'notes').window).toBeUndefined();
+    undo.run({}, undefined, new AbortController().signal);
+    expect(groupOf(s, 'layers').window).toBeUndefined();
+    expect(undo.when!(undefined)).toBe(s.labels.nothingToUndo);
   });
 });
 

@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { LayoutTarget, Rect, ViewRef } from './layout.js';
+import type { DockTarget, Rect, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -31,7 +31,7 @@ export interface ShellViewContext {
   /** The section to bring into view (`show(id, { section })`), anew at each such `show`. */
   readonly focus: ReadonlyState<string | undefined>;
   readonly placement: ViewPlacement;
-  /** Closes it where it is (`ShellModel.close`: a layer's view leaves it; a docked single view is hidden). */
+  /** Closes it where it is (`ShellModel.close`: a layer's view leaves it; a placed view is hidden in its place). */
   close(): void;
   /** Its pane's port (shell §2.1): what the layout tells the pane, and the little the pane tells the layout. */
   readonly pane: PanePort;
@@ -42,10 +42,10 @@ export interface ShellViewContext {
  * area's region (`stage`: beside the app's content; `top`: on the content's top, overlaid or split by the shell's `top`
  * option; shell §2.1).
  */
-export type ViewHome = string | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
+export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
 
 /** A side of a node in the main area's region. */
-export type StageSide = 'left' | 'right' | 'top' | 'bottom';
+export type StageSide = Side;
 
 /**
  * A pane's status as the layout knows it (shell §2.1), for the pane's own content to react to (a stage shows its
@@ -137,7 +137,10 @@ export interface ShellViewDef {
   readonly size?: { readonly width: number; readonly height: number };
   /** The least size of a window holding it (every window rectangle the shell sets, `MinWindow` at least). */
   readonly minSize?: { readonly width: number; readonly height: number };
-  /** Where it goes when first shown (default the right group). */
+  /**
+   * Where it goes (default the right group): a docked group's id (`left`, `right`, `bottom`: the edge containers, made at
+   * their side when not there; shell §2, homes), a window or a layer at `show`, the main area's region.
+   */
   readonly home?: ViewHome;
   /**
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
@@ -163,6 +166,13 @@ export interface ShellViewDef {
   readonly cardWidth?: number;
   /** Its content takes the body's whole height and scrolls its own parts (the body does not scroll). */
   readonly fill?: boolean;
+  /**
+   * Whether the person may move it, and where (docking L1, `ViewMoves`): `true`, anywhere; an object opts in too, with
+   * the places it may not take (`float`, `region`, `docked`: false), `join: false` (it stands alone: never shares a
+   * group), `homes` (the edge containers it may be docked in). Unset: it moves only under `ShellOptions.moves: 'all'`.
+   * The object holds for every move, the app's calls too.
+   */
+  readonly moves?: ViewMoves;
   /**
    * A canvas, not a panel (shell §2.1): alone in its pane (in the main area's region, or maximized out of a window) it
    * has no header (a lone canvas has no chrome above it; its menu is a right-click on its tab when it has one).
@@ -232,16 +242,37 @@ export interface ShellOptions {
   readonly compactWidth?: number;
   /** The layout to start from (a stored one: `validateLayout` is applied); default: the right group. */
   readonly layout?: unknown;
-  /** The right group's width when it is made (default `DefaultColumnSize`, 340). */
-  readonly size?: number;
+  /**
+   * An edge container's size when it is made (px; shell §2, homes): the left and the right column's width (default
+   * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
+   */
+  readonly sizes?: { readonly left?: number; readonly right?: number; readonly bottom?: number };
   /** Where a `top` view goes (shell §2.1): `split` (default; above the content), `overlay` (on its top), or `both`. */
   readonly top?: TopMode;
   /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
   readonly labels?: Partial<ShellLabels>;
+  /**
+   * Which views the person may move (docking L1): `chosen` (default), those that opt in (`ShellViewDef.moves`); `all`,
+   * every view. The app's own calls move any view (within its `moves`).
+   */
+  readonly moves?: 'chosen' | 'all';
+  /** The layout fixed for the person from the start (`ShellModel.locked`): no layout rows, no drag. */
+  readonly locked?: boolean;
+  /** How many of the person's layout steps `undoLayout` keeps (docking L2; default 20, 0 none). */
+  readonly layoutUndoDepth?: number;
 }
 
-/** Options of `show`. */
-export interface ShowOptions {
+/**
+ * Who does a layout operation (docking L1, Whose moves the locks govern; L2, Undo), said by its caller: `person`, a
+ * control's or a command the person runs: under the lock and the chosen views, and one undo step; the app's (the
+ * default, `by` left out): only a view's `moves`, and no step.
+ */
+export interface ActOptions {
+  readonly by?: 'person' | 'app';
+}
+
+/** Options of `show` (`by: 'person'`: a put back, an undo step; a target under the person's rules). */
+export interface ShowOptions extends ActOptions {
   /** The instance (`instances: 'many'`). */
   readonly key?: string;
   readonly subject?: unknown;
@@ -252,7 +283,7 @@ export interface ShowOptions {
   /** The anchor's rectangle relative to the main area (where a new window opens). */
   readonly anchorRect?: Rect;
   /** Where it goes, for this once (a window instead of its home). */
-  readonly target?: LayoutTarget;
+  readonly target?: DockTarget;
 }
 
 /** The main area's size while it is not measured (headless, before the first layout): where new windows are placed. */
