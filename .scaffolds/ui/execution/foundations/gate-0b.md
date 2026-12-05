@@ -40,7 +40,8 @@ The shell mock, played: "the "fold right" composes very weirdly" (a strip beside
 "for the bottom fold .. should this collapse into a single icon instead? basically i would like the "canvas" to be the
 "centerpiece" of the app". Folded into [shell](drafts/shell.md) D2 (what a folded group draws: the right column into
 the rail, the left to its edge, the bottom to one button in the rail's foot or a handle, `bottomFold`); MOCKS-SHELL-2
-plays both places for the bottom's button.
+plays both places for the bottom's button. And: "should the ... menu be to the left and "collapse" is the "last"
+thing?": yes (D2, the header's order: ⋯ before the fold button, which is last; the menu holds the layout rows).
 
 ## Questions
 

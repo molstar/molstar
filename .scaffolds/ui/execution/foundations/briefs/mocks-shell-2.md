@@ -24,7 +24,10 @@ group draws ([../drafts/shell.md](../drafts/shell.md) D2, "What a folded group d
    start, in the stage's ink). Proof: twin cases for both (no band, the button's badge sum, unfold on the last view).
 3. **The left fold and lower groups unchanged** (the left to its 28 px edge; a lower group to its header in its
    column). Proof: the first round's twin cases still pass.
-4. **Look**: Docking, Folds and Homes at 1440 × 900 and 800 × 600, light and dark, real pointer; screenshots of
+4. **The header's order** (D2, "The header's order"): title, actions, ⋯, then the fold button last; ⋯'s menu holds
+   Fold, Move…, Float, Remove from layout, Reset layout. Proof: twin case reading the header's controls in order; the
+   menu's rows.
+5. **Look**: Docking, Folds and Homes at 1440 × 900 and 800 × 600, light and dark, real pointer; screenshots of
    right folded, bottom folded with `rail`, and with `handle` in the report.
 
 **Stop when**: as the README says.

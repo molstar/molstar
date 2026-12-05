@@ -91,6 +91,10 @@ it. An app keeps its content, its tools, its views, its words and where it store
     the "centerpiece" of the app".
   - **A lower group in a column folds to its 32 px header** (its tabs and a fold button), inside its column.
   - A press on an edge's empty part or a header's unfolds it. Only in desktop; compact has the sheet (shell §3.7).
+- **The header's order**: the title (or tabs), the view's own actions, ⋯ (the view's menu: Fold, Move…, Float, Dock
+  …, Remove from layout, Reset layout), then the fold button **last**, at the header's outer end, where a ✕ is in every
+  frame and window (shell › 3.1). Why: the authors, at gate 0b: "should the ... menu be to the left and "collapse" is
+  the "last" thing?"; one place for the button that puts a part away.
 - **✕ and Remove**: a docked view's header has a fold button where it now has ✕ (shell §3.1, every frame has a ✕: a
   docked view's already folds its group); **Remove from layout** is a row of the view's menu (`close`: hidden, its
   place kept), and **Put back** rows for the hidden views stay in the rail's menu (shell §3.2) and become a command
