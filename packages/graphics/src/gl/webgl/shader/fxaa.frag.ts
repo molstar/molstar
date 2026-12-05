@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 export const fxaa_frag = `
 precision highp float;
 precision highp int;
@@ -11,8 +17,15 @@ float rgb2luma(vec3 rgb){
     return sqrt(dot(rgb, vec3(0.299, 0.587, 0.114)));
 }
 
+// the view's rectangle (\`uBounds\`, inset by half a texel of the texture read): no texel of another view sharing the
+// target is read, the clamp at the texture's edge where the view is the whole target
+vec2 bounded(vec2 uv) {
+    vec2 h = 0.5 * uTexSizeInv;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
+
 float sampleLuma(vec2 uv) {
-    return rgb2luma(texture2D(tColor, uv).rgb);
+    return rgb2luma(texture2D(tColor, bounded(uv)).rgb);
 }
 
 float sampleLuma(vec2 uv, float offsetX, float offsetY) {
@@ -24,7 +37,7 @@ void main(void) {
     vec2 coords = gl_FragCoord.xy * uTexSizeInv;
     vec2 inverseScreenSize = uTexSizeInv;
 
-    vec4 colorCenter = texture2D(tColor, coords);
+    vec4 colorCenter = texture2D(tColor, bounded(coords));
 
     // Luma at the current fragment
     float lumaCenter = rgb2luma(colorCenter.rgb);
@@ -220,6 +233,6 @@ void main(void) {
     }
 
     // Read the color at the new UV coordinates, and use it.
-    gl_FragColor = texture2D(tColor, finalUv);
+    gl_FragColor = texture2D(tColor, bounded(finalUv));
 }
 `;

@@ -7,7 +7,7 @@
 import { type StateTransform, type StateTransformer, StateTree } from '@molstar/core/state';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Canvas3DPrecompileProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { type Canvas3DPrecompileProps, normalizeCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { ObjectSignature, PrecompileList } from '@molstar/graphics/gl/precompile';
 import type { GeometryUtils } from '@molstar/graphics/geo/geometry/geometry';
@@ -126,7 +126,10 @@ export function getSnapshotsPrecompileList(plugin: PluginContext, snapshots: rea
     transparency?: string,
   ) => {
     if (data) signatures.push(...getTreePrecompileList(plugin, StateTree.fromJSON(data.tree), cache).objects);
-    const p = { ...canvasProps, ...(transparency ? { transparency } : {}) } as Canvas3DPrecompileProps;
+    // normalized as setting the snapshot does (`PluginState`'s): a session's of an older version lacks
+    // props added since (the glow light), which planning reads
+    const normalized = canvasProps ? normalizeCanvas3DProps(plugin.canvas3dEffects, canvasProps) : undefined;
+    const p = { ...normalized, ...(transparency ? { transparency } : {}) } as Canvas3DPrecompileProps;
     props.set(JSON.stringify(p), p);
   };
   for (const snapshot of snapshots) {

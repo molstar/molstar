@@ -60,6 +60,16 @@ export default defineConfig({
           items: [
             { slug: 'v6', label: 'Introduction' },
             {
+              label: 'Graphics',
+              items: [
+                { slug: 'v6/graphics/host-sync', label: 'Driving the canvas' },
+                { slug: 'v6/graphics/composition', label: 'Composition' },
+                { slug: 'v6/graphics/effects', label: 'Screen effects' },
+                { slug: 'v6/graphics/color-and-light', label: 'Colour and light' },
+                { slug: 'v6/graphics/video-export', label: 'Video export' },
+              ],
+            },
+            {
               label: 'Representations',
               items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
             },

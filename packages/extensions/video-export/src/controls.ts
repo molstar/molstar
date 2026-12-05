@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { debounceTime } from 'rxjs/operators';
@@ -10,7 +11,7 @@ import { PluginComponent } from '@molstar/plugin/state/component';
 import { PluginContext } from '@molstar/plugin/context';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { encodeVideoAnimation } from '@molstar/video-export-extension/encoder';
+import { DefaultVideoSampleLevel, encodeVideoAnimation } from '@molstar/video-export-extension/encoder';
 import { MediabunnyBackend } from './backends/mediabunny.js';
 import type { VideoRendererBackend } from './backend.js';
 
@@ -31,6 +32,53 @@ function fpsParam() {
       }),
     },
   );
+}
+
+/** The frames' multi-sample level, by default the video's (`DefaultVideoSampleLevel`: 2, below a still's 4) */
+function samplesParam() {
+  return PD.Numeric(
+    DefaultVideoSampleLevel,
+    { min: 0, max: 5, step: 1 },
+    {
+      label: 'Antialiasing samples',
+      help: () => ({
+        description:
+          'Multi-sample level of each frame: 2^level renders of the scene averaged, smoother edges at more rendering work per frame (each level about doubles it). 0 renders each frame once. The default is 2 (4 samples): a video frame is seen for a moment, so it needs fewer than a still image.',
+      }),
+    },
+  );
+}
+
+/** Whether the canvas draws with illumination: the frames then too, their iterations a param of their own */
+function isIlluminated(plugin: PluginContext) {
+  return !!plugin.canvas3d?.props.illumination.enabled;
+}
+
+/**
+ * The frames' illumination iterations (`IlluminationProps.maxIterations`: `2^x`), by default the screenshot's: the
+ * canvas's, its extra iterations and its renders per frame (`ViewportScreenshotHelper`)
+ */
+function iterationsParam(plugin: PluginContext) {
+  const illumination = plugin.canvas3d?.props.illumination;
+  const extra = plugin.helpers.viewportScreenshot?.values.illumination.extraIterations ?? 0;
+  const renders = illumination?.rendersPerFrame?.[1] ?? 1;
+  return PD.Numeric(
+    Math.min(16, Math.ceil((illumination?.maxIterations ?? 5) + extra + Math.log2(renders))),
+    { min: 0, max: 16, step: 1 },
+    {
+      label: 'Illumination iterations',
+      help: () => ({
+        description:
+          "Path-tracing iterations of each frame: 2^x traced and averaged, less noise at more rendering work per frame (each step about doubles it). Lower values for a quick preview; by default the screenshot's.",
+      }),
+    },
+  );
+}
+
+/** The controls' values split: the frames' own and the backend's (which rejects keys it does not know) */
+export function splitVideoValues(values: Record<string, any>) {
+  const { sampleLevel, illuminationIterations, ...backendParams } = values;
+  return { fps: values.fps as number, sampleLevel, illuminationIterations, backendParams };
 }
 
 export class VideoControls extends PluginComponent {
@@ -81,6 +129,9 @@ export class VideoControls extends PluginComponent {
       try {
         const resolution = this.plugin.helpers.viewportScreenshot?.getSizeAndViewport()!;
         const anim = this.current!;
+        const { fps, sampleLevel, illuminationIterations, backendParams } = splitVideoValues(
+          this.behaviors.params.value,
+        );
         const movie = await encodeVideoAnimation(this.plugin, ctx, {
           animation: {
             definition: anim.anim,
@@ -88,8 +139,11 @@ export class VideoControls extends PluginComponent {
           },
           ...resolution,
           backend: this.backend,
-          backendParams: this.behaviors.params.value,
-          fps: this.behaviors.params.value.fps,
+          backendParams,
+          fps,
+          sampleLevel,
+          // undefined where the canvas draws without illumination (no such param then)
+          illuminationIterations,
           pass: this.plugin.helpers.viewportScreenshot?.imagePass!,
         });
 
@@ -155,7 +209,18 @@ export class VideoControls extends PluginComponent {
     this.behaviors.animations.next(params);
   }
 
-  private init() {
+  private init(waited = false) {
+    if (!waited && (!this.plugin.canvas3d || !this.plugin.helpers.viewportScreenshot)) {
+      // made before the canvas (the panel mounts before the viewer creates it) or its screenshot helper (made after
+      // `behaviors.canvas3d.initialized` emits): set up once both are there, as `canvas3dInitialized` resolves
+      this.plugin.canvas3dInitialized.then(
+        () => {
+          if (!this.disposed) this.init(true);
+        },
+        () => {},
+      );
+      return;
+    }
     if (!this.plugin.canvas3d) return;
 
     this.subscribe(this.plugin.managers.animation.events.updated.pipe(debounceTime(16)), () => {
@@ -163,6 +228,13 @@ export class VideoControls extends PluginComponent {
     });
 
     this.subscribe(this.plugin.canvas3d.resized, () => this.syncInfo());
+    // illumination turned on or off: the illumination iterations param shown or not
+    let illuminated = isIlluminated(this.plugin);
+    this.subscribe(this.plugin.events.canvas3d.settingsUpdated, () => {
+      if (isIlluminated(this.plugin) === illuminated) return;
+      illuminated = !illuminated;
+      void this.refreshParams();
+    });
     this.subscribe(this.plugin.helpers.viewportScreenshot?.events.previewed!, () => this.syncInfo());
 
     this.subscribe(this.plugin.behaviors.state.isBusy, (b) => this.updateCanApply(b));
@@ -201,17 +273,20 @@ export class VideoControls extends PluginComponent {
       if (config.width <= 0 || config.height <= 0) throw new Error('Video dimensions must be positive.');
       if (!Number.isFinite(config.fps) || config.fps <= 0) throw new Error('Frame rate must be positive.');
       const input = this.behaviors.params.value;
-      const key = JSON.stringify([config.width, config.height, config.fps, input.container]);
+      const illuminated = isIlluminated(this.plugin);
+      const key = JSON.stringify([config.width, config.height, config.fps, input.container, illuminated]);
       const params: PD.Params =
         key === this.schemaKey
           ? this.behaviors.paramsSchema.value
           : {
               fps: fpsParam(),
+              sampleLevel: samplesParam(),
+              ...(illuminated ? { illuminationIterations: iterationsParam(this.plugin) } : {}),
               ...(await this.backend.getParams(config, input)),
             };
       if (this.disposed || version !== this.paramsVersion) return;
       const values = PD.normalizeParams(params, input, 'all');
-      this.schemaKey = JSON.stringify([config.width, config.height, config.fps, values.container]);
+      this.schemaKey = JSON.stringify([config.width, config.height, config.fps, values.container, illuminated]);
       this.behaviors.paramsSchema.next(params);
       this.behaviors.params.next(values);
       const reason = await this.backend.validate(config, values);

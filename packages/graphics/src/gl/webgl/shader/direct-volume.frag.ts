@@ -402,6 +402,11 @@ vec4 raymarch(vec3 startLoc, vec3 step, vec3 rayDir) {
             material.rgb = mix(material.rgb, overpaint.rgb, overpaint.a);
         #endif
 
+        // the colour in linear light (dLinearColor)
+        #ifdef dLinearColor
+            material.rgb = sRGBToLinear(vec4(material.rgb, 1.0)).rgb;
+        #endif
+
         #if defined(dIgnoreLight) || defined(dProjection)
             gl_FragColor.rgb = material.rgb;
         #else

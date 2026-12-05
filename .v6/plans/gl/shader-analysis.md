@@ -27,8 +27,8 @@
   each boolean define flipped and each string define through the values the sources reach for the kind (another option
   is a variant no object draws), with what a value needs (a palette, colors per group; clip objects, a count), in one
   transparency mode; each canvas option alone (nested groups too), plus dimming, illumination with multi-sampling and
-  sharpening with each antialiasing. Every registered program and kernel is compiled (SMAA in the browser only: its
-  lookup tables are `HTMLImageElement`s).
+  sharpening with each antialiasing. Every registered program and kernel is compiled (SMAA in the browser only, then: its
+  lookup tables were `HTMLImageElement`s; now decoded in code, so in Node too).
 - **Findings**:
   - fixed: WebGL direct volumes with a substance layer failed to compile (the lighting chunk's bumps under
     `dSubstance`, no bump uniforms in their schema; skipped for direct volumes as on WebGPU), `shaders/define-axes`;
@@ -62,7 +62,8 @@
   - deferred, planned (WebGL runs, see WebGL runs below): the WebGL cases take long (about 95 ms a program on ANGLE
     D3D11, the define axes alone 110 s on WebGL2) and stall the visual runner (5 min a page) when every profile runs at
     once; no compile failure was found in the runs that finished;
-  - to check: with SMAA unsupported (Node), sharpening (CAS) was not drawn either.
+  - checked: with SMAA unsupported (Node), sharpening (CAS) was not drawn either; SMAA draws in Node now, and CAS after
+    it (`plugin-headless` `webgpu-smaa`: the frame with sharpening differs from SMAA's alone).
 - **Hazard review** (step 6, WGSL against GLSL; every finding is in both languages, none is a port regression):
   - fixed, both languages:
     - SSAO blur: 0 / 0 at a blur depth bias of 0, the slider's minimum: no sample, not even the pixel itself, is within

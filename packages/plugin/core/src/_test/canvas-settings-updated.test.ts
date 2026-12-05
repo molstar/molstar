@@ -2,9 +2,15 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { PluginCommands } from '@molstar/plugin/commands';
 import { PluginContext } from '@molstar/plugin/context';
 import { AnimateStateSnapshotTransition } from '@molstar/plugin/state/animation/built-in/state-snapshots';
@@ -37,6 +43,87 @@ describe('canvas props emit settingsUpdated', () => {
     expect(updated).toHaveBeenCalledTimes(1);
   });
 
+  it("emits once per change of its own, not again for the context's change it made; the context's own changes too", async () => {
+    const { plugin, canvas3dContext, updated } = await createPlugin();
+    // the context's `changed` (a behavior subject: its first value skipped), emitted by its `setProps`
+    const changed = new BehaviorSubject<undefined>(undefined);
+    canvas3dContext.setProps.mockImplementation(() => changed.next(undefined));
+    (plugin as unknown as { followContextChanges(c: BehaviorSubject<undefined>): void }).followContextChanges(changed);
+    expect(updated).toHaveBeenCalledTimes(0);
+    plugin.setCanvas3DContextProps({ transparency: 'blended' });
+    expect(updated).toHaveBeenCalledTimes(1);
+    plugin.setLightMode('hdr');
+    expect(updated).toHaveBeenCalledTimes(2);
+    // silent: the canvas props set after emit
+    plugin.setCanvas3DContextProps({ transparency: 'wboit' }, { silent: true });
+    expect(updated).toHaveBeenCalledTimes(2);
+    // the context's own change (the screen's range): emitted
+    changed.next(undefined);
+    expect(updated).toHaveBeenCalledTimes(3);
+  });
+
+  it('an extended display range the canvas cannot show is logged once, when asked for', async () => {
+    const { plugin, canvas3dContext } = await createPlugin();
+    // the fake follows the props, the range in effect standard (as on WebGL)
+    const context = canvas3dContext as typeof canvas3dContext & { displayRange: string };
+    context.displayRange = 'standard';
+    context.props = { displayRange: 'standard' };
+    canvas3dContext.setProps.mockImplementation((p: object) => Object.assign(context.props, p));
+    const warn = vi.spyOn(plugin.log, 'warn');
+    plugin.setCanvas3DContextProps({ displayRange: 'extended' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    // asked again with the other props (the classic settings pass all of them): not again
+    plugin.setCanvas3DContextProps({ transparency: 'blended', displayRange: 'extended' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    // shown where the canvas can
+    plugin.setCanvas3DContextProps({ displayRange: 'standard' });
+    context.displayRange = 'extended';
+    plugin.setCanvas3DContextProps({ displayRange: 'extended' });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('an automatic display range is logged only on an HDR screen the canvas cannot show', async () => {
+    const { plugin, canvas3dContext } = await createPlugin();
+    const context = canvas3dContext as typeof canvas3dContext & { displayRange: string; hdrScreen: boolean };
+    context.displayRange = 'standard';
+    context.hdrScreen = false;
+    context.props = { displayRange: 'standard' };
+    canvas3dContext.setProps.mockImplementation((p: object) => Object.assign(context.props, p));
+    const warn = vi.spyOn(plugin.log, 'warn');
+    // a standard screen: automatic is standard, as it should be
+    plugin.setCanvas3DContextProps({ displayRange: 'auto' });
+    expect(warn).not.toHaveBeenCalled();
+    // an HDR screen the canvas can't show: said
+    context.hdrScreen = true;
+    plugin.setCanvas3DContextProps({ displayRange: 'standard' });
+    plugin.setCanvas3DContextProps({ displayRange: 'auto' });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a light mode sets the canvas props and the context display range, emitting once', async () => {
+    const { plugin, canvas3d, canvas3dContext, updated } = await createPlugin();
+    const canvas = canvas3d as typeof canvas3d & { props: object };
+    canvas.props = PD.getDefaultValues(Canvas3DParams);
+    canvas3d.setProps.mockImplementation((p: Record<string, object>) => {
+      const c = canvas.props as Record<string, object>;
+      for (const k of Object.keys(p)) c[k] = { ...c[k], ...p[k] };
+    });
+    const context = canvas3dContext as typeof canvas3dContext & { displayRange: string; hdrScreen: boolean };
+    context.displayRange = 'standard';
+    context.hdrScreen = false;
+    context.props = { displayRange: 'standard' };
+    canvas3dContext.setProps.mockImplementation((p: object) => Object.assign(context.props, p));
+    expect(plugin.lightMode).toBe('classic');
+    plugin.setLightMode('hdr');
+    expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
+    expect(canvas3dContext.setProps).toHaveBeenCalledWith({ displayRange: 'auto' });
+    expect(updated).toHaveBeenCalledTimes(1);
+    expect(plugin.lightMode).toBe('hdr');
+    // custom: nothing set
+    plugin.setLightMode('custom');
+    expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
+  });
+
   it('neither emits without a canvas', async () => {
     const plugin = new PluginContext({ behaviors: [] });
     await plugin.init();
@@ -52,6 +139,32 @@ describe('canvas props emit settingsUpdated', () => {
     await plugin.clear(true);
     expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
     expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  it("ResetSettings resets the listed effects not built in and the context's display range, emitting once", async () => {
+    const { plugin, canvas3d, canvas3dContext, updated } = await createPlugin();
+    const glow = {
+      id: 'glow',
+      param: PD.MappedStatic('off', { on: PD.Group({ strength: PD.Numeric(1) }), off: PD.Group({}) }),
+      stage: 'look',
+      order: 0,
+      reads: [],
+      programs: [],
+      isEnabled: (p: { name: string }) => p.name === 'on',
+      create: () => ({}),
+    } as unknown as ScreenEffect;
+    plugin.canvas3dEffects.add(glow);
+    try {
+      updated.mockClear();
+      await PluginCommands.Canvas3D.ResetSettings(plugin, {});
+      expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
+      const set = canvas3d.setProps.mock.calls[0][0] as { postprocessing: Record<string, unknown> };
+      expect(set.postprocessing.glow).toEqual({ name: 'off', params: {} });
+      expect(canvas3dContext.setProps).toHaveBeenCalledWith({ displayRange: 'standard' });
+      expect(updated).toHaveBeenCalledTimes(1);
+    } finally {
+      plugin.canvas3dEffects.remove(glow);
+    }
   });
 
   it('clear() leaves the canvas alone', async () => {
@@ -113,5 +226,14 @@ describe('canvas props emit settingsUpdated', () => {
     // nothing new to say
     await AnimateStateSnapshotTransition.teardown!({}, state, plugin);
     expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  it('a pass composed or not emits: its settings shown or hidden', async () => {
+    const { plugin, updated } = await createPlugin();
+    const volume = { programs: [] } as unknown as PassSet['volume'];
+    plugin.canvas3dPasses.add({ volume });
+    expect(updated).toHaveBeenCalledTimes(1);
+    plugin.canvas3dPasses.remove({ volume });
+    expect(updated).toHaveBeenCalledTimes(2);
   });
 });

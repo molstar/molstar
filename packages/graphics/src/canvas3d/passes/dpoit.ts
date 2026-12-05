@@ -21,6 +21,9 @@ import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { isDebugMode } from '@molstar/core/util/debug';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/dpoit.glsl-programs.js';
+import './programs/dpoit.wgsl-programs.js';
 
 export const BlendBackDpoitSchema = {
   ...QuadSchema,
@@ -158,6 +161,17 @@ export class DpoitPass {
 
   renderBlendBack(b: PassBuilder) {
     b.quad(this.blendBackRenderable, RenderState.Alpha);
+  }
+
+  /** Frees its programs and textures (not the shared stencil) */
+  dispose() {
+    if (!this._supported) return;
+    this.blendBackRenderable.dispose();
+    this.renderable.dispose();
+    for (const target of [...this.depthTargets, ...this.colorTargets]) target.destroy();
+    for (const texture of [...this.depthTextures, ...this.colorFrontTextures]) texture.destroy();
+    this.colorBackTexture.destroy();
+    this._supported = false;
   }
 
   render(b: PassBuilder) {

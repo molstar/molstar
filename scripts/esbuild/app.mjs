@@ -5,13 +5,15 @@
  */
 
 import * as esbuild from 'esbuild';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
-import { getBackendSetAlias } from './backend-sets.mjs';
+import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
 import { startBytes } from './start-closure.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -102,27 +104,34 @@ const pkgInfo = (p) => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, p.path, 'package.json'), 'utf8'));
   return { ...p, ...manifest, config: manifest.molstar ?? {} };
 };
-const apps = (inventory.packages ?? []).filter((p) => {
-  if (!['app', 'example'].includes(p.kind) || (kind && p.kind !== kind)) return false;
-  const manifestPath = path.join(root, p.path, 'package.json');
-  if (!fs.existsSync(manifestPath)) return false;
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  // A package with its own builder (`molstar.builder`, a Vite example) is built by its own scripts.
-  return manifest.molstar?.platform !== 'node' && !manifest.molstar?.builder;
-});
+/** the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`) */
+const browserPackages = (builder) =>
+  (inventory.packages ?? []).filter((p) => {
+    if (!['app', 'example'].includes(p.kind) || (kind && p.kind !== kind)) return false;
+    const manifestPath = path.join(root, p.path, 'package.json');
+    if (!fs.existsSync(manifestPath)) return false;
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return manifest.molstar?.platform !== 'node' && (manifest.molstar?.builder ?? undefined) === builder;
+  });
+const apps = browserPackages(undefined);
+// A package with its own builder (a Vite example) is built by its own scripts; in dev mode its own dev server runs
+// beside this one (`viteServers`), its path here sent there
+const viteApps = browserPackages('vite');
 const matches = (pkg, target) =>
   pkg.name === target || pkg.path === target || (kind && path.basename(pkg.path) === target);
-const unknownTargets = positional.filter((target) => !apps.some((pkg) => matches(pkg, target)));
-const selected =
-  all || (kind && !positional.length) ? apps : apps.filter((pkg) => positional.some((target) => matches(pkg, target)));
-if (args.includes('--help') || unknownTargets.length || !selected.length) {
+const unknownTargets = positional.filter((target) => ![...apps, ...viteApps].some((pkg) => matches(pkg, target)));
+const pick = (list) =>
+  all || (kind && !positional.length) ? list : list.filter((pkg) => positional.some((target) => matches(pkg, target)));
+const selected = pick(apps);
+const selectedVite = serve ? pick(viteApps) : [];
+if (args.includes('--help') || unknownTargets.length || !(selected.length || selectedVite.length)) {
   if (!args.includes('--help') && unknownTargets.length) console.error(`Unknown targets: ${unknownTargets.join(', ')}`);
   const usage = kind
     ? `Usage: pnpm dev:${kind}s [-- <name> ...] [--port <port>] (no names watches all)`
     : 'Usage: node scripts/esbuild/app.mjs <package-name|path> [--prd|--dev] [--variants] [--sourcemap] | --all [--prd|--dev] [--variants]';
   console.log(usage);
   console.log(
-    `Available browser ${kind ? `${kind}s` : 'apps/examples'}: ${apps.map((p) => (kind ? path.basename(p.path) : p.path)).join(', ')}`,
+    `Available browser ${kind ? `${kind}s` : 'apps/examples'}: ${[...apps, ...viteApps].map((p) => (kind ? path.basename(p.path) : p.path)).join(', ')}`,
   );
   process.exit(args.includes('--help') ? 0 : 2);
 }
@@ -243,6 +252,8 @@ async function buildPackage(rawPkg, variant) {
       ? getBackendSetAlias(cfg.variants[variant], (m) => `./packages/graphics/src/gl/backends/${m}.ts`)
       : undefined,
     plugins: [
+      // the passes' programs of the kept backend only
+      ...(variant ? [getBackendSetPlugin(cfg.variants[variant])] : []),
       sourceJsExtensionPlugin,
       zodEnglishOnlyPlugin,
       staticAssetsPlugin(outdir),
@@ -389,6 +400,19 @@ if (serve) {
     '.svg': 'image/svg+xml',
     '.ico': 'image/x-icon',
   };
+  // the Vite packages' own dev servers, a port each after this one's: their paths here redirect to them (this server
+  // serves files as they are, not their TypeScript)
+  const viteServers = selectedVite.map((pkg, i) => {
+    const dir = path.join(root, pkg.path);
+    const vitePackage = createRequire(path.join(dir, 'package.json')).resolve('vite/package.json');
+    const bin = path.join(path.dirname(vitePackage), 'bin', 'vite.js');
+    const vitePort = port + 1 + i;
+    const child = spawn(process.execPath, [bin, '--port', String(vitePort), '--strictPort'], {
+      cwd: dir,
+      stdio: 'ignore',
+    });
+    return { pkg, port: vitePort, child };
+  });
   const certfile = path.join(root, 'dev.pem');
   const keyfile = path.join(root, 'dev-key.pem');
   const sslEnabled = fs.existsSync(certfile) && fs.existsSync(keyfile);
@@ -397,6 +421,12 @@ if (serve) {
     try {
       const url = new URL(req.url, `${protocol}://localhost`);
       const pathname = decodeURIComponent(url.pathname);
+      const vite = viteServers.find(({ pkg }) => pathname === `/${pkg.path}` || pathname.startsWith(`/${pkg.path}/`));
+      if (vite) {
+        const rest = pathname.slice(vite.pkg.path.length + 1).replace(/^\/?(build\/)?/, '');
+        res.writeHead(302, { location: `http://localhost:${vite.port}/${rest}${url.search}` }).end();
+        return;
+      }
       const resolved = path.resolve(root, `.${pathname}`);
       if (!resolved.startsWith(root + path.sep) && resolved !== root) {
         res.writeHead(403).end();
@@ -439,9 +469,11 @@ if (serve) {
     : http.createServer(handler);
   await new Promise((resolve) => server.listen(port, '0.0.0.0', resolve));
   for (const pkg of selected) console.log(`${pkg.name}: ${protocol}://localhost:${port}/${pkg.path}/build/`);
+  for (const { pkg, port: vitePort } of viteServers) console.log(`${pkg.name} (Vite): http://localhost:${vitePort}/`);
   await new Promise((resolve) => {
     const close = async () => {
       server.close();
+      for (const { child } of viteServers) child.kill();
       await Promise.all(contexts.map((c) => c.dispose()));
       resolve();
     };

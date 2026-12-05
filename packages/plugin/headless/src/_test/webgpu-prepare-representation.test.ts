@@ -7,6 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { now } from '@molstar/core/util/now';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { BloomParams } from '@molstar/graphics/canvas3d/passes/bloom';
 import { getSignatureKey, type ObjectSignature, type PrecompileList } from '@molstar/graphics/gl/precompile';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { SpacefillParticlesRepresentationProvider } from '@molstar/graphics/repr/particles/representation/spacefill';
@@ -219,7 +221,11 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
         await pending.whenReady();
         const before = pending.trackedCount;
         frame();
-        const compiled = pending.trackedSince(before).filter((label) => label.startsWith('pipeline '));
+        // the pipelines and kernels compiled for it: without preparing, the culler's kernels (merged units culled on the
+        // GPU) held it, or its objects' pipelines
+        const compiled = pending
+          .trackedSince(before)
+          .filter((label) => label.startsWith('pipeline ') || label.startsWith('kernel pipeline '));
         if (prepare) expect(compiled).toEqual([]);
         else expect(compiled.length).toBeGreaterThan(0);
         await pending.whenReady();
@@ -228,4 +234,80 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
       }
     }, 120_000);
   }
+
+  // a commit holds its frames (briefly) while the pipelines prepared for what it added still compile: the frames don't
+  // skip the representation's draws, drawing it in parts
+  it('hold the frames after a commit while what it added compiles, skipping no draw', async () => {
+    const plugin = await createPlugin();
+    try {
+      const canvas = plugin.canvas3d!;
+      const { stats } = canvas.graphics;
+      const { pending } = canvas.graphics.resources;
+      let time = now();
+      const frame = () => {
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      };
+      /** the draw calls so far */
+      const calls = () => Object.values(stats.calls).reduce((a, b) => a + b, 0);
+      frame();
+      await pending.whenReady();
+      const protein = await loadStructure(plugin, '1cbs_updated.cif');
+      await plugin.builders.structure.representation.addRepresentation(protein, { type: 'ball-and-stick' });
+      // Dawn compiles one pipeline after the other: those prepared while it built still compile
+      expect(pending.isReady()).toBe(false);
+      const skipped = stats.skippedDraws;
+      const drawn = calls();
+      frame();
+      expect(stats.skippedDraws).toBe(skipped);
+      expect(calls()).toBe(drawn);
+      await pending.whenReady();
+      frame();
+      expect(stats.skippedDraws).toBe(skipped);
+      expect(calls()).toBeGreaterThan(drawn);
+    } finally {
+      plugin.dispose();
+    }
+  }, 120_000);
+
+  // the first emitter switches the colour targets to half-float: the commit prepares the whole scene for them, not only
+  // what it added, so that what was drawn before does not drop out while its pipelines of the new formats compile
+  it('prepare the whole scene for the colour targets a commit switches, skipping no draw', async () => {
+    const plugin = await createPlugin();
+    try {
+      const canvas = plugin.canvas3d!;
+      const { stats } = canvas.graphics;
+      const { pending } = canvas.graphics.resources;
+      const { passes } = plugin.renderer.canvas3dContext!;
+      let time = now();
+      const frame = () => {
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      };
+      const bloom = { ...PD.getDefaultValues(BloomParams), mode: 'emissive' as const };
+      canvas.setProps((p) => ({ postprocessing: { ...p.postprocessing, bloom: { name: 'on', params: bloom } } }));
+      const protein = await loadStructure(plugin, '1cbs_updated.cif');
+      await plugin.builders.structure.representation.addRepresentation(protein, { type: 'cartoon' });
+      for (let i = 0; i < 3; ++i) {
+        await pending.whenReady();
+        frame();
+      }
+      expect(passes.draw.colorType).toBe('uint8');
+      // no warm-up in idle time, which in Node runs before the next frame (a timeout): the commit's own hold alone
+      canvas.setAttribs({ warmUp: false });
+      const skipped = stats.skippedDraws;
+      await plugin.builders.structure.representation.addRepresentation(protein, {
+        type: 'ball-and-stick',
+        typeParams: { emissive: 1 },
+      });
+      // held while the scene's pipelines for the half-float targets compile; then drawn whole
+      frame();
+      await pending.whenReady();
+      frame();
+      expect(passes.draw.colorType).toBe('fp16');
+      expect(stats.skippedDraws).toBe(skipped);
+    } finally {
+      plugin.dispose();
+    }
+  }, 120_000);
 });

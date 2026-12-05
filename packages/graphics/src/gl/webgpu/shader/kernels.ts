@@ -29,7 +29,6 @@ import {
 } from './paged-cull.wgsl.js';
 import { paged_pick_wgsl } from './paged-pick.wgsl.js';
 import { u32_runs_wgsl } from './u32-runs.wgsl.js';
-import { denoise_wgsl } from './denoise.wgsl.js';
 import {
   sphere_raster_args_wgsl,
   sphere_raster_blocks_args_wgsl,
@@ -76,7 +75,6 @@ const BuiltInKernels: [name: string, source: string][] = [
   ['paged-cull-args', paged_cull_args_wgsl],
   ['paged-pick', paged_pick_wgsl],
   ['u32-runs', u32_runs_wgsl],
-  ['illumination-denoise', denoise_wgsl],
   ['sphere-raster-cull', sphere_raster_cull_wgsl],
   ['sphere-raster-regions', sphere_raster_regions_wgsl],
   ['sphere-raster-blocks', sphere_raster_blocks_wgsl],

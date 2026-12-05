@@ -6,7 +6,7 @@
 
 import type { OcclusionPyramid } from './compute/cell-cull.js';
 import type { MergedRasterInput, MergedRasterParams } from './renderable/merged-culler.js';
-import type { StorageBuffer } from './compute.js';
+import type { KernelRequest, StorageBuffer } from './compute.js';
 import type { RenderableValues, Values, RenderableSchema, BaseValues } from './renderable/schema.js';
 import type {
   ComputeRenderItem,
@@ -219,6 +219,8 @@ export interface Renderable<T extends RenderableValues> {
   ) => void;
   /** `clipGhost`: of the ghost pass's lists, as `cull`'s */
   uncull: (lod: LodView, clipGhost?: boolean) => void;
+  /** the kernels its culling on the GPU dispatches (`prepareCull`), compiled ahead by preparing (`Renderer.collect`) */
+  readonly cullKernels?: readonly KernelRequest[];
   /**
    * Culls on the GPU, where the renderable does (merged render objects, see `merged-culler.ts`): called by
    * `Renderer.prepareCull` before the passes of `frame` (no pass open), its `cull` with the same planes then draws the

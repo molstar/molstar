@@ -14,6 +14,8 @@ import { Viewport } from '@molstar/core/util/viewport';
 import type { RenderCamera } from './camera.js';
 import type { Scene } from './scene.js';
 import type { GraphicsContext, PipelineRequest, TargetDescriptor } from './context.js';
+import type { KernelRequest } from './compute.js';
+import { SphereRasterKernels } from './compute/sphere-raster.js';
 import { Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
 import { type GraphicsRenderable, type Frame, createFrame, LodView } from './renderable.js';
 import { getDrawnBoundingSphere } from './renderable/util.js';
@@ -92,6 +94,13 @@ interface Renderer {
   readonly props: Readonly<RendererProps>;
   readonly light: Readonly<Light>;
   readonly ambientColor: Vec3;
+
+  /**
+   * Calls `draw` with the colour uniforms (background and fog, highlight, select and dim, lights, ambient) in display
+   * values where the colour space is linear, restored after: what is drawn after the output step (the helpers'
+   * overlay, in sRGB values)
+   */
+  withDisplayColors: <T>(draw: () => T) => T;
 
   clear: (toBackgroundColor: boolean, ignoreTransparentBackground?: boolean, forceToTransparency?: boolean) => void;
   clearDepth: (packed?: boolean) => void;
@@ -206,24 +215,26 @@ interface Renderer {
   /**
    * The pipelines `pass` draws the objects of `group` with into a target like `target`, for
    * `resources.preparePipelines`: every object the pass would draw regardless of visibility and culling, and with `all`
-   * also those that the objects' current state leaves out (e.g. unmarked objects for the marking passes)
+   * also those that the objects' current state leaves out (e.g. unmarked objects for the marking passes). With
+   * `kernels`, the compute kernels drawing them dispatches added to it (the GPU culling's, the sphere raster's), for
+   * `ComputeContext.prepareKernels`
    */
   collect: (
     pass: Renderer.Pass,
     group: Scene.Group,
     target: TargetDescriptor,
-    options?: { all?: boolean },
+    options?: Renderer.CollectOptions,
   ) => PipelineRequest[];
   /**
    * The pipelines `pass` draws objects of the signatures with, through their program items
    * (`createSignatureProgramItem`): what drawing those objects would request, without them, for each way they may draw
-   * (`ObjectSignature.opaque`, ...); `all` as for `collect`
+   * (`ObjectSignature.opaque`, ...); `all` and `kernels` as for `collect` (an item's own: `getSignatureKernels`)
    */
   collectSignatures: (
     pass: Renderer.Pass,
-    items: readonly { readonly signature: ObjectSignature; readonly item: ProgramItem }[],
+    items: readonly Renderer.SignatureItem[],
     target: TargetDescriptor,
-    options?: { all?: boolean },
+    options?: Renderer.CollectOptions,
   ) => PipelineRequest[];
 
   setProps: (props: Partial<RendererProps>) => void;
@@ -297,6 +308,18 @@ export const RendererParams = {
   ambientColor: PD.Color(Color.fromNormalizedRgb(1.0, 1.0, 1.0)),
   ambientIntensity: PD.Numeric(0.4, { min: 0.0, max: 2.0, step: 0.01 }),
 
+  colorSpace: PD.Select<ColorSpace>(
+    'display',
+    [
+      ['display', 'Display (sRGB)'],
+      ['linear', 'Linear'],
+    ],
+    {
+      description:
+        'The space lighting, blending and fog work in: display, the colours as they are (sRGB values); linear, the colours decoded to linear light and encoded again at the output (physically blended: softer edges and mid-tones). Needs half-float render targets.',
+    },
+  ),
+
   enableAnimation: PD.Boolean(true, { description: 'Enable time-based animations.' }),
   drawLists: PD.Boolean(true, {
     description:
@@ -325,6 +348,14 @@ export const RendererParams = {
 };
 export type RendererProps = PD.Values<typeof RendererParams>;
 
+/** The space colours are shaded in: `display` the sRGB values as they are, `linear` decoded to light */
+export type ColorSpace = 'display' | 'linear';
+
+/** `color` as a shader's colour in `colorSpace`: decoded to linear light where `linear` (`Color.toVec3Linear`) */
+export function colorToVec3(out: Vec3, color: Color, colorSpace: ColorSpace): Vec3 {
+  return colorSpace === 'linear' ? Color.toVec3Linear(out, color) : Color.toVec3Normalized(out, color);
+}
+
 export type Light = {
   count: number;
   direction: number[];
@@ -339,7 +370,26 @@ const ClipGhostLevelScale = 4;
 
 const tmpDir = Vec3();
 const tmpColor = Vec3();
-function getLight(props: RendererProps['light'], light?: Light): Light {
+/**
+ * The ambient and key light intensities in `colorSpace`: as set in display; in linear light converted so
+ * that the shading looks as in display, only the mixing of light changed. Shaded in linear and encoded, the light term
+ * shows about as its 1/2.2 power: the unlit side's ambient `a` becomes `a^2.2`, the fully lit side's `a + K` (K the
+ * key lights' sum) becomes `(a + K)^2.2`, the key lights scaled in proportion
+ */
+export function getLightIntensities(
+  ambientIntensity: number,
+  light: RendererProps['light'],
+  colorSpace: ColorSpace,
+): { ambient: number; keyScale: number } {
+  if (colorSpace !== 'linear') return { ambient: ambientIntensity, keyScale: 1 };
+  let key = 0;
+  for (let i = 0, il = Math.min(light.length, MaxLightCount); i < il; ++i) key += light[i].intensity;
+  const ambient = Math.max(ambientIntensity, 0) ** 2.2;
+  const lit = Math.max(ambientIntensity + key, 0) ** 2.2;
+  return { ambient, keyScale: key > 0 ? Math.max(lit - ambient, 0) / key : 1 };
+}
+
+function getLight(props: RendererProps['light'], colorSpace: ColorSpace, keyScale: number, light?: Light): Light {
   const count = Math.min(props.length, MaxLightCount);
   const { direction, color } = light || {
     direction: new Array(count * 3).fill(0),
@@ -349,10 +399,25 @@ function getLight(props: RendererProps['light'], light?: Light): Light {
     const p = props[i];
     Vec3.directionFromSpherical(tmpDir, degToRad(p.inclination), degToRad(p.azimuth), 1);
     Vec3.toArray(tmpDir, direction, i * 3);
-    Vec3.scale(tmpColor, Color.toVec3Normalized(tmpColor, p.color), p.intensity);
+    Vec3.scale(tmpColor, colorToVec3(tmpColor, p.color, colorSpace), p.intensity * keyScale);
     Vec3.toArray(tmpColor, color, i * 3);
   }
   return { count, direction, color };
+}
+
+/**
+ * The key lights and the ambient colour of `props` in display values (sRGB, as set, intensities applied), whatever
+ * the colour space the renderer shades in: for an effect shading what it draws as the scene looks (`EffectIO.light`)
+ */
+export function getDisplayLight(
+  light: RendererProps['light'],
+  ambientColor: Color,
+  ambientIntensity: number,
+): Light & { ambient: Vec3 } {
+  return {
+    ...getLight(light, 'display', 1),
+    ambient: Vec3.scale(Vec3(), Color.toVec3Normalized(Vec3(), ambientColor), ambientIntensity),
+  };
 }
 
 export function getTransformedLightDirection(light: Light, t: Mat4): Light['direction'] {
@@ -379,6 +444,20 @@ namespace Renderer {
 
   export type Pass = PassDrawsPass;
 
+  export interface CollectOptions {
+    /** also what the objects' current state leaves out */
+    readonly all?: boolean;
+    /** where the kernels drawing the objects dispatches are added */
+    readonly kernels?: Set<readonly KernelRequest[]>;
+  }
+
+  /** an object of a precompile list: its signature, program item and the kernels drawing it dispatches */
+  export interface SignatureItem {
+    readonly signature: ObjectSignature;
+    readonly item: ProgramItem;
+    readonly kernels?: readonly KernelRequest[];
+  }
+
   const enum Mask {
     All = 0,
     Opaque = 1,
@@ -399,12 +478,14 @@ namespace Renderer {
   export function create(ctx: GraphicsContext, props: Partial<RendererProps> = {}): Renderer {
     const { stats } = ctx;
     const p = PD.merge(RendererParams, PD.getDefaultValues(RendererParams), props);
-    const light = getLight(p.light);
+    const intensities = getLightIntensities(p.ambientIntensity, p.light, p.colorSpace);
+    const light = getLight(p.light, p.colorSpace, intensities.keyScale);
 
     const viewport = Viewport();
     const initialDrawingBufferSize = ctx.getDrawingBufferSize();
     const drawingBufferSize = Vec2.create(initialDrawingBufferSize.width, initialDrawingBufferSize.height);
-    const bgColor = Color.toVec3Normalized(Vec3(), p.backgroundColor);
+    // the colours in the shaders' space (`colorSpace`): decoded to linear light where linear
+    const bgColor = colorToVec3(Vec3(), p.backgroundColor, p.colorSpace);
 
     let transparentBackground = false;
     let isOccluded: ((s: Sphere3D) => boolean) | null = null;
@@ -523,7 +604,7 @@ namespace Renderer {
     let countedFrame: Frame | undefined;
 
     const ambientColor = Vec3();
-    Vec3.scale(ambientColor, Color.toArrayNormalized(p.ambientColor, ambientColor, 0), p.ambientIntensity);
+    Vec3.scale(ambientColor, colorToVec3(ambientColor, p.ambientColor, p.colorSpace), intensities.ambient);
 
     const globalUniforms: GlobalUniformValues = {
       uDrawId: ValueCell.create(0),
@@ -579,11 +660,11 @@ namespace Renderer {
 
       uPickingAlphaThreshold: ValueCell.create(p.pickingAlphaThreshold),
 
-      uHighlightColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.highlightColor)),
-      uMarkPrimaryColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.markPrimaryColor)),
-      uMarkSecondaryColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.markSecondaryColor)),
-      uSelectColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.selectColor)),
-      uDimColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.dimColor)),
+      uHighlightColor: ValueCell.create(colorToVec3(Vec3(), p.highlightColor, p.colorSpace)),
+      uMarkPrimaryColor: ValueCell.create(colorToVec3(Vec3(), p.markPrimaryColor, p.colorSpace)),
+      uMarkSecondaryColor: ValueCell.create(colorToVec3(Vec3(), p.markSecondaryColor, p.colorSpace)),
+      uSelectColor: ValueCell.create(colorToVec3(Vec3(), p.selectColor, p.colorSpace)),
+      uDimColor: ValueCell.create(colorToVec3(Vec3(), p.dimColor, p.colorSpace)),
       uHighlightStrength: ValueCell.create(p.highlightStrength),
       uSelectStrength: ValueCell.create(p.selectStrength),
       uDimStrength: ValueCell.create(p.dimStrength),
@@ -1245,8 +1326,8 @@ namespace Renderer {
         drawingFromList = value;
       },
     });
-    const collect = (pass: Pass, group: Scene.Group, target: TargetDescriptor, options?: { all?: boolean }) => {
-      return collectFrom(pass, group.renderables, target, !!options?.all);
+    const collect = (pass: Pass, group: Scene.Group, target: TargetDescriptor, options?: CollectOptions) => {
+      return collectFrom(pass, group.renderables, target, !!options?.all, options?.kernels);
     };
 
     /**
@@ -1255,7 +1336,7 @@ namespace Renderer {
      * passes' own checks select what to request
      */
     const signatureStandIns = new WeakMap<ProgramItem, Map<string, GraphicsRenderable[]>>();
-    const getSignatureStandIns = (signature: ObjectSignature, item: ProgramItem) => {
+    const getSignatureStandIns = ({ signature, item, kernels }: SignatureItem) => {
       const { opaque, transparent, emissive, gpuCulled, rasterSpheres } = signature;
       const flags = `${opaque}|${transparent}|${emissive}|${gpuCulled}|${rasterSpheres}`;
       let cache = signatureStandIns.get(item);
@@ -1293,6 +1374,7 @@ namespace Renderer {
             // whether the sphere raster's `auto` may draw it (`isSphereRasterCandidate`)
             gpuCulled,
             rasterSpheres,
+            cullKernels: kernels,
           } as unknown as GraphicsRenderable;
         });
         cache.set(flags, standIns);
@@ -1302,12 +1384,12 @@ namespace Renderer {
 
     const collectSignatures = (
       pass: Pass,
-      items: readonly { readonly signature: ObjectSignature; readonly item: ProgramItem }[],
+      items: readonly SignatureItem[],
       target: TargetDescriptor,
-      options?: { all?: boolean },
+      options?: CollectOptions,
     ) => {
-      const standIns = items.flatMap(({ signature, item }) => getSignatureStandIns(signature, item));
-      return collectFrom(pass, standIns, target, !!options?.all);
+      const standIns = items.flatMap(getSignatureStandIns);
+      return collectFrom(pass, standIns, target, !!options?.all, options?.kernels);
     };
 
     const collectFrom = (
@@ -1315,6 +1397,7 @@ namespace Renderer {
       renderables: readonly GraphicsRenderable[],
       target: TargetDescriptor,
       all: boolean,
+      kernels: Set<readonly KernelRequest[]> | undefined,
     ) => {
       const requests: PipelineRequest[] = [];
       const { variant, select, check, draws, caps } = getPassDraws(pass, transparentBackground);
@@ -1330,8 +1413,10 @@ namespace Renderer {
         const state = getDrawState(r.state);
         if (r.state.disposed || (select && !select(facts, state)) || (!all && !check(facts, state))) continue;
         for (const { flag, passState } of draws(facts)) request(r, flag, passState);
+        if (kernels && r.cullKernels) kernels.add(r.cullKernels);
         if (resolves && culling.isRasterCandidate(r)) {
           requests.push({ item: r.renderItem, variant: 'color', state: OpaqueState, target, define: 'dSphereResolve' });
+          kernels?.add(SphereRasterKernels);
         }
         if (caps && capsDrawn && hasSolidInteriorCap(facts) && (all || caps.check(facts, state))) {
           request(r, Flag.SolidInteriorMark, getSolidInteriorMarkState(caps.passState));
@@ -1541,6 +1626,23 @@ namespace Renderer {
       drawPass(PassDraws.dpoitTransparent, group);
     };
 
+    /** The colour uniforms in `cs` (`colorToVec3`, `getLightIntensities`), from the props */
+    function setColorUniforms(cs: ColorSpace) {
+      colorToVec3(bgColor, p.backgroundColor, cs);
+      ValueCell.update(globalUniforms.uFogColor, Vec3.copy(globalUniforms.uFogColor.ref.value, bgColor));
+      const { uHighlightColor, uMarkPrimaryColor, uMarkSecondaryColor, uSelectColor, uDimColor } = globalUniforms;
+      ValueCell.update(uHighlightColor, colorToVec3(uHighlightColor.ref.value, p.highlightColor, cs));
+      ValueCell.update(uMarkPrimaryColor, colorToVec3(uMarkPrimaryColor.ref.value, p.markPrimaryColor, cs));
+      ValueCell.update(uMarkSecondaryColor, colorToVec3(uMarkSecondaryColor.ref.value, p.markSecondaryColor, cs));
+      ValueCell.update(uSelectColor, colorToVec3(uSelectColor.ref.value, p.selectColor, cs));
+      ValueCell.update(uDimColor, colorToVec3(uDimColor.ref.value, p.dimColor, cs));
+      const { ambient, keyScale } = getLightIntensities(p.ambientIntensity, p.light, cs);
+      Object.assign(light, getLight(p.light, cs, keyScale, light));
+      ValueCell.update(globalUniforms.uLightColor, light.color);
+      Vec3.scale(ambientColor, colorToVec3(ambientColor, p.ambientColor, cs), ambient);
+      ValueCell.update(globalUniforms.uAmbientColor, ambientColor);
+    }
+
     return {
       clear: (toBackgroundColor: boolean, ignoreTransparentBackground?: boolean, forceToTransparency?: boolean) => {
         ctx.setScissor(viewport.x, viewport.y, viewport.width, viewport.height);
@@ -1608,13 +1710,26 @@ namespace Renderer {
       collect,
       collectSignatures,
 
+      withDisplayColors: <T>(draw: () => T): T => {
+        if (p.colorSpace !== 'linear') return draw();
+        setColorUniforms('display');
+        try {
+          return draw();
+        } finally {
+          setColorUniforms('linear');
+        }
+      },
       setTime: (time: number) => {
         ValueCell.updateIfChanged(globalUniforms.uTime, time);
       },
       setProps: (props: Partial<RendererProps>) => {
-        if (props.backgroundColor !== undefined && props.backgroundColor !== p.backgroundColor) {
-          p.backgroundColor = props.backgroundColor;
-          Color.toVec3Normalized(bgColor, p.backgroundColor);
+        // another space: every colour uniform again in it
+        const spaceChanged = props.colorSpace !== undefined && props.colorSpace !== p.colorSpace;
+        if (spaceChanged) p.colorSpace = props.colorSpace!;
+        const cs = p.colorSpace;
+        if (spaceChanged || (props.backgroundColor !== undefined && props.backgroundColor !== p.backgroundColor)) {
+          if (props.backgroundColor !== undefined) p.backgroundColor = props.backgroundColor;
+          colorToVec3(bgColor, p.backgroundColor, cs);
           ValueCell.update(globalUniforms.uFogColor, Vec3.copy(globalUniforms.uFogColor.ref.value, bgColor));
         }
 
@@ -1637,40 +1752,33 @@ namespace Renderer {
         if (props.colorMarker !== undefined && props.colorMarker !== p.colorMarker) {
           p.colorMarker = props.colorMarker;
         }
-        if (props.highlightColor !== undefined && props.highlightColor !== p.highlightColor) {
-          p.highlightColor = props.highlightColor;
-          ValueCell.update(
-            globalUniforms.uHighlightColor,
-            Color.toVec3Normalized(globalUniforms.uHighlightColor.ref.value, p.highlightColor),
-          );
+        if (spaceChanged || (props.highlightColor !== undefined && props.highlightColor !== p.highlightColor)) {
+          if (props.highlightColor !== undefined) p.highlightColor = props.highlightColor;
+          const u = globalUniforms.uHighlightColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.highlightColor, cs));
         }
-        if (props.markPrimaryColor !== undefined && props.markPrimaryColor !== p.markPrimaryColor) {
-          p.markPrimaryColor = props.markPrimaryColor;
-          ValueCell.update(
-            globalUniforms.uMarkPrimaryColor,
-            Color.toVec3Normalized(globalUniforms.uMarkPrimaryColor.ref.value, p.markPrimaryColor),
-          );
+        if (spaceChanged || (props.markPrimaryColor !== undefined && props.markPrimaryColor !== p.markPrimaryColor)) {
+          if (props.markPrimaryColor !== undefined) p.markPrimaryColor = props.markPrimaryColor;
+          const u = globalUniforms.uMarkPrimaryColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.markPrimaryColor, cs));
         }
-        if (props.markSecondaryColor !== undefined && props.markSecondaryColor !== p.markSecondaryColor) {
-          p.markSecondaryColor = props.markSecondaryColor;
-          ValueCell.update(
-            globalUniforms.uMarkSecondaryColor,
-            Color.toVec3Normalized(globalUniforms.uMarkSecondaryColor.ref.value, p.markSecondaryColor),
-          );
+        if (
+          spaceChanged ||
+          (props.markSecondaryColor !== undefined && props.markSecondaryColor !== p.markSecondaryColor)
+        ) {
+          if (props.markSecondaryColor !== undefined) p.markSecondaryColor = props.markSecondaryColor;
+          const u = globalUniforms.uMarkSecondaryColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.markSecondaryColor, cs));
         }
-        if (props.selectColor !== undefined && props.selectColor !== p.selectColor) {
-          p.selectColor = props.selectColor;
-          ValueCell.update(
-            globalUniforms.uSelectColor,
-            Color.toVec3Normalized(globalUniforms.uSelectColor.ref.value, p.selectColor),
-          );
+        if (spaceChanged || (props.selectColor !== undefined && props.selectColor !== p.selectColor)) {
+          if (props.selectColor !== undefined) p.selectColor = props.selectColor;
+          const u = globalUniforms.uSelectColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.selectColor, cs));
         }
-        if (props.dimColor !== undefined && props.dimColor !== p.dimColor) {
-          p.dimColor = props.dimColor;
-          ValueCell.update(
-            globalUniforms.uDimColor,
-            Color.toVec3Normalized(globalUniforms.uDimColor.ref.value, p.dimColor),
-          );
+        if (spaceChanged || (props.dimColor !== undefined && props.dimColor !== p.dimColor)) {
+          if (props.dimColor !== undefined) p.dimColor = props.dimColor;
+          const u = globalUniforms.uDimColor;
+          ValueCell.update(u, colorToVec3(u.ref.value, p.dimColor, cs));
         }
         if (props.highlightStrength !== undefined && props.highlightStrength !== p.highlightStrength) {
           p.highlightStrength = props.highlightStrength;
@@ -1704,20 +1812,21 @@ namespace Renderer {
           ValueCell.update(globalUniforms.uExposure, p.exposure);
         }
 
-        if (props.light !== undefined && !deepEqual(props.light, p.light)) {
-          p.light = props.light;
-          Object.assign(light, getLight(props.light, light));
+        // the lights and the ambient together: in linear light each's intensity depends on the other's
+        // (`getLightIntensities`)
+        const lightChanged = props.light !== undefined && !deepEqual(props.light, p.light);
+        const ambientChanged =
+          (props.ambientColor !== undefined && props.ambientColor !== p.ambientColor) ||
+          (props.ambientIntensity !== undefined && props.ambientIntensity !== p.ambientIntensity);
+        if (spaceChanged || lightChanged || ambientChanged) {
+          if (props.light !== undefined) p.light = props.light;
+          if (props.ambientColor !== undefined) p.ambientColor = props.ambientColor;
+          if (props.ambientIntensity !== undefined) p.ambientIntensity = props.ambientIntensity;
+          const { ambient, keyScale } = getLightIntensities(p.ambientIntensity, p.light, cs);
+          Object.assign(light, getLight(p.light, cs, keyScale, light));
           ValueCell.update(globalUniforms.uLightDirection, light.direction);
           ValueCell.update(globalUniforms.uLightColor, light.color);
-        }
-        if (props.ambientColor !== undefined && props.ambientColor !== p.ambientColor) {
-          p.ambientColor = props.ambientColor;
-          Vec3.scale(ambientColor, Color.toArrayNormalized(p.ambientColor, ambientColor, 0), p.ambientIntensity);
-          ValueCell.update(globalUniforms.uAmbientColor, ambientColor);
-        }
-        if (props.ambientIntensity !== undefined && props.ambientIntensity !== p.ambientIntensity) {
-          p.ambientIntensity = props.ambientIntensity;
-          Vec3.scale(ambientColor, Color.toArrayNormalized(p.ambientColor, ambientColor, 0), p.ambientIntensity);
+          Vec3.scale(ambientColor, colorToVec3(ambientColor, p.ambientColor, cs), ambient);
           ValueCell.update(globalUniforms.uAmbientColor, ambientColor);
         }
 

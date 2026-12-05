@@ -62,6 +62,35 @@
         "packages/plugin/core/src/behavior/dynamic/custom-props.ts",
         "packages/plugin/core/src/state/actions.ts"
       ]
+    },
+    {
+      "name": "Post-processing effects",
+      "paths": [
+        "packages/graphics/src/canvas3d/passes/{fxaa,smaa,cas,dof,bloom}.ts",
+        "packages/graphics/src/canvas3d/effects/{antialiasing,dof,sharpening,bloom}.ts"
+      ]
+    },
+    {
+      "name": "Compose producers",
+      "paths": [
+        "packages/graphics/src/canvas3d/passes/{ssao,outline,shadow}.ts",
+        "packages/graphics/src/canvas3d/effects/{occlusion,outline,shadow}.ts"
+      ]
+    },
+    {
+      "name": "Optional passes",
+      "paths": [
+        "packages/graphics/src/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,multi-sample}.ts",
+        "packages/graphics/src/gl/compute/denoise.ts"
+      ]
+    },
+    {
+      "name": "Default effects and passes",
+      "paths": [
+        "packages/graphics/src/canvas3d/effects/default.ts",
+        "packages/graphics/src/canvas3d/passes/default-passes.ts",
+        "packages/plugin/core/src/registry/{effects,passes}.ts"
+      ]
     }
   ],
   "knownLeaks": [],

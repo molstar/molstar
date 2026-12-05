@@ -6,29 +6,31 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { GraphicsContext, GraphicsLimits } from '@molstar/graphics/gl/context';
+import type { CanvasOutput, GraphicsContext, GraphicsLimits } from '@molstar/graphics/gl/context';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { type Renderer, RendererParams } from '@molstar/graphics/gl/renderer';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DrawPass } from './draw.js';
+import { getHdrColorType } from './hdr.js';
 import { PostprocessingParams } from './postprocessing.js';
-import { BloomPass } from './bloom.js';
-import { MultiSamplePass, MultiSampleParams, MultiSampleHelper } from './multi-sample.js';
+import { isBloomActive, isBloomEnabled } from '../effects/params.js';
+import type { MultiSamplePass, MultiSampleHelper } from './multi-sample.js';
+import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './params.js';
+import type { PassRegistry } from './pass-set.js';
 import { createSupportedPropsLimiter } from './supported-props.js';
+import type { CanvasEffect, EffectList } from '../effects/effect-list.js';
 import { Camera } from '../camera.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Viewport } from '../camera/util.js';
-import { PixelData } from '@molstar/core/util/image';
 import type { Helper } from '../helper/helper.js';
 import { CameraAxes, CameraHelperParams } from '../helper/camera-helper.js';
 import { ScaleLine } from '../helper/scale-line.js';
 import { ScreenHelper } from '../helper/screen-helper.js';
 import { MarkingParams } from './marking.js';
-import { ClipGhostOptionParams } from './clip-ghost.js';
 import type { AssetManager } from '@molstar/core/util/assets';
-import { IlluminationParams, IlluminationPass } from './illumination.js';
+import type { IlluminationPass } from './illumination.js';
 import type { RuntimeContext } from '@molstar/core/task';
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import { printTimerResults } from '@molstar/graphics/gl/timer';
@@ -36,6 +38,11 @@ import { ShaderManager } from '../helper/shader-manager.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import { PassTargets } from './pass-targets.js';
+import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/compute/util';
+import { RenderState } from '@molstar/graphics/gl/render-state';
+import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
+import { ValueCell } from '@molstar/core/util';
+import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { type ImageRect, type ImageTileGrid, ImageTiles, type TileEffects } from './image-tiles.js';
 
 export const ImageParams = {
@@ -66,6 +73,11 @@ export type ImageProps = PD.Values<typeof ImageParams>;
 const MaxRerenders = 3;
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
 const MaxContextChanges = 3;
+/**
+ * The most pixels a read keeps the reader's buffers for, for the next read (a preview's, a canvas-sized screenshot's):
+ * past it they are released after the read (an 8K screenshot's would hold about 132 MB until the pass is disposed)
+ */
+const MaxKeptReadPixels = 2560 * 1440;
 
 /** How `ImagePass.getPixels` renders: the part of the frame it reads, and past which size it tiles */
 export interface ImagePixelsOptions {
@@ -91,6 +103,19 @@ export interface ImagePixels {
   readonly grid: ImageTileGrid;
 }
 
+/** How an image is read (`ImagePass.getPixels`) */
+export interface ImageReadOptions {
+  /** the reader's buffers released after the read (a single image, e.g. a server's), not kept for the next */
+  readonly release?: boolean;
+}
+
+/** The part `viewport` of a `width` × `height` frame (top-left origin), the whole frame where none */
+function regionOf(width: number, height: number, viewport?: Viewport): ImageRect {
+  return viewport
+    ? { x: viewport.x, y: viewport.y, width: viewport.width, height: viewport.height }
+    : { x: 0, y: 0, width, height };
+}
+
 /** The overlap of tiles when no effect needs more, in pixels */
 const MinTileOverlap = 16;
 
@@ -113,11 +138,47 @@ export class ImagePass {
   /** the targets of the passes, see `PassTargets` */
   private targets!: PassTargets;
   private drawPass!: DrawPass;
-  private illuminationPass!: IlluminationPass;
-  private multiSamplePass!: MultiSamplePass;
-  private multiSampleHelper!: MultiSampleHelper;
+  /** the accumulating passes where the set has them, made on first use (`illuminationPass`, `multiSamplePass`) */
+  private _illumination: IlluminationPass | undefined;
+  private _multiSample: MultiSamplePass | undefined;
+  private _multiSampleHelper: MultiSampleHelper | undefined;
+  private get illuminationPass() {
+    const Illumination = this.passes.get('illumination');
+    if (!Illumination) return undefined;
+    if (this._illumination?.constructor !== Illumination) {
+      this._illumination = new Illumination(this.graphics, this.drawPass);
+      this._illumination.setSize(this._width, this._height);
+    }
+    return this._illumination;
+  }
+  private get multiSamplePass() {
+    const MultiSample = this.passes.get('multiSample');
+    if (!MultiSample) return undefined;
+    if (this._multiSample?.constructor !== MultiSample) {
+      this._multiSample = new MultiSample(this.graphics, this.drawPass);
+      this._multiSampleHelper = this._multiSample.createHelper();
+    }
+    return this._multiSample;
+  }
+  private get multiSampleHelper() {
+    return this.multiSamplePass && this._multiSampleHelper;
+  }
   private helper!: Helper;
-  private limitToSupported!: (props: ImageProps) => void;
+  private limitToSupported!: (props: ImageProps, effects?: Iterable<CanvasEffect>, passes?: PassRegistry) => void;
+  /** the values of the effects not listed (`EffectList.apply`), applied once listed */
+  private readonly keptEffects: Record<string, any> = {};
+  private effectsVersion = -1;
+  /** the image as `getImageData` reads it: straight alpha, rows stored top to bottom (see `readImage`) */
+  private readTarget: RenderTarget | undefined;
+  private readCopy: CopyRenderable | undefined;
+  /** `readCopy` for the HDR read (`readHdrImage`): the light above white kept where unpremultiplied */
+  private readCopyHdr: CopyRenderable | undefined;
+  private reader: TextureReader | undefined;
+  /** the image as `getHdrImagePixels` reads it: half-float, straight alpha, rows top to bottom; made on first use */
+  private readTargetHdr: RenderTarget | undefined;
+  /** the canvas a video frame is taken from (`getVideoFrame`) and the copy into it, made at its first use */
+  private canvasOutput: CanvasOutput | undefined;
+  private canvasCopy: CopyRenderable | undefined;
 
   get width() {
     return this._width;
@@ -134,6 +195,10 @@ export class ImagePass {
     private camera: Camera,
     helper: Helper,
     props: Partial<ImageProps>,
+    /** the optional passes drawn with (the canvas's context's, `Canvas3DContext.Attribs.passes`) */
+    private readonly passes: PassRegistry,
+    /** the effects drawn (a canvas's, `Canvas3D.effects`); none where undefined */
+    private readonly effects?: EffectList,
     /**
      * commits what the scene and overlay hold uncommitted, true where there was any (`Canvas3D.commit`): what pending
      * work `prepare` waits for changed (a representation updated for a new context adds its objects)
@@ -148,13 +213,18 @@ export class ImagePass {
   private init(helper: Helper) {
     const { graphics } = this;
     this.limitToSupported = createSupportedPropsLimiter(graphics);
-    this.limitToSupported(this.props);
+    this.applyEffects();
 
+    // the release the last targets scheduled cancelled: it would run on these (`holdingTargets`)
+    this.targets?.cancelRelease();
     this.targets = new PassTargets(graphics);
-    this.drawPass = new DrawPass(this.targets, this.assetManager, 128, 128, this.scene.transparency);
-    this.illuminationPass = new IlluminationPass(graphics, this.drawPass);
-    this.multiSamplePass = new MultiSamplePass(graphics, this.drawPass);
-    this.multiSampleHelper = new MultiSampleHelper(this.multiSamplePass);
+    this.reader?.dispose();
+    this.readTarget = this.readCopy = this.readCopyHdr = this.reader = this.readTargetHdr = undefined;
+    this.canvasOutput?.destroy();
+    this.canvasOutput = this.canvasCopy = undefined;
+    this.drawPass = new DrawPass(this.targets, this.assetManager, 128, 128, this.scene.transparency, this.passes);
+    // the accumulating passes made again on the new draw pass where used
+    this._illumination = this._multiSample = this._multiSampleHelper = undefined;
 
     // a screen layer of the image's own: its axes and scale line as `cameraHelper` says, not the canvas's
     const screen = new ScreenHelper(graphics);
@@ -167,6 +237,8 @@ export class ImagePass {
       debug: helper.debug,
       pointer: helper.pointer,
       overlay: helper.overlay.withEnabled(() => this.props.overlay),
+      // the host's layers in images too, drawn with the image's camera (`afterFrame` aside: images have no frame)
+      layers: helper.layers,
     };
   }
 
@@ -174,6 +246,13 @@ export class ImagePass {
    * Renders with `graphics`, `renderer` and `helper` from now on, the passes are created again (the graphics context
    * changed, see `Canvas3D.contextChanged`)
    */
+  /**
+   * The time of the images rendered from now on, in ms (`EffectIO.time`): for the effects running with the time (a
+   * shader background) to move from one frame of an animation to the next, as a video's encoder sets it; undefined:
+   * none, the effects keep the time of the canvas's last frame
+   */
+  time: number | undefined = undefined;
+
   /** advanced by `setContext`: a render or read awaited across it starts over on the new context */
   private contextVersion = 0;
 
@@ -189,7 +268,11 @@ export class ImagePass {
   }
 
   getByteCount() {
-    return this.drawPass.getByteCount() + this.illuminationPass.getByteCount() + this.multiSamplePass.getByteCount();
+    return (
+      this.drawPass.getByteCount() +
+      (this._illumination?.getByteCount() ?? 0) +
+      (this._multiSample?.getByteCount() ?? 0)
+    );
   }
 
   /** Updates the background to the props and resolves when its images are loaded (pending work, see `render`) */
@@ -205,13 +288,15 @@ export class ImagePass {
     this._height = height;
 
     this.drawPass.setSize(width, height);
-    this.illuminationPass.setSize(width, height);
-    this.multiSamplePass.syncSize();
+    this._illumination?.setSize(width, height);
+    this._multiSample?.syncSize();
+    this.readTarget?.setSize(width, height);
+    this.readTargetHdr?.setSize(width, height);
   }
 
   setProps(props: Partial<ImageProps> = {}) {
     Object.assign(this.props, props);
-    this.limitToSupported(this.props);
+    this.applyEffects();
     if (props.cameraHelper) {
       this.helper.axes.setProps(props.cameraHelper);
       if (props.cameraHelper.scale) this.helper.scaleLine.setProps(props.cameraHelper.scale);
@@ -223,11 +308,30 @@ export class ImagePass {
    * `PassTargets.scheduleRelease`), so that an image pass kept for later screenshots takes no memory meanwhile
    */
   async render(runtime: RuntimeContext) {
-    this.targets.cancelRelease();
+    return this.holdingTargets(() => this.renderUnreleased(runtime));
+  }
+
+  /**
+   * `work` with the targets' storage kept until it is done, then released a while after (`PassTargets.scheduleRelease`):
+   * a render and the read of its image in one, so that the release after the render does not come before a read that
+   * waits long (a pipeline compiling, a busy GPU: the read was of released storage, zeros)
+   */
+  private async holdingTargets<T>(work: () => Promise<T>): Promise<T> {
+    // the targets of now: a context change during `work` (`setContext`) replaces `this.targets`, whose storage the
+    // release scheduled here must not free
+    const targets = this.targets;
+    targets.cancelRelease();
     try {
-      await this.renderUnreleased(runtime);
+      return await work();
     } finally {
-      this.targets.scheduleRelease(() => this.targets.releaseAll());
+      targets.scheduleRelease(() => {
+        targets.releaseAll();
+        // the canvas video frames are copied into (`getVideoFrame`, at the export's size): made again by the next one
+        // (an export's frames come within the delay); not one of a context made since (`init`)
+        if (this.targets !== targets) return;
+        this.canvasOutput?.destroy();
+        this.canvasOutput = undefined;
+      });
     }
   }
 
@@ -269,8 +373,9 @@ export class ImagePass {
    * props enable; resolves when they are
    */
   async prepare() {
+    this.sync();
     this.drawPass.setTransparency(this.scene.transparency);
-    ShaderManager.ensureRequired(this.graphics, this.scene, this.helper.overlay, this.props);
+    ShaderManager.ensureRequired(this.graphics, this.scene, this.helper.overlay, this.passes, this.effects, this.props);
     // the background is updated before the render: the draw pass chooses its clear from the background's state
     // (`isEnabled`), which the postprocessing pass would only update during the render, and a loaded image enables
     // its draws
@@ -280,13 +385,37 @@ export class ImagePass {
     await b.whenReady();
   }
 
+  /**
+   * What changed since the pass was made, before planning (`prepare`, `render`): the scene's transparency mode (it
+   * follows the context's set of passes, a mode's pass added) and the canvas's effects
+   */
+  private sync() {
+    if (this.drawPass.requestedMode !== this.scene.transparency) this.drawPass.setTransparency(this.scene.transparency);
+    if (this.effects && this.effects.version !== this.effectsVersion) {
+      this.effectsVersion = this.effects.version;
+      this.applyEffects();
+    }
+  }
+
+  /** The effects not listed turned off (kept), those listed applied, the unsupported turned off */
+  private applyEffects() {
+    const { effects } = this;
+    if (effects) {
+      // on a copy: the props' post-processing may be the caller's (`setProps`) or a shared default
+      const postprocessing = { ...this.props.postprocessing };
+      if (effects.apply(postprocessing, this.keptEffects)) this.props.postprocessing = postprocessing;
+    }
+    this.limitToSupported(this.props, effects?.all, this.passes);
+  }
+
   private plan(b: PassBuilder, ctx: RenderContext<Camera>) {
-    if (this.illuminationPass.supported && this.props.illumination.enabled) {
-      this.illuminationPass.plan(b, ctx, this.props, false);
-    } else if (MultiSamplePass.isEnabled(this.props.multiSample)) {
-      this.multiSampleHelper.plan(b, ctx, this.props, false);
+    const { illuminationPass, multiSampleHelper } = this;
+    if (illuminationPass?.supported && this.props.illumination.enabled) {
+      illuminationPass.plan(b, ctx, this.props);
+    } else if (multiSampleHelper && this.props.multiSample.mode !== 'off') {
+      multiSampleHelper.plan(b, ctx, this.props);
     } else {
-      this.drawPass.plan(b, ctx, this.props, false);
+      this.drawPass.plan(b, ctx, this.props);
     }
   }
 
@@ -308,6 +437,7 @@ export class ImagePass {
     this.renderer.setOcclusionTest(null);
     this.renderer.setOcclusionPyramid(null);
     this._frame = createFrame();
+    this.sync();
 
     return {
       renderer: this.renderer,
@@ -315,39 +445,42 @@ export class ImagePass {
       scene: this.scene,
       helper: this.helper,
       frame: this._frame,
+      effects: this.effects,
+      time: this.time,
     };
   }
 
   /** Renders on the context of `version`, returning early when it changed (`setContext`) */
   private async renderOnce(runtime: RuntimeContext, version: number) {
     const ctx = this.getRenderContext();
-    if (this.illuminationPass.supported && this.props.illumination.enabled) {
+    const { illuminationPass, multiSamplePass, multiSampleHelper } = this;
+    if (illuminationPass?.supported && this.props.illumination.enabled) {
       await runtime.update({
         message: 'Tracing...',
         current: 1,
-        max: this.illuminationPass.getMaxIterations(this.props.illumination),
+        max: illuminationPass.getMaxIterations(this.props.illumination),
       });
-      this.illuminationPass.restart(true);
-      while (this.illuminationPass.shouldRender(this.props.illumination)) {
+      illuminationPass.restart(true);
+      while (illuminationPass.shouldRender(this.props.illumination)) {
         if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-        this.illuminationPass.render(ctx, this.props, false);
+        illuminationPass.render(ctx, this.props);
         if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
         if (runtime.shouldUpdate) {
-          await runtime.update({ current: this.illuminationPass.iteration });
+          await runtime.update({ current: illuminationPass.getIteration() });
           if (version !== this.contextVersion) return;
         }
         await this.graphics.waitForGpuCommandsComplete();
         if (version !== this.contextVersion) return;
       }
-      this._colorTarget = this.illuminationPass.colorTarget;
+      this._colorTarget = illuminationPass.colorTarget;
     } else {
       if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-      if (MultiSamplePass.isEnabled(this.props.multiSample)) {
-        this.multiSampleHelper.render(ctx, this.props, false);
-        this._colorTarget = this.multiSamplePass.colorTarget;
+      if (multiSamplePass && multiSampleHelper && this.props.multiSample.mode !== 'off') {
+        multiSampleHelper.render(ctx, this.props);
+        this._colorTarget = multiSamplePass.colorTarget;
       } else {
-        this.drawPass.render(ctx, this.props, false);
-        this._colorTarget = this.drawPass.getColorTarget(this.scene, this.props.postprocessing);
+        this.drawPass.render(ctx, this.props);
+        this._colorTarget = this.drawPass.getColorTarget(ctx, this.props.postprocessing);
       }
       if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
     }
@@ -383,11 +516,26 @@ export class ImagePass {
   ): ('bloom' | 'dof' | 'illumination')[] {
     const out: ('bloom' | 'dof' | 'illumination')[] = [];
     const pp = props.postprocessing;
-    const bloom = scene ? BloomPass.isActive(scene as Scene, pp) : BloomPass.isEnabled(pp);
+    const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
     if (bloom) out.push('bloom');
     if (pp.enabled && pp.dof.name === 'on') out.push('dof');
     if (props.illumination.enabled) out.push('illumination');
     return out;
+  }
+
+  /**
+   * The background colour (0xRRGGBB) as an opaque image of `width` × `height` (rgba bytes) has it: its four corners'
+   * where they agree within `tolerance` levels, else `fallback` (the renderer's background colour). Tone mapping and
+   * the output step leave a background a value other than the one set, which a crop to what is drawn compares against
+   */
+  static backgroundIn(data: ArrayLike<number>, width: number, height: number, fallback: number, tolerance = 2) {
+    const corners = [0, width - 1, (height - 1) * width, height * width - 1];
+    const o = corners[0] * 4;
+    for (const c of corners) {
+      const p = c * 4;
+      for (let k = 0; k < 3; ++k) if (Math.abs(data[p + k] - data[o + k]) > tolerance) return fallback;
+    }
+    return (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
   }
 
   /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
@@ -418,15 +566,108 @@ export class ImagePass {
   /**
    * The frame of `width` × `height` as pixels (`ImagePixels`): rendered whole, or past the render target's limit
    * (`options.maxTargetSize`) as tiles, each a sub-frustum of the one camera with an overlap (`options.overlap`) for
-   * screen-space effects, stitched without seams. Effects that cannot tile (`ImagePass.untileable`) are the
-   * caller's to turn off.
+   * screen-space effects, stitched without seams. Read through a copy on the GPU (`readImage`), so whatever the type
+   * of the rendered image (8-bit or half-float, the HDR colour chain). Effects that cannot tile
+   * (`ImagePass.untileable`) are the caller's to turn off.
    */
   async getPixels(
     runtime: RuntimeContext,
     width: number,
     height: number,
-    options?: ImagePixelsOptions,
+    options?: ImagePixelsOptions & ImageReadOptions,
   ): Promise<ImagePixels> {
+    return this.readTiled(
+      runtime,
+      width,
+      height,
+      options,
+      (rect) => this.readImage(rect.x, rect.y, rect.width, rect.height),
+      (length) => new Uint8Array(length),
+    );
+  }
+
+  /** As `getPixels`, the part `viewport` of the frame (the whole where none) as `{ array, width, height }` */
+  async getImagePixels(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    viewport?: Viewport,
+    options?: Omit<ImagePixelsOptions, 'region'> & ImageReadOptions,
+  ) {
+    const {
+      data,
+      width: w,
+      height: h,
+    } = await this.getPixels(runtime, width, height, {
+      ...options,
+      region: regionOf(width, height, viewport),
+    });
+    return { array: data, width: w, height: h };
+  }
+
+  async getImageData(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    viewport?: Viewport,
+    options?: Omit<ImagePixelsOptions, 'region'>,
+  ) {
+    const { array, width: w, height: h } = await this.getImagePixels(runtime, width, height, viewport, options);
+    // a view of the bytes read, not a copy
+    return new ImageData(new Uint8ClampedArray(array.buffer as ArrayBuffer, array.byteOffset, array.length), w, h);
+  }
+
+  /**
+   * As `getImagePixels`, the image in the extended range (as a canvas shows it on an HDR screen: the
+   * draw pass's `setExtended`, the light above white kept, the output step by the exposure alone): rgba floats, sRGB
+   * encoded and extended past 1, straight alpha, rows top to bottom; tiled as `getPixels` past the render target's
+   * limit. For an HDR export (a gain map's HDR rendition, beside `getImagePixels`' standard one). Undefined where the
+   * context has no half-float targets
+   */
+  async getHdrImagePixels(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    viewport?: Viewport,
+    options?: Omit<ImagePixelsOptions, 'region'> & ImageReadOptions,
+  ) {
+    const type = getHdrColorType(this.graphics);
+    if (type === 'uint8') return undefined;
+    this.drawPass.setExtended(true);
+    try {
+      const {
+        data,
+        width: w,
+        height: h,
+      } = await this.readTiled(
+        runtime,
+        width,
+        height,
+        { ...options, region: regionOf(width, height, viewport) },
+        (rect) => this.readHdrImage(rect.x, rect.y, rect.width, rect.height),
+        (length) => new Float32Array(length),
+        // the setting on the draw pass of the context's passes (made again on a change)
+        () => this.drawPass.setExtended(true),
+      );
+      return { array: data, width: w, height: h };
+    } finally {
+      this.drawPass.setExtended(false);
+    }
+  }
+
+  /**
+   * The frame read by `read`, whole or as tiles (`getPixels`), with the targets kept until read (`holdingTargets`);
+   * `beforeRender` before each render (a setting on the draw pass, made again after a context change)
+   */
+  private readTiled<T extends Uint8Array | Float32Array>(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    options: (ImagePixelsOptions & ImageReadOptions) | undefined,
+    read: (rect: ImageRect) => Promise<T>,
+    create: (length: number) => T,
+    beforeRender?: () => void,
+  ): Promise<{ data: T; width: number; height: number; grid: ImageTileGrid }> {
     const region = options?.region ?? { x: 0, y: 0, width, height };
     const device = ImagePass.maxTargetSize(this.graphics);
     const maxSide = Math.min(options?.maxTargetSize ?? device, device);
@@ -445,64 +686,255 @@ export class ImagePass {
     );
     const grid = ImageTiles.grid(width, height, maxSide, overlap);
 
-    if (grid.tiles.length === 1) {
-      await options?.onTile?.(0, 1);
-      const data = await this.renderAndRead(runtime, width, height, region);
-      return { data, width: region.width, height: region.height, grid };
-    }
+    return this.holdingTargets(async () => {
+      try {
+        if (grid.tiles.length === 1) {
+          await options?.onTile?.(0, 1);
+          const data = await this.renderAndRead(runtime, width, height, region, read, beforeRender);
+          return { data, width: region.width, height: region.height, grid };
+        }
 
-    const out = new Uint8Array(region.width * region.height * 4);
-    const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
-    try {
-      for (let i = 0; i < tiles.length; ++i) {
-        const { inner, outer } = tiles[i];
-        await options?.onTile?.(i, tiles.length);
-        Camera.setCrop(this._crop, width, height, outer.x, outer.y);
-        const pixels = await this.renderAndRead(runtime, outer.width, outer.height, {
-          x: 0,
-          y: 0,
-          width: outer.width,
-          height: outer.height,
-        });
-        ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
+        const out = create(region.width * region.height * 4);
+        const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
+        try {
+          for (let i = 0; i < tiles.length; ++i) {
+            const { inner, outer } = tiles[i];
+            await options?.onTile?.(i, tiles.length);
+            Camera.setCrop(this._crop, width, height, outer.x, outer.y);
+            const rect = { x: 0, y: 0, width: outer.width, height: outer.height };
+            const pixels = await this.renderAndRead(runtime, outer.width, outer.height, rect, read, beforeRender);
+            ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
+          }
+        } finally {
+          this._crop.enabled = false;
+        }
+        return { data: out, width: region.width, height: region.height, grid };
+      } finally {
+        // the largest read: the region where whole, else at most a tile's
+        const read = grid.tiles.length === 1 ? region.width * region.height : maxSide * maxSide;
+        if (options?.release || read > MaxKeptReadPixels) {
+          this.reader?.dispose();
+          this.reader = undefined;
+        }
       }
-    } finally {
-      this._crop.enabled = false;
-    }
-    return { data: out, width: region.width, height: region.height, grid };
+    });
   }
 
-  /** Renders at `width` × `height` and reads `rect`, not premultiplied; a read across a context change renders again */
-  private async renderAndRead(runtime: RuntimeContext, width: number, height: number, rect: ImageRect) {
+  /** Renders at `width` × `height` and reads `rect` by `read`; a read across a context change renders again */
+  private async renderAndRead<T>(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    rect: ImageRect,
+    read: (rect: ImageRect) => Promise<T>,
+    beforeRender?: () => void,
+  ): Promise<T> {
     // a read in flight while the context changes (it may fail with the previous one) renders again on the new one
     for (let changes = 0; ; ++changes) {
       const version = this.contextVersion;
       this.setSize(width, height);
-      await this.render(runtime);
-      let array: Uint8Array;
+      beforeRender?.();
+      await this.renderUnreleased(runtime);
+      let array: T;
       try {
-        array = await this.graphics.readRenderTarget(this.colorTarget, rect.x, rect.y, rect.width, rect.height);
+        array = await read(rect);
       } catch (e) {
         if (version === this.contextVersion || changes >= MaxContextChanges) throw e;
         continue;
       }
       if (version !== this.contextVersion && changes < MaxContextChanges) continue;
-      PixelData.divideByAlpha(PixelData.create(array, rect.width, rect.height));
       return array;
     }
   }
 
-  async getImageData(
+  /**
+   * The rendered image's rectangle as `readImage`, half-float: the copy into a half-float target (straight alpha, rows
+   * top-down), read whole as floats (`GraphicsContext.readTextureData`), the rectangle taken on the CPU
+   */
+  private async readHdrImage(x: number, y: number, width: number, height: number) {
+    const { graphics } = this;
+    const source = this.colorTarget.texture;
+    const unpremultiply = this.props.transparentBackground;
+    const type = getHdrColorType(graphics);
+    if (!this.readTargetHdr) {
+      this.readTargetHdr = this.targets.createRenderTarget(this._width, this._height, 'none', type);
+    }
+    const target = this.readTargetHdr;
+    // the light above white kept where unpremultiplied (the copy's own: `readImage`'s clamps)
+    if (!this.readCopyHdr) {
+      this.readCopyHdr = createCopyRenderable(graphics, source, false, {
+        unpremultiply,
+        unclamped: true,
+        topDown: true,
+      });
+    }
+    const copy = this.readCopyHdr;
+    ValueCell.update(copy.values.tColor, source);
+    ValueCell.update(copy.values.uTexSize, Vec2.set(copy.values.uTexSize.ref.value, this._width, this._height));
+    if (copy.values.dUnpremultiply.ref.value !== unpremultiply) {
+      ValueCell.update(copy.values.dUnpremultiply, unpremultiply);
+    }
+    copy.update();
+    const plan = (b: PassBuilder) => {
+      b.begin(target, { label: 'image hdr read copy' });
+      if (b.drawing) {
+        graphics.setViewport(0, 0, this._width, this._height);
+        graphics.setScissor(0, 0, this._width, this._height);
+      }
+      b.quad(copy, RenderState.Default);
+    };
+    const prepare = createPrepareBuilder(graphics, this.renderer);
+    plan(prepare);
+    await prepare.whenReady();
+    plan(this.targets.createRenderBuilder());
+    const data = await graphics.readTextureData(target.texture);
+    const out = new Float32Array(width * height * 4);
+    for (let row = 0; row < height; ++row) {
+      const from = ((y + row) * data.width + x) * 4;
+      out.set(data.array.subarray(from, from + width * 4), row * width * 4);
+    }
+    return out;
+  }
+
+  /**
+   * The image of `viewport` (top-left origin, of a `width` by `height` frame; the whole frame where none) as a
+   * `VideoFrame` of `init`, taken from a canvas on the device (`GraphicsContext.createCanvasOutput`): no readback, the
+   * frame stays on the GPU for the encoder. Opaque, the whole frame rendered and the viewport cut from it. Undefined
+   * where it can't be (WebGL, no `VideoFrame`, a transparent background, a frame past the render target's limit,
+   * `maxTargetSize`): read the image (`getImageData`, which tiles)
+   */
+  async getVideoFrame(
     runtime: RuntimeContext,
     width: number,
     height: number,
-    viewport?: Viewport,
-    options?: Omit<ImagePixelsOptions, 'region'>,
+    viewport: Viewport | undefined,
+    init: VideoFrameInit,
+  ): Promise<VideoFrame | undefined> {
+    if (typeof VideoFrame === 'undefined' || this.props.transparentBackground) return undefined;
+    if (Math.max(width, height) > ImagePass.maxTargetSize(this.graphics)) return undefined;
+    const w = viewport?.width ?? width;
+    const h = viewport?.height ?? height;
+    const x = viewport?.x ?? 0;
+    const y = viewport?.y ?? 0;
+    // the targets kept until copied
+    return await this.holdingTargets(() => this.renderVideoFrame(runtime, width, height, w, h, x, y, init));
+  }
+
+  private async renderVideoFrame(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    init: VideoFrameInit,
   ) {
-    const region = viewport
-      ? { x: viewport.x, y: viewport.y, width: viewport.width, height: viewport.height }
-      : { x: 0, y: 0, width, height };
-    const { data, width: w, height: h } = await this.getPixels(runtime, width, height, { ...options, region });
-    return new ImageData(new Uint8ClampedArray(data), w, h);
+    for (let changes = 0; ; ++changes) {
+      const version = this.contextVersion;
+      const { graphics } = this;
+      const output = (this.canvasOutput ??= graphics.createCanvasOutput?.(w, h));
+      if (!output) return undefined;
+      // the whole frame rendered and its part copied (as a screenshot reads it, `readImage`): what is laid out over
+      // the view (a background's gradient or image, a vignette, a shader background) cut from the frame, not fitted to
+      // the part
+      this.setSize(width, height);
+      output.setSize(w, h);
+      await this.renderUnreleased(runtime);
+      if (version !== this.contextVersion && changes < MaxContextChanges) continue;
+      // the copy's pipeline for the canvas's format ready (its texture taken again to draw: one taken before an await
+      // may have expired)
+      const copy = this.updateCanvasCopy(x, y);
+      const prepare = createPrepareBuilder(graphics, this.renderer);
+      this.planCanvasCopy(prepare, output.getTarget(), copy, w, h);
+      await prepare.whenReady();
+      if (version !== this.contextVersion && changes < MaxContextChanges) continue;
+      // drawn, submitted and taken in one task: the canvas's texture valid till it ends
+      this.planCanvasCopy(this.targets.createRenderBuilder(), output.getTarget(), copy, w, h);
+      graphics.flush();
+      return new VideoFrame(output.canvas, init);
+    }
+  }
+
+  /**
+   * the copy of the rendered image into the canvas (`getVideoFrame`): rows top-down, as a canvas's texture is; from
+   * (`x`, `y`) of the image on (its top-left: a crop's)
+   */
+  private updateCanvasCopy(x = 0, y = 0) {
+    const source = this.colorTarget.texture;
+    const copy = (this.canvasCopy ??= createCopyRenderable(this.graphics, source, false, { topDown: true }));
+    ValueCell.update(copy.values.tColor, source);
+    ValueCell.update(copy.values.uTexSize, Vec2.set(copy.values.uTexSize.ref.value, this._width, this._height));
+    ValueCell.update(copy.values.uTexOffset, Vec2.set(copy.values.uTexOffset.ref.value, x, y));
+    copy.update();
+    return copy;
+  }
+
+  /** the copy into the canvas's target, of `width` × `height` (the part of the image copied) */
+  private planCanvasCopy(
+    b: PassBuilder,
+    target: RenderTarget,
+    copy: CopyRenderable,
+    width = this._width,
+    height = this._height,
+  ) {
+    b.begin(target, { label: 'image canvas copy' });
+    if (b.drawing) {
+      this.graphics.setViewport(0, 0, width, height);
+      this.graphics.setScissor(0, 0, width, height);
+    }
+    b.quad(copy, RenderState.Default);
+  }
+
+  /**
+   * The rendered image's rectangle (top-left origin) as rgba8 with straight alpha, rows top to bottom: a copy on the
+   * GPU divides by alpha where the background is transparent (an opaque image is straight already) and stores the
+   * rows top-down, so the CPU neither divides nor flips
+   */
+  private async readImage(x: number, y: number, width: number, height: number) {
+    const { graphics } = this;
+    const source = this.colorTarget.texture;
+    const unpremultiply = this.props.transparentBackground;
+    if (!this.readTarget) this.readTarget = this.targets.createRenderTarget(this._width, this._height, 'none');
+    if (!this.readCopy) this.readCopy = createCopyRenderable(graphics, source, false, { unpremultiply, topDown: true });
+    const copy = this.readCopy;
+    ValueCell.update(copy.values.tColor, source);
+    ValueCell.update(copy.values.uTexSize, Vec2.set(copy.values.uTexSize.ref.value, this._width, this._height));
+    if (copy.values.dUnpremultiply.ref.value !== unpremultiply) {
+      ValueCell.update(copy.values.dUnpremultiply, unpremultiply);
+    }
+    copy.update();
+
+    // the copy's pipeline ready (WebGPU compiles it on first use), then drawn
+    const prepare = createPrepareBuilder(graphics, this.renderer);
+    this.planReadCopy(prepare);
+    await prepare.whenReady();
+    this.planReadCopy(this.targets.createRenderBuilder());
+
+    const reader = (this.reader ??= graphics.createTextureReader({ topDown: true }));
+    const array = new Uint8Array(new ArrayBuffer(width * height * 4));
+    const textures = [this.readTarget.texture];
+    if (reader.synchronous) {
+      reader.read(textures, x, y, width, height, [array]);
+      return array;
+    }
+    reader.start(textures, x, y, width, height);
+    // the copy done before polling: a read resolves right after, and nested timeouts are clamped to 4 ms
+    await graphics.waitForGpuCommandsComplete();
+    for (;;) {
+      const status = reader.check([array]);
+      if (status === 'resolved') return array;
+      if (status === 'failed') throw new Error('ImagePass: reading the image failed');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  private planReadCopy(b: PassBuilder) {
+    b.begin(this.readTarget!, { label: 'image read copy' });
+    if (b.drawing) {
+      this.graphics.setViewport(0, 0, this._width, this._height);
+      this.graphics.setScissor(0, 0, this._width, this._height);
+    }
+    b.quad(this.readCopy!, RenderState.Default);
   }
 }

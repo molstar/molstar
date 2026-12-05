@@ -5,13 +5,14 @@
  */
 
 import {
-  Canvas3DParams,
   type Canvas3DProps,
   DefaultCanvas3DParams,
+  getCanvas3DParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { Color } from '@molstar/core/util/color';
@@ -20,8 +21,10 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { CameraHelperProps } from '@molstar/graphics/canvas3d/helper/camera-helper';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
-import { WebGPUUnsupportedError } from '@molstar/graphics/gl/contexts/webgpu';
-import { type BackendInstance } from './backend.js';
+import { type WebGPUContext, WebGPUUnsupportedError } from '@molstar/graphics/gl/contexts/webgpu';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
+import { type BackendInstance, CanvasEffects } from './backend.js';
 import { DefaultTestSize, type SceneContext, type VisualTestCase } from './test-case.js';
 import { isWebGLContext } from '@molstar/graphics/gl/contexts/webgl';
 
@@ -57,11 +60,14 @@ export const BaseCanvasProps: PartialCanvas3DProps = {
   },
 };
 
+/** The canvas params with the post-processing of the effects the canvases list, those outside graphics among them */
+const CanvasParams = getCanvas3DParams(new EffectList(CanvasEffects));
+
 export function getTestCanvasProps(test: VisualTestCase): Canvas3DProps {
-  const base = PD.merge(Canvas3DParams, DefaultCanvas3DParams, BaseCanvasProps);
-  const merged = PD.merge(Canvas3DParams, base, test.canvasProps ?? {});
+  const base = PD.merge(CanvasParams, DefaultCanvas3DParams, BaseCanvasProps);
+  const merged = PD.merge(CanvasParams, base, test.canvasProps ?? {});
   // fills params of mapped values that were switched without giving all params
-  return PD.normalizeParams(Canvas3DParams, merged, 'all');
+  return PD.normalizeParams(CanvasParams, merged, 'all');
 }
 
 export interface RenderOutput {
@@ -160,6 +166,56 @@ function readCanvas(canvas: HTMLCanvasElement): ImageData {
   return ctx.getImageData(0, 0, copy.width, copy.height);
 }
 
+/**
+ * A texture as a host would make it, on the context or device, wrapped (`GraphicsContext.wrapTarget`): on WebGL the
+ * texture binding it changes restored (the context's cached state stays true)
+ */
+function createOutsideTarget(graphics: GraphicsContext, width: number, height: number) {
+  if (isWebGLContext(graphics)) {
+    const { gl } = graphics;
+    const previous = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+    const texture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D, previous);
+    const target = graphics.wrapTarget({ color: texture, width, height });
+    return {
+      target,
+      destroy: () => {
+        target.destroy();
+        gl.deleteTexture(texture);
+      },
+    };
+  }
+  const texture = (graphics as WebGPUContext).device.createTexture({
+    size: [width, height],
+    format: 'rgba8unorm',
+    usage: TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC,
+  });
+  const target = graphics.wrapTarget({ color: texture });
+  return {
+    target,
+    destroy: () => {
+      target.destroy();
+      texture.destroy();
+    },
+  };
+}
+
+/** The frame drawn into a texture from outside against the canvas's: bytes more than a level apart */
+function compareOutput(canvas: ImageData, output: ImageData): string[] {
+  let differ = 0;
+  let max = 0;
+  for (let i = 0; i < canvas.data.length; ++i) {
+    const d = Math.abs(canvas.data[i] - output.data[i]);
+    if (d > 1) differ += 1;
+    if (d > max) max = d;
+  }
+  return differ ? [`drawn into a texture from outside: ${differ} bytes off the canvas's, by ${max} at most`] : [];
+}
+
 /** the error of a release whose context was not restored (`releaseAndRestore`) */
 const NotRestored = 'not restored';
 
@@ -225,7 +281,10 @@ export async function renderTest(
     canvas3d.handleResize();
   }
 
-  context.setProps({ transparency: test.contextProps?.transparency ?? 'blended' });
+  context.setProps({
+    transparency: test.contextProps?.transparency ?? 'blended',
+    displayRange: test.contextProps?.displayRange ?? 'standard',
+  });
   // the case's time 0 (the renderer's `uTime`, of the animations): a capture without a tick of its own (the image pass)
   // would draw at the time the last case's tick left, another on each page (a WebGPU case's reference a webgl2 page's)
   const t0 = now();
@@ -282,23 +341,62 @@ export async function renderTest(
     // capturing would read from the released context: its error instead of the read's
     if (releaseErrors.includes(NotRestored)) throw new Error(releaseErrors.join('; '));
 
-    if (test.capture === 'canvas') {
-      for (let i = 0; i <= repeats; ++i) {
+    if (test.capture === 'canvas' || test.capture === 'output') {
+      // each frame drawn after one with the camera turned (`cameraMotion`), 16 ms before it: every repeat (draw
+      // lists) and the output's frames blurred as the first
+      const primeMotion = async (): Promise<now.Timestamp | undefined> => {
+        if (!test.cameraMotion) return undefined;
+        const camera = canvas3d.camera;
+        const { position, target, up } = camera.getSnapshot();
+        const turn = Mat4.fromRotation(Mat4(), test.cameraMotion.turn, up);
+        const offset = Vec3.transformMat4(Vec3(), Vec3.sub(Vec3(), position, target), turn);
+        camera.setState({ position: Vec3.add(Vec3(), target, offset) }, 0);
         await context.graphics.resources.pending.whenReady();
         canvas3d.requestDraw();
-        canvas3d.tick(now(), { isSynchronous: true });
-        if (i < repeats) await context.graphics.waitForGpuCommandsComplete();
-      }
+        const t = now();
+        canvas3d.tick(t, { isSynchronous: true });
+        await context.graphics.waitForGpuCommandsComplete();
+        camera.setState({ position: Vec3.clone(position) }, 0);
+        return (t + 16) as now.Timestamp;
+      };
+      const drawFrame = async () => {
+        for (let i = 0; i <= repeats; ++i) {
+          const frameTime = await primeMotion();
+          await context.graphics.resources.pending.whenReady();
+          canvas3d.requestDraw();
+          canvas3d.tick(frameTime ?? now(), { isSynchronous: true });
+          if (i < repeats) await context.graphics.waitForGpuCommandsComplete();
+        }
+      };
+      await drawFrame();
       // in the task of the frame: a WebGPU canvas keeps its image only until it is presented; what the task recorded
       // submitted first (WebGPU submits it in a microtask, after this read: a multi-sampled frame read blank)
       context.graphics.flush();
-      const image = readCanvas(canvas);
+      let image = readCanvas(canvas);
       await context.graphics.waitForGpuCommandsComplete();
+      const outputErrors: string[] = [];
+      if (test.capture === 'output') {
+        const outside = createOutsideTarget(context.graphics, canvas.width, canvas.height);
+        try {
+          canvas3d.setOutput(outside.target);
+          // the pipelines of the output's format (WebGPU: the canvas's may differ), as frames into it draw them
+          await canvas3d.prepare();
+          await drawFrame();
+          const bytes = await context.graphics.readRenderTarget(outside.target, 0, 0, canvas.width, canvas.height);
+          const output = new ImageData(new Uint8ClampedArray(bytes), canvas.width, canvas.height);
+          outputErrors.push(...compareOutput(image, output));
+          image = output;
+        } finally {
+          canvas3d.setOutput('drawing-buffer');
+          outside.destroy();
+        }
+      }
       return {
         image,
         errors: [
           ...interactErrors,
           ...releaseErrors,
+          ...outputErrors,
           ...instance.takeErrors(),
           ...log.errors,
           ...(test.checkImage?.(image) ?? []),

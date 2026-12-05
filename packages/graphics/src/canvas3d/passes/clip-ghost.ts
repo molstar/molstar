@@ -12,35 +12,20 @@ import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { Renderer } from '@molstar/graphics/gl/renderer';
+import { type ColorSpace, colorToVec3, type Renderer } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import { Color } from '@molstar/core/util/color';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ICamera } from '../camera.js';
 import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+import { ClipGhostParams, ClipGhostOptionParams, type ClipGhostProps, type ClipGhostOption } from './params.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/clip-ghost.glsl-programs.js';
+import './programs/clip-ghost.wgsl-programs.js';
 
-export const ClipGhostParams = {
-  color: PD.Color(Color(0x8c8c8c)),
-  alpha: PD.Numeric(0.15, { min: 0, max: 1, step: 0.01 }, { description: 'Opacity of the ghost.' }),
-  edgeAlpha: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }, { description: 'Opacity of the ghost’s edges.' }),
-  resolution: PD.Numeric(
-    0.5,
-    { min: 0.25, max: 1, step: 0.25 },
-    { description: 'Resolution of the ghost relative to the drawing buffer (a ghost is faint, its cost per pixel).' },
-  ),
-};
-export type ClipGhostProps = PD.Values<typeof ClipGhostParams>;
-
-export const ClipGhostOptionParams = PD.MappedStatic(
-  'off',
-  { on: PD.Group(ClipGhostParams), off: PD.Group({}) },
-  { cycle: true, description: 'What the clip objects remove drawn as a faint ghost: a tint and its edges.' },
-);
-export type ClipGhostOption = PD.Values<{ clipGhost: typeof ClipGhostOptionParams }>['clipGhost'];
+export { ClipGhostParams, ClipGhostOptionParams, type ClipGhostProps, type ClipGhostOption };
 
 /** Of the ghost's distance in view space: a neighbor farther apart than this is across an edge */
 const EdgeDistance = 0.05;
@@ -155,6 +140,8 @@ export class ClipGhostPass {
     transparentDepth: Texture | null,
     transparentThreshold: number,
     props: ClipGhostProps,
+    /** the space the scene is in (`RendererProps.colorSpace`): the ghost's colour decoded where linear */
+    colorSpace: ColorSpace = 'display',
   ) {
     const { values } = this.renderable;
     let changed = false;
@@ -194,7 +181,7 @@ export class ClipGhostPass {
       ValueCell.updateIfChanged(values.uIsOrtho, camera.state.mode === 'orthographic' ? 1 : 0);
       ValueCell.updateIfChanged(values.uNear, camera.near);
       ValueCell.updateIfChanged(values.uFar, camera.far);
-      ValueCell.update(values.uColor, Color.toVec3Normalized(values.uColor.ref.value, props.color));
+      ValueCell.update(values.uColor, colorToVec3(values.uColor.ref.value, props.color, colorSpace));
       ValueCell.updateIfChanged(values.uAlpha, props.alpha);
       ValueCell.updateIfChanged(values.uEdgeAlpha, props.edgeAlpha);
     }

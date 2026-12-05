@@ -32,9 +32,7 @@ export const DenoiseSchema = {
 };
 
 /** The kernel of `Denoiser`, see `ComputeContext.prepareKernels` */
-export function getDenoiseKernels(): KernelRequest[] {
-  return [{ code: DenoiseKernel, schema: DenoiseSchema }];
-}
+export const DenoiseKernels: readonly KernelRequest[] = [{ code: DenoiseKernel, schema: DenoiseSchema }];
 
 export function isComputeDenoiseSupported(
   graphics: GraphicsContext,
@@ -65,6 +63,11 @@ export class Denoiser {
       outColor: ValueCell.create(output),
     };
     this.kernel = compute.createKernel(DenoiseKernel, DenoiseSchema, this.values);
+  }
+
+  /** The texture denoised (a view's running average) */
+  setColor(color: Texture) {
+    ValueCell.updateIfChanged(this.values.tColor, color);
   }
 
   run(threshold: number) {

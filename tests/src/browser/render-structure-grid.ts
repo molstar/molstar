@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Herman Bergwerf <post@hbergwerf.nl>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -20,6 +20,8 @@ import type { RepresentationContext } from '@molstar/graphics/repr/representatio
 import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
 import { StructureRepresentationProvider } from '@molstar/graphics/repr/structure/representation';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 // the registries start empty; these tests render with every built-in theme
 function createColorThemeRegistry() {
@@ -60,7 +62,7 @@ function main() {
 
   const canvas3ds: Canvas3D[] = [];
 
-  const canvas3dContext = createWebGLCanvas3DContext(canvas, new DefaultAssetManager());
+  const canvas3dContext = createWebGLCanvas3DContext(canvas, new DefaultAssetManager(), { passes: DefaultPasses });
   resizeCanvas(canvas, parent, canvas3dContext.pixelScale);
   canvas3dContext.syncPixelScale();
 
@@ -113,7 +115,7 @@ async function addViewer(
   const file = await parseSdf(await downloadPubChemSdf(cid));
   const models = await trajectoryFromSdf(file.compounds[0]).run();
   const structure = Structure.ofModel(models.representative);
-  const canvas3d = Canvas3D.create(ctx, { viewport });
+  const canvas3d = Canvas3D.create(ctx, { viewport }, {}, { effects: DefaultCanvasEffects });
   canvas3d.requestResize();
 
   const repr = getRepr(BallAndStickRepresentationProvider, reprCtx);

@@ -5,6 +5,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import fs from 'fs';
 import type { PNG } from 'pngjs'; // Only import type here, the actual import must be provided by the caller
 
@@ -34,8 +36,19 @@ export class HeadlessPluginContext extends PluginContext {
     renderer?: HeadlessScreenshotHelper,
   ) {
     super(spec);
-    this.renderer = renderer ?? new HeadlessScreenshotHelper(externalModules, canvasSize, undefined, rendererOptions);
+    // the canvas draws the plugin's effects and passes (those of its registry entries), or those given (as `create`)
+    this.renderer =
+      renderer ??
+      new HeadlessScreenshotHelper(externalModules, canvasSize, undefined, {
+        ...rendererOptions,
+        effects: rendererOptions?.effects ?? this.canvas3dEffects,
+        passes: rendererOptions?.passes ?? this.canvas3dPasses,
+      });
     (this.canvas3d as Canvas3D) = this.renderer.canvas3d;
+    // a renderer made before (`create`): the plugin's are the canvas's, filled by the registry entries at `init`
+    (this as { canvas3dEffects: EffectList }).canvas3dEffects = this.renderer.canvas3d.effects;
+    const passes = this.renderer.canvas3dContext?.passes.set;
+    if (passes) (this as { canvas3dPasses: PassRegistry }).canvas3dPasses = passes;
     // its props (transparency, pick scale) are set through the plugin (`setCanvas3DContextProps`, state snapshots)
     (this.canvas3dContext as Canvas3DContext | undefined) = this.renderer.canvas3dContext;
     // told as the viewer's would be: behaviors waiting for a canvas (one following the camera) get this one
@@ -49,7 +62,12 @@ export class HeadlessPluginContext extends PluginContext {
     canvasSize: { width: number; height: number } = { width: 640, height: 480 },
     rendererOptions?: HeadlessScreenshotHelperOptions,
   ) {
-    const renderer = await HeadlessScreenshotHelper.create(externalModules, canvasSize, rendererOptions);
+    // empty: the spec's registry entries list them (`PluginContext.canvas3dEffects`, `canvas3dPasses`)
+    const renderer = await HeadlessScreenshotHelper.create(externalModules, canvasSize, {
+      ...rendererOptions,
+      effects: rendererOptions?.effects ?? new EffectList(),
+      passes: rendererOptions?.passes ?? new PassRegistry(),
+    });
     return new HeadlessPluginContext(externalModules, spec, canvasSize, rendererOptions, renderer);
   }
 
@@ -97,7 +115,7 @@ export class HeadlessPluginContext extends PluginContext {
   ): Promise<JpegBufferRet> {
     const task = Task.create('Render Screenshot', async (ctx) => {
       this.canvas3d!.commit(true);
-      return await this.renderer.getImageJpeg(ctx, imageSize, props);
+      return await this.renderer.getImageJpeg(ctx, imageSize, props, jpegQuality);
     });
     return this.runTask(task);
   }

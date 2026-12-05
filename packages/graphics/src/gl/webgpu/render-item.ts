@@ -102,7 +102,8 @@ function createVariantProgram(
   };
   const unsupported = wgsl.getUnsupported?.(variantDefines);
   if (unsupported) notSupported(`${unsupported} of '${shaderCode.name}'`);
-  return ctx.programs.get(shaderCode.name, resolveWgslSource(wgsl.source, variantDefines), variantDefines, schema);
+  const source = resolveWgslSource(wgsl.source, variantDefines);
+  return ctx.programs.get(shaderCode.name, source, variantDefines, schema, wgsl.fragmentLines);
 }
 
 const getNextProgramItemId = idFactory();

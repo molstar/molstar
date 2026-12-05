@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -7,7 +7,8 @@
 
 import type * as React from 'react';
 import { throttleTime } from 'rxjs';
-import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { Canvas3DContext, type Canvas3DParams, getCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { canvasSettingsKey, limitCanvasSettings } from './viewport/canvas-features.js';
 import { PluginCommands } from '@molstar/plugin/commands';
 import type { LeftPanelTabName } from '@molstar/plugin/layout';
 import { StateTransform } from '@molstar/core/state';
@@ -200,13 +201,32 @@ class DataIcon extends PluginUIComponent<{ set: (tab: LeftPanelTabName) => void 
 }
 
 class FullSettings extends PluginUIComponent {
+  /**
+   * the canvas params of the effects listed (`getCanvas3DParams`), the passes not composed hidden and what the device
+   * can't draw disabled (`limitCanvasSettings`), made again when the list, the passes or the backend change
+   */
+  private params: { key: string; params: typeof Canvas3DParams } | undefined;
+
+  private getParams() {
+    const effects = this.plugin.canvas3dEffects;
+    const key = `${effects.version}|${canvasSettingsKey(this.plugin)}`;
+    if (this.params?.key !== key) {
+      const params = getCanvas3DParams(effects);
+      limitCanvasSettings(this.plugin, [
+        params as unknown as Record<string, PD.Any>,
+        params.postprocessing.params as unknown as Record<string, PD.Any>,
+      ]);
+      this.params = { key, params };
+    }
+    return this.params.params;
+  }
+
   private setSettings = (p: { param: PD.Base<any>; name: string; value: any }) => {
     PluginCommands.Canvas3D.SetSettings(this.plugin, { settings: { [p.name]: p.value } });
   };
 
   private setCanvas3DContextProps = (p: { param: PD.Base<any>; name: string; value: any }) => {
-    this.plugin.canvas3dContext?.setProps({ [p.name]: p.value });
-    this.plugin.events.canvas3d.settingsUpdated.next(void 0);
+    this.plugin.setCanvas3DContextProps({ [p.name]: p.value });
   };
 
   componentDidMount() {
@@ -232,7 +252,7 @@ class FullSettings extends PluginUIComponent {
           <>
             <SectionHeader title="Viewport" />
             <ParameterControls
-              params={Canvas3DParams}
+              params={this.getParams()}
               values={this.plugin.canvas3d.props}
               onChange={this.setSettings}
             />

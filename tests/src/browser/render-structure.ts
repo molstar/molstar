@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -32,6 +32,8 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { MembraneOrientationProvider } from '@molstar/anvil-extension/prop';
 import { MembraneOrientationRepresentationProvider } from '@molstar/anvil-extension/representation';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 // the registries start empty; these tests render with every built-in theme
 function createColorThemeRegistry() {
@@ -55,8 +57,8 @@ parent.appendChild(canvas);
 
 const assetManager = new DefaultAssetManager();
 
-const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager);
-const canvas3d = Canvas3D.create(canvas3dContext);
+const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager, { passes: DefaultPasses });
+const canvas3d = Canvas3D.create(canvas3dContext, {}, {}, { effects: DefaultCanvasEffects });
 resizeCanvas(canvas, parent, canvas3dContext.pixelScale);
 canvas3dContext.syncPixelScale();
 canvas3d.requestResize();

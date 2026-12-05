@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Resolving an image request (plugin › Canvas › Image, step 1): its size in pixels (a preset, a custom size, a print
@@ -27,10 +28,19 @@ export interface ImageRequest {
   transparent?: boolean;
   /** Drawn into the pixels at the frame's resolution. */
   overlays?: { axes?: boolean; scale?: boolean; legend?: boolean };
-  /** 'rgba': raw pixels, for an encoder of the host's (video). */
-  format?: 'png' | 'jpeg' | 'webp' | 'rgba';
-  /** JPEG, WebP; default `DefaultImageQuality` (v5's 0.9). */
+  /**
+   * 'rgba': raw pixels, for an encoder of the host's (video). 'jpeg-hdr': a JPEG with a gain map (v5's JPEG HDR): the
+   * standard image, and the light above white kept for an HDR screen; a plain JPEG where nothing is brighter than white
+   * or the device has no half-float images (`struct.export.no-hdr`).
+   */
+  format?: 'png' | 'jpeg' | 'webp' | 'rgba' | 'jpeg-hdr';
+  /** JPEG, WebP, JPEG HDR; default `DefaultImageQuality` (v5's 0.9). */
   quality?: number;
+  /**
+   * JPEG HDR: the most light above white kept, a multiple of white (1.5–16; default `DefaultHdrHeadroom`, v5's 4: two
+   * stops); brighter light is clipped.
+   */
+  headroom?: number;
   /**
    * The path tracer, when the look's illumination is on (v5's screenshot options): `extraIterations` doubles its
    * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`),
@@ -42,6 +52,9 @@ export interface ImageRequest {
 
 /** PNG bytes or raw RGBA (`Uint8Array`), JPEG and WebP from the browser's encoder (`Blob`). */
 export type ImageResult = Blob | Uint8Array;
+
+/** JPEG HDR's headroom when the request gives none (v5's `HdrHeadroomParam`). */
+export const DefaultHdrHeadroom = 4;
 
 /** A dry run of `export.image`: resolved, not rendered. */
 export interface ExportPlan {
@@ -147,7 +160,9 @@ export function peakBytes(w: number, h: number, req: ImageRequest, grid: { tiles
   const format = req.format ?? 'png';
   const rows = (w * 4 + 1) * h;
   const png = format === 'png' ? rows + 50 + Math.floor(rows * 1.1) : format === 'rgba' ? 0 : frame;
-  return frame + tile + crop + png;
+  // JPEG HDR: the frame again as floats (and a tile of them), its crop, the gain map and its log2 gains
+  const hdr = format === 'jpeg-hdr' ? (frame + tile + crop) * 4 + frame + w * h * 12 : 0;
+  return frame + tile + crop + png + hdr;
 }
 
 /** The request resolved, or why not (an `invalid` run's refusal with the bound). */

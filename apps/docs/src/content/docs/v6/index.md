@@ -27,6 +27,9 @@ These are the v6 pages written so far. For everything else, see the [v5 document
 
 - The [Struct\* viewer](/struct-viewer/beta/) is the new viewer; its documentation (running it, embedding it, extending
   it) is in the [UI Storybook](/ui-storybook/), under Struct\* › Viewer › Docs.
+- The graphics pages cover code that draws next to Mol\* or into its frames:
+  [driving the canvas](/docs/v6/graphics/host-sync/) from a host's loop and following its frames, and
+  [composition](/docs/v6/graphics/composition/) with a renderer of the host's own.
 - [Representations](/docs/v6/representations/blob-surface/): so far the blob surface, its grouping methods and
   parameters.
 - The [Mol\* repository](https://github.com/molstar/molstar) holds the v6 sources, with design notes and plans in its

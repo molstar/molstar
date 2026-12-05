@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The Export view's models (viewer › Export), DOM-free: the image's options as v5's screenshot and the design have them
@@ -24,6 +25,7 @@ import {
   pickParams,
   type CropBox,
   type CropHandle,
+  AllFormats,
   convertPrint,
   dragCrop,
   Formats,
@@ -31,6 +33,7 @@ import {
   ImageParams,
   type ImageValues,
   imageParams,
+  isJpeg,
   type PrintSize,
   type PrintUnit,
   type Resolution,
@@ -50,11 +53,12 @@ export interface ExportPorts {
 }
 
 /** The request's options a view may leave out, each cleared when it does (`ExportModel.edit` merges). */
-const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality' | 'illumination'> = {
+const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality' | 'headroom' | 'illumination'> = {
   crop: undefined,
   transparent: undefined,
   overlays: undefined,
   quality: undefined,
+  headroom: undefined,
   illumination: undefined,
 };
 
@@ -64,6 +68,8 @@ export {
   Resolutions,
   type ImageFormat,
   Formats,
+  AllFormats,
+  isJpeg,
   type PrintUnit,
   type PrintSize,
   type CropBox,
@@ -129,6 +135,8 @@ export class ExportImageModel {
   readonly print = new State<PrintSize>({ width: 180, height: 120, unit: 'mm', dpi: 300 });
   readonly format = new State<ImageFormat>('png');
   readonly quality = new State(0.9);
+  /** JPEG HDR's headroom (v5's 4). */
+  readonly headroom = new State(4);
   readonly transparent = new State(false);
   readonly axes = new State(false);
   readonly scale = new State(false);
@@ -189,14 +197,14 @@ export class ExportImageModel {
       maxWaitMs: options.maxWaitMs ?? 2000,
       previewPx: options.previewPx ?? 320,
       debounceMs: options.debounceMs ?? 300,
-      formats: options.formats ?? ['png', 'jpeg', 'webp'],
+      formats: options.formats ?? AllFormats,
     };
     // the look's illumination on: the path tracer's options go with the request
     const lookState = (plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
       'main',
     );
     this.#lit = lookState ? derive(lookState, (l) => !!l.illumination?.on) : new State(false);
-    const params = imageParams(options.formats ?? ['png', 'jpeg', 'webp']);
+    const params = imageParams(options.formats ?? AllFormats);
     this.form = new ParamsFormModel(params, PD.getDefaultValues(params), {
       onChange: (v, changed) => this.#fromForm(v, changed),
     });
@@ -218,6 +226,7 @@ export class ExportImageModel {
         print: this.print,
         format: this.format,
         quality: this.quality,
+        headroom: this.headroom,
         transparent: this.transparent,
         axes: this.axes,
         scale: this.scale,
@@ -243,7 +252,8 @@ export class ExportImageModel {
           size,
           format: v.format,
           ...(v.format !== 'png' ? { quality: v.quality } : {}),
-          ...(v.transparent && v.format !== 'jpeg' ? { transparent: true } : {}),
+          ...(v.format === 'jpeg-hdr' ? { headroom: v.headroom } : {}),
+          ...(v.transparent && !isJpeg(v.format) ? { transparent: true } : {}),
           ...(Object.keys(overlays).length ? { overlays } : {}),
           ...(v.autoCrop ? { crop: 'auto' as const } : v.crop ? { crop: { ...v.crop } } : {}),
           ...(v.lit ? { illumination: { ...v.illumination } } : {}),
@@ -473,6 +483,7 @@ export class ExportImageModel {
     });
     this.format.set(v.format);
     this.quality.set(v.quality);
+    this.headroom.set(v.headroom);
     this.transparent.set(v.transparent);
     this.axes.set(v.axes);
     this.scale.set(v.scale);
@@ -581,7 +592,7 @@ export class ExportImageModel {
   /** The file's name: the Name, else `molstar-image`, with the format's extension. */
   fileName(): string {
     const base = this.name.value.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'molstar-image';
-    return `${base}.${this.format.value === 'jpeg' ? 'jpg' : this.format.value}`;
+    return `${base}.${isJpeg(this.format.value) ? 'jpg' : this.format.value}`;
   }
 
   /** Renders through `export.image` (the one image path). */
@@ -597,7 +608,7 @@ export class ExportImageModel {
     if (this.autoCrop.value) await this.settled();
     const bytes = await this.render();
     const name = this.fileName();
-    await this.ports.save({ name, bytes, type: `image/${this.format.value}` });
+    await this.ports.save({ name, bytes, type: `image/${isJpeg(this.format.value) ? 'jpeg' : this.format.value}` });
     return `Saved ${name}`;
   }
 

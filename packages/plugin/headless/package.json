@@ -45,6 +45,8 @@
     "@molstar/test-harness": "workspace:*",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
+    "@molstar/screen-effects-extension": "workspace:*",
+    "@molstar/shader-backgrounds-extension": "workspace:*",
     "typescript": "catalog:"
   },
   "peerDependencies": {

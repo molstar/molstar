@@ -542,6 +542,100 @@ the current props don't draw into is released (see Lazy texture storage), also o
 last render. `Texture` and `Renderbuffer` have `releaseStorage`, `Framebuffer` has `getAttachments`; custom
 implementations add them.
 
+## Pass output
+
+The passes take where the finished image goes from `RenderContext.output` (`'drawing-buffer'`, a `RenderTarget`, or
+none: the image stays in the passes' targets) instead of a `toDrawingBuffer` argument: `DrawPass.render`, `plan` and
+`prepare` (`skipMarking` and `asIfMarked` move up one), `MultiSampleHelper.render` and `plan`, `MultiSamplePass.render`
+and `plan`, `IlluminationPass.render` and `plan`. `PostprocessingPass.render` lost its always-false `toDrawingBuffer`.
+`MarkingPresentOptions.toDrawingBuffer` is `output`. `AntialiasingPass.render` takes a target (its own `target` when
+`undefined`) instead of `boolean | RenderTarget`, and `CasPass`, `DofPass`, `FxaaPass` and `SmaaPass` `render` take an
+explicit target, `'drawing-buffer'` included, instead of `undefined` for the drawing buffer. `GraphicsContext` has new members, which custom implementations add: `wrapTarget` (a render target over a target from
+outside), `hostDraw` (a host's draw into a target, `HostDrawTarget`), `invalidateState` (the cached state forgotten),
+`rawTexture` (a texture's platform handle), `beginFrame` and `endFrame` (a frame scope), `getCanvas` (the canvas
+presented in, none headless), `depthRangeConversion` (the clip depth's convention) and the optional
+`createCanvasOutput` (a canvas a video frame is taken from).
+
+## Output chain effects
+
+The output chain's effects are `ScreenEffect`s run by an `EffectChain` (`@molstar/graphics/canvas3d/effects/*`):
+`AntialiasingPass` is gone, `DrawPass.antialiasing` is `DrawPass.chain` (its `target` the chain's result where no
+output is given, `plan` in place of `render`, `isEnabled` with the scene). Antialiasing and sharpening are the effects
+`AntialiasingEffect` and `SharpeningEffect`; their props are unchanged (`PostprocessingParams.antialiasing` and
+`sharpening` are `AntialiasingParam` and `SharpeningParam`). `FxaaPass`, `SmaaPass` and `CasPass` `render` take an
+`EffectBuilder` instead of a `PassBuilder`. DOF is the effect `DofEffect` (`PostprocessingParams.dof` is `DofParam`):
+`DrawPass.dof` is gone and `DofPass` has no `target` (the chain's targets hold its result); `DofPass.render` takes an
+`EffectBuilder`. Bloom is a compose producer (`BloomProducer`, `PostprocessingParams.bloom` is `BloomParam`):
+`PostprocessingPass.bloom` is `PostprocessingPass.producers`, `PostprocessingPass.render` lost its `bloomEnable`, and
+`DrawPass.renderEmissiveBloom` is `renderEmissive`, drawing into a target given. Bloom's chain is a dual filter:
+`BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
+`DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, how far the glow reaches in heights of the image (default 0.035, at most 0.25;
+`radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
+default taken), `knee` is new and `strength` goes to 5. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
+producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
+and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
+are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.
+
+The effects drawn are the canvas's (`Canvas3D.effects`, an `EffectList`; `Canvas3DOptions.effects`, the fourth
+argument of `Canvas3D.create`, none where undefined: `DefaultCanvasEffects` lists the built-in ones); an effect not
+listed is not drawn, its value
+kept in `props` as given. `EffectChain` takes its effects in stage order (`EffectList.screen`) and draws those of
+`use`; `ComposeProducers` those of `use`. `limitToSupported` takes the effects (checked by their `programs` or
+`programsFor`) and names what it turned off by effect id (`dof`, `antialiasing`, was `depth of field`, `fxaa`);
+SSAO is checked too. `EffectList.add` counts an effect added again and `remove` drops it with the last removal, as the
+plugin's registries do.
+
+The plugin's canvas draws the effects its registry entries list (`PluginRegistryEntry.canvas3d.effects`,
+`PluginContext.canvas3dEffects`), none where no entry lists any: `DefaultRegistry` has `DefaultEffects`
+(`@molstar/plugin/registry/effects`, the built-in effects); a spec composing its own registry adds it to keep SSAO,
+shadows, outlines, bloom, DOF, antialiasing and sharpening. The settings of an effect not listed are kept and applied
+once it is. Snapshots are normalized by `normalizeCanvas3DProps` (the values of effects not listed kept), the full
+settings panel shows the listed effects (`getCanvas3DParams`) and the simple settings hide those not listed.
+
+The optional passes are a context's set (`PassRegistry`, `canvas3d/passes/pass-set`; `Canvas3DContext.Attribs.passes`,
+the fourth argument of `fromGraphicsWithoutCanvas`; none where undefined, `DefaultPasses`,
+`canvas3d/passes/default-passes`, lists every one):
+WBOIT, DPOIT, the volume pass, the clip ghost, illumination and multi-sampling, each absent one falling back as an
+unsupported one does. `Passes` and `DrawPass` take the registry (`Passes.set`, `DrawPass.passes`); `Passes.multiSample`
+and `Passes.illumination` are undefined where absent; `DrawPass.wboit`, `dpoit`, `volume` and `clipGhost` are getters
+made on first use, throwing where the set has no such pass (were fields); `DrawPass.getColorTarget` takes the render
+context (its scene and helper) and a phase (`EffectPhase`) instead of the scene; `ImagePass` takes the registry before
+the effects;
+`ShaderManager` and its `getRequired` and `ensureRequired` take it and the canvas's effects after it (what of the chain
+reads the transparent depth, `readsProduct`), as `PostprocessingPass.isTransparentDepthRequired` takes the chain's
+effects; the multi-sample helper is the pass's
+(`MultiSamplePass.createHelper`), not of the context parts. The plugin's context draws the passes its registry entries
+list (`PluginRegistryEntry.canvas3d.passes`, `PluginContext.canvas3dPasses`), none where no entry lists any:
+`DefaultRegistry` has `DefaultPasses` (`@molstar/plugin/registry/passes`); a spec composing its own registry adds it to
+keep them. The headless plugin's canvas draws the plugin's effects and passes (`HeadlessScreenshotHelperOptions.effects`
+and `passes`).
+
+A canvas or context made without a list draws no effect and no optional pass (`Canvas3D.create`'s `options.effects`,
+`Canvas3DContext.Attribs.passes`): `canvas3d.ts` imports neither default, so that a bundle composing none has none of
+their code. Pass `DefaultCanvasEffects` (`canvas3d/effects/default`) and `DefaultPasses`
+(`canvas3d/passes/default-passes`) for today's; the plugin gets them from its registry, `HeadlessScreenshotHelper` on
+its own defaults to both. An `ImagePass` without effects draws none; `limitToSupported` checks only the effects and
+passes given. The passes' params are in `canvas3d/passes/params` and the effects' values in `canvas3d/effects/params`
+(each pass and descriptor module re-exports its own); the checks of the props are functions there (`isSsaoEnabled`,
+`isBloomActive`, ...), the passes' statics calling them; `updateOcclusionUpsample` is in
+`canvas3d/passes/occlusion-upsample`; `MultiSamplePass.programs` is what multi-sampling's support is checked by. The
+compose program starts with occlusion off (the producer turns it on).
+
+The optional passes' programs are registered by the passes' modules (`canvas3d/passes/programs/*`, per backend), not
+by the backends' program tables: a program of a pass is known (`getGlslProgram`, `getWgslProgram`,
+`isProgramSupported`, on both backends: WebGL's checks the GLSL registry too, so a program of WGSL only is not drawn there) once the pass is imported (`DefaultPasses`, `DefaultCanvasEffects`, or the pass's
+module). App builds of one backend use `getBackendSetPlugin` with `getBackendSetAlias`.
+
+After a commit whose objects compile (programs, WebGPU pipelines), `Canvas3D` holds frames until that work settles, for at most 200 ms (`MaxCommitHoldMs`): a frame does not show the scene with the new objects missing, and `didDraw` comes that much later.
+
+## View history
+
+What the accumulating passes keep of a view across frames is the view's (`ViewHistory`, `canvas3d/view-history`;
+`RenderContext.history`, the pass's own where undefined), so that canvases sharing a context accumulate apart.
+`IlluminationPass.iteration` is `getIteration(history?)`; `shouldRender`, `restart` and the new `invalidateInput` take
+the view's history (the pass's own where undefined); `resetQuality` starts every view's adapted tracing quality over.
+`TracingPass.accumulateTarget` is the traced view's (`TracingHistory`, `use`).
+
 ## SSAO at half resolution
 
 `SsaoParams.resolutionScale` defaults to 0.5 (was 1): the occlusion is computed at half the resolution of the drawing
@@ -1563,6 +1657,14 @@ instead of the first only, so a concatenated file now yields all its bytes. A me
 throws, among several as well as alone; trailing zero padding after the last member is skipped. A caller that relied
 on getting the first member's bytes alone, or partial bytes from a damaged file, gets the whole content or an error
 (Mol\*'s plugin fetch, core's assets and data source).
+
+## `GraphicsContext.getProgramStatus`
+
+`GraphicsContext` has `getProgramStatus(shaderCode)` (`@molstar/graphics/gl/context`): where the programs of a
+`ShaderCode` are on the context, `unused`, `compiling`, `ready`, or `error` with the compile errors (a runtime
+program's, `acquireRuntimeProgram`, in the lines of its fragment source; also where its source could not be
+preprocessed). An implementation of `GraphicsContext` outside Mol\* adds it. A WebGL program that fails to link no
+longer draws: its render items skip their draws instead of drawing with an invalid program.
 
 ## `@molstar/struct-plugin`'s root without the default spec
 

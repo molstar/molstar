@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Task } from '@molstar/core/task';
@@ -9,7 +10,7 @@ import type { Asset, AssetManager } from '../assets.js';
 import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeReadOptions } from '../assets-range.js';
 import { checkMaxBytes, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
-import { getFS } from './fs.js';
+import { fileUrlPath, getFS } from './fs.js';
 
 // The range reads' implementation (`_spec/assets.md` §10): `DefaultAssetManager.openRange`'s page stores
 // (`defaultRanges`) and `openRanges`' whole-asset fallback (`wholeReader`). Not published (`./util/internal/*` is not
@@ -460,7 +461,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
 
 /** A `file://` URL in Node.js: `stat` for the size (checked against `maxBytes`), then reads at an offset. */
 function nodeFileStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: number, onEmpty: () => void) {
-  const filename = asset.url.substring('file://'.length);
+  const filename = fileUrlPath(asset.url);
   const fs = getFS();
   const call = <T>(f: (cb: (err: Error | null, v: T) => void) => void) =>
     new Promise<T>((resolve, reject) => f((err, v) => (err ? reject(err) : resolve(v))));

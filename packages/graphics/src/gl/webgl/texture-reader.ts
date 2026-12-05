@@ -41,6 +41,7 @@ export function createWebGLTextureReader<F extends TextureReadFormat = 'rgba8'>(
 ): TextureReader<TextureReadArray<F>> {
   const { gl, resources, state } = ctx;
   const isFloat = options.format === 'r32f';
+  const topDown = !!options.topDown;
   const framebuffer = resources.framebuffer();
   const buffers: PixelPackBuffer[] = [];
 
@@ -91,8 +92,8 @@ export function createWebGLTextureReader<F extends TextureReadFormat = 'rgba8'>(
       endRenderPass(state);
       for (let i = 0; i < textures.length; ++i) {
         bind(textures[i]);
-        // the rectangle has a top-left origin, GL's a bottom-left one
-        const y = textures[i].getHeight() - topY - height;
+        // the rectangle has a top-left origin, GL's a bottom-left one (but for rows stored top-down)
+        const y = topDown ? topY : textures[i].getHeight() - topY - height;
         if (!isFloat) {
           ctx.readPixels(x, y, width, height, arrays[i]);
         } else if (readsRed && isWebGL2(gl)) {
@@ -102,7 +103,7 @@ export function createWebGLTextureReader<F extends TextureReadFormat = 'rgba8'>(
           ctx.readPixels(x, y, width, height, rgba);
           copyRed(rgba, arrays[i] as Float32Array, width * height);
         }
-        flipRows(arrays[i], width * texelLength, height);
+        if (!topDown) flipRows(arrays[i], width * texelLength, height);
       }
     },
     start: (textures, x, topY, width, height) => {
@@ -120,8 +121,8 @@ export function createWebGLTextureReader<F extends TextureReadFormat = 'rgba8'>(
             ? resources.pixelPack(readsRed ? 'r' : 'rgba', 'float')
             : resources.pixelPack('rgba', 'ubyte');
         }
-        // the rectangle has a top-left origin, GL's a bottom-left one
-        buffers[i].read(x, textures[i].getHeight() - topY - height, width, height);
+        // the rectangle has a top-left origin, GL's a bottom-left one (but for rows stored top-down)
+        buffers[i].read(x, topDown ? topY : textures[i].getHeight() - topY - height, width, height);
         byteCount += buffers[i].getByteCount();
       }
       fenceSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -144,7 +145,7 @@ export function createWebGLTextureReader<F extends TextureReadFormat = 'rgba8'>(
         } else {
           buffers[i].getSubData(arrays[i]);
         }
-        flipRows(arrays[i], readWidth * texelLength, readHeight);
+        if (!topDown) flipRows(arrays[i], readWidth * texelLength, readHeight);
       }
       deleteFence();
       return 'resolved';
