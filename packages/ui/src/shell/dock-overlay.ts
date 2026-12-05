@@ -27,6 +27,8 @@ export interface DockOverlayOptions {
   readonly zones: readonly DockZone[];
   /** The overlay's own place (client px): every box is drawn relative to it. */
   readonly origin: { readonly x: number; readonly y: number };
+  /** The overlay's width (px): a pill near its edge is kept inside it. */
+  readonly width?: number;
   /** Where a drop can go at all: outlined from the start. */
   readonly outlines: readonly Rect[];
   /** The main area (client px): a window at the pointer stays in it. */
@@ -52,6 +54,9 @@ function px(v: number): string {
   return s;
 }
 
+/** Half a pill's room (px): a box's centre closer than this to the overlay's edge aligns its pill with that edge. */
+const PillRoomPx = 120;
+
 function setFlag(el: Element, attr: string, on: boolean): void {
   if (on) el.setAttribute(attr, '');
   else el.removeAttribute(attr);
@@ -71,6 +76,21 @@ export class DockOverlay {
   #lit = -1;
   /** The compass shown (`null`: none yet, so the first frame writes it). */
   #owner: string | undefined | null = null;
+  /**
+   * The pill over a box (client px): centred on it, or near the overlay's edge aligned with the box's own edge, so it is
+   * never cut (the rail's slot at the shell's right edge).
+   */
+  #pillX(x: number, width: number): void {
+    const o = this.#o!;
+    const pill = this.#parts.pill;
+    const left = x - o.origin.x;
+    const centre = left + width / 2;
+    const end = o.width !== undefined && centre > o.width - PillRoomPx;
+    const start = !end && centre < PillRoomPx;
+    pill.setAttribute('data-anchor', end ? 'end' : start ? 'start' : 'centre');
+    pill.style.left = px(end ? Math.min(left + width, o.width! - 4) : start ? Math.max(left, 4) : centre);
+  }
+
   /** A window at the pointer: its rectangle (client px), written in place. */
   readonly float = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -195,7 +215,7 @@ export class DockOverlay {
       setFlag(preview, 'data-caret', caret);
       this.#place(preview, r.x, r.y, r.width, r.height);
       pill.textContent = z.label;
-      pill.style.left = px(r.x + r.width / 2 - o.origin.x);
+      this.#pillX(r.x, r.width);
       pill.style.top = px((caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6) - o.origin.y);
     } else if (floating) {
       setFlag(preview, 'data-caret', false);
@@ -205,7 +225,7 @@ export class DockOverlay {
       const at = z.guide ?? z.preview;
       const lift = z.owner !== undefined ? GuidePx + GuideGapPx : 0;
       pill.textContent = `${z.label}: ${z.reason}`;
-      pill.style.left = px(at.x + at.width / 2 - o.origin.x);
+      this.#pillX(at.x, at.width);
       pill.style.top = px(Math.max(o.origin.y, at.y - lift - 26) - o.origin.y);
     }
     if (appearing) {
@@ -228,6 +248,7 @@ export class DockOverlay {
     this.#place(this.#parts.preview, f.x, f.y, f.width, f.height);
     const pill = this.#parts.pill.style;
     pill.left = px(f.x + f.width / 2 - o.origin.x);
+    this.#parts.pill.setAttribute('data-anchor', 'centre');
     pill.top = px(f.y + 6 - o.origin.y);
   }
 

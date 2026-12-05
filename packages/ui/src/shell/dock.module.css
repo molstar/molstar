@@ -117,6 +117,15 @@
     color: var(--msui-text-muted);
     border: 1px solid var(--msui-line);
   }
+
+  /* Near the shell's edge: aligned with its box's edge, never cut. */
+  &[data-anchor="end"] {
+    transform: translateX(-100%);
+  }
+
+  &[data-anchor="start"] {
+    transform: none;
+  }
 }
 
 /* A ghost of the tab at the pointer's lower right, moved by one transform a frame. */

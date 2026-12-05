@@ -156,14 +156,16 @@ export function DockDrag(props: { shell: ShellModel }) {
   const show = (d: Drag, boxes: DockBoxes) => {
     const { dragged } = d.source;
     const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
-    const o = root.getBoundingClientRect();
+    // The overlay covers the shell (its containing block): drawn relative to the shell's box (hidden, it has none).
+    const o = boxes.shell;
     const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
     const outlines = boxes.groups.filter((g) => g.id !== draggedGroup).map((g) => g.box);
     if (boxes.content) outlines.push(boxes.content);
     if (boxes.rail) outlines.push(boxes.rail.box);
     overlay.begin({
       zones: d.zones,
-      origin: { x: o.left, y: o.top },
+      origin: { x: o.x, y: o.y },
+      width: o.width,
       outlines,
       main: boxes.main,
       windowSize: (lead && shell.view(lead)?.size) || DefaultWindowSize,

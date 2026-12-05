@@ -43,7 +43,9 @@ function geometry(m: () => Mounted) {
     const l = m().shell.layout.value;
     const r = ((): Rect => {
       const el = this;
-      if (el.matches('[data-msui-shell], [data-msui-dock]')) return Shell;
+      if (el.matches('[data-msui-shell]')) return Shell;
+      // The overlay, hidden until a drag starts: no box of its own (it is drawn relative to the shell's).
+      if (el.matches('[data-msui-dock]')) return Zero;
       if (el.matches('[data-msui-shell-main], [data-pane="content"]')) return Main;
       if (el.matches('nav')) return R(960, 0, 40, 600);
       if (el.matches('[data-rail-button]')) {
@@ -196,6 +198,16 @@ describe('dock-drag: a tab', () => {
     up(m, tab(m, 'Files'), [980, 96]);
     expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
     expect(status(m)).toBe('Moved Files: Into the rail, at the end');
+  });
+
+  it('a pill near the shell’s edge is aligned with its box’s edge, never cut', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [980, 96], false);
+    const pill = overlay(m).querySelector<HTMLElement>('[class*="pill"]')!;
+    expect(pill.textContent).toBe('Into the rail, at the end');
+    expect(pill.getAttribute('data-anchor')).toBe('end');
+    // The slot's preview ends at 996 (the rail 960–1000, 4 px in), inside the shell.
+    expect(pill.style.left).toBe('996px');
   });
 
   it('beside the content: a pane of the region', () => {

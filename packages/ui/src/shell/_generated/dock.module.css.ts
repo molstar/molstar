@@ -122,6 +122,14 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
     color: var(--msui-text-muted);
     border: 1px solid var(--msui-line);
   }
+
+  &[data-anchor="end"] {
+    transform: translateX(-100%);
+  }
+
+  &[data-anchor="start"] {
+    transform: none;
+  }
 }
 
 .msui-shell-dock-ghost {
