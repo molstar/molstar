@@ -567,7 +567,6 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
                   ? { icon: s.fold, unfold: s.fold === 'chevron-up', run: () => shell.toggleFold(id, { by: 'person' }) }
                   : undefined
               }
-              end={shell.folds.headerEnd}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );

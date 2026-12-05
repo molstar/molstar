@@ -462,10 +462,9 @@ keeps its state (a canvas is not rebuilt).
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
-  or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in the order `ShellOptions.headerEnd`
-  says: `fold-last` (default) or `close-last`. A group of one view shows both. Why: ✕ is the open view's (it hides it,
-  never folds), the fold the group's: two acts, two buttons; the button that puts a part away at the end the authors
-  asked for. Which is last is provisional (slice-1's look, gate 2).
+  or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in that order, for every app (no
+  option). A group of one view shows both; a `removable: false` view has no ✕. Why: ✕ is the open view's (it hides it,
+  never folds), the fold the group's: two acts, two buttons; the button that puts a part away is at the end.
 
 ### 3.2 The rail
 
@@ -495,12 +494,14 @@ keeps its state (a canvas is not rebuilt).
   and on a tab is the person's act; showing a view is no undo step, folding and unfolding are.
 - **Put back is always in reach**: every hidden view (not an on-demand one) has a Put back row the pointer reaches from
   a visible control in every layout. Every frame's ⋯ and pane menu end with **Put back ›** (`putBackMenu`), its submenu
-  every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) while anything is hidden;
-  where the rail is not drawn (no rail column, or `layout.rail` false), the main area's top-right corner has it
-  (`MainCorner`, before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of
-  them folds to its edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's
-  (Shift+F10 too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area
-  and its top overlay.
+  every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) only while a view is hidden
+  and no frame shows whose ⋯ could put it back (a group open: not folded, its column not folded or gone with the rail, a
+  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no rail
+  column, or `layout.rail` false), the main area's top-right corner has it on the same condition (`MainCorner`, before
+  the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of them folds to its
+  edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
+  the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
+  overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (», "Hide controls") ends the rail's foot; with
   `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
   top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in compact) shows them again. Why the words: v5's
@@ -865,6 +866,5 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to        | a list of `{ id, label, layout }`                          |
 | `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area                      | `handle`                                                   |
 | `ShellViewDef.removable`       | removable (unset)                               | the app says which views are its fixed frame; the person's ✕ never removes them | `false`: no ✕, no Remove row, `close` refused              |
-| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked                     | `close-last`                                               |
 | `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                            | `cancel`                                                   |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |

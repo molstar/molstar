@@ -126,14 +126,14 @@ export class ShellModel {
   readonly labels: ShellLabels;
   /** Unique among the models on a page: the view's element ids start with it (two shells, no clash). */
   readonly uid = `msui-shell-${nextShellId++}`;
-  /** How folds draw (shell §3.3, §7: `ShellOptions.bottomFold`, `headerEnd`). */
-  readonly folds: Readonly<Required<Pick<ShellOptions, 'bottomFold' | 'headerEnd'>>>;
+  /** How folds draw (shell §3.3, §7: `ShellOptions.bottomFold`). */
+  readonly folds: Readonly<Required<Pick<ShellOptions, 'bottomFold'>>>;
   /** What a drag dropped outside every target does (`ShellOptions.dropOutside`, shell §3.10). */
   readonly dropOutside: 'float' | 'cancel';
 
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
-    this.folds = { bottomFold: options.bottomFold ?? 'rail', headerEnd: options.headerEnd ?? 'fold-last' };
+    this.folds = { bottomFold: options.bottomFold ?? 'rail' };
     this.dropOutside = options.dropOutside ?? 'float';
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),

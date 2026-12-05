@@ -287,11 +287,6 @@ export interface ShellOptions {
    * main area; the handle when there is no rail) or `handle` (a small tab at the main area's bottom edge).
    */
   readonly bottomFold?: 'rail' | 'handle';
-  /**
-   * Which of ✕ and the fold button ends a docked view's header (shell §3.1): `fold-last` (default) or `close-last`.
-   * Provisional: kept or removed by the authors' answer at the look of slice-1.
-   */
-  readonly headerEnd?: 'close-last' | 'fold-last';
   /** A view dragged and dropped outside every target (shell §3.10): `float` (default), a window there; `cancel`. */
   readonly dropOutside?: 'float' | 'cancel';
 }

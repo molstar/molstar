@@ -601,33 +601,30 @@ describe('ShellView: the header’s order and its end (shell §3.1)', () => {
     m.dispose();
   });
 
-  it('a view with `removable: false` has no ✕ in either order, no Remove row, no Put back; the fold button stays', () => {
-    for (const headerEnd of ['fold-last', 'close-last'] as const) {
-      const m = mountShell([probeView('layers', { order: 1, removable: false }), probeView('notes', { order: 2 })], {
-        headerEnd,
-      });
-      m.shell.show('layers');
-      flush();
-      const frame = m.frame('layers')!;
-      expect(headerButtons(frame)).toEqual(['Layers: layout', 'Fold Layers']);
-      frame.querySelector('header')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-      const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
-      expect(rows).not.toContain('Remove from layout');
-      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      flush();
-      m.shell.show('notes');
-      flush();
-      expect(headerButtons(m.frame('notes')!)).toContain('Close Notes');
-      m.dispose();
-    }
+  it('a view with `removable: false` has no ✕, no Remove row, no Put back; the fold button stays', () => {
+    const m = mountShell([probeView('layers', { order: 1, removable: false }), probeView('notes', { order: 2 })]);
+    m.shell.show('layers');
+    flush();
+    const frame = m.frame('layers')!;
+    expect(headerButtons(frame)).toEqual(['Layers: layout', 'Fold Layers']);
+    frame.querySelector('header')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+    expect(rows).not.toContain('Remove from layout');
+    menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    m.shell.show('notes');
+    flush();
+    expect(headerButtons(m.frame('notes')!)).toContain('Close Notes');
+    m.dispose();
   });
 
-  it('`headerEnd: close-last` puts ✕ last; a folded lower group’s button unfolds it', () => {
-    const m = mountShell([...views(), probeView('notes', { order: 2 })], { headerEnd: 'close-last' });
+  it('the header ends ⋯, ✕, then the fold button, in every group; a group of one view shows both', () => {
+    const m = mountShell([...views(), probeView('notes', { order: 2 })]);
     m.shell.show('layers');
     m.shell.splitBelow('notes');
     flush();
-    expect(headerButtons(m.frame('layers')!)).toEqual(['Layers: layout', 'Fold Layers', 'Close Layers']);
+    expect(headerButtons(m.frame('layers')!)).toEqual(['Layers: layout', 'Close Layers', 'Fold Layers']);
+    expect(headerButtons(m.frame('notes')!)).toEqual(['Notes: layout', 'Close Notes', 'Fold Notes']);
     const lower = findView(m.shell.layout.value, 'notes')!.group.id;
     m.frame('notes')!.querySelector<HTMLElement>('[aria-label="Fold Notes"]')!.click();
     flush();
@@ -788,6 +785,37 @@ describe('ShellView: Put back is in reach in every layout (shell §3.1)', () => 
     flush();
     const more = m.frame('files')!.querySelector<HTMLElement>('[aria-label="Files: layout"]')!;
     expect(reach(m, more)).toEqual(['Put back Layers']);
+    m.dispose();
+  });
+
+  it('the Put back button only while no frame shows: a hidden view beside a showing frame has none', () => {
+    const putBackButton = (m: ReturnType<typeof mountShell>) =>
+      m.qa('[aria-label="Put back"]').filter((el) => !el.closest('[role="menu"]'));
+    const m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+    ]);
+    m.shell.show('files');
+    m.shell.close('layers', { by: 'person' });
+    flush();
+    // Layers is hidden, Files' frame shows (its ⋯ has Put back ›): no button in the rail's foot
+    expect(m.frame('files')).not.toBeNull();
+    expect(putBackButton(m)).toEqual([]);
+    // every frame gone: the button, and its row returns the view
+    m.shell.close('files', { by: 'person' });
+    m.shell.close('home', { by: 'person' });
+    flush();
+    expect(m.groupNode('left')!.getAttribute('data-shown')).toBe('false');
+    expect(putBackButton(m)).toHaveLength(1);
+    putBackButton(m)[0].click();
+    flush();
+    exactItem('Put back Layers')!.click();
+    flush();
+    expect(m.shell.layout.value.hidden).not.toContain('layers');
+    // Layers' frame shows again (Home and Files stay hidden, reached from its ⋯)
+    expect(m.frame('layers')).not.toBeNull();
+    expect(putBackButton(m)).toEqual([]);
     m.dispose();
   });
 });

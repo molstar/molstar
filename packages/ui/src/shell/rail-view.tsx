@@ -12,7 +12,7 @@ import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/co
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { railGroup } from './layout.js';
+import { allGroups, homeOf, inRegion, railGroup, type GroupNode, type ShellLayout } from './layout.js';
 import { fitRail, type RailEntry, railEntries } from './rail.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { putBackRows, railMenu } from './view-menu.js';
@@ -20,7 +20,7 @@ import { groupNode } from './dock-tree.js';
 import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-view.js';
 import { Badge, badgedLabel } from './badge.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
-import { containerFolded } from './folds.js';
+import { columnFolded, containerFolded, isFolded } from './folds.js';
 
 /**
  * The rail (shell §3.2): the rail group's views as a vertical tab list (head, strip, foot), the app's rail items by group,
@@ -273,9 +273,32 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   return rail;
 }
 
-/** Whether a hidden view is to put back (not an on-demand one: shell §3.1). */
+/**
+ * Whether the Put back button is needed (shell §3.1, §3.2): a hidden view is to put back (not an on-demand one) and no
+ * frame shows whose ⋯ could do it (every frame's ⋯ ends with Put back ›). A frame shows when a group that is open (not
+ * folded, its column not folded or gone with the rail) has a view that shows, a canvas alone in a pane (no header) not
+ * counted.
+ */
 function putBackShown(shell: ShellModel): ReadonlyState<boolean> {
-  return derive([shell.layout, shell.views], (l) => l.hidden.length > 0 && putBackRows(shell, l.hidden).length > 0);
+  return derive(
+    [shell.layout, shell.views, shell.absent],
+    (l) => l.hidden.length > 0 && putBackRows(shell, l.hidden).length > 0 && !frameShows(shell, l),
+  );
+}
+
+function frameShows(shell: ShellModel, l: ShellLayout): boolean {
+  const open = (g: GroupNode) => !g.fold && hasShown(shell, g);
+  const gone = (g: GroupNode) => {
+    const home = homeOf(l, g.id);
+    if (home === 'right' && (!l.rail || !railGroup(l))) return true;
+    return isFolded(l, g.id) || ((home === 'left' || home === 'right') && columnFolded(l, home, open));
+  };
+  return allGroups(l).some((g) => {
+    if (gone(g)) return false;
+    const shown = shownViews(shell, g);
+    if (shown.length === 0) return false;
+    return !(shown.length === 1 && shell.view(shown[0])?.canvas && inRegion(l, g.id));
+  });
 }
 
 /**

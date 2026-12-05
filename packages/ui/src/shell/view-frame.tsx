@@ -106,8 +106,6 @@ export interface ViewFrameProps {
   readonly onClose?: () => void;
   /** Its fold button (a docked group's, shell §3.1): `icon` toward where the group folds to. */
   readonly fold?: { readonly run: () => void; readonly icon: IconRef; readonly unfold?: boolean };
-  /** Which of ✕ and the fold button ends the header (`ShellOptions.headerEnd`, default `fold-last`). */
-  readonly end?: 'close-last' | 'fold-last';
   /**
    * Its Back, before the title, while `target` (the view it returns to) is set: a card opened from another returns
    * there (shell §3.6), named by where it goes.
@@ -136,8 +134,8 @@ export function ViewFrame(props: ViewFrameProps) {
   const title = shell.paneTitle(ref);
   const heading = def.heading ?? title;
   const landmark = props.placement === 'docked' || props.placement === 'sheet' || props.placement === 'stage';
-  // The header's end (shell §3.1): ✕ (the open view hidden where it is) and the fold button (the group folds), in the
-  // order `end` says, at the header's outer end.
+  // The header's end (shell §3.1): ✕ (the open view hidden where it is) and the fold button (the group folds), at the
+  // header's outer end, the fold button last.
   const closeButton = props.onClose ? (
     <Button
       variant="ghost"
@@ -245,7 +243,8 @@ export function ViewFrame(props: ViewFrameProps) {
               />
             </span>
           ) : null}
-          {props.end === 'close-last' ? [foldButton, closeButton] : [closeButton, foldButton]}
+          {closeButton}
+          {foldButton}
         </header>
         {props.body ?? viewBody(def, ctx)}
       </section>
