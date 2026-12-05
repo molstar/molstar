@@ -301,6 +301,9 @@ export class ImagePass {
     const canvasHeight = this.camera.viewport.height;
     const frameHeight = this._crop.enabled ? this._crop.fullHeight : this._height;
     this.helper.screen.pixelScale = canvasHeight > 0 ? frameHeight / canvasHeight : 1;
+    // multi-scale occlusion's levels as on the canvas, by the same scale: an image of twice the canvas's height runs
+    // them twice as large in its pixels, the device's pixel ratio aside
+    this.drawPass.postprocessing.ssao.screenScale = this.helper.screen.pixelScale;
     // the scale line at this camera (the image's size, not the canvas's)
     this.helper.scaleLine.update(this._camera, this.helper.screen.pixelRatio);
     // culled against no pyramid: the canvas's is of its last frame's view, and an image has no second phase to bring

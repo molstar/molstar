@@ -187,6 +187,27 @@ export function getLevelWindow(reach: number, spacing: number, texelsPerCssPixel
 }
 
 /**
+ * The canvas's CSS pixels as the multi-scale levels count them: SSAO texels per CSS pixel and the frame's height in CSS
+ * pixels, from the SSAO target's height (`texHeight`) over the drawing buffer's (`height`), the frame's height
+ * (`frameHeight`, a crop's whole frame), the device's pixel ratio and the screen scale (`SsaoPass.screenScale`: how many
+ * times taller the frame is than the canvas). An image of `n` times the canvas's height at scale `n` counts as the
+ * canvas, whatever the pixel ratio
+ */
+export function getCssPixels(
+  texHeight: number,
+  height: number,
+  frameHeight: number,
+  pixelRatio: number,
+  screenScale: number,
+) {
+  const devicePerCssPixel = pixelRatio * (screenScale > 0 ? screenScale : 1);
+  return {
+    texelsPerCssPixel: height > 0 ? (texHeight / height) * devicePerCssPixel : 1,
+    frameCssHeight: (frameHeight > 0 ? frameHeight : height) / devicePerCssPixel,
+  };
+}
+
+/**
  * How many lattice radii, `spacing` octaves apart, fit into the widest window (`getLevelWindow`: the smallest near
  * threshold, the tallest frame, or the least width): the levels a pixel runs, those outside a narrower window skipped
  * by their weight
@@ -198,6 +219,13 @@ export function getLevelCount(reach: number, spacing: number) {
 
 export class SsaoPass {
   private readonly graphics: GraphicsContext;
+
+  /**
+   * How many times taller the frame is than the canvas it shows (an image pass: its frame's height by the canvas's; the
+   * canvas: 1), as the screen layer's `pixelScale`: the multi-scale levels and their blur count CSS pixels of the
+   * canvas, so that an image looks as the canvas does whatever its size and the device's pixel ratio
+   */
+  screenScale = 1;
   static isEnabled(props: PostprocessingProps) {
     return props.enabled && props.occlusion.name !== 'off';
   }
@@ -602,11 +630,19 @@ export class SsaoPass {
       );
     }
 
-    // the multi-scale thresholds count CSS pixels, the pass's pixel size is an SSAO texel's: by the texels per drawing
-    // buffer pixel and the pixel ratio, so that the levels depend neither on the SSAO resolution nor the pixel ratio
-    // (down to 0.5 texels per CSS pixel, the default at a pixel ratio of 1; below it `NearTexels` raises the near end)
-    const texHeight = this.renderable.values.uTexSize.ref.value[1];
-    const texelsPerCssPixel = h > 0 ? (texHeight / h) * this.graphics.pixelRatio : 1;
+    // the multi-scale thresholds count CSS pixels of the canvas, the pass's pixel size is an SSAO texel's: by the
+    // texels per drawing buffer pixel, the pixel ratio and the screen scale, so that the levels depend neither on the
+    // SSAO resolution, the pixel ratio nor an image's size (down to 0.5 texels per CSS pixel, the default at a pixel
+    // ratio of 1; below it `NearTexels` raises the near end)
+    // the frame the field of view spans (`Camera.getFrame`), not the drawn part of a crop: the pixel sizes are the
+    // projection's, of the frame
+    const { texelsPerCssPixel, frameCssHeight } = getCssPixels(
+      this.renderable.values.uTexSize.ref.value[1],
+      h,
+      Camera.getFrame(tmpFrame, camera).height,
+      this.graphics.pixelRatio,
+      this.screenScale,
+    );
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
 
     if (props.multiScale.name === 'on') {
@@ -620,10 +656,6 @@ export class SsaoPass {
       ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
       ValueCell.updateIfChanged(this.renderable.values.uSpacing, mp.spacing);
 
-      // the frame the field of view spans (`Camera.getFrame`), not the drawn part of a crop: the pixel sizes are the
-      // projection's, of the frame
-      const frameHeight = Camera.getFrame(tmpFrame, camera).height;
-      const frameCssHeight = (frameHeight > 0 ? frameHeight : h) / this.graphics.pixelRatio;
       const levelWindow = getLevelWindow(mp.reach, mp.spacing, texelsPerCssPixel, frameCssHeight);
       ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
       ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { getLevelCount, getLevelWindow, getMultiScaleProps, SsaoParams } from '../ssao.js';
+import { getCssPixels, getLevelCount, getLevelWindow, getMultiScaleProps, SsaoParams } from '../ssao.js';
 
 const Defaults = SsaoParams.multiScale.map('on').defaultValue;
 
@@ -89,5 +89,38 @@ describe('multi-scale level window', () => {
     expect(getLevelWindow(3, 3, 0.5, 8192).far).toBe(12000);
     // a small frame: at least `spacing + 2` octaves
     expect(getLevelWindow(3, 3, 0.5, 90).far).toBe(16 * 32);
+  });
+});
+
+describe('getCssPixels', () => {
+  const window = (texHeight: number, height: number, pixelRatio: number, screenScale: number) => {
+    const { texelsPerCssPixel, frameCssHeight } = getCssPixels(texHeight, height, height, pixelRatio, screenScale);
+    return getLevelWindow(Defaults.reach, Defaults.spacing, texelsPerCssPixel, frameCssHeight);
+  };
+
+  it('counts the canvas as its CSS pixels', () => {
+    expect(getCssPixels(300, 600, 600, 1, 1)).toEqual({ texelsPerCssPixel: 0.5, frameCssHeight: 600 });
+    expect(getCssPixels(600, 1200, 1200, 2, 1)).toEqual({ texelsPerCssPixel: 1, frameCssHeight: 600 });
+  });
+
+  it('gives an image at the screen scale the canvas level window, whatever its size and the pixel ratio', () => {
+    // a canvas 600 CSS pixels tall at pixel ratio 1, its SSAO at half resolution
+    const canvas = window(300, 600, 1, 1);
+    // an image twice and four times its height, rendered at pixel ratio 1 and 2
+    expect(window(600, 1200, 1, 2)).toEqual(canvas);
+    expect(window(1200, 2400, 1, 4)).toEqual(canvas);
+    expect(window(600, 1200, 2, 1)).toEqual(canvas);
+    expect(window(1200, 2400, 2, 2)).toEqual(canvas);
+    // more SSAO texels per CSS pixel of the canvas: the same levels, finer
+    expect(getCssPixels(600, 1200, 1200, 1, 2).texelsPerCssPixel).toBe(1);
+  });
+
+  it('counts the whole frame of a crop, not the tile', () => {
+    // a tile 1000 pixels tall of a frame of 6000, the canvas 600 tall: the canvas's 600 CSS pixels
+    expect(getCssPixels(500, 1000, 6000, 1, 10).frameCssHeight).toBe(600);
+  });
+
+  it('takes 1 for a screen scale that is not positive', () => {
+    expect(getCssPixels(300, 600, 600, 1, 0)).toEqual(getCssPixels(300, 600, 600, 1, 1));
   });
 });
