@@ -46,8 +46,12 @@ export interface ContextMenuItem {
    * for such a row.
    */
   items?: readonly ContextMenuItem[];
-  /** The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. */
-  onActive?(): void;
+  /**
+   * The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. A function it returns
+   * ends the preview: called when another row takes the focus or the pointer (a greyed one too), and when the menu closes
+   * (a choice, Escape, a press outside), before a choice's `run`.
+   */
+  onActive?(): void | (() => void);
 }
 
 /** A row's picture: a data color's swatch, or a view of its own. */
@@ -240,6 +244,8 @@ function openMenu(
   /** Closes the flyouts of levels `from` and deeper, the innermost first. */
   const closeFlyouts = (from: number, tell = true) => {
     const was = flyouts.length;
+    // the preview of a row in a level that closes ends with it
+    if (activeDepth > from) endActive();
     while (flyouts.length > from) {
       const f = flyouts.pop()!;
       f.row.setAttribute('aria-expanded', 'false');
@@ -250,9 +256,31 @@ function openMenu(
   };
   // its button says it is open while it is (`aria-expanded` on the anchor: a menu button's state)
   options.anchor?.setAttribute('aria-expanded', 'true');
+  // The preview of the row now active (`onActive`'s end), over every level.
+  let activeEnd: (() => void) | undefined;
+  let activeDepth = -1;
+  let activeItem: ContextMenuItem | undefined;
+  const endActive = () => {
+    const end = activeEnd;
+    activeEnd = undefined;
+    activeDepth = -1;
+    activeItem = undefined;
+    end?.();
+  };
+  const activate = (item: ContextMenuItem, depth: number) => {
+    // the same row again (a pointer over its inner parts, a focus after the pointer): its preview stays as it is
+    if (item === activeItem) return;
+    endActive();
+    activeItem = item;
+    if (!item.disabled) {
+      activeEnd = item.onActive?.() || undefined;
+      activeDepth = depth;
+    }
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    endActive();
     if (options.anchor && openByAnchor.get(options.anchor) === close) openByAnchor.delete(options.anchor);
     options.anchor?.setAttribute('aria-expanded', 'false');
     stopTimer();
@@ -361,9 +389,9 @@ function openMenu(
               aria-description={item.disabled || undefined}
               data-tip={item.disabled}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
-              onFocus={() => item.onActive?.()}
+              onFocus={() => activate(item, depth)}
               onPointerOver={(e: PointerEvent) => {
-                if (!item.disabled) item.onActive?.();
+                activate(item, depth);
                 rest(e);
               }}
               // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start

@@ -49,6 +49,8 @@ export interface DockGroupBox {
   readonly id: string;
   readonly box: Rect;
   readonly strip?: DockStrip;
+  /** No box (a folded group draws nothing): Move to lists its places, without guides, areas or previews (docking L5). */
+  readonly unboxed?: boolean;
 }
 
 /** The boxes a drag reads once at its start (client px). */
@@ -97,6 +99,8 @@ export interface DockZone {
   readonly owner?: string;
   /** A window at the pointer (the content's centre): its rectangle follows the pointer. */
   readonly atPointer?: boolean;
+  /** A place of a group with no box (folded): no guide, no area, no preview; only Move to offers it. */
+  readonly unboxed?: boolean;
 }
 
 /** What words and rules the zones are made with. */
@@ -236,6 +240,10 @@ export function dockTargets(
     const z = window ? DockRank.window + Math.min(window.z, 999) * WindowZStep : 0;
     if (g.strip) stripZones(g.id, g.strip, false, window ? z + WindowStripRank : DockRank.strip);
     const b = g.box;
+    if (g.unboxed) {
+      unboxedZones(g.id, place);
+      continue;
+    }
     if (b.width <= 0 || b.height <= 0) continue;
     const gname = name(g.id);
     for (const side of Sides) {
@@ -297,6 +305,20 @@ export function dockTargets(
   edgeZones();
   contentZones();
   return zones;
+
+  /** A group with no box: its four splits and its join, as zones with no places on screen (Move to's rows). */
+  function unboxedZones(id: string, place: NonNullable<ReturnType<typeof findGroup>>): void {
+    const gname = name(id);
+    const none = { hit: None, preview: None, rank: DockRank.centre, owner: id, unboxed: true };
+    for (const side of Sides) {
+      const target: DockTarget = { kind: 'split', node: id, side };
+      zone({ ...none, target, label: t.dockSplit(gname, side) }, refusal(target));
+    }
+    const own = dragged.kind === 'view' && fromId === id;
+    const index = own ? place.group.views.indexOf(dragged.ref) : tabIndex(id, undefined);
+    const join: DockTarget = { kind: 'tab', group: id, index };
+    zones.push({ ...none, target: join, label: t.dockJoin(gname), pictogram: 'join', ...refusal(join) });
+  }
 
   function stripZones(group: string, st: DockStrip, column: boolean, rank: number): void {
     const n = st.tabs.length;

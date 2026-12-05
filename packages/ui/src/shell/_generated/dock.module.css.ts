@@ -35,6 +35,10 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
   &[data-refused] {
     cursor: no-drop;
   }
+
+  &[data-preview] {
+    pointer-events: none;
+  }
 }
 
 .msui-shell-dock-overlay > *, .msui-shell-dock-marks > * {

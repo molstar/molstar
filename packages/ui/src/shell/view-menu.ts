@@ -22,6 +22,7 @@ import {
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
+import { moveToMenu } from './move-to.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -45,12 +46,13 @@ const P = { by: 'person' } as const;
 export type WindowAdjust = 'move' | 'resize';
 
 /**
- * A view's layout menu (shell §2, §3.3: pop out and dock back are moves): Fold (its docked group open, shell §3.1);
- * a docked view's Float, Split below, Move up, Move down (in a column), Dock right (away from the right group); a
- * window's Dock (to its home), Move and Resize (from the keyboard), Reset position; then into the main area's region
- * (§2.1), Move to each other window, Remove from layout (a single view docked: `close`), Reset layout. The layout rows
- * only where the person may move the view there (docking L1), Reset layout only while the layout is not locked; every
- * row is the person's act.
+ * A view's layout menu (shell §2, §3.3: pop out and dock back are moves; D2's order): Fold (its docked group open, shell
+ * §3.1); Move to › (every place a drag offers, docking L5); a docked view's Float, Split below, Move up, Move down (in a
+ * column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from the keyboard),
+ * Reset position; then into the main area's region (§2.1), Move to each other window (the short ways); Remove from
+ * layout (a single view docked: `close`); the layout rows (`layoutRows`: Reset location, Layouts ›, Reset layout);
+ * Put back › (§3.1). The layout rows only where the person may move the view there (docking L1), the reset ones only
+ * while the layout is not locked; every row is the person's act.
  */
 export function viewMenu(
   shell: ShellModel,
@@ -70,6 +72,8 @@ export function viewMenu(
     const run = () => shell.fold(place.group.id, P);
     items.push({ id: 'fold', label: t.fold, icon: foldIcon(fold) ?? 'chevron-down', run });
   }
+  const moveTo = moveToMenu(shell, ref);
+  if (moveTo) items.push(moveTo);
   if (place.window) {
     if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
       items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
@@ -127,12 +131,10 @@ export function viewMenu(
   if (!place.window && (def.instances ?? 'single') === 'single') {
     items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
+  items.push(...layoutRows(shell, ref));
   // Put back (shell §3.1): every hidden view, under one row, from every frame (reachable in every layout)
   const back = putBackMenu(shell);
   if (back) items.push(back);
-  if (!shell.locked.value) {
-    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
-  }
   return items;
 }
 
@@ -171,6 +173,36 @@ function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   if (shell.top !== 'split') {
     items.push({ id: 'stage-top', label: t.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref, P) });
   }
+  return items;
+}
+
+/**
+ * The layout rows every menu of a view ends with (shell D2, D11): Reset location (the view back at its place in the
+ * default layout; greyed with its reason when it is there), Layouts › (the app's named layouts: with two or more), Reset
+ * layout. Where the person may arrange: not for a fixed view's location, none while locked. Each runs the person's
+ * operation (one undo step).
+ */
+export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
+  const t = shell.labels;
+  const items: ContextMenuItem[] = [];
+  if (ref && shell.mayMove(ref)) {
+    const title = shell.view(ref)?.title ?? ref;
+    items.push({
+      id: 'reset-location',
+      label: t.resetLocation,
+      icon: 'rotate-ccw',
+      disabled: shell.atHome(ref) ? t.atHome(title) : undefined,
+      run: () => shell.resetLocation(ref, P),
+    });
+  }
+  if (shell.locked.value) return items;
+  if (shell.layouts.length > 1) {
+    const named = shell.layouts.map(
+      (l): ContextMenuItem => ({ id: `layout:${l.id}`, label: l.label, run: () => shell.applyLayout(l.id, P) }),
+    );
+    items.push({ id: 'layouts', label: t.layoutsMenu, icon: 'layout-grid', items: named, run: () => {} });
+  }
+  items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   return items;
 }
 
@@ -235,6 +267,8 @@ export function paneMenu(
       run: () => shell.split(ref, 'top', undefined, undefined, P),
     });
   }
+  const moveTo = moveToMenu(shell, ref);
+  if (moveTo) items.push(moveTo);
   if (offered({ kind: 'float', rect: SomeRect })) {
     items.push({
       id: 'float',
@@ -247,6 +281,7 @@ export function paneMenu(
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
   items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
+  items.push(...layoutRows(shell, ref));
   const back = putBackMenu(shell);
   if (back) items.push(back);
   return items;
@@ -280,18 +315,18 @@ export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
 }
 
 /**
- * A rail button's menu (a context menu, Shift+F10): Hide (`close`), Put back each hidden view, Hide the rail (the rail
- * toggle in the main area's corner brings it back), Reset layout.
+ * A rail button's menu (a context menu, Shift+F10): Move to ›, Hide (`close`), Put back each hidden view, Hide the rail
+ * (the rail toggle in the main area's corner brings it back), then the layout rows (`layoutRows`).
  */
 export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
+  const moveTo = ref ? moveToMenu(shell, ref) : undefined;
+  if (moveTo) items.push(moveTo);
   if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
   items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false, P) });
-  if (!shell.locked.value) {
-    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
-  }
+  items.push(...layoutRows(shell, ref));
   return items;
 }

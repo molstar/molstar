@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { listen } from '@molstar/core/reactive';
 import {
@@ -21,6 +22,7 @@ import {
   stacked,
 } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
+import { DefaultShellLabels } from '../shell-labels.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -978,5 +980,14 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
       expect(s.layout.value).toBe(l);
       expect(s.applyLayout('default')).toBeUndefined();
     });
+  });
+});
+
+describe('the spec’s label list (shell §6)', () => {
+  it('names every key of DefaultShellLabels', () => {
+    const spec = readFileSync(new URL('../_spec/README.md', import.meta.url), 'utf8');
+    const labels = spec.slice(spec.indexOf('## 6. Labels'), spec.indexOf('## 7. Configuration'));
+    const missing = Object.keys(DefaultShellLabels).filter((k) => !new RegExp(`\\b${k}\\b`).test(labels));
+    expect(missing).toEqual([]);
   });
 });

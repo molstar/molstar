@@ -21,6 +21,11 @@
   &[data-refused] {
     cursor: no-drop;
   }
+
+  /* Move to's preview (docking L5): a drawing only, the pointer stays the menu's. */
+  &[data-preview] {
+    pointer-events: none;
+  }
 }
 
 .overlay > *,

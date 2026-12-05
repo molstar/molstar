@@ -232,21 +232,35 @@
   gap: var(--msui-space-1);
 }
 
-/* A docked group: a surface beside the main area, a hairline on the main area's side. */
+/* A docked group: a surface beside the main area, a hairline on the main area's side (`data-toward` on its node: where
+   the main area is; its left where there is none). */
 .group {
+  --msui-hairline: inset 1px 0 0 var(--msui-shell-line);
+  --msui-hairline-above: inset 0 0 0 0 transparent;
+
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   background: var(--msui-surface);
-  box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  box-shadow: var(--msui-hairline), var(--msui-hairline-above);
 
   /* A group under another in a column: a hairline above it too. */
   [data-dir="column"] > .node + .node > & {
-    box-shadow:
-      inset 1px 0 0 var(--msui-shell-line),
-      inset 0 1px 0 var(--msui-shell-line);
+    --msui-hairline-above: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="right"] > & {
+    --msui-hairline: inset -1px 0 0 var(--msui-shell-line);
+  }
+
+  [data-toward="top"] > & {
+    --msui-hairline: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="bottom"] > & {
+    --msui-hairline: inset 0 -1px 0 var(--msui-shell-line);
   }
 }
 

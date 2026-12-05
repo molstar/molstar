@@ -46,6 +46,11 @@ export interface DockOverlayOptions {
   readonly guidesOnly?: boolean;
   /** A drop outside every zone floats a window there (`ShellOptions.dropOutside: 'float'`). */
   readonly floatOutside?: boolean;
+  /**
+   * Move to's preview (docking L5): no outlines, no guides, no ghost, and no pointer taken; `preview` shows one zone's
+   * result and label, as a drag over it would.
+   */
+  readonly quiet?: boolean;
 }
 
 /** `${n}px` for whole pixels, made once each: a frame's write allocates no string. */
@@ -269,14 +274,14 @@ export class DockOverlay {
       el.style.width = px(r.width);
       el.style.height = px(r.height);
     };
-    for (const r of o.outlines) {
+    for (const r of o.quiet ? [] : o.outlines) {
       const el = doc.createElement('div');
       el.className = classes.outline;
       place(el, r);
       els.push(el);
     }
     this.#guides = o.zones.map((z) => {
-      if (!z.guide) return undefined;
+      if (!z.guide || o.quiet) return undefined;
       const el = doc.createElement('div');
       el.className = classes.guide;
       place(el, z.guide);
@@ -295,11 +300,23 @@ export class DockOverlay {
     });
     marks.replaceChildren(...els);
     this.#outside = o.zones.findIndex((z) => z.atPointer === true);
-    ghost.hidden = !!o.guidesOnly;
+    ghost.hidden = !!o.guidesOnly || !!o.quiet;
+    setFlag(root, 'data-preview', !!o.quiet);
     this.#current = -1;
     this.#lit = -1;
     this.#owner = null;
     root.hidden = false;
+  }
+
+  /**
+   * Shows one zone's result and label (Move to's active row, docking L5), or nothing (`undefined`, a refused zone): the
+   * drag's own preview, without a pointer. After `begin` with `quiet`.
+   */
+  preview(zone: DockZone | undefined): void {
+    const o = this.#o;
+    if (!o) return;
+    const i = zone ? o.zones.indexOf(zone) : -1;
+    if (i !== this.#current) this.#target(i, i);
   }
 
   /** The pointer at (x, y) (client px): the hit test, then what changed written. Allocation-free. */
@@ -443,6 +460,7 @@ export class DockOverlay {
     this.#owner = null;
     root.hidden = true;
     root.removeAttribute('data-refused');
+    root.removeAttribute('data-preview');
     root.setAttribute('data-zone', 'none');
     marks.replaceChildren();
     preview.hidden = true;
