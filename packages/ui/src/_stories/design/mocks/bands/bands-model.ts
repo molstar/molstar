@@ -53,8 +53,13 @@ export interface BandData {
   readonly mode: Mode;
   /** A size the person set by a drag on its inner edge (kept with the layout); undefined: it fits its content. */
   readonly kept?: number;
-  /** Folded: one line along its edge (its title and its fold button), never gone. */
+  /**
+   * Folded: it takes no room (the content keeps its size and the free rectangle is not inset); one icon button at its
+   * edge brings it back, never gone (the authors at gate 0b: "it's still taking vertical space").
+   */
   readonly folded?: boolean;
+  /** Its icon (a view's `icon`): what its button shows while folded. */
+  readonly icon?: string;
 }
 
 export type Mode = 'over' | 'push';
@@ -65,6 +70,9 @@ export interface BandBox {
   /** Its size across its edge (a height at the top or the bottom). */
   readonly size: number;
 }
+
+/** A corner of the free rectangle: where a stack of chrome sits (the stage's corner stacks, shell draft D6). */
+export type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export interface BandsLayout {
   readonly area: { readonly width: number; readonly height: number };
@@ -86,8 +94,10 @@ export type MoveResult = { readonly ok: true } | { readonly ok: false; readonly 
 
 /** The most of the main area a band takes across its edge (D10's `band.maxShare`); past it, it scrolls inside. */
 export const MaxShare = 0.4;
-/** A folded band's line, and the least a drag leaves it (px). */
+/** The least a drag leaves a band (px). */
 export const FoldLine = 24;
+/** A folded band's button (px). */
+export const FoldButton = 24;
 
 /** The main area before it is measured (headless). */
 export const DefaultArea = { width: 560, height: 380 };
@@ -99,14 +109,27 @@ export class BandsModel {
   readonly bands: ReadonlyState<readonly BandData[]>;
   readonly area: ReadonlyState<{ readonly width: number; readonly height: number }>;
   readonly layout: ReadonlyState<BandsLayout>;
+  /**
+   * Where the folded bands' buttons stack (the app's choice: the stage's corner stack they join, shell draft D10, D6);
+   * default the top right.
+   */
+  readonly foldCorner: State<Corner>;
+  /** The folded bands, in their order: the stack's buttons. */
+  readonly folded: ReadonlyState<readonly string[]>;
 
-  constructor(defs: readonly BandDef[]) {
+  constructor(defs: readonly BandDef[], options: { foldCorner?: Corner } = {}) {
     this.#bands = new State<readonly BandData[]>(
       defs.map((d) => ({ edges: ['top', 'bottom'], refuse: '', where: 'band', mode: 'over', ...d }) as BandData),
     );
     this.bands = this.#bands;
     this.area = this.#area;
     this.layout = derive([this.#bands, this.#area], (bands, area) => this.#layout(bands, area));
+    this.foldCorner = new State<Corner>(options.foldCorner ?? 'top-right');
+    this.folded = derive(
+      this.#bands,
+      (bs) => bs.filter((b) => b.where === 'band' && b.folded).map((b) => b.id),
+      (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
+    );
   }
 
   band(id: string): BandData {
@@ -182,7 +205,7 @@ export class BandsModel {
 
   /** A band's size across its edge. */
   sizeOf(b: BandData, area: { width: number; height: number }): number {
-    if (b.folded) return FoldLine;
+    if (b.folded) return 0;
     return Math.min(b.kept ?? b.content, this.maxOf(b, area));
   }
 
@@ -215,7 +238,7 @@ export class BandsModel {
 
   #layout(bands: readonly BandData[], area: { width: number; height: number }): BandsLayout {
     const out: Record<string, BandBox> = {};
-    const placed = bands.filter((b) => b.where === 'band');
+    const placed = bands.filter((b) => b.where === 'band' && !b.folded);
     // Pushing: panes from the main area's edges, the canvas's box ending where they begin; then over the content: from
     // the box's edges inward, insetting the free rectangle (the pushing ones are nearest the edge: the mock's choice).
     const whole: Rect = { x: 0, y: 0, width: area.width, height: area.height };
@@ -279,6 +302,7 @@ export function standInBands(over?: Partial<Record<'track' | 'scale' | 'colourBa
     {
       id: 'track',
       title: 'Track',
+      icon: 'chart-gantt',
       edge: 'top',
       content: TrackFit(2),
       refuse: 'The track reads across: the top or the bottom',
@@ -287,6 +311,7 @@ export function standInBands(over?: Partial<Record<'track' | 'scale' | 'colourBa
     {
       id: 'scale',
       title: 'Scale',
+      icon: 'ruler',
       edge: 'bottom',
       content: 30,
       edges: ['top', 'bottom', 'left', 'right'],
@@ -295,6 +320,7 @@ export function standInBands(over?: Partial<Record<'track' | 'scale' | 'colourBa
     {
       id: 'colourBar',
       title: 'Colour bar',
+      icon: 'palette',
       edge: 'right',
       content: 56,
       edges: ['left', 'right'],

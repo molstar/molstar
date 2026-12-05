@@ -8,12 +8,13 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
+import { openMenuBelow } from '../../../../components/context-menu/context-menu.js';
 import { Icon } from '../../../../components/icon/icon.js';
 import { type Child, domView, For, onCleanup } from '../../../../dom/index.js';
-import { findView, type Rect } from '../../../../shell/layout.js';
+import { allGroups, findView, type Rect, railGroup, type ShellLayout, setHidden } from '../../../../shell/layout.js';
 import { ShellModel, type ShellViewDef } from '../../../../shell/shell-model.js';
 import { ShellView } from '../../../../shell/shell-view.js';
-import { DockingMock } from './docking.js';
+import { DockingMock, type MockLayout } from './docking.js';
 
 // The docking mock's stand-in app: four neutral views (Notes, Outline, Files, Properties) in two groups beside a main
 // area that is a canvas of shapes. Fake data; nothing of any app's domain.
@@ -61,6 +62,30 @@ export function standInViews(): ShellViewDef[] {
   ];
 }
 
+/** A plot: a canvas-like view, the one that stands alone in the `StandsAlone` story (a few bars). */
+export function plotView(): ShellViewDef {
+  const bars = [42, 68, 30, 84, 56, 72, 38];
+  return {
+    id: 'plot',
+    title: 'Plot',
+    icon: 'chart-gantt',
+    render: domView(() => (
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none" style="width: 100%; height: 100%; display: block;">
+        {bars.map((h, i) => (
+          <rect
+            x={String(6 + i * 13)}
+            y={String(56 - h * 0.6)}
+            width="9"
+            height={String(h * 0.6)}
+            fill="var(--msui-accent)"
+            opacity="0.7"
+          />
+        ))}
+      </svg>
+    )),
+  };
+}
+
 /** Notes and Outline in the right group (the rail's), Files and Properties in a group on the main area's left. */
 export function arrangeStandIns(shell: ShellModel): void {
   shell.show('notes');
@@ -68,6 +93,42 @@ export function arrangeStandIns(shell: ShellModel): void {
   const left = findView(shell.layout.value, 'files')?.group.id;
   if (left) shell.move('properties', { kind: 'group', id: left });
   shell.show('files');
+}
+
+/**
+ * The stand-in app's named layouts (shell D11), the first the default: Default (as arranged), Side by side (Files and
+ * Properties beside the content on its left, Notes on its right, in the region; the rail's column folded), Focus
+ * (every view hidden: the content alone, the rail kept). Each taken from the live shell, then the default put back.
+ */
+export function standInLayouts(shell: ShellModel): MockLayout[] {
+  const base = shell.save();
+  const take = (id: string, label: string, make: () => void): MockLayout => {
+    shell.restore(base);
+    make();
+    const layout = shell.save();
+    return { id, label, layout };
+  };
+  const layouts = [
+    { id: 'default', label: 'Default', layout: base },
+    take('side-by-side', 'Side by side', () => {
+      // Files and Properties beside the content on its left, Notes on its right; the left column goes. Sizes given:
+      // the region's panes are not clamped on `split` (a bug on master the slice fixes).
+      shell.split('files', 'left', 'content', 180);
+      const g = findView(shell.layout.value, 'files')?.group.id;
+      if (g) shell.move('properties', { kind: 'group', id: g });
+      shell.split('notes', 'right', 'content', 180);
+      // The rail's column folded to the rail: the content takes the room.
+      const rail = railGroup(shell.layout.value);
+      if (rail) shell.collapse(rail.id);
+    }),
+    take('focus', 'Focus', () => {
+      let l: ShellLayout = shell.layout.value;
+      for (const ref of allGroups(l).flatMap((g) => g.views)) l = setHidden(l, ref, true);
+      shell.restore(l);
+    }),
+  ];
+  shell.restore(base);
+  return layouts;
 }
 
 const shapes: readonly { kind: 'circle' | 'rect' | 'triangle'; x: number; y: number; s: number; fill: string }[] = [
@@ -124,6 +185,7 @@ const css = `
 [data-dock-guide][data-refused] { opacity: 0.35; filter: grayscale(1); box-shadow: none; }
 [data-dock-preview] { background: color-mix(in srgb, var(--msui-accent) 16%, transparent); border: 2px solid var(--msui-accent); border-radius: var(--msui-radius-md); transition: left var(--msui-motion-fast, 90ms), top var(--msui-motion-fast, 90ms), width var(--msui-motion-fast, 90ms), height var(--msui-motion-fast, 90ms); }
 [data-dock-preview][data-caret] { background: var(--msui-accent); border: 0; border-radius: 1px; }
+[data-dock-label][data-refused] { background: var(--msui-surface-raised); color: var(--msui-text-muted); border: 1px solid var(--msui-line); }
 [data-dock-label] { transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: var(--msui-accent); color: var(--msui-on-accent); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); white-space: nowrap; transition: left var(--msui-motion-fast, 90ms), top var(--msui-motion-fast, 90ms); }
 @media (prefers-reduced-motion: reduce) { [data-dock-preview], [data-dock-label] { transition: none; } }
 [data-dock-ghost] { position: fixed; box-sizing: border-box; }
@@ -143,6 +205,12 @@ export interface DockingShellProps {
   readonly locked?: boolean;
   /** Views marked as never entering the main area's region (the draft's `moves.region: false`). */
   readonly outOfRegion?: readonly string[];
+  /** Adds the Plot view in a group of its own under the main area. */
+  readonly plot?: boolean;
+  /** Views that never share a group (the draft's `moves.join: false`). */
+  readonly alone?: readonly string[];
+  /** The views that move (the draft's default `moves: 'chosen'`); without it, every view (the drag's stories). */
+  readonly movable?: readonly string[];
   readonly width?: string;
   readonly height?: string;
   /** Given the mock and its shell once made (the twin drives them). */
@@ -154,23 +222,29 @@ export interface DockingShellProps {
 /** The stand-in shell with the docking mock on it, a bar above: Undo, Locked, Put back, and the status of the last move. */
 export function DockingShell(props: DockingShellProps): Child {
   const shell = new ShellModel({ mode: 'desktop' });
-  shell.registerViews(standInViews());
+  shell.registerViews(props.plot ? [...standInViews(), plotView()] : standInViews());
   arrangeStandIns(shell);
+  if (props.plot) shell.move('plot', { kind: 'edge', of: 'main', side: 'bottom', size: 140 });
   const locked = new State(!!props.locked);
   const status = new State('Drag a tab, a rail button or a group header.');
   const box = (
     <div
       style={`display: flex; width: ${props.width ?? '760px'}; height: ${props.height ?? '440px'}; border: 1px solid var(--msui-line);`}
     >
-      <ShellView shell={shell} main={() => <Content />} />
+      {/* The stand-in app has no Home view: its mark, the shapes it shows, brings its rail back. */}
+      <ShellView shell={shell} main={() => <Content />} railToggleIcon="shapes" />
     </div>
   ) as HTMLElement;
   const out = props.outOfRegion ?? [];
+  const layouts = standInLayouts(shell);
   const m = new DockingMock({
     shell,
     root: box,
     locked,
+    layouts,
     mayEnterRegion: (ref) => !out.includes(ref),
+    standsAlone: (ref) => (props.alone ?? []).includes(ref),
+    mayMove: props.movable ? (ref) => props.movable!.includes(ref) : undefined,
     measure: props.measure,
     onStatus: (t) => status.set(t),
   });
@@ -189,6 +263,20 @@ export function DockingShell(props: DockingShellProps): Child {
         >
           Undo
         </Button>
+        <span data-mock-layouts="">
+          <Button
+            size="sm"
+            icon={<Icon name="layout-grid" />}
+            reason={derive(locked, (l) => (l ? 'The layout is locked' : undefined))}
+            title="Named layouts and Reset layout"
+            onClick={(e: MouseEvent) => {
+              const anchor = e.currentTarget as HTMLElement;
+              openMenuBelow(anchor.closest<HTMLElement>('.msui-root') ?? document.body, anchor, m.layoutItems());
+            }}
+          >
+            Layout
+          </Button>
+        </span>
         <label style="display: flex; align-items: center; gap: var(--msui-space-1);">
           <input
             type="checkbox"

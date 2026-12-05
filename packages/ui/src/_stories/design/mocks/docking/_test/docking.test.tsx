@@ -111,7 +111,7 @@ const Guide = {
   leftGroup: { left: [80, 300], centre: [120, 300] },
   railGroup: { right: [830, 300], centre: [790, 300] },
   content: { left: [390, 300], top: [430, 260], centre: [430, 300] },
-  edge: { left: [24, 300], right: [976, 300], bottom: [500, 576] },
+  edge: { left: [24, 300], right: [936, 300], bottom: [500, 576] },
 } satisfies Record<string, Record<string, [number, number]>>;
 
 /** A window at the pointer's x: 24 px left of it, kept in the main area, in the main area's px. */
@@ -158,6 +158,14 @@ function drag(m: Mounted, el: HTMLElement, from: [number, number], to: [number, 
   flush();
 }
 
+/** A window's header drag: press, past the slop, then each point (the window moves live; no release). */
+function windowDrag(el: HTMLElement, from: [number, number], to: readonly [number, number][]): void {
+  el.dispatchEvent(pointer('pointerdown', ...from));
+  el.dispatchEvent(pointer('pointermove', from[0] + 6, from[1] + 2));
+  for (const p of to) el.dispatchEvent(pointer('pointermove', ...p));
+  flush();
+}
+
 const overlay = (m: Mounted) => m.root.querySelector<HTMLElement>('[data-dock-overlay]')!;
 
 describe('drag-tab', () => {
@@ -179,7 +187,7 @@ describe('drag-tab', () => {
     expect(overlay(m).hidden).toBe(false);
     expect(overlay(m).getAttribute('data-zone')).toBe('split');
     // The rail group's compass (five) and the three edge guides; the label in the preview's pill.
-    expect(overlay(m).querySelectorAll('[data-dock-guide]').length).toBe(8);
+    expect(overlay(m).querySelectorAll('[data-dock-guide]').length).toBe(9);
     expect(overlay(m).querySelector('[data-dock-label]')?.textContent).toBe('Split left of Notes');
     expect(overlay(m).querySelector('[data-dock-preview]')?.getAttribute('style')).toContain('width: 170px');
     tab(m, 'Files').dispatchEvent(pointer('pointerup', 630, 300));
@@ -255,7 +263,7 @@ describe('drag-tab', () => {
     const id = place.window!.group.id;
     const head = m.root.querySelector<HTMLElement>(`[data-window="${id}"] header`)!;
     const r = place.window!.rect;
-    drag(m, head, [Main.x + r.x + 40, r.y + 10], Guide.leftGroup.left, false);
+    windowDrag(head, [Main.x + r.x + 40, r.y + 10], [Guide.leftGroup.left]);
     expect(overlay(m).getAttribute('aria-label')).toBe('Split left of Files');
     head.dispatchEvent(pointer('pointerup', ...Guide.leftGroup.left));
     flush();
@@ -265,16 +273,44 @@ describe('drag-tab', () => {
     expect(findView(m.shell.layout.value, 'files')!.group.views).toEqual(['files', 'properties']);
   });
 
-  it('a window dragged by its header onto the content: moved there, still a window', () => {
+  it('a window dragged by its header moves with the pointer, over groups and edges, without docking', () => {
     const m = mount();
     drag(m, tab(m, 'Files'), [40, 16], [1100, 300]);
     const w = findView(m.shell.layout.value, 'files')!.window!;
     const head = m.root.querySelector<HTMLElement>(`[data-window="${w.group.id}"] header`)!;
-    drag(m, head, [Main.x + w.rect.x + 40, w.rect.y + 10], [430, 200]);
-    const after = findView(m.shell.layout.value, 'files')!.window!;
-    expect(after.group.id).toBe(w.group.id);
-    expect(after.rect.x).toBe(atPointerX(430, after.rect.width));
-    expect(after.rect.y).toBe(atPointerY(200, after.rect.height));
+    const from: [number, number] = [Main.x + w.rect.x + 40, w.rect.y + 10];
+    // Across the rail's group's area (not its guides) and the bottom band: the window follows, nothing is a target.
+    windowDrag(head, from, [
+      [700, 150],
+      [430, 590],
+      [430, 200],
+    ]);
+    const during = findView(m.shell.layout.value, 'files')!.window!;
+    expect(during.group.id).toBe(w.group.id);
+    // The press's offset kept (40 in, 10 down), in the main area's px.
+    expect(during.rect.x).toBe(430 - 40 - Main.x);
+    expect(during.rect.y).toBe(200 - 10);
+    expect(overlay(m).getAttribute('data-zone')).toBe('none');
+    head.dispatchEvent(pointer('pointerup', 430, 200));
+    flush();
+    expect(findView(m.shell.layout.value, 'files')!.window!.rect.x).toBe(430 - 40 - Main.x);
+    expect(m.root.querySelector('[data-mock-status]')?.textContent).toBe('Moved the Files window');
+    // One undo step puts it back where it was.
+    m.mock.undo();
+    flush();
+    expect(findView(m.shell.layout.value, 'files')!.window!.rect).toEqual(w.rect);
+  });
+
+  it('a window’s drag cancelled by Escape: back where it was', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [1100, 300]);
+    const w = findView(m.shell.layout.value, 'files')!.window!;
+    const head = m.root.querySelector<HTMLElement>(`[data-window="${w.group.id}"] header`)!;
+    windowDrag(head, [Main.x + w.rect.x + 40, w.rect.y + 10], [[430, 200]]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    expect(findView(m.shell.layout.value, 'files')!.window!.rect).toEqual(w.rect);
+    expect(m.mock.undoCount.value).toBe(1);
   });
 
   it('outside the shell: a window at the pointer', () => {
@@ -350,13 +386,13 @@ describe('drag-group', () => {
 });
 
 describe('guides', () => {
-  it('from the drag’s start: an outline on every group and the content, the three edge guides', () => {
+  it('from the drag’s start: an outline on every group, the content and the rail; the edge guides, the rail’s slot', () => {
     const m = mount();
     drag(m, tab(m, 'Files'), [40, 16], [1100, 300], false);
-    // The left group, the rail's group, the content.
-    expect(overlay(m).querySelectorAll('[data-dock-outline]').length).toBe(3);
+    // The left group, the rail's group, the content, the rail.
+    expect(overlay(m).querySelectorAll('[data-dock-outline]').length).toBe(4);
     const guides = [...overlay(m).querySelectorAll('[data-dock-guide]')].map((g) => g.getAttribute('data-pictogram'));
-    expect(guides).toEqual(['edge-left', 'edge-right', 'edge-bottom']);
+    expect(guides).toEqual(['rail', 'edge-left', 'edge-right', 'edge-bottom']);
     // Each guide a pictogram (a frame with the landing part filled).
     expect(overlay(m).querySelector('[data-dock-guide] svg rect')).not.toBeNull();
   });
@@ -427,11 +463,36 @@ describe('guides', () => {
     expect(live(m)).toBe('Cannot move Properties there');
   });
 
+  it('the rail’s slot under its last button: into the rail, at its end (its column folded too)', () => {
+    const m = mount();
+    // The slot: 8 px under the rail's last view button (Outline, 40–72; the tools' are not counted), centred in it.
+    const slot: [number, number] = [980, 96];
+    drag(m, tab(m, 'Files'), [40, 16], slot, false);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Into the rail, at the end');
+    expect(overlay(m).querySelector('[data-dock-guide][data-on]')?.getAttribute('data-pictogram')).toBe('rail');
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', ...slot));
+    flush();
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
+    // Folded, the slot still takes a view.
+    m.shell.collapse(railGroup(m.shell.layout.value)!.id);
+    flush();
+    // Properties alone in the left group now: its header (its title, no tabs) drags it.
+    const header = m.root.querySelector<HTMLElement>('[data-msui-view="properties"] > header')!;
+    drag(m, header, [120, 10], slot);
+    expect(findView(m.shell.layout.value, 'properties')?.group.id).toBe(railGroup(m.shell.layout.value)?.id);
+  });
+
+  it('the rail’s strip names the rail: “Into the rail, before Outline”', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [980, 40], false);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Into the rail, before Outline');
+  });
+
   it('its own group’s join is refused (no change), its compass still shown', () => {
     const m = mount();
     drag(m, tab(m, 'Files'), [40, 16], Guide.leftGroup.centre, false);
     expect(overlay(m).getAttribute('data-zone')).toBe('refused');
-    expect(overlay(m).querySelectorAll('[data-dock-guide]').length).toBe(8);
+    expect(overlay(m).querySelectorAll('[data-dock-guide]').length).toBe(9);
   });
 });
 
@@ -589,6 +650,52 @@ describe('close', () => {
   });
 });
 
+describe('stands-alone', () => {
+  // Files marked `moves.join: false` (draft L1): it never shares a group.
+  it('a view that stands alone joins no group: the join refused with its reason, a drop there moves nothing', () => {
+    const m = mount({ alone: ['files'] });
+    const before = m.shell.layout.value;
+    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.centre, false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('refused');
+    expect(overlay(m).getAttribute('aria-label')).toBe('Join Notes: Files stands alone');
+    const pill = overlay(m).querySelector<HTMLElement>('[data-dock-label]')!;
+    expect(pill.hidden).toBe(false);
+    expect(pill.hasAttribute('data-refused')).toBe(true);
+    expect(overlay(m).querySelector<HTMLElement>('[data-dock-preview]')!.hidden).toBe(true);
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', ...Guide.railGroup.centre));
+    flush();
+    expect(m.shell.layout.value).toBe(before);
+    expect(m.root.querySelector('[data-mock-status]')?.textContent).toBe('Cannot move Files there: Files stands alone');
+    // The rail's strip takes no drop either; a split beside the group is offered.
+    drag(m, tab(m, 'Files'), [40, 16], [980, 40]);
+    expect(m.shell.layout.value).toBe(before);
+    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.right);
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['files']);
+  });
+
+  it('no view joins a group holding one that stands alone', () => {
+    const m = mount({ alone: ['notes'] });
+    const before = m.shell.layout.value;
+    drag(m, tab(m, 'Files'), [40, 16], Guide.railGroup.centre, false);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Join Notes: Notes stands alone');
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', ...Guide.railGroup.centre));
+    flush();
+    expect(m.shell.layout.value).toBe(before);
+  });
+
+  it('Dock right is greyed with the reason in its menu', () => {
+    const m = mount({ alone: ['files'] });
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 });
+    tab(m, 'Files').dispatchEvent(menu);
+    flush();
+    const row = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
+      e.textContent?.includes('Dock right'),
+    );
+    expect(row?.getAttribute('aria-disabled')).toBe('true');
+    expect(row?.getAttribute('aria-description') ?? row?.title).toContain('Files stands alone');
+  });
+});
+
 describe('hairline', () => {
   const side = (m: Mounted, ref: string) =>
     m.root
@@ -618,51 +725,109 @@ function key(target: EventTarget, k: string, init: KeyboardEventInit = {}): void
 
 const live = (m: Mounted) => m.root.querySelector('[data-dock-live]')!.textContent ?? '';
 
-/** Shift+F10 on a tab (the mock's menu), then M: the move mode. */
-function enterMoveMode(m: Mounted, title: string): void {
-  const t = tab(m, title);
-  t.focus();
-  key(t, 'F10', { shiftKey: true });
-  expect(document.querySelector('[role="menu"]')?.textContent).toContain('Move…');
-  key(document.activeElement ?? t, 'm');
-  expect(document.querySelector('[role="menu"]')).toBeNull();
-  expect(overlay(m).hidden).toBe(false);
+/** A tab's menu (a right-click), then its Move to row: the flyout's rows. */
+function openMoveTo(m: Mounted, title: string): HTMLElement[] {
+  tab(m, title).dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 }),
+  );
+  flush();
+  const moveTo = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
+    e.textContent?.startsWith('Move to'),
+  )!;
+  moveTo.click();
+  flush();
+  const menus = [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+  return [...menus[menus.length - 1].querySelectorAll<HTMLElement>('[role="menuitem"]')];
 }
 
-describe('move-mode', () => {
-  it('the arrows and Tab walk the zones, each named; Enter drops', () => {
+const named = (rows: readonly HTMLElement[], label: string) => rows.find((r) => r.textContent?.startsWith(label))!;
+
+describe('move-to', () => {
+  it('lists the places in words: the edges, the rail, the groups, beside the content, a window', () => {
     const m = mount();
-    const before = m.shell.layout.value;
-    enterMoveMode(m, 'Files');
-    expect(live(m)).toMatch(/^Move Files: /);
-    const seen = new Set<string>([live(m)]);
-    for (const k of ['ArrowRight', 'ArrowDown', 'Tab', 'Tab', 'ArrowLeft']) {
-      key(document.body, k);
-      seen.add(live(m));
-    }
-    // Every step a place of its own, the layout untouched.
-    expect(seen.size).toBeGreaterThan(3);
-    expect(m.shell.layout.value).toBe(before);
-    // To Notes' centre by Tab, then Enter.
-    for (let i = 0; i < 40 && live(m) !== 'Join Notes'; i++) key(document.body, 'Tab');
-    expect(live(m)).toBe('Join Notes');
-    key(document.body, 'Enter');
-    expect(overlay(m).hidden).toBe(true);
-    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
+    const rows = openMoveTo(m, 'Files').map((r) => r.textContent?.replace(/›$/, '').trim());
+    expect(rows).toEqual([
+      'New group at the left',
+      'New group at the right',
+      'New group at the bottom',
+      'Into the rail, at the end',
+      'Out of its group',
+      'Beside Notes',
+      'Beside the content',
+      'Window',
+    ]);
   });
 
-  it('Shift+Tab goes back; Escape cancels and nothing moved', () => {
+  it('the row under the pointer previews its place; a click moves there, one undo step', () => {
     const m = mount();
     const before = m.shell.layout.value;
-    enterMoveMode(m, 'Properties');
-    const first = live(m);
-    key(document.body, 'Tab');
-    key(document.body, 'Tab', { shiftKey: true });
-    expect(live(m)).toBe(first.replace(/^Move Properties: /, ''));
-    key(document.body, 'Escape');
-    expect(overlay(m).hidden).toBe(true);
-    expect(live(m)).toBe('Move cancelled');
+    const rail = named(openMoveTo(m, 'Files'), 'Into the rail');
+    rail.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    flush();
+    expect(overlay(m).hidden).toBe(false);
+    expect(overlay(m).getAttribute('aria-label')).toBe('Into the rail, at the end');
     expect(m.shell.layout.value).toBe(before);
+    rail.click();
+    flush();
+    expect(overlay(m).hidden).toBe(true);
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
+    expect(live(m)).toBe('Moved Files: into the rail, at the end');
+    m.mock.undo();
+    flush();
+    expect(findView(m.shell.layout.value, 'files')?.group.id).toBe(leftId(m.shell));
+  });
+
+  it('a group’s splits and beside the content in submenus; Escape closes with nothing moved', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    named(openMoveTo(m, 'Files'), 'Beside Notes').click();
+    flush();
+    const menus = [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+    const splits = [...menus[menus.length - 1].querySelectorAll<HTMLElement>('[role="menuitem"]')].map(
+      (r) => r.textContent,
+    );
+    expect(splits).toEqual(['Split left of Notes', 'Split right of Notes', 'Split above Notes', 'Split below Notes']);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(overlay(m).hidden).toBe(true);
+    expect(m.shell.layout.value).toBe(before);
+  });
+
+  it('a place a lock forbids is greyed with its reason (a view that stands alone)', () => {
+    const m = mount({ alone: ['files'] });
+    const rail = named(openMoveTo(m, 'Files'), 'Into the rail');
+    expect(rail.getAttribute('aria-disabled')).toBe('true');
+    expect(rail.getAttribute('aria-description')).toBe('Files stands alone');
+  });
+});
+
+describe('chosen', () => {
+  // Notes and Outline chosen (draft L1, the default `moves: 'chosen'`); Files and Properties fixed.
+  it('a fixed view starts no drag and has no move rows; a chosen one moves, into the fixed group too', () => {
+    const m = mount({ movable: ['notes', 'outline'] });
+    const before = m.shell.layout.value;
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16));
+    t.dispatchEvent(pointer('pointermove', 46, 18));
+    t.dispatchEvent(pointer('pointermove', ...Guide.railGroup.centre));
+    flush();
+    expect(overlay(m).hidden).toBe(true);
+    t.dispatchEvent(pointer('pointerup', ...Guide.railGroup.centre));
+    flush();
+    expect(m.shell.layout.value).toBe(before);
+    t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 }));
+    flush();
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((r) => r.textContent ?? '');
+    expect(rows.some((r) => r.startsWith('Move to') || r === 'Float' || r === 'Dock right')).toBe(false);
+    expect(rows).toContain('Hide');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    // Outline, chosen, joins the fixed group.
+    drag(m, railButton(m, 'Outline'), [980, 56], Guide.leftGroup.centre);
+    expect(findView(m.shell.layout.value, 'outline')?.group.views).toEqual(['files', 'properties', 'outline']);
   });
 });
 
@@ -715,6 +880,82 @@ describe('locked-and-undo', () => {
     flush();
     expect(m.shell.save()).toEqual(start);
     expect(m.mock.undoCount.value).toBe(0);
+  });
+});
+
+describe('reset-and-layouts', () => {
+  const menuRow = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.includes(label));
+  const openTabMenu = (m: Mounted, title: string) => {
+    tab(m, title).dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 }),
+    );
+    flush();
+  };
+
+  it('Reset location sends one view back to its place, the rest kept; at its place the row is greyed', () => {
+    const m = mount();
+    openTabMenu(m, 'Files');
+    expect(menuRow('Reset location')?.getAttribute('aria-disabled')).toBe('true');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    const left = leftId(m.shell);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 590]);
+    drag(m, railButton(m, 'Outline'), [980, 56], Guide.edge.left);
+    const outline = where(m, 'outline');
+    expect(findView(m.shell.layout.value, 'files')?.group.id).not.toBe(left);
+    // Files alone at the bottom: its header has its title, no tabs; the header's right-click is the view's menu.
+    const header = m.root.querySelector<HTMLElement>('[data-msui-view="files"] > header')!;
+    header.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 430, clientY: 500 }),
+    );
+    flush();
+    menuRow('Reset location')!.click();
+    flush();
+    expect(findView(m.shell.layout.value, 'files')?.group.id).toBe(left);
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['files', 'properties']);
+    expect(where(m, 'outline')).toEqual(outline);
+    expect(m.mock.undoCount.value).toBe(3);
+  });
+
+  it('after Side by side, Reset location of Notes: back in the rail’s group, its body shown', () => {
+    const m = mount();
+    m.mock.applyLayout('side-by-side');
+    flush();
+    m.mock.resetLocation('notes');
+    flush();
+    expect(findView(m.shell.layout.value, 'notes')?.group.id).toBe(railGroup(m.shell.layout.value)?.id);
+    expect(m.root.querySelector('[data-msui-view="notes"]')?.textContent).toContain('Monday');
+  });
+
+  it('Reset layout puts the default back, and Undo the layout you had', () => {
+    const m = mount();
+    const start = m.shell.save();
+    drag(m, tab(m, 'Files'), [40, 16], [430, 590]);
+    const moved = m.shell.save();
+    m.mock.resetLayout();
+    flush();
+    expect(m.shell.save()).toEqual(start);
+    expect(m.root.querySelector('[data-mock-status]')?.textContent).toBe('Layout reset: Undo puts it back');
+    m.mock.undo();
+    flush();
+    expect(m.shell.save()).toEqual(moved);
+  });
+
+  it('a named layout from the Layout button: Focus hides every view; Undo puts them back', () => {
+    const m = mount();
+    const start = m.shell.save();
+    m.root.querySelector<HTMLElement>('[data-mock-layouts] button')!.click();
+    flush();
+    const layouts = menuRow('Layouts')!;
+    layouts.click();
+    flush();
+    menuRow('Focus')!.click();
+    flush();
+    for (const ref of ['notes', 'outline', 'files', 'properties']) expect(m.shell.shows(ref)).toBe(false);
+    m.mock.undo();
+    flush();
+    expect(m.shell.save()).toEqual(start);
   });
 });
 

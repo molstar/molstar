@@ -7,7 +7,7 @@
 import { MinGroupSize, type Rect } from '../../../../shell/layout.js';
 
 // A mock (draft: docking L3): the zones a drag offers, from boxes read once at the drag's start. Pure and DOM-free, so
-// the drag and the move mode share it. Crude on purpose; the built `dock-targets.ts` replaces it.
+// the drag and Move to share it. Crude on purpose; the built `dock-targets.ts` replaces it.
 
 export type Side = 'left' | 'right' | 'top' | 'bottom';
 
@@ -40,10 +40,12 @@ export interface Zone {
   readonly pictogram?: Pictogram;
   /** Offered but not allowed (a lock, the view's `moves`, a move that changes nothing): greyed, never a preview. */
   readonly refused?: boolean;
+  /** Why it is refused, when a lock says (the draft's `moves.join: false`: "Plot stands alone"): read with its label. */
+  readonly reason?: string;
 }
 
-/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group. */
-export type Pictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom';
+/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot. */
+export type Pictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom' | 'rail';
 
 /** A tab strip: the rail's buttons (a column) or a group's tabs (a row), one rect and one ref a tab. */
 export interface StripBox {
@@ -67,6 +69,8 @@ export interface GroupBox {
   readonly window?: boolean;
   /** Over the main area: a window's z, so the top one wins. */
   readonly z?: number;
+  /** The title of a view of it that stands alone (the draft's `moves.join: false`): no view joins this group. */
+  readonly alone?: string;
 }
 
 export interface ZoneInput {
@@ -79,6 +83,12 @@ export interface ZoneInput {
   readonly content?: Rect;
   /** Whether the dragged view (every view of a dragged group) may enter the main area's region. */
   readonly mayRegion: boolean;
+  /** The title of the dragged view (or a view of the dragged group) that stands alone: it joins no group. */
+  readonly standsAlone?: string;
+  /** Whether a drop on the bottom edge joins a bottom group already there (not a new group). */
+  readonly bottomJoins?: boolean;
+  /** The title of a view that stands alone in that bottom group. */
+  readonly bottomAlone?: string;
   /** What the shell's edge bands preview: the column or the group a drop there makes. */
   readonly edges: { readonly left: Rect; readonly right: Rect; readonly bottom: Rect };
   /** What a drop on each edge makes, in words ("New column at the left"). */
@@ -185,8 +195,21 @@ export function dockZones(input: ZoneInput): Zone[] {
     const own = input.from?.group === g.id;
     const alone = own && input.from!.count === 1;
     const b = g.box;
+    // A view that stands alone (draft L1 `moves.join: false`): the dragged one, or one this group holds. No join.
+    const lone = own ? undefined : (input.standsAlone ?? g.alone);
+    const joinReason = lone ? `${lone} stands alone` : undefined;
     // The strip: an insertion point between tabs (before its group; the rail's while its group is folded too).
-    if (g.strip && !alone) zones.push(...stripZones(g, own ? input.from!.index : -1));
+    // Refused while a view stands alone: still hit (no-drop, the reason shown), so a drop there is not a window.
+    if (g.strip && !alone)
+      zones.push(
+        ...stripZones(g, own ? input.from!.index : -1).map((z) =>
+          joinReason ? { ...z, refused: true, reason: joinReason } : z,
+        ),
+      );
+    // The rail's slot (draft L3): a guide under its last button for the whole drag, so the rail reads as a target
+    // whether its column is open or folded (its buttons alone were not seen as one, gate 0b).
+    const slot = g.strip?.dir === 'column' && !alone ? railSlot(g, own ? input.from!.index : -1) : undefined;
+    if (slot) zones.push(joinReason ? { ...slot, refused: true, reason: joinReason } : slot);
     if (b.width <= 0 || b.height <= 0) continue;
     // The compass: four splits and the join. A split the layout cannot hold (a window, the view alone in its group,
     // crowded: under 48 px wide, under the least size that way) is a refused guide: greyed, no area, no preview.
@@ -215,7 +238,8 @@ export function dockZones(input: ZoneInput): Zone[] {
       group: g.id,
       guide: compassGuide(b, 'centre'),
       pictogram: 'join',
-      refused: own || undefined,
+      refused: own || !!joinReason || undefined,
+      reason: joinReason,
     });
   }
   // The shell's edges: a band at the left, the right and the bottom, each with its guide (shown for the whole drag).
@@ -226,7 +250,15 @@ export function dockZones(input: ZoneInput): Zone[] {
     bottom: 'New group at the bottom',
   };
   const midY = s.y + s.height / 2 - GuidePx / 2;
-  const band = (home: 'left' | 'right' | 'bottom', hit: Rect, guide: Rect) =>
+  // A drop on the bottom edge joins the bottom group when there is one: refused when either side stands alone.
+  const bottomLone = input.bottomAlone;
+  const edgeReason = (home: 'left' | 'right' | 'bottom') => {
+    if (home !== 'bottom' || input.bottomJoins !== true) return undefined;
+    const lone = input.standsAlone ?? bottomLone;
+    return lone ? `${lone} stands alone` : undefined;
+  };
+  const band = (home: 'left' | 'right' | 'bottom', hit: Rect, guide: Rect) => {
+    const reason = edgeReason(home);
     zones.push({
       target: { kind: 'edge', home },
       hit,
@@ -235,15 +267,20 @@ export function dockZones(input: ZoneInput): Zone[] {
       rank: Rank.band,
       guide,
       pictogram: `edge-${home}`,
+      refused: !!reason || undefined,
+      reason,
     });
+  };
   band('left', rect(s.x, s.y, EdgeBandPx, s.height), rect(s.x + EdgeGuideInsetPx, midY, GuidePx, GuidePx));
   // The right band sits under the rail's buttons (the rail is on that edge: its strip takes the drops between them).
   const railEnd = railStripEnd(input.groups);
   const rightTop = railEnd === undefined ? s.y : Math.min(s.y + s.height, railEnd);
+  // Its guide inside the rail, never over it: the rail's own guide is its slot (two guides on one strip read as one).
+  const railX = railBox(input.groups)?.x ?? s.x + s.width;
   band(
     'right',
     rect(s.x + s.width - EdgeBandPx, rightTop, EdgeBandPx, s.y + s.height - rightTop),
-    rect(s.x + s.width - EdgeGuideInsetPx - GuidePx, midY, GuidePx, GuidePx),
+    rect(railX - EdgeGuideInsetPx - GuidePx, midY, GuidePx, GuidePx),
   );
   band(
     'bottom',
@@ -284,6 +321,30 @@ export function dockZones(input: ZoneInput): Zone[] {
     });
   }
   return zones;
+}
+
+/** The rail's box (its strip, a column), or none without a rail. */
+function railBox(groups: readonly GroupBox[]): Rect | undefined {
+  return groups.find((g) => g.strip?.dir === 'column')?.strip!.box;
+}
+
+/** The rail's slot: a 32 px guide under its last button, the view at the rail's end (none when that is no change). */
+function railSlot(g: GroupBox, ownIndex: number): Zone | undefined {
+  const st = g.strip!;
+  const n = st.tabs.length;
+  if (ownIndex >= 0 && ownIndex === n - 1) return undefined;
+  const last = st.tabs[n - 1];
+  const top = last ? last.y + last.height + GuideGapPx : st.box.y + GuideGapPx;
+  const guide = rect(st.box.x + (st.box.width - GuidePx) / 2, top, GuidePx, GuidePx);
+  return {
+    target: { kind: 'tab', group: g.id, index: g.views.length },
+    hit: none,
+    preview: rect(st.box.x + 4, top - GuideGapPx / 2, st.box.width - 8, last ? last.height : GuidePx),
+    label: 'Into the rail, at the end',
+    rank: Rank.strip,
+    guide,
+    pictogram: 'rail',
+  };
 }
 
 /** Where the rail's strip's drops end (a tab's length past its last button, in its box), or none without a rail. */
@@ -327,7 +388,14 @@ function stripZones(g: GroupBox, ownIndex: number): Zone[] {
       target: { kind: 'tab', group: g.id, index: i === n ? g.views.length : g.views.indexOf(st.refs[i]) },
       hit: row ? rect(from, cross, to - from, depth) : rect(cross, from, depth, to - from),
       preview: row ? rect(at - 1, cross + 4, 2, depth - 8) : rect(cross + 4, at - 1, depth - 8, 2),
-      label: i === n ? `Join ${g.title}, at the end` : `Join ${g.title}, before ${st.titles[i]}`,
+      // The rail's strip names the rail (its column may be folded: its open view's title is not what is seen).
+      label: row
+        ? i === n
+          ? `Join ${g.title}, at the end`
+          : `Join ${g.title}, before ${st.titles[i]}`
+        : i === n
+          ? 'Into the rail, at the end'
+          : `Into the rail, before ${st.titles[i]}`,
       rank: g.window ? Rank.windowStrip + windowZ(g) : Rank.strip,
       group: g.id,
     });
@@ -339,9 +407,10 @@ const inside = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.width 
 
 /**
  * The zone under the point (draft L3's hit order), or -1: a guide first (an edge guide always; a compass's only while it
- * shows, over the group whose area is hit), then the highest-ranked area (a tie, the later one). No allocation.
+ * shows, over the group whose area is hit), then the highest-ranked area (a tie, the later one); `guidesOnly`, a guide
+ * or nothing. No allocation.
  */
-export function hitZone(zones: readonly Zone[], x: number, y: number): number {
+export function hitZone(zones: readonly Zone[], x: number, y: number, guidesOnly = false): number {
   let best = -1;
   for (let i = 0; i < zones.length; i++) {
     if (!inside(zones[i].hit, x, y)) continue;
@@ -355,42 +424,6 @@ export function hitZone(zones: readonly Zone[], x: number, y: number): number {
     if (z.group !== undefined && z.group !== owner) continue;
     if (guide < 0 || z.rank >= zones[guide].rank) guide = i;
   }
-  return guide >= 0 ? guide : best;
-}
-
-/** The zones in reading order (by their preview's centre: rows of 16 px, then left to right): the move mode's Tab. */
-export function readingOrder(zones: readonly Zone[]): Zone[] {
-  const key = (z: Zone) => [Math.round((z.preview.y + z.preview.height / 2) / 16), z.preview.x + z.preview.width / 2];
-  return [...zones].sort((a, b) => {
-    const [ay, ax] = key(a);
-    const [by, bx] = key(b);
-    return ay - by || ax - bx;
-  });
-}
-
-export type Direction = 'left' | 'right' | 'up' | 'down';
-
-/** The nearest zone from `current` in a direction (by preview centres; across the axis weighs double), or `current`. */
-export function nearestZone(zones: readonly Zone[], current: number, dir: Direction): number {
-  const c = zones[current];
-  if (!c) return current;
-  const cx = c.preview.x + c.preview.width / 2;
-  const cy = c.preview.y + c.preview.height / 2;
-  let best = current;
-  let bestScore = Infinity;
-  for (let i = 0; i < zones.length; i++) {
-    if (i === current) continue;
-    const p = zones[i].preview;
-    const dx = p.x + p.width / 2 - cx;
-    const dy = p.y + p.height / 2 - cy;
-    const along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
-    const across = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 0) continue;
-    const score = along + 2 * across;
-    if (score < bestScore) {
-      bestScore = score;
-      best = i;
-    }
-  }
-  return best;
+  // A window's drag takes guides only (draft L4): its areas would dock it on its way.
+  return guide >= 0 || guidesOnly ? guide : best;
 }

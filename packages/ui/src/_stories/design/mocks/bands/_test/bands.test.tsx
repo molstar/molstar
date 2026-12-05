@@ -99,7 +99,7 @@ describe('over or push', () => {
     expect(px(free(c), 'height')).toBe(DefaultArea.height - track.size - scale.size);
     expect(px(free(c), 'width')).toBe(DefaultArea.width - colourBar.size);
     const fade = band(c, 'track').querySelector<HTMLElement>('[data-fade]')!;
-    expect(fade.style.height).toBe('24px');
+    expect(fade.style.height).toBe('8px');
     expect(fade.style.pointerEvents).toBe('none');
     // the stage's chrome keeps to the free rectangle
     const ink = box(c).querySelector<HTMLElement>('[data-msui-stage]')!.lastElementChild as HTMLElement;
@@ -182,20 +182,39 @@ describe('little chrome and fold', () => {
     expect(rows().map((r) => r.textContent)).toContain('Fold');
   });
 
-  it('folds to one 24 px line along its edge, never gone, and unfolds', () => {
+  it('folded, takes no room; its button joins one stack in the corner the app picks, over the bands', () => {
     const model = new BandsModel(standInBands());
     const c = mount(model);
+    const before = model.layout.value.free;
     click(band(c, 'track').querySelector('[data-band-fold="fold"]')!);
-    expect(px(band(c, 'track'), 'height')).toBe(24);
-    expect(band(c, 'track').querySelector('[data-fold-line]')!.textContent).toContain('Track');
-    expect(band(c, 'track').querySelector('[data-track]')).toBeNull();
-    // the colour bar, upright, folds to a 24 px column
+    // the free rectangle gives the track's height back; the band itself is gone from the content
+    expect(model.layout.value.free.y).toBe(before.y - TrackFit(2));
+    expect(model.layout.value.free.height).toBe(before.height + TrackFit(2));
+    expect(band(c, 'track').style.display).toBe('none');
+    const stack = c.querySelector<HTMLElement>('[data-fold-stack]')!;
+    const buttons = () => [...stack.querySelectorAll<HTMLElement>('[data-band-fold="unfold"]')];
+    expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track']);
+    expect(buttons()[0].querySelector('svg')).not.toBeNull();
+    // the stack: 8 px in from the free rectangle's top right, over the bands (their fades included)
+    const f = model.layout.value.free;
+    expect(stack.style.top).toBe(`${f.y + 8}px`);
+    expect(stack.style.right).toBe(`${DefaultArea.width - (f.x + f.width) + 8}px`);
+    expect(Number(stack.style.zIndex)).toBeGreaterThan(0);
+    // the colour bar folds into the same stack, after the track; its width given back
+    const w = model.layout.value.free.width;
     rightClick(band(c, 'colourBar'));
     click(row('Fold'));
-    expect(px(band(c, 'colourBar'), 'width')).toBe(24);
-    click(band(c, 'track').querySelector('[data-band-fold="unfold"]')!);
+    expect(model.layout.value.free.width).toBeGreaterThan(w);
+    expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track', 'Unfold Colour bar']);
+    expect(stack.style.right).toBe('8px');
+    // the app moves the stack to another corner
+    model.foldCorner.set('bottom-left');
+    flush();
+    expect(stack.style.left).toBe(`${model.layout.value.free.x + 8}px`);
+    expect(stack.style.bottom).not.toBe('');
+    click(buttons()[0]);
     expect(px(band(c, 'track'), 'height')).toBe(TrackFit(2));
-    expect(band(c, 'track').querySelector('[data-track]')).not.toBeNull();
+    expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Colour bar']);
   });
 });
 

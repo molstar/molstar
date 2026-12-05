@@ -8,7 +8,9 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, story, ThemePair } from '../../../support.js';
-import { BandsModel, standInBands } from './bands-model.js';
+import { Icon } from '../../../../components/icon/icon.js';
+import { Segmented } from '../../../../components/segmented/segmented.js';
+import { BandsModel, type Corner, standInBands } from './bands-model.js';
 import { BandsDemo } from './bands-view.js';
 
 // Mocks of the shell draft's bands (D10: a part laid along an edge of the content, over it or pushing it), played at
@@ -87,20 +89,60 @@ export const FitAndSize: StoryObj = {
 /**
  * Little chrome and fold (D10). A band has no header: hover it (or Tab into it) and its title, its menu (⋯) and its
  * fold show at its end; a right-click anywhere on it opens the same menu (Fold, Over or Push, Move to, Remove). Fold it:
- * it becomes one 24 px line along its edge, its title and an unfold button, never gone (the Colour bar folds to a 24 px
- * column).
+ * it takes no room (the content gets its height or width back), and its icon button joins one stack in a corner of
+ * the content, over every band and its fade, never gone. The corner is the app's (Folded to), and the app's own parts
+ * stack in it too (the Fit button here).
  */
 export const ChromeAndFold: StoryObj = {
   render: () =>
     story(() => (
       <div style={page}>
         <Note>
-          No header: the title, menu and fold show at the band's end on hover or focus; folded, one 24 px line.
+          No header: the title, menu and fold show at the band's end on hover or focus; folded, it takes no room, its
+          button joins the corner stack (the app picks the corner; its own Fit button stacks there too).
         </Note>
-        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+        <ThemePair>
+          {() => {
+            const model = new BandsModel(standInBands());
+            return (
+              <BandsDemo
+                model={model}
+                controls={
+                  <Segmented
+                    label="Folded to"
+                    options={[
+                      { value: 'top-right', label: 'Top right' },
+                      { value: 'top-left', label: 'Top left' },
+                      { value: 'bottom-right', label: 'Bottom right' },
+                      { value: 'bottom-left', label: 'Bottom left' },
+                    ]}
+                    value={model.foldCorner}
+                    onChange={(v) => model.foldCorner.set(v as Corner)}
+                  />
+                }
+                stackItems={<AppStackItem />}
+              />
+            );
+          }}
+        </ThemePair>
       </div>
     )),
 };
+
+/** The app's own part in the corner stack: a stand-in "Fit" button, the size of a folded band's. */
+function AppStackItem() {
+  return (
+    <button
+      type="button"
+      data-app-stack-item=""
+      aria-label="Fit the content"
+      title="Fit the content"
+      style="width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); color: var(--msui-text); box-shadow: 0 0 0 1px var(--msui-line), var(--msui-shadow-float); cursor: pointer;"
+    >
+      <Icon name="maximize" />
+    </button>
+  );
+}
 
 /**
  * Hover (D10, the hover relay of D6). Move the pointer over the Track's cells: the stage's hover label (its corner,

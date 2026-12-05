@@ -13,13 +13,14 @@ import {
   openMenuBelow,
 } from '../../../../components/context-menu/context-menu.js';
 import { Button } from '../../../../components/button/button.js';
+import { Icon, type IconName } from '../../../../components/icon/icon.js';
 import { Segmented } from '../../../../components/segmented/segmented.js';
 import { type Child, drag, For, Show, bind, observeResize } from '../../../../dom/index.js';
 import { Stage } from '../../../../stage/stage.js';
 import { StageModel } from '../../../../stage/stage-model.js';
 import { BandDrag, Compass, wireBandDrag } from './band-drag.js';
 import { ColourBarContent, ScaleContent, TrackContent } from './band-content.js';
-import { type BandsModel, type Edge, Edges, type Mode, type Rect, TrackFit } from './bands-model.js';
+import { type BandsModel, type Edge, Edges, FoldButton, type Mode, type Rect, TrackFit } from './bands-model.js';
 import { ShapesCanvas } from './canvas.js';
 
 // The demo: a fake shell (a side panel of views not placed, the main area) around a `Stage` of shapes, and the bands
@@ -39,6 +40,8 @@ export interface BandsDemoProps {
   rows?: State<number>;
   /** More controls in the strip above the demo. */
   controls?: Child;
+  /** The app's own parts in the folded bands' corner stack (they stack with the folded bands' buttons, after them). */
+  stackItems?: Child;
   width?: number;
   height?: number;
 }
@@ -130,6 +133,7 @@ export function BandsDemo(props: BandsDemoProps) {
       <For each={ids} by={(id) => id}>
         {(id) => <BandView ctx={ctx} id={id} />}
       </For>
+      <FoldStack ctx={ctx}>{props.stackItems}</FoldStack>
       <Compass drag={drag} box={derive(model.layout, (l) => l.box)} />
     </div>
   ) as HTMLElement;
@@ -192,6 +196,49 @@ export function BandsDemo(props: BandsDemoProps) {
   ) as HTMLElement;
   wireBandDrag(drag, root);
   return root;
+}
+
+/**
+ * The folded bands' buttons, one stack in a corner of the free rectangle the app picks (`foldCorner`; the stage's
+ * corner stack, shell draft D6): 8 px in from its edges, 4 apart, the app's own parts after them, over every band and
+ * its fade (the stage's chrome layer is over the bands). A button unfolds its band; a right-click opens its menu.
+ */
+function FoldStack(props: { ctx: Ctx; children?: Child }) {
+  const { model } = props.ctx;
+  const place = derive([model.layout, model.foldCorner], (l, c) => {
+    const f = l.free;
+    const x = c.endsWith('left') ? `left: ${f.x + 8}px;` : `right: ${l.area.width - (f.x + f.width) + 8}px;`;
+    const y = c.startsWith('top') ? `top: ${f.y + 8}px;` : `bottom: ${l.area.height - (f.y + f.height) + 8}px;`;
+    const dir = c.startsWith('top') ? 'column' : 'column-reverse';
+    return `position: absolute; z-index: 5; display: flex; flex-direction: ${dir}; gap: 4px; ${x} ${y}`;
+  });
+  return (
+    <div data-fold-stack="" data-corner={model.foldCorner} style={place}>
+      <For each={model.folded} by={(id) => id}>
+        {(id) => {
+          const b = model.band(id);
+          return (
+            <button
+              type="button"
+              data-band-fold="unfold"
+              data-for={id}
+              aria-label={`Unfold ${b.title}`}
+              title={`${b.title}: unfold`}
+              style={`width: ${FoldButton}px; height: ${FoldButton}px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); color: var(--msui-text); box-shadow: 0 0 0 1px var(--msui-line), var(--msui-shadow-float); cursor: pointer;`}
+              onClick={() => model.fold(id, false)}
+              onContextMenu={(e: MouseEvent) => {
+                e.preventDefault();
+                openContextMenu(props.ctx.menuRoot(), { x: e.clientX, y: e.clientY }, bandMenu(props.ctx, id));
+              }}
+            >
+              <Icon name={(b.icon ?? 'panel-top') as IconName} />
+            </button>
+          );
+        }}
+      </For>
+      {props.children}
+    </div>
+  );
 }
 
 /** The fake side panel: the views that are off the content (removed, or not placed yet), each put back by a press. */
@@ -263,13 +310,16 @@ export function bandMenu(ctx: Ctx, id: string): ContextMenuItem[] {
   return items;
 }
 
-const Fade = 24;
+/** The fade past an over band's content (px): a hint of an edge, not a veil (the authors: "a lot more subtle"). */
+const Fade = 8;
+/** Where it starts: the canvas's colour at this share, fading to none. */
+const FadeFrom = 'color-mix(in srgb, var(--msui-stage-color) 70%, transparent)';
 const hairline: Record<Edge, string> = { top: '0 -1px 0', bottom: '0 1px 0', left: '-1px 0 0', right: '1px 0 0' };
 const fadeStyle: Record<Edge, string> = {
-  top: `left: 0; right: 0; top: 100%; height: ${Fade}px; background: linear-gradient(to bottom, var(--msui-stage-color), transparent);`,
-  bottom: `left: 0; right: 0; bottom: 100%; height: ${Fade}px; background: linear-gradient(to top, var(--msui-stage-color), transparent);`,
-  left: `top: 0; bottom: 0; left: 100%; width: ${Fade}px; background: linear-gradient(to right, var(--msui-stage-color), transparent);`,
-  right: `top: 0; bottom: 0; right: 100%; width: ${Fade}px; background: linear-gradient(to left, var(--msui-stage-color), transparent);`,
+  top: `left: 0; right: 0; top: 100%; height: ${Fade}px; background: linear-gradient(to bottom, ${FadeFrom}, transparent);`,
+  bottom: `left: 0; right: 0; bottom: 100%; height: ${Fade}px; background: linear-gradient(to top, ${FadeFrom}, transparent);`,
+  left: `top: 0; bottom: 0; left: 100%; width: ${Fade}px; background: linear-gradient(to right, ${FadeFrom}, transparent);`,
+  right: `top: 0; bottom: 0; right: 100%; width: ${Fade}px; background: linear-gradient(to left, ${FadeFrom}, transparent);`,
 };
 
 const foldGlyph: Record<Edge, string> = { top: '▴', bottom: '▾', left: '◂', right: '▸' };
@@ -417,34 +467,18 @@ function BandView(props: { ctx: Ctx; id: string }) {
         style={derive(data, (d) =>
           [
             'position: absolute; inset: 0; background: var(--msui-stage-color); color: var(--msui-text);',
-            d.folded ? 'overflow: hidden;' : 'overflow: auto;',
+            'overflow: auto;',
             // pushing: a pane, its hairline on its inner edge
-            d.mode === 'push' ? `box-shadow: inset ${hairline[d.edge]} var(--msui-line-strong, var(--msui-line));` : '',
+            d.mode === 'push' && !d.folded
+              ? `box-shadow: inset ${hairline[d.edge]} var(--msui-line-strong, var(--msui-line));`
+              : '',
           ].join(' '),
         )}
       >
-        <Show when={derive(data, (d) => !!d.folded)} fallback={() => content}>
-          {() => (
-            // folded: one line along its edge, its title and its fold button (upright at the left or the right)
-            <div
-              data-fold-line=""
-              style={derive(edge, (e) =>
-                [
-                  'display: flex; align-items: center; gap: 4px; font-size: var(--msui-text-xs); color: var(--msui-text-muted);',
-                  e === 'top' || e === 'bottom'
-                    ? 'height: 100%; padding: 0 4px 0 8px; justify-content: space-between;'
-                    : 'width: 100%; height: 100%; flex-direction: column; padding: 8px 0 4px; justify-content: space-between; writing-mode: vertical-rl;',
-                ].join(' '),
-              )}
-            >
-              <span>{title}</span>
-              {foldButton(true)}
-            </div>
-          )}
-        </Show>
+        {content}
       </div>
       <Show when={derive(data, (d) => !d.folded)}>{() => <ResizeHandle ctx={ctx} id={id} edge={edge} />}</Show>
-      <Show when={derive(data, (d) => (d.mode === 'over' ? d.edge : undefined))}>
+      <Show when={derive(data, (d) => (d.mode === 'over' && !d.folded ? d.edge : undefined))}>
         {(e) => (
           // Over: the backdrop fades out past the content over 24 px; the faded part lets the pointer through.
           <div data-fade="" aria-hidden="true" style={`position: absolute; pointer-events: none; ${fadeStyle[e]}`} />
