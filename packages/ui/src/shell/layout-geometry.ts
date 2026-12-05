@@ -87,3 +87,36 @@ export function placeWindow(
   }
   return clampRect({ x, y, ...size }, area);
 }
+
+/** What the app says of the main area's corners (`ShellOptions.windowCorners`, `freeCorner`). */
+export interface FreeCornerOptions {
+  /** Px a window keeps from the area's edges (default `WindowMargin`). */
+  readonly inset?: number;
+  /** Px of the area's top that a band takes: the top corners lie under it (default 0). */
+  readonly top?: number;
+}
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * A window's rectangle at the first corner of the main area that nothing in `occupied` (rectangles relative to the
+ * area) takes: top right, top left, bottom left, bottom right (shell §2, Window geometry). Undefined when all four are
+ * taken. Clamped as every window is; before the area is measured, 1200 × 800.
+ */
+export function freeCorner(
+  area: { width: number; height: number },
+  size: { width: number; height: number },
+  occupied: readonly Rect[],
+  options: FreeCornerOptions = {},
+): Rect | undefined {
+  const inset = options.inset ?? WindowMargin;
+  const top = options.top ?? 0;
+  const a = area.width > 0 ? area : { width: 1200, height: 800 };
+  for (const corner of ['top-right', 'top-left', 'bottom-left', 'bottom-right'] as const) {
+    const r = cornerRect(a, size, corner, inset);
+    const placed = corner.startsWith('top') ? clampRect({ ...r, y: top + inset }, a) : r;
+    if (!occupied.some((o) => overlaps(placed, o))) return placed;
+  }
+  return undefined;
+}

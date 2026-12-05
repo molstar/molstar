@@ -6,7 +6,14 @@
 
 // Stored layouts (shell §2, persistence): `validateLayout`. Split from `layout.ts`, which re-exports it all.
 
-import { type GroupNode, type LayoutNode, LayoutVersion, type ShellLayout, type WindowNode } from './layout-types.js';
+import {
+  type GroupNode,
+  type LayoutNode,
+  LayoutVersion,
+  type Rect,
+  type ShellLayout,
+  type WindowNode,
+} from './layout-types.js';
 import { clean, normalize } from './layout-normalize.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -31,7 +38,31 @@ export function validateLayout(value: unknown): ShellLayout | undefined {
     if (g?.kind !== 'group' || !isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) return undefined;
     wins.push({ group: g, rect: { x, y, width, height }, z: w.z });
   }
-  return normalize({ version: LayoutVersion, root, windows: wins, hidden, rail, seq: Math.max(1, Math.floor(seq)) });
+  const places = validPlaces(value.places);
+  if (places === null) return undefined;
+  return normalize({
+    version: LayoutVersion,
+    root,
+    windows: wins,
+    hidden,
+    rail,
+    seq: Math.max(1, Math.floor(seq)),
+    ...(places && { places }),
+  });
+}
+
+/** Stored places: none (undefined), a record of rectangles, or null when it is not one. */
+function validPlaces(v: unknown): Record<string, Rect> | undefined | null {
+  if (v === undefined) return undefined;
+  if (!isObject(v)) return null;
+  const out: Record<string, Rect> = {};
+  for (const [ref, r] of Object.entries(v)) {
+    if (!isObject(r)) return null;
+    const { x, y, width, height } = r;
+    if (!isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) return null;
+    out[ref] = { x, y, width, height };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A stored node, or undefined when it or anything in it is not of its shape. */

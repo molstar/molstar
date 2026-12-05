@@ -173,7 +173,14 @@ export class ShellMoves {
   float(ref: ViewRef, anchorRect: Rect | undefined, rules: MoveRules): void {
     const def = this.#host.view(ref);
     if (def)
-      this.move(ref, { kind: 'float', rect: newWindowRect(this.#host.windowHost(), ref, def, anchorRect) }, rules);
+      this.move(
+        ref,
+        {
+          kind: 'float',
+          rect: newWindowRect(this.#host.windowHost(), ref, def, anchorRect, this.#host.placement.corners),
+        },
+        rules,
+      );
   }
 
   /**

@@ -195,6 +195,7 @@ export class ShellModel {
         placement: this.#placement,
         views: () => [...this.#views.value.values()],
         view: (id) => this.view(id),
+        lastRects: this.#lastRects,
         setLayout: (l, reveal) => this.#setLayout(l, reveal),
         move: (ref, target, rules) => this.#moves.move(ref, target, rules),
         dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
