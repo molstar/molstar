@@ -8,11 +8,13 @@
 
 import type { RuntimeContext } from '@molstar/core/task';
 import { type PositionData, type DensityData, fillGridDim } from './common.js';
-import { type Boundary, getFastBoundary } from './boundary.js';
+import type { Boundary } from './boundary.js';
 import { Box3D } from './primitives/box3d.js';
 import { GridLookup3D } from './lookup3d/grid.js';
-import { Result } from './lookup3d/common.js';
+import { clusterMeans, eMeans3D, kMeans3D } from './kmeans.js';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { Interval } from '@molstar/core/data/int/interval';
+import { bucketsByLabel } from '@molstar/core/data/util/buckets';
 import { Vec3 } from '../linear-algebra/3d/vec3.js';
 import { Mat4 } from '../linear-algebra/3d/mat4.js';
 import { Tensor } from '../linear-algebra/tensor.js';
@@ -22,8 +24,9 @@ import { fitSphericalHarmonics, buildRadiusLUT, sampleRadiusLUT, type RadiusLUT 
 
 export const DefaultBlobSurfaceProps = {
   blobSize: 30,
-  method: 'grid' as 'grid' | 'clustering',
-  clusterIterations: 2,
+  method: 'grid' as 'grid' | 'clustering' | 'emeans',
+  /** Lloyd iterations for `clustering`, epochs (passes over the atoms) for `emeans` */
+  clusterIterations: 1,
   shape: 'ellipsoid' as 'ellipsoid' | 'sh',
   shDegree: 2,
   shRegularization: 0.05,
@@ -104,141 +107,64 @@ function groupAtomsByGrid(position: PositionData, boundary: Boundary, blobSize: 
   return groups;
 }
 
+/** the atoms of each non-empty cluster, as views into one flat array */
+function groupsOfAssignment(assignment: Int32Array, k: number): AtomGroup[] {
+  const { array, start } = bucketsByLabel(assignment, k);
+  const groups: AtomGroup[] = [];
+  for (let c = 0; c < k; ++c) {
+    const count = start[c + 1] - start[c];
+    if (count > 0) groups.push({ array, offset: start[c], count });
+  }
+  return groups;
+}
+
 /**
- * Groups atoms into a small number of spatial clusters via k-means (Lloyd's algorithm), seeded
- * from `groupAtomsByGrid`'s bins (both for the target cluster count `k` and for well-spread
- * initial centroids, for free). Each iteration reassigns every atom to its nearest centroid and
- * recomputes centroids as the mean of their assigned atoms (O(atoms * k) per iteration); empty
- * clusters are reseeded to the atom farthest from its currently assigned centroid, a standard
- * empty-cluster remedy. Softens/avoids the grid method's atoms-near-a-bin-boundary-split
- * artifact, at the cost of `clusterIterations` extra O(atoms * k) passes.
+ * Groups atoms into spatial clusters by k-means (`kMeans3D`) or e-means (`eMeans3D`), seeded from
+ * `groupAtomsByGrid`'s bins (both the cluster count `k` and well-spread initial centres, for
+ * free). Softens the grid method's split of atoms near a bin boundary, at the cost of
+ * `iterations` passes over the atoms (Lloyd iterations for `clustering`, epochs for `emeans`,
+ * each about 1.3x an iteration; 2 epochs come within 1-3% of the best clustering, see
+ * `eMeans3D`). The centre grid's cell is `blobSize`, about the centres' spacing.
  */
 async function groupAtomsByClustering(
   ctx: RuntimeContext,
   position: PositionData,
   boundary: Boundary,
   blobSize: number,
+  method: 'clustering' | 'emeans',
   iterations: number,
 ): Promise<AtomGroup[]> {
   const initialGroups = groupAtomsByGrid(position, boundary, blobSize);
-  const k = initialGroups.length;
-  if (k <= 1) return initialGroups;
-
-  const { indices, x, y, z } = position;
-  const n = OrderedSet.size(indices);
-
-  const centroids: Vec3[] = initialGroups.map((group) => {
-    const c = Vec3();
-    for (let k = 0; k < group.count; ++k) {
-      const t = group.array[group.offset + k];
-      const i = OrderedSet.getAt(indices, t);
-      c[0] += x[i];
-      c[1] += y[i];
-      c[2] += z[i];
-    }
-    return Vec3.scale(c, c, 1 / group.count);
-  });
-
-  const assignment = new Int32Array(n);
-  for (let gi = 0; gi < initialGroups.length; ++gi) {
-    const group = initialGroups[gi];
-    for (let k = 0; k < group.count; ++k) {
-      const t = group.array[group.offset + k];
-      assignment[t] = gi;
-    }
+  if (initialGroups.length <= 1 || iterations < 1) return initialGroups;
+  // each atom's bin: the seeds are the bins' means, and the first pass's nearest-centre search
+  // starts from the atom's bin's centre
+  // -1 for an atom in no bin (a non-finite coordinate): in no cluster, as in no grid group
+  const initialAssignment = new Int32Array(OrderedSet.size(position.indices)).fill(-1);
+  for (let c = 0; c < initialGroups.length; ++c) {
+    const { array, offset, count } = initialGroups[c];
+    for (let j = 0; j < count; ++j) initialAssignment[array[offset + j]] = c;
   }
-
-  const cx = new Float64Array(k),
-    cy = new Float64Array(k),
-    cz = new Float64Array(k);
-  const centroidPositions: PositionData = { x: cx, y: cy, z: cz, indices: OrderedSet.ofBounds(0, k) };
-  const nearestResult = Result.create<number>();
-  const cellSize = Vec3.create(blobSize, blobSize, blobSize);
-
-  for (let iter = 0; iter < iterations; ++iter) {
-    if (ctx.shouldUpdate) await ctx.update({ message: 'clustering atoms', current: iter, max: iterations });
-    // console.time('k-means iteration');
-    let changed = false;
-
-    // nearest-centroid assignment via a spatial index over the centroids, rebuilt once per
-    // iteration (cheap: O(k)) - a brute-force scan of all `k` centroids per atom is
-    // O(atoms * k), and since `k` itself grows with structure size for a fixed `blobSize`
-    // (both atom count and bin count scale with volume), that is effectively O(atoms^2) and
-    // becomes very slow well before 1M atoms. `GridLookup3D.nearest` turns the per-atom
-    // lookup into an O(1)-amortized query, dropping the whole pass to ~O(atoms) regardless
-    // of how large `k` gets.
-    for (let ci = 0; ci < k; ++ci) {
-      const c = centroids[ci];
-      cx[ci] = c[0];
-      cy[ci] = c[1];
-      cz[ci] = c[2];
-    }
-    const centroidLookup = GridLookup3D(centroidPositions, getFastBoundary(centroidPositions), cellSize);
-
-    for (let t = 0; t < n; ++t) {
-      const i = OrderedSet.getAt(indices, t);
-      // TODO: rationalize radius value: blobSize / 3
-      centroidLookup.approxNearest(x[i], y[i], z[i], blobSize / 3, nearestResult);
-      const best = nearestResult.count > 0 ? nearestResult.indices[0] : assignment[t];
-      if (assignment[t] !== best) {
-        assignment[t] = best;
-        changed = true;
-      }
-    }
-
-    const sums = new Float64Array(k * 3);
-    const counts = new Int32Array(k);
-    for (let t = 0; t < n; ++t) {
-      const i = OrderedSet.getAt(indices, t);
-      const ci = assignment[t];
-      sums[ci * 3] += x[i];
-      sums[ci * 3 + 1] += y[i];
-      sums[ci * 3 + 2] += z[i];
-      counts[ci]++;
-    }
-
-    for (let ci = 0; ci < k; ++ci) {
-      if (counts[ci] > 0) {
-        Vec3.set(
-          centroids[ci],
-          sums[ci * 3] / counts[ci],
-          sums[ci * 3 + 1] / counts[ci],
-          sums[ci * 3 + 2] / counts[ci],
-        );
-        continue;
-      }
-      // empty cluster: reseed to the atom farthest from its currently assigned centroid
-      let farthestT = 0,
-        farthestDistSq = -1;
-      for (let t = 0; t < n; ++t) {
-        const i = OrderedSet.getAt(indices, t);
-        const c = centroids[assignment[t]];
-        const dx = x[i] - c[0],
-          dy = y[i] - c[1],
-          dz = z[i] - c[2];
-        const dSq = dx * dx + dy * dy + dz * dz;
-        if (dSq > farthestDistSq) {
-          farthestDistSq = dSq;
-          farthestT = t;
-        }
-      }
-      const i = OrderedSet.getAt(indices, farthestT);
-      Vec3.set(centroids[ci], x[i], y[i], z[i]);
-      changed = true;
-    }
-    // console.timeEnd('k-means iteration');
-    if (!changed) break;
-  }
-
-  const groups: number[][] = Array.from({ length: k }, () => []);
-  for (let t = 0; t < n; ++t) groups[assignment[t]].push(t);
-  return groups.filter((g) => g.length > 0).map((array) => ({ array, offset: 0, count: array.length }));
+  const seeds = clusterMeans(position, initialAssignment, initialGroups.length);
+  const options = { cellSize: blobSize, initialAssignment };
+  const { assignment, k } =
+    method === 'emeans'
+      ? await eMeans3D(ctx, position, seeds, { ...options, epochs: iterations })
+      : await kMeans3D(ctx, position, seeds, { ...options, iterations });
+  return groupsOfAssignment(assignment, k);
 }
 
+/** `fitEllipsoidBlobFromGroup`'s covariance, reused across groups */
+const tmpCovariance = new Float64Array(6);
+
 /**
- * Fits a single ellipsoid blob (center + local covariance axes via `PrincipalAxes`, inflated by
- * the group's atom radii) to one group of atoms. Groups with a single atom fall back to an
- * isotropic sphere (no covariance to fit).
+ * Fits a single ellipsoid blob (center + local covariance axes, inflated by the group's atom
+ * radii) to one group of atoms. Groups with a single atom fall back to an isotropic sphere (no
+ * covariance to fit).
+ *
+ * The axes are `PrincipalAxes.calculateMomentsAxes`'s, to the bit: the group's covariance is
+ * accumulated while reading its atoms through `position.indices` (centred coordinates rounded to
+ * float32 as that function does), then `PrincipalAxes.momentsAxesOfCovariance`; no positions
+ * array is built per group.
  */
 function fitEllipsoidBlobFromGroup(
   position: PositionData,
@@ -247,30 +173,49 @@ function fitEllipsoidBlobFromGroup(
   group: AtomGroup,
 ): Blob {
   const { indices, x, y, z, id } = position;
+  const { array, offset } = group;
   const m = group.count;
+  const ia = OrderedSet.isInterval(indices) ? undefined : indices;
+  const i0 = ia === undefined ? Interval.start(indices as Interval) : 0;
 
-  const posBuf: number[] = [];
-  let avgRadius = 0;
-  for (let k = 0; k < group.count; ++k) {
-    const t = group.array[group.offset + k];
-    const i = OrderedSet.getAt(indices, t);
-    posBuf.push(x[i], y[i], z[i]);
+  let mx = 0,
+    my = 0,
+    mz = 0,
+    avgRadius = 0;
+  for (let k = 0; k < m; ++k) {
+    const t = array[offset + k];
+    const i = ia === undefined ? i0 + t : ia[t];
+    mx += x[i];
+    my += y[i];
+    mz += z[i];
     avgRadius += radius(i);
   }
+  mx /= m;
+  my /= m;
+  mz /= m;
   avgRadius = avgRadius / m + radiusOffset;
+  const center = Vec3.create(mx, my, mz);
 
-  const axes = PrincipalAxes.calculateMomentsAxes(posBuf);
-  const center = Vec3.clone(axes.origin);
-
-  // representative atom: nearest to the fitted center
-  let reprT = group.array[group.offset];
+  // the covariance (unnormalised) and the representative atom, nearest to the center
+  const cov = tmpCovariance;
+  cov.fill(0);
+  let reprT = array[offset];
   let bestDistSq = Infinity;
-  for (let k = 0; k < group.count; ++k) {
-    const t = group.array[group.offset + k];
-    const i = OrderedSet.getAt(indices, t);
-    const dx = x[i] - center[0],
-      dy = y[i] - center[1],
-      dz = z[i] - center[2];
+  for (let k = 0; k < m; ++k) {
+    const t = array[offset + k];
+    const i = ia === undefined ? i0 + t : ia[t];
+    const dx = x[i] - mx,
+      dy = y[i] - my,
+      dz = z[i] - mz;
+    const fx = Math.fround(dx),
+      fy = Math.fround(dy),
+      fz = Math.fround(dz);
+    cov[0] += fx * fx;
+    cov[1] += fx * fy;
+    cov[2] += fx * fz;
+    cov[3] += fy * fy;
+    cov[4] += fy * fz;
+    cov[5] += fz * fz;
     const dSq = dx * dx + dy * dy + dz * dz;
     if (dSq < bestDistSq) {
       bestDistSq = dSq;
@@ -279,17 +224,19 @@ function fitEllipsoidBlobFromGroup(
   }
   const atomId = id ? id[reprT] : reprT;
 
-  const u0 = Vec3.clone(axes.dirA),
-    u1 = Vec3.clone(axes.dirB),
-    u2 = Vec3.clone(axes.dirC);
+  const u0 = Vec3.create(1, 0, 0),
+    u1 = Vec3.create(0, 1, 0),
+    u2 = Vec3.create(0, 0, 1);
   let a0: number, a1: number, a2: number;
 
   if (m === 1) {
-    Vec3.set(u0, 1, 0, 0);
-    Vec3.set(u1, 0, 1, 0);
-    Vec3.set(u2, 0, 0, 1);
     a0 = a1 = a2 = avgRadius;
   } else {
+    const axes = PrincipalAxes.momentsAxesOfCovariance(center, cov, m);
+    Vec3.copy(u0, axes.dirA);
+    Vec3.copy(u1, axes.dirB);
+    Vec3.copy(u2, axes.dirC);
+
     const s0 = Vec3.magnitude(u0),
       s1 = Vec3.magnitude(u1),
       s2 = Vec3.magnitude(u2);
@@ -379,8 +326,8 @@ function fitSHBlobFromGroup(
 
 /**
  * Coarsens atoms into a small number of "blobs": atoms are first grouped either by a uniform
- * spatial hash grid (`method: 'grid'`, single O(atoms) pass) or refined further via k-means
- * clustering seeded from that same grid (`method: 'clustering'`, softens the grid's
+ * spatial hash grid (`method: 'grid'`, single O(atoms) pass) or refined further via k-means or
+ * e-means seeded from that same grid (`method: 'clustering'` or `'emeans'`, softens the grid's
  * atoms-near-a-bin-boundary-split artifact at the cost of `clusterIterations` extra passes), then
  * each group's atoms are fit to either an ellipsoid (`shape: 'ellipsoid'`) or a
  * spherical-harmonics radial boundary (`shape: 'sh'`).
@@ -395,9 +342,9 @@ async function fitBlobs(
   const { blobSize, radiusOffset, method, clusterIterations, shape, shDegree, shRegularization } = props;
 
   const groups =
-    method === 'clustering'
-      ? await groupAtomsByClustering(ctx, position, boundary, blobSize, clusterIterations)
-      : groupAtomsByGrid(position, boundary, blobSize);
+    method === 'grid'
+      ? groupAtomsByGrid(position, boundary, blobSize)
+      : await groupAtomsByClustering(ctx, position, boundary, blobSize, method, clusterIterations);
 
   const blobs: Blob[] = [];
   for (let i = 0, il = groups.length; i < il; ++i) {
@@ -562,14 +509,35 @@ export async function computeBlobSurface(
       const a0Sq = a0 * a0,
         a1Sq = a1 * a1,
         a2Sq = a2 * a2;
+      // Along a row (`dx`, `dy` fixed) `q` is a quadratic in `dz`, `qa dz^2 + qb dz + qc`: only the
+      // row's cells within its roots can be inside, so the row is scanned there (one cell of margin
+      // each side, and the cutoff's, for the rounding of the grid coordinates), the voxel test kept.
+      // The padded box is the ellipsoid's bounding box, which it fills at most half of.
+      const w0 = u0[2] / a0Sq,
+        w1 = u1[2] / a1Sq,
+        w2 = u2[2] / a2Sq;
+      const qa = u0[2] * w0 + u1[2] * w1 + u2[2] * w2;
+      const qLimit = cutoffSq * (1 + 1e-6);
 
       for (let xi = begX; xi < endX; ++xi) {
         const dx = gridx[xi] - center[0];
         const xIdx = xi * iuv;
         for (let yi = begY; yi < endY; ++yi) {
           const dy = gridy[yi] - center[1];
+          const m0 = dx * u0[0] + dy * u0[1],
+            m1 = dx * u1[0] + dy * u1[1],
+            m2 = dx * u2[0] + dy * u2[1];
+          const qb = 2 * (m0 * w0 + m1 * w1 + m2 * w2);
+          const qc = (m0 * m0) / a0Sq + (m1 * m1) / a1Sq + (m2 * m2) / a2Sq - qLimit;
+          const disc = qb * qb - 4 * qa * qc;
+          if (disc < 0) continue;
+          const sq = Math.sqrt(disc);
+          const zLo = center[2] + (-qb - sq) / (2 * qa),
+            zHi = center[2] + (-qb + sq) / (2 * qa);
+          const rowBegZ = Math.max(begZ, Math.floor((zLo - min[2]) * scaleFactor) - 1);
+          const rowEndZ = Math.min(endZ, Math.ceil((zHi - min[2]) * scaleFactor) + 2);
           const xyIdx = yi * iu + xIdx;
-          for (let zi = begZ; zi < endZ; ++zi) {
+          for (let zi = rowBegZ; zi < rowEndZ; ++zi) {
             const dz = gridz[zi] - center[2];
 
             const l0 = dx * u0[0] + dy * u0[1] + dz * u0[2];
@@ -592,22 +560,41 @@ export async function computeBlobSurface(
     } else {
       const { degree, coeffs } = blob;
       const minR = 1e-3;
-      // one O(tableSize * degree^2) build per blob instead of an O(degree^2) reconstruction
+      // one O(nTheta * degree^2 + tableSize * degree) build per blob instead of an O(degree^2) reconstruction
       // per voxel - see `buildRadiusLUT`'s docstring; `shLUT` (sized once for `shDegree`,
       // shared by every SH blob) is reused/overwritten in place across blobs
       shLUT = buildRadiusLUT(coeffs, degree, shLUTnTheta, shLUTnPhi, minR, maxExtent, shLUT);
 
-      for (let xi = begX; xi < endX; ++xi) {
+      // A voxel is inside only within `cutoff` times the radius in its direction, and no sampled
+      // radius exceeds the table's largest (a bilinear blend of its entries; the margin covers
+      // rounding), so voxels beyond `reach` are skipped without changing the field. The table's
+      // largest is about half of `maxExtent` (the clamp, which keeps headroom over the fit), so
+      // the scan visits about a sixth of the padded box; of that box only ~3% of voxels were in.
+      let lutMax = minR;
+      for (const v of shLUT.values) if (v > lutMax) lutMax = v;
+      const reach = Math.min(maxExtent, lutMax * (1 + 1e-6)) * cutoff;
+      const reachSq = reach * reach;
+      const ng = Math.ceil(reach * scaleFactor);
+      const shBegX = Math.max(begX, iax - ng),
+        shBegY = Math.max(begY, iay - ng),
+        shBegZ = Math.max(begZ, iaz - ng);
+      const shEndX = Math.min(endX, iax + ng + 2),
+        shEndY = Math.min(endY, iay + ng + 2),
+        shEndZ = Math.min(endZ, iaz + ng + 2);
+
+      for (let xi = shBegX; xi < shEndX; ++xi) {
         const dx = gridx[xi] - center[0];
         const xIdx = xi * iuv;
-        for (let yi = begY; yi < endY; ++yi) {
+        for (let yi = shBegY; yi < shEndY; ++yi) {
           const dy = gridy[yi] - center[1];
+          const dxySq = dx * dx + dy * dy;
+          if (dxySq > reachSq) continue;
           const xyIdx = yi * iu + xIdx;
-          for (let zi = begZ; zi < endZ; ++zi) {
+          for (let zi = shBegZ; zi < shEndZ; ++zi) {
             const dz = gridz[zi] - center[2];
 
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (dist > maxExtent * cutoff) continue;
+            const dist = Math.sqrt(dxySq + dz * dz);
+            if (dist > reach) continue;
 
             // `dist` is already the radius `toSpherical` would recompute internally,
             // so the direction is derived from it directly rather than re-deriving it

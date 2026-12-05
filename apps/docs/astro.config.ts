@@ -69,6 +69,10 @@ export default defineConfig({
                 { slug: 'v6/graphics/video-export', label: 'Video export' },
               ],
             },
+            {
+              label: 'Representations',
+              items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
+            },
           ],
         },
         {

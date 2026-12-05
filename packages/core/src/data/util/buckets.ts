@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { sort, arraySwap } from './sort.js';
@@ -118,4 +119,31 @@ export function makeBuckets<K extends string | number>(
   if (e - s <= 0) throw new Error('Can only bucket non-empty collections.');
 
   return _makeBuckets(indices, getKey, !!(options && options.sort), s, e);
+}
+
+/**
+ * The indices `0` to `labels.length - 1` grouped by label, for dense integer labels in
+ * `[0, labelCount)`: a stable counting sort, O(labels.length + labelCount), where `makeBuckets`
+ * keys any value through a `Map`. The indices labelled `l` are `array[start[l]]` to
+ * `array[start[l + 1] - 1]`, in increasing order. An index with a label outside `[0, labelCount)`
+ * (-1: in no group) is left out: `array` holds `start[labelCount]` indices.
+ */
+export function bucketsByLabel(
+  labels: ArrayLike<number>,
+  labelCount: number,
+): { array: Int32Array; start: Int32Array } {
+  const n = labels.length;
+  const start = new Int32Array(labelCount + 1);
+  for (let i = 0; i < n; ++i) {
+    const l = labels[i];
+    if (l >= 0 && l < labelCount) start[l + 1]++;
+  }
+  for (let l = 0; l < labelCount; ++l) start[l + 1] += start[l];
+  const array = new Int32Array(start[labelCount]);
+  const fill = start.slice(0, labelCount);
+  for (let i = 0; i < n; ++i) {
+    const l = labels[i];
+    if (l >= 0 && l < labelCount) array[fill[l]++] = i;
+  }
+  return { array, start };
 }

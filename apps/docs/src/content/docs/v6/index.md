@@ -30,6 +30,8 @@ These are the v6 pages written so far. For everything else, see the [v5 document
 - The graphics pages cover code that draws next to Mol\* or into its frames:
   [driving the canvas](/docs/v6/graphics/host-sync/) from a host's loop and following its frames, and
   [composition](/docs/v6/graphics/composition/) with a renderer of the host's own.
+- [Representations](/docs/v6/representations/blob-surface/): so far the blob surface, its grouping methods and
+  parameters.
 - The [Mol\* repository](https://github.com/molstar/molstar) holds the v6 sources, with design notes and plans in its
   `.v6` folder.
 - The [v5 documentation](/docs/v5/) covers the plugin, the data access tools and the extensions as of the current

@@ -246,4 +246,39 @@ describe('spherical-harmonics', () => {
       6,
     );
   });
+
+  it('RadiusLUT entries are the radius reconstructed at the table nodes', () => {
+    for (const L of [0, 1, 4, 9]) {
+      const K = shTermCount(L);
+      const coeffs = new Float64Array(K);
+      for (let k = 0; k < K; ++k) coeffs[k] = k === 0 ? 10 : Math.sin(k * 1.7) / (1 + k / 4);
+      const nTheta = 6 * (L + 1),
+        nPhi = 12 * (L + 1);
+      const lut = buildRadiusLUT(coeffs, L, nTheta, nPhi);
+      const sphOut = new Float64Array(K);
+      const legendreScratch = new Float64Array(((L + 1) * (L + 2)) / 2);
+      const norm = getNormFactors(L);
+      for (let it = 0; it <= nTheta; ++it) {
+        const cosTheta = Math.cos((it / nTheta) * Math.PI);
+        for (let ip = 0; ip < nPhi; ++ip) {
+          const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
+          const r = reconstructRadius(coeffs, L, cosTheta, phi, sphOut, legendreScratch, norm);
+          expect(Math.abs(lut.values[it * nPhi + ip] - r)).toBeLessThan(1e-12);
+        }
+      }
+    }
+  });
+
+  it('fits one sample when maxPoints is 0, as with 1', () => {
+    const pts: number[] = [];
+    for (let i = 0; i < 50; ++i) {
+      const t = ((i + 0.5) / 50) * Math.PI,
+        p = i * 2.4;
+      pts.push(7 * Math.sin(t) * Math.cos(p), 7 * Math.sin(t) * Math.sin(p), 7 * Math.cos(t));
+    }
+    const zero = fitSphericalHarmonics(pts, [0, 0, 0], 2, 0, 0.05);
+    const one = fitSphericalHarmonics(pts, [0, 0, 0], 2, 1, 0.05);
+    expect(Array.from(zero.coeffs)).toEqual(Array.from(one.coeffs));
+    for (const c of zero.coeffs) expect(Number.isFinite(c)).toBe(true);
+  });
 });
