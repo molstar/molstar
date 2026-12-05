@@ -31,7 +31,7 @@ export interface ShellViewContext {
   /** The section to bring into view (`show(id, { section })`), anew at each such `show`. */
   readonly focus: ReadonlyState<string | undefined>;
   readonly placement: ViewPlacement;
-  /** Closes it where it is (`ShellModel.close`: a layer's view leaves it; a docked single view is hidden). */
+  /** Closes it where it is (`ShellModel.close`: a layer's view leaves it; a placed view is hidden in its place). */
   close(): void;
   /** Its pane's port (shell §2.1): what the layout tells the pane, and the little the pane tells the layout. */
   readonly pane: PanePort;

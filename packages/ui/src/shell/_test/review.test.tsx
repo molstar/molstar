@@ -167,16 +167,21 @@ describe('shell review regressions', () => {
     m.dispose();
   });
 
-  it('closing a split keeps what the person hid hidden', () => {
+  it('closing a split’s views keeps them there, hidden: a hidden place that Put back returns them to', () => {
     const m = mountShell(views());
     m.shell.show('layers');
     m.shell.splitBelow('inspect');
     const lower = findView(m.shell.layout.value, 'inspect')!.group.id;
     m.shell.move('settings', { kind: 'tab', group: lower });
     m.shell.close('settings');
-    m.shell.closeGroup(lower);
-    expect(m.shell.layout.value.hidden).toEqual(['settings']);
-    expect(railGroup(m.shell.layout.value)?.views).toContain('settings');
+    m.shell.close('inspect');
+    // one close rule (docking L2): the group stays, holding only hidden views; nothing moved to the rail's group
+    expect(m.shell.layout.value.hidden).toEqual(['settings', 'inspect']);
+    expect(findView(m.shell.layout.value, 'inspect')!.group.id).toBe(lower);
+    expect(railGroup(m.shell.layout.value)?.views).not.toContain('settings');
+    m.shell.show('settings');
+    expect(findView(m.shell.layout.value, 'settings')!.group.id).toBe(lower);
+    expect(m.shell.layout.value.hidden).toEqual(['inspect']);
     m.dispose();
   });
 

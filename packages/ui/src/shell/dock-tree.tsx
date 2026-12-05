@@ -503,15 +503,9 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               tabs={tabs}
               open={open}
               headerRef={(el) => (header = el)}
-              // ✕: an on-demand view hides (its group back to the view it was shown over, shell §2); the rail's group
-              // folds (its rail stays to reopen it); a group under it closes the split, its views back into the rail's
-              // group (none folded out of reach).
-              onClose={() => {
-                if (shell.view(ref)?.onDemand) return shell.close(ref);
-                const rail = railGroup(shell.layout.value);
-                if (!rail || rail.id === id) shell.collapse(id);
-                else shell.closeGroup(id);
-              }}
+              // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
+              // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
+              onClose={() => shell.asPerson(() => shell.close(ref))}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -555,9 +549,11 @@ export function PaneGroupView(props: { shell: ShellModel; id: string; bodies: Vi
               head={def?.canvas && !tabs ? 'none' : 'header'}
               tabs={tabs}
               headerRef={(el) => (header = el)}
-              onClose={() => {
-                for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-              }}
+              onClose={() =>
+                shell.asPerson(() => {
+                  for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
+                })
+              }
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );

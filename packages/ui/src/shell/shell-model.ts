@@ -348,14 +348,16 @@ export class ShellModel {
     batch(() => {
       this.#layout.set(next);
       const ix = layoutIndex(next);
+      // a pane all of whose views are hidden is no pane (a hidden place, docking L2)
+      const pane = (p: string | undefined) => (p !== undefined && next.hidden.includes(p) ? undefined : p);
       const m = this.#maximized.value;
       if (m !== undefined) {
         // Out of its window into the region, or out of the region into a window: no longer the pane maximized.
         const moved = m !== 'content' && !!layoutIndex(prev).views.get(m)?.window !== !!ix.views.get(m)?.window;
-        this.#maximized.set(moved ? undefined : followPane(ix, m, true, reveal));
+        this.#maximized.set(moved ? undefined : pane(followPane(ix, m, true, reveal)));
       }
       const active = this.#activePane.value;
-      if (active !== 'content') this.#activePane.set(followPane(ix, active, false) ?? 'content');
+      if (active !== 'content') this.#activePane.set(pane(followPane(ix, active, false)) ?? 'content');
       const before = layoutIndex(prev).views;
       for (const ref of before.keys()) {
         if (ix.views.has(ref) || this.#chrome.layered(ref)) continue;
@@ -487,10 +489,8 @@ export class ShellModel {
   }
 
   /**
-   * Closes a view where it is (shell §2, close): a card, page or modal leaves its layer; a single view docked beside the
-   * main area is hidden (its place kept); one with a docked home closed from a window goes back home, hidden. Any other
-   * leaves the layout: a view in the main area's region or on its top, an instance, and a view whose home places it at
-   * `show` (`float`, `stage`, `top`); shown again, it goes to its home.
+   * Closes a view where it is (shell §2, close; docking L2, one close rule): a card, page or modal leaves its layer; a
+   * placed view is hidden in its place, kept wherever it is (`show` puts it back there); an instance leaves the layout.
    */
   close(ref: ViewRef): void {
     batch(() => {
@@ -533,11 +533,6 @@ export class ShellModel {
   /** A window's views into another group (a window docked whole). */
   merge(fromGroup: string, intoGroup: string): void {
     this.#moves.merge(fromGroup, intoGroup);
-  }
-
-  /** Closes a docked group that is not the rail's: its views back into the rail's group (`ShellMoves.closeGroup`). */
-  closeGroup(groupId: string): void {
-    this.#moves.closeGroup(groupId);
   }
 
   // ---------------------------------------------------------------------------------------------------------------

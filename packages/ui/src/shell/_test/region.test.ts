@@ -235,16 +235,19 @@ describe('ShellModel: the main area’s region, headless', () => {
     }
   });
 
-  it('split moves a placed view beside a pane; close takes it out; shown again it goes home', () => {
+  it('split moves a placed view beside a pane; close hides it there; shown again it comes back there', () => {
     const s = shell();
     s.show('home');
     s.show('3d', { key: 'b' });
     s.split('home', 'bottom', '3d#b');
     expect(leaves(mainNode(s.layout.value).root)).toEqual(['content', 'g:3d#b', 'g:home']);
+    const pane = findView(s.layout.value, 'home')!.group.id;
     s.close('home');
-    expect(findView(s.layout.value, 'home')).toBeUndefined();
+    // one close rule (docking L2): a hidden place in the region, no pane
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
+    expect(s.layout.value.hidden).toEqual(['home']);
     s.show('home');
-    expect(findView(s.layout.value, 'home')?.group.id).toBe('right');
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
   });
 
   it('split and move clamp the region’s panes: the content keeps its least size, each pane its own (§2.1)', () => {

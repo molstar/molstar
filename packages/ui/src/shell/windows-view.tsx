@@ -141,9 +141,11 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   on(el, 'focusin', () => shell.raise(id));
   // Its pane's status (shell §2.1): hovered and focused, fed as the region's are.
   paneInputs(shell, el, () => view.value.active);
-  const closeAll = () => {
-    for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-  };
+  // ✕ or Escape: its views hidden in it (docking L2, one close rule), the person's act
+  const closeAll = () =>
+    shell.asPerson(() => {
+      for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
+    });
   dismissable({
     layer: () => el,
     close: (reason) => {

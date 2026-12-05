@@ -12,21 +12,17 @@ import {
   findView,
   inRegion,
   isRefusal,
-  keepHidden,
   type MoveRules,
   moveGroup,
   moveInColumnTarget,
   moveRefusal,
   moveTarget,
   moveToTop,
-  moveView,
   type Rect,
-  railGroup,
   type Refusal,
   removeView,
   selectView,
   setFold,
-  setGroupState,
   setHidden,
   type ShellLayout,
   type Side,
@@ -67,10 +63,10 @@ export class ShellMoves {
   }
 
   /**
-   * Closes a placed view where it is (shell §2, close): a single view docked beside the main area is hidden (its place
-   * kept); one with a docked home closed from a window goes back home, hidden. Any other leaves the layout: a view in
-   * the main area's region or on its top, an instance, and a view whose home places it at `show` (`float`, `stage`,
-   * `top`); shown again, it goes to its home.
+   * Closes a placed view where it is (shell §2, close; docking L2, one close rule): hidden in its place, kept (a group,
+   * the rail's too, an edge container, the region, a window); `show` puts it back there. An instance, and a view whose
+   * home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their home: the app placed
+   * them, and a band's body goes with it); an on-demand view keeps its rule (`#hide`).
    */
   close(ref: ViewRef): void {
     const h = this.#host;
@@ -80,23 +76,20 @@ export class ShellMoves {
     const def = h.view(ref);
     if (place.window) h.lastRects.set(ref, place.window.rect);
     // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
-    const docked = !!def && (def.instances ?? 'single') === 'single' && !isShownHome(def.home);
-    if (!docked || (!place.window && inRegion(l, place.group.id))) return h.setLayout(removeView(l, ref));
-    if (!place.window) return h.setLayout(this.#hide(l, ref, def));
-    // A docked view popped out goes back to its home, hidden (it was closed, not docked).
-    h.setLayout(setHidden(placeAtHome(h.placement, removeView(l, ref), ref, def, false), ref, true));
+    if (def && (def.instances === 'many' || isShownHome(def.home))) return h.setLayout(removeView(l, ref));
+    h.setLayout(this.#hide(l, ref, def));
   }
 
   /**
    * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
    * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
    */
-  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef | undefined): ShellLayout {
     const place = findView(l, ref)!;
     const over = this.#over.get(ref);
     this.#over.delete(ref);
     const next = setHidden(l, ref, true);
-    if (!def.onDemand || place.group.active !== ref || place.group.fold) return next;
+    if (!def?.onDemand || place.group.active !== ref || place.group.fold) return next;
     if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.#host.shows(over))
       return selectView(next, over);
     return setFold(next, place.group.id, { by: 'person' });
@@ -113,23 +106,6 @@ export class ShellMoves {
 
   clearOver(): void {
     this.#over.clear();
-  }
-
-  /**
-   * Closes a docked group that is not the rail's: its views go back into the rail's group, which keeps showing what it
-   * showed, folded or not. Why: closing a split must not open anything, nor leave views out of reach.
-   */
-  closeGroup(groupId: string): void {
-    const h = this.#host;
-    const l = h.layout.value;
-    const rail = railGroup(l);
-    const from = findGroup(l, groupId);
-    if (!rail || !from || rail.id === groupId || from.window) return;
-    let next = l;
-    for (const v of from.group.views) next = moveView(next, v, { kind: 'tab', group: rail.id });
-    // What the person hid stays hidden (a move shows a view: not this one).
-    next = keepHidden(next, l.hidden);
-    h.setLayout(setGroupState(next, rail.id, rail.active, rail.fold));
   }
 
   /** `ref` to `target`: undefined when it moved, else why not (`Refusal`). */

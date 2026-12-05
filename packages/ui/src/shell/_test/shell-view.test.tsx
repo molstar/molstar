@@ -257,7 +257,7 @@ describe('ShellView: views keep their state', () => {
 describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
   const views = () => [probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })];
 
-  it('a docked view has ✕ (it folds the group) and no ⋯; its header’s right-click is the layout menu', () => {
+  it('a docked view has ✕ (it hides the view where it is) and no ⋯; its header’s right-click is the layout menu', () => {
     const m = mountShell(views(), { moves: 'all' }, { viewMenu: false });
     m.shell.show('layers');
     flush();
@@ -272,7 +272,18 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const close = [...frame.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Close Layers');
     close!.click();
     flush();
-    expect(railGroup(m.shell.layout.value)?.fold?.by).toBe('person');
+    // the rail's group too (docking L2, one close rule): ✕ hides its open view, never folds; the column stays
+    expect(m.shell.layout.value.hidden).toEqual(['layers']);
+    expect(railGroup(m.shell.layout.value)).toMatchObject({ active: 'home' });
+    expect(railGroup(m.shell.layout.value)!.fold).toBeUndefined();
+    expect(m.groupNode('right')!.getAttribute('data-shown')).not.toBe('false');
+    expect(m.frame('home')).not.toBeNull();
+    expect(m.railButton('Layers')).toBeNull();
+    // Put back: in its place
+    m.shell.show('layers');
+    flush();
+    expect(findView(m.shell.layout.value, 'layers')!.group.id).toBe('right');
+    expect(m.frame('layers')).not.toBeNull();
     m.dispose();
   });
 
@@ -355,17 +366,25 @@ describe('ShellView: a split column never strands its views', () => {
   const closeOf = (frame: Element, title: string) =>
     [...frame.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === `Close ${title}`)!;
 
-  it('✕ on the lower group returns its views to the rail’s group, which keeps what it showed', () => {
+  it('✕ on the lower group hides its open view there: the group shows its next one, the rail’s keeps what it showed', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('layers');
     m.shell.splitBelow('inspect');
-    m.shell.move('settings', { kind: 'tab', group: findView(m.shell.layout.value, 'inspect')!.group.id });
+    const lower = findView(m.shell.layout.value, 'inspect')!.group.id;
+    m.shell.move('settings', { kind: 'tab', group: lower });
     flush();
     closeOf(m.frame('settings')!, 'Settings').click();
     flush();
+    // one close rule (docking L2): hidden in its place, nothing moved into the rail's group
     const rail = railGroup(m.shell.layout.value)!;
-    expect(rail.views).toEqual(['home', 'layers', 'inspect', 'settings']);
+    expect(rail.views).toEqual(['home', 'layers']);
     expect(rail.active).toBe('layers');
+    expect(findView(m.shell.layout.value, 'settings')!.group.id).toBe(lower);
+    expect(m.frame('inspect')).not.toBeNull();
+    // its last view closed: a hidden place, drawing nothing; the column stays
+    closeOf(m.frame('inspect')!, 'Inspect').click();
+    flush();
+    expect(m.groupNode(lower)!.getAttribute('data-shown')).toBe('false');
     expect(m.frame('layers')).not.toBeNull();
     m.dispose();
   });

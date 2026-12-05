@@ -129,7 +129,7 @@ export function TopOverlay(props: { shell: ShellModel; bodies: ViewBodies }) {
               placement="top"
               head={tabs ? 'header' : 'none'}
               tabs={tabs}
-              onClose={() => shell.close(s.active!)}
+              onClose={() => shell.asPerson(() => shell.close(s.active!))}
               menu={() => paneMenu(shell, s.active!)}
             />
           );

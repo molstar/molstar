@@ -91,12 +91,15 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(ids).not.toContain('show:story');
   });
 
-  it('a window holding one closes it back home, hidden', () => {
+  it('a window holding one closes it hidden in the window, where Put back returns it (one close rule)', () => {
     const s = shell();
     s.show('plot');
     s.float('plot');
     s.close('plot');
-    expect(findView(s.layout.value, 'plot')?.window).toBeUndefined();
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
     expect(s.shows('plot')).toBe(false);
+    s.show('plot');
+    expect(findView(s.layout.value, 'plot')?.window).toBeDefined();
+    expect(s.shows('plot')).toBe(true);
   });
 });

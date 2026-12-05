@@ -149,7 +149,7 @@ describe('ShellModel', () => {
     expect(findView(s.layout.value, 'plot#b')).toBeDefined();
   });
 
-  it('pops a docked view out and docks it back; closing a popped-out view hides it at home', () => {
+  it('pops a docked view out and docks it back; closing a popped-out view hides it in its window', () => {
     const s = shell();
     s.show('layers');
     s.float('layers');
@@ -158,9 +158,49 @@ describe('ShellModel', () => {
     expect(findView(s.layout.value, 'layers')?.group.id).toBe(RightGroup);
     s.float('layers');
     s.close('layers');
-    expect(findView(s.layout.value, 'layers')?.group.id).toBe(RightGroup);
+    // one close rule (docking L2): where the person put it is its place
+    expect(findView(s.layout.value, 'layers')?.window).toBeDefined();
     expect(s.layout.value.hidden).toEqual(['layers']);
     s.show('layers');
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(findView(s.layout.value, 'layers')?.window).toBeDefined();
+  });
+
+  it('one close rule: ✕ hides a view where it is, in every place, and Put back returns it there', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 700);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('layers', { order: 1 }),
+      view('notes', { order: 2 }),
+      view('output', { home: 'bottom' }),
+      view('plot', { order: 3 }),
+      view('scratch', { order: 4 }),
+    ]);
+    s.show('layers');
+    s.splitBelow('notes');
+    s.split('plot', 'right');
+    s.float('scratch');
+    const places = ['layers', 'notes', 'output', 'plot', 'scratch'].map((r) => [
+      r,
+      findView(s.layout.value, r)!.group.id,
+    ]);
+    // the rail's group, a lower group, the bottom edge, a region pane, a window
+    expect(places[0][1]).toBe(RightGroup);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ views: ['output'] });
+    expect(findView(s.layout.value, 'scratch')!.window).toBeDefined();
+    for (const [ref, group] of places) {
+      s.asPerson(() => s.close(ref));
+      expect(s.layout.value.hidden, ref).toContain(ref);
+      // its place kept: a group of only hidden views stays (a hidden place)
+      expect(findView(s.layout.value, ref)?.group.id, ref).toBe(group);
+      expect(railGroup(s.layout.value)!.fold, ref).toBeUndefined();
+    }
+    for (const [ref, group] of places) {
+      s.show(ref);
+      expect(findView(s.layout.value, ref)?.group.id, ref).toBe(group);
+      expect(s.shows(ref), ref).toBe(true);
+    }
     expect(s.layout.value.hidden).toEqual([]);
   });
 
