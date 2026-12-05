@@ -273,7 +273,10 @@ export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): Cont
  */
 export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
   const items = putBackRows(shell, shell.layout.value.hidden);
-  return items.length ? { id: 'put-back', label: shell.labels.putBackMenu, icon: 'eye', items } : undefined;
+  // a submenu's row: its `run` is never called
+  return items.length
+    ? { id: 'put-back', label: shell.labels.putBackMenu, icon: 'eye', items, run: () => {} }
+    : undefined;
 }
 
 /**
