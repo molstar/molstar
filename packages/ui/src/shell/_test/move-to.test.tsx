@@ -52,8 +52,8 @@ describe('Move to: the rows', () => {
   it('lists every place a drag offers, named as the drag names them; one that changes nothing is not listed', () => {
     const m = mount();
     expect(words(moveTo(m, 'files')!.items!)).toEqual([
-      'New group at the left',
-      'New group at the right',
+      'New group in the left column',
+      'New group in the right column',
       'New group at the bottom',
       'Into the rail, at the end',
       'Out of its group',

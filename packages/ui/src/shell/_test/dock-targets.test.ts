@@ -113,9 +113,16 @@ describe('dockTargets', () => {
     expect(labels).toContain('Window');
     expect(labels).toContain('Above the content');
     // The left column is there: a new group in it; none at the bottom yet.
-    expect(labels).toContain('New group at the left');
+    expect(labels).toContain('New group in the left column');
     expect(labels).toContain('New group at the bottom');
     expect(DefaultShellLabels.dockEdge('left', false)).toBe('New column at the left');
+    // each case: a column made or not, the bottom absent, one group (joined), several groups
+    const d = DefaultShellLabels.dockEdge;
+    expect(d('right', true)).toBe('New group in the right column');
+    expect(d('right', false)).toBe('New column at the right');
+    expect(d('bottom', false)).toBe('New group at the bottom');
+    expect(d('bottom', true, true)).toBe('Join the bottom group');
+    expect(d('bottom', true, false)).toBe('New group in the bottom');
     expect(DefaultShellLabels.dockJoin('Outline')).toBe('Join Outline');
     expect(DefaultShellLabels.dockGroup('Files', 2)).toBe('Files and 2 more');
   });
@@ -141,7 +148,7 @@ describe('dockTargets', () => {
     // The left column's own sides would put a group outside the edge containers: refused, no area (its centre).
     expect(zones.find((z) => z.label === 'Split left of Files')?.refused).toBe('nowhere');
     expect(labelAt(zones, 50, 300)).toBe('Join Files');
-    expect(labelAt(zones, 10, 300)).toBe('New group at the left');
+    expect(labelAt(zones, 10, 300)).toBe('New group in the left column');
     // Its centre.
     expect(labelAt(zones, 120, 200)).toBe('Join Files');
     // The content: its edge, then its centre (a window at the pointer).

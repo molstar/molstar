@@ -386,7 +386,7 @@ export function dockTargets(
         pictogram: `edge-${home}`,
         hit,
         preview,
-        label: t.dockEdge(home, !!e[home]),
+        label: t.dockEdge(home, !!e[home], home === 'bottom' && e.bottom?.kind === 'group'),
         rank: DockRank.band,
       });
     const left = boxes.edges?.left;

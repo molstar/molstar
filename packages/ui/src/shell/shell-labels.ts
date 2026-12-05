@@ -150,8 +150,11 @@ export interface ShellLabels {
   /** Into the rail's group: at its end, or before one of its views (named by the rail: its column may be folded). */
   readonly dockRail: string;
   readonly dockRailBefore: (before: string) => string;
-  /** Onto the shell's edge: a new column (or group) there, or into the one there (`made`: it is there already). */
-  readonly dockEdge: (home: Home, made: boolean) => string;
+  /**
+   * Onto the shell's edge: a new column there (none yet), a new group in the column or the bottom that is there
+   * (`made`), or into the bottom's one group (`joins`).
+   */
+  readonly dockEdge: (home: Home, made: boolean, joins?: boolean) => string;
   /** Beside the main area's content, on a side. */
   readonly dockContent: (side: Side) => string;
   /** A window (a drop on the content's centre, or outside every target). */
@@ -273,12 +276,16 @@ export const DefaultShellLabels: ShellLabels = {
   dockJoinBefore: (title, before) => `Join ${title}, before ${before}`,
   dockRail: 'Into the rail, at the end',
   dockRailBefore: (before) => `Into the rail, before ${before}`,
-  dockEdge: (home, made) =>
+  dockEdge: (home, made, joins) =>
     home === 'bottom'
-      ? made
+      ? joins
         ? 'Join the bottom group'
-        : 'New group at the bottom'
-      : `${made ? 'New group' : 'New column'} at the ${home}`,
+        : made
+          ? 'New group in the bottom'
+          : 'New group at the bottom'
+      : made
+        ? `New group in the ${home} column`
+        : `New column at the ${home}`,
   dockContent: (side) =>
     side === 'top' ? 'Above the content' : side === 'bottom' ? 'Below the content' : `Split ${side} of the content`,
   dockWindow: 'Window',
