@@ -346,6 +346,27 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     m.dispose();
   });
 
+  it('the person’s ✕ and Remove from layout say "<title> hidden" in the polite status, with the way back; the app’s close is silent', () => {
+    const m = mountShell([...views(), probeView('inspect', { order: 2 })], {}, { viewMenu: false });
+    m.shell.show('inspect');
+    flush();
+    const said = () => m.q('[role="status"][aria-live="polite"]')?.textContent;
+    expect(said()).toBe('');
+    m.shell.close('inspect');
+    flush();
+    expect(said()).toBe('');
+    m.shell.show('layers');
+    flush();
+    m.frame('layers')!.querySelector<HTMLElement>('[aria-label="Close Layers"]')!.click();
+    flush();
+    expect(said()).toBe('Layers hidden. Put back from ⋯');
+    m.shell.show('inspect');
+    m.shell.close('inspect', { by: 'person' });
+    flush();
+    expect(said()).toBe('Inspect hidden. Put back from ⋯');
+    m.dispose();
+  });
+
   it('without `railToggle` the rail has no Hide', () => {
     const m = mountShell(views(), {}, { railToggle: false });
     expect(m.q('nav button[data-tip^="Hide"]')).toBeNull();

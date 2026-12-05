@@ -8,7 +8,7 @@
 
 import { classes } from './_generated/dock.module.css.js';
 import { Icon } from '../components/icon/icon.js';
-import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
+import { DomHost, effect, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
 import { type DockSource, dockPlaces, dockSource } from './dock-read.js';
 import { DockFolds } from './dock-folds.js';
 import { DockOverlay, DockWindowMove } from './dock-overlay.js';
@@ -101,6 +101,8 @@ export function DockDrag(props: { shell: ShellModel }) {
   const say = (text: string) => {
     live.textContent = text;
   };
+  // what the shell says itself (a view the person hid, with its way back)
+  effect(shell.said, (s) => s && say(s.text));
   const viewsOf = (d: DockDragged): readonly ViewRef[] =>
     d.kind === 'view' ? [d.ref] : (findGroup(shell.layout.value, d.id)?.group.views ?? []);
   const movable = (d: DockDragged) => {

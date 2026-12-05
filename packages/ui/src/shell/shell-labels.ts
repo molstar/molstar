@@ -74,6 +74,8 @@ export interface ShellLabels {
   /** ⋯'s close row (docking L2: hidden in place), and a hidden view's row back (shell §3.2, Put back). */
   readonly removeFromLayout: string;
   readonly putBack: (title: string) => string;
+  /** What the polite status says when the person hides a view: its way back. */
+  readonly hiddenMessage: (title: string) => string;
   /** The row (and the control, where no frame shows) that lists every hidden view's Put back (shell §3.1). */
   readonly putBackMenu: string;
   readonly hideRail: string;
@@ -219,6 +221,7 @@ export const DefaultShellLabels: ShellLabels = {
   hide: 'Hide',
   removeFromLayout: 'Remove from layout',
   putBack: (title) => `Put back ${title}`,
+  hiddenMessage: (title) => `${title} hidden. Put back from ⋯`,
   putBackMenu: 'Put back',
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',

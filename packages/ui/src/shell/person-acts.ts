@@ -38,6 +38,8 @@ export class PersonActs {
   readonly #movable: 'chosen' | 'all';
   readonly #depth: number;
   readonly locked: State<boolean>;
+  /** The polite status's last words (a new object each time). */
+  readonly said = new State<{ readonly text: string } | undefined>(undefined);
   readonly #steps: ShellLayout[] = [];
   readonly #canUndo = new State(false);
   /** The steps open now (the outermost records). */
@@ -68,6 +70,10 @@ export class PersonActs {
   /** Why a close by `by` is refused (docking L2, a view the person cannot remove): only the person's is. */
   closeRefusal(ref: ViewRef, by: Actor | undefined): Refusal | undefined {
     return by === 'person' && !this.#host.removable(ref) ? { refused: 'cannotRemove', ref } : undefined;
+  }
+
+  say(text: string): void {
+    this.said.set({ text });
   }
 
   /** Runs `fn` under `by`'s rules; the person's run is one undo step. */
