@@ -275,7 +275,7 @@ export class ShellModel {
    */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
-    const next = fitWindows(layout, this.#area.value, (r) => this.view(r)?.minSize);
+    const next = this.#sizing.clampRegion(fitWindows(layout, this.#area.value, (r) => this.view(r)?.minSize));
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
