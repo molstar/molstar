@@ -75,3 +75,13 @@ export const MoveMode = play([
   'Click Properties’ tab (or Tab to a tab), press Shift+F10, then M (or right-click a tab or a rail button and choose Move…). A click on the open tab folds its group: that is the shell’s rule, not the mock’s.',
   'The arrows go to the nearest zone that way, Tab and Shift+Tab through every zone; the status names each one. Enter drops, Escape cancels.',
 ]);
+
+/**
+ * Locked and Undo (draft L1 `locked`, L2 undo). Try: tick Locked: no tab, rail button or header drags, and a tab's
+ * menu (right-click, Shift+F10) offers no layout rows (the status says the layout is locked). Untick it, drop a view
+ * anywhere, then Undo (the button, or mod+alt+Z with the focus in the shell): the layout as it was, one drop at a time.
+ */
+export const LockedAndUndo = play([
+  'Tick Locked: nothing drags, and the tabs’ and headers’ menus offer no layout rows.',
+  'Untick it and drop a view anywhere; Undo (the button, or mod+alt+Z with the focus in the shell) puts the layout back, one drop at a time.',
+]);

@@ -379,6 +379,58 @@ describe('move-mode', () => {
   });
 });
 
+describe('locked-and-undo', () => {
+  it('locked: no drag, no layout rows', () => {
+    const m = mount({ locked: true });
+    const before = m.shell.layout.value;
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16));
+    t.dispatchEvent(pointer('pointermove', 400, 300));
+    flush();
+    expect(overlay(m).hidden).toBe(true);
+    t.dispatchEvent(pointer('pointerup', 400, 300));
+    t.focus();
+    key(t, 'F10', { shiftKey: true });
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 });
+    t.dispatchEvent(menu);
+    flush();
+    expect(menu.defaultPrevented).toBe(true);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(live(m)).toBe('The layout is locked');
+    expect(m.shell.layout.value).toBe(before);
+  });
+
+  it('the lock toggled off by its checkbox: drags again', () => {
+    const m = mount({ locked: true });
+    const lock = m.root.querySelector<HTMLInputElement>('[data-mock-lock]')!;
+    lock.checked = false;
+    lock.dispatchEvent(new Event('change', { bubbles: true }));
+    flush();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300]);
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
+  });
+
+  it('Undo puts back each drop, the last first; mod+alt+Z does the same', () => {
+    const m = mount();
+    const start = m.shell.save();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300]);
+    const afterOne = m.shell.save();
+    drag(m, railButton(m, 'Outline'), [980, 50], [1100, 300]);
+    expect(m.mock.undoCount.value).toBe(2);
+    key(m.root.querySelector('[data-msui-view="properties"]')!, 'z', {
+      code: 'KeyZ',
+      ctrlKey: true,
+      altKey: true,
+    } as KeyboardEventInit);
+    expect(m.shell.save()).toEqual(afterOne);
+    [...m.root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Undo')!.click();
+    flush();
+    expect(m.shell.save()).toEqual(start);
+    expect(m.mock.undoCount.value).toBe(0);
+  });
+});
+
 describe('touch', () => {
   it('a long press starts the drag; a move before it is a scroll', () => {
     vi.useFakeTimers();
