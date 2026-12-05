@@ -71,7 +71,11 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   // Made again when the context changes too: a row's reason it cannot run (`when`) follows it while the menu is open.
   // The same rows (kept objects) are the same list: nothing downstream is told.
   // and when a prefix says its rows changed (a part loaded)
-  const changed = prefixes.flatMap((p) => (p.changed ? [p.changed] : []));
+  const changed = [
+    ...prefixes.flatMap((p) => (p.changed ? [p.changed] : [])),
+    // and when a command's presets say theirs did (the commands registered when the menu was made)
+    ...manager.commands.value.flatMap((c) => (c.presetsChanged ? [c.presetsChanged] : [])),
+  ];
   const rows = derive(
     [query, group, manager.commands, manager.groups, manager.context, ...changed],
     (t, g) => keepSame(listRows(manager, prefixOf, t, g)),

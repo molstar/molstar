@@ -6,8 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
+import { dockLoader } from '../dock-load.js';
 import { findView } from '../layout.js';
 import { ShellModel, type ShellOptions } from '../shell-model.js';
 import { paneMenu, railMenu, viewMenu } from '../view-menu.js';
@@ -15,6 +16,9 @@ import { mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
 
 // ⋯'s layout rows (shell D2, D11): the order, each row the person's operation, gated by what the person may arrange.
+
+// The drag's chunk loads on first use: the menus below list Move to from a loaded one.
+beforeAll(() => dockLoader.load());
 
 let mounted: Mounted | undefined;
 afterEach(() => {

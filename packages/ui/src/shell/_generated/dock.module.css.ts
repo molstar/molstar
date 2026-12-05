@@ -11,7 +11,6 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'ghost': 'msui-shell-dock-ghost',
   'guide': 'msui-shell-dock-guide',
-  'live': 'msui-shell-dock-live',
   'marks': 'msui-shell-dock-marks',
   'outline': 'msui-shell-dock-outline',
   'overlay': 'msui-shell-dock-overlay',
@@ -155,25 +154,8 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
   }
 }
 
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
-  touch-action: none;
-}
-
-[data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
-  touch-action: pan-x;
-}
-
 [data-msui-dock-moving] {
   translate: var(--msui-dock-wx, 0px) var(--msui-dock-wy, 0px);
-}
-
-.msui-shell-dock-live {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 }
 `);

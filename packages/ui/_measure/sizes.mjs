@@ -11,7 +11,8 @@
 //
 //   node packages/ui/_measure/sizes.mjs [--top 8] [--only commands.ts]
 //
-// Bounds (struct slice-1 SIZES, 2026-11-25): the sizes measured then (minified) with about 10 % room. They count the
+// Bounds (struct slice-1 SIZES, 2026-11-25): the sizes measured then (minified) with about 10 % room. The shell view's (the
+// lazy-drag lane): its chunks loaded first, 229.2 kB measured, with about 10 % room; the drag's chunk is listed apart. They count the
 // models' own code and what it imports from `@molstar/core` (reactive, param-definition): a host without the plugin pays it.
 
 import { build } from 'esbuild';
@@ -29,6 +30,8 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 const AllCases = [
   { name: 'headless models', entry: 'models.ts', target: 214_000 },
   { name: 'commands alone', entry: 'commands.ts', target: 188_000 },
+  // the shell view without its drag: the drag's chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  { name: 'shell view', entry: 'shell-view.ts', target: 252_000, lazy: true },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;
@@ -82,13 +85,32 @@ for (const c of Cases) {
   const r = await bundle(c.entry);
   const chunks = loaded(r.metafile).map((k) => r.outputFiles.find((f) => f.path === join(root, k)).contents);
   const code = Buffer.concat(chunks);
-  rows.push({ ...c, min: code.length, gzip: gzipSync(code, { level: 9 }).length, meta: r.metafile });
+  // the chunks only a dynamic import loads (a case with `lazy`), listed apart
+  const first = new Set(loaded(r.metafile));
+  const later = c.lazy
+    ? Object.keys(r.metafile.outputs)
+        .filter((k) => !first.has(k))
+        .map((k) => r.outputFiles.find((f) => f.path === join(root, k)).contents)
+    : [];
+  const lazy = Buffer.concat(later);
+  rows.push({
+    ...c,
+    min: code.length,
+    gzip: gzipSync(code, { level: 9 }).length,
+    lazyMin: lazy.length,
+    lazyGzip: gzipSync(lazy, { level: 9 }).length,
+    meta: r.metafile,
+  });
 }
 
 console.log(`${pad('entry', 22)}${pad('minified', 12)}${pad('gzip', 12)}${pad('bound', 12)}result`);
 for (const r of rows)
   console.log(
     `${pad(r.name, 22)}${pad(kB(r.min), 12)}${pad(kB(r.gzip), 12)}${pad(`< ${kB(r.target)}`, 12)}${r.min < r.target ? 'pass' : 'FAIL'}`,
+  );
+for (const r of rows.filter((r) => r.lazy))
+  console.log(
+    `${pad(`  ${r.name}: lazy`, 22)}${pad(kB(r.lazyMin), 12)}${pad(kB(r.lazyGzip), 12)}(loaded after, not counted)`,
   );
 if (rows.some((r) => r.min >= r.target)) process.exitCode = 1;
 
