@@ -20,7 +20,7 @@ import {
   type WindowNode,
 } from './layout-types.js';
 import { clean, normalize, withoutSize } from './layout-normalize.js';
-import { findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
+import { allGroups, findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Operations
@@ -195,7 +195,33 @@ export function setGroupState(
   return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, active, collapsed } : g)));
 }
 
+/**
+ * Whether a group has somewhere to fold to (shell §3.3): the right column's groups fold to the rail's strip, any other
+ * to its header beside an open group of its column. A folded group with neither shows nothing and nothing opens it:
+ * it is lost. Until the edge fold (shell D2), such a group does not fold.
+ */
+export function canFold(layout: ShellLayout, groupId: string): boolean {
+  const ix = layoutIndex(layout);
+  if (ix.rightGroups.has(groupId)) return true;
+  const open = (c: LayoutNode): boolean =>
+    c.kind === 'group'
+      ? c.id !== groupId && !c.collapsed && c.views.some((v) => !layout.hidden.includes(v))
+      : c.kind === 'split' && c.children.some(open);
+  return !!ix.columns.get(groupId)?.children.some(open);
+}
+
+/** Every folded group that cannot fold unfolded (`canFold`): a stored layout is restored this way. */
+export function unfoldStranded(layout: ShellLayout): ShellLayout {
+  let l = layout;
+  for (const g of allGroups(layout)) {
+    if (findGroup(l, g.id)?.group.collapsed && !canFold(l, g.id)) l = setGroupState(l, g.id, g.active, false);
+  }
+  return l;
+}
+
+/** A group folded or opened; a group that cannot fold (`canFold`) stays as it is. */
 export function setCollapsed(layout: ShellLayout, groupId: string, collapsed: boolean): ShellLayout {
+  if (collapsed && !canFold(layout, groupId)) return layout;
   return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, collapsed } : g)));
 }
 

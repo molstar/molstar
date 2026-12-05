@@ -10,6 +10,7 @@ import {
   TopGroup,
   findView,
   inRegion,
+  MinPaneSize,
   type LayoutNode,
   mainNode,
   moveView,
@@ -243,6 +244,21 @@ describe('ShellModel: the main area’s region, headless', () => {
     expect(findView(s.layout.value, 'home')).toBeUndefined();
     s.show('home');
     expect(findView(s.layout.value, 'home')?.group.id).toBe('right');
+  });
+
+  it('split and move clamp the region’s panes: the content keeps its least size, each pane its own (§2.1)', () => {
+    const s = shell();
+    s.setArea(800, 440);
+    s.split('3d#b', 'bottom');
+    s.split('3d#c', 'bottom');
+    s.move('plot', { kind: 'edge', of: 'content', side: 'bottom' });
+    const root = mainNode(s.layout.value).root as LayoutNode & { kind: 'split' };
+    expect(root.dir).toBe('column');
+    const sizes = root.children.map((c) => (c as { size?: number }).size);
+    const docked = sizes.filter((x): x is number => x !== undefined);
+    expect(docked.length).toBe(3);
+    for (const x of docked) expect(x).toBeGreaterThanOrEqual(MinPaneSize);
+    expect(440 - docked.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(MinPaneSize);
   });
 
   it('maximize: one pane alone; the commands follow the active pane; closing a maximized pane ends it', () => {

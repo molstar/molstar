@@ -54,6 +54,11 @@ export class RegionSizing {
     return clampSizes(l, this.#host.width.value, this.#wanted);
   }
 
+  /** The region's panes kept within the main area (`clampRegion`): every layout write passes through it. */
+  clampRegion(l: ShellLayout): ShellLayout {
+    return clampRegion(l, this.#host.area.value);
+  }
+
   /** The person's sizes, not what a narrower shell made of them for now. */
   persisted(l: ShellLayout): ShellLayout {
     return this.#wanted.size ? setSizes(l, this.#wanted) : l;

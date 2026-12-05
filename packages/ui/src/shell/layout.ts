@@ -64,6 +64,8 @@ export {
   selectView,
   setGroupState,
   setCollapsed,
+  canFold,
+  unfoldStranded,
   resizeNode,
   setSizes,
   gridPeers,

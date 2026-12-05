@@ -22,7 +22,20 @@ import { samePlaced } from './view-helpers.js';
 export class ViewBodies {
   readonly #bodies = new Map<
     ViewRef,
-    { el: HTMLElement; scope: ViewScope; owner: object | undefined; def: ShellViewDef }
+    {
+      el: HTMLElement;
+      scope: ViewScope;
+      owner: object | undefined;
+      /** What the owner does with the body's activity (its frame's and its fold's). */
+      sync: (() => void) | undefined;
+      /**
+       * The frames the body was taken from while they live on (a paused group's: its fold keeps it from following the
+       * layout, and its frame is not rebuilt when it shows what it showed before), each with the mark left in its
+       * place, the latest last. The body goes back to the latest when its taker lets go.
+       */
+      displaced: Map<object, { mark: Comment; sync: (() => void) | undefined }>;
+      def: ShellViewDef;
+    }
   >();
   readonly #placements = new Map<ViewRef, ViewPlacement>();
 
@@ -44,8 +57,11 @@ export class ViewBodies {
     );
   }
 
-  /** The body of `ref`, now shown by `owner` (a frame): active, `placement` where it shows. */
-  take(ref: ViewRef, owner: object, placement: ViewPlacement): HTMLElement | undefined {
+  /**
+   * The body of `ref`, now shown by `owner` (a frame): active, `placement` where it shows. `sync` is the frame's: it
+   * sets the body's activity (`setActive`), called when the body comes back to a frame it was taken from.
+   */
+  take(ref: ViewRef, owner: object, placement: ViewPlacement, sync?: () => void): HTMLElement | undefined {
     const def = this.shell.view(ref);
     if (!def) return undefined;
     this.#placements.set(ref, placement);
@@ -59,10 +75,19 @@ export class ViewBodies {
       const scope = this.owner.child();
       const ctx = viewContext(this.shell, ref, () => this.#placements.get(ref) ?? placement);
       const el = runInScope(scope, () => viewBody(def, ctx));
-      b = { el, scope, owner: undefined, def };
+      b = { el, scope, owner: undefined, sync: undefined, displaced: new Map(), def };
       this.#bodies.set(ref, b);
     }
+    // The frame it is taken from stays in the DOM with a mark where the body was.
+    if (b.owner && b.owner !== owner && b.el.parentNode) {
+      const mark = document.createComment('');
+      b.el.replaceWith(mark);
+      b.displaced.set(b.owner, { mark, sync: b.sync });
+    }
+    b.displaced.get(owner)?.mark.remove();
+    b.displaced.delete(owner);
     b.owner = owner;
+    b.sync = sync;
     b.scope.setActive(true);
     return b.el;
   }
@@ -76,9 +101,25 @@ export class ViewBodies {
   /** `owner` no longer shows it: paused (unless another frame took it meanwhile), disposed when it left for good. */
   release(ref: ViewRef, owner: object): void {
     const b = this.#bodies.get(ref);
-    if (!b || b.owner !== owner) return;
+    if (!b) return;
+    if (b.owner !== owner) {
+      b.displaced.get(owner)?.mark.remove();
+      b.displaced.delete(owner);
+      return;
+    }
     b.owner = undefined;
+    b.sync = undefined;
     b.scope.setActive(false);
+    // Back to the latest frame it was taken from that is still there (a paused group's, not rebuilt: shell §3.1).
+    for (const [from, d] of [...b.displaced].reverse()) {
+      b.displaced.delete(from);
+      if (!d.mark.isConnected) continue;
+      d.mark.replaceWith(b.el);
+      b.owner = from;
+      b.sync = d.sync;
+      d.sync?.();
+      return;
+    }
     b.el.remove();
     // The sweep that followed the change ran while this frame still held it.
     if (this.#gone(ref)) this.#drop(ref);
@@ -97,6 +138,7 @@ export class ViewBodies {
     if (!b) return;
     b.scope.dispose();
     b.el.remove();
+    for (const d of b.displaced.values()) d.mark.remove();
     this.#bodies.delete(ref);
     this.#placements.delete(ref);
   }

@@ -362,6 +362,67 @@ describe('ShellView: a split column never strands its views', () => {
   });
 });
 
+describe('ShellView: a group with nowhere to fold to', () => {
+  it('a press on its open tab does nothing: the group and its body stay', () => {
+    const m = mountShell(
+      [
+        probeView('home', { place: 'head', order: 0 }),
+        probeView('layers', { order: 1 }),
+        probeView('inspect', { order: 2 }),
+      ],
+      {},
+      { viewMenu: false },
+    );
+    m.shell.move('layers', { kind: 'edge', of: 'main', side: 'left' });
+    m.shell.move('inspect', { kind: 'group', id: findView(m.shell.layout.value, 'layers')!.group.id });
+    m.shell.show('layers');
+    flush();
+    const id = findView(m.shell.layout.value, 'layers')!.group.id;
+    const tab = m
+      .qa<HTMLButtonElement>(`[data-group="${id}"] [role="tab"]`)
+      .find((b) => b.getAttribute('aria-selected') === 'true')!;
+    expect(m.frame('layers')).not.toBeNull();
+    tab.click();
+    flush();
+    expect(m.groupNode(id)?.getAttribute('data-shown')).not.toBe('false');
+    expect(m.frame('layers')).not.toBeNull();
+    expect(m.frame('layers')!.querySelector('[data-probe="layers"]')).not.toBeNull();
+    m.dispose();
+  });
+});
+
+describe('ShellView: a view moved into a folded group after a restore', () => {
+  it('shows its body: a frame left in the paused group does not lose it to the pane that took it meanwhile', () => {
+    const m = mountShell([
+      probeView('notes', { order: 0 }),
+      probeView('outline', { order: 1 }),
+      probeView('files', { order: 2 }),
+    ]);
+    const { shell } = m;
+    shell.show('notes');
+    flush();
+    const base = shell.save();
+    // `notes` beside the content, the rail's group folded: one write, so the group's frame for `notes` is paused
+    shell.split('notes', 'right', 'content', 180);
+    shell.collapse(railGroup(shell.layout.value)!.id);
+    const side = shell.save();
+    shell.restore(base);
+    flush();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    shell.restore(side);
+    flush();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    expect(railGroup(shell.layout.value)!.collapsed).toBe(true);
+    shell.move('notes', { kind: 'group', id: railGroup(shell.layout.value)!.id, index: 0 });
+    flush();
+    expect(railGroup(shell.layout.value)!.collapsed).toBeUndefined();
+    expect(m.frame('notes')).not.toBeNull();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    expect(m.probes.notes.scope!.active).toBe(true);
+    m.dispose();
+  });
+});
+
 describe('ShellView: a view’s footer', () => {
   it('moves under the body’s scroll, wherever the view writes it', async () => {
     const { ViewFooter, ViewStack } = await import('../view-frame.js');
