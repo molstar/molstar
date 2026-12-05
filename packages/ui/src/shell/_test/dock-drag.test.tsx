@@ -523,6 +523,8 @@ describe('dock-drag: folded parts', () => {
     expect(foldOf(m, lower)).toBeUndefined();
     escape();
     expect(foldOf(m, lower)).toEqual({ by: 'part' });
+    // A hover is not the person's press: no undo step.
+    expect(m.shell.canUndoLayout.value).toBe(false);
   });
 
   it('the left edge strip, rested on, unfolds its column; leaving the column folds it back', () => {
@@ -545,6 +547,7 @@ describe('dock-drag: folded parts', () => {
     expect(foldOf(m, 'left')).toEqual({ by: 'person' });
     escape();
     expect(foldOf(m, 'left')).toEqual({ by: 'person' });
+    expect(m.shell.canUndoLayout.value).toBe(false);
   });
 
   it('the folded bottom’s button, rested on, unfolds the bottom group; leaving it folds it back', () => {
@@ -565,6 +568,7 @@ describe('dock-drag: folded parts', () => {
     move(m, t, 430, 100);
     expect(foldOf(m, 'bottom')).toEqual({ by: 'person' });
     escape();
+    expect(m.shell.canUndoLayout.value).toBe(false);
   });
 });
 

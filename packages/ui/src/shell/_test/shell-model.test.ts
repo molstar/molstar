@@ -169,6 +169,81 @@ describe('ShellModel', () => {
     expect((edgeOf(s.layout.value, 'left') as { fold?: unknown }).fold).toEqual({ by: 'part' });
   });
 
+  it('only a group with a fold place folds: one outside the edge containers, or beside the bottom’s head, never', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 700);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('tools', { home: 'mytools' }),
+      view('output', { home: 'bottom', order: 0 }),
+      view('notes', { home: 'bottom', order: 1 }),
+    ]);
+    // a custom home: made beside the main area, outside the edge containers; no part fold, and the person's refused
+    const tools = findView(s.layout.value, 'tools')!.group;
+    expect(tools.fold).toBeUndefined();
+    s.fold(tools.id);
+    expect(findView(s.layout.value, 'tools')!.group.fold).toBeUndefined();
+    // a bottom group beside the bottom's head does not fold
+    s.move('notes', { kind: 'split', node: 'bottom', side: 'right' });
+    const side = findView(s.layout.value, 'notes')!.group.id;
+    expect(side).not.toBe('bottom');
+    s.fold(side);
+    expect(findView(s.layout.value, 'notes')!.group.fold).toBeUndefined();
+    // a stored layout holding such a fold comes back without it
+    const stored = JSON.parse(JSON.stringify(s.save()));
+    const mark = (n: { kind: string; id: string; children?: unknown[]; fold?: unknown }): void => {
+      if (n.kind === 'group' && n.id === tools.id) n.fold = { by: 'person' };
+      for (const c of (n.children ?? []) as (typeof n)[]) mark(c);
+    };
+    mark(stored.root);
+    expect(s.restore(stored)).toBe(true);
+    expect(findView(s.layout.value, 'tools')!.group.fold).toBeUndefined();
+  });
+
+  it('a person’s move into a folded column unfolds it (an explicit act); an app’s keeps the fold', () => {
+    const make = () => {
+      const s = new ShellModel({ moves: 'all' });
+      s.setArea(1000, 700);
+      s.registerViews([view('home', { order: 0 }), view('files', { home: 'left' }), view('notes', { home: 'left' })]);
+      // the right group folded by its part (nothing opened it)
+      expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'part' });
+      return s;
+    };
+    const s = make();
+    expect(s.move('files', { kind: 'edge', home: 'right' }, { by: 'person' })).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(findView(s.layout.value, 'files')!.group.fold).toBeUndefined();
+    // a split below the rail's group, the column folded by the person
+    s.fold(RightGroup);
+    expect(s.move('notes', { kind: 'split', node: RightGroup, side: 'bottom' }, { by: 'person' })).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    // the app's move keeps the fold
+    const t = make();
+    expect(t.move('files', { kind: 'edge', home: 'right' })).toBeUndefined();
+    expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'part' });
+  });
+
+  it('resetLocation into a lower group of a folded column unfolds the column, as show does', () => {
+    const views = [view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })];
+    const a = new ShellModel({ moves: 'all' });
+    a.registerViews(views);
+    a.show('home');
+    a.splitBelow('notes');
+    a.move('layers', { kind: 'tab', group: findView(a.layout.value, 'notes')!.group.id });
+    const arranged = a.save();
+    const s = new ShellModel({ moves: 'all', layouts: [{ id: 'split', label: 'Split', layout: arranged }] });
+    s.setArea(1000, 700);
+    s.registerViews(views);
+    const lower = findView(s.layout.value, 'notes')!.group.id;
+    expect(lower).not.toBe(RightGroup);
+    s.move('notes', { kind: 'tab', group: RightGroup });
+    s.fold(RightGroup);
+    expect(s.resetLocation('notes')).toBeUndefined();
+    const l = s.layout.value;
+    expect(findView(l, 'notes')!.group.id).not.toBe(RightGroup);
+    expect(railGroup(l)!.fold).toBeUndefined();
+  });
+
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
     const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([
@@ -552,6 +627,22 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     expect(s.undoLayout()).toBe(true);
     expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     expect(s.undoLayout()).toBe(false);
+  });
+
+  it('every press that unfolds is a step alike: a rail button’s as the edge’s and the bottom’s', () => {
+    const s = undoing();
+    s.select('notes', { by: 'person' });
+    s.select('notes', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    expect(s.undoLayout()).toBe(true);
+    s.select('notes', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    expect(s.canUndoLayout.value).toBe(true);
+    // a rail button pressed on the folded column: it unfolds, one step
+    s.select('home', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(s.undoLayout()).toBe(true);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
   });
 
   it('an undone value is placed as a restore places it: a view registered after the step keeps its place', () => {

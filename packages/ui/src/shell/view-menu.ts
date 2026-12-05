@@ -127,13 +127,9 @@ export function viewMenu(
   if (!place.window && (def.instances ?? 'single') === 'single') {
     items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
-  // Put back (shell §3.1): the views hidden in this group, back in their place
-  items.push(
-    ...putBackRows(
-      shell,
-      layout.hidden.filter((h) => place.group.views.includes(h)),
-    ),
-  );
+  // Put back (shell §3.1): every hidden view, under one row, from every frame (reachable in every layout)
+  const back = putBackMenu(shell);
+  if (back) items.push(back);
   if (!shell.locked.value) {
     items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   }
@@ -251,6 +247,8 @@ export function paneMenu(
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
   items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
+  const back = putBackMenu(shell);
+  if (back) items.push(back);
   return items;
 }
 
@@ -258,7 +256,7 @@ export function paneMenu(
  * Put back (shell §3.1, docking L2): a row a hidden view, "Put back <title>", showing it where it was hidden (`show`, an
  * instance as itself, its key kept). Not an on-demand view: it is hidden until asked for, not by the person.
  */
-function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): ContextMenuItem[] {
+export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): ContextMenuItem[] {
   const items: ContextMenuItem[] = [];
   for (const h of hidden) {
     const def = shell.view(h);
@@ -267,6 +265,18 @@ function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): ContextMenu
     items.push({ id: `show:${h}`, label: shell.labels.putBack(def.title), icon: def.icon, run });
   }
   return items;
+}
+
+/**
+ * Put back › (shell §3.1): one row, its submenu every hidden view's Put back row; none when nothing is to put back. In
+ * every frame's ⋯ and pane menu, so a hidden view is never out of the pointer's reach while a frame shows.
+ */
+export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
+  const items = putBackRows(shell, shell.layout.value.hidden);
+  // a submenu's row: its `run` is never called
+  return items.length
+    ? { id: 'put-back', label: shell.labels.putBackMenu, icon: 'eye', items, run: () => {} }
+    : undefined;
 }
 
 /**

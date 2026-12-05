@@ -11,7 +11,7 @@ import { type ContextMenuItem, openContextMenu } from '../components/context-men
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
 import { Badge, badgedLabel } from './badge.js';
-import { foldIcon, foldPlace, isFolded } from './folds.js';
+import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   drag,
   effect,
@@ -254,7 +254,10 @@ export function nodeShows(
     // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
     // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
     // own draws its header.
-    return !foldPlace(l, n.id)?.head?.fold;
+    const place = foldPlace(l, n.id);
+    if (!place) return true;
+    if (place.head.fold) return false;
+    return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && hasShown(shell, g));
   }
   for (const c of n.children) if (shows(c)) return true;
   return false;

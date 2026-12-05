@@ -228,6 +228,8 @@
   top: var(--msui-surface-pad);
   right: var(--msui-surface-pad);
   z-index: 1;
+  display: flex;
+  gap: var(--msui-space-1);
 }
 
 /* A docked group: a surface beside the main area, a hairline on the main area's side. */

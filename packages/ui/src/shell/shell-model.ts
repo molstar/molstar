@@ -22,7 +22,7 @@ import {
   type ViewRef,
 } from './layout.js';
 
-import { foldGroup, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
+import { foldGroup, isFolded, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
@@ -437,8 +437,10 @@ export class ShellModel {
       this.#fold(options, (l) => foldGroup(l, place.group.id));
       return;
     }
-    // a press that shows a view (an instance as itself) is no undo step: only its fold is
-    this.show(viewIdOf(ref), { key: keyOf(ref) });
+    // a press that unfolds is the person's act, a step as every unfold (the edge's, the rail's); one that only shows a
+    // view in an open group is none (an instance as itself)
+    const unfolds = !!place && !place.window && isFolded(l, place.group.id);
+    this.show(viewIdOf(ref), { key: keyOf(ref), ...(unfolds ? options : undefined) });
   }
 
   // Folds (shell §2, `folds.ts`): pure on the layout, through the one write; who acts is the caller's.

@@ -55,7 +55,7 @@ export class PersonActs {
     const moves = (r: ViewRef) => this.#host.moves(r);
     if (by !== 'person') return { moves };
     const chosen = this.#movable === 'all' ? undefined : (r: ViewRef) => this.#host.moves(r) !== undefined;
-    return { locked: this.locked.value, chosen, moves };
+    return { locked: this.locked.value, chosen, moves, person: true };
   }
 
   /** Whether the person may move a view: the layout not locked, and the view chosen. */

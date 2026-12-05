@@ -25,6 +25,7 @@ import {
 } from './layout-types.js';
 import { containsLeaf, isGridShape, stacked0 } from './layout-tree.js';
 import { hoistEdges } from './layout-edges.js';
+import { withoutStrayFolds } from './fold-place.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Invariants
@@ -182,7 +183,8 @@ export function normalize(layout: ShellLayout): ShellLayout {
         };
   // The edge containers outermost (shell §2): a tree that moves is normalized again (once: its root is then a row).
   const hoisted = hoistEdges(out);
-  return hoisted === out ? out : normalize(hoisted);
+  // A fold only where the group has somewhere to fold to (shell §2, Folds): a stored or moved group keeps none else.
+  return hoisted === out ? withoutStrayFolds(out) : normalize(hoisted);
 }
 
 /** The windows bottom to top: the same array when it is in order already. */

@@ -32,7 +32,7 @@ import {
   type Side,
   type ViewRef,
 } from './layout.js';
-import { unfoldColumn } from './folds.js';
+import { foldPlace, unfoldColumn, unfoldGroup } from './folds.js';
 import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
 import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
 
@@ -96,7 +96,8 @@ export class ShellMoves {
     if (!def?.onDemand || place.group.active !== ref || place.group.fold) return next;
     if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.#host.shows(over))
       return selectView(next, over);
-    return setFold(next, place.group.id, { by: 'person' });
+    // folded only where it has somewhere to fold to (shell §2, Folds): a pane's group is left as it is
+    return foldPlace(next, place.group.id) ? setFold(next, place.group.id, { by: 'person' }) : next;
   }
 
   /** An on-demand view shown in its place: the view it is shown over is where its ✕ goes back (shell §2). */
@@ -146,9 +147,17 @@ export class ShellMoves {
     if (isRefusal(next)) return next;
     const place = findView(h.layout.value, ref);
     if (place?.window && target.kind !== 'float') h.lastRects.set(ref, place.window.rect);
-    if (isRefusal(next)) return next;
-    h.setLayout(next, ref);
+    h.setLayout(this.#landed(next, ref, rules), ref);
     return undefined;
+  }
+
+  /**
+   * Where a moved view landed, its group and column unfolded when the person moved it (shell §2, Folds: a fold unfolds
+   * at every explicit act of the person); an app's move keeps the fold (the view gets its button there).
+   */
+  #landed(l: ShellLayout, ref: ViewRef, rules: MoveRules): ShellLayout {
+    const at = rules.person ? findView(l, ref) : undefined;
+    return at && !at.window ? unfoldGroup(l, at.group.id) : l;
   }
 
   /** A group's views to `target` as one, its active view kept (`moveGroup`). */
@@ -156,7 +165,8 @@ export class ShellMoves {
     const h = this.#host;
     const next = moveGroup(h.layout.value, group, target, rules);
     if (isRefusal(next)) return next;
-    h.setLayout(next);
+    const first = findGroup(h.layout.value, group)?.group.views[0];
+    h.setLayout(first ? this.#landed(next, first, rules) : next);
     return undefined;
   }
 

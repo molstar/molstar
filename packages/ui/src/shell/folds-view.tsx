@@ -11,18 +11,10 @@ import { Icon } from '../components/icon/icon.js';
 import { rovingFocus, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { Badge, type BadgeValue, badgeCount, badgedLabel } from './badge.js';
-import { edgeHead } from './folds.js';
-import {
-  dockedGroups,
-  type GroupNode,
-  homeOf,
-  type Home,
-  railGroup,
-  type ShellLayout,
-  type ViewRef,
-} from './layout.js';
+import { containerFolded } from './folds.js';
+import { edgeNodes, type GroupNode, type Home, type LayoutNode, railGroup, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { shownViews } from './view-helpers.js';
+import { hasShown, shownViews } from './view-helpers.js';
 
 /** The person's act (docking L1): every press here is theirs. */
 const P = { by: 'person' } as const;
@@ -33,17 +25,30 @@ interface FoldedPart {
   readonly groups: readonly { readonly id: string; readonly views: readonly ViewRef[] }[];
 }
 
+/**
+ * The edge container at `home`, a new value only when its node does (a window's move or a drag elsewhere keeps it), and
+ * its groups in order with their head (the first toward the shell's edge, `containerFolded`'s).
+ */
+export function edgeContainer(shell: ShellModel, home: Home): ReadonlyState<LayoutNode | undefined> {
+  return derive(shell.layout, (l) => edgeNodes(l.root)[home]);
+}
+
+/** A container's groups in order. */
+export function groupsIn(c: LayoutNode | undefined): GroupNode[] {
+  if (!c) return [];
+  return c.kind === 'group' ? [c] : c.kind === 'split' ? c.children.flatMap(groupsIn) : [];
+}
+
 /** The edge container at `home` when it is folded whole and has a view to show (shell §3.3), else undefined. */
 export function foldedPart(shell: ShellModel, home: Home): ReadonlyState<FoldedPart | undefined> {
   return derive(
-    [shell.layout, shell.absent, shell.views, shell.hiddenViews],
-    (l: ShellLayout) => {
-      const head = edgeHead(l, home);
-      if (!head?.fold) return undefined;
-      const groups = dockedGroups(l)
-        .filter((g) => homeOf(l, g.id) === home)
-        .map((g) => ({ id: g.id, views: shownViews(shell, g) }))
-        .filter((g) => g.views.length > 0);
+    [edgeContainer(shell, home), shell.absent, shell.views, shell.hiddenViews],
+    (c: LayoutNode | undefined) => {
+      const all = groupsIn(c);
+      const head = home === 'right' && c?.kind === 'split' && c.dir === 'row' ? all.at(-1) : all[0];
+      const open = (g: GroupNode) => !g.fold && hasShown(shell, g);
+      if (!head || (home === 'bottom' ? !head.fold : !containerFolded(c, home, open))) return undefined;
+      const groups = all.map((g) => ({ id: g.id, views: shownViews(shell, g) })).filter((g) => g.views.length > 0);
       return groups.length ? { head, groups } : undefined;
     },
     (a, b) =>
