@@ -721,7 +721,7 @@ describe('ShellView: views registered after mount (shell §2, late views)', () =
     m.dispose();
   });
 
-  it('a home that is not there is made at its side (not the right), the late view active in it; the right column folded gains a rail button', () => {
+  it('a home that is not there is made at its side (not the right), open, the late view active in it; the right column folded gains a rail button', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('layers');
     m.shell.fold('right');
@@ -733,13 +733,12 @@ describe('ShellView: views registered after mount (shell §2, late views)', () =
     expect(bottom.id).toBe('bottom');
     expect(bottom.active).toBe('output');
     expect(railGroup(l)!.views).not.toContain('output');
-    // placed, not opened: its button in the rail's foot until it is shown
-    expect(m.q('nav [data-bottom-fold]')!.getAttribute('aria-label')).toBe('Output');
+    // the default layout folds nothing at the bottom: it shows at once, no button for it
+    expect(bottom.fold).toBeUndefined();
+    expect(m.q('nav [data-bottom-fold]')).toBeNull();
+    expect(m.frame('output')).not.toBeNull();
     expect(railGroup(l)!.fold).toEqual({ by: 'person' });
     expect(m.railButton('Inspect')).not.toBeNull();
-    m.shell.show('output');
-    flush();
-    expect(m.frame('output')).not.toBeNull();
     m.dispose();
   });
 });
@@ -788,6 +787,7 @@ describe('ShellView: the bottom group folds to one button (shell §3.3)', () => 
     m.dispose();
     // no rail: the handle, whatever the option
     const n = mountShell(views().slice(1), {}, { viewMenu: false });
+    n.shell.fold('bottom');
     flush();
     expect(n.rail()).toBeNull();
     expect(n.q('[data-bottom-handle] [data-bottom-fold]')).not.toBeNull();

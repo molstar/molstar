@@ -107,9 +107,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   work.
 - **A group** (`GroupNode`): views shown one at a time, its `active` one, `fold` (only its strip shows, and who folded
   it: `{ by: 'person' }`, the person's, unfolded by their explicit act or a show; `{ by: 'part' }`, its part's: it had
-  nothing to show, or was placed before anything opened it), a `size` in px along its parent split. Its strip is the
-  rail (§3.2) or a row of labelled tabs (§3.3). Why `by`: a part that wakes must not unfold what the person folded under
-  their hand.
+  nothing to show (`rest`), or is the right group placed before anything opened it: the rail shows its buttons; the
+  default layout folds nothing at the left and the bottom, made open), a `size` in px along its parent split. Its strip
+  is the rail (§3.2) or a row of labelled tabs (§3.3). Why `by`: a part that wakes must not unfold what the person
+  folded under their hand.
 - **Folds** (`folds.ts`, pure; the model's methods write them): what a fold folds is read from where the group is
   (`foldPlace`), so a moved group folds as its new place does: the **head** of an edge container (its first group toward
   the shell's edge; the right one the rail's group) folds the container whole, its other groups folded with it
@@ -171,9 +172,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `modal`: a layer (§3), not in the layout. `show`'s `target` places it elsewhere for this once. Placing is not opening:
   a group keeps showing what it showed, folded or not. **A view registered after mount** goes to its home the same way
   and changes nothing else: the group's active view stays, a folded group stays folded (its edge, the rail or its button
-  gains the view), a home not there is made at its side with the late view its active one (folded by its part until
-  shown). Why: a view a part registers when its content first exists must not take the screen from what the person looks
-  at.
+  gains the view), a home not there is made at its side with the late view its active one (open at the left and the
+  bottom; the right group folded by its part until shown). Why: a view a part registers when its content first exists
+  must not take the screen from what the person looks at.
 - **Operations** (`ShellModel`, named for what a person does):
   `show(id, { key, subject, section, anchor, anchorRect, target })` (a layer opens; a placed view becomes its group's
   active one, the group opens, a window raises, a hidden view comes back, a rail group's view shows the rail; an

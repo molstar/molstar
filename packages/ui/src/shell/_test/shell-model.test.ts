@@ -155,6 +155,20 @@ describe('ShellModel', () => {
     );
   });
 
+  it('the default layout folds nothing at the left and the bottom: made at registration, they start open', () => {
+    const s = new ShellModel();
+    s.registerViews([view('home', { order: 0 }), view('files', { home: 'left' }), view('output', { home: 'bottom' })]);
+    const l = s.layout.value;
+    expect(edgeOf(l, 'left')).toMatchObject({ id: 'left', active: 'files' });
+    expect((edgeOf(l, 'left') as { fold?: unknown }).fold).toBeUndefined();
+    expect((edgeOf(l, 'bottom') as { fold?: unknown }).fold).toBeUndefined();
+    // the right column as it was: placed before anything opened it, folded by its part (the rail shows)
+    expect(railGroup(l)!.fold).toEqual({ by: 'part' });
+    // a part's fold only by `rest`
+    s.rest('left');
+    expect((edgeOf(s.layout.value, 'left') as { fold?: unknown }).fold).toEqual({ by: 'part' });
+  });
+
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
     const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([
