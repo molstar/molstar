@@ -117,6 +117,23 @@ describe('Folds mock', () => {
     expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.height).toBe('120px');
   });
 
+  it('unchanged: a lower group folds to its 32 px header inside its open column; the left keeps its 28 px edge', () => {
+    const shell = standInShell();
+    const root = mount(() => <FoldsMock shell={shell} />);
+    press(button(group(root, 'right-lower')!, 'Fold Outline'));
+    press(button(group(root, 'left')!, 'Fold Files'));
+    flush();
+    const right = root.querySelector<HTMLElement>('[data-home="right"]')!;
+    expect(right.style.width).toBe('220px');
+    const lower = right.querySelector<HTMLElement>('[data-group="right-lower"]')!;
+    expect(lower.style.flex).toBe('0 0 32px');
+    expect(lower.querySelector('[data-folded]')).not.toBeNull();
+    expect(button(lower, 'Outline')).toBeTruthy();
+    expect(right.querySelector('[data-group="right"] [data-folded]')).toBeNull();
+    expect(root.querySelector<HTMLElement>('[data-home="left"]')!.style.width).toBe('28px');
+    expect(shell.free.value).toEqual({ x: 28, y: 0, width: 760 - 28 - 220 - 36, height: 420 - 120 });
+  });
+
   it('Remove from layout in the view menu; Put back from the rail menu', () => {
     const shell = standInShell();
     const root = mount(() => <FoldsMock shell={shell} />);
