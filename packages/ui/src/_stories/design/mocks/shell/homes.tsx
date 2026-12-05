@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
 import { CanvasFocus, ShapesCanvas } from './canvas.js';
-import { Controls, Readout, standInShell } from './docking.js';
+import { BottomFoldSwitch, Controls, Readout, standInShell } from './docking.js';
 import { FreeOutline, type Home, isFolded, type LayoutValue, type MockShell, Rows, ShellFrame } from './frame.js';
 
 // The Homes mock (the shell draft's D5, D7): views at the left, the right and the bottom; a view registered after
@@ -61,6 +61,7 @@ export function HomesMock(props: { shell?: MockShell }) {
         <Button size="sm" reason={done('output')} onClick={() => register('output', 'bottom')}>
           Register Output at the bottom
         </Button>
+        <BottomFoldSwitch shell={shell} />
       </Controls>
       <div style="display: grid; gap: 2px; justify-items: start;">
         {(['left', 'right', 'bottom'] as const).map((home) => (

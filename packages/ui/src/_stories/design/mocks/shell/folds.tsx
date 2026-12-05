@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
 import { CanvasFocus, ShapesCanvas } from './canvas.js';
-import { Controls, Readout, standInShell } from './docking.js';
+import { BottomFoldSwitch, Controls, Readout, standInShell } from './docking.js';
 import { FreeOutline, isFolded, type LayoutValue, type MockShell, Rows, ShellFrame } from './frame.js';
 
 // The Folds mock (the shell draft's D2): a fold by the person, a part's rest and wake, reveal, Remove and Put back.
@@ -55,6 +55,7 @@ export function FoldsMock(props: { shell?: MockShell }) {
         <Button size="sm" onClick={() => shell.reveal('notes')}>
           Reveal Notes
         </Button>
+        <BottomFoldSwitch shell={shell} />
       </Controls>
       <Controls>
         {['left', 'right', 'right-lower', 'bottom'].map((id) => (

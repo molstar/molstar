@@ -53,7 +53,32 @@ describe('Docking mock', () => {
     press(button(root, 'Fold bottom'));
     flush();
     expect(size(canvasBox(root))).not.toBe(before);
-    expect(canvasBox(root).style.height).toBe(`${420 - 32}px`);
+    // The bottom group folds to one button: the main area at full height.
+    expect(canvasBox(root).style.height).toBe('420px');
+  });
+
+  it('right fold adds no strip', () => {
+    const shell = standInShell();
+    const root = mount(() => <DockingMock shell={shell} />);
+    const before = Number.parseFloat(canvasBox(root).style.width);
+    const header = root.querySelector<HTMLElement>('[data-group-header="right"]')!;
+    press(button(header, 'Fold Properties'));
+    flush();
+    expect(shell.group('right').fold).toBe('person');
+    // One vertical button column at the right: the rail, its buttons the column's views; no edge strip anywhere.
+    expect(root.querySelectorAll('[aria-orientation="vertical"]')).toHaveLength(1);
+    expect(root.querySelector('[data-edge]')).toBeNull();
+    expect(root.querySelector<HTMLElement>('[data-home="right"]')!.style.display).toBe('none');
+    const rail = root.querySelector<HTMLElement>('[data-rail]')!;
+    expect(button(rail, 'Properties')).toBeTruthy();
+    expect(button(rail, 'Outline')).toBeTruthy();
+    // The main area grew by the column's width.
+    expect(Number.parseFloat(canvasBox(root).style.width)).toBe(before + 220);
+    expect(shell.free.value.width).toBe(760 - 200 - 36);
+    press(button(rail, 'Outline'));
+    flush();
+    expect(shell.group('right').fold).toBeUndefined();
+    expect(Number.parseFloat(canvasBox(root).style.width)).toBe(before);
   });
 
   it('a press on the canvas focuses it in over: a ring and the line', () => {

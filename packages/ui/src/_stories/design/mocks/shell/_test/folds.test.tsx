@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../../../dom/index.js';
 import { standInShell } from '../docking.js';
@@ -65,15 +66,95 @@ describe('Folds mock', () => {
     expect(root.querySelector('[data-edge="left"]')).toBeNull();
   });
 
-  it('the bottom group folds to its header; reveal unfolds it', () => {
+  it("the bottom group folds to one button in the rail's foot: no band, its badges summed, unfold on the last view", () => {
     const shell = standInShell();
     const root = mount(() => <FoldsMock shell={shell} />);
+    shell.register(
+      { id: 'output', title: 'Output', icon: 'terminal', badge: new State<number | undefined>(4) },
+      'bottom',
+    );
+    flush();
+    press(button(group(root, 'bottom')!, 'Output'));
+    press(button(group(root, 'bottom')!, 'Fold Output'));
+    flush();
+    const bottom = root.querySelector<HTMLElement>('[data-home="bottom"]')!;
+    expect(bottom.style.display).toBe('none');
+    expect(bottom.querySelector('[data-group]')).toBeNull();
+    expect(root.querySelector<HTMLElement>('[data-canvas-box]')!.style.height).toBe('420px');
+    expect(root.querySelector('[data-bottom-handle]')).toBeNull();
+    const foot = root.querySelector<HTMLElement>('[data-rail] [data-rail-foot]')!;
+    expect(foot).not.toBeNull();
+    expect(foot.querySelector('[data-badge="5"]')).not.toBeNull();
+    const fold = button(foot, 'Notes · Output');
+    expect(fold.getAttribute('aria-label')).toBe('Notes · Output, 5');
+    press(fold);
+    flush();
+    expect(shell.group('bottom').fold).toBeUndefined();
+    expect(shell.group('bottom').active).toBe('output');
+    expect(bottom.style.height).toBe('120px');
+    expect(root.querySelector('[data-rail-foot]')).toBeNull();
+  });
+
+  it("with bottomFold handle: one tab at the main area's bottom edge at the group's start; reveal unfolds it", () => {
+    const shell = standInShell();
+    const root = mount(() => <FoldsMock shell={shell} />);
+    press(button(root, 'handle'));
     press(button(group(root, 'bottom')!, 'Fold Notes'));
     flush();
-    expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.height).toBe('32px');
+    expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.display).toBe('none');
+    expect(root.querySelector('[data-rail-foot]')).toBeNull();
+    const handle = root.querySelector<HTMLElement>('[data-bottom-handle]')!;
+    expect(handle.style.left).toBe('208px');
+    expect(handle.style.bottom).toBe('0px');
+    expect(handle.querySelector('[data-badge="1"]')).not.toBeNull();
+    press(button(handle, 'Notes'));
+    flush();
+    expect(shell.group('bottom').fold).toBeUndefined();
+    expect(root.querySelector('[data-bottom-handle]')).toBeNull();
+    press(button(group(root, 'bottom')!, 'Fold Notes'));
     press(button(root, 'Reveal Notes'));
     flush();
     expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.height).toBe('120px');
+  });
+
+  it('unchanged: a lower group folds to its 32 px header inside its open column; the left keeps its 28 px edge', () => {
+    const shell = standInShell();
+    const root = mount(() => <FoldsMock shell={shell} />);
+    press(button(group(root, 'right-lower')!, 'Fold Outline'));
+    press(button(group(root, 'left')!, 'Fold Files'));
+    flush();
+    const right = root.querySelector<HTMLElement>('[data-home="right"]')!;
+    expect(right.style.width).toBe('220px');
+    const lower = right.querySelector<HTMLElement>('[data-group="right-lower"]')!;
+    expect(lower.style.flex).toBe('0 0 32px');
+    expect(lower.querySelector('[data-folded]')).not.toBeNull();
+    expect(button(lower, 'Outline')).toBeTruthy();
+    expect(right.querySelector('[data-group="right"] [data-folded]')).toBeNull();
+    expect(root.querySelector<HTMLElement>('[data-home="left"]')!.style.width).toBe('28px');
+    expect(shell.free.value).toEqual({ x: 28, y: 0, width: 760 - 28 - 220 - 36, height: 420 - 120 });
+  });
+
+  it("the header's order: title, the view's actions, ⋯, the fold button last; the menu's rows", () => {
+    const shell = standInShell();
+    const root = mount(() => <FoldsMock shell={shell} />);
+    const header = root.querySelector<HTMLElement>('[data-group-header="left"]')!;
+    const names = [...header.querySelectorAll('button')].map(
+      (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
+    );
+    expect(names).toEqual(['Files', 'New file', 'Files menu', 'Fold Files']);
+    expect(header.lastElementChild!.getAttribute('aria-label')).toBe('Fold Files');
+
+    press(button(header, 'Files menu'));
+    const rows = [...document.querySelectorAll('[role^="menuitem"]')].map((r) => r.textContent?.trim());
+    expect(rows).toEqual(['Fold', 'Move…', 'Float', 'Remove from layout', 'Reset layout']);
+    press(menuRow('Fold'));
+    flush();
+    expect(shell.group('left').fold).toBe('person');
+
+    press(button(root.querySelector<HTMLElement>('[data-group-header="bottom"]')!, 'Notes menu'));
+    press(menuRow('Reset layout'));
+    flush();
+    expect(shell.group('left').fold).toBeUndefined();
   });
 
   it('Remove from layout in the view menu; Put back from the rail menu', () => {

@@ -11,7 +11,17 @@ import { Button } from '../../../../components/button/button.js';
 import { Segmented } from '../../../../components/segmented/segmented.js';
 import type { Child } from '../../../../dom/index.js';
 import { CanvasFocus, CentreMarker, FocusRing, ShapesCanvas } from './canvas.js';
-import { type Docking, FreeOutline, isFolded, MockShell, type Rect, Rows, ShellFrame, type Size } from './frame.js';
+import {
+  type BottomFold,
+  type Docking,
+  FreeOutline,
+  isFolded,
+  MockShell,
+  type Rect,
+  Rows,
+  ShellFrame,
+  type Size,
+} from './frame.js';
 
 // The Docking mock (the shell draft's D1): one layout, `beside` or `over`.
 
@@ -25,6 +35,24 @@ export function Readout(props: { children: Child; name?: string }) {
   return (
     <span data-readout={props.name ?? ''} class="msui-num" style="color: var(--msui-text-muted); white-space: nowrap;">
       {props.children}
+    </span>
+  );
+}
+
+/** The switch that picks where the folded bottom group's button is (`ShellOptions.bottomFold`). */
+export function BottomFoldSwitch(props: { shell: MockShell }) {
+  return (
+    <span style="display: inline-flex; align-items: center; gap: 6px;">
+      <Readout>bottomFold</Readout>
+      <Segmented<BottomFold>
+        size="sm"
+        aria-label="bottomFold"
+        value={props.shell.bottomFold}
+        options={[
+          { value: 'rail', label: 'rail' },
+          { value: 'handle', label: 'handle' },
+        ]}
+      />
     </span>
   );
 }
@@ -43,6 +71,7 @@ export function standInShell(options: { docking?: Docking; area?: Size } = {}) {
         id: 'files',
         title: 'Files',
         icon: 'folder-open',
+        actions: [{ id: 'new', icon: 'plus', title: 'New file' }],
         body: () => <Rows rows={['notes.md', 'chart.csv', 'sketch.svg']} />,
       },
       {
@@ -100,6 +129,7 @@ export function DockingMock(props: { shell?: MockShell }) {
         {foldButton('left', 'left')}
         {foldButton('right', 'right')}
         {foldButton('bottom', 'bottom')}
+        <BottomFoldSwitch shell={shell} />
         <Button
           size="sm"
           pressed={focusOnPress}
