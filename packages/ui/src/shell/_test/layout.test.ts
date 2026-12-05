@@ -354,6 +354,32 @@ describe('one operation for every move (docking L2: moveTarget, moveGroup)', () 
     });
   });
 
+  it('never places a group outside an edge container: a split along the root row or an edge container is nowhere', () => {
+    // the rail's column beside the main area, 340 wide, a bottom group under it, a left column
+    let l = moveToEdge(base(), 'settings', 'left', { id: 'left' });
+    l = moveToEdge(l, 'x', 'bottom', { size: 200 });
+    const bottom = edgeOf(l, 'bottom')!.id;
+    for (const target of [
+      { kind: 'split', node: RightGroup, side: 'right' },
+      { kind: 'split', node: RightGroup, side: 'left' },
+      { kind: 'split', node: l.root.id, side: 'right' },
+      { kind: 'split', node: l.root.id, side: 'left' },
+      { kind: 'split', node: 'left', side: 'left' },
+      { kind: 'split', node: bottom, side: 'bottom' },
+      { kind: 'split', node: bottom, side: 'top' },
+    ] as DockTarget[]) {
+      expect(moveTarget(l, 'layers', target), JSON.stringify(target)).toEqual({ refused: 'nowhere' });
+      // the unchecked operation leaves the layout as it is
+      expect(moveView(l, 'layers', target)).toBe(l);
+    }
+    // across an edge container: a split inside it, its size kept
+    const below = ok(moveTarget(l, 'layers', { kind: 'split', node: RightGroup, side: 'bottom' }));
+    checkInvariants(below);
+    expect(edgeOf(below, 'right')).toMatchObject({ kind: 'split', dir: 'column', size: DefaultColumnSize });
+    expect(railGroup(below)?.id).toBe(RightGroup);
+    expect(homeOf(below, findView(below, 'layers')!.group.id)).toBe('right');
+  });
+
   it('refuses by the rules: the lock, a view not chosen, the places its moves forbid', () => {
     const l = base();
     const to: DockTarget = { kind: 'float', rect };

@@ -13,7 +13,8 @@ import {
   inRegion,
   mainNode,
   moveInColumnTarget,
-  moveRefusal,
+  isRefusal,
+  moveTarget,
   type Rect,
   RightGroup,
   type ViewRef,
@@ -31,9 +32,9 @@ const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
 function offers(shell: ShellModel, ref: ViewRef): (target: DockTarget | undefined) => boolean {
   const may = shell.mayMove(ref);
   const layout = shell.layout.value;
-  const from = findView(layout, ref)?.group.id;
   const rules = { moves: (r: ViewRef) => shell.view(r)?.moves };
-  return (target) => may && !!target && !moveRefusal(layout, [ref], target, rules, from);
+  // the whole check a move makes: its rules, a target there (inside the edge containers), a change
+  return (target) => may && !!target && !isRefusal(moveTarget(layout, ref, target, rules));
 }
 
 /** A menu's rows run as the person's acts (`asPerson`: the person's rules). */

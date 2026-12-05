@@ -10,12 +10,19 @@
 import type { DockTarget, ShellLayout, ViewRef } from './layout-types.js';
 import { findGroup, findView, nodeOf } from './layout-index.js';
 import { keepHidden, moveView, selectView } from './layout-ops.js';
+import { splitsOutside } from './layout-edges.js';
 import { type MoveRules, moveRefusal, NoRules, type Refusal } from './move-rules.js';
 
-/** Whether a target's group or node is in the layout (the content and the edges always are: they are made). */
+/**
+ * Whether a target's group or node is in the layout (the content and the edges always are: they are made), and a split
+ * there stays inside the edge containers (`splitsOutside`).
+ */
 function targetThere(layout: ShellLayout, target: DockTarget): boolean {
   if (target.kind === 'tab') return !!findGroup(layout, target.group);
-  if (target.kind === 'split') return target.node === 'content' || !!nodeOf(layout, target.node);
+  if (target.kind === 'split') {
+    if (splitsOutside(layout.root, target.node, target.side)) return false;
+    return target.node === 'content' || !!nodeOf(layout, target.node);
+  }
   return true;
 }
 

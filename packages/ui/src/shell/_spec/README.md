@@ -13,7 +13,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                   |
 | `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                      |
 | `layout-ops.ts`                       | the operations: `moveView`, `moveToEdge`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                |
-| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `hoistEdges`, `withEdge` (§2)                                             |
+| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `splitsOutside`, `hoistEdges`, `withEdge` (§2)                            |
 | `layout-move.ts`                      | `moveTarget`, `moveGroup`: one checked operation for every move (§2)                                                            |
 | `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                     |
 | `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                     |
@@ -115,8 +115,11 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   The **left** and the **right** containers are the root row's first and last children that do not hold the main area (a
   column of groups at the shell's edge; the right one the rail's column), the **bottom** the last child of the column
   holding the main area (a group under it, between the columns, not under them). Found by their place, never by an id
-  (`edgeNodes`, `edgeOf`, `homeOf`). Why: one tree keeps one set of operations, sizes, save and restore (separate edge
-  lists would need their own).
+  (`edgeNodes`, `edgeOf`, `homeOf`), and their places are theirs: nothing is placed outside them (`splitsOutside`: a
+  split of the root row at its left or right, or of an edge container along the line it lies in, is `nowhere`; a split
+  across one stays inside it, its size kept), so the node at an edge's place is always that edge's. Why: one tree keeps
+  one set of operations, sizes, save and restore (separate edge lists would need their own); a split that joined the
+  root row would take the rail's column over, the old one dropping inward with its width lost.
 - **Invariants** (`normalize`, after every operation): exactly one main area, in the tree (put back at the left when
   missing); no empty group (one holding only hidden views stays: a hidden place, to come back to); the edge containers
   outermost (`hoistEdges`: a root column whose row around the main area has outer parts becomes a root row of those
@@ -164,13 +167,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   column, the bottom group joined; the container made at its side when not there), `region` (beside the content),
   `float` (a window at a rect); each may give the new group's `size`. Pure, ending in `normalize`, or a `Refusal` with
   its reason's key: `layoutLocked`, `cannotMove` and `standsAlone` (the rules, below; `ref` the view titled), `nowhere`
-  (no such group or node), `unchanged` (onto its own place, whether or not it showed there).
-  `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view kept, its hidden ones
-  hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout write and answer the
-  refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go through it (`dock` into
-  a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move too (refused, the view
-  shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked as a move into the
-  region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one value.
+  (no such group or node, or a split outside the edge containers), `unchanged` (onto its own place, whether or not it
+  showed there). `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view kept, its
+  hidden ones hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout write and
+  answer the refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go through it
+  (`dock` into a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move too
+  (refused, the view shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked as a
+  move into the region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one value.
 - **Chosen views and locks** (`move-rules.ts`, `person-acts.ts`): `ShellOptions.moves` (`chosen`, the default: a view
   moves by the person only when it opts in; `all`: every view); `ShellViewDef.moves` (`true`, or an object that opts in
   too and says where the view may not go: `float`, `region`, `docked` false; `join: false`, it stands alone: never

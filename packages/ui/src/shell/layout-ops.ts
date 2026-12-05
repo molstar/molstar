@@ -26,7 +26,7 @@ import {
 } from './layout-types.js';
 import { clean, normalize, withoutSize } from './layout-normalize.js';
 import { allGroups, findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
-import { bottomGroup, withEdge } from './layout-edges.js';
+import { bottomGroup, splitsOutside, withEdge } from './layout-edges.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Operations
@@ -115,6 +115,8 @@ export function moveView(layout: ShellLayout, ref: ViewRef, target: DockTarget, 
       ],
     };
   } else {
+    // Never outside an edge container (shell §2): the layout as it is, as for a target not there.
+    if (target.kind === 'split' && splitsOutside(layout.root, target.node, target.side)) return layout;
     const of = target.kind === 'region' ? 'content' : target.node;
     const group: GroupNode = { kind: 'group', id: id ?? `g${seq++}`, views: [ref], active: ref, size: target.size };
     const dir = target.side === 'left' || target.side === 'right' ? 'row' : 'column';

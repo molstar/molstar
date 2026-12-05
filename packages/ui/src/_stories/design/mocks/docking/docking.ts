@@ -11,6 +11,7 @@ import {
   DefaultGroupSize,
   DefaultSplitSize,
   DefaultWindowSize,
+  edgeNodes,
   findGroup,
   findView,
   inRegion,
@@ -522,6 +523,13 @@ export class DockingMock {
       const v = views.find((r) => lone(r));
       return v ? title(v) : undefined;
     };
+    const e = edgeNodes(l.root);
+    const edge = (id: string) =>
+      id === e.left?.id || id === e.right?.id
+        ? ('row' as const)
+        : id === e.bottom?.id
+          ? ('column' as const)
+          : undefined;
     for (const el of root.querySelectorAll<HTMLElement>('[data-group]')) {
       const id = el.getAttribute('data-group')!;
       const g = findGroup(l, id)?.group;
@@ -535,6 +543,7 @@ export class DockingMock {
         views,
         strip: strip(el.querySelector('[role="tablist"]'), views),
         alone: loneIn(views),
+        edge: edge(id),
       });
     }
     // The rail: the rail group's strip (its buttons, a column), even while the group is folded.
@@ -822,23 +831,10 @@ export class DockingMock {
     }
   }
 
-  /** The edge containers, approximated: the left column (or a new one), the right column's end, a group under the main area. */
+  /** The edge containers (shell §2): a group at the end of the column at its side, or the bottom group joined. */
   #toEdge(ref: string, home: 'left' | 'right' | 'bottom'): void {
-    const shell = this.#o.shell;
-    const l = shell.layout.value;
-    if (home === 'left') {
-      const left = leftColumn(l);
-      if (left) return void shell.move(ref, { kind: 'split', node: left.id, side: 'bottom' });
-      return void shell.move(ref, { kind: 'split', node: l.root.id, side: 'left', size: DefaultGroupSize });
-    }
-    if (home === 'right') {
-      const right = rightColumn(l);
-      if (right) return void shell.move(ref, { kind: 'split', node: right.id, side: 'bottom' });
-      return void shell.move(ref, { kind: 'split', node: l.root.id, side: 'right', size: DefaultGroupSize });
-    }
-    const bottom = bottomGroup(l);
-    if (bottom && !bottom.views.includes(ref)) return void shell.move(ref, { kind: 'tab', group: bottom.id });
-    return void shell.move(ref, { kind: 'split', node: 'main', side: 'bottom', size: DefaultSplitSize });
+    const size = home === 'bottom' ? DefaultSplitSize : DefaultGroupSize;
+    void this.#o.shell.move(ref, { kind: 'edge', home, size });
   }
 
   /** A group dragged by its header: every view of it, its open one kept open (the draft's `moveGroup`). */

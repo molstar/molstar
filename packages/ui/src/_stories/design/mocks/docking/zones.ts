@@ -71,6 +71,11 @@ export interface GroupBox {
   readonly z?: number;
   /** The title of a view of it that stands alone (the draft's `moves.join: false`): no view joins this group. */
   readonly alone?: string;
+  /**
+   * An edge container itself (shell §2): the line it lies in (`row`: a side column, `column`: the bottom group). A split
+   * along it would put a group outside the edge containers: refused.
+   */
+  readonly edge?: 'row' | 'column';
 }
 
 export interface ZoneInput {
@@ -211,11 +216,12 @@ export function dockZones(input: ZoneInput): Zone[] {
     const slot = g.strip?.dir === 'column' && !alone ? railSlot(g, own ? input.from!.index : -1) : undefined;
     if (slot) zones.push(joinReason ? { ...slot, refused: true, reason: joinReason } : slot);
     if (b.width <= 0 || b.height <= 0) continue;
-    // The compass: four splits and the join. A split the layout cannot hold (a window, the view alone in its group,
+    // The compass: four splits and the join. A split the layout cannot hold (a window, the view alone in its group, along an edge container,
     // crowded: under 48 px wide, under the least size that way) is a refused guide: greyed, no area, no preview.
     for (const side of sides) {
       const along = side === 'left' || side === 'right' ? b.width : b.height;
-      const ok = !g.window && !alone && b.width >= 48 && along >= MinGroupSize;
+      const outside = g.edge === (side === 'left' || side === 'right' ? 'row' : 'column');
+      const ok = !g.window && !alone && !outside && b.width >= 48 && along >= MinGroupSize;
       zones.push({
         target: { kind: 'split', group: g.id, side },
         hit: ok ? sideHit(b, side, edgeDepth(along)) : none,

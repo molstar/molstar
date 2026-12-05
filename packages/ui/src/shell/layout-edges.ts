@@ -8,7 +8,7 @@
 // right?)`. Found by place, kept outermost by `normalize` (`hoistEdges`), made at their side (`withEdge`). Below the
 // index and the invariants: nodes and the tree's helpers only.
 
-import type { GroupNode, Home, LayoutNode, ShellLayout, SplitNode } from './layout-types.js';
+import type { GroupNode, Home, LayoutNode, ShellLayout, Side, SplitNode } from './layout-types.js';
 import { containsLeaf } from './layout-tree.js';
 
 /** The edge containers of a tree and the node between them that holds the main area (shell §2). */
@@ -63,6 +63,20 @@ export function homeOf(layout: ShellLayout, id: string): Home | undefined {
 
 function holds(n: LayoutNode, id: string): boolean {
   return n.id === id || (n.kind === 'split' && n.children.some((c) => holds(c, id)));
+}
+
+/**
+ * Whether a split at `node` on `side` would put a group outside the edge containers (shell §2, docking L1 One tree): the
+ * root row split at its left or right, or an edge container itself split along the line it lies in (a side column at
+ * its left or right, the bottom group above or below it). Its split would join the line it lies in and take the edge's
+ * place, the edge container dropping inward with its size lost; a split across an edge container stays inside it.
+ */
+export function splitsOutside(root: LayoutNode, node: string, side: Side): boolean {
+  const along = side === 'left' || side === 'right';
+  if (node === root.id) return along && root.kind === 'split' && root.dir === 'row';
+  const e = edgeNodes(root);
+  if (node === e.left?.id || node === e.right?.id) return along;
+  return node === e.bottom?.id && !along;
 }
 
 /** The group a drop on the bottom edge joins (docking L3): the bottom container when it is one group. */
