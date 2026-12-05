@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CommandDefinition } from '../commands/types.js';
+import type { CommandDefinition, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -24,6 +24,11 @@ export function shellCommands<Ctx = unknown>(
     mainNode(shell.layout.value).root || findView(shell.layout.value, shell.activePane.value)?.window
       ? true
       : t.onePane;
+  // The layout commands (docking L1, Locks): refused while the layout is locked; run by the person (no origin, or
+  // `person`), as the person's act.
+  const unlocked = () => (shell.locked.value ? t.layoutLocked : true);
+  const byPerson = <T>(options: CommandRunOptions | undefined, fn: () => T): T =>
+    !options?.origin || options.origin === 'person' ? shell.asPerson(fn) : fn();
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -90,9 +95,9 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'layout-grid',
       alias: ['grid', 'tile panes'],
-      when: () => (mainNode(shell.layout.value).root ? true : t.onePane),
-      run: () => {
-        shell.arrangeGrid();
+      when: () => (shell.locked.value ? t.layoutLocked : mainNode(shell.layout.value).root ? true : t.onePane),
+      run: (_args, _ctx, _signal, options) => {
+        byPerson(options, () => shell.arrangeGrid());
         return { message: t.gridMessage };
       },
     },
@@ -104,9 +109,9 @@ export function shellCommands<Ctx = unknown>(
       // The app's content is no pane to close; a view beside it is.
       when: () =>
         shell.activePane.value !== 'content' && shell.paneNode(shell.activePane.value) ? true : t.nothingToClose,
-      run: () => {
+      run: (_args, _ctx, _signal, options) => {
         // The active pane falls back to the content as its ref leaves (shell §2.1).
-        shell.close(shell.activePane.value);
+        byPerson(options, () => shell.close(shell.activePane.value));
         return { message: t.paneClosedMessage };
       },
     },
@@ -115,8 +120,9 @@ export function shellCommands<Ctx = unknown>(
       title: t.resetLayoutTitle,
       category,
       icon: 'list-restart',
-      run: () => {
-        shell.resetLayout();
+      when: unlocked,
+      run: (_args, _ctx, _signal, options) => {
+        byPerson(options, () => shell.resetLayout());
         return { message: t.layoutResetMessage };
       },
     },

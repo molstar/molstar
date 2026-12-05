@@ -18,6 +18,7 @@ import {
   setGroupState,
   stacked,
 } from '../layout.js';
+import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -284,6 +285,69 @@ describe('ShellModel', () => {
     expect(s.sections('export').value.map((x) => x.id)).toEqual(['a', 'b']);
     undo();
     expect(s.sections('export').value).toEqual([]);
+  });
+});
+
+describe('ShellModel: chosen views and locks (docking L1)', () => {
+  const rect = { x: 0, y: 0, width: 300, height: 200 };
+  const moving = (options = {}) => {
+    const s = new ShellModel(options);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('layers', { order: 1 }),
+      view('notes', { order: 2, moves: true }),
+      view('plot', { order: 3, home: 'bottom', moves: { float: false, join: false } }),
+    ]);
+    return s;
+  };
+
+  it('chosen (the default): only views that opt in move by the person; the app moves any', () => {
+    const s = moving();
+    expect([s.mayMove('layers'), s.mayMove('notes')]).toEqual([false, true]);
+    const before = s.layout.value;
+    expect(s.asPerson(() => s.move('layers', { kind: 'float', rect }))).toEqual({
+      refused: 'cannotMove',
+      ref: 'layers',
+    });
+    s.asPerson(() => s.float('layers'));
+    expect(s.layout.value).toBe(before);
+    expect(s.asPerson(() => s.move('notes', { kind: 'float', rect }))).toBeUndefined();
+    expect(findView(s.layout.value, 'notes')!.window).toBeDefined();
+    // the app's own call: any view where the app says
+    expect(s.move('layers', { kind: 'float', rect })).toBeUndefined();
+    s.dock('layers');
+    expect(findView(s.layout.value, 'layers')!.group.id).toBe(RightGroup);
+    // `all`: every view
+    expect(moving({ moves: 'all' }).mayMove('layers')).toBe(true);
+  });
+
+  it('a view’s moves object holds for every move, the app’s too; join: false refuses joins both ways', () => {
+    const s = moving();
+    expect(s.move('plot', { kind: 'float', rect })).toEqual({ refused: 'cannotMove', ref: 'plot' });
+    expect(s.asPerson(() => s.move('plot', { kind: 'float', rect }))).toEqual({ refused: 'cannotMove', ref: 'plot' });
+    // stands alone: joins none, none joins it
+    expect(s.move('plot', { kind: 'tab', group: RightGroup })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    const bottom = findView(s.layout.value, 'plot')!.group.id;
+    expect(s.move('notes', { kind: 'tab', group: bottom })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    expect(s.move('notes', { kind: 'edge', home: 'bottom' })).toEqual({ refused: 'standsAlone', ref: 'plot' });
+    s.dock('notes', bottom);
+    expect(findView(s.layout.value, 'notes')!.group.id).toBe(RightGroup);
+    // its own splits and edges stay
+    expect(s.move('plot', { kind: 'edge', home: 'left' })).toBeUndefined();
+  });
+
+  it('locked: the person moves nothing and the layout commands are refused; the app still moves', () => {
+    const s = moving({ locked: true });
+    expect(s.locked.value).toBe(true);
+    expect(s.mayMove('notes')).toBe(false);
+    expect(s.asPerson(() => s.move('notes', { kind: 'float', rect }))).toEqual({ refused: 'layoutLocked' });
+    const reset = shellCommands(s).find((c) => c.id === 'view.reset-layout')!;
+    expect(reset.when!(undefined)).toBe(s.labels.layoutLocked);
+    expect(s.move('notes', { kind: 'float', rect })).toBeUndefined();
+    s.locked.set(false);
+    expect(s.mayMove('notes')).toBe(true);
+    expect(reset.when!(undefined)).toBe(true);
+    expect(s.asPerson(() => s.move('notes', { kind: 'edge', home: 'left' }))).toBeUndefined();
   });
 });
 

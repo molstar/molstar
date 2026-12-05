@@ -258,7 +258,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
   const views = () => [probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })];
 
   it('a docked view has ✕ (it folds the group) and no ⋯; its header’s right-click is the layout menu', () => {
-    const m = mountShell(views(), {}, { viewMenu: false });
+    const m = mountShell(views(), { moves: 'all' }, { viewMenu: false });
     m.shell.show('layers');
     flush();
     const frame = m.frame('layers')!;
@@ -273,6 +273,34 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     close!.click();
     flush();
     expect(railGroup(m.shell.layout.value)?.fold?.by).toBe('person');
+    m.dispose();
+  });
+
+  it('the layout rows show only for a view the person may move, and none while the layout is locked', () => {
+    const m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('notes', { order: 2, home: 'left', moves: true }),
+    ]);
+    m.shell.show('layers');
+    m.shell.show('notes');
+    flush();
+    const rows = (ref: string) => {
+      m.frame(ref)!
+        .querySelector('header')!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const labels = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      flush();
+      return labels;
+    };
+    // a fixed view (the default `chosen`): visibility and the reset only
+    expect(rows('layers')).toEqual(['Hide', 'Reset layout']);
+    // a chosen view: its layout rows
+    expect(rows('notes')).toEqual(expect.arrayContaining(['Float', 'Dock right', 'Beside the main view', 'Hide']));
+    // locked: no layout row, no reset
+    m.shell.locked.set(true);
+    expect(rows('notes')).toEqual(['Hide']);
     m.dispose();
   });
 

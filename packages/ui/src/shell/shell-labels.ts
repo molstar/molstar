@@ -73,6 +73,10 @@ export interface ShellLabels {
   readonly showEveryPane: string;
   readonly arrangeGrid: string;
   readonly closePane: string;
+  /** Why a move is refused (`Refusal`, docking L1): a place the view may not take, a join, the layout fixed. */
+  readonly cannotMove: (title: string) => string;
+  readonly standsAlone: (title: string) => string;
+  readonly layoutLocked: string;
   // The commands (`shellCommands`): titles, then what they say back
   /** Their category (default; `shellCommands`' own argument replaces it). */
   readonly commandCategory: string;
@@ -144,6 +148,9 @@ export const DefaultShellLabels: ShellLabels = {
   showEveryPane: 'Show every pane',
   arrangeGrid: 'Arrange as a grid',
   closePane: 'Close',
+  cannotMove: (title) => `${title} cannot go there`,
+  standsAlone: (title) => `${title} stands alone`,
+  layoutLocked: 'The layout is locked',
   commandCategory: 'View',
   expandTitle: 'Expand the main area',
   expandedMessage: 'Expanded: Escape to come back',

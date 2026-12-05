@@ -105,7 +105,8 @@ describe('element ids', () => {
 
 describe('a tab’s menu', () => {
   it('is the pane’s in the main area, the view’s when docked', () => {
-    const m = mountShell(views());
+    // every view movable: the menus' layout rows show (docking L1)
+    const m = mountShell(views(), { moves: 'all' });
     m.shell.show('stage', { key: 'b' });
     m.shell.move('plot', { kind: 'tab', group: findView(m.shell.layout.value, 'stage#b')!.group.id });
     flush();

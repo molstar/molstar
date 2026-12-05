@@ -33,7 +33,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
-import { isShownHome, type ShellViewDef } from './shell-types.js';
+import { isLayerHome, isShownHome, type ShellViewDef } from './shell-types.js';
 
 /** What the moves read of the model and do to it. */
 export interface MovesHost {
@@ -166,24 +166,11 @@ export class ShellMoves {
     const def = h.view(ref);
     if (!def) return;
     const l = h.layout.value;
-    const home = into ?? (def.home && !isShownHome(def.home) ? def.home : undefined);
-    const group = home === undefined ? undefined : findGroup(l, home);
-    if (group && !group.window) {
-      this.move(ref, {
-        kind: 'tab',
-        group: group.group.id,
-        index: orderIndex(
-          h,
-          group.group.views.filter((v) => v !== ref),
-          def,
-        ),
-      });
+    const target = dockTarget(l, ref, def, (id) => h.view(id), into);
+    if (target.kind === 'tab') {
+      this.move(ref, target);
       return;
     }
-    const target: DockTarget =
-      home === 'left' || home === 'right' || home === 'bottom'
-        ? { kind: 'edge', home }
-        : { kind: 'split', node: 'main', side: 'right' };
     if (moveRefusal(l, [ref], target, h.rules(), findView(l, ref)?.group.id)) return;
     const place = findView(l, ref);
     if (place?.window) h.lastRects.set(ref, place.window.rect);
@@ -232,11 +219,35 @@ export class ShellMoves {
   }
 }
 
-/** Where a view goes among a group's views by its order (`ShellViewDef.order`). */
-function orderIndex(h: MovesHost, views: readonly ViewRef[], def: ShellViewDef): number {
-  const order = def.order ?? Number.POSITIVE_INFINITY;
-  for (let i = 0; i < views.length; i++) {
-    if ((h.view(views[i])?.order ?? Number.POSITIVE_INFINITY) > order) return i;
+/**
+ * Where docking a view goes (`dock`, Dock right): the tabs of `into` (default its home) at its order when that group is
+ * docked, else the edge its home names, else a group beside the main area on its right.
+ */
+export function dockTarget(
+  layout: ShellLayout,
+  ref: ViewRef,
+  def: ShellViewDef,
+  view: (id: string) => ShellViewDef | undefined,
+  into?: string,
+): DockTarget {
+  if (into === undefined && (def.home === 'stage' || def.home === 'top')) {
+    return { kind: 'region', side: def.home === 'top' ? 'top' : (def.region?.side ?? 'right') };
   }
-  return views.length;
+  const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : 'right');
+  const group = findGroup(layout, home);
+  if (group && !group.window) {
+    const views = group.group.views.filter((v) => v !== ref);
+    const order = def.order ?? Number.POSITIVE_INFINITY;
+    let index = views.length;
+    for (let i = 0; i < views.length; i++) {
+      if ((view(views[i])?.order ?? Number.POSITIVE_INFINITY) > order) {
+        index = i;
+        break;
+      }
+    }
+    return { kind: 'tab', group: group.group.id, index };
+  }
+  return home === 'left' || home === 'right' || home === 'bottom'
+    ? { kind: 'edge', home }
+    : { kind: 'split', node: 'main', side: 'right' };
 }

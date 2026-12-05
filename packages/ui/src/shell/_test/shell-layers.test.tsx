@@ -224,7 +224,8 @@ describe('ShellView: windows', () => {
   const setup = () => {
     const a = probeView('layers');
     const b = probeView('inspect');
-    const m = mountShell([a, b]);
+    // every view movable: the windows' layout rows show (docking L1)
+    const m = mountShell([a, b], { moves: 'all' });
     m.shell.float('layers');
     m.shell.float('inspect');
     flush();

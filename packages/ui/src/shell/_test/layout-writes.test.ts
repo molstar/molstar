@@ -289,6 +289,7 @@ describe('the layout’s index', () => {
 describe('the shell’s words (shell §6)', () => {
   it('the app’s replace the defaults once, for the menus and the commands (headless too)', () => {
     const s = shellWith({
+      moves: 'all',
       labels: { float: 'Flotter', maximize: 'Agrandir', showView: (t: string) => `Montrer ${t}`, gridTitle: 'Grille' },
     });
     expect(Object.isFrozen(s.labels)).toBe(true);

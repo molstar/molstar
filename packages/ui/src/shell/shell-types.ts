@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { DockTarget, Rect, Side, ViewRef } from './layout.js';
+import type { DockTarget, Rect, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -167,6 +167,13 @@ export interface ShellViewDef {
   /** Its content takes the body's whole height and scrolls its own parts (the body does not scroll). */
   readonly fill?: boolean;
   /**
+   * Whether the person may move it, and where (docking L1, `ViewMoves`): `true`, anywhere; an object opts in too, with
+   * the places it may not take (`float`, `region`, `docked`: false), `join: false` (it stands alone: never shares a
+   * group), `homes` (the edge containers it may be docked in). Unset: it moves only under `ShellOptions.moves: 'all'`.
+   * The object holds for every move, the app's calls too.
+   */
+  readonly moves?: ViewMoves;
+  /**
    * A canvas, not a panel (shell §2.1): alone in its pane (in the main area's region, or maximized out of a window) it
    * has no header (a lone canvas has no chrome above it; its menu is a right-click on its tab when it has one).
    */
@@ -244,6 +251,13 @@ export interface ShellOptions {
   readonly top?: TopMode;
   /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
   readonly labels?: Partial<ShellLabels>;
+  /**
+   * Which views the person may move (docking L1): `chosen` (default), those that opt in (`ShellViewDef.moves`); `all`,
+   * every view. The app's own calls move any view (within its `moves`).
+   */
+  readonly moves?: 'chosen' | 'all';
+  /** The layout fixed for the person from the start (`ShellModel.locked`): no layout rows, no drag. */
+  readonly locked?: boolean;
 }
 
 /** Options of `show`. */

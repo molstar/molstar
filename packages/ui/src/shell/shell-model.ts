@@ -19,7 +19,6 @@ import {
   isRefusal,
   type MoveRules,
   moveTarget,
-  NoRules,
   type Refusal,
   moveView,
   type Rect,
@@ -120,6 +119,11 @@ export class ShellModel {
   readonly #placement: PlacementHost;
   /** The moves (`shell-moves.ts`): each builds a `DockTarget` and writes through `#setLayout`. */
   readonly #moves: ShellMoves;
+  /** Which views the person may move (`ShellOptions.moves`), and the layout fixed for them (docking L1). */
+  readonly #movable: 'chosen' | 'all';
+  readonly #locked: State<boolean>;
+  /** Inside the person's act (`asPerson`): the moves are under the person's rules. */
+  #person = 0;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -171,6 +175,8 @@ export class ShellModel {
       },
       top: this.#top,
     };
+    this.#movable = options.moves ?? 'chosen';
+    this.#locked = new State(options.locked ?? false);
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
     if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
@@ -219,9 +225,41 @@ export class ShellModel {
     });
   }
 
-  /** The rules a move is under now (docking L1). */
+  /**
+   * The rules a move is under now (docking L1, Whose moves the locks govern): a view's `moves` for every move; the lock
+   * and the chosen views only for the person's (`asPerson`).
+   */
   #rules(): MoveRules {
-    return NoRules;
+    const moves = (r: ViewRef) => this.view(r)?.moves;
+    if (!this.#person) return { moves };
+    const chosen = this.#movable === 'all' ? undefined : (r: ViewRef) => this.view(r)?.moves !== undefined;
+    return { locked: this.#locked.value, chosen, moves };
+  }
+
+  /**
+   * The layout fixed for the person (docking L1, Locks; `ShellOptions.locked`), settable: no layout rows and no drag,
+   * the person's layout commands refused; the app's own calls still move views.
+   */
+  get locked(): State<boolean> {
+    return this.#locked;
+  }
+
+  /** Whether the person may move a view: the layout not locked, and the view chosen (`moves`, or `moves: 'all'`). */
+  mayMove(ref: ViewRef): boolean {
+    return !this.#locked.value && (this.#movable === 'all' || this.view(ref)?.moves !== undefined);
+  }
+
+  /**
+   * Runs `fn` as the person's act (a menu row, a header's button, a command run by the person): its moves are checked
+   * as the person's (docking L1, Whose moves the locks govern). An app's own call is not wrapped.
+   */
+  asPerson<T>(fn: () => T): T {
+    this.#person++;
+    try {
+      return fn();
+    } finally {
+      this.#person--;
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------------

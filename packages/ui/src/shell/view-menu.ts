@@ -5,8 +5,41 @@
  */
 
 import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
-import { allGroups, columnOf, findView, inRegion, mainNode, type Rect, RightGroup, type ViewRef } from './layout.js';
+import {
+  allGroups,
+  columnOf,
+  type DockTarget,
+  findView,
+  inRegion,
+  mainNode,
+  moveInColumnTarget,
+  moveRefusal,
+  type Rect,
+  RightGroup,
+  type ViewRef,
+} from './layout.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
+import { dockTarget } from './shell-moves.js';
+
+/** Any rectangle: a window target's place does not change whether a view may float. */
+const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
+
+/**
+ * Whether a layout row moving `ref` to `target` is offered (docking L1: a target a view may not take is never offered):
+ * the person may move it (`mayMove`: chosen, not locked) and its `moves` and the joins allow it.
+ */
+function offers(shell: ShellModel, ref: ViewRef): (target: DockTarget | undefined) => boolean {
+  const may = shell.mayMove(ref);
+  const layout = shell.layout.value;
+  const from = findView(layout, ref)?.group.id;
+  const rules = { moves: (r: ViewRef) => shell.view(r)?.moves };
+  return (target) => may && !!target && !moveRefusal(layout, [ref], target, rules, from);
+}
+
+/** A menu's rows run as the person's acts (`asPerson`: the person's rules). */
+function byPerson(shell: ShellModel, items: ContextMenuItem[]): ContextMenuItem[] {
+  return items.map((i) => (i.run ? { ...i, run: () => shell.asPerson(() => i.run!()) } : i));
+}
 
 /** What a window's keyboard adjusting does (its menu's Move, Resize). */
 export type WindowAdjust = 'move' | 'resize';
@@ -15,7 +48,8 @@ export type WindowAdjust = 'move' | 'resize';
  * A view's layout menu (shell §2, §3.3: pop out and dock back are moves): a docked view's Float, Split below, Move up,
  * Move down (in a column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from
  * the keyboard), Reset position; then into the main area's region (§2.1), Move to each other window, Hide (a single
- * view docked: `close`), Reset layout.
+ * view docked: `close`), Reset layout. The layout rows only where the person may move the view there (docking L1),
+ * Reset layout only while the layout is not locked; every row is the person's act.
  */
 export function viewMenu(
   shell: ShellModel,
@@ -28,8 +62,11 @@ export function viewMenu(
   if (!place || !def) return [];
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
+  const offered = offers(shell, ref);
   if (place.window) {
-    items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref) });
+    if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
+      items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref) });
+    }
     if (options.adjust) {
       items.push({ id: 'move', label: t.moveWithKeyboard, icon: 'move-3d', run: () => options.adjust?.('move') });
       items.push({
@@ -43,25 +80,26 @@ export function viewMenu(
       items.push({ id: 'reset-position', label: t.resetPosition, icon: 'rotate-ccw', run: options.resetPosition });
     }
   } else {
-    items.push({
-      id: 'float',
-      label: t.float,
-      icon: 'app-window',
-      run: () => shell.float(ref, options.anchorRect?.()),
-    });
-    if (place.group.views.length > 1) {
+    if (offered({ kind: 'float', rect: SomeRect })) {
+      items.push({
+        id: 'float',
+        label: t.float,
+        icon: 'app-window',
+        run: () => shell.float(ref, options.anchorRect?.()),
+      });
+    }
+    if (place.group.views.length > 1 && offered({ kind: 'split', node: place.group.id, side: 'bottom' })) {
       items.push({ id: 'split', label: t.splitBelow, icon: 'panel-bottom', run: () => shell.splitBelow(ref) });
     }
-    const column = columnOf(layout, place.group.id);
-    if (column) {
-      const groups = column.children.filter((c) => c.kind === 'group');
-      const i = groups.findIndex((g) => g.id === place.group.id);
-      if (i > 0) items.push({ id: 'up', label: t.moveUp, icon: 'arrow-up', run: () => shell.moveInColumn(ref, -1) });
-      if (i >= 0 && i < groups.length - 1) {
+    if (columnOf(layout, place.group.id)) {
+      if (offered(moveInColumnTarget(layout, ref, -1))) {
+        items.push({ id: 'up', label: t.moveUp, icon: 'arrow-up', run: () => shell.moveInColumn(ref, -1) });
+      }
+      if (offered(moveInColumnTarget(layout, ref, 1))) {
         items.push({ id: 'down', label: t.moveDown, icon: 'arrow-down', run: () => shell.moveInColumn(ref, 1) });
       }
     }
-    if (place.group.id !== RightGroup) {
+    if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, (id) => shell.view(id), RightGroup))) {
       items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup) });
     }
   }
@@ -69,6 +107,7 @@ export function viewMenu(
   // Into a window that is open (a window holds several views as tabs).
   for (const g of allGroups(layout)) {
     if (g.id === place.group.id || !layout.windows.some((w) => w.group.id === g.id)) continue;
+    if (!offered({ kind: 'tab', group: g.id })) continue;
     const first = shell.view(g.active ?? g.views[0]);
     if (!first) continue;
     items.push({
@@ -81,8 +120,10 @@ export function viewMenu(
   if (!place.window && (def.instances ?? 'single') === 'single') {
     items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref) });
   }
-  items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
-  return items;
+  if (!shell.locked.value) {
+    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
+  }
+  return byPerson(shell, items);
 }
 
 /**
@@ -94,6 +135,7 @@ function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   const place = findView(l, ref);
   if (place && !place.window && inRegion(l, place.group.id)) return [];
   const t = shell.labels;
+  if (!offers(shell, ref)({ kind: 'region', side: 'right' })) return [];
   const items: ContextMenuItem[] = [
     { id: 'stage-right', label: t.besideMain, icon: 'panel-right', run: () => shell.split(ref, 'right') },
     { id: 'stage-below', label: t.belowMain, icon: 'panel-bottom', run: () => shell.split(ref, 'bottom') },
@@ -129,19 +171,22 @@ export function paneMenu(
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
   const onTop = mainNode(l).top?.id === place.group.id;
+  const offered = offers(shell, ref);
+  // in the region: its layout rows are moves within it (docking L1: offered where the view may move)
+  const region = offered({ kind: 'region', side: 'top' });
   if (!onTop) {
     items.push(
       shell.maximized.value === ref
         ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined) }
         : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref) },
     );
-    if (place.group.views.length > 1) {
+    if (place.group.views.length > 1 && region) {
       items.push(
         { id: 'split-right', label: t.splitRight, icon: 'panel-right', run: () => shell.split(ref, 'right', ref) },
         { id: 'split-below', label: t.splitBelow, icon: 'panel-bottom', run: () => shell.split(ref, 'bottom', ref) },
       );
     }
-    if (shell.top !== 'split') {
+    if (shell.top !== 'split' && region) {
       items.push({
         id: 'stage-top',
         label: t.overMainTop,
@@ -149,8 +194,10 @@ export function paneMenu(
         run: () => shell.toTop(ref),
       });
     }
-    items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid() });
-  } else if (shell.top !== 'overlay') {
+    if (!shell.locked.value) {
+      items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid() });
+    }
+  } else if (shell.top !== 'overlay' && region) {
     items.push({
       id: 'stage-above',
       label: t.aboveMain,
@@ -158,10 +205,19 @@ export function paneMenu(
       run: () => shell.split(ref, 'top'),
     });
   }
-  items.push({ id: 'float', label: t.float, icon: 'app-window', run: () => shell.float(ref, options.anchorRect?.()) });
-  items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup) });
+  if (offered({ kind: 'float', rect: SomeRect })) {
+    items.push({
+      id: 'float',
+      label: t.float,
+      icon: 'app-window',
+      run: () => shell.float(ref, options.anchorRect?.()),
+    });
+  }
+  if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
+    items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup) });
+  }
   items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref) });
-  return items;
+  return byPerson(shell, items);
 }
 
 /**
@@ -185,6 +241,8 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMe
     }
   }
   items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false) });
-  items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
-  return items;
+  if (!shell.locked.value) {
+    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
+  }
+  return byPerson(shell, items);
 }

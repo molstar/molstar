@@ -214,7 +214,7 @@ describe('sizes and docking', () => {
   });
 
   it('Dock right works for any docked view and any pane, whatever its home', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ moves: 'all' });
     s.registerViews([def('home'), def('a', { home: 'stage' }), def('side', { home: 'left' })]);
     s.show('a');
     paneMenu(s, 'a')
