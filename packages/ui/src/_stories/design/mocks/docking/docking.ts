@@ -13,7 +13,9 @@ import {
   DefaultWindowSize,
   findGroup,
   findView,
+  inRegion,
   type LayoutNode,
+  nodeOf,
   type Rect,
   RightGroup,
   railGroup,
@@ -580,10 +582,42 @@ export class DockingMock {
       return;
     }
     this.#remember();
+    // The view that leads the move (a group's open one): its group, after the move, is the new place.
+    const lead =
+      d.dragged.kind === 'view' ? d.dragged.ref : findGroup(this.#o.shell.layout.value, d.dragged.id)?.group.active;
     if (d.dragged.kind === 'view') this.#moveView(d.dragged.ref, z.target, d.main);
     else this.#moveGroup(d.dragged.id, z.target, d.main);
+    this.#keepMain(lead);
     this.#say(`Moved ${d.title}: ${lower(z.label)}`);
     if (d.dragged.kind === 'view') this.#focusView(d.dragged.ref);
+  }
+
+  /**
+   * A drop that would push the main area under its least size: the new group at its least, the others give way (draft
+   * Consequences). Each docked node beside the main area has its size written again through the shell's `resize`,
+   * which clamps it to leave the main area `MinMainSize`: the one holding the moved view first, then the rest.
+   */
+  #keepMain(ref: string | undefined): void {
+    const shell = this.#o.shell;
+    const l = shell.layout.value;
+    const place = ref ? findView(l, ref) : undefined;
+    if (!place || place.window || inRegion(l, place.group.id)) return;
+    const beside: LayoutNode[] = [];
+    const walk = (n: LayoutNode) => {
+      if (n.kind !== 'split' || !containsMain(n)) return;
+      for (const c of n.children) {
+        if (containsMain(c)) walk(c);
+        else if (n.dir === 'row' && c.kind !== 'main' && c.kind !== 'content') beside.push(c);
+      }
+    };
+    walk(l.root);
+    const holds = (n: LayoutNode): boolean =>
+      n.kind === 'group' ? n.id === place.group.id : n.kind === 'split' && n.children.some(holds);
+    beside.sort((a, b) => Number(holds(b)) - Number(holds(a)));
+    for (const n of beside) {
+      const now = nodeOf(shell.layout.value, n.id);
+      if (now && (now.kind === 'group' || now.kind === 'split')) shell.resize(n.id, now.size ?? DefaultGroupSize);
+    }
   }
 
   #remember(): void {
@@ -729,8 +763,14 @@ export class DockingMock {
     const p = this.#preview;
     const pill = this.#pill;
     const shown = !!z && !z.refused;
+    // Shown again: placed at once (the transition is for moving between targets, not from a stale place).
+    const appearing = shown && p.hidden;
     p.hidden = !shown;
     pill.hidden = !shown;
+    if (appearing) {
+      p.style.transition = 'none';
+      pill.style.transition = 'none';
+    }
     if (z && shown) {
       place(p, z.preview);
       const caret = z.target.kind === 'tab' && (z.preview.width <= 2 || z.preview.height <= 2);
@@ -739,6 +779,12 @@ export class DockingMock {
       pill.textContent = z.label;
       pill.style.left = `${z.preview.x + z.preview.width / 2}px`;
       pill.style.top = `${caret ? Math.max(0, z.preview.y - 26) : z.preview.y + 6}px`;
+    }
+    if (appearing) {
+      // One read so the place is taken without the transition, then the transition back.
+      void p.offsetWidth;
+      p.style.transition = '';
+      pill.style.transition = '';
     }
     setFlag(this.#o.root, 'data-dock-refused', !!z?.refused);
     this.#ghost.hidden = d.keyboard;
