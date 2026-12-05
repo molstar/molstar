@@ -204,6 +204,11 @@ export interface ShellSection {
   readonly whenChanged?: ReadonlyState<unknown>;
   /** Open until folded, in a list whose sections start folded. */
   readonly open?: boolean;
+  /**
+   * How many rows it draws now. A `SectionList` with an `empty` line shows it when every section that shows says 0; a
+   * section without `count` counts as drawing (shell §2, Sections that count).
+   */
+  readonly count?: ReadonlyState<number>;
   readonly render: ViewRenderer<ShellViewContext>;
 }
 

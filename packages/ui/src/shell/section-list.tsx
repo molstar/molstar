@@ -8,14 +8,16 @@
 
 import { derive, listen, State } from '@molstar/core/reactive';
 import { Expandable, ExpandableList } from '../components/expandable/expandable.js';
-import { effect, For, onCleanup } from '../dom/index.js';
+import { effect, onCleanup, For, Show } from '../dom/index.js';
 import type { ShellModel, ShellSection, ShellViewContext } from './shell-model.js';
-import { ViewHost } from './view-frame.js';
+import { ViewEmpty, ViewHost } from './view-frame.js';
 
 /**
  * The sections of a slot (shell §2: extensions add sections to a view, not views), as expandable panels in order: each
  * open as the person left it this session, else open, or folded with `collapsed` (a list read as what can be done). A
- * `show` at a section (`ctx.focus`) opens it and brings it into view. A section shows while its `when` holds.
+ * `show` at a section (`ctx.focus`) opens it and brings it into view. A section shows while its `when` holds. With
+ * `empty`, the app's one line for a list that draws nothing: it shows, the sections kept mounted but out of sight, when
+ * every section that shows says 0 rows (`ShellSection.count`; one without `count` counts as drawing).
  */
 export function SectionList(props: {
   shell: ShellModel;
@@ -25,15 +27,22 @@ export function SectionList(props: {
   collapsed?: boolean;
   /** `flat` inside a view that is already a well (an inspector). */
   variant?: 'well' | 'flat' | 'concise';
+  /** What the list says when every section that shows has no rows (the app's words). */
+  empty?: string;
 }) {
   const { shell, ctx } = props;
   const view = ctx.ref;
-  // `when` asked again as the subject changes and as any section's `whenChanged` does (followed while the list lives).
+  // `when` asked again as the subject changes and as any section's `whenChanged` does, the counts read again as any
+  // section's `count` changes (followed while the list lives).
   const asked = new State(0);
+  const counted = new State(0);
   let stops: (() => void)[] = [];
   effect(shell.sections(props.slot), (all) => {
     for (const stop of stops) stop();
-    stops = all.filter((s) => s.whenChanged).map((s) => listen(s.whenChanged!, () => asked.set(asked.value + 1)));
+    stops = [
+      ...all.filter((s) => s.whenChanged).map((s) => listen(s.whenChanged!, () => asked.set(asked.value + 1))),
+      ...all.filter((s) => s.count).map((s) => listen(s.count!, () => counted.set(counted.value + 1))),
+    ];
   });
   onCleanup(() => {
     for (const stop of stops) stop();
@@ -41,12 +50,21 @@ export function SectionList(props: {
   const sections = derive([shell.sections(props.slot), ctx.subject, asked], (all) =>
     all.filter((s) => !s.when || s.when(ctx)),
   );
-  return (
+  const nothing = derive([sections, counted], (all) => all.every((s) => s.count?.value === 0));
+  const list = (
     <ExpandableList>
       <For each={sections} by={(s) => s.id}>
         {(section) => <SectionBlock shell={shell} ctx={ctx} view={view} section={section} props={props} />}
       </For>
     </ExpandableList>
+  ) as HTMLElement;
+  // kept mounted: a section's rows may need its view to count them
+  if (props.empty !== undefined) effect(nothing, (none) => (list.style.display = none ? 'none' : ''));
+  return (
+    <>
+      {list}
+      {props.empty !== undefined ? <Show when={nothing}>{() => <ViewEmpty>{props.empty}</ViewEmpty>}</Show> : null}
+    </>
   );
 }
 
