@@ -12,12 +12,13 @@ import {
   openContextMenu,
   openMenuBelow,
 } from '../../../../components/context-menu/context-menu.js';
+import { Button } from '../../../../components/button/button.js';
 import { Segmented } from '../../../../components/segmented/segmented.js';
-import { type Child, For, Show, bind, observeResize } from '../../../../dom/index.js';
+import { type Child, drag, For, Show, bind, observeResize } from '../../../../dom/index.js';
 import { Stage } from '../../../../stage/stage.js';
 import { StageModel } from '../../../../stage/stage-model.js';
 import { ColourBarContent, ScaleContent, TrackContent } from './band-content.js';
-import { type BandsModel, type Edge, Edges, type Mode, type Rect } from './bands-model.js';
+import { type BandsModel, type Edge, Edges, type Mode, type Rect, TrackFit } from './bands-model.js';
 import { ShapesCanvas } from './canvas.js';
 
 // The demo: a fake shell (a side panel of views not placed, the main area) around a `Stage` of shapes, and the bands
@@ -56,6 +57,8 @@ export function BandsDemo(props: BandsDemoProps) {
   const ids = derive(model.bands, (bs) => bs.filter((b) => b.where === 'band').map((b) => b.id), sameIds);
   const off = derive(model.bands, (bs) => bs.filter((b) => b.where === 'off').map((b) => b.id), sameIds);
   const ctx: Ctx = { model, stage, rows, menuRoot: () => main };
+  // the Track's fitter: its content's height follows its rows
+  if (model.bands.value.some((b) => b.id === 'track')) bind(rows, (n) => model.setContent('track', TrackFit(n)));
 
   const stageEl = (<Stage model={stage} canvas={<ShapesCanvas stage={stage} />} />) as HTMLElement;
   // The stage's chrome keeps to the free rectangle (shell draft D6's four-edge insets, not built: the mock insets the
@@ -132,6 +135,11 @@ export function BandsDemo(props: BandsDemoProps) {
             />
           )}
         </For>
+        <span data-add-row="" style="display: contents;">
+          <Button size="sm" onClick={() => rows.set(rows.value + 1)}>
+            Add a track row
+          </Button>
+        </span>
         {props.controls}
       </div>
       <div
@@ -225,6 +233,52 @@ const fadeStyle: Record<Edge, string> = {
   right: `top: 0; bottom: 0; right: 100%; width: ${Fade}px; background: linear-gradient(to left, var(--msui-stage-color), transparent);`,
 };
 
+const handleStyle: Record<Edge, string> = {
+  top: 'left: 0; right: 0; bottom: -3px; height: 6px; cursor: row-resize;',
+  bottom: 'left: 0; right: 0; top: -3px; height: 6px; cursor: row-resize;',
+  left: 'top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize;',
+  right: 'top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize;',
+};
+
+/**
+ * The band's inner edge (D10, its size): a drag sets a size the person keeps (at most `maxShare` of the main area, at
+ * least one line); a double-click fits its content again.
+ */
+function ResizeHandle(props: { ctx: Ctx; id: string; edge: ReadonlyState<Edge> }) {
+  const { model } = props.ctx;
+  const { id } = props;
+  const el = (
+    <div
+      data-resize=""
+      role="separator"
+      aria-label={`Resize ${model.band(id).title}`}
+      style={derive(props.edge, (e) => `position: absolute; z-index: 2; ${handleStyle[e]}`)}
+      onDblClick={() => model.fit(id)}
+    />
+  ) as HTMLElement;
+  drag<{ x: number; y: number; size: number; edge: Edge }>(el, {
+    start: (e) => {
+      if (e.button !== 0) return undefined;
+      e.preventDefault();
+      const b = model.band(id);
+      return { x: e.clientX, y: e.clientY, size: model.layout.value.bands[id]?.size ?? b.content, edge: b.edge };
+    },
+    move: (e, s) => {
+      // growing toward the content: down from the top, up from the bottom, right from the left, left from the right
+      const d =
+        s.edge === 'top'
+          ? e.clientY - s.y
+          : s.edge === 'bottom'
+            ? s.y - e.clientY
+            : s.edge === 'left'
+              ? e.clientX - s.x
+              : s.x - e.clientX;
+      model.setKept(id, s.size + d);
+    },
+  });
+  return el;
+}
+
 /** One band: its content on the canvas's colour, in the canvas's ink, and its end (title and menu). */
 function BandView(props: { ctx: Ctx; id: string }) {
   const { ctx, id } = props;
@@ -279,6 +333,7 @@ function BandView(props: { ctx: Ctx; id: string }) {
       >
         {content}
       </div>
+      <ResizeHandle ctx={ctx} id={id} edge={edge} />
       <Show when={derive(data, (d) => (d.mode === 'over' ? d.edge : undefined))}>
         {(e) => (
           // Over: the backdrop fades out past the content over 24 px; the faded part lets the pointer through.

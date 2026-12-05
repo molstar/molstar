@@ -68,3 +68,18 @@ export const OverOrPush: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Fit and size (D10). The band takes its content's height: Add a track row grows the Track, up to 0.4 of the main area,
+ * then it scrolls inside. Drag its inner edge (the canvas side) to set a size it keeps (a row added no longer grows it);
+ * double-click the edge to fit its content again.
+ */
+export const FitAndSize: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Its size is its content's, at most 0.4 of the main area; a drag keeps a size, a double-click fits.</Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+      </div>
+    )),
+};

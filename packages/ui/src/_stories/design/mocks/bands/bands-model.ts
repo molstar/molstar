@@ -51,6 +51,8 @@ export interface BandData {
   readonly content: number;
   /** `over`: on the content, insetting the free rectangle; `push`: a pane at that edge, the canvas's box shrinking. */
   readonly mode: Mode;
+  /** A size the person set by a drag on its inner edge (kept with the layout); undefined: it fits its content. */
+  readonly kept?: number;
 }
 
 export type Mode = 'over' | 'push';
@@ -79,6 +81,11 @@ export type BandDef = Omit<BandData, 'where' | 'edges' | 'refuse' | 'mode'> & {
 };
 
 export type MoveResult = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+/** The most of the main area a band takes across its edge (D10's `band.maxShare`); past it, it scrolls inside. */
+export const MaxShare = 0.4;
+/** A folded band's line, and the least a drag leaves it (px). */
+export const FoldLine = 24;
 
 /** The main area before it is measured (headless). */
 export const DefaultArea = { width: 560, height: 380 };
@@ -167,8 +174,35 @@ export class BandsModel {
   }
 
   /** A band's size across its edge. */
-  sizeOf(b: BandData, _area: { width: number; height: number }): number {
-    return b.content;
+  sizeOf(b: BandData, area: { width: number; height: number }): number {
+    return Math.min(b.kept ?? b.content, this.maxOf(b, area));
+  }
+
+  /** The most a band takes: `maxShare` of the main area across its edge. */
+  maxOf(b: BandData, area: { width: number; height: number } = this.#area.value): number {
+    return Math.floor(MaxShare * (across(b.edge) ? area.height : area.width));
+  }
+
+  /** Whether its content is larger than its size (it scrolls inside). */
+  scrolls(id: string): boolean {
+    const b = this.band(id);
+    return b.content > this.sizeOf(b, this.#area.value);
+  }
+
+  /** What its content measures across its edge (the fitter's answer: a row added, the content grew). */
+  setContent(id: string, px: number): void {
+    if (this.band(id).content !== px) this.#write(id, { content: px });
+  }
+
+  /** A size set by a drag on its inner edge, kept; within one line and `maxShare`. */
+  setKept(id: string, px: number): void {
+    const b = this.band(id);
+    this.#write(id, { kept: Math.round(Math.max(FoldLine, Math.min(this.maxOf(b), px))) });
+  }
+
+  /** Fits its content again (a double-click on its inner edge): the kept size forgotten. */
+  fit(id: string): void {
+    this.#write(id, { kept: undefined });
   }
 
   #layout(bands: readonly BandData[], area: { width: number; height: number }): BandsLayout {

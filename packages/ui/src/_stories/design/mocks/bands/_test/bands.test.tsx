@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../../../dom/index.js';
-import { BandsModel, DefaultArea, standInBands } from '../bands-model.js';
+import { BandsModel, DefaultArea, MaxShare, standInBands, TrackFit } from '../bands-model.js';
 import { BandsDemo } from '../bands-view.js';
 
 // The bands mock's twin: each gesture once, with the browser's event order, so the mock keeps working until the built
@@ -119,5 +119,44 @@ describe('over or push', () => {
     expect(band(c, 'track').querySelector<HTMLElement>('[data-band-body]')!.style.boxShadow).toContain('inset');
     // the free rectangle starts where the box does
     expect(px(free(c), 'top')).toBe(t);
+  });
+});
+
+describe('fit and size', () => {
+  const height = (c: Element, id: string) => px(band(c, id), 'height');
+  const pointer = (el: Element, type: string, x: number, y: number, buttons = 1) =>
+    el.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, buttons, pointerId: 1 }),
+    );
+
+  it('takes its content height, at most 0.4 of the main area, then scrolls inside', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    expect(height(c, 'track')).toBe(TrackFit(2));
+    click(c.querySelector('[data-add-row] button')!);
+    expect(height(c, 'track')).toBe(TrackFit(3));
+    for (let i = 0; i < 12; i++) click(c.querySelector('[data-add-row] button')!);
+    const max = Math.floor(MaxShare * DefaultArea.height);
+    expect(height(c, 'track')).toBe(max);
+    expect(model.scrolls('track')).toBe(true);
+    expect(band(c, 'track').querySelector<HTMLElement>('[data-band-body]')!.style.overflow).toBe('auto');
+  });
+
+  it('a drag on its inner edge sets a kept size, a double-click fits again', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    const handle = band(c, 'track').querySelector('[data-resize]')!;
+    pointer(handle, 'pointerdown', 100, 54);
+    pointer(handle, 'pointermove', 100, 90);
+    pointer(handle, 'pointerup', 100, 90, 0);
+    flush();
+    expect(model.band('track').kept).toBe(TrackFit(2) + 36);
+    expect(height(c, 'track')).toBe(TrackFit(2) + 36);
+    // kept: a row added does not change it
+    click(c.querySelector('[data-add-row] button')!);
+    expect(height(c, 'track')).toBe(TrackFit(2) + 36);
+    handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    flush();
+    expect(height(c, 'track')).toBe(TrackFit(3));
   });
 });
