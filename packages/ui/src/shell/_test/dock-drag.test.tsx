@@ -773,4 +773,28 @@ describe('dock-drag: touch', () => {
     flush();
     expect(touchmove()).toBe(false);
   });
+
+  it('a long press is the drag’s, not a menu: contextmenu near 500 ms swallowed; the drop runs no menu row', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    const t = tab(m, 'Files');
+    const menu = () => {
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 });
+      t.dispatchEvent(e);
+      flush();
+      return e.defaultPrevented;
+    };
+    t.dispatchEvent(pointer('pointerdown', 40, 16, 'touch'));
+    vi.advanceTimersByTime(490);
+    expect(menu()).toBe(true);
+    vi.advanceTimersByTime(10);
+    expect(overlay(m).hidden).toBe(false);
+    expect(menu()).toBe(true);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    t.dispatchEvent(pointer('pointermove', 790, 200, 'touch'));
+    t.dispatchEvent(pointer('pointerup', 790, 200, 'touch'));
+    flush();
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
 });

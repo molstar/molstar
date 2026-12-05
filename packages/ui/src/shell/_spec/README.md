@@ -682,7 +682,9 @@ person's.
   start a drag (`data-msui-drags` on the shell: desktop, not locked) a rail button, an edge button and a header take no
   pan (`touch-action: none`); a tab takes `pan-x`, so a scrolling strip scrolls under a swipe before the long press, and
   a drag once started takes the touch's moves (`touchmove` prevented). Why: a tab strip must scroll on touch, and
-  `touch-action` is read at the touch's start, before the long press decides.
+  `touch-action` is read at the touch's start, before the long press decides. A long press on a drag source is the
+  drag's alone: the `contextmenu` a touch press brings (Android, near 500 ms) is swallowed while it is pending or the
+  drag is live (a view's menu stays on ⋯).
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's

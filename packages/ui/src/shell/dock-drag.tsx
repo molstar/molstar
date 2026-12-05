@@ -497,12 +497,14 @@ export function DockDrag(props: { shell: ShellModel }) {
     },
     { capture: true },
   );
-  // A right-click mid-drag (or the one that cancelled it, until its release) opens no menu: the press is the drag's.
+  // A right-click mid-drag (or the one that cancelled it, until its release) opens no menu: the press is the drag's. So
+  // with a touch press that may become one (Android sends `contextmenu` near the long press's 500 ms, as `longPress`
+  // swallows it): a long press on a drag source is the drag's, never also a menu.
   on<MouseEvent>(
     view,
     'contextmenu',
     (e) => {
-      if (!drag && cancelled === undefined) return;
+      if (!drag && cancelled === undefined && !press?.touch) return;
       e.preventDefault();
       e.stopPropagation();
     },
