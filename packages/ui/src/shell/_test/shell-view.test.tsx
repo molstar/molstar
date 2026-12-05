@@ -787,6 +787,37 @@ describe('ShellView: Put back is in reach in every layout (shell §3.1)', () => 
     expect(reach(m, more)).toEqual(['Put back Layers']);
     m.dispose();
   });
+
+  it('the Put back button only while no frame shows: a hidden view beside a showing frame has none', () => {
+    const putBackButton = (m: ReturnType<typeof mountShell>) =>
+      m.qa('[aria-label="Put back"]').filter((el) => !el.closest('[role="menu"]'));
+    const m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+    ]);
+    m.shell.show('files');
+    m.shell.close('layers', { by: 'person' });
+    flush();
+    // Layers is hidden, Files' frame shows (its ⋯ has Put back ›): no button in the rail's foot
+    expect(m.frame('files')).not.toBeNull();
+    expect(putBackButton(m)).toEqual([]);
+    // every frame gone: the button, and its row returns the view
+    m.shell.close('files', { by: 'person' });
+    m.shell.close('home', { by: 'person' });
+    flush();
+    expect(m.groupNode('left')!.getAttribute('data-shown')).toBe('false');
+    expect(putBackButton(m)).toHaveLength(1);
+    putBackButton(m)[0].click();
+    flush();
+    exactItem('Put back Layers')!.click();
+    flush();
+    expect(m.shell.layout.value.hidden).not.toContain('layers');
+    // Layers' frame shows again (Home and Files stay hidden, reached from its ⋯)
+    expect(m.frame('layers')).not.toBeNull();
+    expect(putBackButton(m)).toEqual([]);
+    m.dispose();
+  });
 });
 
 describe('ShellView: badges (shell §2)', () => {

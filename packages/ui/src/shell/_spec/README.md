@@ -494,12 +494,14 @@ keeps its state (a canvas is not rebuilt).
   and on a tab is the person's act; showing a view is no undo step, folding and unfolding are.
 - **Put back is always in reach**: every hidden view (not an on-demand one) has a Put back row the pointer reaches from
   a visible control in every layout. Every frame's ⋯ and pane menu end with **Put back ›** (`putBackMenu`), its submenu
-  every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) while anything is hidden;
-  where the rail is not drawn (no rail column, or `layout.rail` false), the main area's top-right corner has it
-  (`MainCorner`, before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of
-  them folds to its edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's
-  (Shift+F10 too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area
-  and its top overlay.
+  every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) only while a view is hidden
+  and no frame shows whose ⋯ could put it back (a group open: not folded, its column not folded or gone with the rail, a
+  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no rail
+  column, or `layout.rail` false), the main area's top-right corner has it on the same condition (`MainCorner`, before
+  the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of them folds to its
+  edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
+  the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
+  overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (», "Hide controls") ends the rail's foot; with
   `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
   top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in compact) shows them again. Why the words: v5's
