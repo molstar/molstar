@@ -5,11 +5,12 @@ Branch: `ui/scaffold`   Head: `b25916bc2`
 ## Where it stands
 
 Planned: [plan.md](plan.md) and [checklist.md](checklist.md), from the designs agreed at `foundations`' gate 0b. Gate 0
-agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the bound. BUGS merged (`1128babe4`). LAYOUT merged (`b25916bc2`), its review's six bugs fixed in the lane. The work waits at **GATE 1** (`gate-1.md`: nine questions on the layout's API).
+agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the bound. BUGS merged (`1128babe4`). LAYOUT merged (`b25916bc2`), its review's six bugs fixed in the lane. GATE 1 agreed as recommended. FOLDS and DRAG run together (`briefs/folds.md`, `briefs/drag.md`).
 
 ## In progress
 
-Nothing: waiting for the authors at GATE 1.
+- 2026-12-05: FOLDS, strong (Opus), worktree `.claude/worktrees/ui-folds`, branch `ui/folds`.
+- 2026-12-05: DRAG, strong (Opus), worktree `.claude/worktrees/ui-drag`, branch `ui/drag`.
 
 ## Owners
 
@@ -19,8 +20,8 @@ Nothing: waiting for the authors at GATE 1.
 
 ## Next
 
-1. GATE 1: the authors answer `gate-1.md`.
-2. `briefs/folds.md` and `briefs/drag.md`; FOLDS and DRAG together. Then MOVE-TO.
+1. FOLDS' and DRAG's reports; a review each; merge (FOLDS first: DRAG may need the frame's attributes and `unfold`).
+2. `briefs/move-to.md`; MOVE-TO after DRAG.
 
 ## Blockers and open questions
 

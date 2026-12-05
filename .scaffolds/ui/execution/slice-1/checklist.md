@@ -9,7 +9,7 @@
 
 <!-- Stage 2: the layout -->
 - [x] **LAYOUT** (`briefs/layout.md`, strong) edge containers, homes, the fold's `by`, `DockTarget`, `moveTarget`, `moveGroup`, chosen views and locks, one close rule, undo, the version; Struct\*'s movable views (`b25916bc2`)
-- [ ] GATE 1: the model's API read against the design
+- [x] GATE 1: the model's API read against the design (agreed 2026-12-05, the authors: "Yes, as recommended")
 
 <!-- Stage 3: what is drawn -->
 - [ ] **FOLDS** (`briefs/folds.md`, strong) the four folds, the header's order (both ends in a story), Put back, badges, the bottom group, late views, rest, wake, reveal

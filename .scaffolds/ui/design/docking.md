@@ -82,6 +82,9 @@ The layout value (`ShellLayout`, shell › 2) and its parts:
   a view the person cannot move. A view's `moves` object (where it may go: `float`, `region`, `docked`, `join`,
   `homes`) holds for every move, the app's too: an app's call against it is refused as the person's is. Why: the
   default `chosen` fixes the app's frame against the person, not against the app that made it.
+  The call says whose it is (`{ by: 'person' }`, the app's by default), never a mode: a gesture over time opens one
+  undo step and commits it at its end. `locked` stops the person's moves, resizes, window drags, grids and resets;
+  showing, hiding, folding and the rail stay theirs (visibility, not layout).
 
 ### L2. One operation for every move
 

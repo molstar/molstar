@@ -6,6 +6,10 @@ Nothing new is drawn yet (FOLDS, DRAG, MOVE-TO); the shell's stories `Edges`, `C
 `ClosedInPlace`, `UndoLayout` show the model through today's frame. Read the API below; each question has a
 recommendation, and the answers go into the design or the spec before FOLDS and DRAG start.
 
+## Agreed (2026-12-05)
+
+The authors: "Yes, as recommended": questions 1–9 as recommended.
+
 ## The API as it stands
 
 ```ts
