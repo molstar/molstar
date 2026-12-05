@@ -21,7 +21,7 @@ const meta: Meta = { title: 'Shell/Folds', parameters: { layout: 'fullscreen' } 
 export default meta;
 
 /** A stand-in view: a few neutral rows. */
-export function sideView(id: string, title: string, icon: ShellViewDef['icon'], extra: Partial<ShellViewDef> = {}) {
+function sideView(id: string, title: string, icon: ShellViewDef['icon'], extra: Partial<ShellViewDef> = {}) {
   return {
     id,
     title,
@@ -41,7 +41,7 @@ export function sideView(id: string, title: string, icon: ShellViewDef['icon'], 
 }
 
 /** The left and the bottom homes beside the demo's rail: Files and Outline at the left, Output and Notes at the bottom. */
-export const edgeViews = (): ShellViewDef[] => [
+const edgeViews = (): ShellViewDef[] => [
   sideView('files', 'Files', 'folder-open', { home: 'left', order: 0 }),
   sideView('outline', 'Outline', 'list', { home: 'left', order: 1 }),
   sideView('output', 'Output', 'terminal', { home: 'bottom', order: 0 }),
@@ -49,7 +49,7 @@ export const edgeViews = (): ShellViewDef[] => [
 ];
 
 /** A shell of the demo's views and `edgeViews`, the controls above it acting on it. */
-export function FoldsShell(props: {
+function FoldsShell(props: {
   options?: DemoOptions;
   setup?: (s: ShellModel) => void;
   controls?: (s: ShellModel) => Child;
@@ -80,10 +80,10 @@ export function FoldsShell(props: {
   );
 }
 
-/** Two shells side by side, each with its own options. */
+/** Two shells one above the other (each the page's width: side by side they would be compact), each its own options. */
 function SideBySide(props: { left: () => Child; right: () => Child }) {
   return (
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 100vh;">
+    <div style="display: grid; grid-template-rows: 1fr 1fr; gap: 8px; height: 100vh;">
       {props.left()}
       {props.right()}
     </div>
@@ -132,9 +132,9 @@ export const BottomFold: StoryObj = {
   render: () =>
     story(() => (
       <SideBySide
-        left={() => <FoldsShell height="calc(100vh - 48px)" setup={(s) => s.fold('bottom')} />}
+        left={() => <FoldsShell height="calc(50vh - 52px)" setup={(s) => s.fold('bottom')} />}
         right={() => (
-          <FoldsShell height="calc(100vh - 48px)" options={{ bottomFold: 'handle' }} setup={(s) => s.fold('bottom')} />
+          <FoldsShell height="calc(50vh - 52px)" options={{ bottomFold: 'handle' }} setup={(s) => s.fold('bottom')} />
         )}
       />
     )),
@@ -148,8 +148,8 @@ export const HeaderEnd: StoryObj = {
   render: () =>
     story(() => (
       <SideBySide
-        left={() => <FoldsShell height="calc(100vh - 48px)" options={{ headerEnd: 'fold-last' }} />}
-        right={() => <FoldsShell height="calc(100vh - 48px)" options={{ headerEnd: 'close-last' }} />}
+        left={() => <FoldsShell height="calc(50vh - 52px)" options={{ headerEnd: 'fold-last' }} />}
+        right={() => <FoldsShell height="calc(50vh - 52px)" options={{ headerEnd: 'close-last' }} />}
       />
     )),
 };
