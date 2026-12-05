@@ -692,6 +692,61 @@ describe('ShellView: badges (shell §2)', () => {
   });
 });
 
+describe('ShellView: views registered after mount (shell §2, late views)', () => {
+  const views = () => [
+    probeView('home', { place: 'head', order: 0 }),
+    probeView('layers', { order: 2 }),
+    probeView('files', { home: 'left', order: 0 }),
+  ];
+
+  it('each at its home by order; the group’s active view stays, a folded column stays folded and its edge gains the button', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('home');
+    m.shell.show('files');
+    m.shell.fold('left');
+    flush();
+    m.shell.registerViews([probeView('late', { order: 1 }).def, probeView('outline', { home: 'left', order: 1 }).def]);
+    flush();
+    const l = m.shell.layout.value;
+    expect(railGroup(l)!.views).toEqual(['home', 'late', 'layers']);
+    expect(railGroup(l)!.active).toBe('home');
+    expect(m.frame('home')).not.toBeNull();
+    expect(m.railButton('Late')).not.toBeNull();
+    expect(findView(l, 'outline')!.group).toMatchObject({ id: 'left', views: ['files', 'outline'], active: 'files' });
+    expect(findView(l, 'outline')!.group.fold).toEqual({ by: 'person' });
+    expect(m.qa('[data-edge="left"] [data-edge-button]').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Files',
+      'Outline',
+    ]);
+    m.dispose();
+  });
+
+  it('a home that is not there is made at its side (not the right), the late view active in it; the right column folded gains a rail button', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('layers');
+    m.shell.fold('right');
+    flush();
+    m.shell.registerViews([
+      probeView('output', { home: 'bottom' }).def,
+      probeView('inspect', { order: 3 }).def,
+    ]);
+    flush();
+    const l = m.shell.layout.value;
+    const bottom = findView(l, 'output')!.group;
+    expect(bottom.id).toBe('bottom');
+    expect(bottom.active).toBe('output');
+    expect(railGroup(l)!.views).not.toContain('output');
+    // placed, not opened: its button in the rail's foot until it is shown
+    expect(m.q('nav [data-bottom-fold]')!.getAttribute('aria-label')).toBe('Output');
+    expect(railGroup(l)!.fold).toEqual({ by: 'person' });
+    expect(m.railButton('Inspect')).not.toBeNull();
+    m.shell.show('output');
+    flush();
+    expect(m.frame('output')).not.toBeNull();
+    m.dispose();
+  });
+});
+
 describe('ShellView: the bottom group folds to one button (shell §3.3)', () => {
   const views = () => [
     probeView('home', { place: 'head', order: 0 }),
