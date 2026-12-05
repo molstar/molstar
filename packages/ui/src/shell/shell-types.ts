@@ -129,6 +129,11 @@ export interface ShellViewDef {
   readonly place?: 'head' | 'strip' | 'foot';
   /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */
   readonly visible?: ReadonlyState<boolean>;
+  /**
+   * A count or a short mark on its tab, its rail button and its edge button (shell §2, badges); a number is read with its
+   * title ("Issues, 3"); undefined, empty or 0 shows none.
+   */
+  readonly badge?: ReadonlyState<number | string | undefined>;
   /** Which rail buttons go under More first when the rail is too short: the higher, the sooner. */
   readonly priority?: number;
   /** In the compact layout's bar (the rest go under More there). */
@@ -260,6 +265,16 @@ export interface ShellOptions {
   readonly locked?: boolean;
   /** How many of the person's layout steps `undoLayout` keeps (docking L2; default 20, 0 none). */
   readonly layoutUndoDepth?: number;
+  /**
+   * Where the folded bottom group's one button is (shell §3.3): `rail` (default: in the rail's foot, nothing over the
+   * main area; the handle when there is no rail) or `handle` (a small tab at the main area's bottom edge).
+   */
+  readonly bottomFold?: 'rail' | 'handle';
+  /**
+   * Which of ✕ and the fold button ends a docked view's header (shell §3.1): `fold-last` (default) or `close-last`.
+   * Provisional: kept or removed by the authors' answer at the look of slice-1.
+   */
+  readonly headerEnd?: 'close-last' | 'fold-last';
 }
 
 /**

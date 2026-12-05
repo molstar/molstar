@@ -545,6 +545,57 @@ describe('ShellView: the left column folds to its edge (shell §3.3)', () => {
   });
 });
 
+describe('ShellView: the bottom group folds to one button (shell §3.3)', () => {
+  const views = () => [
+    probeView('home', { place: 'head', order: 0 }),
+    probeView('output', { home: 'bottom', order: 0, badge: new State<number | string | undefined>(3) }),
+    probeView('notes', { home: 'bottom', order: 1, badge: new State<number | string | undefined>('!') }),
+  ];
+
+  it('in the rail’s foot (the default): the sum of its badges, its views’ titles; a press unfolds on the view shown last', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('notes');
+    flush();
+    expect(m.q('[data-bottom-fold]')).toBeNull();
+    m.shell.fold('bottom');
+    flush();
+    expect(m.groupNode('bottom')!.getAttribute('data-shown')).toBe('false');
+    const button = m.q('nav [data-rail-section="bottom"] [data-bottom-fold]')!;
+    // a mark counts 1: 3 + 1
+    expect(button.getAttribute('aria-label')).toBe('Output · Notes, 4');
+    expect(button.getAttribute('data-tip')).toBe('Output · Notes, 4');
+    expect(button.querySelector('[data-badge]')!.textContent).toBe('4');
+    expect(m.q('[data-bottom-handle]')).toBeNull();
+    button.click();
+    flush();
+    expect(m.q('[data-bottom-fold]')).toBeNull();
+    expect(m.groupNode('bottom')!.getAttribute('data-shown')).not.toBe('false');
+    expect(m.frame('notes')).not.toBeNull();
+    m.dispose();
+  });
+
+  it('as a handle at the main area’s bottom edge (`bottomFold: handle`, or with no rail)', () => {
+    const m = mountShell(views(), { bottomFold: 'handle' }, { viewMenu: false });
+    m.shell.show('output');
+    m.shell.fold('bottom');
+    flush();
+    expect(m.q('nav [data-bottom-fold]')).toBeNull();
+    const handle = m.q('[data-bottom-handle]')!;
+    expect(m.main().contains(handle)).toBe(true);
+    handle.querySelector<HTMLElement>('[data-bottom-fold]')!.click();
+    flush();
+    expect(m.q('[data-bottom-handle]')).toBeNull();
+    expect(m.frame('output')).not.toBeNull();
+    m.dispose();
+    // no rail: the handle, whatever the option
+    const n = mountShell(views().slice(1), {}, { viewMenu: false });
+    flush();
+    expect(n.rail()).toBeNull();
+    expect(n.q('[data-bottom-handle] [data-bottom-fold]')).not.toBeNull();
+    n.dispose();
+  });
+});
+
 describe('ShellView: a view moved into a folded group after a restore', () => {
   it('shows its body: a frame left in the paused group does not lose it to the pane that took it meanwhile', () => {
     const m = mountShell([

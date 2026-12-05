@@ -34,7 +34,7 @@ import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
-import { LeftEdge } from './folds-view.js';
+import { BottomHandle, LeftEdge } from './folds-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -256,6 +256,7 @@ export function ShellView(props: ShellViewProps) {
             )
           }
         </Show>
+        <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
         <MaximizedHost shell={shell} bodies={bodies} />
         <PageHost shell={shell} bodies={bodies} />
         {props.railToggle === false ? null : <RailToggle shell={shell} compact={compact} icon={props.railToggleIcon} />}

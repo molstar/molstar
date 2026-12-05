@@ -132,9 +132,12 @@ export class ShellModel {
   readonly labels: ShellLabels;
   /** Unique among the models on a page: the view's element ids start with it (two shells, no clash). */
   readonly uid = `msui-shell-${nextShellId++}`;
+  /** How folds draw (shell §3.3, §7: `ShellOptions.bottomFold`, `headerEnd`). */
+  readonly folds: Readonly<Required<Pick<ShellOptions, 'bottomFold' | 'headerEnd'>>>;
 
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
+    this.folds = { bottomFold: options.bottomFold ?? 'rail', headerEnd: options.headerEnd ?? 'fold-last' };
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
       dropLayers: (removed) => this.#chrome.dropViews(removed),
@@ -643,9 +646,8 @@ export class ShellModel {
   }
 
   /**
-   * Fits a docked node to its content (a resize bar's double-click, shell §3.3): a view of it that fits itself
-   * (`setFitter`: a band that follows its content) does it; else the node takes `measured`, the size its content needs
-   * as the view measured it (`fitSize`), clamped as a resize.
+   * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize.
    */
   fit(nodeId: string, measured?: number, options?: ActOptions): void {
     this.#act(options, () => this.#sizing.fit(nodeId, measured), true);

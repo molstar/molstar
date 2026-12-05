@@ -6,12 +6,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Icon } from '../components/icon/icon.js';
 import { rovingFocus, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
+import { Badge, type BadgeValue, badgeCount } from './badge.js';
 import { edgeHead } from './folds.js';
-import { dockedGroups, type GroupNode, homeOf, type Home, type ShellLayout, type ViewRef } from './layout.js';
+import {
+  dockedGroups,
+  type GroupNode,
+  homeOf,
+  type Home,
+  railGroup,
+  type ShellLayout,
+  type ViewRef,
+} from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
 
@@ -103,5 +112,57 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
     >
       <Icon name={def.icon} />
     </button>
+  );
+}
+
+/**
+ * The folded bottom group's one button (shell §3.3): its icon (`panel-bottom`, or its one view's), the sum of its views'
+ * badges (a mark counts 1), their titles in its tip and name ("Notes · Output, 5"); a press unfolds it on the view it
+ * showed last.
+ */
+export function BottomFoldButton(props: { shell: ShellModel; part: FoldedPart; class?: string }) {
+  const { shell, part } = props;
+  const defs = part.groups.flatMap((g) => g.views.map((r) => shell.view(r)!));
+  const titles = defs.map((d) => d.title).join(' · ');
+  const badges = defs.flatMap((d) => (d.badge ? [d.badge] : []));
+  const sum: ReadonlyState<number> = badges.length
+    ? derive(badges, (...values: BadgeValue[]) => values.reduce<number>((n, v) => n + badgeCount(v), 0))
+    : new State(0);
+  const name = derive(sum, (n) => (n ? shell.labels.badged(titles, n) : titles));
+  return (
+    <button
+      type="button"
+      class={props.class ? `${classes.railButton} ${props.class}` : classes.railButton}
+      data-bottom-fold=""
+      data-tip-side="left"
+      aria-label={name}
+      data-tip={name}
+      onClick={() => shell.unfold(part.head.id, undefined, P)}
+    >
+      <Icon name={defs.length === 1 ? defs[0].icon : 'panel-bottom'} />
+      <Badge value={sum} />
+    </button>
+  );
+}
+
+/**
+ * The folded bottom group's button at the main area's bottom edge (`bottomFold: 'handle'`, or the rail not shown): a
+ * small tab 8 px in from the group's start, raised as the stage's pills.
+ */
+export function BottomHandle(props: { shell: ShellModel }) {
+  const { shell } = props;
+  const part = foldedPart(shell, 'bottom');
+  const rail = derive(shell.layout, (l) => !!railGroup(l) && l.rail);
+  const shown = derive([part, rail, shell.expanded], (p, r, e) =>
+    p && !e && (shell.folds.bottomFold === 'handle' || !r) ? p : undefined,
+  );
+  return (
+    <Show when={shown}>
+      {(p) => (
+        <div class={classes.bottomHandle} data-bottom-handle="" data-msui-region="">
+          <BottomFoldButton shell={shell} part={p} class={classes.edgeButton} />
+        </div>
+      )}
+    </Show>
   );
 }

@@ -17,6 +17,7 @@ import { fitRail, type RailEntry, railEntries } from './rail.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
+import { BottomFoldButton, foldedPart } from './folds-view.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup } from './view-helpers.js';
 
 /**
@@ -60,9 +61,11 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     if (v === undefined) versions.set(o, (v = ++version));
     return `${e.id}|${v}|${e.view?.group ?? ''}`;
   };
+  // The folded bottom group's button in the rail's foot (shell §3.3, `bottomFold: 'rail'`).
+  const bottom = derive(foldedPart(shell, 'bottom'), (p) => (shell.folds.bottomFold === 'rail' ? p : undefined));
   const fit = derive(
-    [entries, height],
-    (e, h) => fitRail(e, h),
+    [entries, height, bottom],
+    (e, h, b) => fitRail(e, h, b ? 2 : 1),
     (a, b) => a.step === b.step && a.hidden.size === b.hidden.size && [...a.hidden].every((id) => b.hidden.has(id)),
   );
   const active = derive([railNode, shell.absent, shell.views, shell.hiddenViews], (g) =>
@@ -175,6 +178,13 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           {(g) => run(g)}
         </For>
         <div class={classes.railFoot}>
+          <Show when={bottom}>
+            {(p) => (
+              <div class={classes.railSection} data-rail-section="bottom">
+                <BottomFoldButton shell={shell} part={p} />
+              </div>
+            )}
+          </Show>
           <Show when={derive(overflow, (o) => o.length > 0)}>
             {() => (
               <div class={classes.railSection}>
