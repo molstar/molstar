@@ -32,7 +32,7 @@ import {
   type Side,
   type ViewRef,
 } from './layout.js';
-import { unfoldColumn } from './folds.js';
+import { foldPlace, unfoldColumn } from './folds.js';
 import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
 import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
 
@@ -96,7 +96,8 @@ export class ShellMoves {
     if (!def?.onDemand || place.group.active !== ref || place.group.fold) return next;
     if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.#host.shows(over))
       return selectView(next, over);
-    return setFold(next, place.group.id, { by: 'person' });
+    // folded only where it has somewhere to fold to (shell §2, Folds): a pane's group is left as it is
+    return foldPlace(next, place.group.id) ? setFold(next, place.group.id, { by: 'person' }) : next;
   }
 
   /** An on-demand view shown in its place: the view it is shown over is where its ✕ goes back (shell §2). */
