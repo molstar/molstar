@@ -75,7 +75,7 @@ export function viewMenu(
       id: `into:${g.id}`,
       label: t.moveToWindow(first.title),
       icon: 'app-window',
-      run: () => shell.move(ref, { kind: 'group', id: g.id }),
+      run: () => shell.move(ref, { kind: 'tab', group: g.id }),
     });
   }
   if (!place.window && (def.instances ?? 'single') === 'single') {

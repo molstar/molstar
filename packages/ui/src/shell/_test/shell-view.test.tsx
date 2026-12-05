@@ -331,7 +331,7 @@ describe('ShellView: a split column never strands its views', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('layers');
     m.shell.splitBelow('inspect');
-    m.shell.move('settings', { kind: 'group', id: findView(m.shell.layout.value, 'inspect')!.group.id });
+    m.shell.move('settings', { kind: 'tab', group: findView(m.shell.layout.value, 'inspect')!.group.id });
     flush();
     closeOf(m.frame('settings')!, 'Settings').click();
     flush();
@@ -373,8 +373,8 @@ describe('ShellView: a group with nowhere to fold to', () => {
       {},
       { viewMenu: false },
     );
-    m.shell.move('layers', { kind: 'edge', of: 'main', side: 'left' });
-    m.shell.move('inspect', { kind: 'group', id: findView(m.shell.layout.value, 'layers')!.group.id });
+    m.shell.move('layers', { kind: 'split', node: 'main', side: 'left' });
+    m.shell.move('inspect', { kind: 'tab', group: findView(m.shell.layout.value, 'layers')!.group.id });
     m.shell.show('layers');
     flush();
     const id = findView(m.shell.layout.value, 'layers')!.group.id;
@@ -413,7 +413,7 @@ describe('ShellView: a view moved into a folded group after a restore', () => {
     flush();
     expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
     expect(railGroup(shell.layout.value)!.fold?.by).toBe('person');
-    shell.move('notes', { kind: 'group', id: railGroup(shell.layout.value)!.id, index: 0 });
+    shell.move('notes', { kind: 'tab', group: railGroup(shell.layout.value)!.id, index: 0 });
     flush();
     expect(railGroup(shell.layout.value)!.fold).toBeUndefined();
     expect(m.frame('notes')).not.toBeNull();

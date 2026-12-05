@@ -34,8 +34,8 @@ export const SideBySide = splitStory({ setup: (s) => s.show('stage', { key: 'b' 
 export const Quad = splitStory({
   setup: (s) => {
     s.show('stage', { key: 'b' });
-    s.show('stage', { key: 'c', target: { kind: 'edge', of: 'content', side: 'bottom' } });
-    s.show('stage', { key: 'd', target: { kind: 'edge', of: paneOf(s, 'stage#b'), side: 'bottom' } });
+    s.show('stage', { key: 'c', target: { kind: 'region', side: 'bottom' } });
+    s.show('stage', { key: 'd', target: { kind: 'split', node: paneOf(s, 'stage#b'), side: 'bottom' } });
   },
 });
 

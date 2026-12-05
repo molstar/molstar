@@ -12,6 +12,7 @@ import {
   findView,
   type Home,
   moveToEdge,
+  moveToTop,
   moveView,
   RightGroup,
   type Rect,
@@ -90,7 +91,7 @@ export function placeAtHome(
         break;
       }
     }
-    l = moveView(layout, ref, { kind: 'group', id: home, index });
+    l = moveView(layout, ref, { kind: 'tab', group: home, index });
     // Placing is not opening: the group keeps showing what it showed, folded or not.
     if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.fold);
   } else {
@@ -98,7 +99,7 @@ export function placeAtHome(
     // another group beside the main area, on its right, a column's width.
     l = isHome(home)
       ? moveToEdge(layout, ref, home, { id: home, size: host.sizes[home] })
-      : moveView(layout, ref, { kind: 'edge', of: 'main', side: 'right', id: home, size: host.sizes.right });
+      : moveView(layout, ref, { kind: 'split', node: 'main', side: 'right', size: host.sizes.right }, home);
     // folded by its part until a view of it is shown (nothing opened it yet)
     if (!activate) l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
   }
@@ -110,10 +111,10 @@ function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, de
   const size = def.region?.size;
   if (def.home === 'top') {
     return host.top === 'split'
-      ? moveView(layout, ref, { kind: 'edge', of: 'content', side: 'top', size: size ?? DefaultTopSize })
-      : moveView(layout, ref, { kind: 'top' });
+      ? moveView(layout, ref, { kind: 'region', side: 'top', size: size ?? DefaultTopSize })
+      : moveToTop(layout, ref);
   }
-  return moveView(layout, ref, { kind: 'edge', of: 'content', side: def.region?.side ?? 'right', size });
+  return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size });
 }
 
 /**

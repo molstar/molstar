@@ -85,7 +85,7 @@ describe('the shell is accessible (axe)', () => {
         s.show('plot', { key: 'a' });
         s.show('plot', { key: 'b' });
         s.float('layers');
-        s.move('settings', { kind: 'group', id: s.layout.value.windows.at(-1)!.group.id });
+        s.move('settings', { kind: 'tab', group: s.layout.value.windows.at(-1)!.group.id });
       },
     ],
     ['a card', (s) => s.show('export')],

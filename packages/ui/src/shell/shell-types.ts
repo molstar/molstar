@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { LayoutTarget, Rect, ViewRef } from './layout.js';
+import type { DockTarget, Rect, Side, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -45,7 +45,7 @@ export interface ShellViewContext {
 export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
 
 /** A side of a node in the main area's region. */
-export type StageSide = 'left' | 'right' | 'top' | 'bottom';
+export type StageSide = Side;
 
 /**
  * A pane's status as the layout knows it (shell §2.1), for the pane's own content to react to (a stage shows its
@@ -258,7 +258,7 @@ export interface ShowOptions {
   /** The anchor's rectangle relative to the main area (where a new window opens). */
   readonly anchorRect?: Rect;
   /** Where it goes, for this once (a window instead of its home). */
-  readonly target?: LayoutTarget;
+  readonly target?: DockTarget;
 }
 
 /** The main area's size while it is not measured (headless, before the first layout): where new windows are placed. */

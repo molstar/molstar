@@ -43,7 +43,7 @@ describe('ShellView: split below', () => {
     flush();
     const lower = findView(m.shell.layout.value, 'inspect')!.group;
     expect(lower.id).not.toBe('right');
-    m.shell.move('plot', { kind: 'group', id: lower.id });
+    m.shell.move('plot', { kind: 'tab', group: lower.id });
     m.shell.show('plot');
     flush();
     const g = m.q(`[data-group="${lower.id}"]`)!;
@@ -365,7 +365,7 @@ describe('ShellView: windows', () => {
   it('two views in one window show as tabs; Dock brings a view home', () => {
     const { m } = setup();
     const target = findView(m.shell.layout.value, 'layers')!.group.id;
-    m.shell.move('inspect', { kind: 'group', id: target });
+    m.shell.move('inspect', { kind: 'tab', group: target });
     flush();
     const w = m.win('layers') ?? m.win('inspect')!;
     expect([...w.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Layers', 'Inspect']);

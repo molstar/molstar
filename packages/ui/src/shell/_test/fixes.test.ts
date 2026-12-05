@@ -37,7 +37,7 @@ const tabbed = () => {
   const s = new ShellModel();
   s.registerViews([def('a', { home: 'stage' }), def('b', { home: 'stage' }), def('c', { home: 'stage' }), def('home')]);
   s.show('a');
-  s.move('b', { kind: 'group', id: findView(s.layout.value, 'a')!.group.id });
+  s.move('b', { kind: 'tab', group: findView(s.layout.value, 'a')!.group.id });
   s.select('a');
   return s;
 };
@@ -62,7 +62,7 @@ describe('a pane’s tabs', () => {
     expect(s.paneStatus('b').value.active).toBe(true);
     expect(s.paneStatus('a').value.active).toBe(false);
     s.float('b');
-    s.move('c', { kind: 'group', id: findView(s.layout.value, 'b')!.group.id });
+    s.move('c', { kind: 'tab', group: findView(s.layout.value, 'b')!.group.id });
     s.setActivePane('c');
     s.select('b');
     expect(s.activePane.value).toBe('b');
@@ -123,7 +123,7 @@ describe('the panes that count', () => {
 describe('layout writes keep what did not change', () => {
   it('normalize keeps a normal layout and every node a write does not touch', () => {
     let l = rightLayout(['home', 'layers']);
-    l = moveView(l, 'x', { kind: 'edge', of: 'content', side: 'right' });
+    l = moveView(l, 'x', { kind: 'region', side: 'right' });
     l = moveView(l, 'w', { kind: 'float', rect: { x: 10, y: 10, width: 300, height: 300 } });
     expect(normalize(l)).toBe(l);
     const moved = setWindowRect(l, l.windows[0].group.id, { x: 50, y: 50, width: 300, height: 300 });

@@ -131,6 +131,25 @@ export const DefaultBottomSize = 180;
  */
 export type Home = 'left' | 'right' | 'bottom';
 
+/** A side of a node. */
+export type Side = 'left' | 'right' | 'top' | 'bottom';
+
+/**
+ * Where a move puts a view (docking L2; shell §2): every way a view changes place builds one. `size` is the px of the
+ * group a move makes (default the level's: `DefaultGroupSize`, an edge's `ShellOptions.sizes`).
+ */
+export type DockTarget =
+  /** Into a group's tabs, at `index` of its views (default the end). */
+  | { readonly kind: 'tab'; readonly group: string; readonly index?: number }
+  /** A new group beside a node (a group, the main area, the app's content, a split), on `side`. */
+  | { readonly kind: 'split'; readonly node: string; readonly side: Side; readonly size?: number }
+  /** Into an edge container (`withEdge`): a new group in it at `index`, the bottom group joined. */
+  | { readonly kind: 'edge'; readonly home: Home; readonly index?: number; readonly size?: number }
+  /** Beside the main area's content (shell §2.1), on `side`. */
+  | { readonly kind: 'region'; readonly side: Side; readonly size?: number }
+  /** A window at `rect` (relative to the main area). */
+  | { readonly kind: 'float'; readonly rect: Rect };
+
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;
 

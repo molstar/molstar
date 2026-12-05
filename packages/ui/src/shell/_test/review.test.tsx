@@ -172,7 +172,7 @@ describe('shell review regressions', () => {
     m.shell.show('layers');
     m.shell.splitBelow('inspect');
     const lower = findView(m.shell.layout.value, 'inspect')!.group.id;
-    m.shell.move('settings', { kind: 'group', id: lower });
+    m.shell.move('settings', { kind: 'tab', group: lower });
     m.shell.close('settings');
     m.shell.closeGroup(lower);
     expect(m.shell.layout.value.hidden).toEqual(['settings']);

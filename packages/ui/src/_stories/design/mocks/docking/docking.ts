@@ -263,7 +263,7 @@ export class DockingMock {
       // on master, gate 0b's bugs; the slice fixes it).
       if (findGroup(l, home.group.id)!.group.fold) shell.collapse(home.group.id, false);
       const index = Math.min(home.group.views.indexOf(ref), findGroup(l, home.group.id)!.group.views.length);
-      shell.move(ref, { kind: 'group', id: home.group.id, index });
+      shell.move(ref, { kind: 'tab', group: home.group.id, index });
     } else shell.dock(ref);
     if (shell.layout.value.hidden.includes(ref)) shell.show(ref);
     this.#keepMain(ref);
@@ -807,15 +807,15 @@ export class DockingMock {
           const own = place.group.views.indexOf(ref);
           if (own < index) index--;
         }
-        return shell.move(ref, { kind: 'group', id: t.group, index });
+        return void shell.move(ref, { kind: 'tab', group: t.group, index });
       }
       case 'split':
-        return shell.move(ref, { kind: 'edge', of: t.group, side: t.side });
+        return void shell.move(ref, { kind: 'split', node: t.group, side: t.side });
       case 'region':
         return shell.split(ref, t.side, 'content');
       case 'float': {
         const r = t.rect;
-        return shell.move(ref, { kind: 'float', rect: { ...r, x: r.x - main.x, y: r.y - main.y } });
+        return void shell.move(ref, { kind: 'float', rect: { ...r, x: r.x - main.x, y: r.y - main.y } });
       }
       case 'edge':
         return this.#toEdge(ref, t.home);
@@ -828,17 +828,17 @@ export class DockingMock {
     const l = shell.layout.value;
     if (home === 'left') {
       const left = leftColumn(l);
-      if (left) return shell.move(ref, { kind: 'edge', of: left.id, side: 'bottom' });
-      return shell.move(ref, { kind: 'edge', of: l.root.id, side: 'left', size: DefaultGroupSize });
+      if (left) return void shell.move(ref, { kind: 'split', node: left.id, side: 'bottom' });
+      return void shell.move(ref, { kind: 'split', node: l.root.id, side: 'left', size: DefaultGroupSize });
     }
     if (home === 'right') {
       const right = rightColumn(l);
-      if (right) return shell.move(ref, { kind: 'edge', of: right.id, side: 'bottom' });
-      return shell.move(ref, { kind: 'edge', of: l.root.id, side: 'right', size: DefaultGroupSize });
+      if (right) return void shell.move(ref, { kind: 'split', node: right.id, side: 'bottom' });
+      return void shell.move(ref, { kind: 'split', node: l.root.id, side: 'right', size: DefaultGroupSize });
     }
     const bottom = bottomGroup(l);
-    if (bottom && !bottom.views.includes(ref)) return shell.move(ref, { kind: 'group', id: bottom.id });
-    return shell.move(ref, { kind: 'edge', of: 'main', side: 'bottom', size: DefaultSplitSize });
+    if (bottom && !bottom.views.includes(ref)) return void shell.move(ref, { kind: 'tab', group: bottom.id });
+    return void shell.move(ref, { kind: 'split', node: 'main', side: 'bottom', size: DefaultSplitSize });
   }
 
   /** A group dragged by its header: every view of it, its open one kept open (the draft's `moveGroup`). */
@@ -863,7 +863,7 @@ export class DockingMock {
     let index =
       t.kind === 'tab' ? (findGroup(shell.layout.value, into)?.group.views.indexOf(first) ?? 0) + 1 : undefined;
     for (const v of rest) {
-      shell.move(v, { kind: 'group', id: into, index });
+      shell.move(v, { kind: 'tab', group: into, index });
       if (index !== undefined) index++;
     }
     if (active) shell.show(active);

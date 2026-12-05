@@ -69,7 +69,7 @@ describe('ShellModel', () => {
   it('a group with nowhere to fold to does not fold: a press does nothing, collapse is refused, a restore unfolds it', () => {
     const s = shell();
     // `layers` alone in a group left of the main area: no rail strip, no open group beside it to fold to
-    s.move('layers', { kind: 'edge', of: 'main', side: 'left' });
+    s.move('layers', { kind: 'split', node: 'main', side: 'left' });
     s.show('layers');
     const id = findView(s.layout.value, 'layers')!.group.id;
     expect(id).not.toBe(RightGroup);

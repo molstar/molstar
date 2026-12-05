@@ -62,7 +62,7 @@ export const Tabs = shellStory({
   setup: (s) => {
     s.float('inspect');
     const id = windowOf(s, 'inspect');
-    if (id) s.move('help', { kind: 'group', id });
+    if (id) s.move('help', { kind: 'tab', group: id });
     s.select('inspect');
     place(s, 'inspect', { x: 80, y: 60, width: 360, height: 340 });
   },

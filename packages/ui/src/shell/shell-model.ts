@@ -10,26 +10,23 @@ import {
   DefaultBottomSize,
   DefaultColumnSize,
   defaultLayout,
-  DefaultSplitSize,
-  findGroup,
   findView,
   type GroupNode,
   inRegion,
   inRightColumn,
-  keepHidden,
   layoutIndex,
-  type LayoutTarget,
-  mergeGroup,
-  moveInColumn,
+  type DockTarget,
+  isRefusal,
+  type MoveRules,
+  moveTarget,
+  NoRules,
+  type Refusal,
   moveView,
   type Rect,
-  railGroup,
   raiseWindow,
   removeView,
   selectView,
   setFold,
-  setGroupState,
-  setHidden,
   setRail,
   setWindowRect,
   type ShellLayout,
@@ -45,10 +42,10 @@ import { ShellChrome } from './shell-chrome.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { newWindowRect, type PlacementHost, placeAtHome, placeMissing, type WindowHost } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
+import { ShellMoves } from './shell-moves.js';
 import { ViewState } from './view-state.js';
 import {
   isLayerHome,
-  isShownHome,
   keyOf,
   type OpenLayer,
   type PaneInsets,
@@ -121,6 +118,8 @@ export class ShellModel {
   readonly #expanded: State<boolean>;
   /** What placing a view reads (`view-placement.ts`): the edge containers' sizes when made (`ShellOptions.sizes`). */
   readonly #placement: PlacementHost;
+  /** The moves (`shell-moves.ts`): each builds a `DockTarget` and writes through `#setLayout`. */
+  readonly #moves: ShellMoves;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -132,8 +131,6 @@ export class ShellModel {
   readonly #top: TopMode;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
-  /** The view an on-demand view was shown over in its group (shell §2, hidden views): its ✕ goes back there. */
-  readonly #over = new Map<ViewRef, ViewRef>();
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
   readonly #lastRects = new Map<ViewRef, Rect>();
   /** The shell's words (shell §6): the app's (`ShellOptions.labels`) over `DefaultShellLabels`, merged once. */
@@ -206,6 +203,25 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
+    this.#moves = new ShellMoves({
+      layout: this.#layout,
+      setLayout: (l, reveal) => this.#setLayout(l, reveal),
+      view: (id) => this.view(id),
+      placement: this.#placement,
+      windowHost: () => this.#windowHost(),
+      lastRects: this.#lastRects,
+      shows: (ref) => this.shows(ref),
+      rules: () => this.#rules(),
+      showPanes: () => {
+        if (this.#expanded.value) this.#expanded.set(false);
+        this.#maximized.set(undefined);
+      },
+    });
+  }
+
+  /** The rules a move is under now (docking L1). */
+  #rules(): MoveRules {
+    return NoRules;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -345,7 +361,7 @@ export class ShellModel {
     batch(() => {
       this.#lastRects.clear();
       this.#sizing.reset();
-      this.#over.clear();
+      this.#moves.clearOver();
       this.#maximized.set(undefined);
       const l = placeMissing(this.#placement, this.#defaultLayout, [...this.#views.value.values()]);
       // Embedded keeps its rail hidden (the host page drives it).
@@ -378,17 +394,14 @@ export class ShellModel {
       if (this.#card.value && !options.target) this.#card.set(undefined);
       let l = this.#layout.value;
       const place = findView(l, ref);
-      // An on-demand view shown over its group's open view: its ✕ goes back there (shell §2, hidden views).
-      if (def.onDemand && place && !options.target) {
-        const over = place.group.active;
-        if (over && over !== ref && !place.group.fold && !l.hidden.includes(over)) this.#over.set(ref, over);
-        else if (over !== ref || place.group.fold) this.#over.delete(ref);
-      }
+      if (def.onDemand && place && !options.target) this.#moves.noteOver(ref, l);
       if (place && !options.target) {
         l = selectView(l, ref);
         if (place.window) l = raiseWindow(l, place.window.group.id);
       } else if (options.target) {
-        l = moveView(l, ref, options.target);
+        // the app's move, checked as every move is (docking L1); refused, the view shows where it is or at home
+        const moved = moveTarget(l, ref, options.target, this.#rules());
+        l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(this.#placement, l, ref, def, true);
       } else if (def.home === 'float') {
         l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(), ref, def, options.anchorRect) });
       } else {
@@ -449,78 +462,44 @@ export class ShellModel {
           return;
         }
       }
-      const l = this.#layout.value;
-      const place = findView(l, ref);
-      if (!place) return;
-      const def = this.view(ref);
-      if (place.window) this.#lastRects.set(ref, place.window.rect);
-      // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
-      const docked = !!def && (def.instances ?? 'single') === 'single' && !isShownHome(def.home);
-      if (!docked || (!place.window && inRegion(l, place.group.id))) return this.#setLayout(removeView(l, ref));
-      if (!place.window) return this.#setLayout(this.#hide(l, ref, def));
-      // A docked view popped out goes back to its home, hidden (it was closed, not docked).
-      this.#setLayout(setHidden(placeAtHome(this.#placement, removeView(l, ref), ref, def, false), ref, true));
+      this.#moves.close(ref);
     });
   }
 
   /**
-   * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
-   * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
+   * Moves a view (shell §2, docking L2: the one way a view changes place): `moveTarget` through the one layout write.
+   * Undefined when it moved, else why not (`Refusal`: the rules, a target not there, nothing changed).
    */
-  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
-    const place = findView(l, ref)!;
-    const over = this.#over.get(ref);
-    this.#over.delete(ref);
-    const next = setHidden(l, ref, true);
-    if (!def.onDemand || place.group.active !== ref || place.group.fold) return next;
-    if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.shows(over))
-      return selectView(next, over);
-    return setFold(next, place.group.id, PersonFold);
+  move(ref: ViewRef, target: DockTarget): Refusal | undefined {
+    return this.#moves.move(ref, target);
   }
 
-  /** Moves a view (shell §2: pop out, dock, split, into another group). */
-  move(ref: ViewRef, target: LayoutTarget): void {
-    this.#setLayout(moveView(this.#layout.value, ref, target), ref);
+  /** Moves a group's views as one, its active view kept (docking L2, `moveGroup`). */
+  moveGroup(group: string, target: DockTarget): Refusal | undefined {
+    return this.#moves.moveGroup(group, target);
   }
 
   /** Pops a view out into a window of its own (at its last place this session, beside `anchorRect`, or cascaded). */
   float(ref: ViewRef, anchorRect?: Rect): void {
-    const def = this.view(ref);
-    if (!def) return;
-    this.move(ref, { kind: 'float', rect: newWindowRect(this.#windowHost(), ref, def, anchorRect) });
+    this.#moves.float(ref, anchorRect);
   }
 
   /**
-   * A view docked (from a window, the main area's region, another group): into `into` (a docked group's id, made beside
-   * the main area on its right when it is not there; Dock right is `RightGroup`), default its home.
+   * A view docked (from a window, the main area's region, another group): into `into` (a docked group's id, made at its
+   * side or beside the main area on its right when it is not there; Dock right is `RightGroup`), default its home.
    */
   dock(ref: ViewRef, into?: string): void {
-    const def = this.view(ref);
-    if (!def) return;
-    const place = findView(this.#layout.value, ref);
-    if (place?.window) this.#lastRects.set(ref, place.window.rect);
-    this.#setLayout(placeAtHome(this.#placement, removeView(this.#layout.value, ref), ref, def, true, into), ref);
+    this.#moves.dock(ref, into);
   }
 
   /** A window's views into another group (a window docked whole). */
   merge(fromGroup: string, intoGroup: string): void {
-    this.#setLayout(mergeGroup(this.#layout.value, fromGroup, intoGroup));
+    this.#moves.merge(fromGroup, intoGroup);
   }
 
-  /**
-   * Closes a docked group that is not the rail's (its ✕): its views go back into the rail's group, which keeps showing
-   * what it showed, folded or not. Why: closing a split must not open anything, nor leave views out of reach.
-   */
+  /** Closes a docked group that is not the rail's: its views back into the rail's group (`ShellMoves.closeGroup`). */
   closeGroup(groupId: string): void {
-    const l = this.#layout.value;
-    const rail = railGroup(l);
-    const from = findGroup(l, groupId);
-    if (!rail || !from || rail.id === groupId || from.window) return;
-    let next = l;
-    for (const v of from.group.views) next = moveView(next, v, { kind: 'group', id: rail.id });
-    // What the person hid stays hidden (a move shows a view: not this one).
-    next = keepHidden(next, l.hidden);
-    this.#setLayout(setGroupState(next, rail.id, rail.active, rail.fold));
+    this.#moves.closeGroup(groupId);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -532,14 +511,7 @@ export class ShellModel {
    * placed one moves (from the right column, a window, another pane). Ends Expand and a maximize.
    */
   split(ref: ViewRef, side: StageSide, of = 'content', size?: number): void {
-    const l = this.#layout.value;
-    const at = of === 'content' ? of : (findGroup(l, of)?.group.id ?? findView(l, of)?.group.id);
-    if (!at || (at !== 'content' && !inRegion(l, at))) return;
-    batch(() => {
-      if (this.#expanded.value) this.#expanded.set(false);
-      this.#maximized.set(undefined);
-      this.#setLayout(moveView(l, ref, { kind: 'edge', of: at, side, size }));
-    });
+    batch(() => this.#moves.split(ref, side, of, size));
   }
 
   /**
@@ -552,7 +524,7 @@ export class ShellModel {
 
   /** `ref` overlaid on the top of the main area's content (shell §2.1): the app places it (a stage's band slot). */
   toTop(ref: ViewRef): void {
-    this.#setLayout(moveView(this.#layout.value, ref, { kind: 'top' }), ref);
+    this.#moves.toTop(ref);
   }
 
   /** The shell's `top` option: where a `top` view goes. */
@@ -636,14 +608,12 @@ export class ShellModel {
 
   /** A docked view into a new group under its own (Split below). */
   splitBelow(ref: ViewRef): void {
-    const place = findView(this.#layout.value, ref);
-    if (!place || place.window || place.group.views.length < 2) return;
-    this.move(ref, { kind: 'edge', of: place.group.id, side: 'bottom', size: DefaultSplitSize });
+    this.#moves.splitBelow(ref);
   }
 
   /** A docked view into the group above or below its own in its column. */
   moveInColumn(ref: ViewRef, dir: -1 | 1): void {
-    this.#setLayout(moveInColumn(this.#layout.value, ref, dir));
+    this.#moves.moveInColumn(ref, dir);
   }
 
   /**

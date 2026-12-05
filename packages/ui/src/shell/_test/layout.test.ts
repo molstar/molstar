@@ -20,10 +20,13 @@ import {
   findView,
   type LayoutNode,
   LayoutVersion,
-  type LayoutTarget,
+  type DockTarget,
+  isRefusal,
   MinGroupSize,
   MinWindow,
-  mergeGroup,
+  moveGroup,
+  moveTarget,
+  type Refusal,
   moveInColumn,
   moveToEdge,
   moveView,
@@ -90,6 +93,12 @@ function checkInvariants(l: ShellLayout) {
 
 const base = () => rightLayout(['home', 'layers', 'settings'], 'home');
 
+/** A move's layout; a refusal fails the test. */
+function ok(r: ShellLayout | Refusal): ShellLayout {
+  if (isRefusal(r)) throw new Error(`refused: ${r.refused} ${r.ref ?? ''}`);
+  return r;
+}
+
 describe('the shell layout', () => {
   it('starts as the main area alone; the right group beside it, 340 wide, its first view active', () => {
     expect(defaultLayout().root).toEqual({ kind: 'main', id: 'main' });
@@ -113,14 +122,14 @@ describe('the shell layout', () => {
     checkInvariants(l);
     expect(findView(l, 'layers')?.window).toBeDefined();
     expect(dockedGroups(l)[0].views).toEqual(['home', 'settings']);
-    l = moveView(l, 'layers', { kind: 'group', id: RightGroup, index: 1 });
+    l = moveView(l, 'layers', { kind: 'tab', group: RightGroup, index: 1 });
     checkInvariants(l);
     expect(l.windows).toEqual([]);
     expect(dockedGroups(l)[0]).toMatchObject({ views: ['home', 'layers', 'settings'], active: 'layers' });
   });
 
   it('splits the right column below a group: the upper one keeps the rail and the rest, the lower one a size', () => {
-    let l = moveView(base(), 'settings', { kind: 'edge', of: RightGroup, side: 'bottom', size: 200 });
+    let l = moveView(base(), 'settings', { kind: 'split', node: RightGroup, side: 'bottom', size: 200 });
     checkInvariants(l);
     const column = rightColumn(l)!;
     expect(column).toMatchObject({ kind: 'split', dir: 'column', size: 340 });
@@ -137,19 +146,19 @@ describe('the shell layout', () => {
   });
 
   it('a window holds several views as tabs, and merges into another group', () => {
-    let l = moveView(base(), 'layers', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 }, id: 'w' });
-    l = moveView(l, 'settings', { kind: 'group', id: 'w' });
+    let l = moveView(base(), 'layers', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, 'w');
+    l = moveView(l, 'settings', { kind: 'tab', group: 'w' });
     checkInvariants(l);
     expect(l.windows[0].group).toMatchObject({ views: ['layers', 'settings'], active: 'settings' });
-    l = mergeGroup(l, 'w', RightGroup);
+    l = ok(moveGroup(l, 'w', { kind: 'tab', group: RightGroup }));
     checkInvariants(l);
     expect(l.windows).toEqual([]);
     expect(dockedGroups(l)[0]).toMatchObject({ views: ['home', 'layers', 'settings'], active: 'settings' });
   });
 
   it('raises a window to the top of the stack', () => {
-    let l = moveView(base(), 'layers', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 }, id: 'a' });
-    l = moveView(l, 'settings', { kind: 'float', rect: { x: 30, y: 30, width: 300, height: 200 }, id: 'b' });
+    let l = moveView(base(), 'layers', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, 'a');
+    l = moveView(l, 'settings', { kind: 'float', rect: { x: 30, y: 30, width: 300, height: 200 } }, 'b');
     expect(stacked(l).map((w) => w.group.id)).toEqual(['a', 'b']);
     l = raiseWindow(l, 'a');
     checkInvariants(l);
@@ -199,22 +208,26 @@ describe('the shell layout', () => {
         const groups = allGroups(l);
         const g = groups[rand(Math.max(1, groups.length))];
         const op = rand(9);
-        const targets: LayoutTarget[] = [
-          { kind: 'group', id: g?.id ?? RightGroup, index: rand(4) },
+        const targets: DockTarget[] = [
+          { kind: 'tab', group: g?.id ?? RightGroup, index: rand(4) },
           {
-            kind: 'edge',
-            of: rand(2) ? 'main' : (g?.id ?? 'main'),
+            kind: 'split',
+            node: rand(2) ? 'main' : (g?.id ?? 'main'),
             side: (['left', 'right', 'top', 'bottom'] as const)[rand(4)],
             size: 150 + rand(300),
           },
           { kind: 'float', rect: { x: rand(500), y: rand(400), width: rand(600), height: rand(500) } },
+          { kind: 'edge', home: (['left', 'right', 'bottom'] as const)[rand(3)], index: rand(3) },
+          { kind: 'region', side: (['left', 'right', 'top', 'bottom'] as const)[rand(4)] },
         ];
-        if (op < 4) l = moveView(l, ref, targets[rand(3)]);
+        if (op < 4) l = moveView(l, ref, targets[rand(targets.length)]);
         else if (op === 4) l = removeView(l, ref);
         else if (op === 5) l = setHidden(l, ref, !!rand(2));
         else if (op === 6) l = selectView(l, ref);
-        else if (op === 7 && g) l = mergeGroup(l, g.id, groups[rand(groups.length)].id);
-        else if (g) l = raiseWindow(l, g.id);
+        else if (op === 7 && g) {
+          const r = moveGroup(l, g.id, { kind: 'tab', group: groups[rand(groups.length)].id });
+          if (!isRefusal(r)) l = r;
+        } else if (g) l = raiseWindow(l, g.id);
         checkInvariants(l);
         // A stored layout comes back as itself.
         expect(validateLayout(JSON.parse(JSON.stringify(l)))).toEqual(l);
@@ -261,7 +274,7 @@ describe('edge containers (shell §2: row(left?, column(row(…main…), bottom?
   it('normalize keeps them outermost: a group split off under the whole row goes between the columns', () => {
     let l = moveToEdge(base(), 'settings', 'left', { id: 'left' });
     // below the root row itself: the columns would end above it
-    l = moveView(l, 'layers', { kind: 'edge', of: l.root.id, side: 'bottom' });
+    l = moveView(l, 'layers', { kind: 'split', node: l.root.id, side: 'bottom' });
     checkInvariants(l);
     const e = edgeNodes(l.root);
     expect(e.left?.id).toBe('left');
@@ -301,11 +314,129 @@ describe('edge containers (shell §2: row(left?, column(row(…main…), bottom?
     l = moveToEdge(l, 'layers', 'bottom');
     expect(edgeOf(l, 'left')).toBeDefined();
     l = removeView(l, 'settings');
-    l = moveView(l, 'layers', { kind: 'group', id: RightGroup });
+    l = moveView(l, 'layers', { kind: 'tab', group: RightGroup });
     checkInvariants(l);
     expect(edgeOf(l, 'left')).toBeUndefined();
     expect(edgeOf(l, 'bottom')).toBeUndefined();
     expect(shape(l.root)).toEqual({ row: ['main', RightGroup] });
+  });
+});
+
+describe('one operation for every move (docking L2: moveTarget, moveGroup)', () => {
+  const rect = { x: 10, y: 10, width: 300, height: 200 };
+  const region = () => ok(moveTarget(base(), 'settings', { kind: 'region', side: 'right' }));
+
+  it('moves a view by each kind of target, normalized, the moved view active', () => {
+    const tab = ok(moveTarget(base(), 'settings', { kind: 'tab', group: RightGroup, index: 0 }));
+    expect(dockedGroups(tab)[0]).toMatchObject({ views: ['settings', 'home', 'layers'], active: 'settings' });
+    const split = ok(moveTarget(base(), 'settings', { kind: 'split', node: RightGroup, side: 'bottom', size: 200 }));
+    expect((rightColumn(split) as any).children.map((c: any) => c.views)).toEqual([['home', 'layers'], ['settings']]);
+    const edge = ok(moveTarget(base(), 'settings', { kind: 'edge', home: 'left' }));
+    expect(edgeOf(edge, 'left')).toMatchObject({ views: ['settings'], active: 'settings' });
+    const r = region();
+    expect(findView(r, 'settings')!.group.active).toBe('settings');
+    expect(homeOf(r, findView(r, 'settings')!.group.id)).toBeUndefined();
+    const float = ok(moveTarget(base(), 'settings', { kind: 'float', rect }));
+    expect(findView(float, 'settings')!.window?.rect).toEqual(rect);
+    for (const l of [tab, split, edge, r, float]) checkInvariants(l);
+  });
+
+  it('refuses a move that changes nothing, and a target that is not there', () => {
+    expect(moveTarget(base(), 'layers', { kind: 'tab', group: RightGroup, index: 1 })).toEqual({
+      refused: 'unchanged',
+    });
+    expect(moveTarget(base(), 'layers', { kind: 'tab', group: 'nope' })).toEqual({ refused: 'nowhere' });
+    expect(moveTarget(base(), 'layers', { kind: 'split', node: 'nope', side: 'left' })).toEqual({ refused: 'nowhere' });
+    // nor does one onto its own place that was not the open one, or was hidden (showing it is `show`'s)
+    const hidden = setHidden(base(), 'layers', true);
+    expect(moveTarget(hidden, 'layers', { kind: 'tab', group: RightGroup, index: 1 })).toEqual({
+      refused: 'unchanged',
+    });
+  });
+
+  it('refuses by the rules: the lock, a view not chosen, the places its moves forbid', () => {
+    const l = base();
+    const to: DockTarget = { kind: 'float', rect };
+    expect(moveTarget(l, 'layers', to, { locked: true })).toEqual({ refused: 'layoutLocked' });
+    expect(moveTarget(l, 'layers', to, { chosen: (r) => r !== 'layers' })).toEqual({
+      refused: 'cannotMove',
+      ref: 'layers',
+    });
+    expect(isRefusal(moveTarget(l, 'layers', to, { chosen: () => true }))).toBe(false);
+    const moves = (m: object) => ({ moves: (r: string) => (r === 'layers' ? m : undefined) }) as never;
+    expect(moveTarget(l, 'layers', to, moves({ float: false }))).toEqual({ refused: 'cannotMove', ref: 'layers' });
+    expect(moveTarget(l, 'layers', { kind: 'region', side: 'left' }, moves({ region: false }))).toMatchObject({
+      refused: 'cannotMove',
+    });
+    // a split beside the content or a pane is the region too
+    const r = region();
+    const pane = findView(r, 'settings')!.group.id;
+    expect(moveTarget(r, 'layers', { kind: 'split', node: pane, side: 'top' }, moves({ region: false }))).toMatchObject(
+      {
+        refused: 'cannotMove',
+      },
+    );
+    expect(moveTarget(r, 'layers', { kind: 'edge', home: 'left' }, moves({ docked: false }))).toMatchObject({
+      refused: 'cannotMove',
+    });
+    expect(
+      isRefusal(moveTarget(r, 'layers', { kind: 'split', node: pane, side: 'top' }, moves({ docked: false }))),
+    ).toBe(false);
+    // homes: the edge containers it may be docked in
+    expect(moveTarget(l, 'layers', { kind: 'edge', home: 'left' }, moves({ homes: ['right'] }))).toMatchObject({
+      refused: 'cannotMove',
+    });
+    expect(isRefusal(moveTarget(l, 'layers', { kind: 'edge', home: 'right' }, moves({ homes: ['right'] })))).toBe(
+      false,
+    );
+    // `true`: anywhere
+    expect(isRefusal(moveTarget(l, 'layers', to, moves(true as never)))).toBe(false);
+  });
+
+  it('a view that stands alone refuses every join, both ways; splits, edges and windows stay', () => {
+    const alone = { moves: (r: string) => (r === 'plot' ? { join: false as const } : undefined) };
+    const l = ok(moveTarget(base(), 'plot', { kind: 'edge', home: 'bottom' }));
+    const plotGroup = findView(l, 'plot')!.group.id;
+    // the view moved joins none
+    expect(moveTarget(l, 'plot', { kind: 'tab', group: RightGroup }, alone)).toEqual({
+      refused: 'standsAlone',
+      ref: 'plot',
+    });
+    // none joins it: a tab, the bottom edge onto its group
+    expect(moveTarget(l, 'layers', { kind: 'tab', group: plotGroup }, alone)).toEqual({
+      refused: 'standsAlone',
+      ref: 'plot',
+    });
+    expect(moveTarget(l, 'layers', { kind: 'edge', home: 'bottom' }, alone)).toEqual({
+      refused: 'standsAlone',
+      ref: 'plot',
+    });
+    expect(isRefusal(moveTarget(l, 'plot', { kind: 'edge', home: 'left' }, alone))).toBe(false);
+    expect(isRefusal(moveTarget(l, 'plot', { kind: 'split', node: RightGroup, side: 'bottom' }, alone))).toBe(false);
+    expect(isRefusal(moveTarget(l, 'layers', { kind: 'split', node: plotGroup, side: 'right' }, alone))).toBe(false);
+    expect(isRefusal(moveTarget(l, 'plot', { kind: 'float', rect }, alone))).toBe(false);
+  });
+
+  it('moves a group as one: its views in order, its active view kept, its hidden ones hidden', () => {
+    let l = moveView(base(), 'layers', { kind: 'float', rect }, 'w');
+    l = moveView(l, 'settings', { kind: 'tab', group: 'w' });
+    l = selectView(l, 'layers');
+    const docked = ok(moveGroup(l, 'w', { kind: 'tab', group: RightGroup, index: 0 }));
+    checkInvariants(docked);
+    expect(docked.windows).toEqual([]);
+    expect(dockedGroups(docked)[0]).toMatchObject({ views: ['layers', 'settings', 'home'], active: 'layers' });
+    // to an edge, a hidden view staying hidden
+    const hidden = setHidden(l, 'settings', true);
+    const left = ok(moveGroup(hidden, 'w', { kind: 'edge', home: 'left' }));
+    checkInvariants(left);
+    expect(edgeOf(left, 'left')).toMatchObject({ views: ['layers', 'settings'], active: 'layers' });
+    expect(left.hidden).toEqual(['settings']);
+    // onto itself: nothing; every view of it checked by the rules
+    expect(moveGroup(l, 'w', { kind: 'tab', group: 'w' })).toEqual({ refused: 'unchanged' });
+    expect(moveGroup(l, 'w', { kind: 'edge', home: 'left' }, { chosen: (r) => r !== 'settings' })).toEqual({
+      refused: 'cannotMove',
+      ref: 'settings',
+    });
   });
 });
 

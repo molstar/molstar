@@ -39,7 +39,7 @@ export const SplitColumn = shellStory({
     s.show('layers');
     s.splitBelow('inspect');
     const lower = findView(s.layout.value, 'inspect')?.group.id;
-    if (lower) s.move('settings', { kind: 'group', id: lower });
+    if (lower) s.move('settings', { kind: 'tab', group: lower });
   },
 });
 
@@ -51,7 +51,7 @@ export const Windows = shellStory({
     s.show('details', { key: 'b', subject: 'Item B' });
     s.float('inspect');
     const inspect = windowOf(s, 'inspect');
-    if (inspect) s.move('help', { kind: 'group', id: inspect });
+    if (inspect) s.move('help', { kind: 'tab', group: inspect });
     s.select('inspect');
     place(s, 'details#a', { x: 24, y: 24, width: 320, height: 240 });
     place(s, 'details#b', { x: 360, y: 24, width: 320, height: 240 });
