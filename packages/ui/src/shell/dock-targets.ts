@@ -1,0 +1,465 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The targets a drag offers (shell §3.10, docking L3): pure and DOM-free, from the layout and one box per group, pane,
+// tab strip, the rail and the shell, read once when a drag starts. Each zone is a target with its guide (a button the
+// pointer aims at), its hit area, its preview and its words; a target the rules refuse is a zone too, greyed with its
+// reason. `hitZone` finds the zone under a point, allocation-free (once a frame). Move to (docking L5) reads the same.
+
+import {
+  DefaultBottomSize,
+  DefaultColumnSize,
+  DefaultWindowSize,
+  type DockTarget,
+  edgeNodes,
+  findGroup,
+  findView,
+  type Home,
+  isRefusal,
+  MinGroupSize,
+  type MoveRules,
+  moveGroup,
+  moveTarget,
+  NoRules,
+  type Rect,
+  railGroup,
+  type ShellLayout,
+  type Side,
+  type ViewRef,
+} from './layout.js';
+import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
+
+/** What a drag moves: a view (a tab, a header, a rail button) or a group (its header's empty part, a window's). */
+export type DockDragged =
+  | { readonly kind: 'view'; readonly ref: ViewRef }
+  | { readonly kind: 'group'; readonly id: string };
+
+/** A tab strip: its box and one box a tab, in order, each a view's (the views that show). */
+export interface DockStrip {
+  readonly box: Rect;
+  readonly tabs: readonly Rect[];
+  readonly refs: readonly ViewRef[];
+}
+
+/** A group on screen (docked, a pane of the region, a window): its box, its tabs when it shows them. */
+export interface DockGroupBox {
+  readonly id: string;
+  readonly box: Rect;
+  readonly strip?: DockStrip;
+}
+
+/** The boxes a drag reads once at its start (client px). */
+export interface DockBoxes {
+  readonly shell: Rect;
+  /** The main area: a window's rectangle is relative to it. */
+  readonly main: Rect;
+  /** The app's content in the main area. */
+  readonly content?: Rect;
+  readonly groups: readonly DockGroupBox[];
+  /** The rail: its box, and its view buttons (its head's and its strip's: not the tools', not the foot's). */
+  readonly rail?: DockStrip;
+  /** The edge containers' boxes, where they are (what a new group in them previews). */
+  readonly edges?: { readonly left?: Rect; readonly right?: Rect; readonly bottom?: Rect };
+}
+
+/**
+ * Why a zone is refused: a `Refusal`'s key (`layoutLocked`, `cannotMove`, `standsAlone` have words; `unchanged`,
+ * `nowhere` none), or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no split).
+ */
+export type DockRefusal = 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'unchanged' | 'nowhere' | 'tooSmall';
+
+/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot. */
+export type DockPictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom' | 'rail';
+
+export interface DockZone {
+  readonly target: DockTarget;
+  /** Its guide: a 32 px button the pointer aims at, hit before any area. */
+  readonly guide?: Rect;
+  readonly pictogram?: DockPictogram;
+  /** Where a drop lands without aiming at the guide (empty: the guide only). */
+  readonly hit: Rect;
+  /** What the result takes (a caret for a tab strip's place). */
+  readonly preview: Rect;
+  /** What the result is, in `ShellLabels`' words. */
+  readonly label: string;
+  /** Offered but refused: greyed, `no-drop`, no preview. */
+  readonly refused?: DockRefusal;
+  /** The refusal's words, when it has any ("Plot stands alone"). */
+  readonly reason?: string;
+  /** The hit order (`DockRank`). */
+  readonly rank: number;
+  /** The group whose compass it is (`content`: the content's): its guide shows while that group's area is hit. */
+  readonly owner?: string;
+  /** A window at the pointer (the content's centre): its rectangle follows the pointer. */
+  readonly atPointer?: boolean;
+}
+
+/** What words and rules the zones are made with. */
+export interface DockContext {
+  readonly rules?: MoveRules;
+  readonly labels?: ShellLabels;
+  /** A view's title (its pane's own when set). */
+  readonly title?: (ref: ViewRef) => string;
+  /** A view's window size (`ShellViewDef.size`). */
+  readonly windowSize?: (ref: ViewRef) => { readonly width: number; readonly height: number } | undefined;
+}
+
+/** A guide's size, the gap between a compass's guides, an edge guide's inset (docking Defaults). */
+export const GuidePx = 32;
+export const GuideGapPx = 8;
+export const EdgeGuideInsetPx = 8;
+/** The shell's edge bands (docking L3: 32 px along each edge). */
+export const EdgeBandPx = 32;
+/** Narrower than this, a group offers its centre only (docking Defaults, crowded). */
+export const CrowdedPx = 48;
+
+/**
+ * The hit order (docking L3): an edge band, then a tab strip, then the innermost group's edge, then its centre (the
+ * content's under every group's). A window is over the docked groups, under the bands; a higher window over a lower.
+ */
+export const DockRank = {
+  contentCentre: 10,
+  contentEdge: 15,
+  centre: 20,
+  edge: 30,
+  strip: 60,
+  windowCentre: 64,
+  windowStrip: 66,
+  band: 70,
+} as const;
+
+const Sides: readonly Side[] = ['left', 'right', 'top', 'bottom'];
+const None: Rect = { x: 0, y: 0, width: 0, height: 0 };
+const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+
+/** An edge zone's depth: a quarter of the size, 24 to 80 px (docking L3). */
+export function edgeDepth(size: number): number {
+  return Math.max(24, Math.min(80, size / 4));
+}
+
+function sideHit(b: Rect, side: Side, d: number): Rect {
+  if (side === 'left') return rect(b.x, b.y, d, b.height);
+  if (side === 'right') return rect(b.x + b.width - d, b.y, d, b.height);
+  if (side === 'top') return rect(b.x, b.y, b.width, d);
+  return rect(b.x, b.y + b.height - d, b.width, d);
+}
+
+function half(b: Rect, side: Side): Rect {
+  if (side === 'left') return rect(b.x, b.y, b.width / 2, b.height);
+  if (side === 'right') return rect(b.x + b.width / 2, b.y, b.width / 2, b.height);
+  if (side === 'top') return rect(b.x, b.y, b.width, b.height / 2);
+  return rect(b.x, b.y + b.height / 2, b.width, b.height / 2);
+}
+
+/** A compass's guide on a side of its centre (or the centre): 32 px, 8 apart (docking L3). */
+function compassGuide(b: Rect, at: Side | 'centre'): Rect {
+  const cx = b.x + b.width / 2 - GuidePx / 2;
+  const cy = b.y + b.height / 2 - GuidePx / 2;
+  const step = GuidePx + GuideGapPx;
+  const dx = at === 'left' ? -step : at === 'right' ? step : 0;
+  const dy = at === 'top' ? -step : at === 'bottom' ? step : 0;
+  return rect(cx + dx, cy + dy, GuidePx, GuidePx);
+}
+
+/**
+ * Every zone the dragged view or group may be dropped on (docking L3): each group's compass (four splits and the join),
+ * the content's compass (four sides of the region and Window), the shell's three edges, the tab strips' carets, the
+ * rail's carets and its slot. A target the rules refuse is a zone with its reason (`moveTarget` asked once a zone, here
+ * at the drag's start); a caret that changes nothing is left out.
+ */
+export function dockTargets(
+  layout: ShellLayout,
+  dragged: DockDragged,
+  boxes: DockBoxes,
+  context: DockContext = {},
+): DockZone[] {
+  const rules = context.rules ?? NoRules;
+  const t = context.labels ?? DefaultShellLabels;
+  const title = context.title ?? ((r: ViewRef) => r);
+  const zones: DockZone[] = [];
+  const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
+  const from = dragged.kind === 'view' ? findView(layout, dragged.ref) : findGroup(layout, dragged.id);
+  const fromId = from?.group.id;
+  /** Why a target is refused, with its words; undefined when it moves. */
+  const refusal = (target: DockTarget): { refused: DockRefusal; reason?: string } | undefined => {
+    const r =
+      dragged.kind === 'view'
+        ? moveTarget(layout, dragged.ref, target, rules)
+        : moveGroup(layout, dragged.id, target, rules);
+    if (!isRefusal(r)) return undefined;
+    const who = r.ref ? title(r.ref) : '';
+    const reason =
+      r.refused === 'layoutLocked'
+        ? t.layoutLocked
+        : r.refused === 'cannotMove'
+          ? t.cannotMove(who)
+          : r.refused === 'standsAlone'
+            ? t.standsAlone(who)
+            : undefined;
+    return { refused: r.refused, reason };
+  };
+  // A refused guide takes no area (a drop there falls to what is under it), but an edge band keeps its own: within it, a
+  // drop is that edge's, refused, never the group under it.
+  const zone = (z: DockZone, refused = refusal(z.target)) =>
+    zones.push(refused ? { ...z, ...refused, hit: z.rank === DockRank.band ? z.hit : None } : z);
+  const name = (id: string) => {
+    const g = findGroup(layout, id)?.group;
+    return g?.active ? title(g.active) : '';
+  };
+  // A tab's place counts the group's views without the dragged one (`moveView`'s index).
+  const tabIndex = (group: string, ref: ViewRef | undefined) => {
+    const views = findGroup(layout, group)?.group.views ?? [];
+    let i = ref === undefined ? views.length : views.indexOf(ref);
+    if (dragged.kind === 'view' && fromId === group) {
+      const own = views.indexOf(dragged.ref);
+      if (own >= 0 && own < i) i--;
+    }
+    return i;
+  };
+  const rail = railGroup(layout);
+  for (const g of boxes.groups) {
+    if (g.id === draggedGroup) continue;
+    const place = findGroup(layout, g.id);
+    if (!place) continue;
+    const window = place.window;
+    const z = window ? Math.min(window.z, 999) / 1000 : 0;
+    if (g.strip) stripZones(g.id, g.strip, false, window ? DockRank.windowStrip + z : DockRank.strip);
+    const b = g.box;
+    if (b.width <= 0 || b.height <= 0) continue;
+    const gname = name(g.id);
+    for (const side of Sides) {
+      const along = side === 'left' || side === 'right' ? b.width : b.height;
+      const target: DockTarget = { kind: 'split', node: g.id, side };
+      const small = !window && (b.width < CrowdedPx || along < MinGroupSize);
+      zone(
+        {
+          target,
+          guide: compassGuide(b, side),
+          pictogram: side,
+          hit: sideHit(b, side, edgeDepth(along)),
+          preview: half(b, side),
+          label: t.dockSplit(gname, side),
+          rank: DockRank.edge,
+          owner: g.id,
+        },
+        small ? { refused: 'tooSmall', reason: t.dockTooSmall(gname) } : refusal(target),
+      );
+    }
+    // The join: its centre (onto its own group, where it is: no change; its strip's carets reorder it).
+    const own = dragged.kind === 'view' && fromId === g.id;
+    const index = own ? place.group.views.indexOf(dragged.ref) : tabIndex(g.id, undefined);
+    const join: DockTarget = { kind: 'tab', group: g.id, index };
+    const refusedJoin = refusal(join);
+    zones.push({
+      target: join,
+      guide: compassGuide(b, 'centre'),
+      pictogram: 'join',
+      hit: b,
+      preview: b,
+      label: t.dockJoin(gname),
+      rank: window ? DockRank.windowCentre + z : DockRank.centre,
+      owner: g.id,
+      ...refusedJoin,
+    });
+  }
+  // The rail (docking L3): its carets between its view buttons, and its slot under the last for the whole drag.
+  if (rail && boxes.rail && rail.id !== draggedGroup) {
+    stripZones(rail.id, boxes.rail, true, DockRank.strip);
+    const st = boxes.rail;
+    const last = st.tabs[st.tabs.length - 1];
+    const top = last ? last.y + last.height + GuideGapPx : st.box.y + GuideGapPx;
+    const target: DockTarget = { kind: 'tab', group: rail.id, index: tabIndex(rail.id, undefined) };
+    const refused = refusal(target);
+    // At its end already: no slot (no change).
+    if (refused?.refused !== 'unchanged')
+      zones.push({
+        target,
+        guide: rect(st.box.x + (st.box.width - GuidePx) / 2, top, GuidePx, GuidePx),
+        pictogram: 'rail',
+        hit: None,
+        preview: rect(st.box.x + 4, top - GuideGapPx / 2, st.box.width - 8, last ? last.height : GuidePx),
+        label: t.dockRail,
+        rank: DockRank.strip,
+        ...refused,
+      });
+  }
+  edgeZones();
+  contentZones();
+  return zones;
+
+  function stripZones(group: string, st: DockStrip, column: boolean, rank: number): void {
+    const n = st.tabs.length;
+    const lo = (r: Rect) => (column ? r.y : r.x);
+    const hi = (r: Rect) => (column ? r.y + r.height : r.x + r.width);
+    const mid = (r: Rect) => (lo(r) + hi(r)) / 2;
+    const last = st.tabs[n - 1];
+    const gname = name(group);
+    for (let i = 0; i <= n; i++) {
+      const ref = i < n ? st.refs[i] : undefined;
+      const target: DockTarget = { kind: 'tab', group, index: tabIndex(group, ref) };
+      const refused = refusal(target);
+      // Next to itself, or a place not there: no caret.
+      if (refused?.refused === 'unchanged' || refused?.refused === 'nowhere') continue;
+      const a = i === 0 ? lo(st.box) : mid(st.tabs[i - 1]);
+      // After the last tab: up to a tab's length past it (the rail's empty part below is the shell's edge band).
+      const b =
+        i === n ? (last ? Math.min(hi(st.box), hi(last) + (hi(last) - lo(last))) : hi(st.box)) : mid(st.tabs[i]);
+      const at =
+        i === 0
+          ? st.tabs[0]
+            ? lo(st.tabs[0])
+            : lo(st.box)
+          : i === n
+            ? hi(last)
+            : (hi(st.tabs[i - 1]) + lo(st.tabs[i])) / 2;
+      const cross = column ? st.box.x : st.box.y;
+      const depth = column ? st.box.width : st.box.height;
+      const before = ref ? title(ref) : '';
+      zones.push({
+        target,
+        hit: column ? rect(cross, a, depth, b - a) : rect(a, cross, b - a, depth),
+        preview: column ? rect(cross + 4, at - 1, depth - 8, 2) : rect(at - 1, cross + 4, 2, depth - 8),
+        label: column
+          ? ref
+            ? t.dockRailBefore(before)
+            : t.dockRail
+          : ref
+            ? t.dockJoinBefore(gname, before)
+            : t.dockJoin(gname),
+        rank,
+        owner: column ? undefined : group,
+        ...refused,
+      });
+    }
+  }
+
+  function edgeZones(): void {
+    const s = boxes.shell;
+    const e = edgeNodes(layout.root);
+    const midY = s.y + s.height / 2 - GuidePx / 2;
+    const main = boxes.main;
+    const lowerHalf = (b: Rect) => rect(b.x, b.y + b.height / 2, b.width, b.height / 2);
+    const band = (home: Home, hit: Rect, guide: Rect, preview: Rect) =>
+      zone({
+        target: { kind: 'edge', home },
+        guide,
+        pictogram: `edge-${home}`,
+        hit,
+        preview,
+        label: t.dockEdge(home, !!e[home]),
+        rank: DockRank.band,
+      });
+    const left = boxes.edges?.left;
+    band(
+      'left',
+      rect(s.x, s.y, EdgeBandPx, s.height),
+      rect(s.x + EdgeGuideInsetPx, midY, GuidePx, GuidePx),
+      left ? lowerHalf(left) : rect(s.x, s.y, DefaultColumnSize, s.height),
+    );
+    // The right band under the rail's buttons (its strip takes the drops between them); its guide inside the rail's
+    // edge, never over the rail (the rail's own guide is its slot).
+    const st = boxes.rail;
+    const lastButton = st?.tabs[st.tabs.length - 1];
+    const rightTop = !st
+      ? s.y
+      : lastButton
+        ? Math.min(st.box.y + st.box.height, lastButton.y + 2 * lastButton.height)
+        : st.box.y;
+    const railX = st ? st.box.x : s.x + s.width;
+    const right = boxes.edges?.right;
+    band(
+      'right',
+      rect(s.x + s.width - EdgeBandPx, rightTop, EdgeBandPx, s.y + s.height - rightTop),
+      rect(railX - EdgeGuideInsetPx - GuidePx, midY, GuidePx, GuidePx),
+      right ? lowerHalf(right) : rect(railX - DefaultColumnSize, s.y, DefaultColumnSize, s.height),
+    );
+    const bottom = boxes.edges?.bottom;
+    const h = Math.min(DefaultBottomSize, main.height / 2);
+    band(
+      'bottom',
+      rect(s.x, s.y + s.height - EdgeBandPx, s.width, EdgeBandPx),
+      rect(s.x + s.width / 2 - GuidePx / 2, s.y + s.height - EdgeGuideInsetPx - GuidePx, GuidePx, GuidePx),
+      bottom ?? rect(main.x, main.y + main.height - h, main.width, h),
+    );
+  }
+
+  function contentZones(): void {
+    const c = boxes.content;
+    if (!c || c.width <= 0 || c.height <= 0) return;
+    for (const side of Sides) {
+      const along = side === 'left' || side === 'right' ? c.width : c.height;
+      zone({
+        target: { kind: 'region', side },
+        guide: compassGuide(c, side),
+        pictogram: side,
+        hit: sideHit(c, side, edgeDepth(along)),
+        preview: half(c, side),
+        label: t.dockContent(side),
+        rank: DockRank.contentEdge,
+        owner: 'content',
+      });
+    }
+    // Window (docking L2: over the content is not a drag target): a window at the pointer, its preview its size.
+    const ref = dragged.kind === 'view' ? dragged.ref : from?.group.active;
+    const size = (ref && context.windowSize?.(ref)) || DefaultWindowSize;
+    const w = Math.min(size.width, c.width);
+    const h = Math.min(size.height, c.height);
+    const mid = rect(c.x + (c.width - w) / 2, c.y + (c.height - h) / 2, w, h);
+    const m = boxes.main;
+    zone({
+      target: { kind: 'float', rect: rect(mid.x - m.x, mid.y - m.y, w, h) },
+      guide: compassGuide(c, 'centre'),
+      pictogram: 'window',
+      hit: c,
+      preview: mid,
+      label: t.dockWindow,
+      rank: DockRank.contentCentre,
+      owner: 'content',
+      atPointer: true,
+    });
+  }
+}
+
+const inside = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+
+/**
+ * The zone under a point (docking L3's hit order), or -1: a guide first (an edge guide or the rail's slot always; a
+ * compass's only over the group whose area is hit), then the highest-ranked area (on a tie, the later); `guidesOnly`
+ * (a window's drag, docking L4), a guide or nothing. Allocation-free.
+ */
+export function hitZone(zones: readonly DockZone[], x: number, y: number, guidesOnly = false): number {
+  let best = -1;
+  for (let i = 0; i < zones.length; i++) {
+    if (!inside(zones[i].hit, x, y)) continue;
+    if (best < 0 || zones[i].rank >= zones[best].rank) best = i;
+  }
+  const owner = areaOwner(zones, best);
+  let guide = -1;
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i];
+    if (!z.guide || !inside(z.guide, x, y)) continue;
+    if (z.owner !== undefined && z.owner !== owner) continue;
+    if (guide < 0 || z.rank >= zones[guide].rank) guide = i;
+  }
+  return guide >= 0 || guidesOnly ? guide : best;
+}
+
+/**
+ * Whose compass shows at a point: the group (or `content`) whose area is under it, or undefined. A refused split's area
+ * is empty, so its group's centre answers.
+ */
+export function compassAt(zones: readonly DockZone[], x: number, y: number): string | undefined {
+  let best = -1;
+  for (let i = 0; i < zones.length; i++) {
+    if (!inside(zones[i].hit, x, y)) continue;
+    if (best < 0 || zones[i].rank >= zones[best].rank) best = i;
+  }
+  return areaOwner(zones, best);
+}
+
+function areaOwner(zones: readonly DockZone[], i: number): string | undefined {
+  return i < 0 ? undefined : zones[i].owner;
+}

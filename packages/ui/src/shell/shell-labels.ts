@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Home, Side } from './layout-types.js';
+
 /**
  * Every word the shell shows or says (shell §6): its chrome, its menus, its commands. Strings, or functions for the
  * parametrized ones (a view's title in them). The app passes its own (`ShellOptions.labels`), merged once in the
@@ -102,6 +104,30 @@ export interface ShellLabels {
   readonly undoLayout: string;
   readonly layoutUndoneMessage: string;
   readonly nothingToUndo: string;
+  // The drag (shell §3.10): what each target makes, in words (its preview's pill, Move to's rows), and what a drop says
+  /** A new group beside a group: "Split left of Notes", "Split right of Notes", "Above Notes", "Below Notes". */
+  readonly dockSplit: (title: string, side: Side) => string;
+  /** Into a group's tabs: at the end ("Join Outline"), or before one of them. */
+  readonly dockJoin: (title: string) => string;
+  readonly dockJoinBefore: (title: string, before: string) => string;
+  /** Into the rail's group: at its end, or before one of its views (named by the rail: its column may be folded). */
+  readonly dockRail: string;
+  readonly dockRailBefore: (before: string) => string;
+  /** Onto the shell's edge: a new column (or group) there, or into the one there (`made`: it is there already). */
+  readonly dockEdge: (home: Home, made: boolean) => string;
+  /** Beside the main area's content, on a side. */
+  readonly dockContent: (side: Side) => string;
+  /** A window (a drop on the content's centre, or outside every target). */
+  readonly dockWindow: string;
+  /** A group dragged by its header: its open view and how many more. */
+  readonly dockGroup: (title: string, more: number) => string;
+  /** Why a group offers no split: under its least size. */
+  readonly dockTooSmall: (title: string) => string;
+  /** A drop (polite): where the view went, in the target's words. */
+  readonly moved: (title: string, where: string) => string;
+  /** A window's header drag that docked nothing: the window moved. */
+  readonly windowMoved: (title: string) => string;
+  readonly moveCancelled: string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -177,4 +203,24 @@ export const DefaultShellLabels: ShellLabels = {
   undoLayout: 'Undo the layout change',
   layoutUndoneMessage: 'Layout change undone',
   nothingToUndo: 'No layout change to undo',
+  dockSplit: (title, side) =>
+    side === 'top' ? `Above ${title}` : side === 'bottom' ? `Below ${title}` : `Split ${side} of ${title}`,
+  dockJoin: (title) => `Join ${title}`,
+  dockJoinBefore: (title, before) => `Join ${title}, before ${before}`,
+  dockRail: 'Into the rail, at the end',
+  dockRailBefore: (before) => `Into the rail, before ${before}`,
+  dockEdge: (home, made) =>
+    home === 'bottom'
+      ? made
+        ? 'Join the bottom group'
+        : 'New group at the bottom'
+      : `${made ? 'New group' : 'New column'} at the ${home}`,
+  dockContent: (side) =>
+    side === 'top' ? 'Above the content' : side === 'bottom' ? 'Below the content' : `Split ${side} of the content`,
+  dockWindow: 'Window',
+  dockGroup: (title, more) => (more > 0 ? `${title} and ${more} more` : title),
+  dockTooSmall: (title) => `${title} is too small to split`,
+  moved: (title, where) => `Moved ${title}: ${where}`,
+  windowMoved: (title) => `Moved the ${title} window`,
+  moveCancelled: 'Move cancelled',
 };
