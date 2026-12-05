@@ -63,3 +63,15 @@ export const Region = play(
   ],
   { outOfRegion: ['properties'] },
 );
+
+/**
+ * The move mode, the keyboard's drag (draft L5). Try: focus Properties' tab (a click, or Tab; a click on the open tab
+ * folds its group, the shell's own rule), press Shift+F10 (the tab's menu: Move…, Float,
+ * Dock right, Hide), then M (or choose Move…). The same overlay shows the first zone; ← → ↑ ↓ go to the nearest zone
+ * that way, Tab and Shift+Tab through all in reading order; each is read out ("Beside Notes, on its right", in the
+ * status beside Undo); Enter drops, Escape cancels.
+ */
+export const MoveMode = play([
+  'Click Properties’ tab (or Tab to a tab), press Shift+F10, then M (or right-click a tab or a rail button and choose Move…). A click on the open tab folds its group: that is the shell’s rule, not the mock’s.',
+  'The arrows go to the nearest zone that way, Tab and Shift+Tab through every zone; the status names each one. Enter drops, Escape cancels.',
+]);

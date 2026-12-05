@@ -324,6 +324,61 @@ describe('region', () => {
   });
 });
 
+function key(target: EventTarget, k: string, init: KeyboardEventInit = {}): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+  flush();
+}
+
+const live = (m: Mounted) => m.root.querySelector('[data-dock-live]')!.textContent ?? '';
+
+/** Shift+F10 on a tab (the mock's menu), then M: the move mode. */
+function enterMoveMode(m: Mounted, title: string): void {
+  const t = tab(m, title);
+  t.focus();
+  key(t, 'F10', { shiftKey: true });
+  expect(document.querySelector('[role="menu"]')?.textContent).toContain('Move…');
+  key(document.activeElement ?? t, 'm');
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  expect(overlay(m).hidden).toBe(false);
+}
+
+describe('move-mode', () => {
+  it('the arrows and Tab walk the zones, each named; Enter drops', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    enterMoveMode(m, 'Files');
+    expect(live(m)).toMatch(/^Move Files: /);
+    const seen = new Set<string>([live(m)]);
+    for (const k of ['ArrowRight', 'ArrowDown', 'Tab', 'Tab', 'ArrowLeft']) {
+      key(document.body, k);
+      seen.add(live(m));
+    }
+    // Every step a place of its own, the layout untouched.
+    expect(seen.size).toBeGreaterThan(3);
+    expect(m.shell.layout.value).toBe(before);
+    // To Notes' centre by Tab, then Enter.
+    for (let i = 0; i < 40 && live(m) !== 'With Notes, as a tab'; i++) key(document.body, 'Tab');
+    expect(live(m)).toBe('With Notes, as a tab');
+    key(document.body, 'Enter');
+    expect(overlay(m).hidden).toBe(true);
+    expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
+  });
+
+  it('Shift+Tab goes back; Escape cancels and nothing moved', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    enterMoveMode(m, 'Properties');
+    const first = live(m);
+    key(document.body, 'Tab');
+    key(document.body, 'Tab', { shiftKey: true });
+    expect(live(m)).toBe(first.replace(/^Move Properties: /, ''));
+    key(document.body, 'Escape');
+    expect(overlay(m).hidden).toBe(true);
+    expect(live(m)).toBe('Move cancelled');
+    expect(m.shell.layout.value).toBe(before);
+  });
+});
+
 describe('touch', () => {
   it('a long press starts the drag; a move before it is a scroll', () => {
     vi.useFakeTimers();
