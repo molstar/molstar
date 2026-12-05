@@ -18,7 +18,7 @@ import {
   requireScope,
   runInScope,
 } from '../dom/index.js';
-import { type DockSession } from './dock-session.js';
+import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';

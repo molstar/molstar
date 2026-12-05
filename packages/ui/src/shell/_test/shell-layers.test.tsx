@@ -12,11 +12,16 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../../components/icon/icon.js';
 import { domView, flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
+import { dockLoader } from '../dock-load.js';
 import { findView } from '../layout.js';
 import type { ShellViewContext, ShellViewDef } from '../shell-model.js';
 import { key, microtasks, mountShell, press, probeView, stubResizeObserver } from './fixture.js';
 
-beforeAll(() => stubPointerCapture());
+// The drag's chunk loads on first use: the window drags below start from a loaded one.
+beforeAll(async () => {
+  stubPointerCapture();
+  await dockLoader.load();
+});
 
 afterEach(() => {
   document.body.innerHTML = '';
