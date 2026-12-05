@@ -29,12 +29,10 @@ export const Css = `
 .mk-card > header { padding: var(--msui-space-1) var(--msui-space-2); color: var(--msui-text-muted); font-size: var(--msui-text-xs); text-transform: uppercase; letter-spacing: .04em; display: flex; gap: var(--msui-space-2); align-items: center; }
 .mk-card input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--msui-surface-sunken); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-sm); padding: 0 var(--msui-space-1); height: 20px; }
 .mk-rows { height: 168px; overflow: auto; outline: none; }
-.mk-rows:focus-visible { box-shadow: inset 0 0 0 1px var(--msui-focus); }
 .mk-row { display: flex; align-items: center; gap: var(--msui-space-1); height: var(--msui-row); padding-inline-end: var(--msui-space-2); cursor: default; user-select: none; position: relative; }
-.mk-row[aria-selected="true"] { background: color-mix(in oklab, var(--msui-accent) 14%, transparent); }
-.mk-row[data-lit] { box-shadow: inset 2px 0 0 var(--msui-accent); }
-.mk-row[data-focus] { outline: 1px solid var(--msui-focus); outline-offset: -1px; }
-.mk-row[data-hover]:not([aria-selected="true"]) { background: var(--msui-control-hover); }
+.mk-row[aria-selected="true"] { background: var(--msui-control-active); }
+.mk-row[data-lit], .mk-row[data-hover]:not([aria-selected="true"]) { background: var(--msui-control-hover); }
+.mk-rows:focus-visible .mk-row[data-focus] { box-shadow: inset 0 0 0 1px var(--msui-focus); }
 .mk-chev { width: 14px; text-align: center; color: var(--msui-text-subtle); flex: none; }
 .mk-dot { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .mk-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -46,7 +44,7 @@ export const Css = `
 .mk-shape[data-dim] { opacity: .45; }
 .mk-legend { display: flex; flex-wrap: wrap; gap: var(--msui-space-2); padding: var(--msui-space-1) var(--msui-space-2); }
 .mk-legend button { all: unset; display: inline-flex; gap: 4px; align-items: center; padding: 0 6px; height: 20px; border-radius: var(--msui-radius-sm); cursor: default; }
-.mk-legend button[aria-pressed="true"] { background: color-mix(in oklab, var(--msui-accent) 14%, transparent); }
+.mk-legend button[aria-pressed="true"] { background: var(--msui-control-active); }
 .mk-legend button[data-hover] { background: var(--msui-control-hover); }
 .mk-bar { display: flex; align-items: center; gap: var(--msui-space-1); min-height: 28px; padding: 0 var(--msui-space-2); background: var(--msui-surface-raised); border-radius: var(--msui-radius-md); white-space: nowrap; overflow: hidden; }
 .mk-bar[hidden] { display: flex; visibility: hidden; }
@@ -63,9 +61,9 @@ export const Css = `
 .mk-find-list { max-height: 300px; overflow: auto; padding-bottom: var(--msui-space-1); }
 .mk-cap { padding: var(--msui-space-1) var(--msui-space-3) 0; color: var(--msui-text-muted); font-size: var(--msui-text-xs); text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; }
 .mk-find .mk-row { padding-inline: var(--msui-space-3); }
-.mk-find .mk-row[data-focus] { background: color-mix(in oklab, var(--msui-accent) 14%, transparent); outline: none; }
+.mk-find .mk-row[data-focus] { background: var(--msui-control-active); }
 .mk-more { visibility: hidden; flex: none; }
-.mk-row:hover .mk-more, .mk-row[data-focus] .mk-more { visibility: visible; }
+.mk-row:hover .mk-more, .mk-row[data-cursor] .mk-more { visibility: visible; }
 .mk-crumbs { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .mk-crumbs button { all: unset; height: 24px; padding: 0 6px; border-radius: var(--msui-radius-sm); cursor: default; flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .mk-crumbs button:hover { background: var(--msui-control-hover); }

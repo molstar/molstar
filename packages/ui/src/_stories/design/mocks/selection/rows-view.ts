@@ -38,6 +38,8 @@ export class RowsView {
   readonly el: HTMLElement;
   private specs: readonly RowSpec[] = [];
   private focus: string | undefined;
+  /** The ring is the keyboard's: set by a key moving the focus, cleared by a pointer press. */
+  private ring = false;
   constructor(private readonly o: RowsViewOptions) {
     this.el = h('div', {
       class: 'mk-rows',
@@ -48,8 +50,13 @@ export class RowsView {
     });
     this.el.addEventListener('click', (e) => this.click(e));
     this.el.addEventListener('keydown', (e) => this.onKeys(e));
-    this.el.addEventListener('focus', () => this.refresh());
-    this.el.addEventListener('blur', () => this.refresh());
+    // a Tab into the list puts the ring on a row (the first, when none is the cursor); a press has its own rule
+    this.el.addEventListener('focus', () => {
+      if (!this.el.matches(':focus-visible')) return;
+      if (!this.focus && this.specs.length) this.focus = this.specs[0].key;
+      this.ring = true;
+      this.refresh();
+    });
     this.el.addEventListener('pointerover', (e) => {
       const key = (e.target as Element).closest<HTMLElement>('[data-key]')?.dataset.key;
       if (key && !menuIsOpen()) o.store.hover(key);
@@ -110,12 +117,14 @@ export class RowsView {
       // lit: held by a selected folder (a file of it), not itself picked
       toggle(row, 'data-lit', !picked && store.isMember(item));
       toggle(row, 'data-hover', store.isHovered(item));
-      toggle(row, 'data-focus', this.focus === item.id && this.el.matches(':focus-within'));
+      toggle(row, 'data-cursor', this.focus === item.id);
+      toggle(row, 'data-focus', this.ring && this.focus === item.id);
     }
   }
 
   private setFocus(key: string | undefined) {
     this.focus = key;
+    this.ring = true;
     this.refresh();
     if (key) this.rowOf(key)?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -127,6 +136,8 @@ export class RowsView {
     const key = row.dataset.key!;
     this.el.focus({ preventScroll: true });
     this.focus = key;
+    this.ring = false;
+    this.refresh();
     if (t.closest('[data-chevron]') && row.hasAttribute('aria-expanded')) {
       this.o.onToggle?.(key, row.getAttribute('aria-expanded') !== 'true');
       return;
