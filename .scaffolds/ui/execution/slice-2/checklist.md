@@ -1,7 +1,7 @@
 # Checklist: slice-2
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its six questions answered
+- [x] GATE 0: the plan agreed, its six questions answered (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended")
 
 <!-- Stage 1: the model -->
 - [ ] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story

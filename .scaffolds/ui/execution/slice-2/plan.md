@@ -156,3 +156,5 @@ Seq\*'s layout; Struct\* moved to `over` or the line (its authors').
 
 MAIN and KEEPER after Gate 0; PLACEMENTS and CHROME after GATE 1; BANDS after PLACEMENTS' merge; STRUCT and CARRIED
 after BANDS'; FIXES after GATE 2.
+
+Re-planned 2026-12-06: Gate 0 agreed, its six questions as recommended (the authors: "Yes, as recommended").

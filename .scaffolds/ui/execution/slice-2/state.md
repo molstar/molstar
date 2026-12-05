@@ -4,7 +4,7 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-Planned. slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
+Gate 0 agreed (2026-12-06, as recommended). slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
@@ -12,8 +12,8 @@ Planned. slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## Next
 
-1. GATE 0: the plan's six questions to the authors.
-2. MAIN and KEEPER's briefs, then their lanes.
+1. MAIN and KEEPER run; each reviewed before its merge.
+2. GATE 1: the model's API sheet.
 
 ## Blockers and open questions
 
