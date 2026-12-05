@@ -105,6 +105,7 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
       type="button"
       class={`${classes.railButton} ${classes.edgeButton}`}
       data-edge-button=""
+      data-ref={props.ref}
       data-tip-side="right"
       aria-label={badgedLabel(props.shell.labels, def.title, def.badge)}
       data-tip={def.title}

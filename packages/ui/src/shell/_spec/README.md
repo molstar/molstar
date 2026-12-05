@@ -434,8 +434,10 @@ keeps its state (a canvas is not rebuilt).
   leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
   folding.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
-  `moveGroup`: a header with tabs), a rail button (its view), a window's header (its window: §3.4); only for views the
-  person may move (`mayMove`: chosen, not locked), else a press stays a click. Not a header's buttons or fields.
+  `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a window's header (its window:
+  §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Not a header's
+  buttons or fields. A tab, a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads
+  it. Why: titles repeat (two instances, two views of one name), and a badge changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
   over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. The

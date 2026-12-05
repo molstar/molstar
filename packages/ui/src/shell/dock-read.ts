@@ -6,14 +6,13 @@
 
 // What a drag reads of the frame (shell §3.10): what a press is on (a tab, a header, a rail button) and the boxes the
 // targets are made from, once at the drag's start. The frame is read through its data attributes (`data-group`,
-// `data-window`, `data-node`, `data-pane`, `data-msui-view`, `data-rail-button`, `data-rail-section`, `data-edge-group`,
-// `data-bottom-fold`) and its tabs' roles; nothing here writes it.
+// `data-window`, `data-node`, `data-pane`, `data-msui-view`, `data-ref`, `data-rail-button`, `data-rail-section`,
+// `data-edge-group`, `data-edge-button`, `data-bottom-fold`) and its tabs' roles; nothing here writes it.
 
 import type { DockBoxes, DockDragged, DockGroupBox, DockStrip } from './dock-targets.js';
 import { edgeHead } from './folds.js';
-import { edgeNodes, findGroup, type Rect, railGroup, type ViewRef } from './layout.js';
+import { edgeNodes, findGroup, findView, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { shownViews } from './view-helpers.js';
 
 /** What a press is on: what it drags, the element pressed, and whether it is a window's header. */
 export interface DockSource {
@@ -42,29 +41,26 @@ function groupOf(el: Element): { id: string; window: boolean } | undefined {
 /** The shell's own (not a shell nested in one of its views). */
 const ownedBy = (root: Element, el: Element) => el.closest('[data-msui-shell]') === root;
 
+/** The view a tab, a rail button or a folded edge's button shows (its `data-ref`), when it is one of the layout's. */
+function refOf(shell: ShellModel, el: Element): ViewRef | undefined {
+  const ref = el.getAttribute('data-ref');
+  return ref !== null && findView(shell.layout.value, ref) ? ref : undefined;
+}
+
 /** The rail's view buttons on screen (its head's and its strip's, not under More) and the view each shows. */
 function railViews(shell: ShellModel, root: Element): { buttons: HTMLElement[]; refs: ViewRef[] } {
-  const rail = railGroup(shell.layout.value);
   const buttons: HTMLElement[] = [];
   const refs: ViewRef[] = [];
-  if (!rail) return { buttons, refs };
   const sel = '[data-rail-section="head"] [data-rail-button], [data-rail-section="strip"] [data-rail-button]';
   for (const b of root.querySelectorAll<HTMLElement>(sel)) {
     if (!ownedBy(root, b) || b.hidden) continue;
-    const ref = railRef(shell, b);
+    const ref = refOf(shell, b);
     if (ref) {
       buttons.push(b);
       refs.push(ref);
     }
   }
   return { buttons, refs };
-}
-
-/** The view a rail button shows: the rail group's view of its title (the button names it). */
-function railRef(shell: ShellModel, button: Element): ViewRef | undefined {
-  const rail = railGroup(shell.layout.value);
-  const label = button.getAttribute('aria-label');
-  return rail?.views.find((v) => shell.view(v)?.title === label);
 }
 
 /**
@@ -78,16 +74,19 @@ export function dockSource(shell: ShellModel, root: Element, target: Element): D
     // A view's button (its head, its strip, its foot): not a tool's, not More, not Hide.
     if (!button.closest('[data-rail-section="head"], [data-rail-section="strip"], [data-rail-section="foot"]'))
       return undefined;
-    const ref = railRef(shell, button);
+    const ref = refOf(shell, button);
     return ref ? { dragged: { kind: 'view', ref }, el: button, header: false } : undefined;
+  }
+  // A folded edge's button (docking L4: it drags its view as the rail's does).
+  const edge = target.closest<HTMLElement>('[data-edge-button]');
+  if (edge) {
+    const ref = refOf(shell, edge);
+    return ref ? { dragged: { kind: 'view', ref }, el: edge, header: false } : undefined;
   }
   const tab = target.closest<HTMLElement>('[role="tab"]');
   if (tab) {
-    const g = groupOf(tab);
-    const list = tab.closest('[role="tablist"]');
-    if (!g || !list) return undefined;
-    const index = Array.prototype.indexOf.call(list.querySelectorAll('[role="tab"]'), tab);
-    const ref = shownViews(shell, findGroup(shell.layout.value, g.id)?.group)[index];
+    if (!groupOf(tab) || !tab.closest('[role="tablist"]')) return undefined;
+    const ref = refOf(shell, tab);
     return ref ? { dragged: { kind: 'view', ref }, el: tab, header: false } : undefined;
   }
   const header = target.closest<HTMLElement>('header');
@@ -116,11 +115,18 @@ export function box(el: Element): Rect {
   return { x: r.left, y: r.top, width: r.width, height: r.height };
 }
 
-function strip(shell: ShellModel, el: Element, id: string): DockStrip | undefined {
+function strip(shell: ShellModel, el: Element): DockStrip | undefined {
   const list = el.querySelector('header [role="tablist"]');
   if (!list) return undefined;
-  const tabs = [...list.querySelectorAll('[role="tab"]')].map(box);
-  return { box: box(list), tabs, refs: shownViews(shell, findGroup(shell.layout.value, id)?.group) };
+  const tabs: Rect[] = [];
+  const refs: ViewRef[] = [];
+  for (const t of list.querySelectorAll('[role="tab"]')) {
+    const ref = refOf(shell, t);
+    if (ref === undefined) continue;
+    tabs.push(box(t));
+    refs.push(ref);
+  }
+  return { box: box(list), tabs, refs };
 }
 
 /**
@@ -137,12 +143,12 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
     if (!findGroup(l, id)) continue;
     const b = box(el);
     if (b.width <= 0 || b.height <= 0) continue;
-    groups.push({ id, box: b, strip: strip(shell, el, id) });
+    groups.push({ id, box: b, strip: strip(shell, el) });
   }
   for (const w of [...l.windows].sort((a, b) => a.z - b.z)) {
     const el = byAttr(root, 'data-window', w.group.id);
     if (!el || el.hidden || !ownedBy(root, el)) continue;
-    groups.push({ id: w.group.id, box: box(el), strip: strip(shell, el, w.group.id) });
+    groups.push({ id: w.group.id, box: box(el), strip: strip(shell, el) });
   }
   const mainEl = root.querySelector('[data-msui-shell-main]');
   const main = mainEl ? box(mainEl) : box(root);

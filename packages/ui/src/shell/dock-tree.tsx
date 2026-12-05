@@ -642,6 +642,7 @@ export function Tabs(props: {
             type="button"
             role="tab"
             class={classes.tab}
+            data-ref={ref}
             // its badge read with its name (shell §2, badges)
             aria-label={def.badge ? badgedLabel(shell.labels, label, def.badge) : undefined}
             aria-selected={String(ref === props.active)}

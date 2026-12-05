@@ -98,6 +98,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           role="tab"
           class={classes.railButton}
           data-rail-button=""
+          data-ref={ref}
           data-tip-side="left"
           aria-label={badgedLabel(t, def.title, def.badge)}
           data-tip={def.title}

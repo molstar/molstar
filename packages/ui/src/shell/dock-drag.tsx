@@ -315,10 +315,9 @@ export function DockDrag(props: { shell: ShellModel }) {
     const frame = [...(host?.querySelectorAll<HTMLElement>('[data-msui-view]') ?? [])].find(
       (f) => f.getAttribute('data-msui-view') === ref,
     );
-    const title = shell.view(ref)?.title;
     const tab = frame?.querySelector<HTMLElement>('header [role="tab"][aria-selected="true"]');
-    const rail = [...(host?.querySelectorAll<HTMLElement>('nav [data-rail-button]') ?? [])].find(
-      (b) => b.getAttribute('aria-label') === title,
+    const rail = [...(host?.querySelectorAll<HTMLElement>('nav [data-rail-button][data-ref]') ?? [])].find(
+      (b) => b.getAttribute('data-ref') === ref,
     );
     const first = frame ? focusables(frame)[0] : undefined;
     (tab ?? rail ?? first)?.focus({ preventScroll: true });

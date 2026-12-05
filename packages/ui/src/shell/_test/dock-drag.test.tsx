@@ -253,6 +253,32 @@ describe('dock-drag: a tab', () => {
     expect(c.shell.layout.value).toBe(before);
   });
 
+  it('two views of one title: each tab and rail button drags its own (`data-ref`)', () => {
+    const m = mount({ moves: 'all' }, { properties: { title: 'Files' }, outline: { title: 'Notes' } });
+    const railNotes = m.qa('nav [data-rail-button]').filter((b) => b.getAttribute('data-tip') === 'Notes');
+    expect(railNotes.map((b) => b.getAttribute('data-ref'))).toEqual(['notes', 'outline']);
+    // The second "Notes" (Outline, 40–72) to the left group's centre.
+    drag(m, railNotes[1], [980, 50], [120, 300]);
+    expect(groupOf(m, 'outline').id).toBe(groupOf(m, 'files').id);
+    expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes']);
+    expect(document.activeElement?.getAttribute('data-ref')).toBe('outline');
+    // The second "Files" tab (Properties) into the rail's group.
+    const files = m.qa('[role="tab"][data-ref]').filter((t) => t.textContent?.includes('Files'));
+    expect(files.map((t) => t.getAttribute('data-ref'))).toEqual(['files', 'properties']);
+    drag(m, files[1], [130, 16], [790, 200]);
+    expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'properties']);
+  });
+
+  it('a folded edge’s button drags its view', () => {
+    const m = mount();
+    m.shell.fold('left');
+    flush();
+    const b = m.q<HTMLElement>('[data-edge="left"] [data-edge-button][data-ref="properties"]')!;
+    expect(b).not.toBeNull();
+    drag(m, b, [16, 48], [790, 200]);
+    expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline', 'properties']);
+  });
+
   it('the moved view has the focus: its tab', () => {
     const m = mount();
     drag(m, tab(m, 'Properties'), [130, 16], [790, 200]);
