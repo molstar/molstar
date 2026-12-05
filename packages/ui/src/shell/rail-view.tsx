@@ -12,14 +12,15 @@ import { openContextMenu, openMenuBeside } from '../components/context-menu/cont
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { dockedGroups, inRightColumn, railGroup } from './layout.js';
+import { railGroup } from './layout.js';
 import { fitRail, type RailEntry, railEntries } from './rail.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
-import { BottomFoldButton, foldedPart } from './folds-view.js';
+import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-view.js';
 import { Badge, badgedLabel } from './badge.js';
-import { menuRoot, shownViews, activeOf, sameEntries, sameGroup } from './view-helpers.js';
+import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
+import { containerFolded } from './folds.js';
 
 /**
  * The rail (shell §3.2): the rail group's views as a vertical tab list (head, strip, foot), the app's rail items by group,
@@ -34,10 +35,13 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   const railNode = groupNode(shell, railGroup);
   // The rail's buttons, a new list only when they change (not at each layout write: a drag's sizes, a window's move).
   // The column folded into the rail (shell §3.2): its lower groups' views join the rail's buttons, never a strip beside.
+  // (folded: its head's fold, or nothing of it open)
   const lower = derive(
-    shell.layout,
-    (l) =>
-      railGroup(l)?.fold ? dockedGroups(l).filter((g) => g.id !== railGroup(l)!.id && inRightColumn(l, g.id)) : [],
+    [edgeContainer(shell, 'right'), railNode, shell.absent, shell.views, shell.hiddenViews],
+    (c, rail) =>
+      containerFolded(c, 'right', (g) => !g.fold && hasShown(shell, g))
+        ? groupsIn(c).filter((g) => g.id !== rail?.id)
+        : [],
     (a, b) => a.length === b.length && a.every((g, i) => sameGroup(g, b[i])),
   );
   const entries = derive(

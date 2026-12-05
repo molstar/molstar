@@ -9,9 +9,10 @@
 
 import type { IconName } from '../components/icon/icon.js';
 import { type FoldPlace, foldPlace } from './fold-place.js';
+import { edgeNodes } from './layout-edges.js';
 import { findGroup } from './layout-index.js';
 import { selectView, setFold } from './layout-ops.js';
-import type { ShellLayout, ViewRef } from './layout-types.js';
+import type { GroupNode, LayoutNode, ShellLayout, ViewRef } from './layout-types.js';
 
 export { edgeHead, type FoldKind, type FoldPlace, foldPlace } from './fold-place.js';
 
@@ -70,4 +71,28 @@ export function wakeGroup(layout: ShellLayout, groupId: string): ShellLayout {
 /** Folded, it unfolds (`unfoldGroup`); open, the person folds it (`foldGroup`). */
 export function toggleFold(layout: ShellLayout, groupId: string): ShellLayout {
   return isFolded(layout, groupId) ? unfoldGroup(layout, groupId) : foldGroup(layout, groupId);
+}
+
+/**
+ * Whether a side column is folded whole (shell §3.3): its head folded, or nothing of it open (`open`: a group not
+ * folded with a view to show; a head of only hidden views over a folded lower group). Folded, it draws its edge (the
+ * left strip, the rail), its views' buttons there, never a header alone in a column's width.
+ */
+export function columnFolded(layout: ShellLayout, home: 'left' | 'right', open: (g: GroupNode) => boolean): boolean {
+  return containerFolded(edgeNodes(layout.root)[home], home, open);
+}
+
+/** `columnFolded` read from the edge container's node (a reader that keeps the node: a window's move changes none). */
+export function containerFolded(
+  c: LayoutNode | undefined,
+  home: 'left' | 'right',
+  open: (g: GroupNode) => boolean,
+): boolean {
+  let head = c;
+  while (head?.kind === 'split')
+    head = home === 'right' && head.dir === 'row' ? head.children.at(-1) : head.children[0];
+  if (head?.kind !== 'group') return false;
+  if (head.fold) return true;
+  const any = (n: LayoutNode): boolean => (n.kind === 'group' ? open(n) : n.kind === 'split' && n.children.some(any));
+  return !any(c!);
 }

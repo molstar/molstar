@@ -521,6 +521,31 @@ describe('ShellView: the left column folds to its edge (shell §3.3)', () => {
     m.dispose();
   });
 
+  it('a column with nothing open (its head all hidden, its lower group folded) folds to its edge, its views there', () => {
+    const m = mountShell(
+      [
+        probeView('home', { place: 'head', order: 0 }),
+        probeView('files', { home: 'left', order: 0 }),
+        probeView('outline', { home: 'left', order: 1 }),
+      ],
+      {},
+      { viewMenu: false },
+    );
+    m.shell.show('files');
+    m.shell.move('outline', { kind: 'edge', home: 'left', index: 1 });
+    const lower = findView(m.shell.layout.value, 'outline')!.group.id;
+    m.shell.fold(lower);
+    m.shell.close('files');
+    flush();
+    expect(m.groupNode(lower)!.getAttribute('data-shown')).toBe('false');
+    expect(edgeButtons(m)).toEqual(['Outline']);
+    m.qa<HTMLButtonElement>('[data-edge="left"] [data-edge-button]')[0].click();
+    flush();
+    expect(edge(m)).toBeNull();
+    expect(m.frame('outline')).not.toBeNull();
+    m.dispose();
+  });
+
   it('a press on the open tab of a group left of the main area folds it to its edge (every group folds)', () => {
     const m = mountShell(
       [

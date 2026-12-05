@@ -114,12 +114,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **Folds** (`folds.ts`, pure; the model's methods write them): what a fold folds is read from where the group is
   (`foldPlace`), so a moved group folds as its new place does: the **head** of an edge container (its first group toward
   the shell's edge; the right one the rail's group) folds the container whole, its other groups folded with it
-  (`isFolded`); a lower group in a side column folds to its header. **Only a group with a fold place folds**
-  (`fold-place.ts`): a group outside the edge containers (a custom home beside the main area), a bottom group beside the
-  bottom's head, the region's groups and windows do not; `fold` and `setFold` leave them as they are and `normalize`
-  takes a fold off them (a stored layout too). Why: such a fold left a sliver nothing named. A group that folds always
-  leaves its edge, the rail, its header or its button (§3.3). `fold(group)`, the person's, from open only;
-  `unfold(group, ref?)`, whoever folded it, its column too when it is under a folded head, `ref` then shown in it;
+  (`isFolded`); a side column with nothing open (its head of only hidden views over a folded lower group) is folded
+  whole too, drawn as its edge (`columnFolded`); a lower group in a side column folds to its header. **Only a group with
+  a fold place folds** (`fold-place.ts`): a group outside the edge containers (a custom home beside the main area), a
+  bottom group beside the bottom's head, the region's groups and windows do not; `fold` and `setFold` leave them as they
+  are and `normalize` takes a fold off them (a stored layout too). Why: such a fold left a sliver nothing named. A group
+  that folds always leaves its edge, the rail, its header or its button (§3.3). `fold(group)`, the person's, from open
+  only; `unfold(group, ref?)`, whoever folded it, its column too when it is under a folded head, `ref` then shown in it;
   `toggleFold(group)`; `rest(group)`, the part's (an open group folds `by: 'part'`); `wake(group)` unfolds only what its
   part folded; `reveal(ref)`, an action needs the view: it is `show` (back if hidden, its group and column unfolded
   whoever folded them, active, a window raised). A move by the person is an explicit act: the group and column it lands
