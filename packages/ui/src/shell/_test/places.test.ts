@@ -59,13 +59,16 @@ describe('a window place kept with the layout', () => {
     expect(rectOf(b, 'plot')).not.toEqual(moved);
   });
 
-  it('holds no places while no window was placed, and refuses a malformed one', () => {
+  it('holds no places while no window was placed, and drops a malformed entry, keeping the layout', () => {
     const a = shellOf();
     expect('places' in a.save()).toBe(false);
     const ok = through(a.save());
     expect(validateLayout({ ...ok, places: { plot: moved } })?.places).toEqual({ plot: moved });
-    expect(validateLayout({ ...ok, places: { plot: { x: 1 } } })).toBeUndefined();
-    expect(validateLayout({ ...ok, places: [moved] })).toBeUndefined();
+    // a bad entry is dropped, the layout and the good entries kept
+    const some = validateLayout({ ...ok, places: { plot: { x: 1 }, form: moved } });
+    expect(some?.places).toEqual({ form: moved });
+    expect(validateLayout({ ...ok, places: [moved] })).toBeDefined();
+    expect('places' in validateLayout({ ...ok, places: [moved] })!).toBe(false);
   });
 
   it('starts from a stored layout with places, and a reset forgets them', () => {

@@ -306,7 +306,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   (§5). **A place kept** (`ShellLayout.places`: ref → `Rect`, relative to the main area): `save()` writes each view's
   last rectangle (the open windows', the session's last ones) unless its `remember` is false; a stored layout's places
   are read back like the session's last rectangles (`newWindowRect`: this session's, else the layout's, else below), and
-  a reset forgets them. A layout holds `places` only once a window was placed. **A free corner**
+  a reset forgets them. A layout holds `places` only once a window was placed. A stored entry that is no rectangle is
+  dropped (the layout and the other entries are kept). **A free corner**
   (`freeCorner(area, size, occupied, { inset, top })`): the first corner of the main area, top right, top left, bottom
   left, bottom right, that no rectangle of `occupied` overlaps, the top corners under `top` px (a band) and `inset` px
   in (default `WindowMargin`); undefined when all four are taken. `ShellOptions.windowCorners` (`occupied()`, `inset`,

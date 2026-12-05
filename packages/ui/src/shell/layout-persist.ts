@@ -39,7 +39,6 @@ export function validateLayout(value: unknown): ShellLayout | undefined {
     wins.push({ group: g, rect: { x, y, width, height }, z: w.z });
   }
   const places = validPlaces(value.places);
-  if (places === null) return undefined;
   return normalize({
     version: LayoutVersion,
     root,
@@ -51,15 +50,14 @@ export function validateLayout(value: unknown): ShellLayout | undefined {
   });
 }
 
-/** Stored places: none (undefined), a record of rectangles, or null when it is not one. */
-function validPlaces(v: unknown): Record<string, Rect> | undefined | null {
-  if (v === undefined) return undefined;
-  if (!isObject(v)) return null;
+/** Stored places: the entries that are rectangles (a bad entry is dropped, not the layout), or none. */
+function validPlaces(v: unknown): Record<string, Rect> | undefined {
+  if (!isObject(v)) return undefined;
   const out: Record<string, Rect> = {};
   for (const [ref, r] of Object.entries(v)) {
-    if (!isObject(r)) return null;
+    if (!isObject(r)) continue;
     const { x, y, width, height } = r;
-    if (!isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) return null;
+    if (!isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) continue;
     out[ref] = { x, y, width, height };
   }
   return Object.keys(out).length ? out : undefined;
