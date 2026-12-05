@@ -235,3 +235,42 @@ describe('dockTargets', () => {
     expect(at(zones, 430, 300).pictogram).toBe('window');
   });
 });
+
+describe('dockTargets: windows over windows', () => {
+  it('a window covering a lower one’s tab strip takes the point: by stacking first, then kind', () => {
+    const { shell, left } = layout();
+    shell.move('notes', { kind: 'float', rect: R(0, 0, 200, 200) });
+    shell.move('properties', { kind: 'float', rect: R(100, 0, 200, 200) });
+    const l = shell.layout.value;
+    const [lower, upper] = [...l.windows].sort((a, b) => a.z - b.z).map((w) => w.group.id);
+    expect(findView(l, 'properties')!.group.id).toBe(upper);
+    const base = boxes(l, left);
+    const zones = dockTargets(
+      l,
+      { kind: 'view', ref: 'files' },
+      {
+        ...base,
+        groups: [
+          base.groups[0],
+          // The lower window with its tab strip (as if it held tabs); the upper one over its right half.
+          {
+            id: lower,
+            box: R(240, 0, 200, 200),
+            strip: { box: R(240, 0, 200, 32), tabs: [R(240, 0, 90, 32)], refs: ['notes'] },
+          },
+          { id: upper, box: R(340, 0, 200, 200) },
+        ],
+      },
+      { rules: {}, title: (r) => r },
+    );
+    // Over the upper window, on the lower one's strip (hidden under it): the upper window's.
+    const i = hitZone(zones, 400, 16);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const t = zones[i].target;
+    expect(t.kind === 'tab' ? t.group : t.kind).toBe(upper);
+    // The lower window's strip where it shows: its caret.
+    const j = hitZone(zones, 260, 16);
+    const u = zones[j].target;
+    expect(u.kind === 'tab' ? u.group : u.kind).toBe(lower);
+  });
+});

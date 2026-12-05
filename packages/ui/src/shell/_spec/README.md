@@ -698,7 +698,8 @@ person's.
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the
-  content's under them. A window's drag takes guides only.
+  content's under them. Between windows the stacking comes first, then the kind (a window's strip over its own centre
+  only): the point is the topmost window's, never a lower one's strip under it. A window's drag takes guides only.
 - **What shows** (`DockOverlay`, `dock.module.css`): from the start every group, the content and the rail outlined (a 1
   px dashed edge, the ink at 40 %), the edge guides and the rail's slot; over a group or the content its compass (32 px
   guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 16 %, a 2 px

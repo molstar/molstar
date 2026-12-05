@@ -120,7 +120,9 @@ export const CrowdedPx = 48;
 
 /**
  * The hit order (docking L3): an edge band, then a tab strip, then the innermost group's edge, then its centre (the
- * content's under every group's). A window is over the docked groups, under the bands; a higher window over a lower.
+ * content's under every group's). A window is over the docked groups, under the bands; a higher window over a lower:
+ * its zones rank `window` plus its stacking (`WindowZStep` a level), its strip a hair over its centre, never over a
+ * higher window (the point is the topmost window's).
  */
 export const DockRank = {
   contentCentre: 10,
@@ -128,10 +130,14 @@ export const DockRank = {
   centre: 20,
   edge: 30,
   strip: 60,
-  windowCentre: 64,
-  windowStrip: 66,
+  window: 61,
   band: 70,
 } as const;
+
+/** A window's stacking level in its zones' rank (z capped at 999: 999 levels in 8, under the bands). */
+const WindowZStep = 0.008;
+/** A window's strip over its own centre: less than one stacking level. */
+const WindowStripRank = 0.001;
 
 const Sides: readonly Side[] = ['left', 'right', 'top', 'bottom'];
 const None: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -227,8 +233,8 @@ export function dockTargets(
     const place = findGroup(layout, g.id);
     if (!place) continue;
     const window = place.window;
-    const z = window ? Math.min(window.z, 999) / 1000 : 0;
-    if (g.strip) stripZones(g.id, g.strip, false, window ? DockRank.windowStrip + z : DockRank.strip);
+    const z = window ? DockRank.window + Math.min(window.z, 999) * WindowZStep : 0;
+    if (g.strip) stripZones(g.id, g.strip, false, window ? z + WindowStripRank : DockRank.strip);
     const b = g.box;
     if (b.width <= 0 || b.height <= 0) continue;
     const gname = name(g.id);
@@ -262,7 +268,7 @@ export function dockTargets(
       hit: b,
       preview: b,
       label: t.dockJoin(gname),
-      rank: window ? DockRank.windowCentre + z : DockRank.centre,
+      rank: window ? z : DockRank.centre,
       owner: g.id,
       ...refusedJoin,
     });
