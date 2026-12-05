@@ -34,6 +34,7 @@ import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
+import { DockDrag } from './dock-drag.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -299,6 +300,8 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
       >
         {() => <Rail shell={shell} hideable={bodies.ui.railToggle} />}
       </Show>
+      {/* Every move of a view as one drag onto a target (shell §3.10): the overlay and its one listener. */}
+      <DockDrag shell={shell} />
     </>
   );
 }

@@ -1,0 +1,150 @@
+/*
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The drag's overlay (shell §3.10, docking L4 What shows): over the whole shell while a view is dragged, made once and
+   moved by transform; it takes the pointer for the drag (its cursor), so nothing under it hovers. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--msui-z-overlay);
+  cursor: grabbing;
+  user-select: none;
+  touch-action: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-refused] {
+    cursor: no-drop;
+  }
+}
+
+.overlay > *,
+.marks > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.marks {
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Where a drop can go at all, from the drag's start: every group, the content, the rail. */
+.outline {
+  border: 1px dashed color-mix(in srgb, var(--msui-text) 40%, transparent);
+  border-radius: var(--msui-radius-md);
+}
+
+/* A guide: a raised 32 px button with the pictogram of its result; the one hit in the accent; a refused one greyed. */
+.guide {
+  display: grid;
+  place-items: center;
+  width: calc(8 * var(--msui-unit));
+  height: calc(8 * var(--msui-unit));
+  background: var(--msui-surface-raised);
+  color: var(--msui-text);
+  border: 1px solid var(--msui-line);
+  border-radius: var(--msui-radius-sm);
+  box-shadow: var(--msui-shadow-float);
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-on] {
+    color: var(--msui-accent);
+    border-color: var(--msui-accent);
+    box-shadow:
+      var(--msui-shadow-float),
+      inset 0 0 0 1px var(--msui-accent);
+  }
+
+  &[data-refused] {
+    opacity: 0.35;
+    filter: grayscale(1);
+    box-shadow: none;
+  }
+}
+
+/* The preview: the rectangle the result takes, the accent at 16 % with a 2 px edge and a group's radius; a tab's place
+   a caret. It moves between targets in the fast motion (none under reduced motion: the token is 0 then). */
+.preview {
+  background: color-mix(in srgb, var(--msui-accent) 16%, transparent);
+  border: 2px solid var(--msui-accent);
+  border-radius: var(--msui-radius-md);
+  transition:
+    left var(--msui-motion-fast),
+    top var(--msui-motion-fast),
+    width var(--msui-motion-fast),
+    height var(--msui-motion-fast);
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-caret] {
+    background: var(--msui-accent);
+    border: 0;
+    border-radius: 1px;
+  }
+}
+
+/* Its label, a pill at the preview's top; a refused target's reason in a quiet one. */
+.pill {
+  transform: translateX(-50%);
+  padding: 2px 8px; /* off-grid: a pill's 2 px, the text's line inside */
+  border-radius: 999px;
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  white-space: nowrap;
+  transition:
+    left var(--msui-motion-fast),
+    top var(--msui-motion-fast);
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-refused] {
+    background: var(--msui-surface-raised);
+    color: var(--msui-text-muted);
+    border: 1px solid var(--msui-line);
+  }
+}
+
+/* A ghost of the tab at the pointer's lower right, moved by one transform a frame. */
+.ghost {
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding: var(--msui-space-1) var(--msui-space-2);
+  background: var(--msui-surface-raised);
+  color: var(--msui-text);
+  border-radius: var(--msui-radius-md);
+  box-shadow: var(--msui-shadow-float);
+  white-space: nowrap;
+  transform: translate(calc(var(--msui-dock-x, 0px) + 12px), calc(var(--msui-dock-y, 0px) + 16px));
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* What a drop said, for assistive tech (polite). */
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

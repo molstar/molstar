@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, flushFrame } from '../../dom/index.js';
+import { findView, inRegion, type Rect, railGroup, type ShellLayout } from '../layout.js';
+import type { ShellOptions, ShellViewDef } from '../shell-model.js';
+import { type Mounted, mountShell, probeView } from './fixture.js';
+
+// Every move of a view as one drag onto a target (shell §3.10, docking L4), driven with the browser's event order
+// (pointerdown, moves past the slop, pointerup, the click) over a fixed geometry (jsdom lays nothing out): a shell
+// 1000 × 600; the left group 0–240 (its tabs a row on top, 90 px each); the main area 240–620; the rail's group
+// 620–960; the rail 960–1000 (its buttons 32 px apart from 8). A pane of the region 500–620; a window at its rect.
+
+const R = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+const Shell = R(0, 0, 1000, 600);
+const Main = R(240, 0, 380, 600);
+const Zero = R(0, 0, 0, 0);
+
+function groupBox(l: ShellLayout, id: string): Rect {
+  const w = l.windows.find((v) => v.group.id === id);
+  if (w) return R(Main.x + w.rect.x, Main.y + w.rect.y, w.rect.width, w.rect.height);
+  if (railGroup(l)?.id === id) return R(620, 0, 340, 600);
+  if (inRegion(l, id)) return R(500, 0, 120, 600);
+  return R(0, 0, 240, 600);
+}
+
+function geometry(m: () => Mounted) {
+  return function (this: Element): DOMRect {
+    const l = m().shell.layout.value;
+    const r = ((): Rect => {
+      const el = this;
+      if (el.matches('[data-msui-shell], [data-msui-dock]')) return Shell;
+      if (el.matches('[data-msui-shell-main], [data-pane="content"]')) return Main;
+      if (el.matches('nav')) return R(960, 0, 40, 600);
+      if (el.matches('[data-rail-button]')) {
+        const i = [...el.closest('nav')!.querySelectorAll('[data-rail-button]')].indexOf(el);
+        return R(960, 8 + 32 * i, 40, 32);
+      }
+      if (el.matches('[data-node]')) {
+        const id = el.getAttribute('data-node')!;
+        return l.windows.some((w) => w.group.id === id) || id.startsWith('g') || id === 'left' || id === 'right'
+          ? groupBox(l, id)
+          : Zero;
+      }
+      const group = el.closest('[data-group], [data-window]');
+      const gid = group?.getAttribute('data-group') ?? group?.getAttribute('data-window');
+      if (!gid) return Zero;
+      const box = groupBox(l, gid);
+      if (el.matches('[role="tablist"]')) return R(box.x, box.y, box.width, 32);
+      if (el.matches('[role="tab"]')) {
+        const i = [...el.parentElement!.querySelectorAll('[role="tab"]')].indexOf(el);
+        return R(box.x + 90 * i, box.y, 90, 32);
+      }
+      return box;
+    })();
+    return {
+      left: r.x,
+      top: r.y,
+      width: r.width,
+      height: r.height,
+      right: r.x + r.width,
+      bottom: r.y + r.height,
+    } as DOMRect;
+  };
+}
+
+let mounted: Mounted | undefined;
+afterEach(() => {
+  mounted?.dispose();
+  mounted = undefined;
+});
+
+/** Files and Properties at the left, Notes and Outline in the rail's group; every view moves unless said. */
+function mount(options: ShellOptions = { moves: 'all' }, extra: Record<string, Partial<ShellViewDef>> = {}): Mounted {
+  const m = mountShell(
+    [
+      probeView('files', { home: 'left', ...extra.files }),
+      probeView('properties', { home: 'left', ...extra.properties }),
+      probeView('notes', extra.notes),
+      probeView('outline', extra.outline),
+    ],
+    options,
+  );
+  mounted = m;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(geometry(() => m));
+  m.shell.show('files');
+  m.shell.show('notes');
+  flush();
+  return m;
+}
+
+function pointer(type: string, x: number, y: number, pointerType = 'mouse', button = 0): PointerEvent {
+  return new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    clientX: x,
+    clientY: y,
+    button,
+    buttons: type === 'pointerup' ? 0 : 1,
+    pointerType,
+    pointerId: 1,
+  });
+}
+
+const tab = (m: Mounted, title: string) => m.qa('[role="tab"]').find((t) => t.textContent?.includes(title))!;
+const railButton = (m: Mounted, title: string) => m.railButton(title)!;
+const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
+const status = (m: Mounted) => m.q('[role="status"][aria-live="polite"]')?.textContent;
+const groupOf = (m: Mounted, ref: string) => findView(m.shell.layout.value, ref)!.group;
+
+/** Press at `from`, past the slop, to `to` (the layout checked unchanged on the way); then release and click. */
+function drag(m: Mounted, el: HTMLElement, from: [number, number], to: [number, number], release = true): void {
+  const before = m.shell.layout.value;
+  el.dispatchEvent(pointer('pointerdown', ...from));
+  el.dispatchEvent(pointer('pointermove', from[0] + 6, from[1] + 2));
+  el.dispatchEvent(pointer('pointermove', ...to));
+  flushFrame();
+  // Nothing in the layout moves before the drop.
+  expect(m.shell.layout.value).toBe(before);
+  if (release) up(m, el, to);
+}
+
+function up(m: Mounted, el: HTMLElement, at: [number, number]): void {
+  el.dispatchEvent(pointer('pointerup', ...at));
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  flush();
+}
+
+describe('dock-drag: a tab', () => {
+  it('into a group: its centre joins its tabs at the end; one undo step', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200]);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+    expect(groupOf(m, 'files').active).toBe('files');
+    expect(status(m)).toBe('Moved Files: Join Notes');
+    expect(m.shell.canUndoLayout.value).toBe(true);
+    m.shell.undoLayout();
+    expect(groupOf(m, 'files').views).toEqual(['files', 'properties']);
+  });
+
+  it('shows the targets meanwhile: the outlines, the compass, the preview and its label', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [720, 560], false);
+    const o = overlay(m);
+    expect(o.hidden).toBe(false);
+    expect(o.getAttribute('data-zone')).toBe('split');
+    // The left group, the rail's group, the content, the rail.
+    expect(o.querySelectorAll('[class*="outline"]').length).toBe(4);
+    // The rail group's compass (five), the three edge guides, the rail's slot.
+    const shown = [...o.querySelectorAll<HTMLElement>('[data-pictogram]')].filter((g) => !g.hidden);
+    expect(shown.length).toBe(9);
+    expect(o.querySelector('[class*="pill"]')?.textContent).toBe('Below Notes');
+    expect(o.querySelector<HTMLElement>('[class*="preview"]')!.hidden).toBe(false);
+    up(m, tab(m, 'Files'), [720, 560]);
+    expect(groupOf(m, 'files').views).toEqual(['files']);
+    expect(o.hidden).toBe(true);
+  });
+
+  it('onto each edge: the left, the right below the rail’s buttons, the bottom', () => {
+    const m = mount();
+    drag(m, railButton(m, 'Outline'), [980, 50], [10, 300]);
+    const l1 = m.shell.layout.value;
+    expect(groupOf(m, 'outline').views).toEqual(['outline']);
+    expect(groupOf(m, 'outline').id).not.toBe(groupOf(m, 'files').id);
+    expect(l1.root.kind === 'split' && l1.root.children[0].kind).toBe('split');
+    m.shell.undoLayout();
+    drag(m, tab(m, 'Properties'), [130, 16], [990, 400]);
+    expect(groupOf(m, 'properties').views).toEqual(['properties']);
+    expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline']);
+    m.shell.undoLayout();
+    drag(m, railButton(m, 'Outline'), [980, 50], [100, 590]);
+    expect(status(m)).toBe('Moved Outline: New group at the bottom');
+    expect(groupOf(m, 'outline').views).toEqual(['outline']);
+  });
+
+  it('the rail’s slot under its last button: into the rail, at its end', () => {
+    const m = mount();
+    // 8 px under the rail's last view button (Outline, 40–72), centred.
+    drag(m, tab(m, 'Files'), [40, 16], [980, 96], false);
+    expect(overlay(m).querySelector('[data-pictogram="rail"][data-on]')).not.toBeNull();
+    up(m, tab(m, 'Files'), [980, 96]);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+    expect(status(m)).toBe('Moved Files: Into the rail, at the end');
+  });
+
+  it('beside the content: a pane of the region', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [250, 300]);
+    expect(inRegion(m.shell.layout.value, groupOf(m, 'files').id)).toBe(true);
+  });
+
+  it('a window from the content’s centre, at the pointer', () => {
+    const m = mount();
+    drag(m, railButton(m, 'Outline'), [980, 50], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    up(m, railButton(m, 'Outline'), [430, 300]);
+    const w = findView(m.shell.layout.value, 'outline')!.window!;
+    expect(w).toBeDefined();
+    // 24 px left of the pointer and 12 above, kept in the main area, in its px.
+    expect(w.rect.x).toBe(Math.max(0, Math.min(Main.width - w.rect.width, 430 - 24 - Main.x)));
+    expect(w.rect.y).toBe(Math.max(0, Math.min(Main.height - w.rect.height, 300 - 12)));
+    expect(status(m)).toBe('Moved Outline: Window');
+  });
+
+  it('a window from outside every target; `dropOutside: cancel` moves nothing', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [1010, 300]);
+    expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
+    m.dispose();
+    const c = mount({ moves: 'all', dropOutside: 'cancel' });
+    const before = c.shell.layout.value;
+    drag(c, tab(c, 'Files'), [40, 16], [1010, 300]);
+    expect(c.shell.layout.value).toBe(before);
+  });
+
+  it('the moved view has the focus: its tab', () => {
+    const m = mount();
+    drag(m, tab(m, 'Properties'), [130, 16], [790, 200]);
+    expect(document.activeElement).toBe(m.railButton('Properties') ?? tab(m, 'Properties'));
+  });
+});
+
+describe('dock-drag: a group', () => {
+  it('by its header’s empty part: every view moves, its open one kept', () => {
+    const m = mount();
+    m.shell.show('properties');
+    flush();
+    const header = m.q('[data-group="left"] header')!;
+    drag(m, header, [200, 16], [790, 200]);
+    const g = groupOf(m, 'files');
+    expect(g.views).toEqual(['notes', 'outline', 'files', 'properties']);
+    expect(g.active).toBe('properties');
+    expect(status(m)).toBe('Moved Properties and 1 more: Join Notes');
+  });
+
+  it('a press on a header’s button is the button’s', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    const b = m.q<HTMLElement>('[data-group="left"] header button:not([role="tab"])')!;
+    b.dispatchEvent(pointer('pointerdown', 230, 16));
+    b.dispatchEvent(pointer('pointermove', 400, 300));
+    flushFrame();
+    expect(overlay(m).hidden).toBe(true);
+    b.dispatchEvent(pointer('pointerup', 400, 300));
+    expect(m.shell.layout.value).toBe(before);
+  });
+});
+
+describe('dock-drag: what starts nothing, what moves nothing', () => {
+  it('a press that moves under 4 px is a click', () => {
+    const m = mount();
+    const t = tab(m, 'Properties');
+    t.dispatchEvent(pointer('pointerdown', 130, 16));
+    t.dispatchEvent(pointer('pointermove', 132, 17));
+    flushFrame();
+    expect(overlay(m).hidden).toBe(true);
+  });
+
+  it('Escape cancels: nothing moved, the overlay gone', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(m, tab(m, 'Files'), [790, 200]);
+    expect(m.shell.layout.value).toBe(before);
+    expect(overlay(m).hidden).toBe(true);
+    expect(status(m)).toBe('Move cancelled');
+    expect(m.shell.canUndoLayout.value).toBe(false);
+  });
+
+  it('another button cancels', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
+    expect(overlay(m).hidden).toBe(false);
+    tab(m, 'Files').dispatchEvent(pointer('pointerdown', 790, 200, 'mouse', 2));
+    expect(overlay(m).hidden).toBe(true);
+    up(m, tab(m, 'Files'), [790, 200]);
+    expect(m.shell.layout.value).toBe(before);
+  });
+
+  it('locked: no drag', () => {
+    const m = mount({ moves: 'all', locked: true });
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
+    expect(overlay(m).hidden).toBe(true);
+  });
+
+  it('a fixed view (not chosen) starts nothing; a chosen one drags', () => {
+    const m = mount({}, { properties: { moves: true } });
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
+    expect(overlay(m).hidden).toBe(true);
+    up(m, tab(m, 'Files'), [790, 200]);
+    drag(m, tab(m, 'Properties'), [130, 16], [790, 200]);
+    expect(groupOf(m, 'properties').views).toEqual(['notes', 'outline', 'properties']);
+  });
+
+  it('a refused drop moves nothing and says why', () => {
+    const m = mount({ moves: 'all' }, { properties: { moves: { region: false } } });
+    const before = m.shell.layout.value;
+    // The content's split left guide (its compass at 430 × 300, 40 px a step): refused, greyed.
+    drag(m, tab(m, 'Properties'), [130, 16], [390, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('refused');
+    expect(overlay(m).hasAttribute('data-refused')).toBe(true);
+    expect(overlay(m).querySelector<HTMLElement>('[class*="preview"]')!.hidden).toBe(true);
+    up(m, tab(m, 'Properties'), [390, 300]);
+    expect(m.shell.layout.value).toBe(before);
+    expect(status(m)).toBe('Properties cannot go there');
+  });
+});
+
+describe('dock-drag: touch', () => {
+  it('a long press starts the drag; a move before it is a scroll', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16, 'touch'));
+    t.dispatchEvent(pointer('pointermove', 40, 40, 'touch'));
+    vi.advanceTimersByTime(600);
+    expect(overlay(m).hidden).toBe(true);
+    t.dispatchEvent(pointer('pointerup', 40, 40, 'touch'));
+    t.dispatchEvent(pointer('pointerdown', 40, 16, 'touch'));
+    vi.advanceTimersByTime(600);
+    expect(overlay(m).hidden).toBe(false);
+    t.dispatchEvent(pointer('pointermove', 790, 200, 'touch'));
+    t.dispatchEvent(pointer('pointerup', 790, 200, 'touch'));
+    flush();
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+  });
+});

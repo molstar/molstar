@@ -260,6 +260,8 @@ export interface ShellOptions {
   readonly locked?: boolean;
   /** How many of the person's layout steps `undoLayout` keeps (docking L2; default 20, 0 none). */
   readonly layoutUndoDepth?: number;
+  /** A view dragged and dropped outside every target (shell §3.10): `float` (default), a window there; `cancel`. */
+  readonly dropOutside?: 'float' | 'cancel';
 }
 
 /**

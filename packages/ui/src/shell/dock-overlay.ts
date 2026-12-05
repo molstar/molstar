@@ -1,0 +1,293 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The drag's overlay (shell §3.10, docking L4 What shows): the outlines and the guides made once at a drag's start, the
+// preview, its pill and the ghost made once with the shell. A frame runs the hit test and writes only what changed: the
+// ghost's transform, and the guides, the preview and the pill when the target under the pointer changes. Nothing in the
+// layout moves before the drop.
+
+import { classes } from './_generated/dock.module.css.js';
+import { compassAt, type DockPictogram, type DockZone, GuideGapPx, GuidePx, hitZone } from './dock-targets.js';
+import type { Rect } from './layout.js';
+
+/** The overlay's elements, made once (`DockDrag`). */
+export interface DockOverlayParts {
+  readonly root: HTMLElement;
+  readonly marks: HTMLElement;
+  readonly preview: HTMLElement;
+  readonly pill: HTMLElement;
+  readonly ghost: HTMLElement;
+}
+
+/** What a drag shows (`DockOverlay.begin`). */
+export interface DockOverlayOptions {
+  readonly zones: readonly DockZone[];
+  /** The overlay's own place (client px): every box is drawn relative to it. */
+  readonly origin: { readonly x: number; readonly y: number };
+  /** Where a drop can go at all: outlined from the start. */
+  readonly outlines: readonly Rect[];
+  /** The main area (client px): a window at the pointer stays in it. */
+  readonly main: Rect;
+  /** A window's size, for a drop that floats. */
+  readonly windowSize: { readonly width: number; readonly height: number };
+  /** The words for a window at the pointer. */
+  readonly windowLabel: string;
+  /** A window's header drag (docking L4): guides only, no ghost, nothing floats. */
+  readonly guidesOnly?: boolean;
+  /** A drop outside every zone floats a window there (`ShellOptions.dropOutside: 'float'`). */
+  readonly floatOutside?: boolean;
+}
+
+/** `${n}px` for whole pixels, made once each: a frame's write allocates no string. */
+const PxCached = 8192;
+const PxStrings: (string | undefined)[] = [];
+function px(v: number): string {
+  const n = Math.round(v);
+  if (n < 0 || n >= PxCached) return `${n}px`;
+  let s = PxStrings[n];
+  if (s === undefined) PxStrings[n] = s = `${n}px`;
+  return s;
+}
+
+function setFlag(el: Element, attr: string, on: boolean): void {
+  if (on) el.setAttribute(attr, '');
+  else el.removeAttribute(attr);
+}
+
+/**
+ * The overlay of one drag at a time: `begin` builds what shows for the whole drag, `frame` follows the pointer, `end`
+ * clears it. `current` is the zone under the pointer (`-1` none; `zones.length` a window at the pointer, `float`).
+ */
+export class DockOverlay {
+  readonly #parts: DockOverlayParts;
+  #o: DockOverlayOptions | undefined;
+  /** Each zone's guide element, by the zone's index. */
+  #guides: (HTMLElement | undefined)[] = [];
+  #current = -1;
+  /** The guide lit (its zone's index), or -1. */
+  #lit = -1;
+  /** The compass shown (`null`: none yet, so the first frame writes it). */
+  #owner: string | undefined | null = null;
+  /** A window at the pointer: its rectangle (client px), written in place. */
+  readonly float = { x: 0, y: 0, width: 0, height: 0 };
+
+  constructor(parts: DockOverlayParts) {
+    this.#parts = parts;
+  }
+
+  /** The zone under the pointer at the last frame (`zones.length`: a window at the pointer; `-1`: none). */
+  get current(): number {
+    return this.#current;
+  }
+
+  get zone(): DockZone | undefined {
+    const o = this.#o;
+    return o && this.#current >= 0 && this.#current < o.zones.length ? o.zones[this.#current] : undefined;
+  }
+
+  get floating(): boolean {
+    return !!this.#o && this.#current === this.#o.zones.length;
+  }
+
+  begin(o: DockOverlayOptions): void {
+    this.end();
+    this.#o = o;
+    const { root, marks, ghost } = this.#parts;
+    const doc = root.ownerDocument;
+    const els: HTMLElement[] = [];
+    const place = (el: HTMLElement, r: Rect) => {
+      el.style.left = px(r.x - o.origin.x);
+      el.style.top = px(r.y - o.origin.y);
+      el.style.width = px(r.width);
+      el.style.height = px(r.height);
+    };
+    for (const r of o.outlines) {
+      const el = doc.createElement('div');
+      el.className = classes.outline;
+      place(el, r);
+      els.push(el);
+    }
+    this.#guides = o.zones.map((z) => {
+      if (!z.guide) return undefined;
+      const el = doc.createElement('div');
+      el.className = classes.guide;
+      place(el, z.guide);
+      el.innerHTML = pictogram(z.pictogram);
+      el.setAttribute('data-pictogram', z.pictogram ?? '');
+      el.title = z.reason ? `${z.label}: ${z.reason}` : z.label;
+      setFlag(el, 'data-refused', !!z.refused);
+      // A compass's guides show over their group only.
+      el.hidden = z.owner !== undefined;
+      els.push(el);
+      return el;
+    });
+    marks.replaceChildren(...els);
+    ghost.hidden = !!o.guidesOnly;
+    this.#current = -1;
+    this.#lit = -1;
+    this.#owner = null;
+    root.hidden = false;
+  }
+
+  /** The pointer at (x, y) (client px): the hit test, then what changed written. Allocation-free. */
+  frame(x: number, y: number): number {
+    const o = this.#o;
+    if (!o) return -1;
+    const zones = o.zones;
+    const i = hitZone(zones, x, y, o.guidesOnly);
+    const owner = compassAt(zones, x, y);
+    const floating = !o.guidesOnly && (i >= 0 ? zones[i].atPointer === true : o.floatOutside === true);
+    const current = floating ? zones.length : i;
+    if (owner !== this.#owner) {
+      this.#owner = owner;
+      for (let k = 0; k < zones.length; k++) {
+        const el = this.#guides[k];
+        const own = zones[k].owner;
+        if (el && own !== undefined) el.hidden = own !== owner;
+      }
+    }
+    if (current !== this.#current || (floating && i !== this.#lit)) this.#target(current, i);
+    if (floating) this.#follow(x, y);
+    if (!o.guidesOnly) {
+      const ghost = this.#parts.ghost.style;
+      ghost.setProperty('--msui-dock-x', px(x - o.origin.x));
+      ghost.setProperty('--msui-dock-y', px(y - o.origin.y));
+    }
+    return current;
+  }
+
+  /** The target under the pointer changed: its guide lit, its preview and its pill (a refused one's reason). */
+  #target(current: number, hit: number): void {
+    const o = this.#o!;
+    const zones = o.zones;
+    // The guide lit: the target's own, or the content's Window for a window at the pointer over the content.
+    const lit = current === zones.length ? hit : current;
+    if (lit !== this.#lit) {
+      if (this.#lit >= 0) this.#guides[this.#lit]?.removeAttribute('data-on');
+      if (lit >= 0) this.#guides[lit]?.setAttribute('data-on', '');
+      this.#lit = lit;
+    }
+    this.#current = current;
+    const { root, preview, pill } = this.#parts;
+    const z = current >= 0 && current < zones.length ? zones[current] : undefined;
+    const floating = current === zones.length;
+    const shown = floating || (!!z && !z.refused);
+    const why = !!z?.refused && !!z.reason;
+    const appearing = shown && preview.hidden;
+    preview.hidden = !shown;
+    pill.hidden = !shown && !why;
+    setFlag(pill, 'data-refused', why);
+    setFlag(root, 'data-refused', !!z?.refused);
+    root.setAttribute('data-zone', floating ? 'float' : z ? (z.refused ? 'refused' : z.target.kind) : 'none');
+    if (appearing) {
+      // Placed at once: the motion is for moving between targets, not from a stale place.
+      preview.style.transition = 'none';
+      pill.style.transition = 'none';
+    }
+    if (z && shown) {
+      const r = z.preview;
+      const caret = z.target.kind === 'tab' && (r.width <= 2 || r.height <= 2);
+      setFlag(preview, 'data-caret', caret);
+      this.#place(preview, r.x, r.y, r.width, r.height);
+      pill.textContent = z.label;
+      pill.style.left = px(r.x + r.width / 2 - o.origin.x);
+      pill.style.top = px((caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6) - o.origin.y);
+    } else if (floating) {
+      setFlag(preview, 'data-caret', false);
+      pill.textContent = o.windowLabel;
+    } else if (z && why) {
+      // Above its guide (a compass's: above the compass), clear of the other guides and the ghost.
+      const at = z.guide ?? z.preview;
+      const lift = z.owner !== undefined ? GuidePx + GuideGapPx : 0;
+      pill.textContent = `${z.label}: ${z.reason}`;
+      pill.style.left = px(at.x + at.width / 2 - o.origin.x);
+      pill.style.top = px(Math.max(o.origin.y, at.y - lift - 26) - o.origin.y);
+    }
+    if (appearing) {
+      // One read, so the place is taken without the motion; then the motion back.
+      void preview.offsetWidth;
+      preview.style.transition = '';
+      pill.style.transition = '';
+    }
+  }
+
+  /** A window at the pointer (24 px left of it, 12 above), kept in the main area. */
+  #follow(x: number, y: number): void {
+    const o = this.#o!;
+    const m = o.main;
+    const f = this.float;
+    f.width = Math.min(o.windowSize.width, m.width);
+    f.height = Math.min(o.windowSize.height, m.height);
+    f.x = Math.max(m.x, Math.min(m.x + m.width - f.width, x - 24));
+    f.y = Math.max(m.y, Math.min(m.y + m.height - f.height, y - 12));
+    this.#place(this.#parts.preview, f.x, f.y, f.width, f.height);
+    const pill = this.#parts.pill.style;
+    pill.left = px(f.x + f.width / 2 - o.origin.x);
+    pill.top = px(f.y + 6 - o.origin.y);
+  }
+
+  #place(el: HTMLElement, x: number, y: number, width: number, height: number): void {
+    const o = this.#o!;
+    el.style.left = px(x - o.origin.x);
+    el.style.top = px(y - o.origin.y);
+    el.style.width = px(width);
+    el.style.height = px(height);
+  }
+
+  /** The drag is over: nothing shows. */
+  end(): void {
+    const { root, marks, preview, pill, ghost } = this.#parts;
+    this.#o = undefined;
+    this.#guides = [];
+    this.#current = -1;
+    this.#lit = -1;
+    this.#owner = null;
+    root.hidden = true;
+    root.removeAttribute('data-refused');
+    root.setAttribute('data-zone', 'none');
+    marks.replaceChildren();
+    preview.hidden = true;
+    pill.hidden = true;
+    ghost.hidden = true;
+  }
+}
+
+const Pictograms = new Map<string, string>();
+
+/**
+ * A guide's pictogram (docking L3): a 20 px frame with the landing part filled (a split's half, the whole with a tab for
+ * a join, a small window, an edge's column or band, the rail's buttons and its slot), in `currentColor`. Made once each.
+ */
+function pictogram(p: DockPictogram | undefined): string {
+  const key = p ?? '';
+  let svg = Pictograms.get(key);
+  if (svg !== undefined) return svg;
+  const fill = (x: number, y: number, w: number, h: number) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor" fill-opacity="0.55"/>`;
+  const parts: Record<string, string> = {
+    left: fill(2, 2, 8, 16),
+    right: fill(10, 2, 8, 16),
+    top: fill(2, 2, 16, 8),
+    bottom: fill(2, 10, 16, 8),
+    join: `${fill(2, 6, 16, 12)}<rect x="3" y="3" width="6" height="3" rx="1" fill="currentColor"/>`,
+    window: `${fill(6, 6, 9, 8)}<rect x="6" y="6" width="9" height="2" fill="currentColor"/>`,
+    rail:
+      '<rect x="13.5" y="3" width="3" height="3" rx="0.5" fill="currentColor"/>' +
+      '<rect x="13.5" y="7.5" width="3" height="3" rx="0.5" fill="currentColor"/>' +
+      '<rect x="13" y="12" width="4" height="4" rx="0.5" fill="none" stroke="currentColor" stroke-dasharray="1.5 1"/>' +
+      '<line x1="12" y1="2" x2="12" y2="18" stroke="currentColor"/>',
+    'edge-left': fill(2, 2, 5, 16),
+    'edge-right': fill(13, 2, 5, 16),
+    'edge-bottom': fill(2, 13, 16, 5),
+  };
+  const dash = p === 'window' ? ' stroke-dasharray="2 2"' : '';
+  svg =
+    `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">` +
+    `<rect x="1.5" y="1.5" width="17" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"${dash}/>` +
+    `${parts[key] ?? ''}</svg>`;
+  Pictograms.set(key, svg);
+  return svg;
+}

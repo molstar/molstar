@@ -1,0 +1,331 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { classes } from './_generated/dock.module.css.js';
+import { Icon } from '../components/icon/icon.js';
+import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
+import { type DockSource, dockBoxes, dockSource } from './dock-read.js';
+import { DockOverlay } from './dock-overlay.js';
+import { type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
+import { DefaultWindowSize, type DockTarget, findGroup, type Rect, type ViewRef } from './layout.js';
+import type { ShellModel } from './shell-model.js';
+import { shownViews } from './view-helpers.js';
+
+// Every move of a view as one drag onto a target (shell §3.10, docking L4): a press on a tab, a docked view's header, a
+// rail button or a group header's empty part, moved past `DragSlopPx` (a long press on touch), shows the targets; the
+// drop is one `move` of the person's. Pointer events, never HTML5 drag and drop (a file drop is never confused with it).
+// One delegated listener on the document, mounted with the desktop layout; the frame lane runs a frame's work.
+
+/** A press moves this far (px) before a drag starts: a click stays a click. */
+export const DragSlopPx = 4;
+/** On touch, a press held this long (ms) starts the drag (`dom/long-press`'s). */
+export const DragLongPressMs = 500;
+/** On touch, a move past this (px) before the long press is a scroll, never a drag. */
+export const DragTouchSlopPx = 10;
+
+/** A press that may become a drag. */
+interface Press {
+  readonly source: DockSource;
+  readonly pointer: number;
+  readonly x: number;
+  readonly y: number;
+  readonly touch: boolean;
+  timer?: unknown;
+}
+
+/** A drag on. */
+interface Drag {
+  readonly source: DockSource;
+  readonly pointer: number;
+  readonly zones: readonly DockZone[];
+  /** The main area at the start (client px): a window's rectangle is relative to it. */
+  readonly main: Rect;
+  /** What the drag is called: the view's title, a group's "Files and 2 more". */
+  readonly title: string;
+}
+
+/**
+ * The drag's overlay and its one listener (shell §3.10): made once with the desktop layout, the overlay shown from a
+ * drag's start to its end. Returns the overlay and the polite status that says where a drop went.
+ */
+export function DockDrag(props: { shell: ShellModel }) {
+  const { shell } = props;
+  const t = shell.labels;
+  const marks = (<div class={classes.marks} />) as HTMLElement;
+  const preview = (<div class={classes.preview} hidden />) as HTMLElement;
+  const pill = (<div class={classes.pill} hidden />) as HTMLElement;
+  const ghost = (<div class={classes.ghost} hidden />) as HTMLElement;
+  const root = (
+    <div class={classes.overlay} hidden aria-hidden="true" data-msui-dock="" data-zone="none">
+      {marks}
+      {preview}
+      {pill}
+      {ghost}
+    </div>
+  ) as HTMLElement;
+  const live = (<div class={classes.live} role="status" aria-live="polite" />) as HTMLElement;
+  const overlay = new DockOverlay({ root, marks, preview, pill, ghost });
+  const doc = root.ownerDocument;
+  const win = doc.defaultView;
+
+  let press: Press | undefined;
+  let drag: Drag | undefined;
+  /** The pointer's last place (client px), read by the frame. */
+  const at = { x: 0, y: 0 };
+  /** The click the browser sends after a drop is the drag's, not the tab's (it would select or fold). */
+  let swallowClick = false;
+
+  const shellRoot = () => root.closest<HTMLElement>('[data-msui-shell]');
+  const say = (text: string) => {
+    live.textContent = text;
+  };
+  const viewsOf = (d: DockDragged): readonly ViewRef[] =>
+    d.kind === 'view' ? [d.ref] : (findGroup(shell.layout.value, d.id)?.group.views ?? []);
+  const movable = (d: DockDragged) => {
+    const views = viewsOf(d);
+    return views.length > 0 && views.every((v) => shell.mayMove(v));
+  };
+  const titleOf = (d: DockDragged): string => {
+    if (d.kind === 'view') return shell.paneTitle(d.ref).value;
+    const g = findGroup(shell.layout.value, d.id)?.group;
+    const shown = shownViews(shell, g);
+    const lead = g?.active ?? shown[0];
+    return t.dockGroup(lead ? shell.paneTitle(lead).value : '', Math.max(0, shown.length - 1));
+  };
+
+  // The frame lane: a move offers a tick; the frame runs the hit test and the overlay's writes once.
+  const tick = frameState(0);
+  let ticks = 0;
+  watch([tick], () => {
+    if (drag) overlay.frame(at.x, at.y);
+  });
+
+  const endPress = () => {
+    if (press?.timer !== undefined) DomHost.clearTimeout(press.timer);
+    press = undefined;
+  };
+
+  /** The press becomes a drag: the boxes read once, the targets made, the overlay shown. */
+  const begin = (p: Press, x: number, y: number) => {
+    endPress();
+    const host = shellRoot();
+    if (!host) return;
+    const { dragged } = p.source;
+    const boxes = dockBoxes(shell, host);
+    const zones = dockTargets(shell.layout.value, dragged, boxes, {
+      rules: { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves },
+      labels: t,
+      title: (r) => shell.paneTitle(r).value,
+      windowSize: (r) => shell.view(r)?.size,
+    });
+    const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
+    const def = lead ? shell.view(lead) : undefined;
+    drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged) };
+    const o = root.getBoundingClientRect();
+    const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
+    const outlines = boxes.groups.filter((g) => g.id !== draggedGroup).map((g) => g.box);
+    if (boxes.content) outlines.push(boxes.content);
+    if (boxes.rail) outlines.push(boxes.rail.box);
+    ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{drag.title}</span>) as Node);
+    overlay.begin({
+      zones,
+      origin: { x: o.left, y: o.top },
+      outlines,
+      main: boxes.main,
+      windowSize: (lead && shell.view(lead)?.size) || DefaultWindowSize,
+      windowLabel: t.dockWindow,
+      floatOutside: shell.dropOutside === 'float',
+    });
+    at.x = x;
+    at.y = y;
+    overlay.frame(x, y);
+  };
+
+  /** Ends a drag or a press with nothing moved. */
+  const cancel = (said = false) => {
+    endPress();
+    if (!drag) return;
+    drag = undefined;
+    overlay.end();
+    if (said) say(t.moveCancelled);
+  };
+
+  /** The drop (docking L4): the target's `move`, the person's (one undo step); a refused one moves nothing. */
+  const drop = (x: number, y: number) => {
+    const d = drag;
+    if (!d) return;
+    at.x = x;
+    at.y = y;
+    overlay.frame(x, y);
+    const z = overlay.zone;
+    const floating = overlay.floating;
+    const f = overlay.float;
+    drag = undefined;
+    overlay.end();
+    let target: DockTarget | undefined;
+    let where = '';
+    if (floating) {
+      const m = d.main;
+      target = { kind: 'float', rect: { x: f.x - m.x, y: f.y - m.y, width: f.width, height: f.height } };
+      where = t.dockWindow;
+    } else if (z && !z.refused) {
+      target = z.target;
+      where = z.label;
+    } else if (z?.reason) return say(z.reason);
+    if (!target) return;
+    const { dragged } = d.source;
+    const refused =
+      dragged.kind === 'view'
+        ? shell.move(dragged.ref, target, { by: 'person' })
+        : shell.moveGroup(dragged.id, target, { by: 'person' });
+    if (refused) {
+      const who = refused.ref ? shell.paneTitle(refused.ref).value : d.title;
+      if (refused.refused === 'standsAlone') say(t.standsAlone(who));
+      else if (refused.refused === 'cannotMove') say(t.cannotMove(who));
+      else if (refused.refused === 'layoutLocked') say(t.layoutLocked);
+      return;
+    }
+    say(t.moved(d.title, where));
+    const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
+    if (lead) focusView(lead);
+  };
+
+  /** The moved view has the focus in its group: its tab, its rail button, or its frame's first control. */
+  const focusView = (ref: ViewRef) => {
+    flush();
+    const host = shellRoot();
+    const frame = [...(host?.querySelectorAll<HTMLElement>('[data-msui-view]') ?? [])].find(
+      (f) => f.getAttribute('data-msui-view') === ref,
+    );
+    const title = shell.view(ref)?.title;
+    const tab = frame?.querySelector<HTMLElement>('header [role="tab"][aria-selected="true"]');
+    const rail = [...(host?.querySelectorAll<HTMLElement>('nav [data-rail-button]') ?? [])].find(
+      (b) => b.getAttribute('aria-label') === title,
+    );
+    const first = frame ? focusables(frame)[0] : undefined;
+    (tab ?? rail ?? first)?.focus({ preventScroll: true });
+  };
+
+  on<PointerEvent>(
+    doc,
+    'pointerdown',
+    (e) => {
+      swallowClick = false;
+      if (drag) {
+        // Another button or finger mid-drag cancels it.
+        if (e.pointerId !== drag.pointer || e.button !== 0) cancel(true);
+        return;
+      }
+      // Another finger while one is pressed: not this press's.
+      if (press && e.pointerId !== press.pointer) return;
+      endPress();
+      if (e.button !== 0) return;
+      const host = shellRoot();
+      const target = eventTarget(e);
+      if (!host || !(target instanceof Element) || !host.contains(target)) return;
+      if (shell.locked.value) return;
+      const source = dockSource(shell, host, target);
+      // A fixed view (not chosen, docking L1) starts no drag: its press stays a click.
+      if (!source || !movable(source.dragged)) return;
+      // A window's header moves its window (its own drag, shell §3.4).
+      if (source.window) return;
+      // A header's text is no selection.
+      if (source.header) e.preventDefault();
+      const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      const p: Press = { source, pointer: e.pointerId, x: e.clientX, y: e.clientY, touch };
+      press = p;
+      if (touch) p.timer = DomHost.setTimeout(() => press === p && begin(p, p.x, p.y), DragLongPressMs);
+    },
+    { capture: true },
+  );
+  const view = win ?? doc;
+  on<PointerEvent>(
+    view,
+    'pointermove',
+    (e) => {
+      const p = press;
+      if (p && !drag && e.pointerId === p.pointer) {
+        const d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+        // On touch, a move before the long press is a scroll.
+        if (p.touch) {
+          if (d > DragTouchSlopPx) endPress();
+          return;
+        }
+        if (d < DragSlopPx) return;
+        begin(p, e.clientX, e.clientY);
+      }
+      if (!drag || e.pointerId !== drag.pointer) return;
+      e.preventDefault();
+      // Leaving the window cancels.
+      if (win && (e.clientX < 0 || e.clientY < 0 || e.clientX >= win.innerWidth || e.clientY >= win.innerHeight)) {
+        cancel(true);
+        return;
+      }
+      at.x = e.clientX;
+      at.y = e.clientY;
+      tick.offer(++ticks);
+    },
+    { capture: true },
+  );
+  on<PointerEvent>(
+    view,
+    'pointerup',
+    (e) => {
+      if (press && e.pointerId === press.pointer) endPress();
+      if (!drag || e.pointerId !== drag.pointer) return;
+      swallowClick = true;
+      DomHost.setTimeout(() => {
+        swallowClick = false;
+      }, 0);
+      drop(e.clientX, e.clientY);
+    },
+    { capture: true },
+  );
+  on<PointerEvent>(
+    view,
+    'pointercancel',
+    (e) => {
+      if ((press && e.pointerId === press.pointer) || (drag && e.pointerId === drag.pointer)) cancel(!!drag);
+    },
+    { capture: true },
+  );
+  on<MouseEvent>(
+    view,
+    'click',
+    (e) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    { capture: true },
+  );
+  on<KeyboardEvent>(
+    view,
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || !drag) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancel(true);
+    },
+    { capture: true },
+  );
+  if (win) on(win, 'blur', () => cancel(!!drag));
+  on<MouseEvent>(doc.documentElement, 'mouseleave', (e) => {
+    if (drag && !e.relatedTarget) cancel(true);
+  });
+  onCleanup(() => cancel());
+
+  return (
+    <>
+      {root}
+      {live}
+    </>
+  );
+}

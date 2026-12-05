@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { domView } from '../../dom/index.js';
 import {
   type DockBoxes,
   type DockDragged,
@@ -17,7 +18,7 @@ import {
 } from '../dock-targets.js';
 import { findView, type Rect, railGroup, type ShellLayout, type ViewMoves } from '../layout.js';
 import { DefaultShellLabels } from '../shell-labels.js';
-import { ShellModel } from '../shell-model.js';
+import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 // The targets a drag offers (shell §3.10, docking L3), over a fixed geometry: a shell 1000 × 600; the left group 0–240
 // (its tabs a row on top, 90 px each); the main area 240–620 (the content in it); the rail's group 620–960; the rail
@@ -27,11 +28,11 @@ const R = (x: number, y: number, width: number, height: number): Rect => ({ x, y
 const Shell = R(0, 0, 1000, 600);
 const Main = R(240, 0, 380, 600);
 
-const view = (id: string, extra: object = {}) => ({
+const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
   title: id[0].toUpperCase() + id.slice(1),
   icon: 'file',
-  render: () => () => {},
+  render: domView(() => document.createElement('div')),
   ...extra,
 });
 
