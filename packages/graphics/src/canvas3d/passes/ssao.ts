@@ -516,18 +516,7 @@ export class SsaoPass {
       ValueCell.update(this.renderable.values.dMultiScale, multiScale);
     }
 
-    if (props.multiScale.name === 'on') {
-      const mp = getMultiScaleProps(props.multiScale.params);
-      const spacing = mp.spacing;
-      const levelCount = getLevelCount(mp.reach, spacing);
-      if (this.renderable.values.dLevels.ref.value !== levelCount) {
-        needsUpdateSsao = true;
-
-        ValueCell.update(this.renderable.values.dLevels, levelCount);
-      }
-      ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
-      ValueCell.updateIfChanged(this.renderable.values.uSpacing, spacing);
-    } else {
+    if (!multiScale) {
       ValueCell.updateIfChanged(this.renderable.values.uRadius, Math.pow(2, props.radius) * camera.scale);
     }
     ValueCell.updateIfChanged(this.renderable.values.uBias, props.bias);
@@ -621,11 +610,20 @@ export class SsaoPass {
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
 
     if (props.multiScale.name === 'on') {
+      const mp = getMultiScaleProps(props.multiScale.params);
+      const levelCount = getLevelCount(mp.reach, mp.spacing);
+      if (this.renderable.values.dLevels.ref.value !== levelCount) {
+        needsUpdateSsao = true;
+
+        ValueCell.update(this.renderable.values.dLevels, levelCount);
+      }
+      ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
+      ValueCell.updateIfChanged(this.renderable.values.uSpacing, mp.spacing);
+
       // the frame the field of view spans (`Camera.getFrame`), not the drawn part of a crop: the pixel sizes are the
       // projection's, of the frame
       const frameHeight = Camera.getFrame(tmpFrame, camera).height;
       const frameCssHeight = (frameHeight > 0 ? frameHeight : h) / this.graphics.pixelRatio;
-      const mp = getMultiScaleProps(props.multiScale.params);
       const levelWindow = getLevelWindow(mp.reach, mp.spacing, texelsPerCssPixel, frameCssHeight);
       ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
       ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
@@ -634,15 +632,11 @@ export class SsaoPass {
     // multi-scale levels are chosen by their size on screen, so is the blur: its taps within a size on screen
     // (`BlurMaxCssPixels`), not within a view space distance, and a depth bias that grows on sloped surfaces (to about
     // 63°) rather than a fixed one (far away a pixel is wider than it)
-    const multiScaleBlur = props.multiScale.name === 'on';
-    const blurMaxDistance = multiScaleBlur ? MaxBlurBound : BlurMaxDistance;
-    const blurMaxTexels = multiScaleBlur ? Math.max(BlurMinTexels, BlurMaxCssPixels * texelsPerCssPixel) : MaxBlurBound;
-    const blurDepthSlope = multiScaleBlur ? 2 : 0;
-    for (const r of [this.blurFirstPassRenderable, this.blurSecondPassRenderable]) {
-      ValueCell.updateIfChanged(r.values.uBlurMaxDistance, blurMaxDistance);
-      ValueCell.updateIfChanged(r.values.uBlurMaxTexels, blurMaxTexels);
-      ValueCell.updateIfChanged(r.values.uBlurDepthSlope, blurDepthSlope);
-    }
+    const blurMaxDistance = multiScale ? MaxBlurBound : BlurMaxDistance;
+    const blurMaxTexels = multiScale ? Math.max(BlurMinTexels, BlurMaxCssPixels * texelsPerCssPixel) : MaxBlurBound;
+    const blurDepthSlope = multiScale ? 2 : 0;
+    updateBlurBounds(this.blurFirstPassRenderable.values, blurMaxDistance, blurMaxTexels, blurDepthSlope);
+    updateBlurBounds(this.blurSecondPassRenderable.values, blurMaxDistance, blurMaxTexels, blurDepthSlope);
 
     if (needsUpdateSsao) {
       this.renderable.update();
@@ -907,6 +901,17 @@ function getSsaoBlurRenderable(
   const renderItem = ctx.createComputeRenderItem('triangles', SsaoBlurShaderCode, schema, values);
 
   return createComputeRenderable(renderItem, values);
+}
+
+function updateBlurBounds(
+  values: Values<typeof SsaoBlurSchema>,
+  maxDistance: number,
+  maxTexels: number,
+  slope: number,
+) {
+  ValueCell.updateIfChanged(values.uBlurMaxDistance, maxDistance);
+  ValueCell.updateIfChanged(values.uBlurMaxTexels, maxTexels);
+  ValueCell.updateIfChanged(values.uBlurDepthSlope, slope);
 }
 
 function getBlurKernel(kernelSize: number): number[] {
