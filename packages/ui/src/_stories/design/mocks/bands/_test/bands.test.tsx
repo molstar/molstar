@@ -160,3 +160,41 @@ describe('fit and size', () => {
     expect(height(c, 'track')).toBe(TrackFit(3));
   });
 });
+
+describe('little chrome and fold', () => {
+  const end = (c: Element, id: string) => band(c, id).querySelector<HTMLElement>('[data-band-end]')!;
+
+  it('shows the title, menu and fold at its end on hover or focus, and the menu on a right-click', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    expect(band(c, 'track').querySelector('header, [role="heading"]')).toBeNull();
+    expect(end(c, 'track').hasAttribute('data-shown')).toBe(false);
+    band(c, 'track').dispatchEvent(new PointerEvent('pointerenter'));
+    flush();
+    expect(end(c, 'track').hasAttribute('data-shown')).toBe(true);
+    band(c, 'track').dispatchEvent(new PointerEvent('pointerleave'));
+    flush();
+    expect(end(c, 'track').hasAttribute('data-shown')).toBe(false);
+    end(c, 'track').querySelector<HTMLElement>('[data-band-menu]')!.focus();
+    flush();
+    expect(end(c, 'track').hasAttribute('data-shown')).toBe(true);
+    rightClick(band(c, 'scale'));
+    expect(rows().map((r) => r.textContent)).toContain('Fold');
+  });
+
+  it('folds to one 24 px line along its edge, never gone, and unfolds', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    click(band(c, 'track').querySelector('[data-band-fold="fold"]')!);
+    expect(px(band(c, 'track'), 'height')).toBe(24);
+    expect(band(c, 'track').querySelector('[data-fold-line]')!.textContent).toContain('Track');
+    expect(band(c, 'track').querySelector('[data-track]')).toBeNull();
+    // the colour bar, upright, folds to a 24 px column
+    rightClick(band(c, 'colourBar'));
+    click(row('Fold'));
+    expect(px(band(c, 'colourBar'), 'width')).toBe(24);
+    click(band(c, 'track').querySelector('[data-band-fold="unfold"]')!);
+    expect(px(band(c, 'track'), 'height')).toBe(TrackFit(2));
+    expect(band(c, 'track').querySelector('[data-track]')).not.toBeNull();
+  });
+});

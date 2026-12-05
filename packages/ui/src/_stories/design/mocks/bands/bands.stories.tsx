@@ -83,3 +83,21 @@ export const FitAndSize: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Little chrome and fold (D10). A band has no header: hover it (or Tab into it) and its title, its menu (⋯) and its
+ * fold show at its end; a right-click anywhere on it opens the same menu (Fold, Over or Push, Move to, Remove). Fold it:
+ * it becomes one 24 px line along its edge, its title and an unfold button, never gone (the Colour bar folds to a 24 px
+ * column).
+ */
+export const ChromeAndFold: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>
+          No header: the title, menu and fold show at the band's end on hover or focus; folded, one 24 px line.
+        </Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+      </div>
+    )),
+};

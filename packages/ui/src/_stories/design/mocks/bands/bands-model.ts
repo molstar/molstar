@@ -53,6 +53,8 @@ export interface BandData {
   readonly mode: Mode;
   /** A size the person set by a drag on its inner edge (kept with the layout); undefined: it fits its content. */
   readonly kept?: number;
+  /** Folded: one line along its edge (its title and its fold button), never gone. */
+  readonly folded?: boolean;
 }
 
 export type Mode = 'over' | 'push';
@@ -160,6 +162,11 @@ export class BandsModel {
     this.#write(id, { mode });
   }
 
+  /** Folds it to one line along its edge, or unfolds it to its size. */
+  fold(id: string, folded: boolean): void {
+    this.#write(id, { folded });
+  }
+
   /** Removed: off the content; Put back lays it at its edge again. */
   remove(id: string): void {
     this.#write(id, { where: 'off' });
@@ -175,6 +182,7 @@ export class BandsModel {
 
   /** A band's size across its edge. */
   sizeOf(b: BandData, area: { width: number; height: number }): number {
+    if (b.folded) return FoldLine;
     return Math.min(b.kept ?? b.content, this.maxOf(b, area));
   }
 

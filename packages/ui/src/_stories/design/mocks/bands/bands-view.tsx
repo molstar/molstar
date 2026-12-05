@@ -198,9 +198,11 @@ export function bandMenu(ctx: Ctx, id: string): ContextMenuItem[] {
     ['push', 'Pushing it'],
   ];
   const items: ContextMenuItem[] = [
+    { id: 'fold', label: b.folded ? 'Unfold' : 'Fold', run: () => model.fold(id, !b.folded) },
     ...modes.map(([m, label], i) => ({
       id: m,
       label,
+      separated: m === 'over',
       checked: b.mode === m,
       run: () => model.setMode(id, m),
     })),
@@ -232,6 +234,9 @@ const fadeStyle: Record<Edge, string> = {
   left: `top: 0; bottom: 0; left: 100%; width: ${Fade}px; background: linear-gradient(to right, var(--msui-stage-color), transparent);`,
   right: `top: 0; bottom: 0; right: 100%; width: ${Fade}px; background: linear-gradient(to left, var(--msui-stage-color), transparent);`,
 };
+
+const foldGlyph: Record<Edge, string> = { top: '▴', bottom: '▾', left: '◂', right: '▸' };
+const unfoldGlyph: Record<Edge, string> = { top: '▾', bottom: '▴', left: '▸', right: '◂' };
 
 const handleStyle: Record<Edge, string> = {
   top: 'left: 0; right: 0; bottom: -3px; height: 6px; cursor: row-resize;',
@@ -297,43 +302,93 @@ function BandView(props: { ctx: Ctx; id: string }) {
       <ColourBarContent />
     );
 
+  // Little chrome (D10): no header; the title, the menu and the fold at its end on hover or focus (and while its menu
+  // is open), the menu on a right-click too.
+  const hovered = new State(false);
+  const focused = new State(false);
+  const menuOpen = new State(false);
+  const chrome = derive([hovered, focused, menuOpen, data], (h, f, m, d) => (h || f || m) && !d.folded);
+  const openMenu = (open: (onClose: () => void) => void) => {
+    menuOpen.set(true);
+    open(() => menuOpen.set(false));
+  };
+  const plain = 'border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 4px; font: inherit;';
   const menuButton = (
     <button
       type="button"
       data-band-menu=""
       aria-haspopup="menu"
       aria-label={`${title} menu`}
-      style="border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 4px; font: inherit;"
-      onClick={() => openMenuBelow(ctx.menuRoot(), menuButton, bandMenu(ctx, id))}
+      style={plain}
+      onClick={() => openMenu((onClose) => openMenuBelow(ctx.menuRoot(), menuButton, bandMenu(ctx, id), onClose))}
     >
       ⋯
     </button>
   ) as HTMLElement;
+  const foldButton = (folded: boolean) => (
+    <button
+      type="button"
+      data-band-fold={folded ? 'unfold' : 'fold'}
+      aria-label={`${folded ? 'Unfold' : 'Fold'} ${title}`}
+      style={plain}
+      onClick={() => model.fold(id, !folded)}
+    >
+      {derive(edge, (e) => (folded ? unfoldGlyph[e] : foldGlyph[e]))}
+    </button>
+  );
 
   return (
     <div
       data-band={id}
       data-edge={edge}
+      data-folded={derive(data, (d) => (d.folded ? '' : undefined))}
       data-msui-theme={derive(stage.ink, (i) => i.theme)}
       style={derive(box, (b) => (b ? `position: absolute; ${rectStyle(b.rect)}` : 'display: none;'))}
+      onPointerEnter={() => hovered.set(true)}
+      onPointerLeave={() => hovered.set(false)}
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={(e: FocusEvent) =>
+        focused.set(!!(e.relatedTarget as Node | null) && (e.currentTarget as Node).contains(e.relatedTarget as Node))
+      }
       onContextMenu={(e: MouseEvent) => {
         e.preventDefault();
-        openContextMenu(ctx.menuRoot(), { x: e.clientX, y: e.clientY }, bandMenu(ctx, id));
+        openMenu((onClose) =>
+          openContextMenu(ctx.menuRoot(), { x: e.clientX, y: e.clientY }, bandMenu(ctx, id), onClose),
+        );
       }}
     >
       <div
         data-band-body=""
         style={derive(data, (d) =>
           [
-            'position: absolute; inset: 0; overflow: auto; background: var(--msui-stage-color); color: var(--msui-text);',
+            'position: absolute; inset: 0; background: var(--msui-stage-color); color: var(--msui-text);',
+            d.folded ? 'overflow: hidden;' : 'overflow: auto;',
             // pushing: a pane, its hairline on its inner edge
             d.mode === 'push' ? `box-shadow: inset ${hairline[d.edge]} var(--msui-line-strong, var(--msui-line));` : '',
           ].join(' '),
         )}
       >
-        {content}
+        <Show when={derive(data, (d) => !!d.folded)} fallback={() => content}>
+          {() => (
+            // folded: one line along its edge, its title and its fold button (upright at the left or the right)
+            <div
+              data-fold-line=""
+              style={derive(edge, (e) =>
+                [
+                  'display: flex; align-items: center; gap: 4px; font-size: var(--msui-text-xs); color: var(--msui-text-muted);',
+                  e === 'top' || e === 'bottom'
+                    ? 'height: 100%; padding: 0 4px 0 8px; justify-content: space-between;'
+                    : 'width: 100%; height: 100%; flex-direction: column; padding: 8px 0 4px; justify-content: space-between; writing-mode: vertical-rl;',
+                ].join(' '),
+              )}
+            >
+              <span>{title}</span>
+              {foldButton(true)}
+            </div>
+          )}
+        </Show>
       </div>
-      <ResizeHandle ctx={ctx} id={id} edge={edge} />
+      <Show when={derive(data, (d) => !d.folded)}>{() => <ResizeHandle ctx={ctx} id={id} edge={edge} />}</Show>
       <Show when={derive(data, (d) => (d.mode === 'over' ? d.edge : undefined))}>
         {(e) => (
           // Over: the backdrop fades out past the content over 24 px; the faded part lets the pointer through.
@@ -342,17 +397,21 @@ function BandView(props: { ctx: Ctx; id: string }) {
       </Show>
       <div
         data-band-end=""
-        style={derive(edge, (e) =>
+        data-shown={derive(chrome, (c) => (c ? '' : undefined))}
+        style={derive([edge, chrome], (e, c) =>
           [
             'position: absolute; z-index: 1; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 6px; height: 20px;',
             'border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); color: var(--msui-text);',
             'font-size: var(--msui-text-xs); white-space: nowrap; box-shadow: 0 0 0 1px var(--msui-line);',
+            'transition: opacity 120ms ease;',
+            c ? 'opacity: 1;' : 'opacity: 0; pointer-events: none;',
             e === 'top' || e === 'bottom' ? 'right: 4px; top: 2px;' : 'right: 2px; bottom: 4px;',
           ].join(' '),
         )}
       >
         <span data-band-title="">{title}</span>
         {menuButton}
+        {foldButton(false)}
       </div>
     </div>
   );
