@@ -1,16 +1,16 @@
 # State: slice-1   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold`   Head: `052de8e42`
+Branch: `ui/scaffold`   Head: `cded8fa53`
 
 ## Where it stands
 
 Every lane is merged (SPLIT `084d8ceb5`, BUGS `1128babe4`, LAYOUT `b25916bc2`, RESETS `69c8a06d7`, FOLDS `3e48e224f`,
 DRAG `c7ba9defa`, MOVE-TO `c04369ea4`), each reviewed by a second agent and its findings fixed. The docking mock is
-deleted. GATE 2 agreed (question 3 by the authors' words: views the person cannot remove). REMOVABLE and FIXES merged (`052de8e42`). The novice pass runs; the measurements are taken (the shell view +60 kB minified against +8 kB: the authors' call at FINALIZE).
+deleted. GATE 2 agreed (question 3 by the authors' words: views the person cannot remove). REMOVABLE, FIXES and FIXES-2 merged (`cded8fa53`); the novice pass placed; the fold-back merged (B1–B6 in `_method/`). LAZY-DRAG runs (the authors' size decision).
 
 ## In progress
 
-- 2026-12-05: the novice pass, fast (Sonnet), on `ui/scaffold` read-only (Storybook port 6041, the app 6042), its own browser tab.
+- 2026-12-05: LAZY-DRAG, fast (Sonnet), worktree `.claude/worktrees/ui-lazy-drag`, branch `ui/lazy-drag`.
 
 ## Owners
 
@@ -20,8 +20,8 @@ deleted. GATE 2 agreed (question 3 by the authors' words: views the person canno
 
 ## Next
 
-1. The novice pass's report; its bugs reproduced, placed in `fixes.md` or carried.
-2. FINALIZE: the measurements' decision, `foldback.md` with the authors' decision, the record, slice-2's plan.
+1. LAZY-DRAG's report; check; merge; tick the measurements.
+2. FINALIZE: the record, `state.md`'s closing line, slice-2's plan; the merged lanes' worktrees removed.
 
 ## Blockers and open questions
 

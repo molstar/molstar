@@ -169,3 +169,5 @@ FIXES after GATE 2.
 Re-planned 2026-12-05: Gate 0 agreed, its six questions as recommended (the authors: "we can skip foldback for this. and continue").
 
 Re-planned 2026-12-05: three lanes at once where they do not overlap (the authors: "you can run all 3 if they don't oveerlap"): D11's model and commands split from MOVE-TO into **RESETS** (fast), beside FOLDS and DRAG; MOVE-TO keeps Move to and every menu row, after FOLDS and DRAG.
+
+Re-planned 2026-12-05: the measurements found the shell view +60 kB minified against +8 kB; the authors: "Lazy-load the drag (Recommended)": lane **LAZY-DRAG** loads the drag on its first use and sets the shell view's budget at what it measures (a `size` case); the novice pass's items ran as **FIXES-2**.

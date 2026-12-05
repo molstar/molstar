@@ -75,7 +75,9 @@ loop's).>
 <!-- Budgets, not wishes: each bundle's expected growth a stage, as a number from its designs ("not grown" only where
      nothing is added); each time and allocation target with its path and its test, measured at the stage that builds
      the path. Each row names a runnable command; where none exists, writing it is an item of this plan, before the
-     lane that grows the number. -->
+     lane that grows the number. A bundle's budget is set from its design (the mock's parts) at the design gate, or
+     re-set, measured, at the first drawing lane's merge; never carried from a guess made before the design (a +8 kB
+     guess met +60 kB). -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|

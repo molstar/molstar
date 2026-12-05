@@ -46,7 +46,9 @@ rule>. Hot files never staged: <the lockfile, manifests, configs, the work folde
 declare what you need in the report. <What stops the lane: a change past the agreed surface of a base library.> Write
 only in your worktree and your own temporary space. Never touch the network.
 
-**Checks**, each its own command, green only on exit 0 with a non-zero test count: <the tests at the tiers the plan
+**Checks**, each its own command, green only on exit 0 with a non-zero test count; the type check rebuilt once with
+`--force` at the lane's start (a worktree's incremental build is stale: three lanes saw false reds); the workspace's
+export check for the files the lane adds, the entries it needs named in the report (the orchestrator adds them): <the tests at the tiers the plan
 names, the type check, lint, format, the performance representative, the size check, the scaffold's checks>. Already red
 at the base (the orchestrator ran each command there before the lane started): name it in the report, don't fix it
 unless it is in scope (the orchestrator gives it an owner at the next

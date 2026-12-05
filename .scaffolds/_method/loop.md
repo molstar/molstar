@@ -18,6 +18,8 @@ fold-back it applies ("the <previous> slice's loop with its fold-back, B1–Bn, 
 (plan, Order and parallelism): never two lanes in one file, never two on <the parts one lane owns at a time>, never
 two heavy test runs at once.
 
+- **A lane that needs another's unmerged work merges that branch** rather than wait; the other merges first, and the
+  brief says so (two lanes so landed with no rework).
 - **Every agent counts**: a lane's reviewer and fix round count as that lane, and so does every other agent the
   orchestrator runs (a review of designs, a measurement, a draft). Before starting one, the orchestrator lists what
   runs, with start times, in `state.md`'s In progress, and takes a finished one off it.
@@ -93,8 +95,12 @@ two heavy test runs at once.
      new person-facing string. Look items
      are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
      jsdom alone. A look item names its controls, and the look uses each in a fresh tab of the built app; reading the
-     code or the tests never proves one (two "done" items were broken, Struct* slice-5).
-   - **review**: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
+     code or the tests never proves one (two "done" items were broken, Struct* slice-5). A story that shows a
+     command's control has a smoke test running it through the real keymap (an undo key was dead in every story of a
+     slice whose model tests passed).
+   - **review**, of every lane that adds behaviour, whatever its tests say (four lanes with green tests held 26 bugs a
+     review found); a lane of a few lines (one option, a short fix list) may be read by the orchestrator instead, who
+     says so in its findings row: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
      once on the parent (a "red on parent" checked, not read), given the diff, the designs and the screenshots,
      never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
      touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
