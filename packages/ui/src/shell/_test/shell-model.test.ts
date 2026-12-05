@@ -673,6 +673,84 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
     });
   });
 
+  describe('commands', () => {
+    const rect = { x: 0, y: 0, width: 300, height: 200 };
+    const signal = new AbortController().signal;
+    const person = { origin: 'person' };
+    const command = (s: ShellModel, id: string) => shellCommands(s).find((c) => c.id === id)!;
+
+    it('view.reset-layout is undoable and says why nothing changed', () => {
+      const s = withLayouts();
+      const reset = command(s, 'view.reset-layout');
+      expect(reset.run({}, undefined, signal, person)).toMatchObject({
+        message: s.labels.layoutUnchanged,
+        changed: false,
+      });
+      s.move('notes', { kind: 'float', rect });
+      const floated = kept(s);
+      expect(reset.run({}, undefined, signal, person)).toEqual({
+        message: s.labels.layoutResetMessage,
+        undoable: true,
+        changed: true,
+      });
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(floated);
+    });
+
+    it('view.reset-location takes a ref (else the active pane): the person’s is checked, the app’s no origin is not', () => {
+      const s = withLayouts({ moves: 'chosen' });
+      const reset = command(s, 'view.reset-location');
+      s.move('notes', { kind: 'float', rect });
+      s.move('layers', { kind: 'float', rect });
+      expect(reset.run({ ref: 'layers' }, undefined, signal, person)).toEqual({
+        message: s.labels.cannotMove('layers'),
+        changed: false,
+      });
+      expect(reset.run({ ref: 'notes' }, undefined, signal, person)).toEqual({
+        message: s.labels.locationResetMessage('notes'),
+        undoable: true,
+        changed: true,
+      });
+      expect(reset.run({ ref: 'notes' }, undefined, signal, person)).toEqual({
+        message: s.labels.atHome('notes'),
+        changed: false,
+      });
+      expect(reset.run({ ref: 'layers' }, undefined, signal)).toMatchObject({ changed: true });
+      expect(reset.run({ ref: 'nope' }, undefined, signal)).toEqual({ message: s.labels.noSuchView, changed: false });
+      s.locked.set(true);
+      expect(reset.when!(undefined)).toBe(s.labels.layoutLocked);
+      s.locked.set(false);
+    });
+
+    it('view.layouts is a row a layout in the palette, each applying that layout, refused when locked or already so', () => {
+      const s = withLayouts();
+      const apply = command(s, 'view.layouts');
+      expect(apply.presets!(undefined)).toEqual([
+        { id: 'default', title: 'Default', values: { id: 'default' } },
+        { id: 'left', title: 'Layers left', values: { id: 'left' } },
+      ]);
+      expect(apply.when!(undefined)).toBe(true);
+      expect(apply.run({ id: 'left' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutAppliedMessage('Layers left'),
+        undoable: true,
+        changed: true,
+      });
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(apply.run({ id: 'left' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutUnchanged,
+        changed: false,
+      });
+      expect(apply.run({ id: 'x' }, undefined, signal)).toEqual({ message: s.labels.noSuchLayout, changed: false });
+      s.locked.set(true);
+      expect(apply.when!(undefined)).toBe(s.labels.layoutLocked);
+      expect(apply.run({ id: 'default' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutLocked,
+        changed: false,
+      });
+      expect(command(new ShellModel(), 'view.layouts').when!(undefined)).toBe(s.labels.noSuchLayout);
+    });
+  });
+
   describe('applyLayout', () => {
     it('lists the layouts, the first the default the shell starts from', () => {
       const s = withLayouts({ layouts: [layouts[1], layouts[0]] });

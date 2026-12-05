@@ -98,6 +98,17 @@ export interface ShellLabels {
   readonly paneClosedMessage: string;
   readonly resetLayoutTitle: string;
   readonly layoutResetMessage: string;
+  /** Resets (shell §2, Persistence): `view.reset-location`, `view.layouts`, and why a run changes nothing. */
+  readonly resetLocationTitle: string;
+  readonly locationResetMessage: (title: string) => string;
+  /** A view already at its place in the default layout (its row greyed with it). */
+  readonly atHome: (title: string) => string;
+  readonly noSuchView: string;
+  readonly layoutsTitle: string;
+  readonly layoutAppliedMessage: (label: string) => string;
+  readonly noSuchLayout: string;
+  /** A reset or a layout that would leave the layout as it is. */
+  readonly layoutUnchanged: string;
   /** `view.undo-layout` (docking L2, Undo): its title, what it says back, why it cannot run. */
   readonly undoLayout: string;
   readonly layoutUndoneMessage: string;
@@ -174,6 +185,14 @@ export const DefaultShellLabels: ShellLabels = {
   paneClosedMessage: 'Pane closed',
   resetLayoutTitle: 'Reset the layout',
   layoutResetMessage: 'Layout reset',
+  resetLocationTitle: 'Reset the location of a view',
+  locationResetMessage: (title) => `${title} is back at its place`,
+  atHome: (title) => `${title} is at its place`,
+  noSuchView: 'No such view',
+  layoutsTitle: 'Apply a layout',
+  layoutAppliedMessage: (label) => `Layout: ${label}`,
+  noSuchLayout: 'No such layout',
+  layoutUnchanged: 'The layout is already so',
   undoLayout: 'Undo the layout change',
   layoutUndoneMessage: 'Layout change undone',
   nothingToUndo: 'No layout change to undo',
