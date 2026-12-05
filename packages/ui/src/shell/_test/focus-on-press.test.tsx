@@ -46,25 +46,33 @@ function mount(options: ShellOptions = {}) {
   return m;
 }
 
-/** A press in the browser's order; `prevent` is the app's pointerdown handler preventing its default (a canvas's). */
-function press(target: Element, prevent = false) {
+const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
+
+/** The compatibility mousedown and its default: the focus to the nearest focusable ancestor, unless prevented. */
+function mousedown(target: Element) {
+  const md = new MouseEvent('mousedown', init);
+  target.dispatchEvent(md);
+  if (!md.defaultPrevented) {
+    target
+      .closest<HTMLElement>('a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]')
+      ?.focus();
+  }
+}
+
+/**
+ * A press in the browser's order; `prevent` is the app's pointerdown handler preventing its default (a canvas's). A
+ * mouse sends the compatibility mousedown before pointerup; a touch after it (pointerdown, pointerup, mousedown,
+ * mouseup, click).
+ */
+function press(target: Element, prevent = false, pointerType: 'mouse' | 'touch' = 'mouse') {
   const stop = (e: Event) => e.preventDefault();
   if (prevent) target.addEventListener('pointerdown', stop);
-  const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
-  const down = new PointerEvent('pointerdown', init);
+  const down = new PointerEvent('pointerdown', { ...init, pointerType });
   target.dispatchEvent(down);
   // a prevented pointerdown sends no compatibility mouse events (and so no focus by the browser)
-  if (!down.defaultPrevented) {
-    const md = new MouseEvent('mousedown', init);
-    target.dispatchEvent(md);
-    if (!md.defaultPrevented) {
-      const focusable = target.closest<HTMLElement>(
-        'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]',
-      );
-      focusable?.focus();
-    }
-  }
-  target.dispatchEvent(new PointerEvent('pointerup', init));
+  if (!down.defaultPrevented && pointerType === 'mouse') mousedown(target);
+  target.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType }));
+  if (!down.defaultPrevented && pointerType === 'touch') mousedown(target);
   if (!down.defaultPrevented) target.dispatchEvent(new MouseEvent('mouseup', init));
   target.dispatchEvent(new MouseEvent('click', init));
   if (prevent) target.removeEventListener('pointerdown', stop);
@@ -123,5 +131,16 @@ describe('focusOnPress', () => {
     press(m.q('[data-canvas]')!, true);
     expect(active()).toBe(box);
     expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('a focus the content’s own pointerdown set stays where it put it', () => {
+    const m = mount({ docking: 'over' });
+    const input = m.q<HTMLInputElement>('[data-input="files"]')!;
+    const canvas = m.q('[data-canvas]')!;
+    const focusInput = () => input.focus();
+    canvas.addEventListener('pointerdown', focusInput);
+    press(canvas, true);
+    canvas.removeEventListener('pointerdown', focusInput);
+    expect(active()).toBe(input);
   });
 });

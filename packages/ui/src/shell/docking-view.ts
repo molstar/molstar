@@ -58,15 +58,23 @@ const Group = '[role="group"][tabindex]:not([tabindex="-1"])';
  * that nothing inside takes (the canvas, a box with nothing focusable) moves the focus to its focusable group (the
  * group around the press, else the content's first), without scrolling; a press on a control is the control's. In the
  * browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it the browser's focus), then,
- * if the browser's own focus at `mousedown` lands on the main area (a press outside the group), back to the group.
+ * if the browser's own focus at `mousedown` lands on the main area (a press outside the group), back to the group. A
+ * focus the content's own `pointerdown` handlers moved (anywhere) is theirs: left where they put it.
  */
 export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
   if (!shell.focusOnPress) return;
   let pressed: HTMLElement | undefined;
+  // the focus as the press began (before the content's own handlers): one they moved is theirs, kept
+  let before: Element | null = null;
+  const began = () => {
+    before = main.ownerDocument.activeElement;
+  };
+  on(main, 'pointerdown', began, { capture: true });
   on<PointerEvent>(main, 'pointerdown', (e) => {
     pressed = undefined;
     const t = e.target;
     if (e.button !== 0 || !(t instanceof Element) || !content.contains(t)) return;
+    if (main.ownerDocument.activeElement !== before) return;
     const near = t.closest(Takes);
     const taker = near && content.contains(near) ? near : null;
     if (taker && !taker.matches(Group)) return;
