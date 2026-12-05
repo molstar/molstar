@@ -6,7 +6,6 @@
 
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
-  allGroups,
   DefaultBottomSize,
   DefaultColumnSize,
   defaultLayout,
@@ -19,16 +18,15 @@ import {
   type Refusal,
   type Rect,
   raiseWindow,
-  removeView,
   setFold,
   setRail,
   setWindowRect,
   type ShellLayout,
-  unfoldStranded,
   validateLayout,
   type ViewRef,
 } from './layout.js';
 
+import { LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
@@ -101,7 +99,6 @@ export class ShellModel {
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
   readonly #absent: State<ReadonlySet<string>>;
   readonly #layout: State<ShellLayout>;
-  readonly #defaultLayout: ShellLayout;
   /** The layers and the frame's chrome (`shell-chrome.ts`); the model reads and writes its states. */
   readonly #chrome: ShellChrome;
   readonly #card: State<OpenLayer | undefined>;
@@ -115,6 +112,7 @@ export class ShellModel {
   readonly #expanded: State<boolean>;
   /** What placing a view reads (`view-placement.ts`): the edge containers' sizes when made (`ShellOptions.sizes`). */
   readonly #placement: PlacementHost;
+  readonly #store: LayoutStore; // the layout as a value (`layout-store.ts`)
   /** The moves (`shell-moves.ts`): each builds a `DockTarget` and writes through `#setLayout`. */
   readonly #moves: ShellMoves;
   /** The person's acts (`person-acts.ts`): the chosen views, the lock, the rules, the layout's undo. */
@@ -170,8 +168,7 @@ export class ShellModel {
       },
       top: this.#top,
     };
-    this.#defaultLayout = defaultLayout();
-    this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
+    this.#layout = new State(validateLayout(options.layout) ?? defaultLayout());
     if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
@@ -202,9 +199,24 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
+    this.#store = new LayoutStore({
+      layout: this.#layout,
+      sizing: this.#sizing,
+      placement: this.#placement,
+      views: () => [...this.#views.value.values()],
+      view: (id) => this.view(id),
+      setLayout: (l) => this.#setLayout(l),
+      clearSteps: () => this.#acts.clear(),
+      forgetSession: () => {
+        this.#lastRects.clear();
+        this.#moves.clearOver();
+        this.#maximized.set(undefined);
+      },
+      embedded: () => this.#modeOption.value === 'embedded',
+    });
     const persisted = () => this.#sizing.persisted(this.#layout.value);
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
-    const acts = { layout: this.#layout, moves: (r: ViewRef) => this.view(r)?.moves, persisted, apply: this.#apply };
+    const acts = { layout: this.#layout, moves: (r: ViewRef) => this.view(r)?.moves, persisted, apply: this.#store.apply };
     this.#acts = new PersonActs(acts, options);
     this.#moves = new ShellMoves({
       layout: this.#layout,
@@ -355,56 +367,19 @@ export class ShellModel {
     });
   }
 
-  /**
-   * The layout as a value to keep (shell §2, persistence): views whose geometry is not to be remembered
-   * (`remember: false`) and instances whose key the app maps back on restore are left as they are; the app stores it.
-   */
+  /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */
   save(): ShellLayout {
-    // the person's sizes, not what a narrower shell made of them for now (`#clampSizes`)
-    let l = this.#sizing.persisted(this.#layout.value);
-    for (const ref of allGroups(l).flatMap((g) => g.views)) {
-      // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
-      const def = this.view(ref);
-      if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
-    }
-    return l;
+    return this.#store.save();
   }
 
-  /**
-   * A stored layout back (validated: another version or a wrong shape is ignored, and the current one stays); the views
-   * it does not have go to their homes. Returns whether it was taken.
-   */
+  /** A stored layout back (validated: another version or a wrong shape is ignored); returns whether it was taken. */
   restore(value: unknown): boolean {
-    const l = validateLayout(value);
-    if (!l) return false;
-    // a layout from outside: the person's steps were on another one
-    this.#acts.clear();
-    this.#apply(l);
-    return true;
+    return this.#store.restore(value);
   }
 
-  /** A whole layout value written (`restore`, an undo): the registered views it lacks at their homes, sizes clamped. */
-  readonly #apply = (l: ShellLayout): void => {
-    this.#sizing.reset();
-    const views = [...this.#views.value.values()];
-    this.#setLayout(this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, views))));
-  };
-
-  /**
-   * Back to the default layout: every view at its home, nothing hidden, windows closed, the rail shown (the person's:
-   * not while locked).
-   */
+  /** Back to the default layout (shell §2, Reset; the person's: not while locked). */
   resetLayout(options?: ActOptions): void {
-    const reset = () => {
-      this.#lastRects.clear();
-      this.#sizing.reset();
-      this.#moves.clearOver();
-      this.#maximized.set(undefined);
-      const l = placeMissing(this.#placement, this.#defaultLayout, [...this.#views.value.values()]);
-      // Embedded keeps its rail hidden (the host page drives it).
-      this.#setLayout(this.#modeOption.value === 'embedded' ? setRail(l, false) : l);
-    };
-    this.#act(options, () => batch(reset), true);
+    this.#act(options, () => this.#store.reset(), true);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
