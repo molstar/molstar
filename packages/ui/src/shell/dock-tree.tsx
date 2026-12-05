@@ -10,6 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
+import { foldPlace, isFolded } from './folds.js';
 import {
   drag,
   effect,
@@ -145,7 +146,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && ix.rail?.id !== n.id);
+        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && foldPlace(l, n.id)?.kind === 'header');
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         // The node that takes the rest has no splitter (hidden for assistive tech too, not only by its style).
@@ -235,8 +236,8 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
 }
 
 /**
- * Whether a node shows: a group with a view to show (a rail group folded does not: its rail stays), a split with one.
- * `shows` asks it of another node (memoized by the caller: once a node per write).
+ * Whether a node shows: a group with a view to show (not in an edge container folded whole: shell §3.3), a split with
+ * one. `shows` asks it of another node (memoized by the caller: once a node per write).
  */
 export function nodeShows(
   shell: ShellModel,
@@ -248,19 +249,11 @@ export function nodeShows(
   if (n.kind === 'main' || n.kind === 'content') return true;
   if (n.kind === 'group') {
     if (!hasShown(shell, n)) return false;
-    if (n.fold && ix.rail?.id === n.id) return false;
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
-    // A folded group shows its header only beside an open group of its column: with every group of the column folded,
-    // the column closes to the rail (no header left alone over an empty column).
-    if (n.fold) {
-      const column = ix.columns.get(n.id);
-      const open = (c: LayoutNode): boolean =>
-        c.kind === 'group'
-          ? c.id !== n.id && !c.fold && hasShown(shell, c)
-          : c.kind === 'split' && c.children.some(open);
-      return !!column && column.children.some(open);
-    }
-    return true;
+    // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
+    // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
+    // own draws its header.
+    return !foldPlace(l, n.id)?.head?.fold;
   }
   for (const c of n.children) if (shows(c)) return true;
   return false;
@@ -530,7 +523,14 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               head={s.rail ? 'rail' : 'header'}
               tabs={tabs}
               open={open}
-              headerRef={(el) => (header = el)}
+              headerRef={(el) => {
+                header = el;
+                // a press on a folded header's own part (not a tab or a button) unfolds it (shell §3.3)
+                on(el, 'click', (e) => {
+                  if (!(e.target as Element).closest('button') && isFolded(shell.layout.value, id))
+                    shell.unfold(id, undefined, { by: 'person' });
+                });
+              }}
               // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
               // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
               onClose={() => shell.close(ref, { by: 'person' })}

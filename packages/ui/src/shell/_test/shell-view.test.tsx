@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
-import { findView, railGroup } from '../layout.js';
+import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
@@ -405,6 +405,59 @@ describe('ShellView: a split column never strands its views', () => {
     m.railButton('Layers')!.click();
     flush();
     expect(m.frame('layers')).not.toBeNull();
+    m.dispose();
+  });
+});
+
+describe('ShellView: what a folded group draws (shell §3.3)', () => {
+  const views = () => [
+    probeView('home', { place: 'head', order: 0 }),
+    probeView('layers', { order: 1 }),
+    probeView('inspect', { order: 2 }),
+    probeView('settings', { order: 3 }),
+  ];
+  const split = () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('layers');
+    m.shell.splitBelow('inspect');
+    flush();
+    return { m, lower: findView(m.shell.layout.value, 'inspect')!.group.id };
+  };
+
+  it('the right column folds into the rail: nothing of it beside the rail, the rail’s buttons its views', () => {
+    const { m, lower } = split();
+    expect(m.railButton('Inspect')).toBeNull();
+    m.shell.fold('right');
+    flush();
+    const column = rightColumn(m.shell.layout.value)!;
+    expect(m.q(`[data-node="${column.id}"]`)!.getAttribute('data-shown')).toBe('false');
+    expect(m.groupNode(lower)!.getAttribute('data-shown')).toBe('false');
+    // the rail's only: the lower group's views join its buttons (never a strip beside it)
+    const tabs = m.qa('nav [role="tab"]').map((b) => b.getAttribute('aria-label'));
+    expect(tabs).toEqual(['Home', 'Layers', 'Settings', 'Inspect']);
+    m.railButton('Inspect')!.click();
+    flush();
+    expect(railGroup(m.shell.layout.value)!.fold).toBeUndefined();
+    expect(m.groupNode(lower)!.getAttribute('data-shown')).not.toBe('false');
+    expect(m.frame('inspect')).not.toBeNull();
+    // open, the lower group's views are its own tabs again, not the rail's
+    expect(m.railButton('Inspect')).toBeNull();
+    m.dispose();
+  });
+
+  it('a lower group folds to its header inside the column; a press on the header unfolds it', () => {
+    const { m, lower } = split();
+    m.shell.fold(lower);
+    flush();
+    const node = m.groupNode(lower)!;
+    expect(node.getAttribute('data-shown')).not.toBe('false');
+    expect(node.hasAttribute('data-folded')).toBe(true);
+    expect(m.frame('inspect')!.querySelector('header')).not.toBeNull();
+    expect(m.railButton('Inspect')).toBeNull();
+    (m.frame('inspect')!.querySelector('header') as HTMLElement).click();
+    flush();
+    expect(findView(m.shell.layout.value, 'inspect')!.group.fold).toBeUndefined();
+    expect(node.hasAttribute('data-folded')).toBe(false);
     m.dispose();
   });
 });
