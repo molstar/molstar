@@ -7,11 +7,15 @@
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Frame } from '@molstar/graphics/gl/renderable';
 import type { Scene } from '@molstar/graphics/gl/scene';
+import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Camera, ICamera } from './camera.js';
 import type { StereoCamera } from './camera/stereo.js';
 import type { Helper } from './helper/helper.js';
 import type { PassBuilder } from './passes/pass-builder.js';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
+import type { EffectPhase, EffectView } from './effects/effect.js';
+import type { ViewHistory } from './view-history.js';
+import type { EffectList } from './effects/effect-list.js';
 
 export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCamera> = {
   renderer: Renderer;
@@ -19,6 +23,32 @@ export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCame
   scene: Scene;
   helper: Helper;
   frame: Frame;
+  /**
+   * Where the finished image goes: the drawing buffer, a target (e.g. over an outside texture), or none: it stays in
+   * the passes' own targets, for the caller to take (an image's, a multi-sample's samples). Only the drawing buffer is
+   * drawn into directly (its depth is the scene's); a target gets the finished image copied, as the drawing buffer
+   * does under marking
+   */
+  output?: 'drawing-buffer' | RenderTarget;
+  /**
+   * The output chain's effects of this phase only (`ScreenEffect.phase`): `'sample'` where the image drawn is a sample
+   * of an accumulation (multi-sampling's), whose caller draws the `'output'` ones on the accumulated image; all where
+   * undefined
+   */
+  phase?: EffectPhase;
+  /** The frame's number in its view (`Canvas3D`: a counter of the frames drawn), what its products carry; 0 where none */
+  frameId?: number;
+  /**
+   * What the view keeps across frames (`ViewHistory`: the accumulating passes' state of it); where undefined, the
+   * passes keep their own (one view: an image's)
+   */
+  history?: ViewHistory;
+  /** The effects the view draws (`Canvas3D.effects`); none where undefined */
+  effects?: EffectList;
+  /** What the effects read of the view's frames (`EffectIO.view`); undefined where the image has no view */
+  view?: EffectView;
+  /** The time of an image without a view (`ImagePass.time`), in ms, for the effects running with the time (`EffectIO.time`) */
+  time?: number;
   /**
    * Builds the depth pyramid of the opaque depth drawn so far with the frame's camera, within the draw pass's builder:
    * the second phase of GPU culling tests against it (`Renderer.prepareCullSecond`), none culls in one phase.

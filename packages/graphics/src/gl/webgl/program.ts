@@ -39,6 +39,7 @@ import { type GLRenderingContext, isWebGL2 } from './compat.js';
 import type { ShaderType, Shader } from './shader.js';
 import type { WebGLParameters } from './context.js';
 import type { GraphicsProgram, ProgramVariant } from '../render-item.js';
+import { parseGlslErrors, type ProgramError } from '../runtime-program.js';
 
 const getNextProgramId = idFactory();
 
@@ -48,6 +49,11 @@ export interface Program extends GraphicsProgram {
    * extension (linking then blocks in `finalize`) and once destroyed
    */
   isCompiled: () => boolean;
+  /**
+   * The compile or link errors once finalized (`finalize`), undefined where it linked: a failed program is ready (it
+   * waits for nothing) but never draws (`render-item.ts`); a runtime program's errors in its fragment source's lines
+   */
+  getErrors: () => readonly ProgramError[] | undefined;
   use: () => void;
   setUniforms: (uniformValues: UniformsList) => void;
   uniform: (k: string, v: UniformType) => void;
@@ -411,6 +417,33 @@ function normalizeVariant(variant: any): ProgramVariant {
   return variant as ProgramVariant;
 }
 
+/**
+ * A program that failed before linking (a runtime program's source the preprocessor rejects): ready with its errors
+ * (`getErrors`), it never draws (`render-item.ts`) and holds nothing
+ */
+export function createFailedProgram(variant: string, errors: readonly ProgramError[]): Program {
+  const noop = () => {};
+  return {
+    id: getNextProgramId(),
+    variant: normalizeVariant(variant),
+    isReady: () => true,
+    isCompiled: () => true,
+    getErrors: () => errors,
+    link: noop,
+    finalize: () => true,
+    use: noop,
+    setUniforms: noop,
+    uniform: noop,
+    bindAttributes: noop,
+    offsetAttributes: noop,
+    readsAnyAttribute: () => false,
+    bindTextures: noop,
+    unbindTextures: noop,
+    bindTexture: noop,
+    destroy: noop,
+  };
+}
+
 export function createProgram(
   gl: GLRenderingContext,
   state: WebGLState,
@@ -518,12 +551,40 @@ export function createProgram(
     gl.useProgram(current);
   }
 
+  /** the errors where it failed to link (`getErrors`) */
+  let errors: ProgramError[] | undefined;
+
+  /**
+   * The errors of a program that failed to link: the shaders' info logs (the fragment's in the lines of a runtime
+   * source, `GlslSources.fragLines`) and the program's
+   */
+  function getLinkErrors(): ProgramError[] {
+    const result: ProgramError[] = [];
+    const vertLog = vertShader!.getErrorLog();
+    if (vertLog) for (const e of parseGlslErrors(vertLog, 0, 0)) result.push({ message: `vertex: ${e.message}` });
+    const fragLog = fragShader!.getErrorLog();
+    if (fragLog) {
+      const lines = shaderCode.fragLines;
+      result.push(...parseGlslErrors(fragLog, lines?.offset ?? 0, lines ? lines.count : 0));
+    }
+    if (result.length === 0) result.push({ message: gl.getProgramInfoLog(program)?.trim() || 'link failed' });
+    return result;
+  }
+
   function finalize() {
-    // checked once linked: queried right after `linkProgram`, they wait for it (no parallel compile)
-    if (isDebugMode) {
+    // checked once linked: queried right after `linkProgram`, they wait for it (no parallel compile). A runtime program
+    // (its fragment lines kept) fails with its errors instead of throwing: the user's source, not a bug
+    if (isDebugMode && !shaderCode.fragLines) {
       vertShader!.check();
       fragShader!.check();
       checkProgram(gl, program);
+    }
+    // without parallel compile the queries below wait for the link anyway
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      errors = getLinkErrors();
+      if (isDebugMode) console.warn(`program '${_shaderCode.name}' failed:`, errors);
+      finalized = true;
+      return;
     }
     locations = getLocations(gl, program, schema, useBlocks);
     activeAttributes = new Set();
@@ -568,6 +629,7 @@ export function createProgram(
       if (finalized || destroyed || !extensions.parallelShaderCompile) return true;
       return linked && !!gl.getProgramParameter(program, extensions.parallelShaderCompile.COMPLETION_STATUS);
     },
+    getErrors: () => errors,
     link: () => {
       if (!linked) link();
     },

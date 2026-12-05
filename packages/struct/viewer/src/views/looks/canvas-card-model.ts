@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The canvas settings card's model (viewer › Looks › Canvas settings), with no DOM: the look's sections as the one form
@@ -59,7 +60,7 @@ export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, k
       'renderWhileHidden',
     ],
   ],
-  ['backend', 'Graphics backend', ['backend', 'powerPreference']],
+  ['backend', 'Graphics backend', ['backend', 'powerPreference', 'displayRange']],
   ['xr', 'XR', ['xr', 'xrView', 'pointer', 'stereo', 'stereoCamera']],
   [
     'controls',
@@ -106,6 +107,8 @@ export const CanvasCardLayout: readonly {
       ['illumination', 'Illumination'],
       ['depthOfField', 'Depth of field'],
       ['bloom', 'Bloom'],
+      ['glowLight', 'Glow light'],
+      ['toneMapping', 'Tone mapping'],
     ],
   },
   { id: 'marking', title: 'Marking', open: false, parts: [['marking', 'Marking']] },

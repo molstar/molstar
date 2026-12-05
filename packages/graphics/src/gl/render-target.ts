@@ -7,7 +7,7 @@
 import { idFactory } from '@molstar/core/util/id-factory';
 import type { GraphicsResources, RenderTargetDepthStencil, RenderTargetFormat, RenderTargetType } from './context.js';
 import type { Renderbuffer } from './renderbuffer.js';
-import type { Texture, TextureFilter } from './texture.js';
+import type { ColorTextureType, Texture, TextureFilter } from './texture.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from './render-pass-attachments.js';
 
 export interface RenderTarget {
@@ -22,10 +22,34 @@ export interface RenderTarget {
   getWidth: () => number;
   getHeight: () => number;
   setSize: (width: number, height: number) => void;
+  /** the colour texture's type (`RenderTargetType`) */
+  getType: () => RenderTargetType;
+  /**
+   * Changes the colour texture's type in place (`Texture.setType`): the texture and the attachments kept, its storage
+   * allocated again of the type by the next pass, the contents lost (8-bit or half-float colour)
+   */
+  setType: (type: RenderTargetType) => void;
   destroy: () => void;
 }
 
+const ColorTextureTypes: { [T in RenderTargetType]: ColorTextureType } = {
+  uint8: 'ubyte',
+  fp16: 'fp16',
+  float32: 'float',
+};
+
 const getNextRenderTargetId = idFactory();
+
+/**
+ * `getType` and `setType` of a target whose colour is not a texture of its own (the drawing buffer, an outside
+ * target): 8-bit as far as the passes know, its type fixed
+ */
+export const FixedTargetType: Pick<RenderTarget, 'getType' | 'setType'> = {
+  getType: () => 'uint8',
+  setType: (type) => {
+    if (type !== 'uint8') throw new Error("the type of a target that is not Mol*'s own is fixed");
+  },
+};
 
 /** A color texture with an optional depth (and stencil) renderbuffer, from the resources of any backend */
 export function createRenderTargetFromResources(
@@ -75,6 +99,13 @@ export function createRenderTargetFromResources(
       _height = height;
       targetTexture.define(_width, _height);
       if (depthRenderbuffer) depthRenderbuffer.setSize(_width, _height);
+    },
+    getType: () => type,
+    setType: (t: RenderTargetType) => {
+      if (t === type) return;
+      if (!targetTexture.setType) throw new Error("the backend's textures have a fixed type");
+      targetTexture.setType(ColorTextureTypes[t]);
+      type = t;
     },
     destroy: () => {
       if (destroyed) return;

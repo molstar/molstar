@@ -9,6 +9,12 @@
 import { produce } from '@molstar/core/util/produce';
 import { throttleTime } from 'rxjs';
 import { Canvas3DContext, Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import {
+  describeDisplayRange,
+  getLightMode,
+  LightModeParam,
+  lightModeProps,
+} from '@molstar/graphics/canvas3d/light-mode';
 import { PluginCommands } from '@molstar/plugin/commands';
 import { PluginConfig } from '@molstar/plugin/config';
 import { StateTransform } from '@molstar/core/state';
@@ -20,6 +26,7 @@ import type { Mutable } from '@molstar/core/util/type-helpers';
 import { PluginUIComponent } from '@molstar/plugin-ui/base';
 import type { PluginUIContext } from '@molstar/plugin-ui/context';
 import { ParameterMappingControl } from '@molstar/plugin-ui/controls/parameters';
+import { limitCanvasSettings } from './canvas-features.js';
 import { ViewportHelpContent } from './help.js';
 
 export class SimpleSettingsControl extends PluginUIComponent {
@@ -73,6 +80,7 @@ const SimpleSettingsParams = {
   ),
   lighting: PD.Group(
     {
+      light: LightModeParam,
       occlusion: Canvas3DParams.postprocessing.params.occlusion,
       shadow: Canvas3DParams.postprocessing.params.shadow,
       outline: Canvas3DParams.postprocessing.params.outline,
@@ -94,9 +102,12 @@ const SimpleSettingsParams = {
     hiZ: Canvas3DParams.hiZ,
     sharpening: Canvas3DParams.postprocessing.params.sharpening,
     bloom: Canvas3DParams.postprocessing.params.bloom,
+    toneMapping: Canvas3DParams.postprocessing.params.toneMapping,
+    colorSpace: Canvas3DParams.renderer.params.colorSpace,
     resolutionMode: Canvas3DContext.Params.resolutionMode,
     pixelScale: Canvas3DContext.Params.pixelScale,
     transparency: Canvas3DContext.Params.transparency,
+    displayRange: Canvas3DContext.Params.displayRange,
     backend: PD.Select<string>('', [], {
       label: 'Graphics Backend',
       description: 'Switching creates the representations again',
@@ -109,6 +120,15 @@ type SimpleSettingsParams = typeof SimpleSettingsParams;
 const SimpleSettingsMapping = ParamMapping({
   params: (ctx: PluginUIContext) => {
     const params = PD.clone(SimpleSettingsParams);
+    // the effects the canvas does not draw (`PluginContext.canvas3dEffects`) hidden
+    const effects = ctx.canvas3dEffects;
+    for (const group of [params.lighting.params, params.advanced.params] as Record<string, PD.Any>[]) {
+      for (const id of ['occlusion', 'shadow', 'outline', 'dof', 'sharpening', 'bloom', 'toneMapping']) {
+        if (group[id] && !effects.has(id)) group[id] = { ...group[id], isHidden: true };
+      }
+    }
+    // the optional passes the context does not compose hidden, what the device can't draw disabled
+    limitCanvasSettings(ctx, [params.lighting.params, params.advanced.params] as Record<string, PD.Any>[]);
     const controls = ctx.spec.components?.controls;
     if (controls) {
       const options: [LayoutOptions, string][] = [];
@@ -124,6 +144,17 @@ const SimpleSettingsMapping = ParamMapping({
         presets: deepClone(bgStyles),
         isFlat: false, // so the presets menu is shown
       });
+    }
+    // the display range in effect beside the light mode and the display range (`describeDisplayRange`)
+    const asked = ctx.canvas3dContext?.props.displayRange;
+    if (asked) {
+      const status = describeDisplayRange(asked, ctx.canvas3dContext);
+      for (const [group, key] of [
+        [params.lighting.params, 'light'],
+        [params.advanced.params, 'displayRange'],
+      ] as [Record<string, PD.Any>, string][]) {
+        group[key] = { ...group[key], description: `${group[key].description} (${status})` };
+      }
     }
     const backends = ctx.graphicsBackends;
     if (backends.length > 1) {
@@ -143,9 +174,9 @@ const SimpleSettingsMapping = ParamMapping({
     if (r.bottom !== 'hidden' && (!c || c.bottom !== 'none')) layout.push('log');
     if (r.left !== 'hidden' && (!c || c.left !== 'none')) layout.push('left');
     if (r.right !== 'hidden' && (!c || c.right !== 'none')) layout.push('right');
-    const { pixelScale, transparency, resolutionMode } = ctx.canvas3dContext?.props!;
+    const { pixelScale, transparency, resolutionMode, displayRange } = ctx.canvas3dContext?.props!;
     const backend: string = ctx.canvas3d?.graphics.capabilities.backend ?? '';
-    return { canvas: ctx.canvas3d?.props!, layout, resolutionMode, pixelScale, transparency, backend };
+    return { canvas: ctx.canvas3d?.props!, layout, resolutionMode, pixelScale, transparency, displayRange, backend };
   },
 })({
   values(props, ctx) {
@@ -162,6 +193,7 @@ const SimpleSettingsMapping = ParamMapping({
         style: canvas.postprocessing.background,
       },
       lighting: {
+        light: getLightMode(canvas, props.displayRange),
         occlusion: canvas.postprocessing.occlusion,
         shadow: canvas.postprocessing.shadow,
         outline: canvas.postprocessing.outline,
@@ -177,15 +209,20 @@ const SimpleSettingsMapping = ParamMapping({
         hiZ: canvas.hiZ,
         sharpening: canvas.postprocessing.sharpening,
         bloom: canvas.postprocessing.bloom,
+        toneMapping: canvas.postprocessing.toneMapping,
+        colorSpace: canvas.renderer.colorSpace,
         resolutionMode: props.resolutionMode,
         pixelScale: props.pixelScale,
         transparency: props.transparency,
+        displayRange: props.displayRange,
         backend: props.backend,
       },
     };
   },
   update(s, props) {
     const canvas = props.canvas as Mutable<Canvas3DProps>;
+    // the light mode before the change: a mode picked sets its settings over Advanced's (`lightModeProps`)
+    const mode = getLightMode(canvas, props.displayRange);
     canvas.trackball.animate = s.animate;
     canvas.camera = s.camera;
     canvas.transparentBackground = s.background.transparent;
@@ -206,15 +243,34 @@ const SimpleSettingsMapping = ParamMapping({
     canvas.hiZ = s.advanced.hiZ;
     canvas.postprocessing.sharpening = s.advanced.sharpening;
     canvas.postprocessing.bloom = s.advanced.bloom;
+    canvas.postprocessing.toneMapping = s.advanced.toneMapping;
+    canvas.renderer.colorSpace = s.advanced.colorSpace;
     canvas.postprocessing.dof = s.lighting.dof;
+    const preset = s.lighting.light !== mode ? lightModeProps(s.lighting.light) : undefined;
+    if (preset) {
+      canvas.renderer.colorSpace = preset.canvas.renderer!.colorSpace!;
+      canvas.postprocessing.toneMapping = preset.canvas.postprocessing!.toneMapping!;
+    }
 
     props.layout = s.layout;
     props.resolutionMode = s.advanced.resolutionMode;
     props.pixelScale = s.advanced.pixelScale;
     props.transparency = s.advanced.transparency;
+    props.displayRange = preset ? preset.context.displayRange : s.advanced.displayRange;
     props.backend = s.advanced.backend;
   },
   async apply(props, ctx) {
+    // the context's props first, silently: the canvas's emit the settings once, both set (a light mode in between
+    // read as custom)
+    ctx.setCanvas3DContextProps(
+      {
+        resolutionMode: props.resolutionMode,
+        pixelScale: props.pixelScale,
+        transparency: props.transparency,
+        displayRange: props.displayRange,
+      },
+      { silent: true },
+    );
     await PluginCommands.Canvas3D.SetSettings(ctx, { settings: props.canvas });
 
     const hideLeft = props.layout.indexOf('left') < 0;
@@ -233,12 +289,6 @@ const SimpleSettingsMapping = ParamMapping({
     if (hideLeft) {
       PluginCommands.State.SetCurrentObject(ctx, { state: ctx.state.data, ref: StateTransform.RootRef });
     }
-
-    ctx.canvas3dContext?.setProps({
-      resolutionMode: props.resolutionMode,
-      pixelScale: props.pixelScale,
-      transparency: props.transparency,
-    });
 
     if (props.backend && props.backend !== ctx.canvas3d?.graphics.capabilities.backend) {
       const backends = ctx.graphicsBackends.filter((b) => b.id === props.backend);

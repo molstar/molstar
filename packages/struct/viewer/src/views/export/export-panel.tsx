@@ -4,6 +4,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The Export view (viewer › Export): the Export tab, its sections as expandable wells: Image & animation (the
@@ -156,7 +157,10 @@ defineStyles(
 }`,
 );
 
-/** The formats this page encodes: PNG and JPEG everywhere, WebP where the browser writes it (Safari before 14 did not). */
+/**
+ * The formats this page encodes: PNG, JPEG and JPEG HDR (a JPEG with its gain map) everywhere, WebP where the browser
+ * writes it (Safari before 14 did not).
+ */
 export function imageFormats(doc: Document | undefined = globalThis.document): ImageFormat[] {
   let webp = false;
   try {
@@ -164,7 +168,7 @@ export function imageFormats(doc: Document | undefined = globalThis.document): I
   } catch {
     webp = false;
   }
-  return webp ? ['png', 'jpeg', 'webp'] : ['png', 'jpeg'];
+  return webp ? ['png', 'jpeg', 'jpeg-hdr', 'webp'] : ['png', 'jpeg', 'jpeg-hdr'];
 }
 
 /** A section's open state kept for the session (the shell's per view). */

@@ -1,4 +1,10 @@
 /**
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+/**
  * Slightly adapted from https://github.com/mrdoob/three.js
  * MIT License Copyright (c) 2010-2020 three.js authors
  *
@@ -12,7 +18,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
-#define SMAASampleLevelZeroOffset(tex, coord, offset) texture2D(tex, coord + float(offset) * uTexSizeInv, 0.0)
+#define SMAASampleLevelZeroOffset(tex, coord, offset) texture2D(tex, bounded(coord + float(offset) * uTexSizeInv), 0.0)
 
 #define SMAA_AREATEX_MAX_DISTANCE 16
 #define SMAA_AREATEX_PIXEL_SIZE (1.0 / vec2(160.0, 560.0))
@@ -27,6 +33,13 @@ varying vec2 vPixCoord;
         return sign(x) * floor(abs(x) + 0.5);
     }
 #endif
+
+// the view's rectangle (\`uBounds\`, inset by half a texel of the texture read): no texel of another view sharing the
+// target is read, the clamp at the texture's edge where the view is the whole target
+vec2 bounded(vec2 uv) {
+    vec2 h = 0.5 * uTexSizeInv;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
 
 float SMAASearchLength(sampler2D searchTex, vec2 e, float bias, float scale) {
     // Not required if searchTex accesses are set to point:
@@ -48,7 +61,7 @@ float SMAASearchXLeft(sampler2D edgesTex, sampler2D searchTex, vec2 texCoord, fl
     vec2 e = vec2(0.0, 1.0);
 
     for (int i = 0; i < dMaxSearchSteps; i++) { // WebGL port note: Changed while to for
-        e = texture2D( edgesTex, texCoord, 0.0).rg;
+        e = texture2D( edgesTex, bounded(texCoord), 0.0).rg;
         texCoord -= vec2(2.0, 0.0) * uTexSizeInv;
         if (!(texCoord.x > end && e.g > 0.8281 && e.r == 0.0)) break;
     }
@@ -70,7 +83,7 @@ float SMAASearchXRight(sampler2D edgesTex, sampler2D searchTex, vec2 texCoord, f
     vec2 e = vec2( 0.0, 1.0 );
 
     for (int i = 0; i < dMaxSearchSteps; i++) { // WebGL port note: Changed while to for
-        e = texture2D(edgesTex, texCoord, 0.0).rg;
+        e = texture2D(edgesTex, bounded(texCoord), 0.0).rg;
         texCoord += vec2(2.0, 0.0) * uTexSizeInv;
         if (!(texCoord.x < end && e.g > 0.8281 && e.r == 0.0)) break;
     }
@@ -87,7 +100,7 @@ float SMAASearchYUp(sampler2D edgesTex, sampler2D searchTex, vec2 texCoord, floa
     vec2 e = vec2( 1.0, 0.0 );
 
     for (int i = 0; i < dMaxSearchSteps; i++) { // WebGL port note: Changed while to for
-        e = texture2D(edgesTex, texCoord, 0.0).rg;
+        e = texture2D(edgesTex, bounded(texCoord), 0.0).rg;
         texCoord += vec2(0.0, 2.0) * uTexSizeInv; // WebGL port note: Changed sign
         if (!(texCoord.y > end && e.r > 0.8281 && e.g == 0.0)) break;
     }
@@ -104,7 +117,7 @@ float SMAASearchYDown(sampler2D edgesTex, sampler2D searchTex, vec2 texCoord, fl
     vec2 e = vec2( 1.0, 0.0 );
 
     for (int i = 0; i < dMaxSearchSteps; i++) { // WebGL port note: Changed while to for
-        e = texture2D(edgesTex, texCoord, 0.0).rg;
+        e = texture2D(edgesTex, bounded(texCoord), 0.0).rg;
         texCoord -= vec2( 0.0, 2.0 ) * uTexSizeInv; // WebGL port note: Changed sign
         if (!(texCoord.y < end && e.r > 0.8281 && e.g == 0.0)) break;
     }
@@ -133,7 +146,7 @@ vec2 SMAAArea(sampler2D areaTex, vec2 dist, float e1, float e2, float offset) {
 vec4 SMAABlendingWeightCalculationPS(vec2 texCoord, vec2 pixCoord, vec4 offset[3], sampler2D edgesTex, sampler2D areaTex, sampler2D searchTex, ivec4 subsampleIndices) {
     vec4 weights = vec4(0.0, 0.0, 0.0, 0.0);
 
-    vec2 e = texture2D(edgesTex, texCoord).rg;
+    vec2 e = texture2D(edgesTex, bounded(texCoord)).rg;
 
     if (e.g > 0.0) { // Edge at north
         vec2 d;
@@ -147,7 +160,7 @@ vec4 SMAABlendingWeightCalculationPS(vec2 texCoord, vec2 pixCoord, vec4 offset[3
         // Now fetch the left crossing edges, two at a time using bilinear
         // filtering. Sampling at -0.25 (see @CROSSING_OFFSET) enables to
         // discern what value each edge has:
-        float e1 = texture2D(edgesTex, coords, 0.0).r;
+        float e1 = texture2D(edgesTex, bounded(coords), 0.0).r;
 
         // Find the distance to the right:
         coords.x = SMAASearchXRight(edgesTex, searchTex, offset[0].zw, offset[2].y);
@@ -181,7 +194,7 @@ vec4 SMAABlendingWeightCalculationPS(vec2 texCoord, vec2 pixCoord, vec4 offset[3
         d.x = coords.y;
 
         // Fetch the top crossing edges:
-        float e1 = texture2D(edgesTex, coords, 0.0).g;
+        float e1 = texture2D(edgesTex, bounded(coords), 0.0).g;
 
         // Find the distance to the bottom:
         coords.y = SMAASearchYDown(edgesTex, searchTex, offset[1].zw, offset[2].w);

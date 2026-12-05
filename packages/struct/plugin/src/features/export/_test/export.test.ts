@@ -312,6 +312,75 @@ describe('one image path: export.image and StructView.image', () => {
     }
   });
 
+  describe('JPEG HDR (a JPEG with its gain map)', () => {
+    /** The browser's encoder stubbed: a JPEG of a few bytes per call, its type and quality kept. */
+    function stubEncoder() {
+      const asked: { type?: string; quality?: number }[] = [];
+      class Offscreen {
+        getContext() {
+          return { putImageData() {} };
+        }
+        async convertToBlob(o: { type?: string; quality?: number }) {
+          asked.push(o);
+          const jfif = [0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1, 0, 1, 0, 0];
+          return new Blob([Uint8Array.from([0xff, 0xd8, ...jfif, 0xff, 0xd9])], { type: o.type });
+        }
+      }
+      vi.stubGlobal('OffscreenCanvas', Offscreen);
+      vi.stubGlobal('ImageData', class {});
+      return asked;
+    }
+    const text = async (b: unknown) =>
+      new TextDecoder('latin1').decode(new Uint8Array(await (b as Blob).arrayBuffer()));
+
+    it('the standard JPEG with its gain map: the HDR image read at the same frame, at the quality asked', async () => {
+      const asked = stubEncoder();
+      try {
+        const fake = fakeImagePass({ hdr: 3 });
+        await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+        const image = (
+          await p.run<Blob>('export.image', {
+            size: { width: 64, height: 64 },
+            format: 'jpeg-hdr',
+            quality: 0.8,
+            headroom: 8,
+          })
+        ).data!;
+        expect(fake.hdrCalls).toEqual([{ width: 64, height: 64 }]);
+        // the standard image and the gain map, both JPEGs at the quality asked
+        expect(asked).toEqual([
+          { type: 'image/jpeg', quality: 0.8 },
+          { type: 'image/jpeg', quality: 0.8 },
+        ]);
+        expect(image.type).toBe('image/jpeg');
+        expect(await text(image)).toContain('hdrgm:Version');
+        const params = p.command('export.image')!.params!() as { headroom: { defaultValue: number } };
+        expect(params.headroom.defaultValue).toBe(4);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('a plain JPEG, said once, where nothing is brighter than white or the device has no half-float images', async () => {
+      stubEncoder();
+      try {
+        for (const hdr of [1, undefined]) {
+          const before = p.plugin.issues.value.filter((i) => i.code === 'struct.export.no-hdr').length;
+          p.plugin.detachCanvas();
+          await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hdr })).host);
+          const image = (await p.run<Blob>('export.image', { size: { width: 64, height: 64 }, format: 'jpeg-hdr' }))
+            .data!;
+          expect(await text(image)).not.toContain('hdrgm');
+          const said = p.plugin.issues.value.filter((i) => i.code === 'struct.export.no-hdr');
+          expect(said.length).toBe(before + 1);
+          expect(said.at(-1)!.message).toContain(hdr === 1 ? 'brighter than white' : 'half-float');
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it('JPEG with no encoder on the platform (Node) fails with its code', async () => {
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
     await expect(p.run('export.image', { size: 'hd', format: 'jpeg' })).rejects.toMatchObject({

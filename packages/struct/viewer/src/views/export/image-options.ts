@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The Export view's image options, DOM-free (viewer › Export › Image): the resolutions and formats, the print size and
@@ -20,12 +21,17 @@ export const Resolutions: readonly (readonly [Resolution, string])[] = [
   ['print', 'Print'],
 ];
 
-export type ImageFormat = 'png' | 'jpeg' | 'webp';
+export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'jpeg-hdr';
 export const Formats: readonly (readonly [ImageFormat, string])[] = [
   ['png', 'PNG'],
   ['jpeg', 'JPEG'],
+  ['jpeg-hdr', 'JPEG HDR (gain map)'],
   ['webp', 'WebP'],
 ];
+/** Every format (the platform's are `imageFormats()`). */
+export const AllFormats: readonly ImageFormat[] = ['png', 'jpeg', 'jpeg-hdr', 'webp'];
+/** Whether `f` is a JPEG (no transparency; the file's extension `.jpg`). */
+export const isJpeg = (f: ImageFormat) => f === 'jpeg' || f === 'jpeg-hdr';
 
 export type PrintUnit = 'mm' | 'in';
 export interface PrintSize {
@@ -106,9 +112,9 @@ export function dragCrop(
 
 /**
  * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
- * rows shown for their case, Format and its quality, Transparent, Axes, Scale, Legend, Name.
+ * rows shown for their case, Format and its quality (JPEG HDR's headroom), Transparent, Axes, Scale, Legend, Name.
  */
-export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'webp']) {
+export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
   return {
     resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
     width: PD.Numeric(
@@ -154,7 +160,18 @@ export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'w
       { min: 0, max: 1, step: 0.01 },
       { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
     ),
-    transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => v.format === 'jpeg' }),
+    // v5's JPEG HDR headroom
+    headroom: PD.Numeric(
+      4,
+      { min: 1.5, max: 16, step: 0.5 },
+      {
+        label: 'HDR headroom',
+        description:
+          'The most light above white the HDR image keeps, as a multiple of white (4: two stops); brighter light is clipped',
+        hideIf: (v: any) => v.format !== 'jpeg-hdr',
+      },
+    ),
+    transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => isJpeg(v.format) }),
     axes: PD.Boolean(false, { label: 'Axes' }),
     scale: PD.Boolean(false, { label: 'Scale' }),
     legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),

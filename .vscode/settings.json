@@ -17,6 +17,7 @@
     "*.glsl.ts": "glsl",
     "*.frag.ts": "glsl",
     "*.vert.ts": "glsl",
+    "*.glsl-programs.ts": "glsl",
     "*.gql.ts": "graphql"
   }
 }

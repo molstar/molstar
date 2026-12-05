@@ -555,6 +555,8 @@ export type GlobalTextureValues = Values<GlobalTextureSchema>;
 export const GlobalDefineSchema = {
   dLightCount: DefineSpec('number'),
   dColorMarker: DefineSpec('boolean'),
+  /** colours decoded from sRGB to linear light where read (`RendererProps.colorSpace` linear) */
+  dLinearColor: DefineSpec('boolean'),
 } as const;
 export type GlobalDefineSchema = typeof GlobalDefineSchema;
 export type GlobalDefineValues = Values<GlobalDefineSchema>;

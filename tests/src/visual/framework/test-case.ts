@@ -44,7 +44,11 @@ export interface VisualTestCase {
     readonly requires: readonly CapabilityKey[];
     readonly overrides: Partial<Pick<VisualTestCase, 'contextProps' | 'canvasProps' | 'scene'>>;
   };
-  readonly contextProps?: Partial<Pick<Canvas3DContext.Props, 'transparency'>>;
+  /**
+   * `displayRange`: the canvas's (its frames, `frames`); the capture is an image's (the image pass), standard whatever
+   * the canvas shows
+   */
+  readonly contextProps?: Partial<Pick<Canvas3DContext.Props, 'transparency' | 'displayRange'>>;
   readonly canvasProps?: PartialCanvas3DProps;
   /** Camera is fitted to the scene bounding sphere, then `camera` overrides are applied */
   readonly view?: TestView;
@@ -56,15 +60,22 @@ export interface VisualTestCase {
   /** Canvas3D frames drawn before the capture, for passes that only run interactively (e.g. hi-z) */
   readonly frames?: number;
   /**
+   * The captured frame follows one drawn with the camera turned about its target by `turn` radians (about its up),
+   * 16 ms earlier on the canvas's clock: what follows the camera's motion (motion blur); needs `capture: 'canvas'`
+   */
+  readonly cameraMotion?: { readonly turn: number };
+  /**
    * The context released before the capture (`Canvas3DContext.release`), checked to stay lost, then restored
    * (`restore`): the capture is of the scene built again on the new context; needs `releaseContext`
    */
   readonly releaseContext?: boolean;
   /**
    * `image-pass` (default): an image pass renders the scene at the full size; `canvas`: a Canvas3D frame read from its
-   * drawing buffer, for what only Canvas3D draws (viewports other than the canvas, stereo, Hi-Z culling)
+   * drawing buffer, for what only Canvas3D draws (viewports other than the canvas, stereo, Hi-Z culling); `output`: as
+   * `canvas`, then the frame drawn again into a texture from outside (`GraphicsContext.wrapTarget`,
+   * `Canvas3D.setOutput`) and read from it, its bytes more than a level off the canvas's reported
    */
-  readonly capture?: 'image-pass' | 'canvas';
+  readonly capture?: 'image-pass' | 'canvas' | 'output';
   /**
    * The image pass's size as a multiple of the canvas's (`size`, default 1): an export larger than the canvas, whose
    * screen layer is drawn as large as the canvas shows it

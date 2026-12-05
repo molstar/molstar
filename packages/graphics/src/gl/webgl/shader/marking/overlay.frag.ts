@@ -159,7 +159,12 @@ void main() {
             fillRgb = applyOcclusion(fillRgb, fillOfLayer ? occlusionLayer : occlusion, fillFogAlpha);
         #elif defined(dMarkingShading_traced)
             float baseLuminance = luminance(texture2D(tBase, coords).rgb);
-            float shadedLuminance = luminance(texture2D(tShaded, coords).rgb);
+            #ifdef dShadedLinear
+                // drawn in linear light, the base encoded: compared as the base is
+                float shadedLuminance = luminance(linearTosRGB(texture2D(tShaded, coords)).rgb);
+            #else
+                float shadedLuminance = luminance(texture2D(tShaded, coords).rgb);
+            #endif
             dimRgb *= getTracedShading(baseLuminance, shadedLuminance, dimFogAlpha);
             fillRgb *= getTracedShading(baseLuminance, shadedLuminance, fillFogAlpha);
         #endif

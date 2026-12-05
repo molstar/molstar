@@ -19,6 +19,9 @@ import { getShaderDeclarations } from '../webgl/shader-declarations.js';
 import { ComputeShaders, getComputeDefineVariants, getComputePrefixDefines } from './compute-shaders.js';
 import { GraphicsShaders, getProgramDefines, preprocessGlsl } from './graphics-shaders.js';
 import { getGlslProgram } from '../webgl/programs.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 const lines = (...l: string[]) => l.join('\n');
 const run = (source: string, defines: [string, string][] = [], expandMacros = false) =>
@@ -84,6 +87,17 @@ describe('shader preprocessor', () => {
     expect(run(nested, [], true)).toBe('x = (f(1, 2) + f(1, 2)) * R + 1 + 1e5 + F;');
     // inactive defines don't apply
     expect(run(lines('#ifdef dA', '#define X 1', '#endif', 'X'), [], true)).toBe('X');
+  });
+
+  it('keeps the line count where asked: what it drops left empty', () => {
+    const source = lines('#define X 1', '#if defined(dA)', 'a', '#else', 'b', '#endif', 'c X');
+    const kept = preprocessShader(source, new Map(), { expandMacros: true, keepLines: true });
+    expect(kept).toBe(lines('', '', '', '', 'b', '', 'c 1'));
+    expect(kept.split('\n').length).toBe(source.split('\n').length);
+    // the directives the compiler reads kept as they are
+    expect(preprocessShader(source, new Map([['dA', '']]), { keepLines: true })).toBe(
+      lines('#define X 1', '', 'a', '', '', '', 'c X'),
+    );
   });
 
   it('unrolls loops', () => {

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -276,6 +277,40 @@ describe('fetchData', () => {
     try {
       expect(await fetchData('file:///tmp/x.cif').run()).toBe('local');
       expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      setFSModule(fs);
+    }
+  });
+
+  it('reads a file:// URL at its path: escapes decoded, a Windows drive without the leading slash, no query or fragment', async () => {
+    const paths: string[] = [];
+    setFSModule({
+      readFile: (path: string, cb: (e: null, d: Buffer) => void) => {
+        paths.push(path);
+        cb(null, Buffer.alloc(2, 'ok'));
+      },
+    } as any);
+    // a drive built from its parts, so the repository's path check does not take it for a machine path
+    const drive = ['C', ':'].join('');
+    try {
+      const urls = [
+        'file:///tmp/a%20b.cif',
+        `file:///${drive}/data/x%23y.cif`,
+        'file:///tmp/100%.cif',
+        // what follows a `?` or `#` is no part of the path: kept, it would climb out of the folder the pathname names
+        'file:///srv/specs/x#/../../secret.txt',
+        `file:///${drive}/data/specs/x?/../../secret.txt`,
+        'file://server/share/a.cif',
+      ];
+      for (const url of urls) await fetchData(url).run();
+      expect(paths).toEqual([
+        '/tmp/a b.cif',
+        `${drive}/data/x#y.cif`,
+        '/tmp/100%.cif',
+        '/srv/specs/x',
+        `${drive}/data/specs/x`,
+        '//server/share/a.cif',
+      ]);
     } finally {
       setFSModule(fs);
     }

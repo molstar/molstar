@@ -54,7 +54,9 @@ void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparen
                 continue;
             }
 
-            vec2 sampleCoords = coords + vec2(float(x), float(y)) * invTexSize;
+            // within the view's rectangle (\`uBounds\`, inset by half a texel): no outline of another view sharing the
+            // target (a stereo eye) widened into this one
+            vec2 sampleCoords = clamp(coords + vec2(float(x), float(y)) * invTexSize, uBounds.xy + 0.5 * invTexSize, uBounds.zw - 0.5 * invTexSize);
 
             vec4 sampleOutlineCombined = texture2D(tOutlines, sampleCoords);
             float sampleOpaqueDepth = unpackRGToUnitInterval(sampleOutlineCombined.gb);
@@ -97,6 +99,34 @@ float getSsaoTransparent(vec2 coords, float viewZ) {
     #endif
 }
 
+#ifdef dGlowLightEnable
+    // one texel of the glow light for \`getGlowLight\`: its light times its weight, the weight added to \`weightSum\`;
+    // within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
+    vec3 glowLightTexel(const in sampler2D tex, vec2 texel, const in float bilinear, const in float z, inout float weightSum) {
+        vec2 lo = max(floor(uBounds.xy * uGlowLightTexSize), vec2(0.0));
+        vec2 hi = min(ceil(uBounds.zw * uGlowLightTexSize) - 1.0, uGlowLightTexSize - 1.0);
+        texel = clamp(texel, lo, hi);
+        vec4 v = texture2D(tex, (texel + 0.5) / uGlowLightTexSize);
+        float weight = bilinear / (0.001 + abs(uNear + v.a * (uFar - uNear) - z));
+        weightSum += weight;
+        return v.rgb * weight;
+    }
+
+    // the glow light at \`coords\` of a pixel at view distance \`z\`: the four nearest texels of its target (half the
+    // size, or the full: then the one) weighted bilinearly and by their distance, so it does not bleed across depth edges
+    vec3 getGlowLight(const in sampler2D tex, const in vec2 coords, const in float z) {
+        vec2 p = coords * uGlowLightTexSize - 0.5;
+        vec2 i = floor(p);
+        vec2 f = p - i;
+        float weightSum = 0.0;
+        vec3 sum = glowLightTexel(tex, i, (1.0 - f.x) * (1.0 - f.y), z, weightSum);
+        sum += glowLightTexel(tex, i + vec2(1.0, 0.0), f.x * (1.0 - f.y), z, weightSum);
+        sum += glowLightTexel(tex, i + vec2(0.0, 1.0), (1.0 - f.x) * f.y, z, weightSum);
+        sum += glowLightTexel(tex, i + vec2(1.0, 1.0), f.x * f.y, z, weightSum);
+        return weightSum > 0.0 ? sum / weightSum : vec3(0.0);
+    }
+#endif
+
 void main(void) {
     vec2 coords = gl_FragCoord.xy / uTexSize;
     vec4 color = texture2D(tColor, coords);
@@ -107,7 +137,7 @@ void main(void) {
         bool blendTransparency = true;
         vec4 transparentColor = texture2D(tTransparentColor, coords);
 
-        #if defined(dOutlineEnable) || defined(dOcclusionEnable) && defined(dOcclusionIncludeTransparency)
+        #if defined(dOutlineEnable) || defined(dOcclusionEnable) && defined(dOcclusionIncludeTransparency) || defined(dGlowLightTransparent)
             transparentDepth = getDepthTransparent(coords);
         #endif
     #endif
@@ -147,6 +177,17 @@ void main(void) {
                 color.rgb = mix(vec3(0) * (1.0 - fogFactor), color.rgb, shadow.a);
             }
         }
+    #endif
+
+    #ifdef dGlowLightEnable
+        // the light emissive objects cast on the opaque scene (fogged in its pass), not on the background
+        if (!isBackground(opaqueDepth)) color.rgb += getGlowLight(tGlowLight, coords, abs(getViewZ(opaqueDepth)));
+        // and on the transparent front surface, by its coverage (premultiplied), before the blend
+        #if defined(dBlendTransparency) && defined(dGlowLightTransparent)
+            if (!isBackground(transparentDepth)) {
+                transparentColor.rgb += getGlowLight(tGlowLightTransparent, coords, abs(getViewZ(transparentDepth))) * transparentColor.a;
+            }
+        #endif
     #endif
 
     // outline needs to be handled after occlusion and shadow to keep them clean
@@ -197,9 +238,22 @@ void main(void) {
 
     #ifdef dBloomEnable
         vec4 bloom = texture2D(tBloom, coords);
+        // the glow's cover of the background by its display value (as in display, whatever the colour space)
+        float bloomCover = max(bloom.r, max(bloom.g, bloom.b));
+        // blurred in display values in linear light: decoded to light over the scene and a background composited
+        // beneath; over one left transparent (\`uBloomTransparent\`) a premultiplied glow, its colour decoded and
+        // premultiplied again by its cover (the output step's unpremultiply then gives back the display value, as
+        // without the linear colour space)
+        if (uBloomLinear) {
+            vec3 v = max(bloom.rgb, 0.0);
+            vec3 over = sRGBToLinear(vec4(v, 1.0)).rgb;
+            float a = min(bloomCover, 1.0);
+            vec3 under = a > 0.0 ? sRGBToLinear(vec4(v / a, 1.0)).rgb * a : vec3(0.0);
+            bloom.rgb = uBloomTransparent ? mix(under, over, clamp(color.a, 0.0, 1.0)) : over;
+        }
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color.rgb += bloom.rgb;
-        color.a = min(max(color.a, max(color.r, max(color.g, color.b))), 1.0);
+        color.a = min(max(max(color.a, bloomCover), max(color.r, max(color.g, color.b))), 1.0);
     #endif
 
     gl_FragColor = color;

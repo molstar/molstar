@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The search stories, headless on a fake clock, composed as the stories compose them (the example view on the default
@@ -30,13 +31,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The clock run while a run's chunks land (their imports are real I/O, never the fake clock's) until it ends. */
+/**
+ * The clock run while a run's chunks land (their imports are real I/O, never the fake clock's) until it ends: the steps
+ * while it is still idle (its first chunk loading) not counted, for at most 10 s of real time (a first import, its
+ * module transformed, takes longer on some machines than the steps do)
+ */
 async function ran(v: SeqViewer) {
-  for (let i = 0; i < 4000; i++) {
+  const deadline = process.hrtime.bigint() + 10_000_000_000n;
+  for (let i = 0; i < 4000 && process.hrtime.bigint() < deadline; ) {
     await vi.advanceTimersByTimeAsync(16);
     await new Promise((r) => setImmediate(r));
     const s = v.search!.status.value;
     if (s === 'done' || s === 'failed') return;
+    if (s !== 'idle') i++;
   }
 }
 

@@ -26,6 +26,8 @@ import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { GaussianDensityTexture2d } from '@molstar/graphics/geo/gaussian-density/gpu';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 const parent = document.getElementById('app')!;
 parent.style.width = '100%';
@@ -36,13 +38,15 @@ parent.appendChild(canvas);
 
 const assetManager = new DefaultAssetManager();
 
-const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager);
+const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager, { passes: DefaultPasses });
 const canvas3d = Canvas3D.create(
   canvas3dContext,
   PD.merge(Canvas3DParams, PD.getDefaultValues(Canvas3DParams), {
     renderer: { backgroundColor: ColorNames.white },
     camera: { mode: 'orthographic' },
   }),
+  {},
+  { effects: DefaultCanvasEffects },
 );
 resizeCanvas(canvas, parent, canvas3dContext.pixelScale);
 canvas3dContext.syncPixelScale();

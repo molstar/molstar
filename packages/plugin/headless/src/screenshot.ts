@@ -18,11 +18,13 @@ import {
   Canvas3DContext,
   type Canvas3DProps,
   DefaultCanvas3DParams,
+  getPostprocessingParams,
 } from '@molstar/graphics/canvas3d/canvas3d';
 import type { ImagePass, ImageProps } from '@molstar/graphics/canvas3d/passes/image';
-import { Passes } from '@molstar/graphics/canvas3d/passes/passes';
-import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
+import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { createContext } from '@molstar/graphics/gl/contexts/webgl';
 import {
   createWebGPUContext,
@@ -32,11 +34,10 @@ import {
 } from '@molstar/graphics/gl/contexts/webgpu';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { InputObserver } from '@molstar/core/util/input/input-observer';
-import { now } from '@molstar/core/util/now';
-import { BehaviorSubject, Subject } from 'rxjs';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
 import type { RuntimeContext } from '@molstar/core/task';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 /** Encoded JPEG data returned by an injected codec. */
 export interface JpegBufferRet {
@@ -68,6 +69,10 @@ export type HeadlessScreenshotHelperOptions = {
   graphics?: WebGPUContext;
   canvas?: Partial<Canvas3DProps>;
   imagePass?: Partial<ImageProps>;
+  /** the canvas's effects (`Canvas3DOptions.effects`): the built-in ones where undefined (`DefaultCanvasEffects`) */
+  effects?: EffectList | Iterable<CanvasEffect>;
+  /** the context's optional passes (`Canvas3DContext.Attribs.passes`): every one where undefined (`DefaultPasses`) */
+  passes?: PassRegistry | PassSet;
 };
 
 export type RawImageData = {
@@ -79,115 +84,28 @@ export type RawImageData = {
 /** The contexts of the headless `Canvas3D`s, see `HeadlessScreenshotHelper.canvas3dContext` */
 const HeadlessContexts = new WeakMap<Canvas3D, Canvas3DContext>();
 
-/** `Canvas3D` without canvas and input, rendering with `graphics` */
+/**
+ * `Canvas3D` without canvas and input, rendering with `graphics`; `owned` false: `graphics` given
+ * (`HeadlessScreenshotHelperOptions.graphics`), left when the canvas is disposed
+ */
 function createHeadlessCanvas3D(graphics: GraphicsContext, options?: HeadlessScreenshotHelperOptions, owned = true) {
-  const input = InputObserver.create();
-  const attribs = { ...Canvas3DContext.DefaultAttribs };
-  const props = { ...Canvas3DContext.DefaultProps };
-  const assetManager = new DefaultAssetManager();
-  let current = graphics;
-  let passes = new Passes(current, assetManager, props);
-  const pixelScale = 1;
-  const syncPixelScale = () => {};
-  const changed = new BehaviorSubject<undefined>(undefined);
-  /**
-   * As the canvas context's: the passes take the pick scale and transparency (`Canvas3D` follows `changed`); the
-   * resolution props are kept, a headless canvas draws at its size
-   */
-  const setProps = (next?: Partial<Canvas3DContext.Props>) => {
-    if (!next) return;
-    let hasChanged = false;
-    if (next.resolutionMode !== undefined) props.resolutionMode = next.resolutionMode;
-    if (next.pixelScale !== undefined) props.pixelScale = next.pixelScale;
-    if (next.pickScale !== undefined && next.pickScale !== props.pickScale) {
-      props.pickScale = next.pickScale;
-      passes.setPickScale(next.pickScale);
-      hasChanged = true;
-    }
-    if (next.transparency !== undefined && next.transparency !== props.transparency) {
-      props.transparency = next.transparency;
-      passes.setTransparency(next.transparency);
-      hasChanged = true;
-    }
-    if (hasChanged) changed.next(undefined);
-  };
-  // a lost context is replaced by a new one where the backend can create it without a canvas (WebGPU devices), and
-  // Canvas3D is built again on it (`contextChanged` with `restore`); a released one (`release`) only on `restore`
-  const contextLost = new Subject<now.Timestamp>();
-  const contextRestored = new Subject<now.Timestamp>();
-  const contextChanged = new Subject<Canvas3DContext.ContextChange>();
-  let released = false;
-  const replace = (lost: GraphicsContext) =>
-    lost.recreate().then((next) => {
-      if (!next || lost !== current) {
-        next?.destroy({ lost: true });
-        return false;
-      }
-      contextLostSub.unsubscribe();
-      current = next;
-      passes = new Passes(current, assetManager, props);
-      contextLostSub = watch(current);
-      contextChanged.next({ previous: lost, reason: 'restore' });
-      lost.destroy({ lost: true });
-      contextRestored.next(now());
-      return true;
-    });
-  const watch = (lost: GraphicsContext) =>
-    lost.contextLost.subscribe((t) => {
-      contextLost.next(t);
-      if (!released) replace(lost);
-    });
-  let contextLostSub = watch(current);
-  const release = () => {
-    if (released || current.isContextLost) return false;
-    released = true;
-    if (current.release()) return true;
-    released = false;
-    return false;
-  };
-  const restore = async () => {
-    if (!released || !current.isContextLost) return false;
-    released = false;
-    const restored = await replace(current);
-    if (!restored) released = true;
-    return restored;
-  };
-  const dispose = () => {
-    contextLostSub.unsubscribe();
-    input.dispose();
-    // a context given (`HeadlessScreenshotHelperOptions.graphics`) kept; one replaced after a loss this canvas' own
-    if (owned || current !== graphics) current.destroy();
-    contextLost.complete();
-    contextRestored.complete();
-    contextChanged.complete();
-    changed.complete();
-  };
-  const context: Canvas3DContext = {
-    get graphics() {
-      return current;
+  const context = Canvas3DContext.fromGraphicsWithoutCanvas(
+    graphics,
+    new DefaultAssetManager(),
+    {},
+    {
+      passes: options?.passes ?? DefaultPasses,
+      owned,
     },
-    input,
-    get passes() {
-      return passes;
+  );
+  const canvas3d = Canvas3D.create(
+    context,
+    options?.canvas ?? defaultCanvas3DParams(),
+    {},
+    {
+      effects: options?.effects ?? DefaultCanvasEffects,
     },
-    attribs,
-    props,
-    contextLost,
-    contextRestored,
-    contextChanged,
-    assetManager,
-    changed,
-    pixelScale,
-    syncPixelScale,
-    setProps,
-    release,
-    restore,
-    get isReleased() {
-      return released;
-    },
-    dispose,
-  };
-  const canvas3d = Canvas3D.create(context, options?.canvas ?? defaultCanvas3DParams());
+  );
   HeadlessContexts.set(canvas3d, context);
   return canvas3d;
 }
@@ -265,7 +183,7 @@ export class HeadlessScreenshotHelper {
 
   private async getImageData(runtime: RuntimeContext, width: number, height: number): Promise<RawImageData> {
     // the image pass's one path: whole, or tiled past the render target's limit; rows top to bottom
-    const { data } = await this.imagePass.getPixels(runtime, width, height);
+    const { data } = await this.imagePass.getPixels(runtime, width, height, { release: true });
     // ImageData is not defined in Node.js
     return { data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), width, height };
   }
@@ -279,7 +197,12 @@ export class HeadlessScreenshotHelper {
     const height = imageSize?.height ?? this.canvasSize.height;
     this.canvas3d.commit(true);
     this.imagePass.setProps({
-      postprocessing: ParamDefinition.merge(PostprocessingParams, this.canvas3d.props.postprocessing, postprocessing),
+      // the canvas's effects' params: the static ones drop the values of the effects not built in
+      postprocessing: ParamDefinition.merge(
+        getPostprocessingParams(this.canvas3d.effects),
+        this.canvas3d.props.postprocessing,
+        postprocessing,
+      ) as PostprocessingProps,
     });
     return this.getImageData(runtime, width, height);
   }

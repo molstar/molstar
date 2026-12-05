@@ -6,16 +6,20 @@
 
 import { toHalfFloat } from '@molstar/core/util/number-conversion';
 import { idFactory } from '@molstar/core/util/id-factory';
+import { isDebugMode } from '@molstar/core/util/debug';
 import type { TextureImage, TextureVolume } from '../renderable/util.js';
 import type { GraphicsStats } from '../stats.js';
-import type {
-  Texture,
-  TextureAttachment,
-  TextureFilter,
-  TextureFormat,
-  TextureKind,
-  TextureSource,
-  TextureType,
+import {
+  type ColorTextureType,
+  getColorTextureKind,
+  isColorTextureType,
+  type Texture,
+  type TextureAttachment,
+  type TextureFilter,
+  type TextureFormat,
+  type TextureKind,
+  type TextureSource,
+  type TextureType,
 } from '../texture.js';
 import { TextureUsage } from './constants.js';
 import { notSupported } from './errors.js';
@@ -72,6 +76,11 @@ export function countResource(stats: GraphicsStats, name: keyof GraphicsStats['r
   };
 }
 
+/** A queue write inside a caller's frame scope lands before the whole encoder (`FrameScopeOptions.encoder`) */
+function warnCallerFrameWrite() {
+  console.warn("a texture written inside a frame scope with a caller's encoder: the write lands before its commands");
+}
+
 export interface WebGPUResourceEnv {
   readonly device: GPUDevice;
   /** counts of the live resources (`resourceCounts`) */
@@ -83,6 +92,8 @@ export interface WebGPUResourceEnv {
   readonly encode: (commands: (encoder: GPUCommandEncoder) => void) => void;
   /** Submits the recorded commands */
   readonly flush: () => void;
+  /** Whether a frame is recorded into a caller's encoder (`FrameScopeOptions.encoder`): queue writes land before it */
+  readonly inCallerFrame: () => boolean;
   readonly generateMipmaps: MipmapGenerator;
 }
 
@@ -202,18 +213,20 @@ export function createWebGPUTexture(
   if (kind === 'texture') notSupported(`texture kind '${kind}'`);
 
   const dimension: GPUTextureDimension = kind.startsWith('volume-') ? '3d' : '2d';
-  const gpuFormat = getGPUTextureFormat(format, type, env.device.features);
+  // changed with the type (`setType`), as `kind` and `type`
+  let gpuFormat = getGPUTextureFormat(format, type, env.device.features);
   const isDepth = format === 'depth' || format === 'depth-stencil';
   const hasStencil = format === 'depth-stencil';
   // all mapped color formats are renderable, 3d textures one slice at a time (`attach` with a layer); formats
   // with storage support can be written by compute kernels
-  const usage =
+  const getUsage = () =>
     TextureUsage.TEXTURE_BINDING |
     TextureUsage.COPY_DST |
     TextureUsage.COPY_SRC |
     TextureUsage.RENDER_ATTACHMENT |
     (StorageFormats.has(gpuFormat) ? TextureUsage.STORAGE_BINDING : 0);
-  const bytesPerChannel = type === 'ubyte' ? 1 : type === 'fp16' ? 2 : 4;
+  let usage = getUsage();
+  let bytesPerChannel = type === 'ubyte' ? 1 : type === 'fp16' ? 2 : 4;
   const account = createByteAccount(env.byteCounts, 'texture');
   const uncount = countResource(env.stats, 'texture');
 
@@ -255,7 +268,10 @@ export function createWebGPUTexture(
   function allocateForWrite(w: number, h: number, d = 1) {
     // queue writes run before the commands recorded so far, which may still read the current contents (uploads are
     // ordered on WebGL): submit them first
-    if (texture && w === width && h === height && d === depth) env.flush();
+    if (texture && w === width && h === height && d === depth) {
+      if (isDebugMode && env.inCallerFrame()) warnCallerFrameWrite();
+      env.flush();
+    }
     allocate(w, h, d);
   }
 
@@ -340,6 +356,7 @@ export function createWebGPUTexture(
       return;
     }
     // queue writes run before the commands recorded so far, which may still read the current contents
+    if (isDebugMode && env.inCallerFrame()) warnCallerFrameWrite();
     env.flush();
     const stride = (array.length / image.height) * array.BYTES_PER_ELEMENT;
     for (let k = 0; k < rows.length; k += 2) {
@@ -359,11 +376,43 @@ export function createWebGPUTexture(
     loaded = image;
   }
 
+  /** Frees the GPU storage, keeping the size: allocated again by the next write (`ensureStorage`) */
+  function releaseStorage() {
+    if (!texture || destroyed) return;
+    release(texture);
+    texture = undefined;
+    view = undefined;
+    attachmentView = undefined;
+    loaded = undefined;
+    mipmapped = false;
+    account(0);
+    version += 1;
+    defined = true;
+  }
+
+  /** `Texture.setType`: the storage released, allocated again of the new format (a new view: the holders see it) */
+  function setType(t: ColorTextureType) {
+    if (t === type) return;
+    if (dimension !== '2d' || isDepth || !isColorTextureType(type)) {
+      throw new Error(`the type of a '${kind}' texture is fixed`);
+    }
+    type = t;
+    kind = getColorTextureKind(t);
+    gpuFormat = getGPUTextureFormat(format, type, env.device.features);
+    usage = getUsage();
+    bytesPerChannel = type === 'ubyte' ? 1 : type === 'fp16' ? 2 : 4;
+    loaded = undefined;
+    mipmapped = false;
+    releaseStorage();
+  }
+
   const id = getNextTextureId();
   const t: WebGPUTexture = {
     id,
     ref: { kind: 'texture', id },
-    format: gpuFormat,
+    get format() {
+      return gpuFormat;
+    },
     dimension,
     getView: () => view,
     getAttachmentView: () => {
@@ -460,19 +509,9 @@ export function createWebGPUTexture(
       });
     },
 
-    releaseStorage: () => {
-      if (!texture || destroyed) return;
-      release(texture);
-      texture = undefined;
-      view = undefined;
-      attachmentView = undefined;
-      loaded = undefined;
-      mipmapped = false;
-      account(0);
-      version += 1;
-      // allocated again at this size by the next write
-      defined = true;
-    },
+    // allocated again at this size by the next write
+    releaseStorage,
+    setType,
     destroy: () => {
       if (destroyed) return;
       destroyed = true;

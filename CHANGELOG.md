@@ -31,6 +31,15 @@ here.
   units' ids)
 - Fix smoothed colors and layers (overpaint, transparency, emissive, substance) of surfaces being sampled half a grid
   cell off in x and y
+- Fix reading a `file://` URL in Node.js (`setFSModule`): its path is now decoded (a space written `%20` was read as is)
+  and a Windows drive's leading slash dropped (`file:///C:/data/a.cif` was read as `/C:/data/a.cif`); a query or
+  fragment is no longer read as part of the path
+- Fix bloom drawing nothing on a canvas drawn at the size it was created with (never resized: headless rendering, some
+  exports): its luminosity pass read at the placeholder texture's size, a single texel for every pixel
+- Fix side-by-side stereo: antialiasing (FXAA, SMAA), sharpening, bloom, depth of field and the widening of thick
+  outlines reading the other eye's half along the seam between the eyes, and spherical depth of field placing each eye's
+  focus by the whole canvas's coordinates instead of its own
+- Fix the multi-sampling level's description: 2^level samples, not level²
 - Direct volume `renderMode`: `composite` (as before) blends the samples of a ray front to back by the transfer
   function; `maximum` keeps the brightest sample along the ray, unlit (a maximum intensity projection), as bright as the
   transfer function makes its value. A sample below the value the transfer function first rises above zero at adds

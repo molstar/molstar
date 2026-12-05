@@ -21,6 +21,11 @@ export interface PendingWork {
   trackedSince(count: number): string[];
   /** Resolves when nothing tracked is pending, including work tracked while waiting */
   whenReady(): Promise<void>;
+  /**
+   * Resolves when the work pending now has settled, not what is tracked after (e.g. what a commit requested, not an
+   * idle warm-up started while waiting); also when cleared
+   */
+  whenSettled(): Promise<void>;
   /** Emits when tracked work settles, e.g. to request a redraw */
   readonly settled: Subject<void>;
   /** Forgets the tracked work (context loss, destroy) and releases waiters */
@@ -33,6 +38,8 @@ export function createPendingWork(): PendingWork {
   const pending = new Map<Promise<unknown>, string>();
   const settled = new Subject<void>();
   let waiters: (() => void)[] = [];
+  /** `whenSettled`'s waiters: the work they wait for left, resolved as the last of it settles (in its step, as `release`) */
+  let settleWaiters: { left: Set<Promise<unknown>>; resolve: () => void }[] = [];
   let trackedCount = 0;
   /** labels of the last tracked work, `recent[i]` tracked as number `trackedCount - recent.length + i` */
   const recent: string[] = [];
@@ -51,6 +58,14 @@ export function createPendingWork(): PendingWork {
       if (recent.length > RecentLabelCount) recent.shift();
       const done = () => {
         if (!pending.delete(promise)) return;
+        if (settleWaiters.length > 0) {
+          settleWaiters = settleWaiters.filter((w) => {
+            w.left.delete(promise);
+            if (w.left.size > 0) return true;
+            w.resolve();
+            return false;
+          });
+        }
         settled.next();
         if (pending.size === 0) release();
       };
@@ -67,9 +82,17 @@ export function createPendingWork(): PendingWork {
     },
     trackedSince: (count: number) => recent.slice(Math.max(0, recent.length - (trackedCount - count))),
     whenReady: () => (pending.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => waiters.push(resolve))),
+    whenSettled: () => {
+      if (pending.size === 0) return Promise.resolve();
+      return new Promise<void>((resolve) => settleWaiters.push({ left: new Set(pending.keys()), resolve }));
+    },
     settled,
     clear: () => {
       pending.clear();
+      // forgotten work may never settle
+      const w = settleWaiters;
+      settleWaiters = [];
+      for (const { resolve } of w) resolve();
       release();
     },
   };

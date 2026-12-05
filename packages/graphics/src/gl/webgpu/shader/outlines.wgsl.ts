@@ -6,7 +6,7 @@
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js';
 
 /** 2 values in [0, 1] with 4 bits each, in one 8-bit channel */
 export const pack_2x4_wgsl = /* wgsl */ `
@@ -49,7 +49,13 @@ fn getOutline(coords: vec2<f32>) -> Outline {
                 continue;
             }
 
-            let sampleCoords = coords + vec2<f32>(f32(x), f32(y)) * invTexSize;
+            // within the view's rectangle (\`uBounds\`, inset by half a texel): no outline of another view sharing the
+            // target (a stereo eye) widened into this one
+            let sampleCoords = clamp(
+                coords + vec2<f32>(f32(x), f32(y)) * invTexSize,
+                uObject.uBounds.xy + 0.5 * invTexSize,
+                uObject.uBounds.zw - 0.5 * invTexSize,
+            );
 
             let sampleOutlineCombined = read_tOutlines(sampleCoords);
             let sampleOpaqueDepth = unpackRGToUnitInterval(sampleOutlineCombined.gb);
@@ -89,8 +95,8 @@ ${depth_wgsl}
 ${packing_wgsl}
 ${pack_2x4_wgsl}
 ${quad_vert_wgsl}
-${texture_read_wgsl('tDepthOpaque')}
-${texture_read_wgsl('tDepthTransparent')}
+${texture_read_bounded_wgsl('tDepthOpaque')}
+${texture_read_bounded_wgsl('tDepthTransparent')}
 
 fn getViewZ(depth: f32) -> f32 {
     #if dOrthographic == 1

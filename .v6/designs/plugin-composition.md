@@ -144,6 +144,9 @@ interface PluginRegistryEntry {
   readonly dragAndDrop?: readonly PluginDragAndDropEntry[];
   readonly actions?: readonly (StateAction | StateTransformer | PluginSpec.Action)[];
   readonly animations?: readonly PluginStateAnimation[];
+  readonly canvas3d?: { readonly effects?: readonly CanvasEffect[]; readonly passes?: PassSet };
+  // providers of the kinds extensions define (`@molstar/plugin/extension-kinds`), by the kind's id
+  readonly kinds?: { readonly [kind: string]: readonly PluginExtensionProvider[] };
 }
 
 namespace PluginRegistryEntry {
@@ -152,6 +155,18 @@ namespace PluginRegistryEntry {
     readonly size?: readonly SizeTheme.Provider<any, any>[];
   }
 }
+
+// @molstar/plugin/extension-kinds: defined once at import, as transformers are
+interface PluginExtensionProvider {
+  readonly id: string;
+}
+interface PluginExtensionKind<P extends PluginExtensionProvider> {
+  readonly id: string;
+  readonly label: string;
+  validate?(provider: P): string | undefined; // why a provider cannot be used
+  derive?(providers: readonly P[]): PluginRegistryEntry; // what the plugin's providers make, in registration order
+}
+function definePluginExtensionKind<P>(kind: PluginExtensionKind<P>): PluginExtensionKind<P>;
 
 // state/manager/drag-and-drop.ts; MVS already uses this shape
 interface PluginDragAndDropEntry {
@@ -209,7 +224,9 @@ otherwise a memoized `{ ...p, name }` copy, which is a separate identity. `DataF
 ### 3.2 Rules
 
 - **Pure data.** An entry contains provider values only: no behaviors, no config, no functions run at registration. A
-  preset entry cannot suggest itself as the default; config stays in the spec.
+  preset entry cannot suggest itself as the default; config stays in the spec. An extension kind's providers are data
+  too; its `validate` and `derive` are pure functions of its module, defined at import as a transformer is, and what
+  `derive` gives is an entry, registered by plugin core as any other.
 - **No resolution.** Entries have no `requires`. Each entry lists what it directly needs (§5). What is registered is
   exactly what the spec lists.
 - **Not serialized.** Entries are not part of the state tree or snapshots and are never toggled.
@@ -236,9 +253,9 @@ These stay behavior-managed (or global), because they take behavior params, are 
 
 `init()` creates `interactivity`, `lociLabels`, and `builders.structure` as today (they are `void 0` before), then
 registers `spec.registry`, then initializes behaviors. Within one entry the order is fixed: for each scope (structure,
-volume, particles) themes then representations; then formats; then bond providers; then structure presets and selection queries; then loci
-labels, markdown extensions, drag-and-drop handlers, actions, and animations. Entries register in spec order. Behaviors
-can rely on registered providers.
+volume, particles) themes then representations; then formats; then bond providers; then structure presets and selection
+queries; then loci labels, markdown extensions, drag-and-drop handlers, actions, animations, and canvas effects. Entries
+register in spec order. Behaviors can rely on registered providers.
 
 ```ts
 class PluginContext {
@@ -276,6 +293,9 @@ duplicate and unknown-removal behavior of each registry is listed in the
 | `dragAndDrop`                                  | `managers.dragAndDrop`                                    | `name`                         |
 | `actions`                                      | `state.data.actions` (core `StateActionManager`)          | Id of the cached action (§6.4) |
 | `animations`                                   | `managers.animation`                                      | `name`                         |
+| `canvas3d.effects`                             | `canvas3dEffects` (the canvas's `EffectList`)             | `id`                           |
+| `canvas3d.passes`                              | `canvas3dPasses` (the context's `PassRegistry`)           | the kind (`PassKind`)          |
+| `kinds[kind]`                             | `extensionProviders` (per kind, `ExtensionProviders`)               | `id`                           |
 
 - Actions register on the data state only; no code registers actions on the behavior state. A `PluginSpec.Action`
   wrapper is compared by the action it carries (`PluginSpec.Action(X)` allocates a new wrapper). `init()` reads only
@@ -288,6 +308,24 @@ duplicate and unknown-removal behavior of each registry is listed in the
   `removeHandler(name)` decrements the provider under `name` and is a no-op for an unknown name.
 - `PluginAnimationManager` gains `unregister`, with counting. Removing the current animation selects the first remaining
   one, or none, and resets the cached params.
+- `canvas3d.effects` lists the post-processing effects the plugin's canvas draws (`PluginContext.canvas3dEffects`, the
+  same `EffectList` as `Canvas3D.effects`, counting as the registries do); without an entry listing them the canvas
+  draws none, their settings kept for when one is listed. `DefaultEffects` (`@molstar/plugin/registry/effects`) lists
+  the built-in ones; specs composing their own registry add it to keep them.
+- `canvas3d.passes` adds optional passes (WBOIT, DPOIT, the volume pass, the clip ghost, illumination, multi-sampling)
+  to the context the plugin makes (`PluginContext.canvas3dPasses`, the context's `PassRegistry`, counted per kind); each
+  absent one falls back as an unsupported one does. `DefaultPasses` (`@molstar/plugin/registry/passes`) lists them all;
+  a context given to `initViewerAsync` draws with its own.
+- `kinds` adds the providers of kinds extensions define (`definePluginExtensionKind`), without plugin core knowing
+  them: counted per plugin (`PluginContext.extensionProviders`: `get(kind)`, `changed`), a provider a kind refuses (`validate`)
+  or a different one of a listed id a conflict, an undefined kind a conflict (its module not imported), all in the
+  same single error, undone with the entry. A kind that derives (`derive`) has its entry made again of its providers
+  on every change of their list and registered in the same transaction as the providers: checked with the rest of the
+  input (a derived effect of an id the input or the plugin lists already is a conflict), in the place of the last
+  derived entry (a registry that can, `EffectList.replace`, takes it in one step), and on any failure the plugin as it
+  was, the last derived entry back. E.g. the shader backgrounds' presets (`ShaderBackgroundPresets`) derive the
+  effect of them. A kind without `derive` is a list its consumer reads, e.g. the background styles, which are config
+  today (`PluginConfig.Background.Styles`, set by the `Backgrounds` behavior) and could move onto a kind.
 - `clear()` (representation and theme registries, `lociLabels.clearProviders()`) drops all providers and counts; later
   decrements of a cleared provider are no-ops. Apps should prefer registering a narrower set over clearing.
 - `lociLabels` labels highlights only for a consumer: each highlight while `behaviors.labels.highlight` has an
@@ -463,10 +501,12 @@ export const DefaultRegistry: readonly PluginRegistryEntry[] = [
   DefaultMarkdownExtensions,
   DefaultDragAndDrop,
   DefaultAnimations,
+  DefaultEffects, // the built-in canvas effects: the compose producers and the output chain's (canvas3d.effects)
+  DefaultPasses, // the optional passes: WBOIT, DPOIT, volume, clip ghost, illumination, multi-sampling (canvas3d.passes)
 ];
 ```
 
-The module, these eleven export names, and their order are part of the public contract; migration examples, apps, and
+The module, these thirteen export names, and their order are part of the public contract; migration examples, apps, and
 the migration tool refer to them. `DefaultActions` comes before `DefaultFormats` because format entries carry actions
 and actions are listed per type in registration order; this way the format entries' actions are already registered
 (counted by id) and the 5.x action order is kept. `DefaultPresets` holds today's hierarchy and representation presets;
@@ -746,7 +786,9 @@ Base modules must not value-import catalogs or optional functionality:
   representations of the `representation` node plus `interactions` (named by the non-covalent-interactions loading
   extension), the `isosurface` and `slice` volume representations, and the themes the loader names (`uniform`,
   `element-symbol`, `interaction-type`, `physical`, `uncertainty`) together with the default themes of the listed
-  representations. A test derives every name the loader can emit and asserts that it is registered by
+  representations, and the canvas effects the `canvas` node's `molstar_postprocessing` can turn on (outline, SSAO,
+  shadows, depth of field, bloom; not antialiasing, sharpening or the optional passes, which MVS does not name: an app
+  wanting them lists `DefaultEffects` and `DefaultPasses`). A test derives every name the loader can emit and asserts that it is registered by
   `MVSRuntimeRegistry` or by the behavior's own entry. An MVS-only app lists `MVSRuntimeRegistry` and the `MolViewSpec`
   behavior; the loader names transformers directly rather than through the format registry, so it needs no format
   entries, and the markdown extensions matter only for the commands that snapshot descriptions contain.
@@ -833,6 +875,12 @@ decision needed to remove it; there are none. The pinned exclusions:
 | Catalogs               | Every `catalog.ts` (including the preset catalogs and the selection-query catalog, `StructureSelectionQueries`), `default-spec.ts`, `default-registry.ts`, `behavior.ts`, `behavior/dynamic/custom-props.ts`, `state/actions.ts`                            |
 | Script transpilers     | `@molstar/query-language/transpilers/**` (`all`, `pymol`, `vmd`, `jmol`, and the parsers under them)                                                                                                                                                        |
 | Video export           | `@molstar/video-export-extension` (`packages/extensions/video-export/**`)                                                                                                                                                                                            |
+| Post-processing effects | `@molstar/graphics/canvas3d/passes/{fxaa,smaa,cas,dof,bloom}`, `@molstar/graphics/canvas3d/effects/{antialiasing,dof,sharpening,bloom}` |
+| Compose producers      | `@molstar/graphics/canvas3d/passes/{ssao,outline,shadow}`, `@molstar/graphics/canvas3d/effects/{occlusion,outline,shadow}` |
+| Optional passes        | `@molstar/graphics/canvas3d/passes/{wboit,dpoit,volume,clip-ghost,illumination,tracing,multi-sample}`, `@molstar/graphics/gl/compute/denoise` |
+| Default effects and passes | `@molstar/graphics/canvas3d/effects/default`, `@molstar/graphics/canvas3d/passes/default-passes`, `@molstar/plugin/registry/{effects,passes}` |
+
+The example lists no canvas effect and no optional pass: its canvas draws none (§4.2).
 
 Beyond the slim target, the default compositions must register the same providers as the step-0 baseline (apart from
 listed intentional differences), existing snapshots must restore in the Viewer, and the error and warning behavior of

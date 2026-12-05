@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { getGlslProgram } from '../webgl/programs.js';
 import { getWgslProgram, resolveWgslSource } from '../webgpu/shader/programs.js';
 import { GraphicsShaders } from './graphics-shaders.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 /** `source` without comments: they may name the arrays */
 function stripComments(source: string) {

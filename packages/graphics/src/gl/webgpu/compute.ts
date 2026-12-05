@@ -50,6 +50,8 @@ export interface WebGPUComputeEnv {
   encode: (commands: (encoder: GPUCommandEncoder) => void) => void;
   /** Submits the recorded commands */
   flush: () => void;
+  /** Runs `work` once the commands recorded so far are submitted (after a caller's submit, `FrameScopeOptions`) */
+  afterSubmit: (work: () => void) => void;
   /** The encoder of the open compute pass, begun on first use */
   getComputePassEncoder: () => GPUComputePassEncoder;
   beginComputePass: (options: { label: string }) => void;
@@ -138,8 +140,9 @@ function createStorageBuffer(env: WebGPUComputeEnv, byteLength: number, label?: 
       env.encode((encoder) => encoder.copyBufferToBuffer(gpuBuffer, byteOffset, staging, 0, size));
       // a buffer can only be mapped once the commands using it are submitted
       env.flush();
-      const read = staging
-        .mapAsync(MapMode.READ)
+      const read = new Promise<void>((resolve, reject) => {
+        env.afterSubmit(() => staging.mapAsync(MapMode.READ).then(resolve, reject));
+      })
         .then(() => {
           const out = staging.getMappedRange().slice(0);
           staging.unmap();

@@ -51,6 +51,7 @@ import { GaussianSplats } from '@molstar/graphics/geo/geometry/gaussian-splats/g
 import { setSplat } from '@molstar/graphics/geo/geometry/gaussian-splats/splat-data';
 import { int32ToFloatBits } from '@molstar/graphics/geo/geometry/center-group';
 import { ShapeGroup } from '@molstar/model/model/shape/shape';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 
 async function primitivesScene() {
   return [await shapeRepr('mesh', meshPrimitives())];
@@ -170,10 +171,15 @@ export const RendererCases: VisualTestCase[] = [
       const context = await profile.createContext(canvas, new DefaultAssetManager());
       if (!context) return [`no context of profile '${profile.id}'`];
       const create = async (x: number, backgroundColor: Color) => {
-        const c = Canvas3D.create(context, {
-          viewport: { name: 'relative-frame', params: { x, y: 0, width: 0.5, height: 1 } },
-          renderer: { ...PD.getDefaultValues(Canvas3DParams).renderer, backgroundColor },
-        });
+        const c = Canvas3D.create(
+          context,
+          {
+            viewport: { name: 'relative-frame', params: { x, y: 0, width: 0.5, height: 1 } },
+            renderer: { ...PD.getDefaultValues(Canvas3DParams).renderer, backgroundColor },
+          },
+          {},
+          { effects: DefaultCanvasEffects },
+        );
         c.add(await shapeRepr('mesh', meshPrimitives()));
         c.commit(true);
         return c;
@@ -344,6 +350,21 @@ export const RendererCases: VisualTestCase[] = [
       const selected = await shapeRepr('spheres', sphereGrid(2, 2), { props: { alpha: 1 } });
       selected.mark(EveryLoci, MarkerAction.Select);
       return [highlighted, selected];
+    },
+  },
+  {
+    id: 'renderer/marking/mark-tones',
+    description:
+      "A mark's two tones: the mesh primitives in the primary (`markPrimaryColor`), the spheres in the secondary, each " +
+      'filled and edged in its colour (the edge darkened), as the highlight and the selection are.',
+    requires: Impostor,
+    view: ObliqueView,
+    scene: async () => {
+      const primary = await shapeRepr('mesh', meshPrimitives());
+      primary.mark(EveryLoci, MarkerAction.MarkPrimary);
+      const secondary = await shapeRepr('spheres', sphereGrid(2, 2), { props: { alpha: 1 } });
+      secondary.mark(EveryLoci, MarkerAction.MarkSecondary);
+      return [primary, secondary];
     },
   },
   ...[true, false].map(

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // A view with no GPU for tests (the plugin's and a host's, the viewer's): a canvas host whose canvas keeps its props and
@@ -170,7 +171,13 @@ export const pixelAt = (x: number, y: number) => [(x * 7) & 255, (y * 13) & 255,
  * (`ImageTiles`), each tile reported before it "renders"; pixels by `pixelAt`, a disc of "content" in the middle.
  */
 export function fakeImagePass(
-  options: { maxRenderbufferSize?: number; untileable?: string[]; hold?: Promise<void> } = {},
+  options: {
+    maxRenderbufferSize?: number;
+    untileable?: string[];
+    hold?: Promise<void>;
+    /** The HDR image's content (`getHdrImagePixels`), a multiple of its standard color; none: no half-float images. */
+    hdr?: number;
+  } = {},
 ) {
   const calls: { width: number; height: number; options?: ImagePixelsOptions; tiles: number }[] = [];
   const props: Record<string, unknown>[] = [];
@@ -205,8 +212,36 @@ export function fakeImagePass(
         }
       return { data, width: region.width, height: region.height, grid };
     },
+    async getHdrImagePixels(
+      runtime: unknown,
+      width: number,
+      height: number,
+      viewport?: { x: number; y: number; width: number; height: number },
+      o?: Omit<ImagePixelsOptions, 'region'>,
+    ) {
+      if (options.hdr === undefined) return undefined;
+      const { data, width: w, height: h } = await pass.getPixels(runtime, width, height, { ...o, region: viewport });
+      hdrCalls.push({ width, height });
+      // the standard image as floats, the content `hdr` times as bright (above white where `hdr` > 1)
+      const array = new Float32Array(data.length);
+      const cx = width / 2;
+      const cy = height / 2;
+      const r = Math.min(width, height) / 4;
+      const x0 = viewport?.x ?? 0;
+      const y0 = viewport?.y ?? 0;
+      for (let j = 0; j < h; ++j)
+        for (let i = 0; i < w; ++i) {
+          const inside = (x0 + i - cx) ** 2 + (y0 + j - cy) ** 2 < r * r;
+          const k = inside ? options.hdr : 1;
+          const o4 = (j * w + i) * 4;
+          for (let c = 0; c < 3; ++c) array[o4 + c] = (data[o4 + c] / 255) * k;
+          array[o4 + 3] = data[o4 + 3] / 255;
+        }
+      return { array, width: w, height: h };
+    },
   };
-  return { pass, calls, props, drawnOn };
+  const hdrCalls: { width: number; height: number }[] = [];
+  return { pass, calls, props, drawnOn, hdrCalls };
 }
 
 /** The stand-in canvas given the fake image pass and the device's limits. */

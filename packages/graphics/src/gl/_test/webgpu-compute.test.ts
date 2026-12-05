@@ -66,6 +66,9 @@ import { preprocessShader } from '../shader-preprocessor.js';
 import { getWgslKernelDeclarations } from '../webgpu/compute.js';
 import { getWgslDefines } from '../webgpu/program.js';
 import { getWgslKernel } from '../webgpu/shader/kernels.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 /** WebGPU core limits, the minimum spec */
 const Limits = {

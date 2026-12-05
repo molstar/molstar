@@ -251,11 +251,13 @@ float unpackMarkingOpacity(const in float g) {
     return clamp(1.0 - 4.0 * min(g, 1.0 - g), 0.0, 1.0);
 }
 
+// the power's base not below 0: mix takes both sides, and the power of a negative (a splat's base colour) is NaN,
+// also where the linear side is chosen (as WGSL's select)
 vec4 sRGBToLinear(const in vec4 c) {
-    return vec4(mix(pow(c.rgb * 0.9478672986 + vec3(0.0521327014), vec3(2.4)), c.rgb * 0.0773993808, vec3(lessThanEqual(c.rgb, vec3(0.04045)))), c.a);
+    return vec4(mix(pow(max(c.rgb * 0.9478672986 + vec3(0.0521327014), vec3(0.0)), vec3(2.4)), c.rgb * 0.0773993808, vec3(lessThanEqual(c.rgb, vec3(0.04045)))), c.a);
 }
 vec4 linearTosRGB(const in vec4 c) {
-    return vec4(mix(pow(c.rgb, vec3(0.41666)) * 1.055 - vec3(0.055), c.rgb * 12.92, vec3(lessThanEqual(c.rgb, vec3(0.0031308)))), c.a);
+    return vec4(mix(pow(max(c.rgb, vec3(0.0)), vec3(0.41666)) * 1.055 - vec3(0.055), c.rgb * 12.92, vec3(lessThanEqual(c.rgb, vec3(0.0031308)))), c.a);
 }
 
 float luminance(vec3 c) {

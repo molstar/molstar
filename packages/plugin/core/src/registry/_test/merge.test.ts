@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -41,6 +42,26 @@ describe('mergeRegistryEntries', () => {
     expect(merged.structure!.presets!.hierarchy).toEqual([b, a]);
     expect(one.structure!.presets!.hierarchy).toEqual([b]);
     expect(two.structure!.themes).toEqual({ size: [c] });
+  });
+
+  it('keeps the classes of the passes as they are, the same from every entry; different ones an error', () => {
+    class One {
+      static programs = [];
+    }
+    class Two {}
+    const merged = mergeRegistryEntries(
+      { canvas3d: { passes: { wboit: One } as any } },
+      { canvas3d: { passes: { wboit: One, dpoit: Two } as any, effects: [a] } },
+    );
+    expect((merged.canvas3d!.passes as any).wboit).toBe(One);
+    expect((merged.canvas3d!.passes as any).dpoit).toBe(Two);
+    expect(merged.canvas3d!.effects).toEqual([a]);
+    expect(() =>
+      mergeRegistryEntries(
+        { canvas3d: { passes: { wboit: One } as any } },
+        { canvas3d: { passes: { wboit: Two } as any } },
+      ),
+    ).toThrow(/canvas3d\.passes\.wboit/);
   });
 
   it('merges nothing into an empty entry', () => {

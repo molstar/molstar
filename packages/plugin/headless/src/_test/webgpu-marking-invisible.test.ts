@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -63,6 +64,8 @@ describe.skipIf(!WebGPU.module)('marking fully transparent parts on WebGPU', () 
         return (await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data;
       };
       canvas.commit(true);
+      // the frame after the commit's hold (the first waits while the pipelines compile, the buffer not drawn)
+      await frame();
       const empty = await frame();
       const objects = canvas.getRenderObjects();
       expect(objects.length).toBe(1);

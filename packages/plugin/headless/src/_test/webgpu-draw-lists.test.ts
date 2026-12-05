@@ -9,11 +9,16 @@ import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { MarkerAction } from '@molstar/core/util/marker-action';
-import { isMergedRenderObject } from '@molstar/graphics/gl/render-object';
+import { createRenderObject, getNextMaterialId, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { SegmentedArray } from '@molstar/graphics/gl/segmented-array';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
+import { Color } from '@molstar/core/util/color';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
+import { Representation } from '@molstar/graphics/repr/representation';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -238,6 +243,91 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
         } finally {
           (quadIndices as { get: typeof quadIndices.get }).get = get;
         }
+      } finally {
+        plugin.dispose();
+      }
+    },
+    60_000,
+  );
+
+  // the items of a material share its block: the first drawn after a change writes its slot, the next ones (writing
+  // the same) the ring for the rest of the submission; a recording binding the ring, replayed in later submissions,
+  // reads what they write there (emissive spheres vanishing or turning transparent). Two objects of one material id
+  // made here: a representation's units merge into one object, of a material of its own
+  it(
+    'replay a shared material changed with the values of its items, not its ring snapshot',
+    { tags: ['medium'] },
+    async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+      try {
+        await plugin.init();
+        const canvas = plugin.canvas3d!;
+        const materialId = getNextMaterialId();
+        const props = { ...PD.getDefaultValues(Spheres.Params), emissive: 0.8 };
+        /** a grid of spheres beside the other's: an object of the shared material */
+        const createObject = (offset: number) => {
+          const builder = SpheresBuilder.create(24, 24);
+          for (let i = 0; i < 24; ++i) builder.add((i % 4) * 2.5 + offset, Math.floor(i / 4) * 2.5, 0, i);
+          const values = Spheres.Utils.createValuesSimple(builder.getSpheres(), props, Color(0xff8800), 1);
+          return createRenderObject('spheres', values, Spheres.Utils.createRenderableState(props), materialId);
+        };
+        const objects = [createObject(0), createObject(12)];
+        for (const [i, object] of objects.entries())
+          canvas.add(Representation.fromRenderObject(`spheres ${i}`, object));
+        canvas.requestCameraReset({ durationMs: 0 });
+        canvas.setProps({
+          multiSample: { ...canvas.props.multiSample, mode: 'off' },
+          renderer: { ...canvas.props.renderer, drawLists: true },
+        });
+        const graphics = canvas.graphics as WebGPUContext;
+        const { stats } = graphics;
+        const passes = plugin.renderer.canvas3dContext!.passes;
+        let time = now();
+        const frame = async () => {
+          canvas.commit(true);
+          canvas.requestDraw();
+          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+          await graphics.resources.pending.whenReady();
+          return Array.from(await graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
+        };
+        const setEmissive = (emissive: number) => {
+          for (const object of objects) ValueCell.update(object.values.uEmissive, emissive);
+        };
+        /** frames until replayed, then the last of them */
+        const settle = async () => {
+          const replayed = stats.drawLists.replayed;
+          let image = await frame();
+          for (let i = 0; i < 8 && stats.drawLists.replayed === replayed; ++i) image = await frame();
+          expect(stats.drawLists.replayed).toBeGreaterThan(replayed);
+          return image;
+        };
+        const fresh = async () => {
+          canvas.setProps({ renderer: { ...canvas.props.renderer, drawLists: false } });
+          await frame();
+          canvas.setProps({ renderer: { ...canvas.props.renderer, drawLists: true } });
+          return settle();
+        };
+
+        /**
+         * The value changed: the recording binding the ring is not kept, the frame's later submission records the pass
+         * again instead of replaying it (with the ring of its own)
+         */
+        const change = async (emissive: number) => {
+          setEmissive(emissive);
+          const { replayed } = stats.drawLists;
+          const image = await frame();
+          expect(stats.drawLists.replayed).toBe(replayed);
+          return image;
+        };
+
+        await settle();
+        const lit = await fresh();
+        const dark = await change(0);
+        expect(dark).not.toEqual(lit);
+        expect(await settle()).toEqual(dark);
+        expect(dark).toEqual(await fresh());
+        expect(await change(0.8)).toEqual(lit);
+        expect(await settle()).toEqual(lit);
       } finally {
         plugin.dispose();
       }

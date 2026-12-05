@@ -29,9 +29,12 @@ import type { WebGLExtensions } from './extensions.js';
 import { objectForEach } from '@molstar/core/util/object';
 import { isPowerOfTwo } from '@molstar/core/math/misc';
 import {
+  type ColorTextureType,
   type CubeFaces,
   type CubeSide,
   getBytesPerElement,
+  getColorTextureKind,
+  isColorTextureType,
   getNextTextureId,
   type Texture,
   type TextureAttachment,
@@ -264,6 +267,8 @@ export interface GLTexture extends Texture {
   readonly type: number;
   readonly filter: number;
 
+  /** the WebGL texture (its storage may be released, `releaseStorage`: then the object holds none) */
+  getGLTexture: () => WebGLTexture;
   bind: (id: TextureId) => void;
   unbind: (id: TextureId) => void;
   /** Attaches it to a framebuffer of the backend (render pass attachments, the WebGL compute); `layer`: a z-slice of a 3D texture */
@@ -315,7 +320,7 @@ function getTexture(gl: GLRenderingContext) {
 export function createTexture(
   gl: GLRenderingContext,
   extensions: WebGLExtensions,
-  kind: TextureKind,
+  _kind: TextureKind,
   _format: TextureFormat,
   _type: TextureType,
   _filter: TextureFilter,
@@ -323,6 +328,8 @@ export function createTexture(
 ): GLTexture {
   const id = getNextTextureId();
   const texture = getTexture(gl);
+  /** changed with the type (`setType`) */
+  let kind = _kind;
 
   // depth types are precision preferences, WebGL1 falls back to what `WEBGL_depth_texture` supports
   if (!isWebGL2(gl) && (_format === 'depth' || _format === 'depth-stencil')) {
@@ -351,14 +358,17 @@ export function createTexture(
 
   const target = getTarget(gl, kind);
   const filter = getFilter(gl, _filter);
-  const format = getFormat(gl, _format, _type);
-  const internalFormat = getInternalFormat(gl, _format, _type);
-  const type = getType(gl, extensions, _type);
+  // changed with the type (`setType`)
+  let format = getFormat(gl, _format, _type);
+  let internalFormat = getInternalFormat(gl, _format, _type);
+  let type = getType(gl, extensions, _type);
 
   /** binding a texture replaces the one on the active unit, render items have to rebind theirs */
   function invalidateBindings() {
     state.currentRenderItemId = -1;
     state.boundTextures.length = 0;
+    // an upload follows: the pixel store and the unpack buffer as Mol* expects them (after a host's calls)
+    state.restoreUnowned();
   }
 
   function init() {
@@ -437,7 +447,7 @@ export function createTexture(
    * bytes per texel of a data array, a data element per texel: an array of another type is read by the texel's bytes
    * (`rgba16i` data, int16 x 4, as one `RG32I` texel: its array an `Int16Array`, uploaded as an `Int32Array` view)
    */
-  const dataTexelBytes = (_format === 'r' ? 1 : _format === 'rg' ? 2 : 4) * (_type === 'ubyte' ? 1 : 4);
+  let dataTexelBytes = (_format === 'r' ? 1 : _format === 'rg' ? 2 : 4) * (_type === 'ubyte' ? 1 : 4);
 
   /**
    * Writes `data` (`DataSpec`) at element `offset` of the texture of `w` × `h` texels (allocated at that size where it is
@@ -459,6 +469,8 @@ export function createTexture(
     gl.bindTexture(target, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // a host sharing the context may leave it on (`WebGLHostDrawTarget`): data, never premultiplied
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     const segmented = SegmentedArray.is(array);
     const dataItemSize = dataTexelBytes / (array as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
     const read = (start: number, end: number) => {
@@ -562,6 +574,8 @@ export function createTexture(
     gl.bindTexture(target, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // a host sharing the context may leave it on (`WebGLHostDrawTarget`): data, never premultiplied
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     for (let k = 0; k < rows.length; k += 2) {
       const start = rows[k];
       const end = Math.min(rows[k + 1], image.height);
@@ -626,12 +640,38 @@ export function createTexture(
     setFramebufferHeight(framebuffer, getHeight);
   }
 
+  /** `Texture.setType`: the storage specified again of the new type, the GL object and its attachments kept */
+  function setType(t: ColorTextureType) {
+    if (t === _type) return;
+    if (target !== gl.TEXTURE_2D || _format === 'depth' || _format === 'depth-stencil' || !isColorTextureType(_type)) {
+      throw new Error(`the type of a '${_kind}' texture is fixed`);
+    }
+    // the new GL type first: one the context lacks throws with the texture as it was
+    const glType = getType(gl, extensions, t);
+    _type = t;
+    kind = getColorTextureKind(t);
+    format = getFormat(gl, _format, _type);
+    internalFormat = getInternalFormat(gl, _format, _type);
+    type = glType;
+    dataTexelBytes = (_format === 'r' ? 1 : _format === 'rg' ? 2 : 4) * (_type === 'ubyte' ? 1 : 4);
+    sourceData = undefined;
+    hasMipmap = false;
+    // as a `define` of another size: the storage of the new type allocated by the next use (`ensureStorage`)
+    if (!destroyed) specify(1, 1, 0);
+  }
+
   return {
     id,
     target,
-    format,
-    internalFormat,
-    type,
+    get format() {
+      return format;
+    },
+    get internalFormat() {
+      return internalFormat;
+    },
+    get type() {
+      return type;
+    },
     filter,
 
     getWidth: () => width,
@@ -646,6 +686,8 @@ export function createTexture(
     loadRows,
     mipmap,
     getSource: () => ({ kind, format: _format, type: _type, filter: _filter, data: sourceData, mipmap: hasMipmap }),
+    setType,
+    getGLTexture: () => texture!,
     bind: (id: TextureId) => {
       gl.activeTexture(gl.TEXTURE0 + id);
       gl.bindTexture(target, texture);
@@ -912,6 +954,7 @@ export function createCubeTexture(
     define: () => {},
     load: () => {},
     mipmap: () => {},
+    getGLTexture: () => texture!,
     bind: (id: TextureId) => {
       gl.activeTexture(gl.TEXTURE0 + id);
       gl.bindTexture(target, texture);

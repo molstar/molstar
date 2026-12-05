@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,9 @@ import { MolViewSpec, createMVSRegistryEntry } from '@molstar/mvs/behavior';
 import { MVS_BEHAVIOR_ID } from '@molstar/mvs/behavior-id';
 import { loadMVS } from '@molstar/mvs/load';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
+import { modifyCanvasProps } from '@molstar/mvs/camera';
+import { Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
 setFSModule(fs);
 
@@ -123,7 +127,7 @@ async function createPlugin(registry: PluginRegistryEntry[]) {
 
 describe('MVSRuntimeRegistry', () => {
   it('lists the representations of the MVS nodes and interactions, in the structure and volume scopes only', () => {
-    expect(Object.keys(MVSRuntimeRegistry).sort()).toEqual(['structure', 'volume']);
+    expect(Object.keys(MVSRuntimeRegistry).sort()).toEqual(['canvas3d', 'structure', 'volume']);
     expect(names(MVSRuntimeRegistry.structure?.representations).sort()).toEqual(
       [
         'backbone',
@@ -139,6 +143,34 @@ describe('MVSRuntimeRegistry', () => {
       ].sort(),
     );
     expect(names(MVSRuntimeRegistry.volume?.representations).sort()).toEqual(['isosurface', 'slice']);
+  });
+
+  it('lists the effects a canvas node can turn on, and those only: a plugin of it draws them', async () => {
+    const all = {
+      enable_outline: true,
+      enable_shadow: true,
+      enable_ssao: true,
+      enable_depth_of_field: true,
+      enable_bloom: true,
+    };
+    const props = modifyCanvasProps(
+      PD.getDefaultValues(Canvas3DParams) as Canvas3DProps,
+      { kind: 'canvas', params: {}, custom: { molstar_postprocessing: all } } as never,
+      undefined,
+    );
+    const on = Object.entries(props.postprocessing)
+      .filter(([, v]) => (v as { name?: string })?.name === 'on')
+      .map(([id]) => id);
+    const listed = (MVSRuntimeRegistry.canvas3d?.effects ?? []).map((e) => e.id);
+    expect(listed.sort()).toEqual(on.sort());
+    expect(MVSRuntimeRegistry.canvas3d?.passes).toBeUndefined();
+
+    const plugin = await createPlugin([MVSRuntimeRegistry]);
+    try {
+      expect([...plugin.canvas3dEffects.ids].sort()).toEqual(listed.sort());
+    } finally {
+      plugin.dispose();
+    }
   });
 
   it('registers every representation and theme name that MVS can emit', async () => {

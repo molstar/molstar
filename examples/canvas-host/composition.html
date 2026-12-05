@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mol* canvas host: composition</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font: 14px system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 8px 12px;
+        border-bottom: 1px solid #ccc;
+      }
+      #app {
+        position: relative;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      A plane drawn by the host's own WebGL or WebGPU code into the frame ·
+      <a href="./index.html">labels over the canvas</a> · <span id="status"></span>
+    </header>
+    <div id="app"></div>
+    <script type="module" src="./src/composition.ts"></script>
+  </body>
+</html>

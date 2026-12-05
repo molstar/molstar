@@ -80,6 +80,9 @@
       "path": "./examples/bond-providers"
     },
     {
+      "path": "./examples/canvas-host"
+    },
+    {
       "path": "./examples/mvs-stories"
     },
     {
@@ -162,6 +165,12 @@
     },
     {
       "path": "./packages/extensions/sb-ncbr"
+    },
+    {
+      "path": "./packages/extensions/screen-effects"
+    },
+    {
+      "path": "./packages/extensions/shader-backgrounds"
     },
     {
       "path": "./packages/extensions/volume-tools"

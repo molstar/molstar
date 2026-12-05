@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The headless host's asset policy (`_spec/assets.md` §11): files under a root and the hosts the caller lists, no network by default.
@@ -124,6 +125,36 @@ describe('the headless policy', () => {
     expect(() => rootUrl('specs')).toThrow();
     expect(() => rootUrl('file://remote/x')).toThrow();
     expect(() => rootUrl('https://x.org/')).toThrow();
+  });
+
+  it('takes a Windows drive path under a Windows root as a path (rooted, as /srv/a is), not a location of a scheme', () => {
+    const drive = ['C', ':'].join('');
+    const p = headlessAssetPolicy({ root: `${drive}\\data\\specs` });
+    expect(checkLocation(`${drive}\\data\\specs\\a.fa`, p)).toEqual({
+      url: `file:///${drive}/data/specs/a.fa`,
+      relative: true,
+    });
+    expect(checkLocation(`${drive}/data/specs/sub/a.fa`, p)).toEqual({
+      url: `file:///${drive}/data/specs/sub/a.fa`,
+      relative: true,
+    });
+    // the drive's letter of any case: the same folder
+    const lower = ['c', ':'].join('');
+    expect(checkLocation(`${lower}/data/specs/a.fa`, p)).toEqual({
+      url: `file:///${lower}/data/specs/a.fa`,
+      relative: true,
+    });
+    expect(checkLocation(`file:///${lower}/data/specs/a.fa`, p)).toEqual({
+      url: `file:///${lower}/data/specs/a.fa`,
+      relative: false,
+    });
+    // above the root: the reason a rooted path outside it gets, never "the scheme c: is not allowed"
+    expect(checkLocation(`${drive}\\data\\secret.fa`, p)).toEqual({ refused: 'outside the base folder' });
+    // a query or fragment, which a reader could take for part of the path (`x#/../../secret.fa`): refused
+    for (const loc of ['x#/../../secret.fa', 'x?/../../secret.fa', `${drive}\\data\\specs\\x#\\..\\..\\secret.fa`])
+      expect(checkLocation(loc, p)).toEqual({ refused: 'a query or fragment in a file location' });
+    // under a base that is no folder of files (a browser's), no path at all: refused as before
+    expect(refused(checkLocation(`${drive}\\data\\specs\\a.fa`, headlessAssetPolicy({ hosts: ['x.org'] })))).toBe(true);
   });
 
   it('is refused before the manager is asked: a read outside it is an AssetRefused', async () => {

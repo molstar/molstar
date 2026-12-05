@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 import { common } from '../chunks/common.glsl.js';
 
 export const luminosity_frag = `
@@ -22,6 +28,14 @@ float getDepth(const in vec2 coords) {
     #endif
 }
 
+// linear light to sRGB, the colour without its alpha (uDisplayValues: bloom in display values)
+vec4 toDisplay(const in vec4 c) {
+    if (!uDisplayValues) return c;
+    vec3 s = max(c.a > 0.0 ? c.rgb / c.a : c.rgb, 0.0);
+    vec3 e = linearTosRGB(vec4(s, 1.0)).rgb;
+    return vec4(c.a > 0.0 ? e * c.a : e, c.a);
+}
+
 bool isBackground(const in float depth) {
     // the far plane (depth is reversed), packed or raw
     return depth == 0.0;
@@ -40,7 +54,7 @@ void main(void) {
         opaqueTexel.rgb *= 1.0 - smoothstep(uFogNear, uFogFar, abs(depthToViewZ(uIsOrtho, getDepthOpaque(coords), uNear, uFar)));
     }
     // PMA OVER composite, matches postprocessing's final transparency blend.
-    vec4 texel = transparentTexel + opaqueTexel * (1.0 - transparentTexel.a);
+    vec4 texel = toDisplay(transparentTexel + opaqueTexel * (1.0 - transparentTexel.a));
     float emissive = texture2D(tEmissive, coords).a;
     float depth = getDepth(coords);
 
@@ -49,17 +63,17 @@ void main(void) {
         return;
     }
 
-    vec4 outputColor = vec4(uDefaultColor.rgb, uDefaultOpacity);
-
     #if defined(dMode_luminosity)
-        vec3 luma = vec3(0.299, 0.587, 0.114);
-        float v = dot(texel.xyz, luma);
-        float alpha = smoothstep(uLuminosityThreshold, uLuminosityThreshold + uSmoothWidth, v);
-
-        gl_FragColor = mix(outputColor, texel, alpha);
+        // the threshold with a soft knee (\`uKnee\`, a part of the threshold): the part above it, a quadratic ramp into
+        // it from below
+        float l = dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float k = uLuminosityThreshold * uKnee;
+        float soft = clamp(l - uLuminosityThreshold + k, 0.0, 2.0 * k);
+        soft = soft * soft / (4.0 * k + 1e-5);
+        gl_FragColor = texel * (max(l - uLuminosityThreshold, soft) / max(l, 1e-5));
     #elif defined(dMode_emissive)
         // the prepass already holds the fogged emissive color, free of lighting/exposure
-        gl_FragColor = texture2D(tEmissive, coords);
+        gl_FragColor = toDisplay(texture2D(tEmissive, coords));
     #endif
 }
 `;

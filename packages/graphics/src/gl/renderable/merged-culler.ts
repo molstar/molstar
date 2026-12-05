@@ -93,6 +93,8 @@ export interface MergedCuller {
    * drawing none
    */
   readonly paged?: boolean;
+  /** the kernels it dispatches, compiled ahead by preparing (`Renderer.collect`) */
+  readonly kernels: readonly KernelRequest[];
   /** what the culled programs read (`CulledSchema`), bound in place of the instanced attributes */
   readonly values: CulledValues;
   /** the first instance of the identity region */
@@ -1210,6 +1212,7 @@ export function createMergedCuller(
   }
 
   return {
+    kernels: MergedCullKernels,
     values: culledValues,
     get identityBase() {
       return identityBase;

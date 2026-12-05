@@ -17,7 +17,9 @@ import {
 } from './render-object.js';
 import { getDefineLookup, isUsed, type RenderableSchema } from './renderable/schema.js';
 import { canCullOnGpu } from './renderable/merged.js';
-import { isSplatSortSupported } from './compute/splat-sort.js';
+import { MergedCullKernels } from './renderable/merged-culler.js';
+import type { KernelRequest } from './compute.js';
+import { isSplatSortSupported, SplatSortKernels } from './compute/splat-sort.js';
 import type { ProgramItem, Transparency } from './render-item.js';
 import type { GraphicsRenderable } from './renderable.js';
 import type { GlobalDefines } from './renderable/schema.js';
@@ -106,7 +108,7 @@ function maxRasterSpheres(a: number | undefined, b: number | undefined) {
  * The defines a context sets for all objects (`GlobalDefines`): not in signatures, taken from the context that prepares
  * one
  */
-export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker']);
+export const ContextDefines = new Set<string>(['dLightCount', 'dColorMarker', 'dLinearColor']);
 
 /** The signature of `renderable`, `undefined` if it wasn't created from a render object (see `createRenderable`) */
 export function getObjectSignature(renderable: GraphicsRenderable): ObjectSignature | undefined {
@@ -406,4 +408,19 @@ export class PrecompileRecorder {
   getList(): PrecompileList {
     return { objects: [...this.signatures.values()] };
   }
+}
+
+/**
+ * The kernels drawing an object of `signature` dispatches (its culling's where it is culled on the GPU, as
+ * `createSignatureProgramItem` decides; Gaussian splats' sort where compute shaders run it), for
+ * `Renderer.collectSignatures`
+ */
+export function getSignatureKernels(
+  ctx: GraphicsContext,
+  signature: ObjectSignature,
+): readonly KernelRequest[] | undefined {
+  if (signature.type === 'gaussian-splats') {
+    return ctx.compute && isSplatSortSupported(ctx.compute) ? SplatSortKernels : undefined;
+  }
+  return signature.merged && signature.gpuCulled && canCullOnGpu(ctx) ? MergedCullKernels : undefined;
 }

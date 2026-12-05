@@ -42,14 +42,71 @@ export class PassTargets {
   private readonly drawn = new Set<TargetResource>();
   private readonly addDrawn = (resource: TargetResource) => this.drawn.add(resource);
   private releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  /** the last generation given (`generationOf`) */
+  private generation = 0;
+  /** a texture's generation: when its storage last changed (resized or released) */
+  private readonly generations = new Map<Texture, number>();
+  /** the view whose state a target is (`ownedBy`: a `ViewHistory`'s entry), the passes' own where absent */
+  private readonly owners = new Map<TargetResource, object>();
+  /** the view whose state the targets now created are, see `ownedBy` */
+  private owner: object | undefined = undefined;
 
   constructor(readonly graphics: GraphicsContext) {}
 
+  /**
+   * The generation of `texture`'s storage: changed where it was resized or released (on WebGPU a new `GPUTexture`,
+   * on WebGL contents lost), 0 where it never was; a holder of its handle reads it again when this differs
+   */
+  generationOf(texture: Texture): number {
+    return this.generations.get(texture) ?? 0;
+  }
+
+  /**
+   * Calls `create`, the targets it creates `owner`'s (a view's state, `ViewHistory.get`): released by a plan of that
+   * view only (`releaseUnused`), not of another view sharing the passes, which never draws into them
+   */
+  ownedBy<T>(owner: object, create: () => T): T {
+    const previous = this.owner;
+    this.owner = owner;
+    try {
+      return create();
+    } finally {
+      this.owner = previous;
+    }
+  }
+
   private addTexture(texture: Texture) {
     this.textures.add(texture);
-    const destroy = texture.destroy;
+    if (this.owner) this.owners.set(texture, this.owner);
+    const { define, releaseStorage, destroy } = texture;
+    texture.define = (width, height, depth) => {
+      const w = texture.getWidth();
+      const h = texture.getHeight();
+      const d = texture.getDepth();
+      define(width, height, depth);
+      if (w !== texture.getWidth() || h !== texture.getHeight() || d !== texture.getDepth()) {
+        this.generations.set(texture, ++this.generation);
+      }
+    };
+    texture.releaseStorage = () => {
+      // released storage counts as none (WebGL keeps a 1×1 image)
+      const bytes = texture.getByteCount();
+      releaseStorage();
+      if (texture.getByteCount() !== bytes) this.generations.set(texture, ++this.generation);
+    };
+    const { setType } = texture;
+    if (setType) {
+      // new storage of another type, as a resize
+      texture.setType = (type) => {
+        const before = texture.getSource?.().type;
+        setType(type);
+        if (texture.getSource?.().type !== before) this.generations.set(texture, ++this.generation);
+      };
+    }
     texture.destroy = () => {
       this.textures.delete(texture);
+      this.generations.delete(texture);
+      this.owners.delete(texture);
       destroy();
     };
     return texture;
@@ -57,9 +114,11 @@ export class PassTargets {
 
   private addRenderbuffer(renderbuffer: Renderbuffer) {
     this.renderbuffers.add(renderbuffer);
+    if (this.owner) this.owners.set(renderbuffer, this.owner);
     const destroy = renderbuffer.destroy;
     renderbuffer.destroy = () => {
       this.renderbuffers.delete(renderbuffer);
+      this.owners.delete(renderbuffer);
       destroy();
     };
     return renderbuffer;
@@ -108,16 +167,26 @@ export class PassTargets {
   }
 
   /**
-   * Frees the storage of the targets neither in `used` (what `createTargetCollector` records) nor drawn into since
-   * the last `scheduleRelease`; they are allocated again when drawn into
+   * Frees the storage of the targets neither in `used` (what `createTargetCollector` records of a plan of `view`) nor
+   * drawn into since the last `scheduleRelease`; they are allocated again when drawn into. Another view's targets
+   * (`ownedBy`) are not of the plan: kept
    */
-  releaseUnused(used: ReadonlySet<TargetResource>) {
-    for (const texture of this.textures) {
-      if (!used.has(texture) && !this.drawn.has(texture)) texture.releaseStorage();
-    }
-    for (const renderbuffer of this.renderbuffers) {
-      if (!used.has(renderbuffer) && !this.drawn.has(renderbuffer)) renderbuffer.releaseStorage();
-    }
+  releaseUnused(used: ReadonlySet<TargetResource>, view?: object) {
+    const unused = (resource: TargetResource) => {
+      const owner = this.owners.get(resource);
+      return (owner === undefined || owner === view) && !used.has(resource) && !this.drawn.has(resource);
+    };
+    for (const texture of this.textures) if (unused(texture)) texture.releaseStorage();
+    for (const renderbuffer of this.renderbuffers) if (unused(renderbuffer)) renderbuffer.releaseStorage();
+    this.drawn.clear();
+  }
+
+  /** Destroys every target (the passes go, their context stays: a caller's); none can be drawn into after */
+  destroyAll() {
+    this.cancelRelease();
+    // copied: a destroy removes it from the set
+    for (const texture of [...this.textures]) texture.destroy();
+    for (const renderbuffer of [...this.renderbuffers]) renderbuffer.destroy();
     this.drawn.clear();
   }
 
@@ -170,8 +239,12 @@ export function createTargetCollector(): PassBuilder & { readonly used: Set<Targ
     begin: (target) => {
       forEachTargetResource(target, add);
     },
+    // the targets' storage is what is collected, of whichever type
+    setType: () => {},
+    typeOf: (target) => target.getType(),
     renderer: () => {},
     clear: () => {},
     quad: () => {},
+    compute: () => {},
   };
 }

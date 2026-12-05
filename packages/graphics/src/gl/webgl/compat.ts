@@ -169,6 +169,8 @@ export function getTextureHalfFloat(gl: GLRenderingContext): COMPAT_texture_half
 export interface COMPAT_texture_half_float_linear {}
 
 export function getTextureHalfFloatLinear(gl: GLRenderingContext): COMPAT_texture_half_float_linear | null {
+  // core in WebGL2 (half-float textures are filterable in ES 3.0): the extension is WebGL1's only, null in WebGL2
+  if (isWebGL2(gl)) return {};
   return gl.getExtension('OES_texture_half_float_linear');
 }
 

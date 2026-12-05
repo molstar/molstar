@@ -50,6 +50,36 @@ export interface WebGPUAttachmentSet {
   readonly version: number;
 }
 
+/** ids of attachments over textures from outside: negative, a resource's id never */
+let nextOutsideAttachmentId = -1;
+
+/** Whether `value` is a `GPUTexture` (by its members: Node's WebGPU has no `GPUTexture` global) */
+export function isGPUTexture(value: unknown): value is GPUTexture {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as GPUTexture).createView === 'function' &&
+    typeof (value as GPUTexture).usage === 'number'
+  );
+}
+
+/** An attachment over a texture from outside (`GraphicsContext.wrapTarget`), its view made once */
+export function createOutsideAttachment(texture: GPUTexture): WebGPUAttachment {
+  let view: GPUTextureView | undefined;
+  return {
+    format: texture.format,
+    hasStencil: texture.format.includes('stencil'),
+    getAttachmentView: () => {
+      view ??= texture.createView();
+      return view;
+    },
+    getGPUTexture: () => texture,
+    getWidth: () => texture.width,
+    getHeight: () => texture.height,
+    ref: { kind: 'texture', id: nextOutsideAttachmentId-- },
+  };
+}
+
 const AttachmentSets = new WeakSet<object>();
 
 export function isWebGPUAttachmentSet(set: object): set is WebGPUAttachmentSet {

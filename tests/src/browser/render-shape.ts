@@ -1,6 +1,6 @@
 import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -25,6 +25,8 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 const parent = document.getElementById('app')!;
 parent.style.width = '100%';
@@ -36,8 +38,8 @@ resizeCanvas(canvas, parent);
 
 const assetManager = new DefaultAssetManager();
 
-const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager);
-const canvas3d = Canvas3D.create(canvas3dContext);
+const canvas3dContext = createWebGLCanvas3DContext(canvas, assetManager, { passes: DefaultPasses });
+const canvas3d = Canvas3D.create(canvas3dContext, {}, {}, { effects: DefaultCanvasEffects });
 resizeCanvas(canvas, parent, canvas3dContext.pixelScale);
 canvas3dContext.syncPixelScale();
 canvas3d.requestResize();

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The look and the device written to a view's Canvas3D (plugin › Canvas › Look and device): loaded when a view first
@@ -67,6 +68,7 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     if (lighting.ambient?.color !== undefined) renderer.ambientColor = color(lighting.ambient.color);
     if (lighting.ambient?.intensity !== undefined) renderer.ambientIntensity = lighting.ambient.intensity;
     if (lighting.exposure !== undefined) renderer.exposure = lighting.exposure;
+    if (lighting.colorSpace !== undefined) renderer.colorSpace = lighting.colorSpace;
     if (lighting.params) Object.assign(renderer, pick(lighting.params, RendererLookRest));
   }
   const effects = [
@@ -75,6 +77,8 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     ['outline', 'outline'],
     ['depthOfField', 'dof'],
     ['bloom', 'bloom'],
+    ['glowLight', 'glowLight'],
+    ['toneMapping', 'toneMapping'],
   ] as const;
   for (const [section, key] of effects) {
     const m = mappedOf(look[section] as LookEffect, now.postprocessing[key] as Mapped, onDefaults(PP[key]));
@@ -147,6 +151,7 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
  */
 export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings, text = true) {
   context?.setProps({
+    displayRange: d.displayRange,
     pixelScale: d.pixelScale,
     resolutionMode: d.resolutionMode,
     pickScale: d.pickScale,

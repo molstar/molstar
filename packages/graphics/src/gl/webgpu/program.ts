@@ -10,6 +10,7 @@ import type { AttributeLayoutEntry } from '../attribute-layout.js';
 import { type DefineLookup, type RenderableSchema, type TextureSampleType } from '../renderable/schema.js';
 import type { DefineValues } from '../shader-code.js';
 import { preprocessShader } from '../shader-preprocessor.js';
+import { countLineBreaks, type ProgramError } from '../runtime-program.js';
 import { getAttributeLayout } from '../attribute-layout.js';
 import {
   type BindingLayout,
@@ -239,6 +240,15 @@ export interface WebGPUProgram {
   readonly variant: string;
   readonly module: GPUShaderModule;
   readonly code: string;
+  /**
+   * whether its module's compilation info arrived (`getCompilationInfo`): `errors` then set where it failed; its
+   * pipelines are not made while it failed (draws skipped), nor synchronously before it is known
+   */
+  readonly compiled: boolean;
+  /** the module's compile errors, a runtime program's in its fragment source's lines (`WgslProgram.fragmentLines`) */
+  readonly errors?: readonly ProgramError[];
+  /** settles once `compiled` (the context's pending work: a status waiting for it is asked again) */
+  readonly whenCompiled: Promise<void>;
   readonly pipelineLayout: GPUPipelineLayout;
   /** one per group, empty where a group has no bindings */
   readonly bindGroupLayouts: readonly GPUBindGroupLayout[];
@@ -269,10 +279,12 @@ export function createWebGPUProgram(
   defineValues: DefineValues,
   schema: RenderableSchema,
   onError: (message: string) => void,
+  /** a runtime program's fragment source in `source` (`WgslProgram.fragmentLines`): its lines kept */
+  fragmentLines?: { readonly offset: number; readonly count: number },
 ): WebGPUProgram {
   const defines = getWgslDefines(defineValues);
   const lookup = getWgslDefineLookup(defines);
-  const preprocessed = preprocessShader(source, defines, { expandMacros: true });
+  const preprocessed = preprocessShader(source, defines, { expandMacros: true, keepLines: !!fragmentLines });
   // culled programs read their instances' data from storage (see `culled.ts`), objects of poses too (`dInstanceStorage`)
   const indexed = !!lookup(CulledDefine);
   const culled = indexed || !!lookup(InstanceStorageDefine);
@@ -296,15 +308,37 @@ export function createWebGPUProgram(
     throw new Error(`uniforms without a block are not supported by WebGPU: ${declarations.unsupported.join(', ')}`);
   }
   const accessors = getDataLayerAccessors(schema, isReferenced, dataPages);
-  const code = accessors ? `${declarations.code}\n\n${accessors}\n\n${body}` : `${declarations.code}\n\n${body}`;
+  const before = accessors ? `${declarations.code}\n\n${accessors}\n\n` : `${declarations.code}\n\n`;
+  const code = `${before}${body}`;
+  // where the fragment source starts in `code`: its lines kept, the body not wrapped (a full-screen program, not culled)
+  const fragmentOffset = fragmentLines ? countLineBreaks(before) + fragmentLines.offset : 0;
 
+  // a runtime program's invalid source raises a validation error: caught in a scope, not the device's uncaptured
+  // errors (`onError`), its messages its status from the compilation info below
+  if (fragmentLines) device.pushErrorScope('validation');
   const module = device.createShaderModule({ code, label: name });
-  module.getCompilationInfo().then((info) => {
+  if (fragmentLines) device.popErrorScope().catch(() => {});
+  const status: { compiled: boolean; errors?: readonly ProgramError[] } = { compiled: false };
+  const whenCompiled = module.getCompilationInfo().then((info) => {
     const lines = code.split('\n');
+    const errors: ProgramError[] = [];
     for (const m of info.messages) {
       if (m.type !== 'error') continue;
-      onError(`WGSL error in '${name}' line ${m.lineNum}: ${m.message}\n  ${lines[m.lineNum - 1]?.trim()}`);
+      if (!fragmentLines) {
+        errors.push({ message: m.message });
+        onError(`WGSL error in '${name}' line ${m.lineNum}: ${m.message}\n  ${lines[m.lineNum - 1]?.trim()}`);
+        continue;
+      }
+      // a runtime program's errors are its status (`getProgramStatus`): the user's source, not a bug to log
+      const line = m.lineNum - fragmentOffset;
+      errors.push(
+        line >= 1 && line <= fragmentLines.count
+          ? { message: m.message, line, column: m.linePos }
+          : { message: m.message },
+      );
     }
+    if (errors.length > 0) status.errors = errors;
+    status.compiled = true;
   });
 
   const referenced = new Set<string>();
@@ -385,6 +419,13 @@ export function createWebGPUProgram(
     vertexConstants: getOverrideConstants(body, defineValues, 'vertexMain'),
     fragmentConstants: getOverrideConstants(body, defineValues, 'fragmentMain'),
     pipelines: new Map(),
+    whenCompiled,
+    get compiled() {
+      return status.compiled;
+    },
+    get errors() {
+      return status.errors;
+    },
   };
 }
 
@@ -424,22 +465,64 @@ export function createWebGPUProgramCache(
   onCreate?: (program: WebGPUProgram) => void,
 ) {
   const programs = new Map<string, WebGPUProgram>();
+  /** the keys of the programs by name (`ShaderCode.name`): their status, their removal (`deleteName`) */
+  const keysByName = new Map<string, Set<string>>();
+  /** what a program of a name could not be made of (its source not preprocessed, its schema not declared) */
+  const failures = new Map<string, string>();
   return {
-    get: (name: string, source: string, defineValues: DefineValues, schema: RenderableSchema) => {
+    get: (
+      name: string,
+      source: string,
+      defineValues: DefineValues,
+      schema: RenderableSchema,
+      fragmentLines?: { readonly offset: number; readonly count: number },
+    ) => {
       const defines = [...getWgslDefines(defineValues)].map(([k, v]) => (v ? `${k}=${v}` : k)).sort();
       const key = `${name}|${defines.join(',')}|${getSchemaKey(schema)}`;
       let program = programs.get(key);
       if (!program) {
-        program = createWebGPUProgram(device, name, source, defineValues, schema, onError);
+        try {
+          program = createWebGPUProgram(device, name, source, defineValues, schema, onError, fragmentLines);
+        } catch (e) {
+          // its status (`failureOf`): a runtime program's otherwise stays unused, never made
+          failures.set(name, e instanceof Error ? e.message : String(e));
+          throw e;
+        }
         programs.set(key, program);
+        let keys = keysByName.get(name);
+        if (!keys) keysByName.set(name, (keys = new Set()));
+        keys.add(key);
         onCreate?.(program);
       }
       return program;
     },
+    /** The programs of the name `name` */
+    *byName(name: string): Iterable<WebGPUProgram> {
+      const keys = keysByName.get(name);
+      if (!keys) return;
+      for (const key of keys) yield programs.get(key)!;
+    },
+    /** Why a program of the name `name` could not be made, where one could not */
+    failureOf(name: string): string | undefined {
+      return failures.get(name);
+    },
+    /** Drops the programs of the name `name` (a runtime program removed); returns how many */
+    deleteName(name: string) {
+      failures.delete(name);
+      const keys = keysByName.get(name);
+      if (!keys) return 0;
+      for (const key of keys) programs.delete(key);
+      keysByName.delete(name);
+      return keys.size;
+    },
     get size() {
       return programs.size;
     },
-    clear: () => programs.clear(),
+    clear: () => {
+      programs.clear();
+      keysByName.clear();
+      failures.clear();
+    },
   };
 }
 export type WebGPUProgramCache = ReturnType<typeof createWebGPUProgramCache>;

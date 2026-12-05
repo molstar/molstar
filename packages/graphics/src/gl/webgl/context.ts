@@ -6,14 +6,19 @@
  */
 
 import { type GLRenderingContext, isWebGL2 } from './compat.js';
-import { checkFramebufferStatus, createNullFramebuffer, getFramebufferHeight } from './framebuffer.js';
+import {
+  checkFramebufferStatus,
+  createNullFramebuffer,
+  createOutsideFramebuffer,
+  getFramebufferHeight,
+} from './framebuffer.js';
 import { Scheduler } from '@molstar/core/task';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { createExtensions, type WebGLExtensions } from './extensions.js';
 import { type WebGLState, createState } from './state.js';
 import { type WebGLResources, createResources } from './resources.js';
 import { createRenderTarget } from './render-target.js';
-import type { RenderTarget } from '../render-target.js';
+import { FixedTargetType, type RenderTarget } from '../render-target.js';
 import { Subject } from 'rxjs';
 import { now } from '@molstar/core/util/now';
 import { PixelData } from '@molstar/core/util/image';
@@ -22,6 +27,7 @@ import { Viewport } from '@molstar/core/util/viewport';
 import { createNullTexture, type Texture, type TextureFilter } from '../texture.js';
 import type { Framebuffer } from './framebuffer.js';
 import { createTimer } from './timer.js';
+import { hasGlslProgram } from './program-registry.js';
 import {
   type GraphicsContext,
   type GraphicsDestroyOptions,
@@ -204,6 +210,8 @@ export function readPixels(
   buffer: Uint8Array | Float32Array | Int32Array,
 ) {
   if (isDebugMode) checkFramebufferStatus(gl);
+  // the drawing buffer read from its back buffer, whatever a host left (`WebGLState.restoreUnowned`)
+  if (isWebGL2(gl) && gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) === null) gl.readBuffer(gl.BACK);
   if (buffer instanceof Uint8Array) {
     gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, buffer);
   } else if (buffer instanceof Float32Array) {
@@ -384,6 +392,11 @@ export interface WebGLContextProps {
   readonly uniformBlocks: boolean;
 }
 
+/** A `GPUTexture` by its members (handed to WebGL's `wrapTarget` by mistake) */
+function isGPUTextureLike(value: object) {
+  return typeof (value as { createView?: unknown }).createView === 'function';
+}
+
 export function createContext(gl: GLRenderingContext, props: Partial<WebGLContextProps> = {}): WebGLContext {
   // GPU compute implemented with fragment shaders, reached through neutral entry points
   registerAtlasIsosurfaceExtraction(WebGLAtlasIsosurfaceExtraction);
@@ -420,6 +433,8 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
   /** the target of the open pass, render pass attachments as their framebuffer */
   /** render targets of the drawing buffer, see `createDrawTarget` */
   const drawTargets = new WeakSet<RenderTarget>();
+  /** render targets from outside by whether they have a stencil, see `wrapTarget` */
+  const outsideStencils = new WeakMap<object, boolean>();
   /** binds `target` (its framebuffer, or the drawing buffer) */
   const bindTarget = (target: RenderTarget | Framebuffer) => {
     if ('attachments' in target) {
@@ -456,6 +471,18 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
   epv?.provokingVertex(epv.FIRST_VERTEX_CONVENTION);
   const ecc = extensions.clipControl;
   if (clipZeroToOne && ecc) state.clipControl?.(ecc.LOWER_LEFT, ecc.ZERO_TO_ONE);
+
+  /** the cache forgotten after another's calls (`GraphicsContext.invalidateState`), what Mol* sets once set again */
+  const invalidateState = () => {
+    // the viewport and scissor as set are kept: the next pass applies them (the cache unknown)
+    state.invalidate();
+    // items without a vertex array of their own draw with the default one (their attributes and elements bound)
+    extensions.vertexArrayObject?.bindVertexArray(null);
+    // the scissor test is set where a pass sets a scissor, else taken as off
+    if (!scissor.enabled) state.disable(gl.SCISSOR_TEST);
+    epv?.provokingVertex(epv.FIRST_VERTEX_CONVENTION);
+    if (clipZeroToOne && ecc) state.clipControl?.(ecc.LOWER_LEFT, ecc.ZERO_TO_ONE);
+  };
 
   let isContextLost = false;
   const contextLost = new Subject<now.Timestamp>();
@@ -497,6 +524,15 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
     canvas!.addEventListener('webglcontextrestored', onContextRestored, false);
   }
 
+  /** a frame scope is open (`beginFrame`): bookkeeping only, WebGL flushes as the passes ask */
+  let frameOpen = false;
+  /** warns where the frame scope opened now is still open in a microtask: across an `await` */
+  function warnOpenFrame() {
+    queueMicrotask(() => {
+      if (frameOpen) console.warn('a frame scope (beginFrame) is open across a task: end it on the same');
+    });
+  }
+
   const ctx: WebGLContext = {
     gl,
     isWebGL2: isWebGL2(gl),
@@ -518,7 +554,9 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       return shaderPrecisionFormats;
     },
 
-    isProgramSupported: () => true,
+    // a program drawn where its GLSL is registered (an outside effect's may have WGSL only)
+    isProgramSupported: (shaderCode) => hasGlslProgram(shaderCode.name),
+    getProgramStatus: (shaderCode) => resources.getProgramStatus(shaderCode),
     createGraphicsRenderItem: (drawMode, shaderCode, schema, values, materialId, transparency) => {
       return createGraphicsRenderItem(ctx, drawMode, shaderCode, schema, values, materialId, transparency);
     },
@@ -647,6 +685,7 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
         id: -1,
         texture: createNullTexture(),
         depthRenderbuffer: null,
+        ...FixedTargetType,
         attachments: createFixedRenderPassAttachments(createNullFramebuffer()),
 
         getByteCount: () => 0,
@@ -657,6 +696,44 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
         destroy: () => {},
       };
       drawTargets.add(target);
+      return target;
+    },
+    wrapTarget: (outside) => {
+      const color = 'color' in outside ? outside.color : undefined;
+      if (color && isGPUTextureLike(color)) throw new Error('wrapTarget on WebGL: a GPUTexture is not a WebGL texture');
+      if ('depth' in outside && outside.depth && isGPUTextureLike(outside.depth)) {
+        throw new Error('wrapTarget on WebGL: a GPUTexture is not a WebGL depth');
+      }
+      let { width, height } = outside;
+      if (width === undefined || height === undefined) {
+        throw new Error('wrapTarget on WebGL: raw handles carry no size, give width and height');
+      }
+      const framebuffer = createOutsideFramebuffer(
+        gl,
+        'framebuffer' in outside
+          ? { framebuffer: outside.framebuffer }
+          : {
+              color: color as WebGLTexture,
+              depth: outside.depth as WebGLRenderbuffer | WebGLTexture | undefined,
+              stencil: outside.stencil,
+            },
+      );
+      const target: RenderTarget = {
+        id: -1,
+        texture: createNullTexture(),
+        depthRenderbuffer: null,
+        ...FixedTargetType,
+        attachments: createFixedRenderPassAttachments(framebuffer),
+        getByteCount: () => 0,
+        getWidth: () => width!,
+        getHeight: () => height!,
+        setSize: (w, h) => {
+          width = w;
+          height = h;
+        },
+        destroy: () => framebuffer.destroy(),
+      };
+      outsideStencils.set(target, !!outside.stencil);
       return target;
     },
     bindDrawingBuffer: () => bindDrawingBuffer(gl, xr.layer),
@@ -757,6 +834,8 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       // GL errors by pass, not by draw: `getError` waits for the GPU process (the commands of all its contexts)
       if (isDebugMode) checkError(gl, `GL error in or after render pass '${passLabel}'`);
       passLabel = options?.label ?? 'unlabeled';
+      // the state Mol* never sets at its defaults, after a host's calls (before the pass binds its target)
+      state.restoreUnowned();
       // a framebuffer of the backend: a pass of the WebGL compute
       timer.passBegin(isBackendFramebuffer(passTo) ? 'compute' : passTo, options?.label);
       if (target === 'drawing-buffer') bindDrawingBuffer(gl, xr.layer);
@@ -771,6 +850,9 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
     },
     endRenderPass: () => endRenderPass(state),
     hasRenderPassStencil: () => {
+      // targets from outside as stated
+      const outside = typeof passTarget === 'object' ? outsideStencils.get(passTarget) : undefined;
+      if (outside !== undefined) return outside;
       // offscreen targets used for rendering are created with a stencil, the drawing buffer may lack one
       return drawingBufferHasStencil || gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null;
     },
@@ -778,6 +860,42 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
     flush: () => {
       endRenderPass(state);
       gl.flush();
+    },
+    hostDraw: (target, options, draw) => {
+      endRenderPass(state);
+      const passTo = isRenderPassAttachments(target) ? (target as GLRenderPassAttachments).getBackendTarget() : target;
+      if (passTo === 'drawing-buffer') bindDrawingBuffer(gl, xr.layer);
+      else bindTarget(passTo);
+      passTarget = passTo;
+      const { x, y, width, height } = options.viewport;
+      const glY = getRenderPassTargetHeight() - y - height;
+      // the documented hand-over state (`WebGLHostDrawTarget`), set past the cache: it is forgotten after
+      gl.useProgram(null);
+      extensions.vertexArrayObject?.bindVertexArray(null);
+      for (const cap of [gl.BLEND, gl.DEPTH_TEST, gl.STENCIL_TEST, gl.CULL_FACE, gl.SCISSOR_TEST]) gl.disable(cap);
+      gl.colorMask(true, true, true, true);
+      gl.depthMask(options.depth === 'read-write');
+      gl.viewport(x, glY, width, height);
+      gl.scissor(x, glY, width, height);
+      const framebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      try {
+        draw({ backend: 'webgl', gl, framebuffer, viewport: { x, y: glY, width, height }, depth: options.depth });
+      } finally {
+        invalidateState();
+      }
+    },
+    invalidateState: () => invalidateState(),
+    rawTexture: (texture) => asGLTexture(texture).getGLTexture(),
+    getCanvas: () => (typeof gl.canvas === 'object' && 'getContext' in gl.canvas ? gl.canvas : undefined),
+    beginFrame: (options) => {
+      if (frameOpen) throw new Error('beginFrame: a frame scope is open');
+      if (options?.encoder) throw new Error('beginFrame: a command encoder is WebGPU only');
+      frameOpen = true;
+      if (isDebugMode) warnOpenFrame();
+    },
+    endFrame: () => {
+      if (!frameOpen) throw new Error('endFrame: no frame scope is open');
+      frameOpen = false;
     },
 
     checkError: (message?: string) => {
@@ -798,6 +916,9 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       if (!options?.lost) {
         resources.destroy();
         unbindResources(gl);
+      } else {
+        // nothing outside keeps them (the runtime programs' listener): the context collected with its resources
+        resources.detach();
       }
 
       xr.session?.removeEventListener('end', xr.clear);

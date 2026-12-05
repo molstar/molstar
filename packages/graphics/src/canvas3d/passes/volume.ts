@@ -21,6 +21,9 @@ import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
 import type { TransparencyMode } from './draw.js';
 import { WboitPass } from './wboit.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/volume.glsl-programs.js';
+import './programs/volume.wgsl-programs.js';
 
 export const VolumeCompositeSchema = {
   ...QuadSchema,
@@ -79,6 +82,12 @@ export class VolumePass {
     return this.target.getByteCount() + this.wboit.getByteCount();
   }
 
+  dispose() {
+    this.composite.dispose();
+    this.target.destroy();
+    this.wboit.dispose();
+  }
+
   private setSize(width: number, height: number, scale: number) {
     if (width === this.width && height === this.height && scale === this.scale) return;
     this.width = width;
@@ -112,6 +121,8 @@ export class VolumePass {
     const width = out.getWidth();
     const height = out.getHeight();
     this.setSize(width, height, scale);
+    // of `out`'s type: in linear light or above 1 as the image it is composited onto (8-bit linear bands in the darks)
+    b.setType(this.target, b.typeOf(out));
     const { x, y, width: vw, height: vh } = camera.viewport;
 
     const viewport = () => {

@@ -20,6 +20,9 @@ import { isDebugMode } from '@molstar/core/util/debug';
 import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/wboit.glsl-programs.js';
+import './programs/wboit.wgsl-programs.js';
 
 export const EvaluateWboitSchema = {
   ...QuadSchema,
@@ -78,6 +81,16 @@ export class WboitPass {
   render(b: PassBuilder) {
     this.renderable.update();
     b.quad(this.renderable, RenderState.Alpha);
+  }
+
+  /** Frees its program and accumulation textures (not the shared depth-stencil) */
+  dispose() {
+    if (!this._supported) return;
+    this.renderable.dispose();
+    this.target.destroy();
+    this.textureA.destroy();
+    this.textureB.destroy();
+    this._supported = false;
   }
 
   setSize(width: number, height: number) {

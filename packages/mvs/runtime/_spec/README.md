@@ -33,4 +33,4 @@ The entries replace (or are appended to) the snapshot manager's, and one is appl
 | `tree/molstar/conversion.ts`         | `convertMvsToMolstar`, `convertMvsToMolstarMemo`                                 |
 | `helpers/animation.ts`               | `generateStateTransition`                                                        |
 | `behavior.ts`: `MolViewSpec`         | the plugin behavior: formats (MVSJ, MVSX), drag and drop, the providers          |
-| `registry.ts`: `MVSRuntimeRegistry`  | the representations and themes MVS needs, for a plugin with an empty registry    |
+| `registry.ts`: `MVSRuntimeRegistry`  | the representations, themes and effects MVS names, for an empty registry         |

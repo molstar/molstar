@@ -4,8 +4,10 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import * as toneMapping from '../../canvas3d/effects/tone-mapping.js';
 import * as background from '../../canvas3d/passes/background.js';
 import * as bloom from '../../canvas3d/passes/bloom.js';
+import * as glowLight from '../../canvas3d/passes/glow-light.js';
 import * as cas from '../../canvas3d/passes/cas.js';
 import * as clipGhost from '../../canvas3d/passes/clip-ghost.js';
 import * as dof from '../../canvas3d/passes/dof.js';
@@ -39,8 +41,11 @@ import type { ShaderCode } from '../shader-code.js';
 export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: RenderableSchema][] = [
   ['background', background.SkyboxShaderCode, background.BackgroundSchema],
   ['bloom-luminosity', bloom.LuminosityShaderCode, bloom.LuminositySchema],
-  ['bloom-blur', bloom.BlurShaderCode, bloom.BlurSchema],
-  ['bloom-composite', bloom.CompositeShaderCode, bloom.CompositeSchema],
+  ['bloom-down', bloom.DownShaderCode, bloom.DownSchema],
+  ['bloom-up', bloom.UpShaderCode, bloom.UpSchema],
+  ['glow-light-reduce', glowLight.ReduceShaderCode, glowLight.ReduceSchema],
+  ['glow-light-down', glowLight.DownShaderCode, glowLight.DownSchema],
+  ['glow-light-gather', glowLight.GatherShaderCode, glowLight.GatherSchema],
   ['cas', cas.CasShaderCode, cas.CasSchema],
   ['dof', dof.DofShaderCode, dof.DofSchema],
   ['dpoit-blend-back', dpoit.BlendBackDpoitShaderCode, dpoit.BlendBackDpoitSchema],
@@ -82,10 +87,12 @@ export const ComputeShaders: [name: string, shaderCode: ShaderCode, schema: Rend
   ['active-voxels', activeVoxels.ActiveVoxelsShaderCode, activeVoxels.ActiveVoxelsSchema],
   ['isosurface', isosurface.IsosurfaceShaderCode, isosurface.IsosurfaceSchema],
   ['copy', computeUtil.CopyShaderCode, computeUtil.CopySchema],
+  ['tone-mapping', toneMapping.ToneMappingShaderCode, toneMapping.ToneMappingSchema],
 ];
 
 /** modules defining shader codes, by path relative to `packages/graphics/src` */
 export const ShaderModules: { [path: string]: object } = {
+  'canvas3d/effects/tone-mapping.ts': toneMapping,
   'canvas3d/passes/background.ts': background,
   'canvas3d/passes/bloom.ts': bloom,
   'canvas3d/passes/cas.ts': cas,
@@ -93,6 +100,7 @@ export const ShaderModules: { [path: string]: object } = {
   'canvas3d/passes/dof.ts': dof,
   'canvas3d/passes/dpoit.ts': dpoit,
   'canvas3d/passes/fxaa.ts': fxaa,
+  'canvas3d/passes/glow-light.ts': glowLight,
   'canvas3d/passes/illumination.ts': illumination,
   'canvas3d/passes/marking.ts': marking,
   'canvas3d/passes/multi-sample.ts': multiSample,

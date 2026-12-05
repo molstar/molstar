@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 /** A rectangle in an image's pixels (window coordinates: top-left origin, y down) */
@@ -152,12 +153,12 @@ export namespace ImageTiles {
 
   /**
    * Copies the part `rect` (frame pixels) of a tile's RGBA pixels (`pixels`, of the tile's `outer`, rows top to bottom)
-   * into `out`, RGBA pixels of `region` of the frame (rows top to bottom)
+   * into `out`, RGBA pixels of `region` of the frame (rows top to bottom); bytes or floats (an HDR image)
    */
-  export function blit(
-    out: Uint8Array,
+  export function blit<T extends Uint8Array | Float32Array>(
+    out: T,
     region: ImageRect,
-    pixels: Uint8Array,
+    pixels: T,
     outer: ImageRect,
     rect: ImageRect,
   ): void {

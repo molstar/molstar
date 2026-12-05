@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The look and the device (plugin › Canvas › Look and device): every Canvas3D prop is one or the other, by the table
@@ -40,6 +41,11 @@ export interface CanvasLook {
     readonly light: readonly LookLight[];
     readonly ambient: { readonly color: number; readonly intensity: number };
     readonly exposure: number;
+    /**
+     * The colour space lights and colours are mixed in (the renderer's `colorSpace`: display or linear); absent in a look
+     * saved before it (the engine's default then).
+     */
+    readonly colorSpace?: Canvas3DProps['renderer']['colorSpace'];
     /** The renderer's other look params (x-ray edge falloff, cel steps). */
     readonly params?: Readonly<Record<string, unknown>>;
   };
@@ -48,6 +54,10 @@ export interface CanvasLook {
   readonly outline: LookEffect;
   readonly depthOfField: LookEffect;
   readonly bloom: LookEffect;
+  /** The glow light (the light the emissive parts cast); absent in a look saved before it. */
+  readonly glowLight?: LookEffect;
+  /** The output step's tone mapping; absent in a look saved before it. */
+  readonly toneMapping?: LookEffect;
   readonly fog: { readonly on: boolean; readonly intensity: number };
   /** Its look; its iteration budget is the device's. */
   readonly illumination: LookEffect;
@@ -131,6 +141,10 @@ export const CanvasPropSides = {
     sharpening: D,
     background: L,
     bloom: L,
+    glowLight: L,
+    toneMapping: L,
+    // the output chain's order of effects (hidden; each canvas's effect list fills it): not in the look yet
+    priority: L,
   },
   marking: L,
   clipGhost: L,
@@ -174,6 +188,7 @@ export const CanvasPropSides = {
     light: L,
     ambientColor: L,
     ambientIntensity: L,
+    colorSpace: L,
     enableAnimation: D,
     drawLists: D,
     sphereRaster: D,
@@ -245,6 +260,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
       light: r.light.map((l) => ({ ...l })),
       ambient: { color: r.ambientColor, intensity: r.ambientIntensity },
       exposure: r.exposure,
+      colorSpace: r.colorSpace,
       params: pick(r, RendererLookRest),
     },
     occlusion: effectOf(p.postprocessing.occlusion as Mapped, onDefaults(PP.occlusion)),
@@ -252,6 +268,8 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
     outline: effectOf(p.postprocessing.outline as Mapped, onDefaults(PP.outline)),
     depthOfField: effectOf(p.postprocessing.dof as Mapped, onDefaults(PP.dof)),
     bloom: effectOf(p.postprocessing.bloom as Mapped, onDefaults(PP.bloom)),
+    glowLight: effectOf(p.postprocessing.glowLight as Mapped, onDefaults(PP.glowLight)),
+    toneMapping: effectOf(p.postprocessing.toneMapping as Mapped, onDefaults(PP.toneMapping)),
     fog: {
       on: p.cameraFog.name === 'on',
       intensity: p.cameraFog.name === 'on' ? p.cameraFog.params.intensity : 15,

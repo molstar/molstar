@@ -6,7 +6,10 @@
  */
 
 import type { PluginContext } from '@molstar/plugin/context';
+import { getPluginExtensionKind, type PluginExtensionProvider } from '@molstar/plugin/extension-kinds';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PassKinds, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 
 /**
  * Per-kind plumbing of `PluginContext.register`: turns entries into registrations, checks them all for conflicts
@@ -29,6 +32,13 @@ interface Registration {
   findConflict(): string | undefined;
   add(): void;
   remove(): void;
+  /** the extension kind of the provider (`PluginRegistryEntry.kinds`), by its id */
+  readonly kind?: string;
+  /** of a derived entry, in place of the last one's registration of its scope and key: not a conflict with it */
+  replacing?: boolean;
+  /** puts this provider in the place of `last`'s, in one step, where its registry can (`Target.replace`) */
+  readonly replaceFrom?: (last: Registration) => void;
+  readonly provider: unknown;
 }
 
 interface Target<P> {
@@ -37,17 +47,28 @@ interface Target<P> {
   findConflict(provider: P): string | undefined;
   add(provider: P): void;
   remove(provider: P): void;
+  /** `next` in the place of `previous` (of its key) in one step, e.g. a derived effect made again */
+  replace?(previous: P, next: P): void;
 }
 
-function registration<P>(target: Target<P>, provider: P, identity: object, keys: readonly string[] = []): Registration {
+function registration<P>(
+  target: Target<P>,
+  provider: P,
+  identity: object,
+  keys: readonly string[] = [],
+  kind?: string,
+): Registration {
   return {
     label: target.label,
     scope: target.scope,
     identity,
     keys,
+    kind,
+    provider,
     findConflict: () => target.findConflict(provider),
     add: () => target.add(provider),
     remove: () => target.remove(provider),
+    replaceFrom: target.replace && ((last) => target.replace!(last.provider as P, provider)),
   };
 }
 
@@ -74,8 +95,33 @@ function targets(plugin: PluginContext) {
   const { lociLabels, markdownExtensions, dragAndDrop, animation } = plugin.managers;
   const queries = plugin.query.structure.registry;
   const actions = plugin.state.data.actions;
+  const { extensionProviders } = plugin;
+  /** the targets of the extension kinds, by id: the scope of their keys within a registration */
+  const kinds = new Map<string, Target<PluginExtensionProvider>>();
 
   return {
+    extension(id: string): Target<PluginExtensionProvider> {
+      let target = kinds.get(id);
+      if (target) return target;
+      const kind = getPluginExtensionKind(id);
+      const label = kind?.label ?? `Extension '${id}' provider`;
+      target = {
+        label,
+        scope: { kind: id },
+        findConflict: (p) => {
+          if (!kind) return `Extension kind '${id}' is not defined (import its module).`;
+          const invalid = kind.validate?.(p);
+          if (invalid) return `${label} '${p.id}': ${invalid}.`;
+          const listed = extensionProviders.find(id, p.id);
+          if (listed && listed !== p) return `${label} '${p.id}' is already listed by a different provider.`;
+          return undefined;
+        },
+        add: (p) => extensionProviders.add(id, p),
+        remove: (p) => extensionProviders.remove(id, p),
+      };
+      kinds.set(id, target);
+      return target;
+    },
     scopes: {
       structure: {
         colorThemes: registryTarget('Structure color theme', structure.themes.colorThemeRegistry),
@@ -138,6 +184,11 @@ function targets(plugin: PluginContext) {
       add: (a) => actions.add(a),
       remove: (a) => actions.remove(a),
     } satisfies Target<any>,
+    effects: {
+      ...registryTarget<CanvasEffect>('Canvas effect', plugin.canvas3dEffects),
+      replace: (_previous, next) => plugin.canvas3dEffects.replace(next),
+    } satisfies Target<CanvasEffect>,
+    passes: registryTarget<PassSet>('Canvas pass', plugin.canvas3dPasses),
     animations: {
       label: 'Animation',
       scope: animation,
@@ -190,6 +241,18 @@ function entryRegistrations(t: Targets, entry: PluginRegistryEntry, out: Registr
     out.push(registration(t.actions, action, action));
   }
   for (const p of entry.animations ?? []) out.push(registration(t.animations, p, p, [p.name]));
+  for (const e of entry.canvas3d?.effects ?? []) out.push(registration(t.effects, e, e, [e.id]));
+  // a pass per kind (`PassSet`): its class the identity
+  const passes = entry.canvas3d?.passes;
+  for (const kind of PassKinds) {
+    const pass = passes?.[kind];
+    if (pass) out.push(registration(t.passes, { [kind]: pass } as PassSet, pass, [kind]));
+  }
+  // the extension kinds' providers, last: what a kind derives of them follows (`registerEntries`)
+  for (const [kind, providers] of Object.entries(entry.kinds ?? {})) {
+    const target = t.extension(kind);
+    for (const p of providers) out.push(registration(target, p, p, [p.id], kind));
+  }
 }
 
 /** Every conflict with existing registrations, and between registrations of the input. */
@@ -197,7 +260,8 @@ function findConflicts(registrations: readonly Registration[]) {
   const conflicts: string[] = [];
   const seen = new Map<object, Map<string, Registration>>();
   for (const r of registrations) {
-    const existing = r.findConflict();
+    // a derived entry's registration in place of the last one's is no conflict with it
+    const existing = r.replacing ? undefined : r.findConflict();
     if (existing) conflicts.push(existing);
 
     let keys = seen.get(r.scope);
@@ -214,9 +278,142 @@ function findConflicts(registrations: readonly Registration[]) {
   return conflicts;
 }
 
+/** The registrations each extension kind's derived entry made, per plugin, by the kind's id (`derive`) */
+const Derived = new WeakMap<PluginContext, Map<string, Registration[]>>();
+
+function derivedOf(plugin: PluginContext) {
+  let derived = Derived.get(plugin);
+  if (!derived) Derived.set(plugin, (derived = new Map()));
+  return derived;
+}
+
+function sameList(a: readonly unknown[], b: readonly unknown[]) {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+/** The kinds whose lists `added` and `removed` change, with their lists after */
+function changedKinds(plugin: PluginContext, added: readonly Registration[], removed: readonly Registration[]) {
+  const providers = (rs: readonly Registration[], kind: string) =>
+    rs.filter((r) => r.kind === kind).map((r) => r.identity as PluginExtensionProvider);
+  const kinds = new Set<string>();
+  for (const r of [...added, ...removed]) if (r.kind !== undefined) kinds.add(r.kind);
+  const changed = new Map<string, readonly PluginExtensionProvider[]>();
+  for (const kind of kinds) {
+    const after = plugin.extensionProviders.listAfter(kind, providers(added, kind), providers(removed, kind));
+    if (!sameList(after, plugin.extensionProviders.get(kind))) changed.set(kind, after);
+  }
+  return changed;
+}
+
+/**
+ * The registrations of what the changed kinds derive of their lists after (`PluginExtensionKind.derive`), each
+ * marked where it takes the place of the last derived entry's (its scope and key): undefined for a kind without
+ * `derive`. A `derive` that throws throws, nothing changed yet
+ */
+function deriveRegistrations(
+  plugin: PluginContext,
+  t: Targets,
+  changed: Map<string, readonly PluginExtensionProvider[]>,
+) {
+  const next = new Map<string, Registration[]>();
+  const held = derivedOf(plugin);
+  for (const [kind, after] of changed) {
+    const derive = getPluginExtensionKind(kind)?.derive;
+    if (!derive) continue;
+    const entry = after.length > 0 ? derive(after) : {};
+    if (entry.kinds) throw new Error(`Extension kind '${kind}': a derived entry cannot list extension providers.`);
+    const registrations: Registration[] = [];
+    entryRegistrations(t, entry, registrations);
+    const last = held.get(kind) ?? [];
+    for (const r of registrations) {
+      r.replacing = last.some((l) => l.scope === r.scope && l.keys.some((k) => r.keys.includes(k)));
+    }
+    next.set(kind, registrations);
+  }
+  return next;
+}
+
+function conflictError(conflicts: readonly string[], what: string) {
+  return new Error(
+    `PluginContext.register: ${conflicts.length === 1 ? '1 conflict' : `${conflicts.length} conflicts`}, ${what}:\n${conflicts.map((c) => `  - ${c}`).join('\n')}`,
+  );
+}
+
+/**
+ * One change of the plugin's registries, atomic: `removed` removed, `added` added, and in place of what the kinds they
+ * change derived before, what they derive now; checked before anything changes, every step undone where one throws
+ * (the plugin as it was). Returns what was added
+ */
+function transact(
+  plugin: PluginContext,
+  t: Targets,
+  added: readonly Registration[],
+  removed: readonly Registration[],
+  what: string,
+) {
+  const changed = changedKinds(plugin, added, removed);
+  const next = deriveRegistrations(plugin, t, changed);
+  const nextAll = [...next.values()].flat();
+  const conflicts = findConflicts([...added, ...nextAll]);
+  if (conflicts.length > 0) throw conflictError(conflicts, what);
+
+  const held = derivedOf(plugin);
+  const last = new Map<string, Registration[]>();
+  for (const kind of next.keys()) last.set(kind, held.get(kind) ?? []);
+  const undoSteps: (() => void)[] = [];
+  try {
+    for (const r of [...removed].reverse()) {
+      r.remove();
+      undoSteps.push(() => r.add());
+    }
+    // what a derived entry lists again in the last one's place (its scope and key) taken in one step where the
+    // registry can (an effect made again: `EffectList.replace`), the rest of the last removed, the rest of it added
+    const replaced = new Map<Registration, Registration>();
+    for (const [kind, registrations] of next) {
+      const previous = last.get(kind)!;
+      for (const r of registrations) {
+        if (!r.replacing || !r.replaceFrom) continue;
+        const l = previous.find(
+          (l) => !replaced.has(l) && l.scope === r.scope && l.keys.some((k) => r.keys.includes(k)),
+        );
+        if (l) replaced.set(l, r);
+      }
+    }
+    const replacing = new Set(replaced.values());
+    for (const registrations of last.values()) {
+      for (const r of [...registrations].reverse()) {
+        if (replaced.has(r)) continue;
+        r.remove();
+        undoSteps.push(() => r.add());
+      }
+    }
+    for (const r of added) {
+      r.add();
+      undoSteps.push(() => r.remove());
+    }
+    for (const [l, r] of replaced) {
+      r.replaceFrom!(l);
+      undoSteps.push(() => l.replaceFrom!(r));
+    }
+    for (const r of nextAll) {
+      if (replacing.has(r)) continue;
+      r.add();
+      undoSteps.push(() => r.remove());
+    }
+  } catch (e) {
+    // a registry rejected something the checks did not predict: the plugin as it was
+    for (let i = undoSteps.length - 1; i >= 0; i--) undoSteps[i]();
+    throw e;
+  }
+  for (const [kind, registrations] of next) held.set(kind, registrations);
+  for (const kind of changed.keys()) plugin.extensionProviders.changed.next(kind);
+}
+
 /**
  * Registers `entry` with `plugin` and returns an idempotent undo. Checks every provider for conflicts before changing
- * anything; on a conflict throws one error listing all of them and leaves the plugin unchanged.
+ * anything; on a conflict throws one error listing all of them and leaves the plugin unchanged. What an extension
+ * kind derives of its providers (`PluginExtensionKind.derive`) is registered with them, in place of what it derived
+ * before, in the same check
  */
 function registerEntries(plugin: PluginContext, entry: PluginRegistryEntry | readonly PluginRegistryEntry[]) {
   const t = targets(plugin);
@@ -226,30 +423,13 @@ function registerEntries(plugin: PluginContext, entry: PluginRegistryEntry | rea
 
   const registrations: Registration[] = [];
   for (const e of list) entryRegistrations(t, e, registrations);
-
-  const conflicts = findConflicts(registrations);
-  if (conflicts.length > 0) {
-    throw new Error(
-      `PluginContext.register: ${conflicts.length === 1 ? '1 conflict' : `${conflicts.length} conflicts`}, nothing was registered:\n${conflicts.map((c) => `  - ${c}`).join('\n')}`,
-    );
-  }
-
-  const done: Registration[] = [];
-  try {
-    for (const r of registrations) {
-      r.add();
-      done.push(r);
-    }
-  } catch (e) {
-    // A registry rejected something the checks did not predict; leave the plugin as it was.
-    for (let i = done.length - 1; i >= 0; i--) done[i].remove();
-    throw e;
-  }
+  transact(plugin, t, registrations, [], 'nothing was registered');
 
   let undone = false;
   return () => {
     if (undone) return;
+    // undone once it went through (a derived entry that conflicts leaves it to try again)
+    transact(plugin, targets(plugin), [], registrations, 'nothing was undone');
     undone = true;
-    for (let i = done.length - 1; i >= 0; i--) done[i].remove();
   };
 }

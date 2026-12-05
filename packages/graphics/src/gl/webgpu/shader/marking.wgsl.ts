@@ -137,6 +137,11 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2125, 0.7154, 0.0721));
 }
 
+// linear light encoded to sRGB (as the common chunk's \`linearToSRGB3\`, which this program does not include)
+fn linearToSRGB3(c: vec3<f32>) -> vec3<f32> {
+    return select(pow(c, vec3<f32>(0.41666)) * 1.055 - vec3<f32>(0.055), c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
 // the path traced occlusion and shadows, i.e. the base image relative to the direct shading
 fn getTracedShading(baseLuminance: f32, shadedLuminance: f32, fogAlpha: f32) -> f32 {
     let a = max(fogAlpha, 0.001);
@@ -284,7 +289,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #elif defined(dMarkingShading_traced)
         if (dimAlpha > 0.0 || fillAlpha > 0.0) {
             let baseLuminance = luminance(read_tBase(coords).rgb);
-            let shadedLuminance = luminance(read_tShaded(coords).rgb);
+            #if defined(dShadedLinear)
+                // drawn in linear light, the base encoded: compared as the base is
+                let shadedLuminance = luminance(linearToSRGB3(read_tShaded(coords).rgb));
+            #else
+                let shadedLuminance = luminance(read_tShaded(coords).rgb);
+            #endif
             dimRgb *= getTracedShading(baseLuminance, shadedLuminance, dimFogAlpha);
             fillRgb *= getTracedShading(baseLuminance, shadedLuminance, fillFogAlpha);
         }

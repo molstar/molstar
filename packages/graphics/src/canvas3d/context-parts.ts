@@ -9,14 +9,15 @@ import { Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
 import type { OcclusionPyramid } from '@molstar/graphics/gl/compute/cell-cull';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Viewport } from './camera/util.js';
+import type { EffectList } from './effects/effect-list.js';
 import type { Helper } from './helper/helper.js';
 import { PickHelper } from './helper/pick-helper.js';
 import { RayHelper } from './helper/ray-helper.js';
 import { ShaderManager } from './helper/shader-manager.js';
 import { HiZPass, type HiZProps } from './passes/hi-z.js';
-import { MultiSampleHelper } from './passes/multi-sample.js';
 import type { Passes } from './passes/passes.js';
 import type { PickOptions } from './passes/pick.js';
+import { ViewHistory } from './view-history.js';
 
 /** The parts of a canvas bound to its graphics context, made with it and again by a context change */
 export interface Canvas3DContextParts {
@@ -25,7 +26,8 @@ export interface Canvas3DContextParts {
   readonly shaderManager: ShaderManager;
   readonly pickHelper: PickHelper;
   readonly rayHelper: RayHelper;
-  readonly multiSampleHelper: MultiSampleHelper;
+  /** what the canvas keeps across frames (the accumulating passes' state of it), its own on a shared context */
+  readonly history: ViewHistory;
 }
 
 /** What the context's parts are made of: the context and passes, and what of the canvas they keep */
@@ -35,6 +37,8 @@ export interface Canvas3DContextPartsInputs {
   readonly canvas: HTMLCanvasElement | undefined;
   readonly scene: Scene;
   readonly helper: Helper;
+  /** the canvas's effects (`Canvas3D.effects`) */
+  readonly effects: EffectList;
   readonly hiZProps: Partial<HiZProps>;
   readonly rendererProps: Partial<RendererProps>;
   readonly pickOptions: PickOptions;
@@ -50,13 +54,14 @@ export function createCanvas3DContextParts(inputs: Canvas3DContextPartsInputs): 
   const renderer = Renderer.create(graphics, inputs.rendererProps);
   renderer.setOcclusionTest(hiZ.occlusionTest);
   renderer.setOcclusionPyramid(inputs.getOcclusionPyramid);
+  const history = new ViewHistory();
   return {
     hiZ,
     renderer,
-    shaderManager: new ShaderManager(graphics, scene, helper.overlay),
+    shaderManager: new ShaderManager(graphics, scene, helper.overlay, passes.set, inputs.effects),
     pickHelper: new PickHelper(graphics, renderer, scene, helper, passes.pick, viewport, pickOptions),
     rayHelper: new RayHelper(graphics, renderer, scene, helper, pickOptions),
-    multiSampleHelper: new MultiSampleHelper(passes.multiSample),
+    history,
   };
 }
 
@@ -66,4 +71,5 @@ export function disposeCanvas3DContextParts(parts: Canvas3DContextParts) {
   parts.hiZ.dispose();
   parts.pickHelper.dispose();
   parts.rayHelper.dispose();
+  parts.history.dispose();
 }

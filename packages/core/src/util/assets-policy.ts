@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { utf8ByteCount } from './utf8.js';
@@ -151,6 +152,10 @@ export class AssetRefused extends Error {
 /** What the URL parser drops before it reads a location: leading and trailing C0 controls and spaces, tabs, newlines. */
 const cleaned = (uri: string) => uri.replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '').replace(/[\t\n\r]/g, '');
 const HasScheme = /^[a-z][a-z0-9+.-]*:/i;
+const WindowsDrivePath = /^[A-Za-z]:[\\/]/;
+/** A pathname with a Windows drive's letter upper case (`/c:/data` is `/C:/data`: the same folder, by any case) */
+const driveCase = (pathname: string) =>
+  /^\/[a-z]:/.test(pathname) ? `/${pathname[1].toUpperCase()}${pathname.slice(2)}` : pathname;
 
 /**
  * The URL a location resolves to under the policy, or why it is refused. A location is classified by what it resolves
@@ -163,7 +168,11 @@ export function checkLocation(
   uri: string,
   policy: AssetPolicy,
 ): { url: string; relative: boolean } | { refused: string } {
-  const raw = cleaned(uri);
+  let raw = cleaned(uri);
+  // under a `file:` base a Windows drive path (`C:\data\a.fa`) is a path, rooted as `/data/a.fa` is, not a location
+  // of the scheme `c:`
+  if (WindowsDrivePath.test(raw) && policy.base !== undefined && /^file:/i.test(policy.base))
+    raw = `/${raw.replace(/\\/g, '/')}`;
   const relative = !HasScheme.test(raw);
   let url: URL;
   try {
@@ -178,7 +187,7 @@ export function checkLocation(
     if (url.protocol !== base.protocol || url.host !== base.host) return { refused: 'another host than the base' };
     // a server may decode an encoded separator into the traversal the parser did not see
     if (/%2f|%5c/i.test(url.pathname)) return { refused: 'an encoded path separator' };
-    if (policy.confine !== false && !url.pathname.startsWith(new URL('./', base).pathname))
+    if (policy.confine !== false && !driveCase(url.pathname).startsWith(driveCase(new URL('./', base).pathname)))
       return { refused: 'outside the base folder' };
     if (url.protocol === 'file:' && policy.root !== undefined) {
       const f = checkFile(url, policy);
@@ -197,12 +206,18 @@ export function checkLocation(
   return { url: url.href, relative: false };
 }
 
-/** A `file:` location is read under the policy's root only (`..` and `%2e%2e` are resolved by the parser already). */
+/**
+ * A `file:` location is read under the policy's root only (`..` and `%2e%2e` are resolved by the parser already), and
+ * without a query or fragment.
+ */
 function checkFile(url: URL, policy: AssetPolicy): { url: string } | { refused: string } {
   if (policy.root === undefined) return { refused: 'files are read under a root only' };
   if (url.host !== '') return { refused: 'a file of another machine' };
   if (/%2f|%5c/i.test(url.pathname)) return { refused: 'an encoded path separator' };
-  if (!url.pathname.startsWith(new URL(policy.root).pathname)) return { refused: 'outside the root' };
+  // a file has no query or fragment: a reader that took them for part of the path would climb past the check
+  if (url.search !== '' || url.hash !== '') return { refused: 'a query or fragment in a file location' };
+  if (!driveCase(url.pathname).startsWith(driveCase(new URL(policy.root).pathname)))
+    return { refused: 'outside the root' };
   return { url: url.href };
 }
 

@@ -18,8 +18,12 @@ import { BufferUsage, MapMode } from './constants.js';
 /** What a reader needs of its context */
 export interface WebGPUTextureReadContext {
   readonly device: GPUDevice;
-  /** submits the commands recorded so far: a read is ordered after them */
+  /** records copies into the context's commands (after those recorded so far) */
+  encode: (commands: (encoder: GPUCommandEncoder) => void) => void;
+  /** submits the commands recorded so far */
   submit: () => void;
+  /** runs `work` once the commands recorded so far are submitted (after a caller's submit, `FrameScopeOptions`) */
+  afterSubmit: (work: () => void) => void;
   /** the texture of `texture` to read as `format`; throws where it has no storage or another format */
   getTexture: (texture: Texture, format: TextureReadFormat) => GPUTexture;
   /** the staging buffers' bytes and count added to the context's (negative: taken) */
@@ -77,7 +81,6 @@ export function createWebGPUTextureReader<F extends TextureReadFormat = 'rgba8'>
       drop();
       const id = readId;
       status = 'pending';
-      ctx.submit();
       // four bytes a texel (`TextureReadFormat`), rows at 256 byte strides
       const rowSize = width * 4;
       const bytesPerRow = Math.ceil(rowSize / 256) * 256;
@@ -89,31 +92,35 @@ export function createWebGPUTextureReader<F extends TextureReadFormat = 'rgba8'>
         buffer = ctx.device.createBuffer({ size, usage: BufferUsage.COPY_DST | BufferUsage.MAP_READ });
         ctx.countStaging(size, 1);
       }
-      const encoder = ctx.device.createCommandEncoder({ label: 'texture read' });
-      for (let i = 0; i < gpuTextures.length; ++i) {
-        const offset = i * bytesPerRow * height;
-        encoder.copyTextureToBuffer(
-          { texture: gpuTextures[i], origin: { x, y } },
-          { buffer, offset, bytesPerRow },
-          { width, height },
-        );
-      }
-      ctx.device.queue.submit([encoder.finish()]);
       const b = buffer;
-      b.mapAsync(MapMode.READ, 0, size).then(
-        () => {
-          if (id !== readId) return keep(b);
-          mapped = b;
-          layout = { count: gpuTextures.length, rowSize, bytesPerRow, height };
-          status = 'resolved';
-        },
-        (e) => {
-          // the reader disposed (its buffer destroyed) or the device lost
-          if (id !== readId) return;
-          if (isDebugMode) console.error(e);
-          status = 'failed';
-        },
-      );
+      // after the commands recorded so far, those drawing the textures (in a caller's encoder too: `afterSubmit`)
+      ctx.encode((encoder) => {
+        for (let i = 0; i < gpuTextures.length; ++i) {
+          const offset = i * bytesPerRow * height;
+          encoder.copyTextureToBuffer(
+            { texture: gpuTextures[i], origin: { x, y } },
+            { buffer: b, offset, bytesPerRow },
+            { width, height },
+          );
+        }
+      });
+      ctx.submit();
+      ctx.afterSubmit(() => {
+        b.mapAsync(MapMode.READ, 0, size).then(
+          () => {
+            if (id !== readId) return keep(b);
+            mapped = b;
+            layout = { count: gpuTextures.length, rowSize, bytesPerRow, height };
+            status = 'resolved';
+          },
+          (e) => {
+            // the reader disposed (its buffer destroyed) or the device lost
+            if (id !== readId) return;
+            if (isDebugMode) console.error(e);
+            status = 'failed';
+          },
+        );
+      });
     },
     check: (arrays) => {
       if (status !== 'resolved' || !mapped) return status;

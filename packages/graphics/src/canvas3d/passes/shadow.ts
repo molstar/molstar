@@ -23,25 +23,23 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { ICamera } from '../camera.js';
 import { getTransformedLightDirection, type Light } from '@molstar/graphics/gl/renderer';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
+import { ShadowParams, type ShadowProps } from './params.js';
+import { isShadowEnabled } from '../effects/params.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/shadow.glsl-programs.js';
+import './programs/shadow.wgsl-programs.js';
 
-export const ShadowParams = {
-  steps: PD.Numeric(1, { min: 1, max: 64, step: 1 }),
-  maxDistance: PD.Numeric(3, { min: 0, max: 256, step: 1 }),
-  tolerance: PD.Numeric(1.0, { min: 0.0, max: 10.0, step: 0.1 }),
-};
-
-export type ShadowProps = PD.Values<typeof ShadowParams>;
+export { ShadowParams, type ShadowProps };
 
 export class ShadowPass {
   readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
-    return props.enabled && props.shadow.name !== 'off';
+    return isShadowEnabled(props);
   }
 
   readonly target: RenderTarget;
@@ -58,6 +56,12 @@ export class ShadowPass {
 
   getByteCount() {
     return this.target.getByteCount();
+  }
+
+  /** Frees its program and its target (not the depth it reads) */
+  dispose() {
+    this.renderable.dispose();
+    this.target.destroy();
   }
 
   setSize(width: number, height: number) {

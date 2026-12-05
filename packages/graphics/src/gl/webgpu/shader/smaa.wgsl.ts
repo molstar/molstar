@@ -25,11 +25,15 @@ fn glCoords(position: vec4<f32>, size: vec2<f32>) -> vec2<f32> {
 }
 `;
 
-/** `read_<name>(uv)`: texel of a rendered texture at a uv with a bottom-left origin, the nearest or filtered */
+/**
+ * `read_<name>(uv)`: texel of a rendered texture at a uv with a bottom-left origin, the nearest or filtered; within the
+ * view's rectangle (`uBounds`, top-left origin, inset by half a texel: as `texture_read_bounded_wgsl`)
+ */
 function texture_read_wgsl(name: string) {
   return /* wgsl */ `
 fn read_${name}(uv: vec2<f32>) -> vec4<f32> {
-    let st = vec2<f32>(uv.x, 1.0 - uv.y);
+    let h = 0.5 / vec2<f32>(textureDimensions(${name}));
+    let st = clamp(vec2<f32>(uv.x, 1.0 - uv.y), uObject.uBounds.xy + h, uObject.uBounds.zw - h);
     #if defined(dLinear_${name})
         return textureSampleLevel(${name}, sLinear, st, 0.0);
     #else
