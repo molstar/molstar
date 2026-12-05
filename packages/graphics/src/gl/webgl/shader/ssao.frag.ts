@@ -167,7 +167,8 @@ float getPixelSize(const in vec2 coords, const in float depth) {
 // StarCraft II Ambient Occlusion by [Filion and McNaughton 2008]
 void main(void) {
     vec2 invTexSize = 1.0 / uTexSize;
-    vec2 selfCoords = gl_FragCoord.xy * invTexSize;
+    // at the center of a full-resolution pixel (uSampleShift)
+    vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
     if (isBackground(selfDepth)) {
         gl_FragColor = vec4(packUnitIntervalToRG(1.0), packUnitIntervalToRG(0.0));

@@ -97,16 +97,27 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 
 ### 3. Alignment and reduced grids
 
-- `ImageTiles.grid` snaps each tile's outer origin to a multiple of `A` (64: bloom's 32, the 4×4 patterns at quarter
-  resolution, the SSAO quarter copy), widening the overlap to the next multiple; the frame's own edges stay as they are.
-- Reduced targets in a tile are sized and offset from the frame's: a tile's level at scale `2^−k` covers
-  `outer / 2^k` exactly.
-- **Every reduced scale is a power of two, always**, rounded down: SSAO's `s` (`min(1, resolutionScale, 1/pixelRatio)`,
-  so pixel ratio 1.5 gives 0.5, not 2/3), the clip ghost's `r` (0.75 goes), the volume scale. Why: one rule for the
-  canvas, whole and tiled images, so tiling never changes the look; rounding down never costs more; the defaults (0.5)
-  already are. The params keep their ranges and document the snapping; a user-visible change: changelog entry.
-- Bloom's mip sizes from the frame's (`round` per level of the frame, the tile's part of it), so a tile's level texels are
-  the frame's.
+- Done:
+  - **Every reduced scale is a power of two, always**, rounded down (`ImageTiles.reducedScale`): SSAO's `s`
+    (`min(1, resolutionScale, 1/pixelRatio)`, so pixel ratio 1.5 gives 0.5, not 2/3), the clip ghost's `r` (0.75
+    goes), the volume scale. Why: one rule for the canvas, whole and tiled images, so tiling never changes the look;
+    rounding down never costs more; the defaults (0.5) already are. The params keep their ranges and document it.
+  - `ImageTiles.grid(…, align, alignFromBottom)`: every edge of a rendered part inside the frame on a multiple of
+    `align` from the frame's left and top, or its bottom on WebGL (a target's texels start at its bottom-left there),
+    so a reduced target's texels are the frame's and its size is `outer / 2^k` exactly. `align` is not a fixed 64 but
+    `ImagePass.tileAlign`: the coarsest grid of the passes on (SSAO `1/s`, ×4 multi-scale; volumes; the clip ghost;
+    bloom's `BloomPass.Period`, 32), 1 when none: a fixed 64 costs up to 2·63 pixels a side for nothing, and leaves no
+    tile at small targets. Halved where tiles of the target cannot keep it.
+  - Bloom's mips need nothing more: the aligned interior tiles halve exactly, and a tile at the frame's edge rounds
+    as the frame does.
+  - SSAO samples its own depth at a full-resolution pixel's center (`uSampleShift`, `(s − 1)/2` texels): at `s < 1`
+    a texel's center falls between pixels, and which one the read takes was rounding, changed by the tile's size (the
+    small-radius case: 540 pixels differed with tiles at 2-pixel multiples, 16 now; 105 before alignment).
+- Measured: occlusion at a small radius (half and quarter scale, pixel ratio 1.5) within the bar; the rest as step 1
+  (reach).
+- Left: a frame whose side is not a multiple of `1/s` has texels `W / floor(W·s)` wide, not `1/s`: the whole and the
+  tiled image differ by a fraction of a texel at the far edge. Sizing reduced targets `ceil(W·s)` with exact `1/s`
+  texels removes it (each reduced pass maps by its scale, not its target's size).
 
 ### 4. Reach as a pass contract
 

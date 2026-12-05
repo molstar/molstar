@@ -49,6 +49,9 @@ export const BloomParams = {
 export type BloomProps = PD.Values<typeof BloomParams>;
 
 export class BloomPass {
+  /** The coarsest mip's texel in frame pixels: the grid a tile keeps (`ImagePass.tileAlign`) */
+  static readonly Period = 2 ** MipCount;
+
   private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
     return props.enabled && props.bloom.name === 'on';

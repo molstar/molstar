@@ -110,6 +110,17 @@ const Cases: Case[] = [
     postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5 }),
   },
   {
+    // a quarter of the resolution: its texels four frame pixels, the tiles aligned to them
+    name: 'occlusion, small radius, quarter scale',
+    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
+  },
+  {
+    // at most the CSS pixels' resolution, a power of two: 0.5 (not 2/3)
+    name: 'occlusion, small radius, pixel ratio 1.5',
+    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5 }),
+    pixelRatio: 1.5,
+  },
+  {
     name: 'occlusion, multi-scale',
     postprocessing: on('occlusion', { multiScale: multiScaleOn() }),
     known: 'its levels reach past the overlap',

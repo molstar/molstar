@@ -154,8 +154,8 @@ export const Canvas3DParams = {
     { min: 0.25, max: 1, step: 0.05 },
     {
       description:
-        'Resolution of direct volumes relative to the drawing buffer, upsampled with the depth (volumes are smooth, ' +
-        'their cost is per pixel)',
+        'Resolution of direct volumes relative to the drawing buffer, rounded down to a power of two (0.5, 0.25), ' +
+        'upsampled with the depth (volumes are smooth, their cost is per pixel)',
     },
   ),
   pickPadding: PD.Numeric(

@@ -202,7 +202,8 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    let selfCoords = fragmentUv(in.position, uObject.uTexSize);
+    // at the center of a full-resolution pixel (uSampleShift)
+    let selfCoords = (in.position.xy + uObject.uSampleShift) / uObject.uTexSize;
     let selfDepth = getDepth(selfCoords, uObject.uTransparencyFlag);
     if (isBackground(selfDepth)) {
         return vec4<f32>(packUnitIntervalToRG(1.0), packUnitIntervalToRG(0.0));
