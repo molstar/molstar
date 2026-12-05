@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ValueCell } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Scene } from '@molstar/graphics/gl/scene';
@@ -17,7 +17,7 @@ import { EffectList } from '../effect-list.js';
 const scene = {} as Scene;
 // the emissive renders of the scene's colour type (`typeOf` its colour target), 8-bit here
 const builder = { drawing: true, setType: () => {}, typeOf: () => 'uint8' } as unknown as PassBuilder;
-const io = { scene, path: 'draw', phase: 'compose', ignoreOutline: false } as ComposeIO;
+const io = { scene, path: 'draw', phase: 'compose', ignoreOutline: false, colorTarget: {} } as ComposeIO;
 const ctx = { drawPass: {} as DrawPass, width: 8, height: 8 };
 
 /** a producer active where its prop is true, its slot the define `d<id>` */
@@ -149,6 +149,42 @@ describe('ComposeProducers', () => {
     expect(values.da.ref.value).toBe(false);
     producers.dispose();
     expect(disposed).toEqual(['first', 'second']);
+  });
+
+  it('binds a dropped instance off where its replacement does not draw (no instance to bind the slots)', () => {
+    const planned: string[] = [];
+    const first = producer('a', planned);
+    const list = new EffectList([first]);
+    const producers = new ComposeProducers(list.producers, ctx);
+    const values = { da: ValueCell.create(false) };
+    producers.plan(builder, io, props({ a: true }));
+    producers.bind(values);
+    expect(values.da.ref.value).toBe(true);
+    // replaced, and off in the same tick: the new descriptor never made, the old one's slot not left on
+    list.replace(producer('a', planned));
+    producers.use(list.producers);
+    producers.plan(builder, io, props({ a: false }));
+    expect(producers.bind(values)).toBe(true);
+    expect(values.da.ref.value).toBe(false);
+    producers.dispose();
+  });
+
+  it('skips a producer whose instance cannot be made, said once', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken: ComposeProducer<boolean> = {
+      ...producer('a', []),
+      create: () => {
+        throw new Error('no');
+      },
+    };
+    const producers = new ComposeProducers([broken], ctx);
+    const values = { da: ValueCell.create(false) };
+    producers.plan(builder, io, props({ a: true }));
+    producers.plan(builder, io, props({ a: true }));
+    expect(producers.bind(values)).toBe(false);
+    expect(producers.product('occlusion')).toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    producers.dispose();
   });
 });
 

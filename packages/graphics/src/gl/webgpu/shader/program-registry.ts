@@ -48,7 +48,7 @@ function getRuntimeWgslProgram(name: string): WgslProgram | undefined {
   if (!program) {
     program = {
       // its comments blanked, as on WebGL: a `#` in one is not a directive to the preprocessor
-      source: `${QuadVertex}${blankComments(sources.wgsl)}`,
+      source: `${QuadVertex}${blankComments(sources.wgsl, true)}`,
       variants: ['compute'],
       fragmentLines: { offset: countLineBreaks(QuadVertex), count: countLineBreaks(sources.wgsl) + 1 },
     };

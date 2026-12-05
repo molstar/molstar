@@ -27,12 +27,13 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 ${dither_wgsl}
 
 /**
- * a gradient's colour, dithered where drawn in display values (8 bits); in linear light (uLinearColor) the output
+ * a gradient's colour, dithered and rounded to 8 bits where drawn in display values (the output step leaves an 8-bit
+ * value as it is, over half-float); in linear light (uLinearColor) the output
  * step dithers, where the image is rounded to 8 bits
  */
 fn gradientOut(c: vec3<f32>, p: vec2<f32>) -> vec4<f32> {
     if (uObject.uLinearColor == 0u) {
-        return vec4<f32>(ditherDisplay(c, p), 1.0);
+        return vec4<f32>(ditherTo8Bit(c, p), 1.0);
     }
     return backgroundOut(vec4<f32>(c, 1.0));
 }

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -163,5 +164,25 @@ describe('what tiles', () => {
     expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'perspective' })).toBeCloseTo(10);
     expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'orthographic' })).toBeCloseTo(5);
     expect(ImageTiles.maxOverlap(4096)).toBe(1536);
+  });
+});
+
+describe('the background an image has (`ImagePass.backgroundIn`)', () => {
+  /** a 4 × 3 image of `bg`, the middle pixel `fg`, corner `at` set to `corner` where given */
+  function image(bg: number[], fg: number[], at?: number, corner?: number[]) {
+    const data = new Uint8Array(4 * 3 * 4);
+    for (let i = 0; i < 12; ++i) data.set([...(i === at ? corner! : i === 5 ? fg : bg), 255], i * 4);
+    return data;
+  }
+
+  it('is the corners where they agree (a tone-mapped background), within the tolerance', () => {
+    expect(ImagePass.backgroundIn(image([118, 118, 118], [200, 0, 0]), 4, 3, 0x808080)).toBe(0x767676);
+    expect(ImagePass.backgroundIn(image([118, 118, 118], [0, 0, 0], 11, [120, 117, 118]), 4, 3, 0x808080)).toBe(
+      0x767676,
+    );
+  });
+
+  it('is the fallback where the corners differ (something drawn over one)', () => {
+    expect(ImagePass.backgroundIn(image([118, 118, 118], [0, 0, 0], 3, [200, 0, 0]), 4, 3, 0x808080)).toBe(0x808080);
   });
 });

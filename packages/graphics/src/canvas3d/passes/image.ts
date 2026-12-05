@@ -73,6 +73,11 @@ export type ImageProps = PD.Values<typeof ImageParams>;
 const MaxRerenders = 3;
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
 const MaxContextChanges = 3;
+/**
+ * The most pixels a read keeps the reader's buffers for, for the next read (a preview's, a canvas-sized screenshot's):
+ * past it they are released after the read (an 8K screenshot's would hold about 132 MB until the pass is disposed)
+ */
+const MaxKeptReadPixels = 2560 * 1440;
 
 /** How `ImagePass.getPixels` renders: the part of the frame it reads, and past which size it tiles */
 export interface ImagePixelsOptions {
@@ -518,6 +523,21 @@ export class ImagePass {
     return out;
   }
 
+  /**
+   * The background colour (0xRRGGBB) as an opaque image of `width` × `height` (rgba bytes) has it: its four corners'
+   * where they agree within `tolerance` levels, else `fallback` (the renderer's background colour). Tone mapping and
+   * the output step leave a background a value other than the one set, which a crop to what is drawn compares against
+   */
+  static backgroundIn(data: ArrayLike<number>, width: number, height: number, fallback: number, tolerance = 2) {
+    const corners = [0, width - 1, (height - 1) * width, height * width - 1];
+    const o = corners[0] * 4;
+    for (const c of corners) {
+      const p = c * 4;
+      for (let k = 0; k < 3; ++k) if (Math.abs(data[p + k] - data[o + k]) > tolerance) return fallback;
+    }
+    return (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
+  }
+
   /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
   untileableEffects() {
     return ImagePass.untileable(this.props, this.scene);
@@ -690,7 +710,9 @@ export class ImagePass {
         }
         return { data: out, width: region.width, height: region.height, grid };
       } finally {
-        if (options?.release) {
+        // the largest read: the region where whole, else at most a tile's
+        const read = grid.tiles.length === 1 ? region.width * region.height : maxSide * maxSide;
+        if (options?.release || read > MaxKeptReadPixels) {
           this.reader?.dispose();
           this.reader = undefined;
         }

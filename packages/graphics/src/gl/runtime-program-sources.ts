@@ -58,8 +58,30 @@ export function countLineBreaks(text: string) {
 
 /**
  * `source` without its comments, every character of them a space but their line breaks: the lines and columns kept
- * (a runtime program's errors are in its lines), a `#` in a comment not read as a directive by the preprocessor
+ * (a runtime program's errors are in its lines), a `#` in a comment not read as a directive by the preprocessor.
+ * `nested`: block comments nest (WGSL's: `/* a /* b *\/ c *\/` is one comment), else the first `*\/` ends one (GLSL's)
  */
-export function blankComments(source: string) {
-  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
+export function blankComments(source: string, nested = false) {
+  const out = source.split('');
+  let depth = 0;
+  for (let i = 0; i < source.length; ++i) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (depth === 0 && c === '/' && next === '/') {
+      for (; i < source.length && source[i] !== '\n'; ++i) out[i] = ' ';
+      continue;
+    }
+    if (c === '/' && next === '*' && (depth === 0 || nested)) {
+      depth += 1;
+      out[i] = out[i + 1] = ' ';
+      i += 1;
+    } else if (depth > 0 && c === '*' && next === '/') {
+      depth -= 1;
+      out[i] = out[i + 1] = ' ';
+      i += 1;
+    } else if (depth > 0 && c !== '\n') {
+      out[i] = ' ';
+    }
+  }
+  return out.join('');
 }

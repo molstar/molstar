@@ -638,6 +638,9 @@ export function createShaderBackgroundEffect(
         plan(b, io, props) {
           const d = prepare(props);
           if (!d || props.name !== 'on') return;
+          // the preset drawn: its output and params' defaults, not those of the preset that made the entry (two presets
+          // of one code and params' struct share it)
+          const preset = byId.get(props.params.preset.name) ?? d.preset;
           const { values } = d;
           if (values.tColor.ref.value !== io.input) {
             ValueCell.update(values.tColor, io.input);
@@ -647,13 +650,13 @@ export function createShaderBackgroundEffect(
           const { viewport } = io;
           // the background's own rectangle: the view's, or at a fraction of it in a target of its own
           // the preset's colours light where it says so (`ShaderBackgroundPreset.output`), not a setting
-          const outputLinear = d.preset.output === 'linear';
+          const outputLinear = preset.output === 'linear';
           const hdr = !!io.linear || outputLinear;
           const target = d.composite ? undefined : getLow(p.resolution, hdr, b.drawing);
           const rect = target ? scaled(lowViewport, viewport, p.resolution) : viewport;
           if (b.drawing) {
             const { view } = io;
-            drawnBy.set(view, entryKey(d.preset, d.code, d.composite));
+            drawnBy.set(view, entryKey(preset, d.code, d.composite));
             const frames = framesOf(view);
             if (frames.code !== d.code) {
               frames.code = d.code;
@@ -665,11 +668,13 @@ export function createShaderBackgroundEffect(
             );
             // the canvas's time since the background first drew; an image's: the last view frame's, and where the
             // image has a time of its own (a video's frame, `EffectIO.time`) that much further on
+            // animate off: the view's clock at speed 0, so that turned on again it goes on from where it stopped
+            if (!p.animate && view) Clocks.viewTime(graphics, view, view.time, 0);
             const time = !p.animate
               ? p.time
               : view
                 ? Clocks.viewTime(graphics, view, view.time, p.speed)
-                : Clocks.imageTime(graphics) + ((io.time ?? 0) / 1000) * p.speed;
+                : Clocks.imageTime(graphics, io.time === undefined ? undefined : (io.time / 1000) * p.speed);
             const { lastTime } = frames;
             ValueCell.updateIfChanged(values.uBgDelta, lastTime === undefined ? 0 : Math.max(0, time - lastTime));
             ValueCell.updateIfChanged(values.uBgTime, time);
@@ -682,7 +687,7 @@ export function createShaderBackgroundEffect(
             ValueCell.updateIfChanged(values.uBgLinear, !!io.linear);
             ValueCell.updateIfChanged(values.uBgOutputLinear, outputLinear);
             // the preset's params: uniforms of the same program, never compiled again for a change
-            updateParamsValues(values, d.preset.params, p.preset.params);
+            updateParamsValues(values, preset.params, p.preset.params);
             // at speed 0 the time stands still: no frames asked for
             if (p.animate && p.speed > 0 && d.reads.time && view) scheduleFrame(view, frames, p.frameRate);
           }

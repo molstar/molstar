@@ -480,6 +480,7 @@ export class DrawPass {
       ignoreOutline: false,
       reuseOcclusion: false,
       color: this.colorTarget.texture,
+      colorTarget: this.colorTarget,
       transparentColor: this.transparentColorTarget.texture,
       opaqueFogged: true,
       blendTransparency: false,
@@ -1414,6 +1415,25 @@ export class DrawPass {
     }
   }
 
+  /**
+   * Whether the chain over `image` (`planChain`) has an effect that draws (`EffectChain.isEnabled`): asked with the
+   * chain set as for that image, as `chainDrawsHelpers` (illumination's average: its output step draws in linear light)
+   */
+  chainEnabledFor(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    image: RenderTarget,
+    props: PostprocessingProps,
+    phase = ctx.phase,
+  ): boolean {
+    this.setChainFor(b, ctx, image, phase);
+    try {
+      return this.chain.isEnabled(props, ctx.scene, undefined, phase, OverlayPass.isEnabled(ctx.helper));
+    } finally {
+      this.chain.setHdr(this.plannedColorType !== 'uint8');
+    }
+  }
+
   /** the effects' lights (`EffectIO.light`), of the renderer props they were made of: made again when these change */
   private effectLight:
     | { of: RendererProps['light']; color: Color; intensity: number; light: ReturnType<typeof getDisplayLight> }
@@ -1685,5 +1705,16 @@ export class DrawPass {
     } finally {
       this.setChainType(plannedColorType, plannedColorSpace);
     }
+  }
+
+  /** Frees its programs and those of its passes (transparency, volumes, clip ghost, marking, post-processing) on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    this.copyFbo.dispose();
+    this._wboit?.dispose();
+    this._dpoit?.dispose();
+    this._volume?.dispose();
+    this._clipGhost?.dispose();
+    this.marking.destroy();
+    this.postprocessing.destroy();
   }
 }

@@ -33,10 +33,35 @@ describe("the shader background's clock", () => {
     const view = {};
     clocks.viewTime(graphics, view, 0, 1);
     expect(clocks.viewTime(graphics, view, 2000, 1)).toBeCloseTo(2, 9);
-    expect(clocks.viewTime(graphics, view, 3000, 3)).toBeCloseTo(5, 9);
-    // the frame of the change at the new speed: from the last one's time on
-    expect(clocks.viewTime(graphics, view, 4000, 0)).toBeCloseTo(5, 9);
-    expect(clocks.viewTime(graphics, view, 9000, 0)).toBeCloseTo(5, 9);
+    // the frame of the change: the time until it at the old speed, the new one from it on
+    expect(clocks.viewTime(graphics, view, 3000, 3)).toBeCloseTo(3, 9);
+    expect(clocks.viewTime(graphics, view, 4000, 0)).toBeCloseTo(6, 9);
+    expect(clocks.viewTime(graphics, view, 9000, 0)).toBeCloseTo(6, 9);
+  });
+
+  it('resumes from speed 0 where it stopped, with no frames drawn while stopped', () => {
+    const clocks = new BackgroundClocks();
+    const graphics = {};
+    const view = {};
+    clocks.viewTime(graphics, view, 0, 1);
+    expect(clocks.viewTime(graphics, view, 10_000, 1)).toBeCloseTo(10, 9);
+    // speed 0: one frame, then none for a minute (a view at speed 0 asks for none)
+    expect(clocks.viewTime(graphics, view, 10_000, 0)).toBeCloseTo(10, 9);
+    expect(clocks.viewTime(graphics, view, 70_000, 2)).toBeCloseTo(10, 9);
+    expect(clocks.viewTime(graphics, view, 71_000, 2)).toBeCloseTo(12, 9);
+  });
+
+  it("an image pass's frames with a time of their own count from the first frame's, not the canvas's since", () => {
+    const clocks = new BackgroundClocks();
+    const graphics = {};
+    const view = {};
+    clocks.viewTime(graphics, view, 0, 1);
+    clocks.viewTime(graphics, view, 4000, 1);
+    expect(clocks.imageTime(graphics, 0)).toBeCloseTo(4, 9);
+    // the canvas draws on meanwhile
+    clocks.viewTime(graphics, view, 9000, 1);
+    expect(clocks.imageTime(graphics, 0.5)).toBeCloseTo(4.5, 9);
+    expect(clocks.imageTime(graphics)).toBeCloseTo(9, 9);
   });
 
   it('starts at 0 on another context, an image before any view frame too', () => {

@@ -571,7 +571,7 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
 `DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, how far the glow reaches in heights of the image (default 0.035, at most 0.25;
 `radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
-default taken), `knee` is new and `strength` goes to 5. SSAO, outline and shadow are compose
+default taken), `knee` is new and `strength` goes to 5. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
 and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
 are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.
@@ -623,8 +623,10 @@ compose program starts with occlusion off (the producer turns it on).
 
 The optional passes' programs are registered by the passes' modules (`canvas3d/passes/programs/*`, per backend), not
 by the backends' program tables: a program of a pass is known (`getGlslProgram`, `getWgslProgram`,
-`isProgramSupported` on WebGPU) once the pass is imported (`DefaultPasses`, `DefaultCanvasEffects`, or the pass's
+`isProgramSupported`, on both backends: WebGL's checks the GLSL registry too, so a program of WGSL only is not drawn there) once the pass is imported (`DefaultPasses`, `DefaultCanvasEffects`, or the pass's
 module). App builds of one backend use `getBackendSetPlugin` with `getBackendSetAlias`.
+
+After a commit whose objects compile (programs, WebGPU pipelines), `Canvas3D` holds frames until that work settles, for at most 200 ms (`MaxCommitHoldMs`): a frame does not show the scene with the new objects missing, and `didDraw` comes that much later.
 
 ## View history
 

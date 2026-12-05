@@ -577,6 +577,12 @@ export class MultiSamplePass {
     compose.update();
     b.quad(compose, RenderState.Default);
   }
+
+  /** Frees its program on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    this._compose?.dispose();
+    this._compose = undefined;
+  }
 }
 
 export class MultiSampleHelper {

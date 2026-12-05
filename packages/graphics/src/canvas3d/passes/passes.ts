@@ -101,6 +101,10 @@ export class Passes {
     // the effects' instances: their programs and the targets they made, and their listening for unlisted effects
     this.draw.postprocessing.producers.dispose();
     this.draw.chain.dispose();
+    // the passes' own programs (the compose, DOF, SMAA, CAS and the like go with the effects' instances above)
+    this.draw.destroy();
+    this._multiSample?.destroy();
+    this._illumination?.destroy();
     this.pick.dispose();
     this.targets.destroyAll();
   }

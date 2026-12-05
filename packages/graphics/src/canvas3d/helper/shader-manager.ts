@@ -68,8 +68,11 @@ export class ShaderManager {
     if (MarkingPass.isEnabled(p.marking) && scene.markerAverage > 0) {
       required.push('marking');
     }
-    // bloom's and the glow light's emissive render
-    if ((isBloomEnabled(p.postprocessing) && scene.emissiveAverage > 0) || isGlowLightActive(scene, p.postprocessing)) {
+    // bloom's and the glow light's emissive render (the glow light's on the draw path only: not under illumination)
+    if (
+      (isBloomEnabled(p.postprocessing) && scene.emissiveAverage > 0) ||
+      (!illumination && isGlowLightActive(scene, p.postprocessing))
+    ) {
       required.push('emissive');
     }
     if (

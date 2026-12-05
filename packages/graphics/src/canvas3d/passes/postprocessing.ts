@@ -413,4 +413,9 @@ export class PostprocessingPass {
     b.quad(this.renderable, compositeBackground ? RenderState.Premultiplied : RenderState.Default);
     if (timing) this.graphics.timer.groupEnd('PostprocessingPass.render');
   }
+
+  /** Frees its program on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    this.renderable.dispose();
+  }
 }

@@ -8,7 +8,7 @@
 import type { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { CameraHelperParams } from '@molstar/graphics/canvas3d/helper/camera-helper';
 import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
-import type { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
+import { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
 import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import { lightModeImageFormat } from '@molstar/graphics/canvas3d/light-mode';
 import { canvasToBlob } from '@molstar/graphics/canvas3d/util';
@@ -313,7 +313,12 @@ export class ViewportScreenshotHelper extends PluginComponent {
   autocrop(relativePadding = this.cropParams.relativePadding) {
     const { data, width, height } = this.previewData.image;
     const isTransparent = this.previewData.transparent;
-    const bgColor = isTransparent ? this.previewData.background : 0xff000000 | this.previewData.background;
+    // the background as the image has it (`ImagePass.backgroundIn`: tone mapping maps it), within 2 levels (the
+    // output step's dither)
+    const bg = ImagePass.backgroundIn(data, width, height, this.previewData.background);
+    const br = (bg >> 16) & 255;
+    const bgg = (bg >> 8) & 255;
+    const bb = bg & 255;
 
     let l = width,
       r = 0,
@@ -328,8 +333,13 @@ export class ViewportScreenshotHelper extends PluginComponent {
         if (isTransparent) {
           if (data[o + 3] === 0) continue;
         } else {
-          const c = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2] | (data[o + 3] << 24);
-          if (c === bgColor) continue;
+          if (
+            data[o + 3] === 255 &&
+            Math.abs(data[o] - br) <= 2 &&
+            Math.abs(data[o + 1] - bgg) <= 2 &&
+            Math.abs(data[o + 2] - bb) <= 2
+          )
+            continue;
         }
 
         if (i < l) l = i;
@@ -369,7 +379,8 @@ export class ViewportScreenshotHelper extends PluginComponent {
   }
 
   getPreview(ctx: RuntimeContext, maxDim = 320) {
-    return this.capture(() => this.preview(ctx, maxDim));
+    // not a capture: a preview never reads the format, and the classic panel previews on every draw
+    return this.preview(ctx, maxDim);
   }
 
   private async preview(ctx: RuntimeContext, maxDim: number) {
@@ -527,7 +538,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
 
   /**
    * Runs one capture, the format not followed while it runs (`followLightMode`): the values set for it stay as they
-   * are; a light mode changed meanwhile is followed at the next change of the settings or the values
+   * are; a light mode or transparency changed meanwhile is followed once the last capture ends
    */
   private async capture<T>(f: () => Promise<T>): Promise<T> {
     this.capturing++;
@@ -535,6 +546,10 @@ export class ViewportScreenshotHelper extends PluginComponent {
       return await f();
     } finally {
       this.capturing--;
+      if (!this.capturing && this.followPending) {
+        this.followPending = false;
+        this.followLightMode();
+      }
     }
   }
 
@@ -588,12 +603,22 @@ export class ViewportScreenshotHelper extends PluginComponent {
    */
   private followedFormat: string = 'png';
 
-  /** The captures running (`capture`): the format not followed meanwhile */
+  /** The captures running (`capture`): the format not followed meanwhile, but once they end (`followPending`) */
   private capturing = 0;
+  private followPending = false;
+  /** the light mode and transparency last followed: the format follows a change of these only */
+  private followed: { lightMode: unknown; transparent: boolean } | undefined = undefined;
 
   private followLightMode() {
-    if (this.capturing) return;
-    const name = lightModeImageFormat(this.plugin.lightMode, this.values.transparent);
+    if (this.capturing) {
+      this.followPending = true;
+      return;
+    }
+    const { lightMode } = this.plugin;
+    const { transparent } = this.values;
+    if (this.followed?.lightMode === lightMode && this.followed.transparent === transparent) return;
+    this.followed = { lightMode, transparent };
+    const name = lightModeImageFormat(lightMode, transparent);
     const current = this.values.format.name;
     if (current !== this.followedFormat || current === name) return;
     const params = PD.getDefaultValues((this.params.format.map(name) as PD.Group<PD.Params>).params);

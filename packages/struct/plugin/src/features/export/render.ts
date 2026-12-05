@@ -284,7 +284,8 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     const transparent = req.transparent ?? env.look.background.transparent;
     const r = atLeast(
       withMargin(
-        contentBox(data, width, height, drawnBackground(c), transparent),
+        // the background as the picture has it (tone mapping maps it), the canvas's where its corners differ
+        contentBox(data, width, height, ImagePass.backgroundIn(data, width, height, drawnBackground(c)), transparent),
         width,
         height,
         env.config.export.crop.autoMargin,

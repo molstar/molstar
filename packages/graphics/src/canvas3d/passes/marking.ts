@@ -844,6 +844,14 @@ export class MarkingPass {
     if (b.drawing) this.setViewport(viewport);
     b.quad(copy, RenderState.Default);
   }
+
+  /** Frees its programs on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    this.overlay.dispose();
+    this.composite.dispose();
+    this.sceneDepth?.dispose();
+    this.sceneDepth = null;
+  }
 }
 
 //

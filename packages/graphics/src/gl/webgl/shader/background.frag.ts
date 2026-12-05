@@ -61,9 +61,10 @@ void main() {
             d = (gl_FragCoord.y / uTexSize.y) + 1.0 - (uGradientRatio * 2.0);
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, clamp(d, 0.0, 1.0)), 1.0);
-        // dithered where drawn in display values (8 bits); in linear light the output step dithers, where the
+        // dithered and rounded where drawn in display values (in 8 bits, or half-float: the output step leaves an 8-bit
+        // value as it is); in linear light the output step dithers, where the
         // image is rounded to 8 bits
-        if (!uLinearColor) gl_FragColor.rgb = ditherDisplay(gl_FragColor.rgb, gl_FragCoord.xy);
+        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy);
     #elif defined(dVariant_radialGradient)
         float d;
         if (uViewportAdjusted) {
@@ -72,9 +73,10 @@ void main() {
             d = distance(vec2(0.5), gl_FragCoord.xy / uTexSize) + uGradientRatio - 0.5;
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, 1.0 - clamp(d, 0.0, 1.0)), 1.0);
-        // dithered where drawn in display values (8 bits); in linear light the output step dithers, where the
+        // dithered and rounded where drawn in display values (in 8 bits, or half-float: the output step leaves an 8-bit
+        // value as it is); in linear light the output step dithers, where the
         // image is rounded to 8 bits
-        if (!uLinearColor) gl_FragColor.rgb = ditherDisplay(gl_FragColor.rgb, gl_FragCoord.xy);
+        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy);
     #endif
     // in linear light where the scene is (uLinearColor)
     if (uLinearColor) gl_FragColor.rgb = sRGBToLinear3(max(gl_FragColor.rgb, 0.0));

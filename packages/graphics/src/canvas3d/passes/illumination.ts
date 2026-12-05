@@ -24,7 +24,6 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
 import type { DrawPass } from './draw.js';
-import { OverlayPass } from './overlay.js';
 import { type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { TraceShaderCode, TracingHistory, TracingPass } from './tracing.js';
 import { ViewHistory, type ViewHistoryEntry } from '../view-history.js';
@@ -264,6 +263,7 @@ export class IlluminationPass {
       camera: undefined as unknown as ICamera,
       scene: undefined as unknown as Scene,
       color: this.tracing.shadedTextureOpaque,
+      colorTarget: this.tracing.composeTarget,
       transparentColor: this.transparentTarget.texture,
       opaqueFogged: false,
       blendTransparency: true,
@@ -866,15 +866,10 @@ export class IlluminationPass {
 
     // the chain's `output` effects (`ScreenEffect.phase`) on the average, into the output target; the host's layer
     // over it (`afterChain`) goes into a copy, never into the compose target
-    const { chain } = this.drawPass;
     const hostChain = b.drawing && ctx.helper.layers.has('afterChain');
-    const effects = chain.isEnabled(
-      props.postprocessing,
-      ctx.scene,
-      undefined,
-      'output',
-      OverlayPass.isEnabled(ctx.helper),
-    );
+    // asked with the chain set as for the average (its output step encodes linear light), not as the draw pass last
+    // planned: this pass plans none of its frames
+    const effects = this.drawPass.chainEnabledFor(b, ctx, multiSampleComposeTarget, props.postprocessing, 'output');
     if (effects) {
       const { postprocessing } = props;
       this.drawPass.planChain(
@@ -935,17 +930,16 @@ export class IlluminationPass {
     const pp = props.postprocessing;
     const { drawPass } = this;
     drawPass.useEffects(ctx.effects, pp.priority);
-    const overlay = OverlayPass.isEnabled(ctx.helper);
     const multiSample = props.multiSample.mode === 'on';
     const phase = multiSample ? 'output' : undefined;
-    if (!drawPass.chain.isEnabled(pp, ctx.scene, undefined, phase, overlay)) return false;
+    const input = multiSample ? this.multiSampleComposeTarget : this.tracing.composeTarget;
+    if (!drawPass.chainEnabledFor(b, ctx, input, pp, phase)) return false;
     started?.();
     // the renderer as an iteration's compose sets it (the helpers' overlay in the chain reads it): other passes (pick)
     // leave theirs
     this.setupRenderer(ctx, props);
     // the products of the last iteration drawn: a plan that did not draw since (the targets' release) cleared `planned`
     this.planned.copyFrom(this._products);
-    const input = multiSample ? this.multiSampleComposeTarget : this.tracing.composeTarget;
     const image = drawPass.planChain(b, ctx, input, this.planned, pp, this.outputTarget, phase, true);
     // never the drawing buffer: the output is a target
     this._colorTarget = image!;
@@ -1033,7 +1027,7 @@ export class IlluminationPass {
     // the range: the traced light (emitters and what they light, unclamped in the float accumulation)
     // kept above 1 to the chain's output step while it is made or mapped, as the draw pass's
     const linear = ctx.renderer.props.colorSpace === 'linear';
-    const hdr = isHdrRequired(props.postprocessing, ctx.scene) || linear || this.drawPass.extended;
+    const hdr = isHdrRequired(props.postprocessing, ctx.scene, true) || linear || this.drawPass.extended;
     this.setColorType(b, hdr ? getHdrColorType(this.graphics) : 'uint8', linear);
     this.use(ctx.history);
     this.drawPass.useEffects(ctx.effects, props.postprocessing.priority);
@@ -1061,6 +1055,15 @@ export class IlluminationPass {
     }
     this._colorTarget = colorTarget;
     return this._products;
+  }
+
+  /** Frees its programs (made on first use) and the tracing pass's on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    if (!this.initialized) return;
+    this.tracing.destroy();
+    this.copyRenderable.dispose();
+    this.composeRenderable.dispose();
+    this.multiSampleCompose.dispose();
   }
 }
 

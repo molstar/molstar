@@ -12,6 +12,7 @@ import {
   onRuntimeProgramRemoved,
   parseGlslErrors,
 } from '../runtime-program.js';
+import { blankComments } from '../runtime-program-sources.js';
 import { getGlslProgram, hasGlslProgram } from '../webgl/program-registry.js';
 import { getWgslProgram, hasWgslProgram } from '../webgpu/shader/program-registry.js';
 
@@ -110,5 +111,14 @@ describe('GLSL compile errors', () => {
   it('count the line breaks before a source as its offset', () => {
     expect(countLineBreaks('')).toBe(0);
     expect(countLineBreaks('a\nb\n')).toBe(2);
+  });
+
+  it('blanks comments, keeping lines and columns; nested block comments where they nest (WGSL)', () => {
+    const src = 'a /* b /* c */ d */ e // f\ng';
+    const blank = (n: number) => ' '.repeat(n);
+    // GLSL: the first `*/` ends the comment
+    expect(blankComments(src)).toBe(`a ${blank(12)} d */ e ${blank(4)}\ng`);
+    // WGSL: the comment ends at the `*/` closing the outer one
+    expect(blankComments(src, true)).toBe(`a ${blank(17)} e ${blank(4)}\ng`);
   });
 });

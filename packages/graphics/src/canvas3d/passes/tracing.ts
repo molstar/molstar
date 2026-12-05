@@ -492,6 +492,11 @@ export class TracingPass {
     b.quad(this.traceRenderable, TraceRenderState);
     if (isTimingMode && b.drawing) this.graphics.timer.groupEnd('TracePass.render');
   }
+
+  /** Frees its program on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
+  destroy() {
+    this.traceRenderable.dispose();
+  }
 }
 
 /**

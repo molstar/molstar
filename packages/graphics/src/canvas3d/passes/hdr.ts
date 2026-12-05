@@ -24,12 +24,13 @@ export function getHdrColorType(graphics: GraphicsContext): RenderTargetType {
 
 /**
  * Whether the colour chain keeps light above 1 with `props` in `scene`: bloom or the glow light draws (they add light
- * above white), or the output step maps it (tone mapping on)
+ * above white), or the output step maps it (tone mapping on). `illumination`: on illumination's path, where the glow
+ * light never draws (`GlowLightProducer`: the draw path's only)
  */
-export function isHdrRequired(props: PostprocessingProps, scene: Scene) {
+export function isHdrRequired(props: PostprocessingProps, scene: Scene, illumination = false) {
   return (
     isBloomActive(scene, props) ||
-    isGlowLightActive(scene, props) ||
+    (!illumination && isGlowLightActive(scene, props)) ||
     (props.enabled && props.toneMapping?.name === 'on')
   );
 }

@@ -104,6 +104,7 @@ import type { ShaderCode } from '../shader-code.js';
 import {
   getRuntimeProgramSources,
   onRuntimeProgramRemoved,
+  type ProgramError,
   type ProgramStatus,
   ProgramStatusCompiling,
   ProgramStatusReady,
@@ -1276,6 +1277,12 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   const compilingPipelines = new WeakMap<WebGPUProgram, Set<string>>();
   /** pipeline keys whose background compilation failed: created synchronously, which reports the error once */
   const failedPipelines = new WeakMap<WebGPUProgram, Set<string>>();
+  /**
+   * pipeline keys found invalid (`GPUPipelineError` of reason `validation`): never created, since a draw with an invalid
+   * pipeline invalidates the whole command buffer; the program's status an error (`getProgramStatus`), as WebGL's
+   */
+  const invalidPipelines = new WeakMap<WebGPUProgram, Set<string>>();
+  const pipelineErrors = new WeakMap<WebGPUProgram, ProgramError[]>();
 
   /** The program independent part of a pipeline: render state, pass target formats and draw mode */
   type PipelineConfig = Pick<GPURenderPipelineDescriptor, 'primitive' | 'depthStencil'> & {
@@ -1415,6 +1422,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       primitive: config.primitive,
       depthStencil: config.depthStencil,
     };
+    if (invalidPipelines.get(program)?.has(key)) return undefined;
     if (failedPipelines.get(program)?.has(key)) {
       // not while its module's compile is unknown or failed: the pipeline would be invalid
       if (!program.compiled || program.errors) return undefined;
@@ -1443,9 +1451,17 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
           if (pipelineDevice === device) program.pipelines.set(key, p);
         },
         (e) => {
-          let failed = failedPipelines.get(program);
-          if (!failed) failedPipelines.set(program, (failed = new Set()));
+          // invalid: never made again; else (an internal error) made synchronously on the next request
+          const invalid = (e as { reason?: string } | undefined)?.reason === 'validation';
+          const map = invalid ? invalidPipelines : failedPipelines;
+          let failed = map.get(program);
+          if (!failed) map.set(program, (failed = new Set()));
           failed.add(key);
+          if (invalid) {
+            let errors = pipelineErrors.get(program);
+            if (!errors) pipelineErrors.set(program, (errors = []));
+            errors.push({ message: (e as Error)?.message ?? String(e) });
+          }
           throw e;
         },
       );
@@ -1642,6 +1658,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     for (const program of programs.byName(shaderCode.name)) {
       any = true;
       if (program.errors) return { state: 'error', errors: program.errors };
+      const pipelineFailure = pipelineErrors.get(program);
+      if (pipelineFailure) return { state: 'error', errors: pipelineFailure };
       if (!program.compiled) compiling = true;
     }
     if (!any) return ProgramStatusUnused;

@@ -66,7 +66,7 @@ describe('the screenshot helper’s format', () => {
     helper.dispose();
   });
 
-  it('is read once a capture, and kept while it runs: a light mode changed meanwhile followed after', async () => {
+  it('is read once a capture, and kept while it runs: a light mode changed meanwhile followed when it ends', async () => {
     const { helper, set } = standIn('classic');
     let drawn!: () => void;
     const draw = vi.fn(() => new Promise<undefined>((resolve) => (drawn = () => resolve(undefined))));
@@ -80,10 +80,11 @@ describe('the screenshot helper’s format', () => {
     expect(helper.values.format.name).toBe('png');
     drawn();
     expect((await blob).type).toBe('image/png');
-    expect(helper.values.format.name).toBe('png');
-    // the values set again (an export putting back what it changed): the light mode followed
-    helper.behaviors.values.next({ ...helper.values });
+    // the capture over: the light mode followed
     expect(helper.values.format.name).toBe('jpeg-hdr');
+    // the values set again with the light mode and transparency as they were: the format kept (another one picked stays)
+    helper.behaviors.values.next({ ...helper.values, format: { name: 'webp', params: {} } as never });
+    expect(helper.values.format.name).toBe('webp');
     helper.dispose();
   });
 

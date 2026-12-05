@@ -82,7 +82,7 @@ export class EmissiveRenders {
    */
   texture(b: PassBuilder, io: ComposeIO, transparency: boolean): Texture {
     const i = transparency && io.scene.opacityAverage < 1 ? 1 : 0;
-    const target = this.target(b, i);
+    const target = this.target(b, io, i);
     if (!this.drawn[i]) {
       this.drawPass.renderEmissive(b, io.renderer, io.camera, io.scene, target, i === 1);
       this.drawn[i] = true;
@@ -92,7 +92,7 @@ export class EmissiveRenders {
 
   /** The emissive render of the transparent emitters of `io`'s scene alone (`DrawPass.renderEmissiveTransparentOnly`) */
   transparentTexture(b: PassBuilder, io: ComposeIO): Texture {
-    const target = this.target(b, 2);
+    const target = this.target(b, io, 2);
     if (!this.drawn[2]) {
       this.drawPass.renderEmissiveTransparentOnly(b, io.renderer, io.camera, io.scene, target);
       this.drawn[2] = true;
@@ -100,8 +100,8 @@ export class EmissiveRenders {
     return target.texture;
   }
 
-  /** of the scene's colour type: the emitters in linear light or above 1 as the scene (8-bit linear bands) */
-  private target(b: PassBuilder, i: number) {
+  /** of the path's colour type (`ComposeIO.colorTarget`): the emitters in linear light or above 1 as the scene (8-bit linear bands) */
+  private target(b: PassBuilder, io: ComposeIO, i: number) {
     const target = (this.targets[i] ??= this.drawPass.targets.createRenderTarget(
       this.width,
       this.height,
@@ -109,7 +109,7 @@ export class EmissiveRenders {
       'uint8',
       'linear',
     ));
-    b.setType(target, b.typeOf(this.drawPass.colorTarget));
+    b.setType(target, b.typeOf(io.colorTarget));
     return target;
   }
 
@@ -161,6 +161,11 @@ export interface ComposeIO extends ComposeScope {
   readonly camera: ICamera;
   /** the opaque colour (the draw pass's, or illumination's lit colour) */
   readonly color: Texture;
+  /**
+   * the path's colour target, whose type the emitters are drawn in (`EmissiveRenders`): the draw pass's, or
+   * illumination's compose target (its own type, the draw pass's not set while it runs)
+   */
+  readonly colorTarget: RenderTarget;
   /** the transparent layer's colour */
   readonly transparentColor: Texture;
   /** whether the opaque colour is fogged (the draw pass's) */
@@ -248,9 +253,17 @@ export class ComposeProducers implements EffectHolder {
     return entry;
   }
 
-  private instanceOf(entry: ComposeEntry) {
+  /** the entry's instance, made where none; undefined where it could not be made (said once, the producer skipped) */
+  private instanceOf(entry: ComposeEntry): ComposeProducerInstance | undefined {
     if (!entry.instance) {
-      entry.instance = entry.producer.create(this.ctx);
+      if (this.failed.has(entry.producer)) return undefined;
+      try {
+        entry.instance = entry.producer.create(this.ctx);
+      } catch (e) {
+        this.failed.add(entry.producer);
+        console.error(`Compose producer '${entry.producer.id}' could not be made; it is skipped`, e);
+        return undefined;
+      }
       // a dropped entry of its id no longer needed: the new instance binds its slots
       const { id } = entry.producer;
       for (let i = this.all.length - 1; i >= 0; --i) {
@@ -260,6 +273,9 @@ export class ComposeProducers implements EffectHolder {
     }
     return entry.instance;
   }
+
+  /** the producers whose instance could not be made (`instanceOf`) */
+  private readonly failed = new WeakSet<ComposeProducer>();
 
   /** Whether a producer draws with `props` in `scope` */
   isActive(props: PostprocessingProps, scope: ComposeScope) {
@@ -271,7 +287,7 @@ export class ComposeProducers implements EffectHolder {
   product(key: FrameProductKey): Texture | undefined {
     for (const producer of this.producers) {
       if (!producer.products?.includes(key)) continue;
-      const texture = this.instanceOf(this.entryOf(producer)).products?.[key];
+      const texture = this.instanceOf(this.entryOf(producer))?.products?.[key];
       if (texture) return texture;
     }
     return undefined;
@@ -293,25 +309,29 @@ export class ComposeProducers implements EffectHolder {
     for (const producer of this.producers) {
       const entry = this.entryOf(producer);
       entry.active = producer.isActive(props, io);
-      if (entry.active) this.instanceOf(entry).plan(b, io, (props as Record<string, any>)[producer.id]);
+      if (!entry.active) continue;
+      const instance = this.instanceOf(entry);
+      if (instance) instance.plan(b, io, (props as Record<string, any>)[producer.id]);
+      else entry.active = false;
     }
   }
 
-  /** Whether a producer of `id` is drawn (`use`) */
-  private listsId(id: string) {
-    for (const producer of this.producers) if (producer.id === id) return true;
+  /** Whether a listed producer (`use`) of `id` has an instance: it binds the slots of that id */
+  private bindsId(id: string) {
+    for (const producer of this.producers) if (producer.id === id && this.entries.get(producer)?.instance) return true;
     return false;
   }
 
   /**
    * Binds the results of the last plan into `values`; returns whether the program must be updated. A slot is bound by
-   * the listed producer of its id (`ComposeProducer.id`): an instance of another descriptor of that id (replaced, or
-   * another view's) is left out, not binding it off in turn
+   * the listed producer of its id (`ComposeProducer.id`) where it has an instance: an instance of another descriptor of
+   * that id (replaced, or another view's) is left out, not binding it off in turn; else by that other instance (a
+   * dropped one binding its slots off, not left on its destroyed targets)
    */
   bind(values: ComposeValues) {
     let needsUpdate = false;
     for (const { producer, instance, active, dropped } of this.all) {
-      if (!instance || ((dropped || !this.producers.includes(producer)) && this.listsId(producer.id))) continue;
+      if (!instance || ((dropped || !this.producers.includes(producer)) && this.bindsId(producer.id))) continue;
       if (instance.bind(values, active)) needsUpdate = true;
     }
     return needsUpdate;
