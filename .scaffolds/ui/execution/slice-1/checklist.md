@@ -21,6 +21,7 @@
 - [x] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the header's end decided (agreed 2026-12-05: 3 by the authors' words, the rest "Yes, as recommended")
 - [x] **REMOVABLE** (`briefs/removable.md`, fast) `ShellViewDef.removable: false`; Struct\*'s built-in views non-removable (GATE 2, question 3)
 - [x] **FIXES** (`briefs/fixes.md`, fast) `fixes.md`'s open items after GATE 2
-- [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
+- [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (2026-12-05: 16 findings, placed in `fixes.md`)
+- [ ] **FIXES-2** (`briefs/fixes-2.md`, fast) the novice pass's items in `fixes.md`, each reproduced first
 - [ ] **The measurements**: the shell bundle (+8 kB), a drag's frame (0 B warm)
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-2's plan
