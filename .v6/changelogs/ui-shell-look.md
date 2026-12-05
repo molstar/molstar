@@ -35,3 +35,5 @@
   guide. `ShellOptions.dropOutside`.
 - Move to › in every view menu and `view.move` list every place a drag offers, in words, with the drag's preview on the
   active row; the view menu gains Reset location and Layouts ›; a docked group's hairline is drawn toward the main area.
+- A view the person cannot remove (`ShellViewDef.removable: false`): no ✕, no Remove from layout; it still folds. In
+  Struct\*, the viewer's own views are not removable; the panels an extension contributes are.
