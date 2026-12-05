@@ -21,6 +21,7 @@ import {
 } from './layout.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
+import { foldIcon, foldPlace, isFolded } from './folds.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -44,11 +45,12 @@ const P = { by: 'person' } as const;
 export type WindowAdjust = 'move' | 'resize';
 
 /**
- * A view's layout menu (shell §2, §3.3: pop out and dock back are moves): a docked view's Float, Split below, Move up,
- * Move down (in a column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from
- * the keyboard), Reset position; then into the main area's region (§2.1), Move to each other window, Hide (a single
- * view docked: `close`), Reset layout. The layout rows only where the person may move the view there (docking L1),
- * Reset layout only while the layout is not locked; every row is the person's act.
+ * A view's layout menu (shell §2, §3.3: pop out and dock back are moves): Fold (its docked group open, shell §3.1);
+ * a docked view's Float, Split below, Move up, Move down (in a column), Dock right (away from the right group); a
+ * window's Dock (to its home), Move and Resize (from the keyboard), Reset position; then into the main area's region
+ * (§2.1), Move to each other window, Remove from layout (a single view docked: `close`), Reset layout. The layout rows
+ * only where the person may move the view there (docking L1), Reset layout only while the layout is not locked; every
+ * row is the person's act.
  */
 export function viewMenu(
   shell: ShellModel,
@@ -62,6 +64,12 @@ export function viewMenu(
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
   const offered = offers(shell, ref);
+  // Fold first (shell §3.1, the header's order): a docked group that folds and is open
+  const fold = foldPlace(layout, place.group.id);
+  if (fold && !isFolded(layout, place.group.id)) {
+    const run = () => shell.fold(place.group.id, P);
+    items.push({ id: 'fold', label: t.fold, icon: foldIcon(fold) ?? 'chevron-down', run });
+  }
   if (place.window) {
     if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
       items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
@@ -117,7 +125,7 @@ export function viewMenu(
     });
   }
   if (!place.window && (def.instances ?? 'single') === 'single') {
-    items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
+    items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
   if (!shell.locked.value) {
     items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });

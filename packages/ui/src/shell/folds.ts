@@ -10,6 +10,7 @@
 import { edgeNodes } from './layout-edges.js';
 import { findGroup, layoutIndex } from './layout-index.js';
 import { selectView, setFold } from './layout-ops.js';
+import type { IconName } from '../components/icon/icon.js';
 import type { GroupNode, Home, LayoutNode, ShellLayout, ViewRef } from './layout-types.js';
 
 /**
@@ -51,6 +52,13 @@ export function foldPlace(layout: ShellLayout, groupId: string): FoldPlace | und
     return { kind: home === 'bottom' ? 'button' : 'edge', home, head };
   }
   return { kind: 'header' };
+}
+
+/** The fold button's icon (shell §3.1): toward the edge a column folds to, down for a header or the bottom's button. */
+export function foldIcon(place: FoldPlace | undefined): IconName | undefined {
+  if (!place) return undefined;
+  if (place.kind !== 'edge') return 'chevron-down';
+  return place.home === 'left' ? 'chevrons-left' : 'chevrons-right';
 }
 
 function holds(n: LayoutNode, id: string): boolean {

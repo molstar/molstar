@@ -305,13 +305,15 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
       flush();
       return labels;
     };
-    // a fixed view (the default `chosen`): visibility and the reset only
-    expect(rows('layers')).toEqual(['Hide', 'Reset layout']);
+    // a fixed view (the default `chosen`): its fold, visibility and the reset only
+    expect(rows('layers')).toEqual(['Fold', 'Remove from layout', 'Reset layout']);
     // a chosen view: its layout rows
-    expect(rows('notes')).toEqual(expect.arrayContaining(['Float', 'Dock right', 'Beside the main view', 'Hide']));
-    // locked: no layout row, no reset
+    expect(rows('notes')).toEqual(
+      expect.arrayContaining(['Fold', 'Float', 'Dock right', 'Beside the main view', 'Remove from layout']),
+    );
+    // locked: no layout row, no reset (folding and hiding are visibility)
     m.shell.locked.set(true);
-    expect(rows('notes')).toEqual(['Hide']);
+    expect(rows('notes')).toEqual(['Fold', 'Remove from layout']);
     m.dispose();
   });
 
@@ -541,6 +543,53 @@ describe('ShellView: the left column folds to its edge (shell §3.3)', () => {
     flush();
     expect(m.groupNode(id)?.getAttribute('data-shown')).toBe('false');
     expect(edgeButtons(m)).toEqual(['Layers', 'Inspect']);
+    m.dispose();
+  });
+});
+
+describe('ShellView: the header’s order and its end (shell §3.1)', () => {
+  const views = () => [probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })];
+  const headerButtons = (frame: Element) =>
+    [...frame.querySelectorAll('header button')].map((b) => b.getAttribute('aria-label'));
+
+  it('the title, the view’s actions, ⋯, then ✕ and the fold button last; ✕ hides, fold folds, ⋯ starts with Fold', () => {
+    const m = mountShell(views(), {});
+    m.shell.show('layers');
+    flush();
+    const frame = m.frame('layers')!;
+    expect(headerButtons(frame)).toEqual(['Layers: layout', 'Close Layers', 'Fold Layers']);
+    frame.querySelector<HTMLElement>('[aria-label="Layers: layout"]')!.click();
+    flush();
+    expect(document.querySelector('[role="menuitem"]')!.textContent?.trim()).toBe('Fold');
+    menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    frame.querySelector<HTMLElement>('[aria-label="Fold Layers"]')!.click();
+    flush();
+    expect(railGroup(m.shell.layout.value)!.fold).toEqual({ by: 'person' });
+    expect(m.shell.layout.value.hidden).toEqual([]);
+    m.shell.show('layers');
+    flush();
+    m.frame('layers')!.querySelector<HTMLElement>('[aria-label="Close Layers"]')!.click();
+    flush();
+    expect(m.shell.layout.value.hidden).toEqual(['layers']);
+    expect(railGroup(m.shell.layout.value)!.fold).toBeUndefined();
+    m.dispose();
+  });
+
+  it('`headerEnd: close-last` puts ✕ last; a folded lower group’s button unfolds it', () => {
+    const m = mountShell([...views(), probeView('notes', { order: 2 })], { headerEnd: 'close-last' });
+    m.shell.show('layers');
+    m.shell.splitBelow('notes');
+    flush();
+    expect(headerButtons(m.frame('layers')!)).toEqual(['Layers: layout', 'Fold Layers', 'Close Layers']);
+    const lower = findView(m.shell.layout.value, 'notes')!.group.id;
+    m.frame('notes')!.querySelector<HTMLElement>('[aria-label="Fold Notes"]')!.click();
+    flush();
+    expect(findView(m.shell.layout.value, 'notes')!.group.fold).toEqual({ by: 'person' });
+    m.frame('notes')!.querySelector<HTMLElement>('[aria-label="Unfold Notes"]')!.click();
+    flush();
+    expect(findView(m.shell.layout.value, 'notes')!.group.fold).toBeUndefined();
+    expect(m.groupNode(lower)!.hasAttribute('data-folded')).toBe(false);
     m.dispose();
   });
 });

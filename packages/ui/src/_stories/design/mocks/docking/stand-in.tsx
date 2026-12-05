@@ -119,7 +119,7 @@ export function standInLayouts(shell: ShellModel): MockLayout[] {
       shell.split('notes', 'right', 'content', 180);
       // The rail's column folded to the rail: the content takes the room.
       const rail = railGroup(shell.layout.value);
-      if (rail) shell.collapse(rail.id);
+      if (rail) shell.fold(rail.id);
     }),
     take('focus', 'Focus', () => {
       let l: ShellLayout = shell.layout.value;

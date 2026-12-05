@@ -39,6 +39,7 @@ export interface ShellLabels {
   /** Folds (shell §3.3): the left edge's toolbar, a header's fold button, ⋯'s Fold row. */
   readonly foldedViews: string;
   readonly foldGroup: (title: string) => string;
+  readonly unfoldGroup: (title: string) => string;
   readonly fold: string;
   /** A view and its badge's count, read together (shell §2, badges: "Issues, 3"). */
   readonly badged: (title: string, count: number) => string;
@@ -135,6 +136,7 @@ export const DefaultShellLabels: ShellLabels = {
   dropFiles: 'Drop files to open them',
   foldedViews: 'Folded views',
   foldGroup: (title) => `Fold ${title}`,
+  unfoldGroup: (title) => `Unfold ${title}`,
   fold: 'Fold',
   badged: (title, count) => `${title}, ${count}`,
   close: (title) => `Close ${title}`,

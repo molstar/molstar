@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
-import { foldPlace, isFolded } from './folds.js';
+import { foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   drag,
   effect,
@@ -494,12 +494,18 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   const { shell, id, bodies } = props;
   const node = groupNode(shell, (l) => findGroup(l, id)?.group);
   const isRail = derive(shell.layout, (l) => railGroup(l)?.id === id);
+  // where it folds to (shell §3.3): its fold button's icon points there
+  const folds = derive(shell.layout, (l) => {
+    const place = foldPlace(l, id);
+    // folded to its header: the button unfolds it
+    return place?.kind === 'header' && isFolded(l, id) ? 'chevron-up' : foldIcon(place);
+  });
   const state = derive(
-    [node, isRail, shell.absent, shell.views, shell.hiddenViews],
-    (g, rail) => ({ active: activeOf(shell, g), rail, views: shownViews(shell, g) }),
-    (a, b) => a.active === b.active && a.rail === b.rail && sameList(a.views, b.views),
+    [node, isRail, folds, shell.absent, shell.views, shell.hiddenViews],
+    (g, rail, fold) => ({ active: activeOf(shell, g), rail, fold, views: shownViews(shell, g) }),
+    (a, b) => a.active === b.active && a.rail === b.rail && a.fold === b.fold && sameList(a.views, b.views),
   );
-  const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
+  const key = derive(state, (s) => `${s.active}|${s.rail}|${s.fold}|${s.views.join(',')}`);
   const open = derive(node, (g) => !g?.fold);
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
@@ -534,6 +540,13 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
               // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
               onClose={() => shell.close(ref, { by: 'person' })}
+              // the fold button (shell §3.1): the group folds (the column into the rail, the left to its edge, …)
+              fold={
+                s.fold
+                  ? { icon: s.fold, unfold: s.fold === 'chevron-up', run: () => shell.toggleFold(id, { by: 'person' }) }
+                  : undefined
+              }
+              end={shell.folds.headerEnd}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );

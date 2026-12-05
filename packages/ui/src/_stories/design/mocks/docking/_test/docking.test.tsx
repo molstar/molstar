@@ -476,7 +476,7 @@ describe('guides', () => {
     flush();
     expect(findView(m.shell.layout.value, 'files')?.group.views).toEqual(['notes', 'outline', 'files']);
     // Folded, the slot still takes a view.
-    m.shell.collapse(railGroup(m.shell.layout.value)!.id);
+    m.shell.fold(railGroup(m.shell.layout.value)!.id);
     flush();
     // Properties alone in the left group now: its header (its title, no tabs) drags it.
     const header = m.root.querySelector<HTMLElement>('[data-msui-view="properties"] > header')!;

@@ -102,8 +102,12 @@ export interface ViewFrameProps {
    */
   readonly menu?: () => readonly ContextMenuItem[];
   readonly menuButton?: boolean;
-  /** Its ✕: what the host does (a layer, a window, a pane close it; a docked group folds or closes its split). */
+  /** Its ✕: what the host does (a layer, a window, a pane close it; a docked view is hidden where it is). */
   readonly onClose?: () => void;
+  /** Its fold button (a docked group's, shell §3.1): `icon` toward where the group folds to. */
+  readonly fold?: { readonly run: () => void; readonly icon: IconRef; readonly unfold?: boolean };
+  /** Which of ✕ and the fold button ends the header (`ShellOptions.headerEnd`, default `fold-last`). */
+  readonly end?: 'close-last' | 'fold-last';
   /**
    * Its Back, before the title, while `target` (the view it returns to) is set: a card opened from another returns
    * there (shell §3.6), named by where it goes.
@@ -118,8 +122,8 @@ export interface ViewFrameProps {
 }
 
 /**
- * The frame every view is shown in (styles §8): a header (its title or its tabs, the view's own
- * actions, its menu, ✕) and a body that scrolls (one `ScrollArea`), or that the view fills (`fill`, a view that
+ * The frame every view is shown in (styles §8): a header (its title or its tabs, the view's own actions, its menu, then
+ * ✕ and a docked group's fold button at its outer end: shell §3.1) and a body that scrolls (one `ScrollArea`), or that the view fills (`fill`, a view that
  * scrolls its own parts). The same in a docked group, a window, a card, a page and a modal, so a view looks the same
  * wherever a person puts it.
  */
@@ -132,6 +136,28 @@ export function ViewFrame(props: ViewFrameProps) {
   const title = shell.paneTitle(ref);
   const heading = def.heading ?? title;
   const landmark = props.placement === 'docked' || props.placement === 'sheet' || props.placement === 'stage';
+  // The header's end (shell §3.1): ✕ (the open view hidden where it is) and the fold button (the group folds), in the
+  // order `end` says, at the header's outer end.
+  const closeButton = props.onClose ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name="x" />}
+      title={derive(title, (t) => shell.labels.close(t))}
+      class={classes.headerButton}
+      onClick={() => props.onClose?.()}
+    />
+  ) : null;
+  const foldButton = props.fold ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name={props.fold.icon} />}
+      title={derive(title, (t) => (props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t)))}
+      class={classes.headerButton}
+      onClick={() => props.fold?.run()}
+    />
+  ) : null;
   let menuButton!: HTMLElement;
   const openMenu = (at?: { x: number; y: number }, from?: Element) => {
     const items = props.menu?.();
@@ -219,16 +245,7 @@ export function ViewFrame(props: ViewFrameProps) {
               />
             </span>
           ) : null}
-          {props.onClose ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Icon name="x" />}
-              title={derive(title, (t) => shell.labels.close(t))}
-              class={classes.headerButton}
-              onClick={() => props.onClose?.()}
-            />
-          ) : null}
+          {props.end === 'close-last' ? [foldButton, closeButton] : [closeButton, foldButton]}
         </header>
         {props.body ?? viewBody(def, ctx)}
       </section>
