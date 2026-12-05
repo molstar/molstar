@@ -29,3 +29,7 @@
   group to its header; `fold`, `unfold`, `rest`, `wake`, `reveal`.
 - A view's header ends with ✕ (hides it in place) and a fold button; Put back is in every ⋯ and the rail's foot; views
   show badges (`ShellViewDef.badge`).
+- Views move by one drag onto a target: a tab, a header, a rail button, an edge button or a group's header shows every
+  group's compass, the shell's edge guides and the rail's slot, with a preview and its label; refused places say why;
+  the drop is one undoable move; a long press starts it on touch. A window's header moves it and docks it only on a
+  guide. `ShellOptions.dropOutside`.
