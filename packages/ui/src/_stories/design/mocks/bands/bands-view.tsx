@@ -48,6 +48,8 @@ interface Ctx {
   readonly stage: StageModel;
   readonly rows: State<number>;
   readonly menuRoot: () => HTMLElement;
+  /** Hands a band's hover lines to the stage's label (empty: nothing hovered). */
+  readonly relay: (e: PointerEvent, lines: readonly string[]) => void;
 }
 
 export function BandsDemo(props: BandsDemoProps) {
@@ -56,11 +58,35 @@ export function BandsDemo(props: BandsDemoProps) {
   const rows = props.rows ?? new State(2);
   const ids = derive(model.bands, (bs) => bs.filter((b) => b.where === 'band').map((b) => b.id), sameIds);
   const off = derive(model.bands, (bs) => bs.filter((b) => b.where === 'off').map((b) => b.id), sameIds);
-  const ctx: Ctx = { model, stage, rows, menuRoot: () => main };
+  const ctx: Ctx = { model, stage, rows, menuRoot: () => main, relay: (e, lines) => relay(e, lines) };
   // the Track's fitter: its content's height follows its rows
   if (model.bands.value.some((b) => b.id === 'track')) bind(rows, (n) => model.setContent('track', TrackFit(n)));
 
-  const stageEl = (<Stage model={stage} canvas={<ShapesCanvas stage={stage} />} />) as HTMLElement;
+  // The hover relay (shell draft D6's `relayHover`, not built): a move over a band writes the stage's hover lines and is
+  // handed to the stage's root, which takes it as over its canvas while `relaying`.
+  let relaying = false;
+  const stageEl = (
+    <Stage
+      model={stage}
+      canvas={<ShapesCanvas stage={stage} />}
+      hoverOver={(t) => relaying || !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]')}
+    />
+  ) as HTMLElement;
+  const relay = (e: PointerEvent, lines: readonly string[]) => {
+    stage.setHover(lines);
+    relaying = true;
+    try {
+      stageEl.dispatchEvent(
+        new PointerEvent(lines.length ? 'pointermove' : 'pointerleave', {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          buttons: e.buttons,
+        }),
+      );
+    } finally {
+      relaying = false;
+    }
+  };
   // The stage's chrome keeps to the free rectangle (shell draft D6's four-edge insets, not built: the mock insets the
   // stage's chrome layer, its last child, by hand).
   bind(model.layout, (l) => {
@@ -312,6 +338,14 @@ function BandView(props: { ctx: Ctx; id: string }) {
     menuOpen.set(true);
     open(() => menuOpen.set(false));
   };
+  // the cell under the pointer, outlined
+  let marked: HTMLElement | undefined;
+  const mark = (el: HTMLElement | undefined) => {
+    if (marked === el) return;
+    if (marked) marked.style.outline = '';
+    marked = el;
+    if (el) el.style.outline = '2px solid var(--msui-text)';
+  };
   const plain = 'border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 4px; font: inherit;';
   const menuButton = (
     <button
@@ -345,7 +379,17 @@ function BandView(props: { ctx: Ctx; id: string }) {
       data-msui-theme={derive(stage.ink, (i) => i.theme)}
       style={derive(box, (b) => (b ? `position: absolute; ${rectStyle(b.rect)}` : 'display: none;'))}
       onPointerEnter={() => hovered.set(true)}
-      onPointerLeave={() => hovered.set(false)}
+      onPointerLeave={(e: PointerEvent) => {
+        hovered.set(false);
+        mark(undefined);
+        ctx.relay(e, []);
+      }}
+      onPointerMove={(e: PointerEvent) => {
+        // what the band points at, labelled where the content's own hover is (D10, D6)
+        const at = (e.target as Element).closest?.<HTMLElement>('[data-hover]') ?? undefined;
+        mark(at);
+        ctx.relay(e, at ? (at.dataset.hover ?? '').split('|') : []);
+      }}
       onFocusIn={() => focused.set(true)}
       onFocusOut={(e: FocusEvent) =>
         focused.set(!!(e.relatedTarget as Node | null) && (e.currentTarget as Node).contains(e.relatedTarget as Node))

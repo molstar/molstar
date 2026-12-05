@@ -101,3 +101,18 @@ export const ChromeAndFold: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Hover (D10, the hover relay of D6). Move the pointer over the Track's cells: the stage's hover label (its corner,
+ * inside the free rectangle) says "Cell 42 · Row 1", where a shape of the canvas says its own name; the Scale and the
+ * Colour bar say their position and value. Leave the band: the label goes.
+ */
+export const Hover: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>The pointer over a band drives the stage's hover label, where the content's own hover is.</Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+      </div>
+    )),
+};

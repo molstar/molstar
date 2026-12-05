@@ -7,8 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../../../../dom/index.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DomHost, flush, render } from '../../../../../dom/index.js';
 import { BandsModel, DefaultArea, MaxShare, standInBands, TrackFit } from '../bands-model.js';
 import { BandsDemo } from '../bands-view.js';
 
@@ -196,5 +196,45 @@ describe('little chrome and fold', () => {
     click(band(c, 'track').querySelector('[data-band-fold="unfold"]')!);
     expect(px(band(c, 'track'), 'height')).toBe(TrackFit(2));
     expect(band(c, 'track').querySelector('[data-track]')).not.toBeNull();
+  });
+});
+
+describe('hover', () => {
+  // frames run by hand (the label hides in the frame after it is emptied)
+  const host = DomHost.requestAnimationFrame;
+  let queue: ((t: number) => void)[] = [];
+  const frame = () => {
+    const run = queue;
+    queue = [];
+    for (const f of run) f(0);
+  };
+  beforeEach(() => {
+    DomHost.requestAnimationFrame = (f) => {
+      queue.push(f);
+      return 0;
+    };
+  });
+  afterEach(() => {
+    DomHost.requestAnimationFrame = host;
+    queue = [];
+  });
+
+  it("drives the stage's hover label from the Track's cells", async () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    await Promise.resolve(); // the label's listeners attach once it is in the page
+    const cell = band(c, 'track').querySelector<HTMLElement>('[data-cell="42"]')!;
+    cell.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: 200, clientY: 30 }));
+    cell.dispatchEvent(new PointerEvent('pointerenter', { clientX: 200, clientY: 30 }));
+    cell.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 200, clientY: 30 }));
+    flush();
+    const label = c.querySelector<HTMLElement>('[data-msui-stage] [data-placement]')!;
+    expect(label.textContent).toContain('Cell 42');
+    expect(label.hasAttribute('aria-hidden')).toBe(false);
+    band(c, 'track').dispatchEvent(new PointerEvent('pointerleave', { clientX: 200, clientY: 300 }));
+    flush();
+    frame(); // the label stays a frame (a swap in place), then goes
+    frame();
+    expect(label.getAttribute('aria-hidden')).toBe('true');
   });
 });
