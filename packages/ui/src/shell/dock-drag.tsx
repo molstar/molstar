@@ -8,7 +8,7 @@
 
 import { classes } from './_generated/dock.module.css.js';
 import { Icon } from '../components/icon/icon.js';
-import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
+import { DomHost, effect, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
 import { type DockSource, dockPlaces, dockSource } from './dock-read.js';
 import { DockFolds } from './dock-folds.js';
 import { DockOverlay, DockWindowMove } from './dock-overlay.js';
@@ -37,6 +37,8 @@ interface Press {
   readonly x: number;
   readonly y: number;
   readonly touch: boolean;
+  /** The layout is locked: the press starts no drag, but says so (docking L1) once it would have. */
+  readonly locked: boolean;
   timer?: unknown;
 }
 
@@ -101,11 +103,13 @@ export function DockDrag(props: { shell: ShellModel }) {
   const say = (text: string) => {
     live.textContent = text;
   };
+  // what the shell says itself (a view the person hid, with its way back)
+  effect(shell.said, (s) => s && say(s.text));
   const viewsOf = (d: DockDragged): readonly ViewRef[] =>
     d.kind === 'view' ? [d.ref] : (findGroup(shell.layout.value, d.id)?.group.views ?? []);
-  const movable = (d: DockDragged) => {
+  const movable = (d: DockDragged, ignoreLock = false) => {
     const views = viewsOf(d);
-    return views.length > 0 && views.every((v) => shell.mayMove(v));
+    return views.length > 0 && views.every((v) => shell.mayMove(v, ignoreLock));
   };
   const titleOf = (d: DockDragged): string => {
     if (d.kind === 'view') return shell.paneTitle(d.ref).value;
@@ -132,6 +136,11 @@ export function DockDrag(props: { shell: ShellModel }) {
   const endPress = () => {
     if (press?.timer !== undefined) DomHost.clearTimeout(press.timer);
     press = undefined;
+  };
+  /** A drag attempt on a locked layout (past the slop, or the long press): said once, the press over. */
+  const refuseLocked = () => {
+    endPress();
+    say(t.layoutLocked);
   };
 
   /** The boxes read and the targets made (at the start; again after a folded part unfolds or folds back). */
@@ -429,16 +438,18 @@ export function DockDrag(props: { shell: ShellModel }) {
       const host = shellRoot();
       const target = eventTarget(e);
       if (!host || !(target instanceof Element) || !host.contains(target)) return;
-      if (shell.locked.value) return;
       const source = dockSource(shell, host, target);
       // A fixed view (not chosen, docking L1) starts no drag: its press stays a click.
-      if (!source || !movable(source.dragged)) return;
+      if (!source || !movable(source.dragged, true)) return;
+      // Locked: a chosen view's drag starts nothing and says why, once.
+      const locked = shell.locked.value;
       // A header's text is no selection; a window's header is the drag's, not the window's own move (shell §3.4).
-      if (source.header) e.preventDefault();
+      if (source.header && !locked) e.preventDefault();
       const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
-      const p: Press = { source, pointer: e.pointerId, x: e.clientX, y: e.clientY, touch };
+      const p: Press = { source, pointer: e.pointerId, x: e.clientX, y: e.clientY, touch, locked };
       press = p;
-      if (touch) p.timer = DomHost.setTimeout(() => press === p && begin(p, p.x, p.y), DragLongPressMs);
+      const start = () => (locked ? refuseLocked() : begin(p, p.x, p.y));
+      if (touch) p.timer = DomHost.setTimeout(() => press === p && start(), DragLongPressMs);
     },
     { capture: true },
   );
@@ -456,6 +467,7 @@ export function DockDrag(props: { shell: ShellModel }) {
           return;
         }
         if (d < DragSlopPx) return;
+        if (p.locked) return refuseLocked();
         begin(p, e.clientX, e.clientY);
       }
       if (!drag || e.pointerId !== drag.pointer) return;

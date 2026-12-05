@@ -113,9 +113,16 @@ describe('dockTargets', () => {
     expect(labels).toContain('Window');
     expect(labels).toContain('Above the content');
     // The left column is there: a new group in it; none at the bottom yet.
-    expect(labels).toContain('New group at the left');
+    expect(labels).toContain('New group in the left column');
     expect(labels).toContain('New group at the bottom');
     expect(DefaultShellLabels.dockEdge('left', false)).toBe('New column at the left');
+    // each case: a column made or not, the bottom absent, one group (joined), several groups
+    const d = DefaultShellLabels.dockEdge;
+    expect(d('right', true)).toBe('New group in the right column');
+    expect(d('right', false)).toBe('New column at the right');
+    expect(d('bottom', false)).toBe('New group at the bottom');
+    expect(d('bottom', true, true)).toBe('Join the bottom group');
+    expect(d('bottom', true, false)).toBe('New group in the bottom');
     expect(DefaultShellLabels.dockJoin('Outline')).toBe('Join Outline');
     expect(DefaultShellLabels.dockGroup('Files', 2)).toBe('Files and 2 more');
   });
@@ -141,7 +148,7 @@ describe('dockTargets', () => {
     // The left column's own sides would put a group outside the edge containers: refused, no area (its centre).
     expect(zones.find((z) => z.label === 'Split left of Files')?.refused).toBe('nowhere');
     expect(labelAt(zones, 50, 300)).toBe('Join Files');
-    expect(labelAt(zones, 10, 300)).toBe('New group at the left');
+    expect(labelAt(zones, 10, 300)).toBe('New group in the left column');
     // Its centre.
     expect(labelAt(zones, 120, 200)).toBe('Join Files');
     // The content: its edge, then its centre (a window at the pointer).
@@ -189,7 +196,7 @@ describe('dockTargets', () => {
   it('refuses a join a view that stands alone refuses, both ways', () => {
     const alone = zonesOf(files, { files: { join: false } }).zones;
     expect(alone.find((z) => z.label === 'Into the rail, at the end')?.refused).toBe('standsAlone');
-    expect(alone.find((z) => z.label === 'Into the rail, at the end')?.reason).toBe('Files stands alone');
+    expect(alone.find((z) => z.label === 'Into the rail, at the end')?.reason).toBe('Files keeps a group of its own');
     const taken = zonesOf({ kind: 'view', ref: 'outline' }, { files: { join: false } }).zones;
     expect(taken.find((z) => z.label === 'Join Files')?.refused).toBe('standsAlone');
   });
@@ -272,5 +279,29 @@ describe('dockTargets: windows over windows', () => {
     const j = hitZone(zones, 260, 16);
     const u = zones[j].target;
     expect(u.kind === 'tab' ? u.group : u.kind).toBe(lower);
+  });
+});
+
+describe('dockTargets: every refused zone says why', () => {
+  const moves: Record<string, ViewMoves>[] = [
+    {},
+    { files: { join: false } },
+    { notes: { join: false }, files: { homes: ['left'] } },
+    { files: { float: false, docked: false } as ViewMoves },
+    { outline: { region: false, float: false } as ViewMoves },
+  ];
+  const draggeds: DockDragged[] = [
+    { kind: 'view', ref: 'files' },
+    { kind: 'view', ref: 'properties' },
+    { kind: 'view', ref: 'notes' },
+    { kind: 'view', ref: 'outline' },
+  ];
+  it('a refused zone has a non-empty reason (an unchanged place is no zone)', () => {
+    const bad: string[] = [];
+    for (const m of moves)
+      for (const d of draggeds)
+        for (const z of zonesOf(d, m).zones)
+          if (z.refused && !z.reason) bad.push(`${JSON.stringify(m)} ${JSON.stringify(d)} ${z.label} (${z.refused})`);
+    expect(bad).toEqual([]);
   });
 });

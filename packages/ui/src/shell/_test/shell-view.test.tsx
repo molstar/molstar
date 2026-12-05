@@ -311,9 +311,11 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     expect(rows('notes')).toEqual(
       expect.arrayContaining(['Fold', 'Float', 'Dock right', 'Beside the main view', 'Remove from layout']),
     );
-    // locked: no layout row, no reset (folding and hiding are visibility)
+    // locked: no layout row, no reset (folding and hiding are visibility); a chosen view says why, one greyed row
     m.shell.locked.set(true);
-    expect(rows('notes')).toEqual(['Fold', 'Remove from layout']);
+    expect(rows('notes')).toEqual(['Fold', 'Remove from layout', 'The layout is locked']);
+    // a fixed view is the app's frame: silent
+    expect(rows('layers')).toEqual(['Fold', 'Remove from layout']);
     m.dispose();
   });
 
@@ -321,7 +323,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('home');
     flush();
-    m.q<HTMLButtonElement>('nav button[aria-label="Hide controls"]')!.click();
+    m.q<HTMLButtonElement>('nav button[data-tip^="Hide"]')!.click();
     flush();
     expect(m.shell.railShown.value).toBe(false);
     expect(m.rail()).toBeNull();
@@ -331,9 +333,45 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     m.dispose();
   });
 
+  it('the rail’s Hide is no fold: its own icon, and its tip names what it hides (§3.2)', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('home');
+    flush();
+    const hide = m.q<HTMLButtonElement>('nav button[data-tip^="Hide"]')!;
+    const fold = m.frame('home')?.querySelector<HTMLElement>('[aria-label="Fold Home"]');
+    expect(hide).toBeTruthy();
+    expect(fold).toBeTruthy();
+    expect(hide.querySelector('svg')!.innerHTML).not.toBe(fold!.querySelector('svg')!.innerHTML);
+    // what it hides: the rail and the views beside it (the fold hides one column)
+    expect(hide.getAttribute('data-tip')).toMatch(/rail/i);
+    expect(hide.getAttribute('data-tip')).toBe(hide.getAttribute('aria-label'));
+    m.dispose();
+  });
+
+  it('the person’s ✕ and Remove from layout say "<title> hidden" in the polite status, with the way back; the app’s close is silent', () => {
+    const m = mountShell([...views(), probeView('inspect', { order: 2 })], {}, { viewMenu: false });
+    m.shell.show('inspect');
+    flush();
+    const said = () => m.q('[role="status"][aria-live="polite"]')?.textContent;
+    expect(said()).toBe('');
+    m.shell.close('inspect');
+    flush();
+    expect(said()).toBe('');
+    m.shell.show('layers');
+    flush();
+    m.frame('layers')!.querySelector<HTMLElement>('[aria-label="Close Layers"]')!.click();
+    flush();
+    expect(said()).toBe('Layers hidden. Put back from ⋯');
+    m.shell.show('inspect');
+    m.shell.close('inspect', { by: 'person' });
+    flush();
+    expect(said()).toBe('Inspect hidden. Put back from ⋯');
+    m.dispose();
+  });
+
   it('without `railToggle` the rail has no Hide', () => {
     const m = mountShell(views(), {}, { railToggle: false });
-    expect(m.q('nav button[aria-label="Hide controls"]')).toBeNull();
+    expect(m.q('nav button[data-tip^="Hide"]')).toBeNull();
     m.dispose();
   });
 });

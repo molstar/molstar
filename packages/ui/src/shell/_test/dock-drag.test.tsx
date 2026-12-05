@@ -756,10 +756,15 @@ describe('dock-drag: what starts nothing, what moves nothing', () => {
     expect(m.shell.layout.value).toBe(before);
   });
 
-  it('locked: no drag', () => {
+  it('locked: no drag, and an attempt says so once; a fixed view stays silent', () => {
     const m = mount({ moves: 'all', locked: true });
     drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
     expect(overlay(m).hidden).toBe(true);
+    expect(status(m)).toBe('The layout is locked');
+    up(m, tab(m, 'Files'), [790, 200]);
+    const fixed = mount({ locked: true }, { properties: { moves: true } });
+    drag(fixed, tab(fixed, 'Files'), [40, 16], [790, 200], false);
+    expect(status(fixed)).toBe('');
   });
 
   it('a fixed view (not chosen) starts nothing; a chosen one drags', () => {

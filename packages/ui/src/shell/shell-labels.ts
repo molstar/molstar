@@ -27,7 +27,7 @@ export interface ShellLabels {
   /** The rail's groups of tools (the app's rail items, by group; its foot's; its corner's). */
   readonly railTools: string;
   readonly more: string;
-  /** The rail's Hide button, and the button that shows it again. */
+  /** The rail's Hide button (its tip says what it hides: the rail and its views), and the button that shows it again. */
   readonly hideViews: string;
   readonly showViews: string;
   /** A window none of whose views shows. */
@@ -74,6 +74,8 @@ export interface ShellLabels {
   /** ⋯'s close row (docking L2: hidden in place), and a hidden view's row back (shell §3.2, Put back). */
   readonly removeFromLayout: string;
   readonly putBack: (title: string) => string;
+  /** What the polite status says when the person hides a view: its way back. */
+  readonly hiddenMessage: (title: string) => string;
   /** The row (and the control, where no frame shows) that lists every hidden view's Put back (shell §3.1). */
   readonly putBackMenu: string;
   readonly hideRail: string;
@@ -150,8 +152,11 @@ export interface ShellLabels {
   /** Into the rail's group: at its end, or before one of its views (named by the rail: its column may be folded). */
   readonly dockRail: string;
   readonly dockRailBefore: (before: string) => string;
-  /** Onto the shell's edge: a new column (or group) there, or into the one there (`made`: it is there already). */
-  readonly dockEdge: (home: Home, made: boolean) => string;
+  /**
+   * Onto the shell's edge: a new column there (none yet), a new group in the column or the bottom that is there
+   * (`made`), or into the bottom's one group (`joins`).
+   */
+  readonly dockEdge: (home: Home, made: boolean, joins?: boolean) => string;
   /** Beside the main area's content, on a side. */
   readonly dockContent: (side: Side) => string;
   /** A window (a drop on the content's centre, or outside every target). */
@@ -167,6 +172,9 @@ export interface ShellLabels {
   readonly moveCancelled: string;
   /** A drop on a place that is gone (the layout changed under it). */
   readonly dockNowhere: string;
+  /** Why a place is refused with no rule behind it: the view is there already; a split that would leave the edge. */
+  readonly dockUnchanged: (title: string) => string;
+  readonly dockNoSplit: string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -180,7 +188,7 @@ export const DefaultShellLabels: ShellLabels = {
   railViews: 'Views',
   railTools: 'Tools',
   more: 'More',
-  hideViews: 'Hide controls',
+  hideViews: 'Hide the rail and the views beside it',
   showViews: 'Show controls',
   window: 'Window',
   cancel: 'Cancel',
@@ -213,6 +221,7 @@ export const DefaultShellLabels: ShellLabels = {
   hide: 'Hide',
   removeFromLayout: 'Remove from layout',
   putBack: (title) => `Put back ${title}`,
+  hiddenMessage: (title) => `${title} hidden. Put back from ⋯`,
   putBackMenu: 'Put back',
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',
@@ -233,7 +242,7 @@ export const DefaultShellLabels: ShellLabels = {
   arrangeGrid: 'Arrange as a grid',
   closePane: 'Close',
   cannotMove: (title) => `${title} cannot go there`,
-  standsAlone: (title) => `${title} stands alone`,
+  standsAlone: (title) => `${title} keeps a group of its own`,
   layoutLocked: 'The layout is locked',
   cannotRemove: (title) => `${title} cannot be removed`,
   commandCategory: 'View',
@@ -273,12 +282,16 @@ export const DefaultShellLabels: ShellLabels = {
   dockJoinBefore: (title, before) => `Join ${title}, before ${before}`,
   dockRail: 'Into the rail, at the end',
   dockRailBefore: (before) => `Into the rail, before ${before}`,
-  dockEdge: (home, made) =>
+  dockEdge: (home, made, joins) =>
     home === 'bottom'
-      ? made
+      ? joins
         ? 'Join the bottom group'
-        : 'New group at the bottom'
-      : `${made ? 'New group' : 'New column'} at the ${home}`,
+        : made
+          ? 'New group in the bottom'
+          : 'New group at the bottom'
+      : made
+        ? `New group in the ${home} column`
+        : `New column at the ${home}`,
   dockContent: (side) =>
     side === 'top' ? 'Above the content' : side === 'bottom' ? 'Below the content' : `Split ${side} of the content`,
   dockWindow: 'Window',
@@ -288,4 +301,6 @@ export const DefaultShellLabels: ShellLabels = {
   windowMoved: (title) => `Moved the ${title} window`,
   moveCancelled: 'Move cancelled',
   dockNowhere: 'Not moved: that place is gone',
+  dockUnchanged: (title) => `${title} is already there`,
+  dockNoSplit: 'A split on that side would take the edge’s place',
 };

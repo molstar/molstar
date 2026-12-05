@@ -7,6 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { CommandManager } from '../../commands/manager.js';
+import { shellCommands } from '../shell-commands.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
@@ -581,6 +583,14 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     },
   ]);
   o.setup?.(shell);
+  // As a host does: the shell's commands with a command manager (their default keys, as ⌥⌘Z for undo), the shell's
+  // keydowns forwarded to it.
+  const commands = new CommandManager<unknown>({
+    context: new State<unknown>({}).asReadonly,
+    formats: { get: () => undefined },
+  });
+  onCleanup(commands.register(shellCommands(shell)));
+  onCleanup(() => commands.retire());
   // A shared toolbar acts on the active pane: the app's entry for it (`PaneMap`), the shell saying only which pane.
   const activeTarget = (): CameraTarget | undefined => {
     const a = panes.active.value;
@@ -597,6 +607,9 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   return (
     <div
       data-msui-theme={derive(theme, (t) => (t === 'auto' ? undefined : t))}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (commands.handleKey(e)) e.preventDefault();
+      }}
       style={`width: ${o.width ?? '100%'}; height: ${o.height ?? '100vh'}; display: flex; background: var(--msui-bg); color: var(--msui-text);`}
     >
       <ShellView

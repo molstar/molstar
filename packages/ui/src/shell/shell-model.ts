@@ -235,14 +235,19 @@ export class ShellModel {
     });
   }
 
+  /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
+  get said(): ReadonlyState<{ readonly text: string } | undefined> {
+    return this.#acts.said.asReadonly;
+  }
+
   /** The layout fixed for the person (docking L1, Locks; `ShellOptions.locked`), settable; the app still moves views. */
   get locked(): State<boolean> {
     return this.#acts.locked;
   }
 
-  /** Whether the person may move a view: the layout not locked, and the view chosen (`moves`, or `moves: 'all'`). */
-  mayMove(ref: ViewRef): boolean {
-    return this.#acts.mayMove(ref);
+  /** Whether the person may move a view: not locked (unless `ignoreLock`), and the view chosen (`moves`, or `all`). */
+  mayMove(ref: ViewRef, ignoreLock = false): boolean {
+    return this.#acts.mayMove(ref, ignoreLock);
   }
 
   /** Opens one undo step of the person's over time (docking L2: a drag); returns its commit. It changes no rules. */
@@ -495,7 +500,9 @@ export class ShellModel {
         if (layer.value?.ref === ref) return void layer.set(undefined);
       }
       const refused = this.#acts.closeRefusal(ref, options?.by);
+      const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));
+      if (!refused && options?.by === 'person') this.#acts.say(this.labels.hiddenMessage(title));
       return refused;
     });
   }
@@ -518,10 +525,7 @@ export class ShellModel {
     this.#act(options, (rules) => this.#moves.float(ref, anchorRect, rules));
   }
 
-  /**
-   * A view docked (from a window, the main area's region, another group): into `into` (a docked group's id, made at its
-   * side or beside the main area on its right when it is not there; Dock right is `RightGroup`), default its home.
-   */
+  /** A view docked (from a window or the region): into `into` (a group's id; `RightGroup`), default its home. */
   dock(ref: ViewRef, into?: string, options?: ActOptions): void {
     this.#act(options, (rules) => this.#moves.dock(ref, into, rules));
   }
@@ -543,10 +547,7 @@ export class ShellModel {
     this.#act(options, (rules) => batch(() => this.#moves.split(ref, side, of, size, rules)));
   }
 
-  /**
-   * The main area's panes as a grid (shell §2.1, `arrangeGrid`): equal cells over the main area, lined up (a line across
-   * moves as one) when the panes fill it. `columns` defaults to the square root of the panes, rounded up.
-   */
+  /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
   arrangeGrid(columns?: number, options?: ActOptions): void {
     this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
   }
@@ -789,10 +790,7 @@ export class ShellModel {
     return this.#modeOption.asReadonly;
   }
 
-  /**
-   * The mode from now on (shell §3.7): `auto` (by the width), `desktop` (docked beside the main area) or `compact` (the
-   * bottom sheet), as a person picks it (an app's layout menu: v5's controls display). Not saved: the layout is.
-   */
+  /** The mode from now on (shell §3.7): `auto` (by the width), `desktop` or `compact`, as a person picks it. Not saved. */
   setModeOption(mode: 'auto' | ShellMode): void {
     this.#modeOption.set(mode);
   }

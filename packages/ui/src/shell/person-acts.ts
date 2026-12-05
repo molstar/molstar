@@ -38,6 +38,8 @@ export class PersonActs {
   readonly #movable: 'chosen' | 'all';
   readonly #depth: number;
   readonly locked: State<boolean>;
+  /** The polite status's last words (a new object each time). */
+  readonly said = new State<{ readonly text: string } | undefined>(undefined);
   readonly #steps: ShellLayout[] = [];
   readonly #canUndo = new State(false);
   /** The steps open now (the outermost records). */
@@ -60,14 +62,18 @@ export class PersonActs {
     return { locked: this.locked.value, chosen, moves, person: true };
   }
 
-  /** Whether the person may move a view: the layout not locked, and the view chosen. */
-  mayMove(ref: ViewRef): boolean {
-    return !this.locked.value && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
+  /** Whether the person may move a view: the layout not locked (unless `ignoreLock`), and the view chosen. */
+  mayMove(ref: ViewRef, ignoreLock = false): boolean {
+    return (ignoreLock || !this.locked.value) && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
   }
 
   /** Why a close by `by` is refused (docking L2, a view the person cannot remove): only the person's is. */
   closeRefusal(ref: ViewRef, by: Actor | undefined): Refusal | undefined {
     return by === 'person' && !this.#host.removable(ref) ? { refused: 'cannotRemove', ref } : undefined;
+  }
+
+  say(text: string): void {
+    this.said.set({ text });
   }
 
   /** Runs `fn` under `by`'s rules; the person's run is one undo step. */
