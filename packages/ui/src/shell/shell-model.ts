@@ -36,6 +36,7 @@ import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
+import { hasShown } from './view-helpers.js';
 import {
   type ActOptions,
   type Docking,
@@ -620,10 +621,7 @@ export class ShellModel {
   }
 
   /** Whether a group has a view that shows (registered, not flagged off, not hidden): a pane that shows. */
-  readonly #groupShows = (g: GroupNode): boolean => {
-    for (const v of g.views) if (this.shows(v)) return true;
-    return false;
-  };
+  readonly #groupShows = (g: GroupNode): boolean => hasShown(this, g);
 
   /** The pane the pointer is over (`content`, a view's ref), or none: the view's input. */
   setPaneHovered(pane: string | undefined): void {
