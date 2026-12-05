@@ -33,6 +33,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                            |
 | `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                  |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                             |
+| `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                            |
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                        |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                             |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                          |
@@ -451,12 +452,12 @@ keeps its state (a canvas is not rebuilt).
   a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for; moving a view is
   rarer.
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
-  Fold first, then the layout rows, Remove from layout, Put back ›, Reset layout), then at the outer end ✕ and the
-  **fold button** (the group's: it folds the column to its edge or into the rail, a lower group or the bottom group
-  down; a folded lower group's unfolds it, "Unfold <title>"), in the order `ShellOptions.headerEnd` says: `fold-last`
-  (default) or `close-last`. A group of one view shows both. Why: ✕ is the open view's (it hides it, never folds), the
-  fold the group's: two acts, two buttons; the button that puts a part away at the end the authors asked for. Which is
-  last is provisional (slice-1's look, gate 2).
+  Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
+  the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
+  or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in the order `ShellOptions.headerEnd`
+  says: `fold-last` (default) or `close-last`. A group of one view shows both. Why: ✕ is the open view's (it hides it,
+  never folds), the fold the group's: two acts, two buttons; the button that puts a part away at the end the authors
+  asked for. Which is last is provisional (slice-1's look, gate 2).
 
 ### 3.2 The rail
 
@@ -481,9 +482,9 @@ keeps its state (a canvas is not rebuilt).
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
   view (not an on-demand one; where it was hidden; an instance back as itself, its key kept: the rail is where every
-  folded thing lives, and a group of only hidden views draws nothing to put them back from), Hide the rail, Reset layout
-  (not while locked). A press on a button and on a tab is the person's act; showing a view is no undo step, folding and
-  unfolding are.
+  folded thing lives, and a group of only hidden views draws nothing to put them back from), Hide the rail, then the
+  layout rows (Reset location, Layouts ›, Reset layout: §3.1); Move to › first, for a view's button. A press on a button
+  and on a tab is the person's act; showing a view is no undo step, folding and unfolding are.
 - **Put back is always in reach**: every hidden view (not an on-demand one) has a Put back row the pointer reaches from
   a visible control in every layout. Every frame's ⋯ and pane menu end with **Put back ›** (`putBackMenu`), its submenu
   every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) while anything is hidden;
@@ -503,10 +504,12 @@ keeps its state (a canvas is not rebuilt).
 - The tree renders as nested flex splits; a sized node takes its size (`--msui-shell-size`), the node holding the main
   area (or, in a column without it, the first that shows open) takes the rest. A node with nothing to show is
   `display: none`.
-- A docked group is a surface with a hairline on the main area's side, and above it when it is under another in a
-  column. The rail group's frame has the rail header (`styles §8`); a **lower group** (any group not at the rail) shows
-  a 32 px header with a row of labelled tabs when it has several views (a `tablist`; a press on the open tab folds the
-  group to its header), its title otherwise.
+- A docked group is a surface with a hairline on the main area's side (`data-toward` on its node, from the innermost
+  split that holds the main area in another child: a left column's on its right, the rail's column's on its left, a
+  bottom group's on its top; the left where there is none), and above it when it is under another in a column. The rail
+  group's frame has the rail header (`styles §8`); a **lower group** (any group not at the rail) shows a 32 px header
+  with a row of labelled tabs when it has several views (a `tablist`; a press on the open tab folds the group to its
+  header), its title otherwise.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
   column** folds to its edge (`LeftEdge`): a strip `--msui-shell-edge` (28) wide at the shell's left, a vertical
@@ -523,11 +526,15 @@ keeps its state (a canvas is not rebuilt).
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
   without its body.
-- The view menu (`viewMenu`) of a docked view: Fold (its group open), Float, Split below (its group has another view),
-  Move up / Move down (in a column), Dock right (any view not in the right group), Move to each open window, Remove from
-  layout (single: `close`), Put back › (every hidden view), Reset layout. Its layout rows show only where the person may
-  move the view there (`mayMove` and the view's `moves`: a target never offered rather than refused), Reset layout not
-  while locked; every row is the person's (`by: 'person'`).
+- The view menu (`viewMenu`) of a docked view: Fold (its group open), Move to › (§3.10, §4), Float, Split below (its
+  group has another view), Move up / Move down (in a column), Dock right (any view not in the right group), Move to each
+  open window, Remove from layout (single: `close`), then the layout rows (`layoutRows`, docking L1, D11): **Reset
+  location** (`resetLocation`; greyed with `atHome`'s reason while the view is at its place; only for a view the person
+  may move), **Layouts ›** (`ShellOptions.layouts`, each applying one; shown with two or more) and **Reset layout** (the
+  last two not while locked), and Put back › (every hidden view; last, from every frame). Its layout rows show only
+  where the person may move the view there (`mayMove` and the view's `moves`: a target never offered rather than
+  refused); every row is the person's (`by: 'person'`, one undo step). A tab's and a rail button's menu (`railMenu`), a
+  lone view's header's and a pane's (`paneMenu`) carry the same rows.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
@@ -559,7 +566,8 @@ keeps its state (a canvas is not rebuilt).
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;
-  outlined meanwhile), Reset position (centered at its default size), Move to another window, Reset layout.
+  outlined meanwhile), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another
+  window, then the layout rows (§3.1).
 
 ### 3.5 Tooltips
 
@@ -660,16 +668,19 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   with it and asking does nothing. Headless: unavailable.
 - **Commands** (`shellCommands(shell, category?)`, `shell-commands.ts`): `view.expand`, `view.fullscreen`,
   `view.toggle-rail`, `view.show` (a view by its `ref`: a hidden one put back, a folded one unfolded; an unknown ref
-  refused), `view.reset-layout`, `view.reset-location` (param `ref`, default the active pane), `view.layouts` (param
-  `id`; a preset, so a row in the palette, per layout, titled by its label), `view.undo-layout` (`mod+alt+z`; refused
-  when there is nothing to undo) (and §2.1's pane commands), titled and answered in `shell.labels` (§6); the app
-  registers them with its command manager. The three that write a layout answer `undoable: true` when they did and
-  `changed: false` with the reason (locked, not movable, at its place, already so) when not. The layout commands
-  (`view.reset-layout`, `view.reset-location`, `view.layouts`, `view.grid-panes`, `view.undo-layout`) run by the person
-  (`origin: 'person'`: the command manager passes it on the menu's, the palette's and the keys' paths) are the person's
-  operations (§2, chosen views), refused while the layout is locked; run with no origin they are the app's, which the
-  lock does not govern (undo is the person's only: refused while locked either way). Every person-facing operation of
-  the shell is a model method; these are the ones a person asks for by name.
+  refused), `view.move` (params `ref`, default the active pane, and `to`, a place in the words Move to lists, matched
+  without regard to case; presets, so a row in the palette per place of the active pane; the person's `move`, refused
+  while locked, `noSuchPlace` for an unknown one; `undoable: true`; the places are read from the frame, so it needs
+  one), `view.reset-layout`, `view.reset-location` (param `ref`, default the active pane), `view.layouts` (param `id`; a
+  preset, so a row in the palette, per layout, titled by its label), `view.undo-layout` (`mod+alt+z`; refused when there
+  is nothing to undo) (and §2.1's pane commands), titled and answered in `shell.labels` (§6); the app registers them
+  with its command manager. The three that write a layout answer `undoable: true` when they did and `changed: false`
+  with the reason (locked, not movable, at its place, already so) when not. The layout commands (`view.reset-layout`,
+  `view.reset-location`, `view.layouts`, `view.grid-panes`, `view.undo-layout`) run by the person (`origin: 'person'`:
+  the command manager passes it on the menu's, the palette's and the keys' paths) are the person's operations (§2,
+  chosen views), refused while the layout is locked; run with no origin they are the app's, which the lock does not
+  govern (undo is the person's only: refused while locked either way). Every person-facing operation of the shell is a
+  model method; these are the ones a person asks for by name.
 
 ### 3.10 The drag
 
@@ -725,6 +736,12 @@ person's.
   said; anyone else's layout change reads the boxes and targets again (so no drop goes to a place that is gone). A drop
   is never silent: moved, refused with its reason (`unchanged`: `layoutUnchanged`; a place gone: `dockNowhere`), or
   `moveCancelled`.
+- **Move to** (`move-to.ts`, docking L5, §4): the drag's zones with no pointer. `dockPlaces` (`dock-read.ts`) reads the
+  boxes and makes the zones for a view, the one source of places for the drag and the list (never a second list);
+  `DockDrag` registers a `MoveToHost` with its shell (`registerMoveTo`: `read(ref)` the places, their preview, `moved`
+  the status and the focus), so `viewMenu` stays a function of the shell; none where no frame shows (compact, headless).
+  Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer
+  the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
@@ -771,6 +788,17 @@ person's.
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).
+- **Move to ›** (docking L5; the drag's keyboard way): in every view menu (⋯, a tab's or a rail button's context menu or
+  Shift+F10, a lone view's header) and `view.move`. Its rows, from the drag's zones read when the menu opens, in the
+  drag's words: the shell's edges ("New group at the left"), the rail ("Into the rail, at the end"), each group (Join
+  Notes; Beside Notes › its splits; Out of its group › for the view's own group when it holds others), Beside the
+  content › its sides, Window. A place a rule forbids is greyed with its reason (`cannotMove`, `standsAlone`, a group
+  too small), one that changes nothing is not listed; none for a view the person may not move (a fixed one, `locked`).
+  The arrows move between rows, → or Enter opens a submenu, ← or Escape closes it; the row the pointer or the keys rest
+  on shows the drag's preview and label (the menu's `onActive`, which returns what ends the preview: the next row, the
+  menu closing); a click or Enter moves the view (the person's, one undo step; the status says where, the view focused),
+  Escape closes with nothing moved and no preview left. Why: a drag has no keyboard way, and a list says every place in
+  words (WCAG 2.5.7).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it
   was opened from); closing a window returns it to the main area.
 
