@@ -264,17 +264,30 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-group {
+  --msui-hairline: inset 1px 0 0 var(--msui-shell-line);
+  --msui-hairline-above: inset 0 0 0 0 transparent;
   background: var(--msui-surface);
   min-width: 0;
   min-height: 0;
-  box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  box-shadow: var(--msui-hairline), var(--msui-hairline-above);
   flex-direction: column;
   flex: auto;
   display: flex;
 
   [data-dir="column"] > .msui-shell-node + .msui-shell-node > & {
-    box-shadow: inset 1px 0 0 var(--msui-shell-line),
-      inset 0 1px 0 var(--msui-shell-line);
+    --msui-hairline-above: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="right"] > & {
+    --msui-hairline: inset -1px 0 0 var(--msui-shell-line);
+  }
+
+  [data-toward="top"] > & {
+    --msui-hairline: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="bottom"] > & {
+    --msui-hairline: inset 0 -1px 0 var(--msui-shell-line);
   }
 }
 

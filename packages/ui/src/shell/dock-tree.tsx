@@ -30,6 +30,7 @@ import {
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import {
+  containsMain,
   DefaultGroupSize,
   findGroup,
   DefaultColumnSize,
@@ -43,6 +44,7 @@ import {
   nodeOf,
   railGroup,
   type ShellLayout,
+  type Side,
   type SplitNode,
   type ViewRef,
 } from './layout.js';
@@ -141,7 +143,9 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       if (v === undefined) shown.set(n, (v = nodeShows(shell, l, ix, n, shows)));
       return v;
     };
-    const walk = (n: LayoutNode, flex: boolean, at: 'start' | 'end' | undefined) => {
+    // `toward`: the side of a group where the main area is (docking Defaults: its hairline is drawn there), from the
+    // innermost split that holds the main area in another child.
+    const walk = (n: LayoutNode, flex: boolean, at: 'start' | 'end' | undefined, toward: Side | undefined) => {
       const el = nodes.get(n.id);
       const covered = o.covered?.(l, n) ?? false;
       const show = shows(n) && !away(n);
@@ -150,6 +154,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
         setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && foldPlace(l, n.id)?.kind === 'header');
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
+        setAttr(el, 'data-toward', (n.kind === 'group' && toward) || false);
         // The node that takes the rest has no splitter (hidden for assistive tech too, not only by its style).
         const splitter = el.lastElementChild;
         if (splitter?.getAttribute('role') === 'separator') setAttr(splitter, 'hidden', flex);
@@ -165,11 +170,22 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       if (n.kind === 'group') groups.get(n.id)?.scope.setActive(show && !covered);
       if (n.kind !== 'split') return;
       const f = flexIndex(ix, n, o.leaf, shows, away);
+      const main = n.children.findIndex(containsMain);
       for (let i = 0; i < n.children.length; i++) {
-        walk(n.children[i], i === f, i === f ? undefined : i > f ? 'start' : 'end');
+        const side: Side | undefined =
+          main < 0 || main === i
+            ? toward
+            : n.dir === 'row'
+              ? i < main
+                ? 'right'
+                : 'left'
+              : i < main
+                ? 'bottom'
+                : 'top';
+        walk(n.children[i], i === f, i === f ? undefined : i > f ? 'start' : 'end', side);
       }
     };
-    walk(o.rootOf(l), true, undefined);
+    walk(o.rootOf(l), true, undefined, undefined);
   };
   const sources = o.sources ?? [];
   // Written again only when what it reads changes (shell §3.1): the tree's nodes, sizes, folds and views, what shows,

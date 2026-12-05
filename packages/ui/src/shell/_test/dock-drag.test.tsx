@@ -8,9 +8,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame } from '../../dom/index.js';
-import { findGroup, findView, inRegion, railGroup, type Rect, type ShellLayout } from '../layout.js';
-import type { ShellOptions, ShellViewDef } from '../shell-model.js';
-import { geometry, Main, mountDocked, R, Shell } from './dock-geometry.js';
+import { findGroup, findView, inRegion, railGroup } from '../layout.js';
+import { Main, mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4), driven with the browser's event order
@@ -287,6 +286,138 @@ describe('dock-drag: a group', () => {
   });
 });
 
+describe('dock-drag: the rest of the docking mock’s cases, on the built shell', () => {
+  /** The centre of the guide shown with a pictogram (the overlay's px: it covers the shell at 0, 0). */
+  const guide = (m: Mounted, pictogram: string): [number, number] => {
+    const g = [...overlay(m).querySelectorAll<HTMLElement>(`[data-pictogram="${pictogram}"]`)].find((e) => !e.hidden)!;
+    return [
+      parseFloat(g.style.left) + parseFloat(g.style.width) / 2,
+      parseFloat(g.style.top) + parseFloat(g.style.height) / 2,
+    ];
+  };
+  const lit = (m: Mounted) => overlay(m).querySelector('[data-pictogram][data-on]')?.getAttribute('data-pictogram');
+  const label = (m: Mounted) => overlay(m).querySelector('[class*="pill"]')?.textContent;
+
+  it('onto the rail between two buttons: into its tabs at that place', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [980, 40]);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'files', 'outline']);
+  });
+
+  it('just above the bottom band, the group’s bottom edge splits it; in the band, the shell’s bottom', () => {
+    const m = mount();
+    drag(m, railButton(m, 'Outline'), [980, 50], [100, 550], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('split');
+    expect(label(m)).toBe('Below Files');
+    up(m, railButton(m, 'Outline'), [100, 550]);
+    m.shell.undoLayout();
+    drag(m, railButton(m, 'Outline'), [980, 50], [100, 590], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('edge');
+    expect(label(m)).toBe('New group at the bottom');
+  });
+
+  it('a split guide, the join guide and an edge guide: aimed at, lit, and a drop there lands', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300], false);
+    const below = guide(m, 'bottom');
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300], false);
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', ...below));
+    flushFrame();
+    expect(label(m)).toBe('Below Notes');
+    expect(lit(m)).toBe('bottom');
+    up(m, tab(m, 'Files'), below);
+    expect(groupOf(m, 'files').views).toEqual(['files']);
+    m.shell.undoLayout();
+    // the join guide
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300], false);
+    const join = guide(m, 'join');
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', ...join));
+    flushFrame();
+    expect(lit(m)).toBe('join');
+    up(m, tab(m, 'Files'), join);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+    m.shell.undoLayout();
+    // an edge guide
+    drag(m, railButton(m, 'Outline'), [980, 50], [430, 300], false);
+    const edge = guide(m, 'edge-bottom');
+    railButton(m, 'Outline').dispatchEvent(pointer('pointermove', ...edge));
+    flushFrame();
+    expect(label(m)).toBe('New group at the bottom');
+    expect(overlay(m).getAttribute('data-zone')).toBe('edge');
+    up(m, railButton(m, 'Outline'), edge);
+    expect(groupOf(m, 'outline').views).toEqual(['outline']);
+  });
+
+  for (const [side, at] of [
+    ['left', [250, 300]],
+    ['right', [610, 300]],
+    ['top', [430, 10]],
+    ['bottom', [430, 560]],
+  ] as const) {
+    it(`beside the content, on its ${side}: a pane of the region`, () => {
+      const m = mount();
+      drag(m, tab(m, 'Files'), [40, 16], [at[0], at[1]], false);
+      expect(overlay(m).getAttribute('data-zone')).toBe('region');
+      up(m, tab(m, 'Files'), [at[0], at[1]]);
+      expect(inRegion(m.shell.layout.value, groupOf(m, 'files').id)).toBe(true);
+    });
+  }
+
+  it('a view kept out of the region: the content’s four splits greyed, Window offered', () => {
+    const m = mount({ moves: 'all' }, { properties: { moves: { region: false } } });
+    drag(m, tab(m, 'Properties'), [130, 16], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    const refused = [...overlay(m).querySelectorAll('[data-pictogram][data-refused]')].filter(
+      (g) => !(g as HTMLElement).hidden,
+    );
+    expect(refused.length).toBe(4);
+    expect(lit(m)).toBe('window');
+  });
+
+  it('a group by its header’s empty part, outside the shell: one window holding the group', () => {
+    const m = mount();
+    m.shell.show('properties');
+    flush();
+    drag(m, m.q('[data-group="left"] header')!, [200, 16], [1010, 300]);
+    const place = findView(m.shell.layout.value, 'files')!;
+    expect(place.window).toBeDefined();
+    expect(place.group.views).toEqual(['files', 'properties']);
+    expect(place.group.active).toBe('properties');
+  });
+
+  it('the lock toggled off: drags again', () => {
+    const m = mount({ moves: 'all', locked: true });
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200], false);
+    expect(overlay(m).hidden).toBe(true);
+    up(m, tab(m, 'Files'), [790, 200]);
+    m.shell.locked.set(false);
+    flush();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 200]);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+  });
+
+  it('a chosen view joins a fixed view’s group; the fixed one starts nothing', () => {
+    const m = mount({}, { notes: { moves: true }, outline: { moves: true } });
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300], false);
+    expect(overlay(m).hidden).toBe(true);
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', 790, 300));
+    drag(m, railButton(m, 'Outline'), [980, 50], [120, 300]);
+    expect(groupOf(m, 'outline').views).toEqual(['files', 'properties', 'outline']);
+  });
+
+  it('Undo puts back each drop, the last first', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [790, 300]);
+    drag(m, railButton(m, 'Outline'), [980, 50], [120, 300]);
+    expect(groupOf(m, 'outline').views).toEqual(['properties', 'outline']);
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'files']);
+    m.shell.undoLayout();
+    expect(groupOf(m, 'outline').views).toEqual(['notes', 'outline', 'files']);
+    m.shell.undoLayout();
+    expect(groupOf(m, 'files').views).toEqual(['files', 'properties']);
+  });
+});
+
 describe('dock-drag: a window’s header', () => {
   /** Outline in a window at 40, 40 (the main area's px), 360 × 320; its header pressed 40 px in, 10 down. */
   function floated() {
@@ -366,7 +497,7 @@ describe('dock-drag: a window’s header', () => {
   });
 
   it('Escape puts it back, no undo step', () => {
-    const { m, head, from, start } = floated();
+    const { m, head, from } = floated();
     m.shell.setArea(Main.width, Main.height);
     flush();
     const before = m.shell.layout.value;
