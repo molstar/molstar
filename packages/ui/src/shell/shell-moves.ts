@@ -11,6 +11,7 @@ import {
   findGroup,
   findView,
   inRegion,
+  inRightColumn,
   isRefusal,
   type MoveRules,
   moveGroup,
@@ -18,18 +19,21 @@ import {
   moveRefusal,
   moveTarget,
   moveToTop,
+  moveView,
+  raiseWindow,
   type Rect,
   type Refusal,
   removeView,
   selectView,
   setFold,
   setHidden,
+  setRail,
   type ShellLayout,
   type Side,
   type ViewRef,
 } from './layout.js';
 import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
-import { isLayerHome, isShownHome, type ShellViewDef } from './shell-types.js';
+import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
 
 /** What the moves read of the model and do to it. */
 export interface MovesHost {
@@ -106,6 +110,32 @@ export class ShellMoves {
 
   clearOver(): void {
     this.#over.clear();
+  }
+
+  /**
+   * The layout with `ref` shown (`ShellModel.show`, shell §2): a placed view its group's active one (a window raised, a
+   * hidden view back in its place); one not placed at its home (a window for `float`); with `target`, moved there,
+   * checked as every move (refused, shown where it is or at home). The rail comes back for a view in its column.
+   */
+  shown(ref: ViewRef, def: ShellViewDef, options: ShowOptions): ShellLayout {
+    const h = this.#host;
+    let l = h.layout.value;
+    const place = findView(l, ref);
+    if (def.onDemand && place && !options.target) this.noteOver(ref, l);
+    if (place && !options.target) {
+      l = selectView(l, ref);
+      if (place.window) l = raiseWindow(l, place.window.group.id);
+    } else if (options.target) {
+      const moved = moveTarget(l, ref, options.target, h.rules());
+      l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(h.placement, l, ref, def, true);
+    } else if (def.home === 'float') {
+      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(h.windowHost(), ref, def, options.anchorRect) });
+    } else {
+      l = placeAtHome(h.placement, l, ref, def, true);
+    }
+    // Shown in the right column while the rail (and the column with it) is hidden: the rail comes back.
+    const now = findView(l, ref);
+    return l.rail || !now || now.window || !inRightColumn(l, now.group.id) ? l : setRail(l, true);
   }
 
   /** `ref` to `target`: undefined when it moved, else why not (`Refusal`). */

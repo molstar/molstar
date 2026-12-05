@@ -116,6 +116,18 @@ export function shellCommands<Ctx = unknown>(
       },
     },
     {
+      // the person's last layout step back (docking L2, Undo): a drop in the wrong place is one key back
+      id: 'view.undo-layout',
+      title: t.undoLayout,
+      category,
+      icon: 'undo-2',
+      alias: ['undo layout', 'undo move'],
+      shortcut: { key: 'z', mod: true, alt: true },
+      when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
+      run: () =>
+        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
+    },
+    {
       id: 'view.reset-layout',
       title: t.resetLayoutTitle,
       category,

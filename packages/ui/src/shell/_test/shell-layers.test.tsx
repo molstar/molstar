@@ -149,6 +149,13 @@ describe('ShellView: the docked tree', () => {
     expect(size()).toBe(352);
     splitter.dispatchEvent(pointer('pointerup', { x: 400, y: 0 }));
     expect(m.main()).toBe(main);
+    // each arrow one undo step, the drag one at its end (docking L2, Undo)
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(252);
+    m.shell.undoLayout();
+    flush();
+    expect(size()).toBe(316);
     m.dispose();
   });
 

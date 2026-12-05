@@ -389,7 +389,7 @@ export function Splitter(props: {
         const i = keys.indexOf(e.key);
         if (i < 0) return;
         e.preventDefault();
-        shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign());
+        shell.asPerson(() => shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign()));
       }}
     />
   ) as HTMLElement;
@@ -432,6 +432,8 @@ export function Splitter(props: {
   let hovered = false;
   let focused = false;
   let dragging = false;
+  // the drag is one act of the person's: one undo step, at its end (docking L2)
+  let act: (() => void) | undefined;
   const relight = () => light(hovered || focused || dragging);
   on(el, 'pointerenter', () => {
     hovered = true;
@@ -449,11 +451,15 @@ export function Splitter(props: {
     focused = false;
     relight();
   });
-  onCleanup(() => light(false));
+  onCleanup(() => {
+    light(false);
+    act?.();
+  });
   drag(el, {
     start: (e) => {
       e.preventDefault();
       dragging = true;
+      act = shell.personAct();
       relight();
       el.setAttribute('data-dragging', '');
       return { from: dir === 'row' ? e.clientX : e.clientY, size: size(), sign: sign() };
@@ -463,6 +469,10 @@ export function Splitter(props: {
       el.removeAttribute('data-dragging');
       dragging = false;
       relight();
+      // the size at its end written now (the frame lane would a frame later), then the step taken
+      if (next.latest > 0) shell.resize(id, next.latest);
+      act?.();
+      act = undefined;
     },
   });
   return el;
@@ -605,7 +615,7 @@ export function Tabs(props: {
             class={classes.tab}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
-            onClick={() => shell.select(ref)}
+            onClick={() => shell.asPerson(() => shell.select(ref))}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault();
               openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));

@@ -84,7 +84,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           data-tip-side="left"
           aria-label={def.title}
           data-tip={def.title}
-          onClick={() => shell.select(ref)}
+          onClick={() => shell.asPerson(() => shell.select(ref))}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
             openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref));

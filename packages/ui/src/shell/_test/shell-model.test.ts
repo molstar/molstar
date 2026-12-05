@@ -391,6 +391,85 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
   });
 });
 
+describe('ShellModel: the layout’s undo (docking L2)', () => {
+  const rect = { x: 0, y: 0, width: 300, height: 200 };
+  const undoing = (options = {}) => {
+    const s = new ShellModel({ moves: 'all', ...options });
+    s.registerViews([view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })]);
+    s.show('home');
+    return s;
+  };
+  const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!;
+
+  it('takes the person’s move back; the app’s calls and a press that shows a view are no steps', () => {
+    const s = undoing();
+    expect(s.canUndoLayout.value).toBe(false);
+    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
+    expect(groupOf(s, 'layers').window).toBeDefined();
+    expect(s.canUndoLayout.value).toBe(true);
+    expect(s.undoLayout()).toBe(true);
+    expect(groupOf(s, 'layers').group.id).toBe(RightGroup);
+    expect(s.canUndoLayout.value).toBe(false);
+    // the app's own calls
+    s.float('layers');
+    s.dock('layers');
+    expect(s.canUndoLayout.value).toBe(false);
+    // a press on another view shows it: no step; a press on the open one folds: a step
+    s.asPerson(() => s.select('notes'));
+    expect(s.canUndoLayout.value).toBe(false);
+    s.asPerson(() => s.select('notes'));
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    // a close and a put back
+    s.asPerson(() => s.close('home'));
+    s.asPerson(() => s.show('home'));
+    expect(s.undoLayout()).toBe(true);
+    expect(s.layout.value.hidden).toEqual(['home']);
+    expect(s.undoLayout()).toBe(true);
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(s.undoLayout()).toBe(true);
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(s.undoLayout()).toBe(false);
+  });
+
+  it('keeps the last layoutUndoDepth steps; a restore clears them; locked refuses', () => {
+    const s = undoing({ layoutUndoDepth: 2 });
+    s.asPerson(() => s.move('layers', { kind: 'edge', home: 'left' }));
+    s.asPerson(() => s.move('notes', { kind: 'edge', home: 'bottom' }));
+    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
+    expect([s.undoLayout(), s.undoLayout(), s.undoLayout()]).toEqual([true, true, false]);
+    expect(edgeOf(s.layout.value, 'left')).toMatchObject({ views: ['layers'] });
+    s.asPerson(() => s.move('notes', { kind: 'float', rect }));
+    s.locked.set(true);
+    expect(s.undoLayout()).toBe(false);
+    s.locked.set(false);
+    expect(s.restore(s.save())).toBe(true);
+    expect(s.canUndoLayout.value).toBe(false);
+    expect(s.undoLayout()).toBe(false);
+    expect(undoing({ layoutUndoDepth: 0 }).asPerson(() => undefined)).toBeUndefined();
+  });
+
+  it('view.undo-layout: mod+alt+z, refused when empty or locked, one step a run (no step of its own)', () => {
+    const s = undoing();
+    const undo = shellCommands(s).find((c) => c.id === 'view.undo-layout')!;
+    expect(undo.shortcut).toEqual({ key: 'z', mod: true, alt: true });
+    expect(undo.when!(undefined)).toBe(s.labels.nothingToUndo);
+    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
+    s.asPerson(() => s.move('notes', { kind: 'float', rect }));
+    expect(undo.when!(undefined)).toBe(true);
+    s.locked.set(true);
+    expect(undo.when!(undefined)).toBe(s.labels.layoutLocked);
+    s.locked.set(false);
+    // run by the person (no origin): its own write is no step, so a second run goes one further back
+    expect(s.asPerson(() => undo.run({}, undefined, new AbortController().signal))).toMatchObject({
+      message: s.labels.layoutUndoneMessage,
+    });
+    expect(groupOf(s, 'notes').window).toBeUndefined();
+    undo.run({}, undefined, new AbortController().signal);
+    expect(groupOf(s, 'layers').window).toBeUndefined();
+    expect(undo.when!(undefined)).toBe(s.labels.nothingToUndo);
+  });
+});
+
 describe('ShellModel: Expand and Fullscreen, headless', () => {
   it('expands and comes back; showing a docked view leaves it; fullscreen is unavailable without a view', () => {
     const s = shell();

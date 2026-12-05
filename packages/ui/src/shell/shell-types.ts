@@ -258,6 +258,8 @@ export interface ShellOptions {
   readonly moves?: 'chosen' | 'all';
   /** The layout fixed for the person from the start (`ShellModel.locked`): no layout rows, no drag. */
   readonly locked?: boolean;
+  /** How many of the person's layout steps `undoLayout` keeps (docking L2; default 20, 0 none). */
+  readonly layoutUndoDepth?: number;
 }
 
 /** Options of `show`. */

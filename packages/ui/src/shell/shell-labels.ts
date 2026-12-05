@@ -98,6 +98,10 @@ export interface ShellLabels {
   readonly paneClosedMessage: string;
   readonly resetLayoutTitle: string;
   readonly layoutResetMessage: string;
+  /** `view.undo-layout` (docking L2, Undo): its title, what it says back, why it cannot run. */
+  readonly undoLayout: string;
+  readonly layoutUndoneMessage: string;
+  readonly nothingToUndo: string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -170,4 +174,7 @@ export const DefaultShellLabels: ShellLabels = {
   paneClosedMessage: 'Pane closed',
   resetLayoutTitle: 'Reset the layout',
   layoutResetMessage: 'Layout reset',
+  undoLayout: 'Undo the layout change',
+  layoutUndoneMessage: 'Layout change undone',
+  nothingToUndo: 'No layout change to undo',
 };

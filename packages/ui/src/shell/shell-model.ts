@@ -13,18 +13,12 @@ import {
   findView,
   type GroupNode,
   inRegion,
-  inRightColumn,
   layoutIndex,
   type DockTarget,
-  isRefusal,
-  type MoveRules,
-  moveTarget,
   type Refusal,
-  moveView,
   type Rect,
   raiseWindow,
   removeView,
-  selectView,
   setFold,
   setRail,
   setWindowRect,
@@ -35,13 +29,14 @@ import {
 } from './layout.js';
 
 import { PaneState } from './pane-state.js';
-import { fitWindows, followPane, paneNodeIn } from './region-sizes.js';
+import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
-import { newWindowRect, type PlacementHost, placeAtHome, placeMissing, type WindowHost } from './view-placement.js';
+import { type PlacementHost, placeMissing, type WindowHost } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
+import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import {
   isLayerHome,
@@ -119,11 +114,8 @@ export class ShellModel {
   readonly #placement: PlacementHost;
   /** The moves (`shell-moves.ts`): each builds a `DockTarget` and writes through `#setLayout`. */
   readonly #moves: ShellMoves;
-  /** Which views the person may move (`ShellOptions.moves`), and the layout fixed for them (docking L1). */
-  readonly #movable: 'chosen' | 'all';
-  readonly #locked: State<boolean>;
-  /** Inside the person's act (`asPerson`): the moves are under the person's rules. */
-  #person = 0;
+  /** The person's acts (`person-acts.ts`): the chosen views, the lock, the rules, the layout's undo. */
+  readonly #acts: PersonActs;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -175,8 +167,6 @@ export class ShellModel {
       },
       top: this.#top,
     };
-    this.#movable = options.moves ?? 'chosen';
-    this.#locked = new State(options.locked ?? false);
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
     if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
@@ -209,6 +199,18 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
+    this.#acts = new PersonActs(
+      {
+        layout: this.#layout,
+        moves: (r) => this.view(r)?.moves,
+        persisted: () => this.#sizing.persisted(this.#layout.value),
+        apply: (l) => {
+          this.#sizing.reset();
+          this.#setLayout(this.#sizing.clampSizes(l));
+        },
+      },
+      options,
+    );
     this.#moves = new ShellMoves({
       layout: this.#layout,
       setLayout: (l, reveal) => this.#setLayout(l, reveal),
@@ -217,7 +219,7 @@ export class ShellModel {
       windowHost: () => this.#windowHost(),
       lastRects: this.#lastRects,
       shows: (ref) => this.shows(ref),
-      rules: () => this.#rules(),
+      rules: () => this.#acts.rules(),
       showPanes: () => {
         if (this.#expanded.value) this.#expanded.set(false);
         this.#maximized.set(undefined);
@@ -225,41 +227,37 @@ export class ShellModel {
     });
   }
 
-  /**
-   * The rules a move is under now (docking L1, Whose moves the locks govern): a view's `moves` for every move; the lock
-   * and the chosen views only for the person's (`asPerson`).
-   */
-  #rules(): MoveRules {
-    const moves = (r: ViewRef) => this.view(r)?.moves;
-    if (!this.#person) return { moves };
-    const chosen = this.#movable === 'all' ? undefined : (r: ViewRef) => this.view(r)?.moves !== undefined;
-    return { locked: this.#locked.value, chosen, moves };
-  }
-
-  /**
-   * The layout fixed for the person (docking L1, Locks; `ShellOptions.locked`), settable: no layout rows and no drag,
-   * the person's layout commands refused; the app's own calls still move views.
-   */
+  /** The layout fixed for the person (docking L1, Locks; `ShellOptions.locked`), settable; the app still moves views. */
   get locked(): State<boolean> {
-    return this.#locked;
+    return this.#acts.locked;
   }
 
   /** Whether the person may move a view: the layout not locked, and the view chosen (`moves`, or `moves: 'all'`). */
   mayMove(ref: ViewRef): boolean {
-    return !this.#locked.value && (this.#movable === 'all' || this.view(ref)?.moves !== undefined);
+    return this.#acts.mayMove(ref);
   }
 
   /**
-   * Runs `fn` as the person's act (a menu row, a header's button, a command run by the person): its moves are checked
-   * as the person's (docking L1, Whose moves the locks govern). An app's own call is not wrapped.
+   * Runs `fn` as the person's act (a menu row, a header's button, a command the person runs): its moves checked as the
+   * person's (docking L1), its layout writes one undo step (L2). An app's own call is not wrapped.
    */
   asPerson<T>(fn: () => T): T {
-    this.#person++;
-    try {
-      return fn();
-    } finally {
-      this.#person--;
-    }
+    return this.#acts.asPerson(fn);
+  }
+
+  /** Begins one act of the person's over several writes (a splitter's drag: one step, its end); returns its end. */
+  personAct(): () => void {
+    return this.#acts.begin();
+  }
+
+  /** Takes the person's last layout step back (docking L2, Undo); false when there is none or the layout is locked. */
+  undoLayout(): boolean {
+    return this.#acts.undo();
+  }
+
+  /** Whether there is a layout step to take back (`layoutUndoDepth` kept; a `restore` clears them). */
+  get canUndoLayout(): ReadonlyState<boolean> {
+    return this.#acts.canUndo;
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -347,17 +345,8 @@ export class ShellModel {
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
+      this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
-      // a pane all of whose views are hidden is no pane (a hidden place, docking L2)
-      const pane = (p: string | undefined) => (p !== undefined && next.hidden.includes(p) ? undefined : p);
-      const m = this.#maximized.value;
-      if (m !== undefined) {
-        // Out of its window into the region, or out of the region into a window: no longer the pane maximized.
-        const moved = m !== 'content' && !!layoutIndex(prev).views.get(m)?.window !== !!ix.views.get(m)?.window;
-        this.#maximized.set(moved ? undefined : pane(followPane(ix, m, true, reveal)));
-      }
-      const active = this.#activePane.value;
-      if (active !== 'content') this.#activePane.set(pane(followPane(ix, active, false)) ?? 'content');
       const before = layoutIndex(prev).views;
       for (const ref of before.keys()) {
         if (ix.views.has(ref) || this.#chrome.layered(ref)) continue;
@@ -389,6 +378,8 @@ export class ShellModel {
   restore(value: unknown): boolean {
     const l = validateLayout(value);
     if (!l) return false;
+    // a layout from outside: the person's steps were on another one
+    this.#acts.clear();
     this.#sizing.reset();
     this.#setLayout(
       this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, [...this.#views.value.values()]))),
@@ -432,24 +423,7 @@ export class ShellModel {
       if (this.#expanded.value) this.#expanded.set(false);
       // Opening a docked view leaves a card (it shows in the card's place).
       if (this.#card.value && !options.target) this.#card.set(undefined);
-      let l = this.#layout.value;
-      const place = findView(l, ref);
-      if (def.onDemand && place && !options.target) this.#moves.noteOver(ref, l);
-      if (place && !options.target) {
-        l = selectView(l, ref);
-        if (place.window) l = raiseWindow(l, place.window.group.id);
-      } else if (options.target) {
-        // the app's move, checked as every move is (docking L1); refused, the view shows where it is or at home
-        const moved = moveTarget(l, ref, options.target, this.#rules());
-        l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(this.#placement, l, ref, def, true);
-      } else if (def.home === 'float') {
-        l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(), ref, def, options.anchorRect) });
-      } else {
-        l = placeAtHome(this.#placement, l, ref, def, true);
-      }
-      // Shown in the right column while the rail (and the column with it) is hidden: the rail comes back.
-      const now = findView(l, ref);
-      this.#setLayout(l.rail || !now || now.window || !inRightColumn(l, now.group.id) ? l : setRail(l, true), ref);
+      this.#setLayout(this.#moves.shown(ref, def, options), ref);
     });
   }
 
@@ -474,13 +448,12 @@ export class ShellModel {
   select(ref: ViewRef): void {
     const l = this.#layout.value;
     const place = findView(l, ref);
-    // Not placed: shown as what it is (an instance keeps its key).
-    if (!place) return this.show(viewIdOf(ref), { key: keyOf(ref) });
-    if (place.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
+    if (place?.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
       this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold));
       return;
     }
-    this.show(viewIdOf(ref), { key: keyOf(ref) });
+    // a press that shows a view (an instance as itself) is no undo step: only its fold is
+    this.#acts.quiet(() => this.show(viewIdOf(ref), { key: keyOf(ref) }));
   }
 
   /** Folds a group to its strip (by the person, shell D2), or opens it. */
