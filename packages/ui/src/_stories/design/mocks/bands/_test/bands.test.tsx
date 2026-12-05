@@ -80,7 +80,7 @@ describe('edges', () => {
     click(c.querySelector('[data-band="scale"] [data-band-menu]')!);
     click(row('Remove'));
     expect(band(c, 'scale')).toBeNull();
-    click(c.querySelector('[data-put-back="scale"]')!);
+    click(c.querySelector('[data-put-back="scale"] button')!);
     expect(band(c, 'scale')).not.toBeNull();
   });
 });
@@ -236,5 +236,79 @@ describe('hover', () => {
     frame(); // the label stays a frame (a swap in place), then goes
     frame();
     expect(label.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('by drag', () => {
+  const pointer = (el: EventTarget, type: string, x: number, y: number) =>
+    el.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: y,
+        buttons: 1,
+        button: 0,
+        pointerId: 1,
+      }),
+    );
+
+  it("drags a side panel's tab over the content: the compass's guides, a drop on a band guide lays it there", () => {
+    const model = new BandsModel(standInBands({ track: { where: 'off' } }));
+    const c = mount(model);
+    expect(band(c, 'track')).toBeNull();
+    const tab = c.querySelector('[data-tab="track"]')!;
+    pointer(tab, 'pointerdown', 20, 20);
+    pointer(document, 'pointermove', 22, 21); // under the threshold: no drag yet
+    flush();
+    expect(c.querySelector('[data-compass]')).toBeNull();
+    pointer(document, 'pointermove', 200, 120);
+    flush();
+    const guides = [...c.querySelectorAll<HTMLElement>('[data-guide]')].map((g) => g.dataset.guide);
+    expect(guides).toEqual(expect.arrayContaining(['window', 'beside:top', 'band:top', 'band:left', 'band:bottom']));
+    // a refused edge: greyed with its reason
+    const left = c.querySelector<HTMLElement>('[data-guide="band:left"]')!;
+    expect(left.hasAttribute('data-refused')).toBe(true);
+    expect(left.getAttribute('aria-label')).toContain('reads across');
+    const bottom = c.querySelector<HTMLElement>('[data-guide="band:bottom"]')!;
+    pointer(bottom, 'pointermove', 280, 300);
+    flush();
+    expect(c.querySelector('[data-guide-label]')!.textContent).toBe('Band at the bottom');
+    expect(c.querySelector('[data-preview]')).not.toBeNull();
+    pointer(bottom, 'pointerup', 280, 300);
+    flush();
+    expect(c.querySelector('[data-compass]')).toBeNull();
+    expect(model.band('track')).toMatchObject({ where: 'band', edge: 'bottom' });
+    expect(band(c, 'track')).not.toBeNull();
+  });
+
+  it("drags a band's title to another edge; a refused guide drops nothing, Escape cancels", () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    const title = band(c, 'colourBar').querySelector('[data-band-title]')!;
+    pointer(title, 'pointerdown', 500, 300);
+    pointer(document, 'pointermove', 300, 200);
+    flush();
+    const top = c.querySelector('[data-guide="band:top"]')!;
+    pointer(top, 'pointermove', 300, 100);
+    pointer(top, 'pointerup', 300, 100);
+    flush();
+    expect(model.band('colourBar').edge).toBe('right');
+    pointer(title, 'pointerdown', 500, 300);
+    pointer(document, 'pointermove', 300, 200);
+    flush();
+    pointer(c.querySelector('[data-guide="band:left"]')!, 'pointermove', 200, 200);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    expect(c.querySelector('[data-compass]')).toBeNull();
+    expect(model.band('colourBar').edge).toBe('right');
+    pointer(title, 'pointerdown', 500, 300);
+    pointer(document, 'pointermove', 300, 200);
+    flush();
+    const left = c.querySelector('[data-guide="band:left"]')!;
+    pointer(left, 'pointermove', 200, 200);
+    pointer(left, 'pointerup', 200, 200);
+    flush();
+    expect(model.band('colourBar').edge).toBe('left');
   });
 });

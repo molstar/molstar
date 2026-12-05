@@ -116,3 +116,23 @@ export const Hover: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * By drag (D10, the docking draft's content compass). The Track starts as a tab in the side panel. Drag it (or a
+ * band's title, at its end on hover) over the content: the compass shows, at each edge an inner guide (beside the
+ * content, a split) and an outer one (a band at that edge), Window at its centre, each with its pictogram; over a guide
+ * its label ("Band at the top") and its preview. Drop on an outer guide: it becomes a band there. The Track's left and
+ * right band guides are greyed (it reads across), the Colour bar's top and bottom. Escape cancels; the inner guides and
+ * Window only say what they would do (the docking mock plays them).
+ */
+export const ByDrag: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>
+          Drag the Track's tab or a band's title over the content; drop on an outer guide for a band at that edge.
+        </Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands({ track: { where: 'off' } }))} />}</ThemePair>
+      </div>
+    )),
+};

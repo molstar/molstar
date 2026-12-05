@@ -17,6 +17,7 @@ import { Segmented } from '../../../../components/segmented/segmented.js';
 import { type Child, drag, For, Show, bind, observeResize } from '../../../../dom/index.js';
 import { Stage } from '../../../../stage/stage.js';
 import { StageModel } from '../../../../stage/stage-model.js';
+import { BandDrag, Compass, wireBandDrag } from './band-drag.js';
 import { ColourBarContent, ScaleContent, TrackContent } from './band-content.js';
 import { type BandsModel, type Edge, Edges, type Mode, type Rect, TrackFit } from './bands-model.js';
 import { ShapesCanvas } from './canvas.js';
@@ -58,6 +59,7 @@ export function BandsDemo(props: BandsDemoProps) {
   const rows = props.rows ?? new State(2);
   const ids = derive(model.bands, (bs) => bs.filter((b) => b.where === 'band').map((b) => b.id), sameIds);
   const off = derive(model.bands, (bs) => bs.filter((b) => b.where === 'off').map((b) => b.id), sameIds);
+  const drag = new BandDrag(model);
   const ctx: Ctx = { model, stage, rows, menuRoot: () => main, relay: (e, lines) => relay(e, lines) };
   // the Track's fitter: its content's height follows its rows
   if (model.bands.value.some((b) => b.id === 'track')) bind(rows, (n) => model.setContent('track', TrackFit(n)));
@@ -128,6 +130,7 @@ export function BandsDemo(props: BandsDemoProps) {
       <For each={ids} by={(id) => id}>
         {(id) => <BandView ctx={ctx} id={id} />}
       </For>
+      <Compass drag={drag} box={derive(model.layout, (l) => l.box)} />
     </div>
   ) as HTMLElement;
   observeResize(main, (entries) => {
@@ -136,7 +139,7 @@ export function BandsDemo(props: BandsDemoProps) {
   });
 
   const canvas = new State<'light' | 'dark'>(stage.background.value === Canvases.dark ? 'dark' : 'light');
-  return (
+  const root = (
     <div data-bands-demo="" style="display: grid; gap: var(--msui-space-2);">
       <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-3); align-items: center;">
         <Segmented
@@ -182,8 +185,13 @@ export function BandsDemo(props: BandsDemoProps) {
         <SidePanel ctx={ctx} off={off} />
         {main}
       </div>
+      <div data-said="" style="min-height: 1.5em; font-size: var(--msui-text-xs); color: var(--msui-text-muted);">
+        {drag.said}
+      </div>
     </div>
-  );
+  ) as HTMLElement;
+  wireBandDrag(drag, root);
+  return root;
 }
 
 /** The fake side panel: the views that are off the content (removed, or not placed yet), each put back by a press. */
@@ -200,13 +208,16 @@ function SidePanel(props: { ctx: Ctx; off: ReadonlyState<readonly string[]> }) {
           <div style="display: grid; gap: 2px;">
             <div
               data-tab={id}
-              style="padding: 2px 6px; border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); box-shadow: inset 0 0 0 1px var(--msui-line);"
+              title="Drag over the content"
+              style="cursor: grab; user-select: none; padding: 2px 6px; border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); box-shadow: inset 0 0 0 1px var(--msui-line);"
             >
               {model.band(id).title}
             </div>
-            <button type="button" data-put-back={id} onClick={() => model.putBack(id)}>
-              Put back
-            </button>
+            <span data-put-back={id} style="display: contents;">
+              <Button size="xs" variant="ghost" onClick={() => model.putBack(id)}>
+                Put back
+              </Button>
+            </span>
           </div>
         )}
       </For>
@@ -453,7 +464,9 @@ function BandView(props: { ctx: Ctx; id: string }) {
           ].join(' '),
         )}
       >
-        <span data-band-title="">{title}</span>
+        <span data-band-title="" style="cursor: grab;" title="Drag over the content to move it">
+          {title}
+        </span>
         {menuButton}
         {foldButton(false)}
       </div>
