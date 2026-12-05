@@ -212,12 +212,12 @@ compact (no drag: the sheet), the layers.
   centre only; a group under `MinGroupSize` offers no split.
 - Light and dark: the surface's ink; over the main area, the canvas's ink (stage › 2).
 - Every docked part draws its hairline on its side toward the main area, whichever edge it is at (a left column's on
-  its right: missing when played).
+  its right).
 
-**Mock**: `Design/Mocks/Docking` in `packages/ui`'s Storybook, on the shell with stand-in views: `DragTab` (a tab into
-another group, onto an edge, onto the shell's edge, outside), `DragGroup`, `Region` (beside the content, a window from its
-centre, a view that may not enter refused), `StandsAlone` (`join: false`), `Chosen` (the default `moves`), `Close` (✕
-and Put back in every place), `MoveTo` (the places in words), `LockedAndUndo`, `ResetAndLayouts` (shell D11), `Touch`. Played with a real pointer and on touch.
+**Stories** (the built shell, `packages/ui`'s Storybook; the gate's mock is deleted): `DragTab`, `DragGroup`,
+`DragWindow`, `DragRefused` (a view that may not enter the region, a view that stands alone), `ChosenViews`,
+`ClosedInPlace` (✕ and Put back in every place), `MoveTo` (the places in words), `Locked`, `UndoLayout`,
+`ResetAndLayouts` (shell D11), `Touch`, `Edges`. Played with a real pointer and on touch.
 **Precedent**: Visual Studio's and Qt ADS's docking guides (the compass, the edge guides, pictograms of the result);
 dockview's preview.
 
