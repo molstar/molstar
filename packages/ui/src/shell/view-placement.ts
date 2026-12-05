@@ -117,8 +117,9 @@ export function placeAtHome(
     l = isHome(home)
       ? moveToEdge(layout, ref, home, { id: home, size: host.sizes[home] })
       : moveView(layout, ref, { kind: 'split', node: 'main', side: 'right', size: host.sizes.right }, home);
-    // folded by its part until a view of it is shown (nothing opened it yet)
-    if (!activate) l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
+    // The default layout folds nothing at the left and the bottom (shell §2, Folds: a part's fold only by `rest`); the
+    // right group (the rail's) is folded by its part until a view of it is shown: the rail shows its buttons.
+    if (!activate && home !== 'left' && home !== 'bottom') l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
   }
   return l;
 }

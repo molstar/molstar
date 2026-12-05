@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
-import type { ShellModel } from './shell-model.js';
+import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -125,6 +125,31 @@ export function shellCommands<Ctx = unknown>(
         // The active pane falls back to the content as its ref leaves (shell §2.1).
         shell.close(shell.activePane.value, { by: by(options) });
         return { message: t.paneClosedMessage };
+      },
+    },
+    {
+      // a view shown by its ref (shell §3.2, Put back): a hidden one back where it was, a folded one unfolded
+      id: 'view.show',
+      title: t.showViewTitle,
+      category,
+      icon: 'eye',
+      alias: ['put back', 'show view'],
+      params: () => {
+        const refs = [...new Set([...shell.layout.value.hidden, ...shell.views.value.keys()])].filter((r) =>
+          shell.view(r),
+        );
+        return {
+          ref: PD.Select(
+            refs[0] ?? '',
+            refs.map((r) => [r, shell.view(r)!.title] as [string, string]),
+          ),
+        };
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = typeof args.ref === 'string' ? args.ref : '';
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        shell.show(viewIdOf(ref), { key: keyOf(ref), by: by(options) });
+        return {};
       },
     },
     {

@@ -394,7 +394,7 @@ describe('the places, their edges', () => {
     await m.open('core.tab.scene');
     await m.open('stand.tab.main');
     const rail = () => railGroup(shell.layout.value)!;
-    shell.collapse(rail().id, true);
+    shell.fold(rail().id);
     m.on.tab.set(false);
     flush();
     expect(rail().active).toBe('core.tab.scene');

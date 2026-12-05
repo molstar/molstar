@@ -215,7 +215,7 @@ export function conditionalTabs(
         if (!before) return;
         shell.show(before);
         // a folded rail stays folded: the tab it opens to is the one before
-        if (g.fold) shell.collapse(g.id, true);
+        if (g.fold) shell.fold(g.id);
       }),
     );
   return () => {

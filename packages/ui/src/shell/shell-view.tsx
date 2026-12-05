@@ -29,11 +29,12 @@ import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
 import { Region, TopOverlay, MaximizedHost } from './region-view.js';
-import { Rail, RailToggle } from './rail-view.js';
+import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
+import { BottomHandle, LeftEdge } from './folds-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -241,7 +242,7 @@ export function ShellView(props: ShellViewProps) {
     ) as Node,
   );
   // The layers over the main area (in it in both modes): windows (desktop only), a window's maximized pane, the page,
-  // the rail toggle.
+  // the corner (Put back, the rail toggle).
   mainArea.append(
     (
       <>
@@ -255,9 +256,15 @@ export function ShellView(props: ShellViewProps) {
             )
           }
         </Show>
+        <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
         <MaximizedHost shell={shell} bodies={bodies} />
         <PageHost shell={shell} bodies={bodies} />
-        {props.railToggle === false ? null : <RailToggle shell={shell} compact={compact} icon={props.railToggleIcon} />}
+        <MainCorner
+          shell={shell}
+          compact={compact}
+          railToggle={props.railToggle !== false}
+          icon={props.railToggleIcon}
+        />
       </>
     ) as Node,
   );
@@ -288,6 +295,7 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   dock.style.position = 'relative';
   return (
     <>
+      <LeftEdge shell={shell} expanded={shell.expanded} />
       {dock}
       <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
       <Show

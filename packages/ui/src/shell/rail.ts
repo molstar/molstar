@@ -39,27 +39,30 @@ export function railStep(height: number): RailStep {
 export interface RailEntry {
   readonly id: string;
   /**
-   * The section it sits in: `head`, `strip`, a rail item's group, `foot`, `tools` (items without a group), `corner`
+   * The section it sits in: `head`, `strip`, `column`, a rail item's group, `foot`, `tools` (items without a group), `corner`
    * (items marked `corner`: after the rail's own Hide button, the shell's bottom-right corner).
    */
   readonly section: string;
   /** Higher goes under More sooner. */
   readonly priority: number;
   readonly captioned: boolean;
-  readonly view?: { readonly ref: ViewRef; readonly def: ShellViewDef };
+  /** A view's button; `group`: a lower group's view of the folded column (shell §3.2), a press unfolds it there. */
+  readonly view?: { readonly ref: ViewRef; readonly def: ShellViewDef; readonly group?: string };
   readonly item?: RailItem;
 }
 
 /**
- * The rail's buttons in order: the head views, the strip's, the items by group, the foot's views, the other items, the
- * corner's items. A corner item without a priority stays when the rail runs short (it is the corner's one button).
+ * The rail's buttons in order: the head views, the strip's, the folded column's lower groups' views (`column`, shell
+ * §3.2), the items by group, the foot's views, the other items, the corner's items. A corner item without a priority
+ * stays when the rail runs short (it is the corner's one button).
  */
 export function railEntries(
   views: readonly { readonly ref: ViewRef; readonly def: ShellViewDef }[],
   items: readonly RailItem[],
+  column: readonly { readonly ref: ViewRef; readonly def: ShellViewDef; readonly group: string }[] = [],
 ): RailEntry[] {
   const all: RailEntry[] = [];
-  const view = (v: { ref: ViewRef; def: ShellViewDef }, section: string): RailEntry => ({
+  const view = (v: NonNullable<RailEntry['view']>, section: string): RailEntry => ({
     id: `view:${v.ref}`,
     section,
     priority: v.def.priority ?? Number.NaN,
@@ -75,6 +78,7 @@ export function railEntries(
   });
   for (const v of views) if (v.def.place === 'head') all.push(view(v, 'head'));
   for (const v of views) if (!v.def.place || v.def.place === 'strip') all.push(view(v, 'strip'));
+  for (const v of column) all.push(view(v, 'column'));
   const groups: string[] = [];
   for (const i of items) if (i.group !== undefined && !i.corner && !groups.includes(i.group)) groups.push(i.group);
   const byOrder = (a: RailItem, b: RailItem) => (a.order ?? 0) - (b.order ?? 0);

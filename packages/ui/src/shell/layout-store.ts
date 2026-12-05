@@ -21,9 +21,9 @@ import {
   setHidden,
   setRail,
   type ShellLayout,
-  unfoldStranded,
   validateLayout,
 } from './layout.js';
+import { unfoldColumn } from './folds.js';
 import type { RegionSizing } from './region-sizing.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
 import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
@@ -100,7 +100,7 @@ export class LayoutStore {
   readonly apply = (l: ShellLayout): void => {
     const h = this.#host;
     h.sizing.reset();
-    h.setLayout(h.sizing.clampSizes(unfoldStranded(placeMissing(h.placement, l, h.views()))));
+    h.setLayout(h.sizing.clampSizes(placeMissing(h.placement, l, h.views())));
   };
 
   /**
@@ -159,7 +159,8 @@ export class LayoutStore {
     } else h.dock(ref, rules);
     const placed = findView(h.layout.value, ref);
     if (!placed || (h.layout.value === before && placed.group.id !== home)) return { refused: 'cannotMove', ref };
-    let l = selectView(h.layout.value, ref);
+    // its group opens, and the column it is under when that is folded (as `show` does: shell §2, Folds)
+    let l = unfoldColumn(selectView(h.layout.value, ref), placed.group.id);
     // shown in the right column while the rail is hidden: the rail comes back (as `show` does)
     if (!l.rail && !placed.window && inRightColumn(l, placed.group.id)) l = setRail(l, true);
     h.setLayout(l, ref);

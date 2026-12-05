@@ -55,6 +55,19 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(viewOpen(s.layout.value, 'plot')).toBe(false);
   });
 
+  it('closed in a pane of the main area, its view below gone: the pane’s group is not folded (it has no fold place)', () => {
+    const s = shell();
+    s.split('snapshots', 'right');
+    const pane = findView(s.layout.value, 'snapshots')!.group.id;
+    s.show('story', { target: { kind: 'tab', group: pane } });
+    expect(findView(s.layout.value, 'story')!.group.id).toBe(pane);
+    s.show('snapshots');
+    s.show('story');
+    s.close('snapshots');
+    s.close('story');
+    expect(findView(s.layout.value, 'story')!.group.fold).toBeUndefined();
+  });
+
   it('close goes back to the view it was shown over; with none, the group folds', () => {
     const s = shell();
     s.show('snapshots');
@@ -64,7 +77,7 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'snapshots' });
     expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // shown from a folded panel: closing it folds the panel again
-    s.collapse(railGroup(s.layout.value)!.id);
+    s.fold(railGroup(s.layout.value)!.id);
     s.show('story');
     s.close('story');
     expect(railGroup(s.layout.value)!.fold?.by).toBe('person');

@@ -10,6 +10,8 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
+import { Badge, badgedLabel } from './badge.js';
+import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   drag,
   effect,
@@ -145,7 +147,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && ix.rail?.id !== n.id);
+        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && foldPlace(l, n.id)?.kind === 'header');
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         // The node that takes the rest has no splitter (hidden for assistive tech too, not only by its style).
@@ -235,8 +237,8 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
 }
 
 /**
- * Whether a node shows: a group with a view to show (a rail group folded does not: its rail stays), a split with one.
- * `shows` asks it of another node (memoized by the caller: once a node per write).
+ * Whether a node shows: a group with a view to show (not in an edge container folded whole: shell §3.3), a split with
+ * one. `shows` asks it of another node (memoized by the caller: once a node per write).
  */
 export function nodeShows(
   shell: ShellModel,
@@ -248,19 +250,14 @@ export function nodeShows(
   if (n.kind === 'main' || n.kind === 'content') return true;
   if (n.kind === 'group') {
     if (!hasShown(shell, n)) return false;
-    if (n.fold && ix.rail?.id === n.id) return false;
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
-    // A folded group shows its header only beside an open group of its column: with every group of the column folded,
-    // the column closes to the rail (no header left alone over an empty column).
-    if (n.fold) {
-      const column = ix.columns.get(n.id);
-      const open = (c: LayoutNode): boolean =>
-        c.kind === 'group'
-          ? c.id !== n.id && !c.fold && hasShown(shell, c)
-          : c.kind === 'split' && c.children.some(open);
-      return !!column && column.children.some(open);
-    }
-    return true;
+    // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
+    // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
+    // own draws its header.
+    const place = foldPlace(l, n.id);
+    if (!place) return true;
+    if (place.head.fold) return false;
+    return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && hasShown(shell, g));
   }
   for (const c of n.children) if (shows(c)) return true;
   return false;
@@ -501,12 +498,18 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   const { shell, id, bodies } = props;
   const node = groupNode(shell, (l) => findGroup(l, id)?.group);
   const isRail = derive(shell.layout, (l) => railGroup(l)?.id === id);
+  // where it folds to (shell §3.3): its fold button's icon points there
+  const folds = derive(shell.layout, (l) => {
+    const place = foldPlace(l, id);
+    // folded to its header: the button unfolds it
+    return place?.kind === 'header' && isFolded(l, id) ? 'chevron-up' : foldIcon(place);
+  });
   const state = derive(
-    [node, isRail, shell.absent, shell.views, shell.hiddenViews],
-    (g, rail) => ({ active: activeOf(shell, g), rail, views: shownViews(shell, g) }),
-    (a, b) => a.active === b.active && a.rail === b.rail && sameList(a.views, b.views),
+    [node, isRail, folds, shell.absent, shell.views, shell.hiddenViews],
+    (g, rail, fold) => ({ active: activeOf(shell, g), rail, fold, views: shownViews(shell, g) }),
+    (a, b) => a.active === b.active && a.rail === b.rail && a.fold === b.fold && sameList(a.views, b.views),
   );
-  const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
+  const key = derive(state, (s) => `${s.active}|${s.rail}|${s.fold}|${s.views.join(',')}`);
   const open = derive(node, (g) => !g?.fold);
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
@@ -530,10 +533,24 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               head={s.rail ? 'rail' : 'header'}
               tabs={tabs}
               open={open}
-              headerRef={(el) => (header = el)}
+              headerRef={(el) => {
+                header = el;
+                // a press on a folded header's own part (not a tab or a button) unfolds it (shell §3.3)
+                on(el, 'click', (e) => {
+                  if (!(e.target as Element).closest('button') && isFolded(shell.layout.value, id))
+                    shell.unfold(id, undefined, { by: 'person' });
+                });
+              }}
               // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
               // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
               onClose={() => shell.close(ref, { by: 'person' })}
+              // the fold button (shell §3.1): the group folds (the column into the rail, the left to its edge, …)
+              fold={
+                s.fold
+                  ? { icon: s.fold, unfold: s.fold === 'chevron-up', run: () => shell.toggleFold(id, { by: 'person' }) }
+                  : undefined
+              }
+              end={shell.folds.headerEnd}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -622,11 +639,14 @@ export function Tabs(props: {
     <div class={classes.tabs} role="tablist">
       {props.views.map((ref) => {
         const def = shell.view(ref)!;
+        const label = def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref);
         return (
           <button
             type="button"
             role="tab"
             class={classes.tab}
+            // its badge read with its name (shell §2, badges)
+            aria-label={def.badge ? badgedLabel(shell.labels, label, def.badge) : undefined}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
             onClick={() => shell.select(ref, { by: 'person' })}
@@ -643,7 +663,8 @@ export function Tabs(props: {
             }}
           >
             <Icon name={def.icon} />
-            {def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref)}
+            {label}
+            <Badge value={def.badge} />
           </button>
         );
       })}

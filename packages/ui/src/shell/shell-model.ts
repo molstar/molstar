@@ -15,7 +15,6 @@ import {
   type Refusal,
   type Rect,
   raiseWindow,
-  setFold,
   setRail,
   setWindowRect,
   type ShellLayout,
@@ -23,6 +22,7 @@ import {
   type ViewRef,
 } from './layout.js';
 
+import { foldGroup, isFolded, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
@@ -80,9 +80,6 @@ export {
   viewRef,
 } from './shell-types.js';
 
-/** The person's fold (shell D2): a press on the open view, the fold's button, `collapse`. */
-const PersonFold = { by: 'person' } as const;
-
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
 
@@ -129,9 +126,12 @@ export class ShellModel {
   readonly labels: ShellLabels;
   /** Unique among the models on a page: the view's element ids start with it (two shells, no clash). */
   readonly uid = `msui-shell-${nextShellId++}`;
+  /** How folds draw (shell §3.3, §7: `ShellOptions.bottomFold`, `headerEnd`). */
+  readonly folds: Readonly<Required<Pick<ShellOptions, 'bottomFold' | 'headerEnd'>>>;
 
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
+    this.folds = { bottomFold: options.bottomFold ?? 'rail', headerEnd: options.headerEnd ?? 'fold-last' };
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
       dropLayers: (removed) => this.#chrome.dropViews(removed),
@@ -424,24 +424,55 @@ export class ShellModel {
   }
 
   /**
-   * A press on a view's button in its strip: shows it, or, when it is already the open one of an open group docked
-   * beside the main area, folds the group (a rail's panel closes to the rail). A pane's tab (in the main area's region,
-   * on its top) and a window's never fold: a pane has no strip to fold to.
+   * A press on a view's button in its strip: shows it, or folds its group when it is the open one of an open docked
+   * group (the rail's: the column into the rail). A pane's tab and a window's never fold: a pane has no strip.
    */
   select(ref: ViewRef, options?: ActOptions): void {
     const l = this.#layout.value;
     const place = findView(l, ref);
     if (place?.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
-      this.#act(options, () => this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold)));
+      this.#fold(options, (l) => foldGroup(l, place.group.id));
       return;
     }
-    // a press that shows a view (an instance as itself) is no undo step: only its fold is
-    this.show(viewIdOf(ref), { key: keyOf(ref) });
+    // a press that unfolds is the person's act, a step as every unfold (the edge's, the rail's); one that only shows a
+    // view in an open group is none (an instance as itself)
+    const unfolds = !!place && !place.window && isFolded(l, place.group.id);
+    this.show(viewIdOf(ref), { key: keyOf(ref), ...(unfolds ? options : undefined) });
   }
 
-  /** Folds a group to its strip (by the person, shell D2), or opens it. */
-  collapse(groupId: string, collapsed = true, options?: ActOptions): void {
-    this.#act(options, () => this.#setLayout(setFold(this.#layout.value, groupId, collapsed ? PersonFold : undefined)));
+  // Folds (shell §2, `folds.ts`): pure on the layout, through the one write; who acts is the caller's.
+  #fold(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
+    this.#act(options, () => this.#setLayout(op(this.#layout.value)));
+  }
+
+  /** The person's fold of a group, from open only (its edge, the rail, its header or its button shows). */
+  fold(group: string, options?: ActOptions): void {
+    this.#fold(options, (l) => foldGroup(l, group));
+  }
+
+  /** Unfolds a group whoever folded it (its column too when it is under a folded one), showing `ref` in it. */
+  unfold(group: string, ref?: ViewRef, options?: ActOptions): void {
+    this.#fold(options, (l) => unfoldGroup(l, group, ref));
+  }
+
+  /** Folds a group, or unfolds it (`fold`, `unfold`). */
+  toggleFold(group: string, options?: ActOptions): void {
+    this.#fold(options, (l) => toggleFold(l, group));
+  }
+
+  /** The part's own fold: it has nothing to show (an open group rests; `wake` unfolds it). */
+  rest(group: string): void {
+    this.#fold(undefined, (l) => restGroup(l, group));
+  }
+
+  /** The part's content came back: a group it rested unfolds; one the person folded stays folded. */
+  wake(group: string): void {
+    this.#fold(undefined, (l) => wakeGroup(l, group));
+  }
+
+  /** An action needs this view: back if hidden, its group (and column) unfolded whoever folded it, active; raised. */
+  reveal(ref: ViewRef, options?: ActOptions): void {
+    this.show(viewIdOf(ref), { key: keyOf(ref), ...options });
   }
 
   /**
@@ -606,17 +637,14 @@ export class ShellModel {
   }
 
   /**
-   * Fits a docked node to its content (a resize bar's double-click, shell §3.3): a view of it that fits itself
-   * (`setFitter`: a band that follows its content) does it; else the node takes `measured`, the size its content needs
-   * as the view measured it (`fitSize`), clamped as a resize.
+   * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize.
    */
   fit(nodeId: string, measured?: number, options?: ActOptions): void {
     this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
   }
 
-  /**
-   * How a view fits its node to its content (`fit`): true when it did. Returns the removal.
-   */
+  /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */
   setFitter(ref: ViewRef, fit: () => boolean): () => void {
     return this.#sizing.setFitter(ref, fit);
   }
@@ -653,9 +681,6 @@ export class ShellModel {
     return this.#railShown;
   }
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // Layers
-
   get card(): ReadonlyState<OpenLayer | undefined> {
     return this.#chrome.card;
   }
@@ -672,10 +697,8 @@ export class ShellModel {
   // Expand and Fullscreen (shell §3.9)
 
   /**
-   * Expanded: the shell's own chrome steps away (the rail, the docked column, the windows: hidden, paused) and the main
-   * area takes the shell, showing what it shows (every pane, or the maximized one); the layers (card, page, modal) still
-   * open over it. The shell's presentation, not a pane's: a pane alone is `maximize` (shell §2.1); an app wanting both
-   * from one button calls both. What is open, not the layout: not saved. Showing a docked view or a window leaves it.
+   * Expanded (shell §3.9): the shell's own chrome away (hidden, paused), the main area takes the shell; the layers still
+   * open over it. Not a pane's maximize (§2.1); not saved. Showing a docked view or a window leaves it.
    */
   get expanded(): ReadonlyState<boolean> {
     return this.#expanded.asReadonly;
@@ -715,9 +738,6 @@ export class ShellModel {
   setFullscreenAvailable(available: true | string): void {
     this.#chrome.setFullscreenAvailable(available);
   }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // A view's own state
 
   /** What an instance is about (`show`'s `subject`). */
   subject(ref: ViewRef): ReadonlyState<unknown> {

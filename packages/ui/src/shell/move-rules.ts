@@ -39,6 +39,8 @@ export interface MoveRules {
   readonly chosen?: (ref: ViewRef) => boolean;
   /** A view's `moves`, if any. */
   readonly moves?: (ref: ViewRef) => ViewMoves | undefined;
+  /** The person moves (an explicit act: a move into a folded column unfolds it, shell §2 Folds). */
+  readonly person?: boolean;
 }
 
 /**
