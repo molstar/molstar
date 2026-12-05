@@ -1,45 +1,31 @@
 /**
- * Copyright (c) 2023-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import type { PassBuilder } from './pass-builder.js';
+import { type EffectBuilder, updateBounds } from '../effects/effect.js';
 import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { DefineSpec, TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
-import type { GraphicsContext } from '@molstar/graphics/gl/context';
-import { RenderState } from '@molstar/graphics/gl/render-state';
+import type { GraphicsContext, RenderPassTarget } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Viewport } from '../camera/util.js';
-import type { RenderTarget } from '@molstar/graphics/gl/render-target';
+import { CasParams, type CasProps } from './params.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/cas.glsl-programs.js';
+import './programs/cas.wgsl-programs.js';
 
-export const CasParams = {
-  sharpness: PD.Numeric(0.5, { min: 0, max: 1, step: 0.05 }),
-  denoise: PD.Boolean(true),
-};
-export type CasProps = PD.Values<typeof CasParams>;
+export { CasParams, type CasProps };
 
 export class CasPass {
   private readonly renderable: CasRenderable;
 
-  constructor(
-    private graphics: GraphicsContext,
-    input: Texture,
-  ) {
+  constructor(graphics: GraphicsContext, input: Texture) {
     this.renderable = getCasRenderable(graphics, input);
-  }
-
-  private updateState(viewport: Viewport) {
-    const { x, y, width, height } = viewport;
-    this.graphics.setRenderState(RenderState.Default);
-    this.graphics.setViewport(x, y, width, height);
-    this.graphics.setScissor(x, y, width, height);
-    this.graphics.clear({ color: [0, 0, 0, 1] });
   }
 
   setSize(width: number, height: number) {
@@ -70,10 +56,14 @@ export class CasPass {
     }
   }
 
-  render(b: PassBuilder, viewport: Viewport, target: RenderTarget | undefined) {
-    b.begin(target ?? 'drawing-buffer', { label: 'cas' });
-    if (b.drawing) this.updateState(viewport);
-    b.quad(this.renderable, RenderState.Default);
+  render(b: EffectBuilder, viewport: Viewport, target: RenderPassTarget) {
+    const { tColor, uBounds } = this.renderable.values;
+    if (b.drawing) updateBounds(uBounds, viewport, tColor.ref.value.getWidth(), tColor.ref.value.getHeight());
+    b.fullscreen(this.renderable, target, viewport, { label: 'cas', clear: { color: [0, 0, 0, 1] } });
+  }
+
+  dispose() {
+    this.renderable.dispose();
   }
 }
 
@@ -83,6 +73,7 @@ export const CasSchema = {
   ...QuadSchema,
   tColor: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
 
   uSharpness: UniformSpec('f'),
   dDenoise: DefineSpec('boolean'),
@@ -98,6 +89,7 @@ function getCasRenderable(ctx: GraphicsContext, colorTexture: Texture): CasRende
     ...QuadValues,
     tColor: ValueCell.create(colorTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
 
     uSharpness: ValueCell.create(0.5),
     dDenoise: ValueCell.create(true),

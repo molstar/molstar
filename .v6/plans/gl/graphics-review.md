@@ -134,8 +134,9 @@
     the four samples' average alone look feathery: the slight blur of antialiasing each sample is preferred, which the
     mean difference to a 32 sample average does not capture. Its cost: SMAA 0.10 ms GPU a sample on WebGPU, 0.18 on
     WebGL2 at 2560×1440 (FXAA 0.06–0.08). `renderer/multisample/smaa` and `renderer/marking/multi-sample-smaa` added
-    (the harness runs without antialiasing). SMAA's image in headless Dawn is wrong (mean difference 230, with or
-    without multi-sampling; a guess: its lookup textures not loaded there): not looked into.
+    (the harness runs without antialiasing). SMAA's image in headless Dawn was wrong (mean difference 230, with or
+    without multi-sampling): its lookup textures were not loaded there (no `HTMLImageElement`); now decoded in code
+    (`passes/smaa-lookup.ts`), SMAA draws in Node (`plugin-headless` `webgpu-smaa`).
   - **P2, lazy part done**: a moving frame of temporal multi-sampling to the drawing buffer presents the draw pass's
     color target; the compose target is written from it when sample 1 follows (nothing else draws into it between).
     Measured (`passes/temporal-moving`, 2560×1440, spacefill, RTX 4070 Ti): 0.55 → 0.49 ms GPU a moving frame on

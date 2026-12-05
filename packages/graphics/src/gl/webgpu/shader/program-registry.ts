@@ -5,11 +5,19 @@
  */
 
 // The WGSL programs by name, without the package's own (`programs.ts` registers those): what an extension registers
-// into (`gl/extend/webgpu`) imports none of the built-in sources
+// into (`gl/extend/webgpu`) imports none of the built-in sources; a runtime program's (`gl/runtime-program`) read by
+// name
 
 import type { ProgramVariant } from '../../render-item.js';
 import type { DefineLookup } from '../../renderable/schema.js';
+import {
+  blankComments,
+  countLineBreaks,
+  getRuntimeProgramSources,
+  type RuntimeProgramSources,
+} from '../../runtime-program-sources.js';
 import type { DefineValues } from '../../shader-code.js';
+import { quad_vert_wgsl } from './chunks/quad.wgsl.js';
 
 /**
  * A WGSL program, by the name of the `ShaderCode` it replaces. `source` may depend on the variant's defines (a lookup
@@ -22,6 +30,31 @@ export interface WgslProgram {
   readonly variants: readonly ProgramVariant[];
   /** the first feature selected by `defines` that the source doesn't implement */
   readonly getUnsupported?: (defines: DefineValues) => string | undefined;
+  /**
+   * a runtime program's fragment source in `source` (`gl/runtime-program`): the line breaks before it and its line
+   * count. Its lines are kept (preprocessed line for line), its compile errors given in them
+   */
+  readonly fragmentLines?: { readonly offset: number; readonly count: number };
+}
+
+/** the WGSL program of a runtime program's sources: the quad vertex stage, then its fragment stage */
+const RuntimePrograms = new WeakMap<RuntimeProgramSources, WgslProgram>();
+const QuadVertex = `${quad_vert_wgsl}\n`;
+
+function getRuntimeWgslProgram(name: string): WgslProgram | undefined {
+  const sources = getRuntimeProgramSources(name);
+  if (sources?.wgsl === undefined) return undefined;
+  let program = RuntimePrograms.get(sources);
+  if (!program) {
+    program = {
+      // its comments blanked, as on WebGL: a `#` in one is not a directive to the preprocessor
+      source: `${QuadVertex}${blankComments(sources.wgsl, true)}`,
+      variants: ['compute'],
+      fragmentLines: { offset: countLineBreaks(QuadVertex), count: countLineBreaks(sources.wgsl) + 1 },
+    };
+    RuntimePrograms.set(sources, program);
+  }
+  return program;
 }
 
 const Programs = new Map<string, WgslProgram>();
@@ -52,11 +85,11 @@ export function unregisterWgslProgram(name: string) {
 }
 
 export function getWgslProgram(name: string): WgslProgram | undefined {
-  return Programs.get(name);
+  return Programs.get(name) ?? getRuntimeWgslProgram(name);
 }
 
 export function hasWgslProgram(name: string) {
-  return Programs.has(name);
+  return Programs.has(name) || getRuntimeProgramSources(name)?.wgsl !== undefined;
 }
 
 /** The names of the registered programs (e.g. for a check that every one compiles) */

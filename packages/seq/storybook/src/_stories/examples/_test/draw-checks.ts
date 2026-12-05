@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { SeqRegistryEntry } from '@molstar/seq-core/context';
@@ -37,9 +38,12 @@ export interface OpenOptions {
   /**
    * Await every runtime's open (a gzip file inflates on the platform's thread pool, by no clock) between turns of the
    * fake clock: what a view of recorded genome files needs to settle. `opens`: the opens alone, its region reads on the
-   * fake clock (an answer's delay is a timer: awaited, it would wait for the clock the loop runs).
+   * fake clock (an answer's delay is a timer: awaited, it would wait for the clock the loop runs). `real` (the
+   * default): the opens alone on real turns, the clock not run while one is in flight, and `wait` run in frames between
+   * them (a runtime's chunk loaded on first use is real I/O: on a loaded machine it lands after any fixed run of the
+   * clock; a test that steps through what arrives when, pending then coarse, still sees each step).
    */
-  readonly awaitOpens?: true | 'opens';
+  readonly awaitOpens?: true | 'opens' | 'real';
   /** The host's history, for edits that are undone (the spec takes part in it). */
   readonly history?: boolean;
   /** The viewer's config items, as the story passes them (`exampleStory`'s `config`). */
@@ -75,6 +79,8 @@ export async function turnUntil(
 /** A viewer of an example view on a fake clock, composed as the stories compose it: loaded, the clock run, drawn. */
 export async function openExample(view: ExampleView, options: OpenOptions): Promise<SeqViewer> {
   const { gene = '', delayMs = 300, wait = 6000, realClock = false, history = false } = options;
+  // by default the opens on real turns (`real`): a runtime's chunk loaded on first use lands before the test runs the clock
+  const awaitOpens = options.awaitOpens ?? 'real';
   vi.useFakeTimers({
     toFake: realClock ? ['setTimeout', 'clearTimeout'] : ['setTimeout', 'clearTimeout', 'Date', 'performance'],
   });
@@ -90,7 +96,7 @@ export async function openExample(view: ExampleView, options: OpenOptions): Prom
     ...(options.extensions ? { extensions: [...(base.extensions ?? []), ...options.extensions] } : {}),
     registry: withViewRegistry(
       base.registry ?? [],
-      watchOpens(view.registry?.(delayMs === 'staggered' ? {} : { delayMs }) ?? [], opens, options.awaitOpens),
+      watchOpens(view.registry?.(delayMs === 'staggered' ? {} : { delayMs }) ?? [], opens, awaitOpens),
     ),
     ports: {
       assets: () => {
@@ -110,7 +116,7 @@ export async function openExample(view: ExampleView, options: OpenOptions): Prom
   });
   v.resize(720);
   void v.load(view.build());
-  if (options.awaitOpens) {
+  if (awaitOpens !== 'real') {
     await vi.advanceTimersByTimeAsync(200);
     for (let seen = -1; seen !== opens.length; ) {
       seen = opens.length;
@@ -129,8 +135,28 @@ export async function openExample(view: ExampleView, options: OpenOptions): Prom
     seen.add(m.loading);
     await m.loading.catch(() => undefined);
   }
-  await vi.advanceTimersByTimeAsync(wait);
-  v.draw();
+  if (awaitOpens === 'real') {
+    // the opens started so far settled on real turns (a runtime's chunk loaded on first use: real I/O), the clock where
+    // it is; the wait run in frames, each after the opens the frames before it started: the clock never ahead of an
+    // open, as on a machine where opening takes no time
+    const settleOpens = async () => {
+      for (let seen = -1; seen !== opens.length; ) {
+        seen = opens.length;
+        await Promise.allSettled(opens);
+        await new Promise((r) => setImmediate(r));
+      }
+    };
+    await settleOpens();
+    for (let ran = 0; ran < wait; ran += 16) {
+      await vi.advanceTimersByTimeAsync(Math.min(16, wait - ran));
+      await settleOpens();
+    }
+    v.draw();
+    await settleOpens();
+  } else {
+    await vi.advanceTimersByTimeAsync(wait);
+    v.draw();
+  }
   return v;
 }
 
@@ -150,7 +176,7 @@ function watchOpens(
             open: (source, ctx) => {
               // each region read too (not with `opens`): a settled view has none in flight
               const p = e.runtime.open(source, ctx).then((o) =>
-                on === 'opens'
+                on === 'opens' || on === 'real'
                   ? o
                   : Object.assign(Object.create(o) as OpenedSource, {
                       read: (request: RegionRequest, signal: AbortSignal) => {

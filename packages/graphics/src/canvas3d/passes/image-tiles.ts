@@ -192,12 +192,12 @@ export namespace ImageTiles {
 
   /**
    * Copies the part `rect` (frame pixels) of a tile's RGBA pixels (`pixels`, of the tile's `outer`, rows top to bottom)
-   * into `out`, RGBA pixels of `region` of the frame (rows top to bottom)
+   * into `out`, RGBA pixels of `region` of the frame (rows top to bottom); bytes or floats (an HDR image)
    */
-  export function blit(
-    out: Uint8Array,
+  export function blit<T extends Uint8Array | Float32Array>(
+    out: T,
     region: ImageRect,
-    pixels: Uint8Array,
+    pixels: T,
     outer: ImageRect,
     rect: ImageRect,
   ): void {

@@ -11,7 +11,7 @@ import type { Canvas3DParts } from './parts.js';
 
 /** Logs a canvas's render items, memory and scene to the console (debug mode, the console stats providers) */
 export function logCanvas3DStats(parts: Canvas3DParts) {
-  const { graphics, scene, passes, hiZ } = parts;
+  const { graphics, scene, passes, hiZ, history } = parts;
   const items = scene.renderables.map((r) => ({
     drawCount: r.values.drawCount.ref.value,
     instanceCount: r.values.instanceCount.ref.value,
@@ -61,7 +61,8 @@ export function logCanvas3DStats(parts: Canvas3DParts) {
         renderables: `${(scene.renderables.reduce((sum, r) => sum + r.getByteCount(), 0) / 1024 / 1024).toFixed(3)} MiB`,
         passes: {
           draw: `${(passes.draw.getByteCount() / 1024 / 1024).toFixed(3)} MiB`,
-          illumination: `${(passes.illumination.getByteCount() / 1024 / 1024).toFixed(3)} MiB`,
+          illumination: `${((passes.illumination?.getByteCount() ?? 0) / 1024 / 1024).toFixed(3)} MiB`,
+          history: `${(history.getByteCount() / 1024 / 1024).toFixed(3)} MiB`,
           pick: `${(passes.pick.getByteCount() / 1024 / 1024).toFixed(3)} MiB`,
           hiZ: `${(hiZ.getByteCount() / 1024 / 1024).toFixed(3)} MiB`,
         },

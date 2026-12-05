@@ -7,14 +7,18 @@
 
 import { produce } from '@molstar/core/util/produce';
 import { List } from 'immutable';
-import { merge, type Observable, Subscription } from 'rxjs';
+import { merge, type Observable, skip, Subscription } from 'rxjs';
 import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
   Canvas3D,
   Canvas3DContext,
-  DefaultCanvas3DParams,
+  getCanvas3DParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { ExtensionProviders } from '@molstar/plugin/extension-kinds';
+import { getLightMode, type LightMode, lightModeProps } from '@molstar/graphics/canvas3d/light-mode';
+import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
@@ -54,6 +58,7 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
 import { fetchData } from '@molstar/core/util/data-source';
 import { isDebugMode, isProductionMode } from '@molstar/core/util/debug';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { EmptyKeyInput, type KeyInput, ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { LogEntry } from '@molstar/core/util/log-entry';
 import { objectForEach } from '@molstar/core/util/object';
@@ -297,6 +302,8 @@ export class PluginContext {
         else if (reason === 'restore') this.log.info(`Graphics context restored (${backend})`);
         else this.log.info(`Graphics backend: ${backend}`);
         this.events.canvas3d.backendChanged.next(void 0);
+        // what the device draws changed with it (`getUnsupportedReasons`)
+        this.events.canvas3d.settingsUpdated.next(void 0);
       }),
     );
   }
@@ -311,6 +318,20 @@ export class PluginContext {
 
   readonly canvas3dContext: Canvas3DContext | undefined;
   readonly canvas3d: Canvas3D | undefined;
+  /**
+   * The post-processing effects the plugin's canvas draws (`Canvas3D.effects`, the same list): those of the registered
+   * entries (`PluginRegistryEntry.canvas3d.effects`), none where no entry lists any
+   */
+  readonly canvas3dEffects = new EffectList();
+  /** The providers of the extension kinds its entries registered (`PluginRegistryEntry.kinds`), per kind */
+  readonly extensionProviders = new ExtensionProviders();
+  /**
+   * The optional passes of the canvas's context (`Canvas3DContext.Attribs.passes`, the same registry) where the plugin
+   * makes the context: those of the registered entries (`PluginRegistryEntry.canvas3d.passes`), none where no entry
+   * lists any. A context given (`initViewerAsync`) draws with its own: this is then that context's registry (what the
+   * settings show), the entries' passes not drawn
+   */
+  readonly canvas3dPasses = new PassRegistry();
   readonly layout = new PluginLayout(this);
   readonly animationLoop = new PluginAnimationLoop(this);
 
@@ -443,11 +464,92 @@ export class PluginContext {
     this.events.canvas3d.settingsUpdated.next(void 0);
   }
 
-  /** Sets the canvas context props (transparency, resolution, ...) and emits `events.canvas3d.settingsUpdated`. */
-  setCanvas3DContextProps(props: Partial<Canvas3DContext.Props>) {
-    if (!this.canvas3dContext) return;
-    this.canvas3dContext.setProps(props);
+  /**
+   * Sets the canvas props to their defaults, those of the effects it lists too (an extension's effects, not only the
+   * built-in ones: `getCanvas3DParams`), and its context's display range to its default (the light mode then the
+   * default one); emits `events.canvas3d.settingsUpdated` once
+   */
+  resetCanvas3DProps() {
+    if (!this.canvas3d) return;
+    this.canvas3d.setProps(PD.getDefaultValues(getCanvas3DParams(this.canvas3dEffects)));
+    if (this.canvas3dContext) {
+      this.setOwnContextProps({ displayRange: Canvas3DContext.Params.displayRange.defaultValue });
+    }
     this.events.canvas3d.settingsUpdated.next(void 0);
+  }
+
+  /**
+   * The light mode (`LightMode`): of the canvas's colour space and tone mapping and its context's display
+   * range; `classic` without a canvas
+   */
+  get lightMode(): LightMode {
+    if (!this.canvas3d || !this.canvas3dContext) return 'classic';
+    return getLightMode(this.canvas3d.props, this.canvas3dContext.props.displayRange);
+  }
+
+  /**
+   * Sets a light mode: its canvas props and its context's display range (`lightModeProps`), and emits
+   * `events.canvas3d.settingsUpdated` once; `custom` sets nothing. A display range it asks for that the canvas can't
+   * show is logged (`warnDisplayRange`)
+   */
+  setLightMode(mode: LightMode) {
+    const props = lightModeProps(mode);
+    if (!props || !this.canvas3d || !this.canvas3dContext) return;
+    this.canvas3d.setProps(props.canvas);
+    const before = this.canvas3dContext.props.displayRange;
+    this.setOwnContextProps(props.context);
+    if (props.context.displayRange !== before) this.warnDisplayRange(props.context.displayRange);
+    this.events.canvas3d.settingsUpdated.next(void 0);
+  }
+
+  /**
+   * The context's changes of its own (`Canvas3DContext.changed`: the display range following the screen) emitted as
+   * `settingsUpdated`; those this plugin makes are emitted once, by its setter
+   */
+  private followContextChanges(changed: Observable<unknown>) {
+    this.subs.push(
+      changed.pipe(skip(1)).subscribe(() => {
+        if (!this.settingContextProps) this.events.canvas3d.settingsUpdated.next(void 0);
+      }),
+    );
+  }
+
+  /** whether the context's props are being set by this plugin: its `changed` then not emitted again (`settingsUpdated`) */
+  private settingContextProps = false;
+  private setOwnContextProps(props: Partial<Canvas3DContext.Props>) {
+    this.settingContextProps = true;
+    try {
+      this.canvas3dContext!.setProps(props);
+    } finally {
+      this.settingContextProps = false;
+    }
+  }
+
+  /**
+   * Sets the canvas context props (transparency, resolution, ...) and emits `events.canvas3d.settingsUpdated`, unless
+   * `silent` (canvas props set right after emit it, the settings then read once, as they end up). A display range
+   * asked for that the canvas can't show is logged (`warnDisplayRange`)
+   */
+  setCanvas3DContextProps(props: Partial<Canvas3DContext.Props>, options?: { silent?: boolean }) {
+    if (!this.canvas3dContext) return;
+    const before = this.canvas3dContext.props.displayRange;
+    this.setOwnContextProps(props);
+    if (props.displayRange !== undefined && props.displayRange !== before) this.warnDisplayRange(props.displayRange);
+    if (!options?.silent) this.events.canvas3d.settingsUpdated.next(void 0);
+  }
+
+  /**
+   * Logs a display range just asked for that the canvas can't show (`Canvas3DContext.displayRange`): extended forced,
+   * or automatic on an HDR screen; not automatic on a standard screen (standard as it should be)
+   */
+  private warnDisplayRange(asked: string) {
+    const context = this.canvas3dContext;
+    if (!context || context.displayRange === 'extended') return;
+    if (asked === 'extended' || (asked === 'auto' && context.hdrScreen)) {
+      this.log.warn(
+        'The extended display range is not available here (it needs WebGPU and a browser that shows a canvas above white): showing the standard range.',
+      );
+    }
   }
 
   async initViewerAsync(canvas: HTMLCanvasElement, container: HTMLDivElement, canvas3dContext?: Canvas3DContext) {
@@ -526,6 +628,7 @@ export class PluginContext {
           {
             antialias: !(this.config.get(PluginConfig.General.DisableAntialiasing) ?? false),
             preserveDrawingBuffer: !(this.config.get(PluginConfig.General.DisablePreserveDrawingBuffer) ?? false),
+            passes: this.canvas3dPasses,
             failIfMajorPerformanceCaveat: !(this.config.get(PluginConfig.General.AllowMajorPerformanceCaveat) ?? false),
             powerPreference: this.config.get(PluginConfig.General.PowerPreference) || 'high-performance',
             handleResize: this.handleResize,
@@ -543,8 +646,15 @@ export class PluginContext {
           return false;
         }
       }
+      if (canvas3dContext.passes.set !== this.canvas3dPasses) {
+        // a context given: its passes are what the canvas draws (and the settings show)
+        (this as { canvas3dPasses: PassRegistry }).canvas3dPasses = canvas3dContext.passes.set;
+        this.subs.push(this.canvas3dPasses.changed.subscribe(() => this.events.canvas3d.settingsUpdated.next(void 0)));
+      }
       (this.canvas3dContext as Canvas3DContext) = canvas3dContext;
-      (this.canvas3d as Canvas3D) = Canvas3D.create(this.canvas3dContext!);
+      // the context's changes of its own (the display range following the screen): the settings say what is in effect
+      if (canvas3dContext.changed) this.followContextChanges(canvas3dContext.changed);
+      (this.canvas3d as Canvas3D) = Canvas3D.create(this.canvas3dContext!, {}, {}, { effects: this.canvas3dEffects });
       this.canvas3dInit.next(true);
       this.canvas3dAttached.next(this.canvas3d);
       let props = this.spec.canvas3d;
@@ -651,7 +761,7 @@ export class PluginContext {
   }
 
   clear(resetViewportSettings = false) {
-    if (resetViewportSettings) this.setCanvas3DProps(DefaultCanvas3DParams);
+    if (resetViewportSettings) this.resetCanvas3DProps();
     return PluginCommands.State.RemoveObject(this, { state: this.state.data, ref: StateTransform.RootRef });
   }
 
@@ -693,6 +803,11 @@ export class PluginContext {
   }
 
   private initBehaviorEvents() {
+    // the effects listed or not change the canvas's settings (`getCanvas3DParams`), the passes composed or not too
+    // (their settings hidden or shown)
+    const settingsUpdated = () => this.events.canvas3d.settingsUpdated.next(void 0);
+    this.subs.push(this.canvas3dEffects.changed.subscribe(settingsUpdated));
+    this.subs.push(this.canvas3dPasses.changed.subscribe(settingsUpdated));
     this.subs.push(
       merge(this.state.data.behaviors.isUpdating, this.state.behaviors.behaviors.isUpdating).subscribe((u) => {
         if (this.behaviors.state.isUpdating.value !== u) this.behaviors.state.isUpdating.next(u);

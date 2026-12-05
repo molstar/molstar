@@ -39,6 +39,9 @@ import { GraphicsShaders, getProgramDefines, resolveGeometryType } from './graph
 import { getGlslProgram, registerGlslProgram } from '../webgl/programs.js';
 import { getInstanceDataSchema } from '../webgl/render-item.js';
 import { InstanceExpansionSchema } from '../instance-expansion.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 function getIdentifiers(source: string, prefix: 'u' | 't' | 'a') {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

@@ -9,6 +9,7 @@ import { BloomParams } from '@molstar/graphics/canvas3d/passes/bloom';
 import { CasParams } from '@molstar/graphics/canvas3d/passes/cas';
 import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
 import { FxaaParams } from '@molstar/graphics/canvas3d/passes/fxaa';
+import { GlowLightParams } from '@molstar/graphics/canvas3d/passes/params';
 import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/illumination';
 import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
@@ -72,6 +73,16 @@ const transparent = [
 const pass = (id: string, description: string, props: Partial<PostprocessingProps>) =>
   renderCase(`passes/${id}`, `spacefill with ${description}`, scene(spheres, { props: postprocessing(props) }));
 
+/** every atom emissive (the glow light's gather finds light in every cell: its most work) */
+const emissiveSpheres = [{ provider: SpacefillRepresentationProvider, props: { emissive: 0.3 } }];
+const glowLight = PD.getDefaultValues(GlowLightParams);
+const glowPass = (id: string, description: string, props: Partial<PostprocessingProps>) =>
+  renderCase(
+    `passes/${id}`,
+    `spacefill, every atom emissive, with ${description}`,
+    scene(emissiveSpheres, { props: postprocessing(props) }),
+  );
+
 export const PassCases: BenchmarkCase<any>[] = [
   renderCase('passes/mesh', 'cartoon (meshes)', scene([{ provider: CartoonRepresentationProvider }])),
   renderCase('passes/spheres', 'spacefill (sphere impostors)', scene(spheres)),
@@ -97,6 +108,17 @@ export const PassCases: BenchmarkCase<any>[] = [
     scene([{ provider: GaussianSurfaceRepresentationProvider }]),
   ),
   renderCase('passes/marking', 'spacefill, everything highlighted', scene(spheres, { highlight: true })),
+  // a video frame's scene (`video/*`): cartoon and ball-and-stick at 1080p with the default postprocessing (SSAO,
+  // SMAA), one sample: what the video export renders per sample, by pass
+  renderCase(
+    'passes/video-scene',
+    'cartoon and ball-and-stick at 1920x1080, the default postprocessing',
+    scene([{ provider: CartoonRepresentationProvider }, { provider: BallAndStickRepresentationProvider }], {
+      size: { width: 1920, height: 1080 },
+      zoom: 1,
+      props: { postprocessing: PD.getDefaultValues(PostprocessingParams) },
+    }),
+  ),
   // a moving frame of temporal multi-sampling (each forced frame restarts it): the scene, its hold and compose
   renderCase(
     'passes/temporal-moving',
@@ -117,6 +139,38 @@ export const PassCases: BenchmarkCase<any>[] = [
   pass('dof', 'depth of field', { dof: { name: 'on', params: PD.getDefaultValues(DofParams) } }),
   pass('bloom', 'bloom (luminosity)', {
     bloom: { name: 'on', params: { ...PD.getDefaultValues(BloomParams), mode: 'luminosity', threshold: 0.5 } },
+  }),
+  // the glow light against SSAO's cost: the default radius (6 Å: small cells at this zoom), a wide one (the largest
+  // cells, the cheapest reduction), and beside bloom (which draws the emitters again, into a target of its own)
+  glowPass('emissive', 'no pass (the emissive spheres alone)', {}),
+  glowPass('glow-light', 'the glow light', { glowLight: { name: 'on', params: glowLight } }),
+  glowPass('glow-light-wide', 'the glow light, radius 30 Å', {
+    glowLight: { name: 'on', params: { ...glowLight, radius: 30 } },
+  }),
+  glowPass('glow-light-bloom', 'the glow light and bloom (emissive)', {
+    glowLight: { name: 'on', params: glowLight },
+    bloom: { name: 'on', params: { ...PD.getDefaultValues(BloomParams), mode: 'emissive' } },
+  }),
+  // an emissive cartoon in a transparent molecular surface (wboit): the transparent receivers' second gather, with
+  // transparency on and off
+  ...([true, false] as const).map((transparency) =>
+    renderCase(
+      `passes/glow-light-transparent${transparency ? '' : '-off'}`,
+      `emissive cartoon in a transparent molecular surface (wboit), the glow light, transparency ${transparency ? 'on' : 'off'}`,
+      scene(
+        [
+          { provider: CartoonRepresentationProvider, props: { emissive: 0.3 } },
+          { provider: MolecularSurfaceRepresentationProvider, props: { alpha: 0.5 } },
+        ],
+        {
+          transparency: 'wboit',
+          props: postprocessing({ glowLight: { name: 'on', params: { ...glowLight, transparency } } }),
+        },
+      ),
+    ),
+  ),
+  glowPass('bloom-emissive', 'bloom (emissive)', {
+    bloom: { name: 'on', params: { ...PD.getDefaultValues(BloomParams), mode: 'emissive' } },
   }),
   pass('fxaa', 'FXAA', { antialiasing: { name: 'fxaa', params: PD.getDefaultValues(FxaaParams) } }),
   pass('smaa', 'SMAA', { antialiasing: { name: 'smaa', params: PD.getDefaultValues(SmaaParams) } }),

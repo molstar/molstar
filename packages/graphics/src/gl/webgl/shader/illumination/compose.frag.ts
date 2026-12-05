@@ -158,7 +158,8 @@ void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparen
                 continue;
             }
 
-            vec2 sampleCoords = coords + vec2(float(x), float(y)) * invTexSize;
+            // within the view's rectangle (\`uBounds\`, inset by half a texel), as the post-processing compose's
+            vec2 sampleCoords = clamp(coords + vec2(float(x), float(y)) * invTexSize, uBounds.xy + 0.5 * invTexSize, uBounds.zw - 0.5 * invTexSize);
 
             vec4 sampleOutlineCombined = texture2D(tOutlines, sampleCoords);
             float sampleOpaqueDepth = unpackRGToUnitInterval(sampleOutlineCombined.gb);
@@ -284,9 +285,22 @@ void main() {
 
     #ifdef dBloomEnable
         vec4 bloom = texture2D(tBloom, coords);
+        // the glow's cover of the background by its display value (as in display, whatever the colour space)
+        float bloomCover = max(bloom.r, max(bloom.g, bloom.b));
+        // blurred in display values in linear light: decoded to light over the scene and a background composited
+        // beneath; over one left transparent (\`uBloomTransparent\`) a premultiplied glow, its colour decoded and
+        // premultiplied again by its cover (the output step's unpremultiply then gives back the display value, as
+        // without the linear colour space)
+        if (uBloomLinear) {
+            vec3 v = max(bloom.rgb, 0.0);
+            vec3 over = sRGBToLinear(vec4(v, 1.0)).rgb;
+            float a = min(bloomCover, 1.0);
+            vec3 under = a > 0.0 ? sRGBToLinear(vec4(v / a, 1.0)).rgb * a : vec3(0.0);
+            bloom.rgb = uBloomTransparent ? mix(under, over, clamp(alpha, 0.0, 1.0)) : over;
+        }
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color.rgb += bloom.rgb;
-        alpha = min(max(alpha, max(color.r, max(color.g, color.b))), 1.0);
+        alpha = min(max(max(alpha, bloomCover), max(color.r, max(color.g, color.b))), 1.0);
     #endif
 
     gl_FragColor = vec4(color.rgb, alpha);

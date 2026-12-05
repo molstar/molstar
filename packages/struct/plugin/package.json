@@ -71,6 +71,7 @@
   "dependencies": {
     "@molstar/core": "workspace:*",
     "@molstar/graphics": "workspace:*",
+    "@molstar/io": "workspace:*",
     "@molstar/model": "workspace:*",
     "@molstar/mvs": "workspace:*",
     "@molstar/plugin": "workspace:*",

@@ -13,6 +13,7 @@ import { OverlayHelper } from './overlay-helper.js';
 import { PointerHelper, PointerHelperParams } from './pointer-helper.js';
 import { ScaleLine } from './scale-line.js';
 import { ScreenHelper } from './screen-helper.js';
+import { Canvas3DLayers } from '../layers.js';
 
 export const HelperParams = {
   camera: PD.Group({
@@ -34,6 +35,8 @@ export class Helper {
   /** the scale line, in the screen layer */
   readonly scaleLine: ScaleLine;
   readonly pointer: PointerHelper;
+  /** a host's draws at the points of the frame, see `Canvas3DLayers` */
+  readonly layers = new Canvas3DLayers();
 
   constructor(graphics: GraphicsContext, scene: Scene, props: Partial<HelperProps> = {}) {
     const p = { ...DefaultHelperProps, ...props };

@@ -2,9 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { VideoControls } from '../controls.js';
 import { CustomVideoEncoder, registerEncoder, type VideoCodec } from 'mediabunny';
@@ -15,13 +16,14 @@ import { MediabunnyBackend } from '../backends/mediabunny.js';
 // Use real Mediabunny capability checks without depending on browser/platform codecs.
 // Each mode uses different dimensions because Mediabunny memoizes capability results.
 class TestEncoder extends CustomVideoEncoder {
-  static mode: 'all' | 'low' | 'profile' | 'fps' = 'all';
+  static mode: 'all' | 'low' | 'profile' | 'fps' | 'software' = 'all';
   static calls: { codec: VideoCodec; config: VideoEncoderConfig }[] = [];
   static supports(codec: VideoCodec, config: VideoEncoderConfig) {
     this.calls.push({ codec, config });
     if (this.mode === 'low') return codec === 'vp8' && config.bitrate! < 20000;
     if (this.mode === 'fps') return codec === 'avc' || (codec === 'av1' && config.framerate! <= 30);
     if (this.mode === 'profile') return codec === 'hevc' && config.codec === 'hvc1.2.4.L123.B0';
+    if (this.mode === 'software') return config.hardwareAcceleration !== 'prefer-hardware';
     return true;
   }
   init() {}
@@ -72,7 +74,21 @@ it('reuses one codec discovery across all compatible formats', async () => {
   expect(TestEncoder.calls).toHaveLength(6);
   expect(new Set(TestEncoder.calls.map((call) => call.codec)).size).toBe(6);
   const defaults = PD.getDefaultValues(params);
-  expect(defaults.codec.params.hardwareAcceleration).toBe('no-preference');
+  expect(defaults.codec.params.hardwareAcceleration).toBe('auto');
+});
+
+it('Automatic prefers a hardware encoder where there is one, else no preference', async () => {
+  const input = values('avc');
+  input.codec.params.hardwareAcceleration = 'auto';
+  expect(await MediabunnyBackend.validate({ width: 224, height: 224, fps: 30 }, input)).toBeUndefined();
+  expect(TestEncoder.calls.at(-1)!.config.hardwareAcceleration).toBe('prefer-hardware');
+  TestEncoder.mode = 'software';
+  TestEncoder.calls = [];
+  expect(await MediabunnyBackend.validate({ width: 256, height: 256, fps: 30 }, input)).toBeUndefined();
+  expect(TestEncoder.calls.map((call) => call.config.hardwareAcceleration)).toEqual([
+    'prefer-hardware',
+    'no-preference',
+  ]);
 });
 
 it('discovers and resolves an encoder which supports Low but not High quality', async () => {
@@ -116,14 +132,15 @@ it.each([
   for (const [preset] of presets) {
     expect(preset.container).toBe(container);
     expect(preset.codec.name).toBe(codec);
-    expect(preset.codec.params.hardwareAcceleration).toBe('no-preference');
+    expect(preset.codec.params.hardwareAcceleration).toBe('auto');
   }
 });
 
 it.each(['mp4', 'webm'])('keeps the selected format/codec when a preset FPS is unsupported', async (container) => {
   TestEncoder.mode = 'fps';
   const plugin = {
-    canvas3d: { resized: new Subject<void>() },
+    canvas3d: { resized: new Subject<void>(), props: { illumination: { enabled: false, maxIterations: 5 } } },
+    events: { canvas3d: { settingsUpdated: new Subject<void>() } },
     helpers: {
       viewportScreenshot: {
         getSizeAndViewport: () => ({ viewport: { width: 224, height: 224 } }),
@@ -156,5 +173,28 @@ it.each(['mp4', 'webm'])('keeps the selected format/codec when a preset FPS is u
     expect(controls.behaviors.encoder.value.canApply).toBe(true);
   } finally {
     controls.dispose();
+  }
+});
+
+it('closes a frame on the GPU the encoder refuses (a time it cannot take)', async () => {
+  class FakeVideoFrame {
+    closed = false;
+    format = 'RGBA';
+    codedWidth = 32;
+    codedHeight = 32;
+    close() {
+      this.closed = true;
+    }
+  }
+  vi.stubGlobal('VideoFrame', FakeVideoFrame);
+  const session = await MediabunnyBackend.create({ width: 288, height: 288, fps: 30 }, values('avc'));
+  try {
+    const frame = new FakeVideoFrame();
+    await expect(session.addVideoFrame!(frame as unknown as VideoFrame, Number.NaN, 1 / 30)).rejects.toThrow(
+      /timestamp/,
+    );
+    expect(frame.closed).toBe(true);
+  } finally {
+    await session.dispose();
   }
 });

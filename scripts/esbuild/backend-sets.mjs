@@ -22,3 +22,23 @@ export function getBackendSetAlias(set, target = (module) => `@molstar/graphics/
   }
   return alias;
 }
+
+/** The program modules of the passes by backend (`*.glsl-programs.ts`, `*.wgsl-programs.ts`), imported by the passes */
+const ProgramModules = { webgl: /\.glsl-programs\.(js|ts)$/, webgpu: /\.wgsl-programs\.(js|ts)$/ };
+
+/**
+ * esbuild plugin keeping only the programs of the backend set `set`: the passes' program modules of the other backend
+ * resolve to an empty module, so that a pass imported (an effect, an optional pass) bundles its shaders for the kept
+ * backend only. With `getBackendSetAlias`
+ */
+export function getBackendSetPlugin(set) {
+  if (!['webgl', 'webgpu'].includes(set)) throw new Error(`unknown backend set '${set}', expected webgl or webgpu`);
+  const other = ProgramModules[set === 'webgl' ? 'webgpu' : 'webgl'];
+  return {
+    name: 'molstar-backend-set-programs',
+    setup(build) {
+      build.onResolve({ filter: other }, (args) => ({ path: args.path, namespace: 'molstar-backend-set-stub' }));
+      build.onLoad({ filter: /.*/, namespace: 'molstar-backend-set-stub' }, () => ({ contents: '', loader: 'js' }));
+    },
+  };
+}

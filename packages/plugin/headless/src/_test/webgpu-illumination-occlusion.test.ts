@@ -127,7 +127,9 @@ async function jumps(options: {
       canvas.camera.setState({ target, position: front, up }, 0);
       await frames(frontFrames);
       const hidden = Array.from(await graphics.readRenderTarget(thickness, 0, 0, size, size));
-      illumination.restart(true);
+      // the quality adapted to the frame times from its start, as the first jump's (the forced frame restarts the
+      // rest)
+      illumination.resetQuality();
       canvas.camera.setState({ target, position: sideView, up }, 0);
       const moving = await frames(1);
       const back = Array.from(await graphics.readRenderTarget(thickness, 0, 0, size, size));

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -58,6 +59,23 @@ describe('a playing snapshot transition', () => {
     expect(times.length).toBe(ticks - 1);
     expect(times[times.length - 1]).toBeCloseTo((ticks - 1) * TickMs, 6);
     expect(counts.changed - changed).toBe(0);
+  });
+
+  it("sets each frame's canvas props, the values of effects not built in kept", async () => {
+    const env = await createPlaybackPlugin();
+    const { plugin, canvas3d } = env;
+    const a = await rawDataTree(plugin, 2, 'a');
+    const b = await rawDataTree(plugin, 2, 'b');
+    const glow = { name: 'on', params: { strength: 2 } };
+    const props = { postprocessing: { glow } } as never;
+    addTransition(plugin, [
+      { durationInMs: 100, data: a },
+      { durationInMs: 100, data: b, canvas3d: { props } },
+    ]);
+    await plugin.managers.animation.play(AnimateStateSnapshotTransition, {});
+    await play(plugin, 150);
+    const set = canvas3d.setProps.mock.calls.map((c) => c[0].postprocessing?.glow).filter((g) => g);
+    expect(set).toEqual([glow]);
   });
 
   it('does not log the timing of the frames', async () => {

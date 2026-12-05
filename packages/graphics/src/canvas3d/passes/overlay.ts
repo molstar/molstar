@@ -8,13 +8,13 @@ import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
+import type { Helper } from '../helper/helper.js';
 import type { RenderContext } from '../util.js';
 import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Frame } from '@molstar/graphics/gl/renderable';
-import type { Helper } from '../helper/helper.js';
 
 /**
  * The overlay's and the screen layer's objects culled on the GPU (a merged object culled there draws no CPU lists) for
@@ -43,6 +43,11 @@ export function prepareLayerCulls(renderer: Renderer, camera: ICamera, helper: H
  * (`ScreenCamera`).
  */
 export class OverlayPass {
+  /** whether an overlay is drawn after the image stage: the helpers', or a host's (`afterScene`, `Canvas3DLayers`) */
+  static isEnabled(helper: Helper) {
+    return helper.overlay.isEnabled || helper.screen.isEnabled || helper.layers.has('afterScene');
+  }
+
   /** the composite's target: the caller's color (`colorTexture`) with the pass's own depth, where it has one */
   private readonly composite: RenderPassAttachments;
   private readonly depthRenderbuffer: Renderbuffer;

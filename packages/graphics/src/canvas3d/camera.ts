@@ -82,6 +82,27 @@ export class Camera implements ICamera {
   scale = 1;
   minTargetDistance = 0;
 
+  private _fixedClip: { near: number; far: number } | undefined = undefined;
+  /** The near and far planes as set (`setFixedClip`), undefined where fitted to the scene */
+  get fixedClip(): Readonly<{ near: number; far: number }> | undefined {
+    return this._fixedClip;
+  }
+  /**
+   * Fixes the near and far planes (world units) instead of fitting them to the scene each update (`updateClip`): the
+   * depths of frames then compare raw across frames and with a host's drawn with the same planes; undefined fits them
+   * again. Takes effect at the next update (a frame); `far` above `near`
+   */
+  setFixedClip(clip: { near: number; far: number } | undefined) {
+    if (clip && !(clip.near > 0 && clip.far > clip.near)) {
+      throw new Error(`fixed clip planes need 0 < near < far, got ${clip.near} and ${clip.far}`);
+    }
+    const c = this._fixedClip;
+    if (c === clip || (c && clip && c.near === clip.near && c.far === clip.far)) return;
+    this._fixedClip = clip ? { near: clip.near, far: clip.far } : undefined;
+    // wakes an idle canvas; no snapshot field changed
+    this.stateChanged.next({});
+  }
+
   readonly transition: CameraTransitionManager = new CameraTransitionManager(this);
   readonly stateChanged = new BehaviorSubject<Partial<Camera.Snapshot>>(this.state);
   /** Fires whenever update() produces a changed view/projection (covers all mutations, including direct ones from controls), not a sample's jitter (`update(true)`). */
@@ -698,8 +719,10 @@ function updateClip(camera: Camera) {
   const fogNear = cameraDistance - normalizedFar * fogNearFactor;
   const fogFar = far;
 
-  camera.near = near;
-  camera.far = far;
+  // fixed by the caller (`setFixedClip`): the fog stays relative to the scene
+  const fixed = camera.fixedClip;
+  camera.near = fixed ? fixed.near * scale : near;
+  camera.far = fixed ? fixed.far * scale : far;
 
   camera.fogNear = fogNear;
   camera.fogFar = fogFar;

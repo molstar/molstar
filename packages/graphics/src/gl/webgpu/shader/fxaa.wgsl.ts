@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js';
 
 /**
  * Fast approximate anti-aliasing (FXAA 3.11 by Timothy Lottes, as explained in
@@ -13,7 +13,7 @@ import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
  */
 export const fxaa_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_wgsl('tColor')}
+${texture_read_bounded_wgsl('tColor')}
 
 override oEdgeThresholdMin: f32 = 0.0312;
 override oEdgeThresholdMax: f32 = 0.063;

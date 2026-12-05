@@ -15,24 +15,56 @@ function getTextures(d: DefineLookup) {
   const blend = d('dBlendTransparency');
   const occlusion = d('dOcclusionEnable');
   const transparentOcclusion = blend && occlusion && d('dOcclusionIncludeTransparency');
+  const transparentGlowLight = blend && d('dGlowLightEnable') && d('dGlowLightTransparent');
   const upsample = d('dOcclusionUpsample');
   return [
     'tColor',
     'tDepthOpaque',
     blend && 'tTransparentColor',
-    transparentOcclusion && 'tDepthTransparent',
+    (transparentOcclusion || transparentGlowLight) && 'tDepthTransparent',
     occlusion && !upsample && 'tSsaoDepth',
     transparentOcclusion && !upsample && 'tSsaoDepthTransparent',
     d('dShadowEnable') && 'tShadows',
     d('dOutlineEnable') && 'tOutlines',
     d('dBloomEnable') && 'tBloom',
+    d('dGlowLightEnable') && 'tGlowLight',
+    transparentGlowLight && 'tGlowLightTransparent',
   ].filter((t): t is string => !!t);
 }
 
 /**
- * Composes occlusion, shadows, outlines, blended transparency and bloom onto the scene color. Depth textures are
- * always available on WebGPU, so the opaque depth is never packed. The texture reads and the outline helper are
- * included by the variant's defines (`WgslProgram.source`).
+ * The glow light at `coords` (top-left origin) of a pixel at view distance `z`: the four nearest texels of its target
+ * (half the size, or the full: then the one) weighted bilinearly and by their distance (alpha: a part of the near to the
+ * far plane), so it does not bleed across depth edges
+ */
+const glow_light_upsample_wgsl = /* wgsl */ `
+// within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
+fn glowLightTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilinear: f32, z: f32) -> vec4<f32> {
+    let fs = vec2<f32>(size);
+    let lo = max(vec2<i32>(floor(uObject.uBounds.xy * fs)), vec2<i32>(0));
+    let hi = min(vec2<i32>(ceil(uObject.uBounds.zw * fs)) - 1, size - 1);
+    let v = textureLoad(tex, clamp(texel, lo, hi), 0);
+    let weight = bilinear / (0.001 + abs(uObject.uNear + v.a * (uObject.uFar - uObject.uNear) - z));
+    return vec4<f32>(v.rgb * weight, weight);
+}
+
+fn getGlowLight(tex: texture_2d<f32>, coords: vec2<f32>, z: f32) -> vec3<f32> {
+    let size = vec2<i32>(textureDimensions(tex));
+    let p = coords * vec2<f32>(size) - 0.5;
+    let i = vec2<i32>(floor(p));
+    let f = p - floor(p);
+    var s = glowLightTexel(tex, size, i, (1.0 - f.x) * (1.0 - f.y), z);
+    s += glowLightTexel(tex, size, i + vec2<i32>(1, 0), f.x * (1.0 - f.y), z);
+    s += glowLightTexel(tex, size, i + vec2<i32>(0, 1), (1.0 - f.x) * f.y, z);
+    s += glowLightTexel(tex, size, i + vec2<i32>(1, 1), f.x * f.y, z);
+    return select(vec3<f32>(0.0), s.rgb / s.a, s.a > 0.0);
+}
+`;
+
+/**
+ * Composes occlusion, shadows, outlines, blended transparency, bloom and the glow light onto the scene color. Depth
+ * textures are always available on WebGPU, so the opaque depth is never packed. The texture reads and the outline
+ * helper are included by the variant's defines (`WgslProgram.source`).
  */
 export const postprocessing_wgsl = (d: DefineLookup) => /* wgsl */ `
 ${depth_wgsl}
@@ -49,6 +81,8 @@ fn getViewZ(depth: f32) -> f32 {
     #endif
 }
 
+${d('dGlowLightEnable') ? glow_light_upsample_wgsl : ''}
+
 fn isBackground(depth: f32) -> bool {
     // the far plane (depth is reversed), packed or raw
     return depth == 0.0;
@@ -56,6 +90,27 @@ fn isBackground(depth: f32) -> bool {
 
 fn getFogFactor(depth: f32) -> f32 {
     return smoothstep(uObject.uFogNear, uObject.uFogFar, abs(getViewZ(depth)));
+}
+
+fn bloomDecode(x: vec3<f32>) -> vec3<f32> {
+    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+}
+
+// the bloom, blurred in display values, decoded to linear light (uBloomLinear): over the scene (its \`alpha\`) and a
+// background composited beneath light added; over one left transparent (\`uBloomTransparent\`) a premultiplied glow,
+// its colour decoded and premultiplied again by its cover (the output step's unpremultiply then gives back the display
+// value, as without the linear colour space)
+fn bloomFromDisplay(c: vec3<f32>, alpha: f32) -> vec3<f32> {
+    if (uObject.uBloomLinear == 0u) {
+        return c;
+    }
+    let x = max(c, vec3<f32>(0.0));
+    if (uObject.uBloomTransparent == 0u) {
+        return bloomDecode(x);
+    }
+    let a = min(max(x.r, max(x.g, x.b)), 1.0);
+    let under = select(vec3<f32>(0.0), bloomDecode(x / max(a, 1e-6)) * a, a > 0.0);
+    return mix(under, bloomDecode(x), clamp(alpha, 0.0, 1.0));
 }
 
 @fragment
@@ -68,7 +123,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #if defined(dBlendTransparency)
         var blendTransparency = true;
         var transparentColor = read_tTransparentColor(coords);
-        #if defined(dOcclusionEnable) && defined(dOcclusionIncludeTransparency)
+        #if defined(dOcclusionEnable) && defined(dOcclusionIncludeTransparency) || defined(dGlowLightEnable) && defined(dGlowLightTransparent)
             let transparentDepth = unpackRGBAToDepthWithAlpha(read_tDepthTransparent(coords)).x;
         #endif
     #endif
@@ -115,6 +170,20 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     #endif
 
+    #if defined(dGlowLightEnable)
+        // the light emissive objects cast on the opaque scene (fogged in its pass), not on the background
+        if (!isBackground(opaqueDepth)) {
+            color = vec4<f32>(color.rgb + getGlowLight(tGlowLight, coords, abs(getViewZ(opaqueDepth))), color.a);
+        }
+        // and on the transparent front surface, by its coverage (premultiplied), before the blend
+        #if defined(dBlendTransparency) && defined(dGlowLightTransparent)
+            if (!isBackground(transparentDepth)) {
+                let light = getGlowLight(tGlowLightTransparent, coords, abs(getViewZ(transparentDepth)));
+                transparentColor = vec4<f32>(transparentColor.rgb + light * transparentColor.a, transparentColor.a);
+            }
+        #endif
+    #endif
+
     // outline needs to be handled after occlusion and shadow to keep them clean
     #if defined(dOutlineEnable)
         let outline = getOutline(coords);
@@ -150,9 +219,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #endif
 
     #if defined(dBloomEnable)
-        let bloom = read_tBloom(coords);
+        let bloomDisplay = read_tBloom(coords);
+        // the glow's cover of the background by its display value (as in display, whatever the colour space)
+        let bloomCover = max(bloomDisplay.r, max(bloomDisplay.g, bloomDisplay.b));
+        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb, color.a), 0.0);
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
-        color = vec4<f32>(color.rgb + bloom.rgb, min(max(color.a, max(color.r + bloom.r, max(color.g + bloom.g, color.b + bloom.b))), 1.0));
+        color = vec4<f32>(color.rgb + bloom.rgb, min(max(max(color.a, bloomCover), max(color.r + bloom.r, max(color.g + bloom.g, color.b + bloom.b))), 1.0));
     #endif
 
     return color;

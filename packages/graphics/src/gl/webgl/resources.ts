@@ -7,7 +7,7 @@
 
 import { Subject } from 'rxjs';
 import type { SegmentedArray } from '../segmented-array.js';
-import { type ProgramProps, createProgram, type Program } from './program.js';
+import { type ProgramProps, createFailedProgram, createProgram, type Program } from './program.js';
 import { type ShaderType, createShader, type Shader, type ShaderProps } from './shader.js';
 import { type GLRenderingContext, isWebGL2 } from './compat.js';
 import { createFramebuffer } from './framebuffer.js';
@@ -27,6 +27,14 @@ import { createReferenceCache, type ReferenceItem } from '@molstar/core/util/ref
 import type { WebGLParameters } from './context.js';
 import type { GraphicsStats } from '../stats.js';
 import { hashString, hashFnv32a } from '@molstar/core/data/util';
+import {
+  getRuntimeProgramSources,
+  onRuntimeProgramRemoved,
+  type ProgramStatus,
+  ProgramStatusCompiling,
+  ProgramStatusReady,
+  ProgramStatusUnused,
+} from '../runtime-program.js';
 import type { DefineValues, ShaderCode } from '../shader-code.js';
 import type { RenderableSchema } from '../renderable/schema.js';
 import { asGLRenderbuffer, createRenderbuffer, type GLRenderbuffer } from './renderbuffer.js';
@@ -107,6 +115,8 @@ export interface WebGLResources extends GraphicsResources {
   elements: (array: ElementsType | SegmentedArray, usageHint?: UsageHint) => ElementsBuffer;
   pixelPack: (format: TextureFormat, type: TextureType) => PixelPackBuffer;
   program: (defineValues: DefineValues, shaderCode: ShaderCode, schema: RenderableSchema) => Program;
+  /** Where the programs of `shaderCode` are (`GraphicsContext.getProgramStatus`): finalized here where linked */
+  getProgramStatus: (shaderCode: ShaderCode) => ProgramStatus;
   shader: (type: ShaderType, source: string) => Shader;
   texture: (kind: TextureKind, format: TextureFormat, type: TextureType, filter: TextureFilter) => GLTexture;
   /** a framebuffer of the backend (render pass attachments draw with one each, the WebGL compute its own) */
@@ -135,6 +145,11 @@ export interface WebGLResources extends GraphicsResources {
   ) => VertexArray;
 
   destroy: () => void;
+  /**
+   * Lets go of what holds the resources from outside (the runtime programs' listener), without destroying them: a lost
+   * context's, whose objects are gone with it (`destroy({ lost: true })`), so that it can be collected
+   */
+  detach: () => void;
 }
 
 export function createResources(
@@ -185,16 +200,17 @@ export function createResources(
   function wrap<T extends Resource>(name: ResourceName, resource: T) {
     sets[name].add(resource);
     stats.resourceCounts[name] += 1;
-    return {
-      ...resource,
-      destroy: () => {
-        if (!sets[name].has(resource)) return;
-        // deleting objects of a lost context through the restored `gl` is an error (INVALID_OPERATION)
-        if (!isLost()) resource.destroy();
-        sets[name].delete(resource);
-        stats.resourceCounts[name] -= 1;
-      },
+    // the resource's properties as they are, getters too (a spread would read them once: a texture's `type` after
+    // `setType` is a getter's), only `destroy` replaced
+    const wrapped = Object.defineProperties({} as T, Object.getOwnPropertyDescriptors(resource));
+    wrapped.destroy = () => {
+      if (!sets[name].has(resource)) return;
+      // deleting objects of a lost context through the restored `gl` is an error (INVALID_OPERATION)
+      if (!isLost()) resource.destroy();
+      sets[name].delete(resource);
+      stats.resourceCounts[name] -= 1;
     };
+    return wrapped;
   }
 
   const shaderCache = createReferenceCache(
@@ -257,6 +273,33 @@ export function createResources(
     return hashes;
   }
 
+  /** the programs by name (`ShaderCode.name`), for their status (`getProgramStatus`) */
+  const programsByName = new Map<string, Set<Program>>();
+  const programNames = new Map<Program, string>();
+  /** what a program of a name could not be made of (its source not preprocessed: a directive it does not know) */
+  const programFailures = new Map<string, string>();
+  // a runtime program removed (its last use released): its failure forgotten with it; its linked programs stay in the
+  // cache as every program does, reused where its sources come back (one `ShaderCode` per runtime program)
+  const removeRuntimePrograms = onRuntimeProgramRemoved((name) => programFailures.delete(name));
+
+  function getProgramStatus(shaderCode: ShaderCode): ProgramStatus {
+    const failure = programFailures.get(shaderCode.name);
+    if (failure !== undefined) return { state: 'error', errors: [{ message: failure }] };
+    const programs = programsByName.get(shaderCode.name);
+    if (!programs || programs.size === 0) return ProgramStatusUnused;
+    let compiling = false;
+    for (const p of programs) {
+      // linked in the background (parallel compile): finalized once done, without waiting
+      if (!p.isCompiled() || !p.finalize(false)) {
+        compiling = true;
+        continue;
+      }
+      const errors = p.getErrors();
+      if (errors) return { state: 'error', errors };
+    }
+    return compiling ? ProgramStatusCompiling : ProgramStatusReady;
+  }
+
   const programCache = createReferenceCache(
     (props: ProgramProps) => {
       const array = [props.shaderCode.id];
@@ -272,14 +315,41 @@ export function createResources(
       return hashFnv32a(array).toString();
     },
     (props: ProgramProps) => {
-      const program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
+      let program: Program;
+      try {
+        program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
+      } catch (e) {
+        if (!getRuntimeProgramSources(props.shaderCode.name)) throw e;
+        // its status (`getProgramStatus`), not a throw: a runtime program's code is not the app's to fix at runtime, and
+        // its render item is made as any (a failed program never draws)
+        const message = e instanceof Error ? e.message : String(e);
+        programFailures.set(props.shaderCode.name, message);
+        const variant = (props.defineValues.dRenderVariant?.ref.value || '') as string;
+        program = createFailedProgram(variant, [{ message }]);
+      }
       if (program.variant !== 'compute') {
         pendingPrograms.add(program);
+      } else if (getRuntimeProgramSources(props.shaderCode.name)) {
+        // a runtime program's compile is pending work: drawn once compiled (an image pass waits), no frame blocks on it
+        trackCompiling(program);
       }
-      return wrap('program', program);
+      const wrapped = wrap('program', program);
+      const { name } = props.shaderCode;
+      let named = programsByName.get(name);
+      if (!named) programsByName.set(name, (named = new Set()));
+      named.add(wrapped);
+      programNames.set(wrapped, name);
+      return wrapped;
     },
     (program: Program) => {
       pendingPrograms.delete(program);
+      const name = programNames.get(program);
+      if (name !== undefined) {
+        programNames.delete(program);
+        const named = programsByName.get(name);
+        named?.delete(program);
+        if (named?.size === 0) programsByName.delete(name);
+      }
       program.destroy();
     },
   );
@@ -411,6 +481,7 @@ export function createResources(
     program: (defineValues: DefineValues, shaderCode: ShaderCode, schema: RenderableSchema) => {
       return wrapCached(programCache.get({ defineValues, shaderCode, schema }));
     },
+    getProgramStatus,
     renderbuffer: (format: RenderbufferFormat, attachment: RenderbufferAttachment, width: number, height: number) => {
       return wrap('renderbuffer', createRenderbuffer(gl, format, attachment, width, height, state));
     },
@@ -538,7 +609,10 @@ export function createResources(
       return linkStatus;
     },
 
+    detach: () => removeRuntimePrograms(),
     destroy: () => {
+      removeRuntimePrograms();
+      programFailures.clear();
       clearCompiling();
       pending.clear();
       sets.attribute.forEach((r) => r.destroy());

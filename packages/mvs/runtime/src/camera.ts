@@ -1,19 +1,23 @@
 /**
- * Copyright (c) 2023-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { CameraFogParams, type Canvas3DProps, DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { TrackballControlsParams } from '@molstar/graphics/canvas3d/controls/trackball';
 import { BackgroundParams } from '@molstar/graphics/canvas3d/passes/background';
-import { BloomParams } from '@molstar/graphics/canvas3d/passes/bloom';
-import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
-import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
-import { ShadowParams } from '@molstar/graphics/canvas3d/passes/shadow';
-import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
+// the effects' params, not their passes' modules (programs and shaders the registry's entries bring where listed)
+import {
+  BloomParams,
+  DofParams,
+  OutlineParams,
+  ShadowParams,
+  SsaoParams,
+} from '@molstar/graphics/canvas3d/passes/params';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { getPluginBoundingSphere } from '@molstar/plugin/state/manager/focus-camera/focus-object';
 import { PluginCommands } from '@molstar/plugin/commands';

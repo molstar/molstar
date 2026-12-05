@@ -44,6 +44,9 @@ async function draw(viewportOutsideTarget: boolean, viewport?: (graphics: WebGPU
       tColor: ValueCell.create(white),
       uTexSize: ValueCell.create(Vec2.create(Size, Size)),
       dPackDepth: ValueCell.create(false),
+      dUnpremultiply: ValueCell.create(false),
+      dUnclamped: ValueCell.create(false),
+      dTopDown: ValueCell.create(false),
     };
     const copy = createComputeRenderable(
       graphics.createComputeRenderItem('triangles', CopyShaderCode, { ...CopySchema }, values),

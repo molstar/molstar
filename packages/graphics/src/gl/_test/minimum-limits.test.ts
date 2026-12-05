@@ -25,6 +25,9 @@ import { getWgslDefines } from '../webgpu/program.js';
 import { preprocessShader } from '../shader-preprocessor.js';
 import type { DefineValues } from '../renderable/schema.js';
 import { ValueCell } from '@molstar/core/util';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 /**
  * Everything must work with these; exceedances need a documented fallback and are listed
@@ -107,6 +110,7 @@ describe('minimum limits: uniform blocks', () => {
 const FeatureDefines: { [k: string]: string | boolean | number } = {
   dLightCount: 1,
   dColorMarker: true,
+  dLinearColor: true,
   dClipObjects: true,
   dClipVariant: 'pixel',
   dColorType: 'texture',

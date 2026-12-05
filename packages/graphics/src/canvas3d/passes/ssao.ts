@@ -18,105 +18,28 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { Camera, type ICamera } from '../camera.js';
 import { Viewport } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
-import { Color } from '@molstar/core/util/color';
 import { isTimingMode } from '@molstar/core/util/debug';
 import type { PostprocessingProps } from './postprocessing.js';
 import { PCG } from '@molstar/core/data/util/hash-functions';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PassTargets } from './pass-targets.js';
+import { SsaoParams, SsaoMultiScaleParams, MaxSamples, MaxBlurKernelSize, type SsaoProps } from './params.js';
+import { isSsaoEnabled, isTransparentSsaoEnabled } from '../effects/params.js';
+import { type OcclusionUpsampleValues, updateOcclusionUpsample } from './occlusion-upsample.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/ssao.glsl-programs.js';
+import './programs/ssao.wgsl-programs.js';
 
-/** max. array lengths in uniform blocks, see `SsaoParams` */
-const MaxSamples = 256;
-const MaxBlurKernelSize = 25;
+export { type OcclusionUpsampleValues, updateOcclusionUpsample };
 
-/** multi-scale SSAO's params, see `SsaoParams.multiScale` */
-export const SsaoMultiScaleParams = {
-  baseRadius: PD.Numeric(
-    2,
-    { min: -4, max: 20, step: 0.1 },
-    { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
-  ),
-  spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
-  reach: PD.Numeric(
-    3,
-    { min: 0.25, max: 3, step: 0.25 },
-    {
-      description:
-        'The largest level on screen, in viewport heights: levels run at full weight up to half of it and fade ' +
-        "out by it (beyond 3 most of a level's samples would fall off screen)",
-    },
-  ),
-};
+export { SsaoParams, SsaoMultiScaleParams, type SsaoProps };
 
-export const SsaoParams = {
-  samples: PD.Numeric(32, { min: 1, max: MaxSamples, step: 1 }),
-  multiScale: PD.MappedStatic(
-    'off',
-    {
-      on: PD.Group(SsaoMultiScaleParams),
-      off: PD.Group({}),
-    },
-    { cycle: true },
-  ),
-  radius: PD.Numeric(
-    5,
-    { min: 0, max: 20, step: 0.1 },
-    { description: 'Final occlusion radius is 2^x', hideIf: (p) => p?.multiScale.name === 'on' },
-  ),
-  bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
-  blurKernelSize: PD.Numeric(15, { min: 1, max: MaxBlurKernelSize, step: 2 }),
-  blurDepthBias: PD.Numeric(
-    0.5,
-    { min: 0, max: 1, step: 0.01 },
-    {
-      description:
-        'Depth difference the blur averages across; 0 turns the blur off. With multi-scale, the least: it grows ' +
-        'on sloped surfaces',
-    },
-  ),
-  resolutionScale: PD.Numeric(
-    0.5,
-    { min: 0.1, max: 1, step: 0.05 },
-    {
-      description:
-        'Resolution of the occlusion relative to the drawing buffer, at most that of CSS pixels (high pixel ratios), ' +
-        'rounded down to a power of two (1, 0.5, 0.25, ...), upsampled with the depth',
-    },
-  ),
-  color: PD.Color(Color(0x000000)),
-  transparentThreshold: PD.Numeric(0.4, { min: 0, max: 1, step: 0.05 }),
-};
-
-export type SsaoProps = PD.Values<typeof SsaoParams>;
 const DefaultResolutionScale = SsaoParams.resolutionScale.defaultValue;
-
-/** Values of passes reading the SSAO targets, which are upsampled depth-aware below the full resolution */
-export type OcclusionUpsampleValues = {
-  dOcclusionUpsample: ValueCell<boolean>;
-  uOcclusionTexSize: ValueCell<Vec2>;
-};
-
-/** Updates `values` for SSAO targets of `ssaoTexture`'s size read at `width` x `height`; true if the define changed */
-export function updateOcclusionUpsample(
-  values: OcclusionUpsampleValues,
-  ssaoTexture: Texture,
-  width: number,
-  height: number,
-) {
-  const w = ssaoTexture.getWidth();
-  const h = ssaoTexture.getHeight();
-  const size = values.uOcclusionTexSize.ref.value;
-  if (size[0] !== w || size[1] !== h) ValueCell.update(values.uOcclusionTexSize, Vec2.set(size, w, h));
-  const upsample = w !== width || h !== height;
-  if (values.dOcclusionUpsample.ref.value === upsample) return false;
-  ValueCell.update(values.dOcclusionUpsample, upsample);
-  return true;
-}
 
 /**
  * Single-scale SSAO blurs taps beyond the nearest only within this view space distance (Å), against over-blurring the
@@ -228,11 +151,11 @@ export class SsaoPass {
    */
   screenScale = 1;
   static isEnabled(props: PostprocessingProps) {
-    return props.enabled && props.occlusion.name !== 'off';
+    return isSsaoEnabled(props);
   }
 
   static isTransparentEnabled(scene: Scene, props: SsaoProps) {
-    return scene.opacityAverage < 1 && scene.transparencyMin < props.transparentThreshold;
+    return isTransparentSsaoEnabled(scene, props);
   }
 
   /** the passes' targets: the occlusion (opaque, transparent; the blur's second pass writes it back) and the blur proxy */
@@ -388,6 +311,29 @@ export class SsaoPass {
     // of their inputs)
     this.texSize = [0, 0];
     this.setSize(width, height);
+  }
+
+  /** Frees its programs, the targets and textures it made (not the depths it reads) */
+  dispose() {
+    for (const renderable of [
+      this.depthHalfRenderableOpaque,
+      this.depthQuarterRenderableOpaque,
+      this.depthHalfRenderableTransparent,
+      this.depthQuarterRenderableTransparent,
+    ]) {
+      renderable.dispose();
+    }
+    this.renderable.dispose();
+    this.blurFirstPassRenderable.dispose();
+    this.blurSecondPassRenderable.dispose();
+    this.depthHalfTargetOpaque.destroy();
+    this.depthQuarterTargetOpaque.destroy();
+    this.depthHalfTargetTransparent.destroy();
+    this.depthQuarterTargetTransparent.destroy();
+    for (const attachments of [this.ssaoTarget, this.ssaoTransparentTarget, this.blurTarget]) attachments.destroy();
+    this.ssaoDepthTexture.destroy();
+    this.ssaoDepthTransparentTexture.destroy();
+    this.depthBlurProxyTexture.destroy();
   }
 
   getByteCount() {

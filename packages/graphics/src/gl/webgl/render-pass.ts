@@ -14,6 +14,8 @@ import type { WebGLState } from './state.js';
 export function endRenderPass(state: WebGLState) {
   if (state.inRenderPass) state.onRenderPassEnd?.();
   state.inRenderPass = false;
+  // what comes next (a read, a copy) with the state Mol* never sets at its defaults (after a host's calls)
+  state.restoreUnowned();
 }
 
 /** Throws in debug mode when drawing or clearing outside of a render pass */

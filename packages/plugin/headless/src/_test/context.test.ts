@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import { DrawPass } from '@molstar/graphics/canvas3d/passes/draw';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
@@ -49,6 +51,27 @@ describe('HeadlessPluginContext', () => {
     await plugin.init();
 
     plugin.dispose();
+  });
+
+  (hasGl ? it : it.skip)('draws the effects and passes given, as create does', { tags: ['medium'] }, async () => {
+    const effects = new EffectList();
+    const passes = new PassRegistry();
+    const plugin = new HeadlessPluginContext(
+      { gl: glModule! },
+      DefaultPluginSpec(),
+      { height: 16, width: 16 },
+      {
+        effects,
+        passes,
+      },
+    );
+    try {
+      expect(plugin.canvas3d!.effects).toBe(effects);
+      expect(plugin.canvas3dEffects).toBe(effects);
+      expect(plugin.canvas3dPasses).toBe(passes);
+    } finally {
+      plugin.dispose();
+    }
   });
 
   // the warm-up scheduled by a commit of a changed scene (a timer in Node) fired after `dispose` and planned a frame on

@@ -46,6 +46,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
 import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
 import { HiZParams } from '@molstar/graphics/canvas3d/passes/hi-z';
+import { MarkingParams } from '@molstar/graphics/canvas3d/passes/marking';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { Structure, Unit } from '@molstar/model/model/structure';
 import { CIF } from '@molstar/io/reader/cif';
@@ -67,6 +68,7 @@ import { meshBox, shapeRepr } from '../visual/scenes/primitives.js';
 import { structureRepr } from '../visual/scenes/structure.js';
 import { type BenchmarkCase, BenchmarkEnv, collectedHeap, type PathRun, waitForGpu } from './framework.js';
 import { chainGrid, exampleStructure, globuleStructure } from './structures.js';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 
 /** Drawing buffer of the render cases, at pixel scale 1 */
 export const Size = { width: 1280, height: 720 };
@@ -292,6 +294,7 @@ export async function getScene(id: string, graphics: GraphicsContext, input: Ren
         },
       },
       { warmUp: false },
+      { effects: DefaultCanvasEffects },
     );
   const canvas3d = input.bundles?.record ? withBundleRecording(graphics, create) : create();
   canvas3d.handleResize();
@@ -484,6 +487,8 @@ export async function renderFrames(id: string, graphics: GraphicsContext, input:
     // after the runs: what grew as the frames were drawn (a page store's frame slots, by what its culls needed)
     const after = graphics.resources.getByteCounts();
     notes.push(`GPU storage after the runs: ${mb(after.storageBuffer ?? 0)} MB`);
+    // the passes' targets, made as the frames draw into them (8-bit or half-float colour by what the frame needs)
+    notes.push(`GPU textures after the runs: ${mb(after.texture)} MB`);
     const c = current.setup.cpuBytes;
     if (c) {
       const kinds = (k: ByteKinds) =>
@@ -2394,6 +2399,11 @@ type MarkingVariant = {
   readonly idle?: boolean;
   /** dimming on; an unmarked transparent box (alpha 0.5) in the model's middle; multi-sampling */
   readonly extra?: 'dim' | 'transparent' | 'multi-sample';
+  /**
+   * without the marking pass (`marking.enabled` off): the marks drawn in the material (`isMaterialColorMarker`), a hover
+   * a full frame where the pass redraws over the last image
+   */
+  readonly material?: boolean;
 };
 
 const MarkingVariants: readonly MarkingVariant[] = [
@@ -2403,8 +2413,11 @@ const MarkingVariants: readonly MarkingVariant[] = [
   { marking: 'all' },
   { marking: 'hover', mode: 'redraw' },
   { marking: 'hover', mode: 'redraw', idle: true },
+  { marking: 'hover', mode: 'redraw', material: true },
+  { marking: 'hover', mode: 'redraw', idle: true, material: true },
   { marking: 'none', mode: 'rotating' },
   { marking: 'hover', mode: 'rotating' },
+  { marking: 'hover', mode: 'rotating', material: true },
 ];
 
 const MarkingExtraVariants: readonly MarkingVariant[] = (['dim', 'transparent', 'multi-sample'] as const).flatMap(
@@ -2412,6 +2425,7 @@ const MarkingExtraVariants: readonly MarkingVariant[] = (['dim', 'transparent', 
     { marking: 'hover', mode: 'redraw', extra },
     { marking: 'none', mode: 'rotating', extra },
     { marking: 'hover', mode: 'rotating', extra },
+    ...(extra === 'multi-sample' ? [{ marking: 'hover', mode: 'redraw', extra, material: true } as const] : []),
   ],
 );
 
@@ -2423,10 +2437,10 @@ const MarkingExtraVariants: readonly MarkingVariant[] = (['dim', 'transparent', 
  * those also with dimming, an unmarked transparent box and multi-sampling; on demand
  */
 export const MarkingPostsynCases: BenchmarkCase<RenderInput>[] = [undefined, 0.3].flatMap((zoom) =>
-  [...MarkingVariants, ...(zoom ? MarkingExtraVariants : [])].map(({ marking, mode, idle, extra }) =>
+  [...MarkingVariants, ...(zoom ? MarkingExtraVariants : [])].map(({ marking, mode, idle, extra, material }) =>
     renderCase(
-      `marking/postsyn-${zoom ? 'zoom' : 'whole'}-${marking}${mode ? `-${mode}` : ''}${idle ? '-idle' : ''}${extra ? `-${extra}` : ''}`,
-      `postsynstubby_2 as the viewer draws it${zoom ? `, zoomed to ${zoom} of the distance` : ''}; marked: ${marking}${mode === 'redraw' ? ', redrawn over the last image' : mode === 'rotating' ? ', rotating' : ''}${idle ? ', 300 ms apart' : ''}${extra ? `, ${extra}` : ''}`,
+      `marking/postsyn-${zoom ? 'zoom' : 'whole'}-${marking}${mode ? `-${mode}` : ''}${idle ? '-idle' : ''}${extra ? `-${extra}` : ''}${material ? '-material' : ''}`,
+      `postsynstubby_2 as the viewer draws it${zoom ? `, zoomed to ${zoom} of the distance` : ''}; marked: ${marking}${mode === 'redraw' ? (material ? ', the camera still' : ', redrawn over the last image') : mode === 'rotating' ? ', rotating' : ''}${idle ? ', 300 ms apart' : ''}${extra ? `, ${extra}` : ''}${material ? ', without the marking pass (marks in the material, a full frame per hover)' : ''}`,
       async () => {
         const list = await getPostsyn();
         const particle = (i: number) => Particle.Loci(list, OrderedSet.ofSingleton((i * 7919) % list.count));
@@ -2460,6 +2474,7 @@ export const MarkingPostsynCases: BenchmarkCase<RenderInput>[] = [undefined, 0.3
           props: {
             hiZ: { ...PD.getDefaultValues(HiZParams), enabled: true },
             ...(extra === 'dim' && { renderer: { ...renderer, dimStrength: 0.5 } }),
+            ...(material && { marking: { ...PD.getDefaultValues(MarkingParams), enabled: false } }),
           },
         };
       },

@@ -6,7 +6,7 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCodeCatalog, StructCodeCatalog } from '../codes.js';
@@ -20,8 +20,8 @@ function files(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) files(p, out);
-    // with `/` on every platform: the filters below match `/_test/` (Windows joins with `\`)
-    else if (p.endsWith('.ts')) out.push(p.split(sep).join('/'));
+    // with `/` (Windows' `join` writes `\`): the filters below match folders by `/`
+    else if (p.endsWith('.ts')) out.push(p.replace(/\\/g, '/'));
   }
   return out;
 }
