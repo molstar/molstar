@@ -218,10 +218,11 @@ into the other):
 - **Invariants** (`normalize`, the main area's rule one level down): exactly one `content` in a region with a tree, none
   outside it, put back at the left when lost; the node holding it takes the rest; a tree that is only the content is
   none; panes are at least `MinPaneSize` (64: a strip above the content is a few rows, not a panel).
-- **Sizes within the main area** (`setArea`, `resize` of a pane): in each split, the sized panes leave the one taking
-  the rest its least (its even share of the room, at most `MinMainSize`); over it, the pane being resized (and its grid
-  peers) gives way first, then the rest shrink in proportion, each at least `MinPaneSize`. Why: a main area made smaller
-  must not squeeze the content to nothing; a lined-up grid shrinks line by line and stays one.
+- **Sizes within the main area** (every layout write: `setArea`, `resize`, `split`, `move`, a restore; `clampRegion`
+  runs in `ShellModel`'s one write path): in each split, the sized panes leave the one taking the rest its least (its
+  even share of the room, at most `MinMainSize`); over it, the pane being resized (and its grid peers) gives way first,
+  then the rest shrink in proportion, each at least `MinPaneSize`. Why: a main area made smaller must not squeeze the
+  content to nothing; a lined-up grid shrinks line by line and stays one.
 - **Canvas views** (`ShellViewDef.canvas`): a canvas, not a panel: alone in its pane it has no header (the frame is
   named by its title); with tabs, its tabs. One canvas a stage view or viewports of one canvas is the app's choice (a
   page has about 16 WebGL contexts); the shell only gives each its body and size.
@@ -355,6 +356,15 @@ keeps its state (a canvas is not rebuilt).
   column. The rail group's frame has the rail header (`styles §8`); a **lower group** (any group not at the rail) shows
   a 32 px header with a row of labelled tabs when it has several views (a `tablist`; a press on the open tab folds the
   group to its header), its title otherwise.
+- **A group with nowhere to fold to does not fold** (`canFold`): the right column's groups fold to the rail's strip, any
+  other to its header beside an open group of its column; a group with neither would show nothing and nothing would open
+  it. Its press on the open tab does nothing, `collapse` on it is refused, and a stored layout that holds it folded is
+  restored unfolded (`unfoldStranded`). Until the edge fold (D2) draws a strip for it. Why: a folded group alone
+  vanished from the layout for good.
+- **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
+  follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
+  still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
+  without its body.
 - The view menu (`viewMenu`) of a docked view: Float, Split below (its group has another view), Move up / Move down (in
   a column), Dock right (any view not in the right group), Move to each open window, Hide (single: `close`), Reset
   layout.
