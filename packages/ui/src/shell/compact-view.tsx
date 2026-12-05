@@ -95,11 +95,11 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   placement="sheet"
                   onClose={
                     s.kind === 'card'
-                      ? () => shell.close(s.ref)
+                      ? () => shell.close(s.ref, { by: 'person' })
                       : s.kind === 'window'
                         ? () => {
                             picked.set(undefined);
-                            shell.close(s.ref);
+                            shell.close(s.ref, { by: 'person' });
                           }
                         : () => picked.set(undefined)
                   }

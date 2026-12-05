@@ -24,11 +24,12 @@ export function shellCommands<Ctx = unknown>(
     mainNode(shell.layout.value).root || findView(shell.layout.value, shell.activePane.value)?.window
       ? true
       : t.onePane;
-  // The layout commands (docking L1, Locks): refused while the layout is locked; run by the person (no origin, or
-  // `person`), the person's operation.
-  const unlocked = () => (shell.locked.value ? t.layoutLocked : true);
+  // Who runs a command (docking L1, Whose moves the locks govern): the person when the run says so (the command
+  // manager's menu, palette and keys pass `origin: 'person'`), else the app (no origin: its own call).
   const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
-    !options?.origin || options.origin === 'person' ? 'person' : 'app';
+    options?.origin === 'person' ? 'person' : 'app';
+  // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
+  const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -95,8 +96,9 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'layout-grid',
       alias: ['grid', 'tile panes'],
-      when: () => (shell.locked.value ? t.layoutLocked : mainNode(shell.layout.value).root ? true : t.onePane),
+      when: () => (mainNode(shell.layout.value).root ? true : t.onePane),
       run: (_args, _ctx, _signal, options) => {
+        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
         shell.arrangeGrid(undefined, { by: by(options) });
         return { message: t.gridMessage };
       },
@@ -132,8 +134,8 @@ export function shellCommands<Ctx = unknown>(
       title: t.resetLayoutTitle,
       category,
       icon: 'list-restart',
-      when: unlocked,
       run: (_args, _ctx, _signal, options) => {
+        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
         shell.resetLayout({ by: by(options) });
         return { message: t.layoutResetMessage };
       },

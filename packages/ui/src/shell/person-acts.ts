@@ -89,6 +89,8 @@ export class PersonActs {
       const before = this.#before;
       this.#before = undefined;
       if (!before || this.#host.layout.value === before.layout || !this.#depth) return;
+      // a write of the same value (a drag's last frame after its release) is no step
+      if (JSON.stringify(this.#host.persisted()) === JSON.stringify(before.kept)) return;
       this.#steps.push(before.kept);
       if (this.#steps.length > this.#depth) this.#steps.shift();
       this.#canUndo.set(true);

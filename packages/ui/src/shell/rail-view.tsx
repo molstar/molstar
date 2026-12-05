@@ -184,7 +184,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                         id: e.id,
                         label: e.view ? e.view.def.title : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
-                        run: () => (e.view ? shell.select(e.view.ref) : press(e.item!, moreButton)),
+                        run: () => (e.view ? shell.select(e.view.ref, { by: 'person' }) : press(e.item!, moreButton)),
                       })),
                     );
                   }}
@@ -205,7 +205,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                 data-tip-side="left"
                 aria-label={t.hideViews}
                 data-tip={t.hideViews}
-                onClick={() => shell.toggleRail(false)}
+                onClick={() => shell.toggleRail(false, { by: 'person' })}
               >
                 <Icon name="chevrons-right" />
               </button>
@@ -240,7 +240,7 @@ export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<bo
             variant="ghost"
             icon={derive(icon, (i) => <Icon name={i} />)}
             title={shell.labels.showViews}
-            onClick={() => shell.toggleRail(true)}
+            onClick={() => shell.toggleRail(true, { by: 'person' })}
           />
         </div>
       )}

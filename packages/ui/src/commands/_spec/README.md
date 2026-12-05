@@ -315,10 +315,10 @@ by id narrows it.
 - **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
   registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
 - **The options a command reads**: `origin` (who asked; the host's names, a string here: the manager does not read it;
-  absent, the run is the menu's or a key's, a person's: the manager passes none on those paths), `gesture` (a host makes
-  runs of one gesture one history step), `onProgress({ current, max, label? })` (the command reports; the manager writes
-  it to the run's `progress` in `runs`, then calls the caller's). They reach the command as `run`'s fourth argument
-  (§2), its `signal` the run's own, `dryRun` left out.
+  on the menu's, the palette's and the keys' paths it passes `person`; absent, the caller said nothing: an app's own
+  call), `gesture` (a host makes runs of one gesture one history step), `onProgress({ current, max, label? })` (the
+  command reports; the manager writes it to the run's `progress` in `runs`, then calls the caller's). They reach the
+  command as `run`'s fourth argument (§2), its `signal` the run's own, `dryRun` left out.
 - **`endGesture(gesture, { discard? })`** ends a gesture's step now (the manager's `endGesture` option, the host's
   history: the struct runner closes the open group its runs joined): a transaction's commit calls it (§4.8), so the step
   is told at release, not at the next other run, and an unrelated later run of the same coalescing key is a step of its

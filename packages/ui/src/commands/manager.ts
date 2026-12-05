@@ -401,7 +401,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
             if (blocked) throw new Error(blocked);
           });
         },
-        runOptions: { onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
+        runOptions: { origin: 'person', onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
         onSettled: (outcome) => this.#settled(invocation, outcome),
       });
     } catch (e) {
@@ -679,7 +679,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
     }
     if (this.#cancelsFirst(command)) await this.transactions.cancelAll();
     if (this.#waitsForEdits(command)) await this.transactions.idle();
-    const r = await this.#execute(command, args, {}, true);
+    // the menu's, the palette's or a key's run: the person's (commands §4.6, `origin`)
+    const r = await this.#execute(command, args, { origin: 'person' }, true);
     return r.ok ? r.result : undefined;
   }
 

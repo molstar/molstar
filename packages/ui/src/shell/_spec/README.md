@@ -564,9 +564,11 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
 - **Commands** (`shellCommands(shell, category?)`, `shell-commands.ts`): `view.expand`, `view.fullscreen`,
   `view.toggle-rail`, `view.reset-layout`, `view.undo-layout` (`mod+alt+z`; refused when there is nothing to undo) (and
   §2.1's pane commands), titled and answered in `shell.labels` (§6); the app registers them with its command manager.
-  The layout commands (`view.reset-layout`, `view.grid-panes`, `view.undo-layout`) are refused while the layout is
-  locked; run by the person (no `origin`, or `person`), they are the person's operations (§2, chosen views). Every
-  person-facing operation of the shell is a model method; these are the ones a person asks for by name.
+  The layout commands (`view.reset-layout`, `view.grid-panes`, `view.undo-layout`) run by the person
+  (`origin: 'person'`: the command manager passes it on the menu's, the palette's and the keys' paths) are the person's
+  operations (§2, chosen views), refused while the layout is locked; run with no origin they are the app's, which the
+  lock does not govern (undo is the person's only: refused while locked either way). Every person-facing operation of
+  the shell is a model method; these are the ones a person asks for by name.
 
 ## 4. Keyboard and accessibility
 

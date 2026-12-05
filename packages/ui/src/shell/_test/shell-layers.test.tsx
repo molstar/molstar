@@ -10,9 +10,10 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../../components/icon/icon.js';
-import { flush, flushFrame } from '../../dom/index.js';
+import { domView, flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { findView } from '../layout.js';
+import type { ShellViewContext, ShellViewDef } from '../shell-model.js';
 import { key, microtasks, mountShell, press, probeView, stubResizeObserver } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
@@ -367,6 +368,55 @@ describe('ShellView: windows', () => {
     flushFrame();
     flush();
     expect(rectOf(w)).toEqual({ x: r0.x + 40, y: r0.y + 30, width: r0.width + 20, height: r0.height + 20 });
+    m.dispose();
+  });
+
+  it('a window’s drag, the rail’s hide and a view’s own close are the person’s: one step each, no drag while locked', () => {
+    let close!: () => void;
+    const own: ShellViewDef = {
+      id: 'own',
+      title: 'Own',
+      icon: 'file',
+      render: domView<ShellViewContext>(({ ctx }) => {
+        close = ctx.close;
+        return <div data-own="" />;
+      }),
+    };
+    const m = mountShell([probeView('layers'), { def: own, probe: { mounts: 0, cleanups: 0 } }], { moves: 'all' });
+    m.shell.float('layers');
+    m.shell.show('own');
+    flush();
+    const w = m.win('layers')!;
+    const r0 = rectOf(w);
+    const header = w.querySelector<HTMLElement>('header')!;
+    const dragBy = (el: HTMLElement) => {
+      el.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+      el.dispatchEvent(pointer('pointermove', { x: 130, y: 120 }));
+      el.dispatchEvent(pointer('pointerup', { x: 140, y: 130 }));
+      flushFrame();
+      flush();
+    };
+    dragBy(header);
+    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 40, y: r0.y + 30 });
+    expect(m.shell.undoLayout()).toBe(true);
+    flush();
+    expect(rectOf(w)).toEqual(r0);
+    // locked: neither its title nor a grip moves it
+    m.shell.locked.set(true);
+    dragBy(header);
+    dragBy(w.querySelector<HTMLElement>('[data-edge="corner"]')!);
+    expect(rectOf(w)).toEqual(r0);
+    m.shell.locked.set(false);
+    // the rail's hide, then the view's own close: each a step
+    m.q<HTMLButtonElement>(`[aria-label="${m.shell.labels.hideViews}"]`)!.click();
+    flush();
+    expect(m.shell.railShown.value).toBe(false);
+    close();
+    expect(m.shell.hiddenViews.value).toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.hiddenViews.value).not.toContain('own');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.railShown.value).toBe(true);
     m.dispose();
   });
 

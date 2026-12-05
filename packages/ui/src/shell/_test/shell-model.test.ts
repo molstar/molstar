@@ -383,11 +383,19 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
     expect(s.mayMove('notes')).toBe(false);
     expect(s.move('notes', { kind: 'float', rect }, { by: 'person' })).toEqual({ refused: 'layoutLocked' });
     expect(s.move('notes', { kind: 'float', rect })).toBeUndefined();
+    // the person's run of a layout command is refused; the app's own run (no origin) is the app's
     const reset = shellCommands(s).find((c) => c.id === 'view.reset-layout')!;
-    expect(reset.when!(undefined)).toBe(s.labels.layoutLocked);
+    const signal = new AbortController().signal;
+    const floated = s.layout.value;
+    expect(reset.run({}, undefined, signal, { origin: 'person' })).toEqual({
+      message: s.labels.layoutLocked,
+      changed: false,
+    });
+    expect(s.layout.value).toBe(floated);
+    reset.run({}, undefined, signal);
+    expect(findView(s.layout.value, 'notes')!.window).toBeUndefined();
     s.locked.set(false);
     expect(s.mayMove('notes')).toBe(true);
-    expect(reset.when!(undefined)).toBe(true);
     expect(s.move('notes', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
   });
 
