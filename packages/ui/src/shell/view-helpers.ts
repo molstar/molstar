@@ -61,7 +61,13 @@ export function activeOf(shell: ShellModel, g: GroupNode | undefined): ViewRef |
 export function sameEntries(a: readonly RailEntry[], b: readonly RailEntry[]): boolean {
   return (
     a.length === b.length &&
-    a.every((e, i) => e.id === b[i].id && e.view?.def === b[i].view?.def && e.item === b[i].item)
+    a.every(
+      (e, i) =>
+        e.id === b[i].id &&
+        e.view?.def === b[i].view?.def &&
+        e.view?.group === b[i].view?.group &&
+        e.item === b[i].item,
+    )
   );
 }
 

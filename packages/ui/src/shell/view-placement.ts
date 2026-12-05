@@ -6,6 +6,8 @@
 
 import {
   clampRect,
+  DefaultBottomSize,
+  DefaultColumnSize,
   DefaultTopSize,
   DefaultWindowSize,
   findGroup,
@@ -28,6 +30,7 @@ import {
   isLayerHome,
   isShownHome,
   type ShellMode,
+  type ShellOptions,
   type ShellViewDef,
   type TopMode,
   UnmeasuredArea,
@@ -39,6 +42,20 @@ export interface PlacementHost {
   /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
   readonly sizes: Readonly<Record<Home, number>>;
   readonly top: TopMode;
+}
+
+/** What placing reads of the model, from its options (`sizes`, `top`) and its view registry. */
+export function placementOf(view: PlacementHost['view'], options: ShellOptions): PlacementHost {
+  const sizes = options.sizes;
+  return {
+    view,
+    sizes: {
+      left: sizes?.left ?? DefaultColumnSize,
+      right: sizes?.right ?? DefaultColumnSize,
+      bottom: sizes?.bottom ?? DefaultBottomSize,
+    },
+    top: options.top ?? 'split',
+  };
 }
 
 const isHome = (home: string): home is Home => home === 'left' || home === 'right' || home === 'bottom';
@@ -100,8 +117,9 @@ export function placeAtHome(
     l = isHome(home)
       ? moveToEdge(layout, ref, home, { id: home, size: host.sizes[home] })
       : moveView(layout, ref, { kind: 'split', node: 'main', side: 'right', size: host.sizes.right }, home);
-    // folded by its part until a view of it is shown (nothing opened it yet)
-    if (!activate) l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
+    // The default layout folds nothing at the left and the bottom (shell §2, Folds: a part's fold only by `rest`); the
+    // right group (the rail's) is folded by its part until a view of it is shown: the rail shows its buttons.
+    if (!activate && home !== 'left' && home !== 'bottom') l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
   }
   return l;
 }

@@ -330,6 +330,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the content starts where the rail's first button ends. Why: the header and the rail read as one band, the open view's
   button level with its title.
 - **A window's and a lower group's header**: `--msui-header` (32).
+- **A column folded to its edge** (`--msui-shell-edge`, shell §3.3): 28 wide, a 24 button (its 16 icon) and two pixels
+  each side; its groups a hairline apart as the rail's sections. Why 28: an icon button and its inset, the narrowest
+  strip that still names what it holds.
+- **A badge** (`--msui-shell-badge`, shell §2 badges): a pill 14 high (at least as wide) in the accent, its text 10 in
+  the accent's ink, at a button's top right, 2 out; on a tab, a rail button, an edge button and the folded bottom
+  group's button. Why the accent: a count is the one thing on a folded part that asks to be looked at.
 - **Hairlines are half a line** (`--msui-shell-line`, half `--msui-line`): the shell's parts are told apart by their
   surfaces first, a line only where two of one surface meet (the column and the rail, the rail's sections, a group under
   another, the footer). Why: the shell frames the app's content; its lines should not compete with it.

@@ -55,6 +55,8 @@ export function KeptFrame(props: {
   tabs?: Child;
   menu?: () => ReturnType<typeof viewMenu>;
   onClose?: () => void;
+  fold?: ViewFrameProps['fold'];
+  end?: ViewFrameProps['end'];
   back?: ViewFrameProps['back'];
   headerRef?: (el: HTMLElement) => void;
   /** While false, the body is hidden and paused, the header stays (a folded tab group). */
@@ -83,6 +85,8 @@ export function KeptFrame(props: {
       tabs={props.tabs}
       menu={props.menu}
       onClose={props.onClose}
+      fold={props.fold}
+      end={props.end}
       back={props.back}
       menuButton={props.bodies.ui.menuButton}
       headerRef={props.headerRef}

@@ -98,6 +98,8 @@ export function DockDrag(props: { shell: ShellModel }) {
   const at = { x: 0, y: 0 };
   /** The click the browser sends after a drop is the drag's, not the tab's (it would select or fold). */
   let swallowClick = false;
+  /** The pointer of a drag cancelled while still down: its release's click is the drag's too. */
+  let cancelled: number | undefined;
 
   const shellRoot = () => root.closest<HTMLElement>('[data-msui-shell]');
   const say = (text: string) => {
@@ -225,6 +227,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     const d = drag;
     if (!d) return;
     drag = undefined;
+    cancelled = d.pointer;
     overlay.end();
     folds.end();
     // A window moved by the drag: back where it was (no step: the layout is as it was).
@@ -331,6 +334,7 @@ export function DockDrag(props: { shell: ShellModel }) {
         if (e.pointerId !== drag.pointer || e.button !== 0) cancel(true);
         return;
       }
+      cancelled = undefined;
       // Another finger while one is pressed: not this press's.
       if (press && e.pointerId !== press.pointer) return;
       endPress();
@@ -385,12 +389,14 @@ export function DockDrag(props: { shell: ShellModel }) {
     'pointerup',
     (e) => {
       if (press && e.pointerId === press.pointer) endPress();
-      if (!drag || e.pointerId !== drag.pointer) return;
+      const wasCancelled = cancelled === e.pointerId;
+      cancelled = undefined;
+      if (!wasCancelled && (!drag || e.pointerId !== drag.pointer)) return;
       swallowClick = true;
       DomHost.setTimeout(() => {
         swallowClick = false;
       }, 0);
-      drop(e.clientX, e.clientY);
+      if (drag) drop(e.clientX, e.clientY);
     },
     { capture: true },
   );

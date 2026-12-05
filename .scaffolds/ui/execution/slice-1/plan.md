@@ -167,3 +167,5 @@ SPLIT after Gate 0; BUGS after SPLIT's merge; LAYOUT after BUGS'; FOLDS and DRAG
 FIXES after GATE 2.
 
 Re-planned 2026-12-05: Gate 0 agreed, its six questions as recommended (the authors: "we can skip foldback for this. and continue").
+
+Re-planned 2026-12-05: three lanes at once where they do not overlap (the authors: "you can run all 3 if they don't oveerlap"): D11's model and commands split from MOVE-TO into **RESETS** (fast), beside FOLDS and DRAG; MOVE-TO keeps Move to and every menu row, after FOLDS and DRAG.

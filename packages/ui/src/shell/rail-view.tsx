@@ -12,12 +12,14 @@ import { openContextMenu, openMenuBeside } from '../components/context-menu/cont
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { railGroup } from './layout.js';
+import { dockedGroups, inRightColumn, railGroup } from './layout.js';
 import { fitRail, type RailEntry, railEntries } from './rail.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
-import { menuRoot, shownViews, activeOf, sameEntries } from './view-helpers.js';
+import { BottomFoldButton, foldedPart } from './folds-view.js';
+import { Badge, badgedLabel } from './badge.js';
+import { menuRoot, shownViews, activeOf, sameEntries, sameGroup } from './view-helpers.js';
 
 /**
  * The rail (shell §3.2): the rail group's views as a vertical tab list (head, strip, foot), the app's rail items by group,
@@ -31,15 +33,28 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   const height = new State(0);
   const railNode = groupNode(shell, railGroup);
   // The rail's buttons, a new list only when they change (not at each layout write: a drag's sizes, a window's move).
+  // The column folded into the rail (shell §3.2): its lower groups' views join the rail's buttons, never a strip beside.
+  const lower = derive(
+    shell.layout,
+    (l) =>
+      railGroup(l)?.fold ? dockedGroups(l).filter((g) => g.id !== railGroup(l)!.id && inRightColumn(l, g.id)) : [],
+    (a, b) => a.length === b.length && a.every((g, i) => sameGroup(g, b[i])),
+  );
   const entries = derive(
-    [railNode, shell.absent, shell.views, shell.railItems, shell.hiddenViews],
-    (g, absent, _, items) => {
+    [railNode, lower, shell.absent, shell.views, shell.railItems, shell.hiddenViews],
+    (g, low, absent, _, items) => {
       const views = shownViews(shell, g).map((ref) => ({ ref, def: shell.view(ref)! }));
+      const column = low.flatMap((c) =>
+        shownViews(shell, c).map((ref) => ({ ref, def: shell.view(ref)!, group: c.id })),
+      );
       const tools = items.filter((i) => !absent.has(`item:${i.id}`));
-      return railEntries(views, tools);
+      return railEntries(views, tools, column);
     },
     sameEntries,
   );
+  // A view's press: a lower group's view of the folded column unfolds it on that view; else select (shows, or folds).
+  const pressView = (v: NonNullable<RailEntry['view']>) =>
+    v.group ? shell.unfold(v.group, v.ref, { by: 'person' }) : shell.select(v.ref, { by: 'person' });
   // A button is its entry's id and what it shows (a view's def, an item): a view registered anew under its id (another
   // title or icon) is a new button.
   const versions = new WeakMap<object, number>();
@@ -48,11 +63,13 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     const o = e.view?.def ?? e.item!;
     let v = versions.get(o);
     if (v === undefined) versions.set(o, (v = ++version));
-    return `${e.id}|${v}`;
+    return `${e.id}|${v}|${e.view?.group ?? ''}`;
   };
+  // The folded bottom group's button in the rail's foot (shell §3.3, `bottomFold: 'rail'`).
+  const bottom = derive(foldedPart(shell, 'bottom'), (p) => (shell.folds.bottomFold === 'rail' ? p : undefined));
   const fit = derive(
-    [entries, height],
-    (e, h) => fitRail(e, h),
+    [entries, height, bottom],
+    (e, h, b) => fitRail(e, h, b ? 2 : 1),
     (a, b) => a.step === b.step && a.hidden.size === b.hidden.size && [...a.hidden].every((id) => b.hidden.has(id)),
   );
   const active = derive([railNode, shell.absent, shell.views, shell.hiddenViews], (g) =>
@@ -82,9 +99,9 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           class={classes.railButton}
           data-rail-button=""
           data-tip-side="left"
-          aria-label={def.title}
+          aria-label={badgedLabel(t, def.title, def.badge)}
           data-tip={def.title}
-          onClick={() => shell.select(ref, { by: 'person' })}
+          onClick={() => pressView(e.view!)}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
             openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref));
@@ -98,6 +115,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           }}
         >
           <Icon name={def.icon} />
+          <Badge value={def.badge} />
         </button>
       ) as HTMLElement;
       watch([active, fit], () => {
@@ -160,10 +178,18 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       <>
         {run('head', true)}
         {run('strip', true)}
+        {run('column', true)}
         <For each={groupsOf} by={(g) => g}>
           {(g) => run(g)}
         </For>
         <div class={classes.railFoot}>
+          <Show when={bottom}>
+            {(p) => (
+              <div class={classes.railSection} data-rail-section="bottom">
+                <BottomFoldButton shell={shell} part={p} />
+              </div>
+            )}
+          </Show>
           <Show when={derive(overflow, (o) => o.length > 0)}>
             {() => (
               <div class={classes.railSection}>
@@ -184,7 +210,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                         id: e.id,
                         label: e.view ? e.view.def.title : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
-                        run: () => (e.view ? shell.select(e.view.ref, { by: 'person' }) : press(e.item!, moreButton)),
+                        run: () => (e.view ? pressView(e.view) : press(e.item!, moreButton)),
                       })),
                     );
                   }}

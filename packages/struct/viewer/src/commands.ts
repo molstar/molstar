@@ -307,7 +307,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         if (args.panel !== undefined) {
           shell.toggleRail(args.panel !== 'hidden');
           const g = railGroup(shell.layout.value);
-          if (args.panel !== 'hidden' && g) shell.collapse(g.id, args.panel === 'collapsed');
+          if (args.panel === 'collapsed' && g) shell.fold(g.id);
+          else if (args.panel !== 'hidden' && g) shell.unfold(g.id);
         }
         return {};
       },

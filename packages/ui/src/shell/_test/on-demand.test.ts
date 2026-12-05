@@ -64,7 +64,7 @@ describe('on-demand views (shell §2, hidden views)', () => {
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'snapshots' });
     expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // shown from a folded panel: closing it folds the panel again
-    s.collapse(railGroup(s.layout.value)!.id);
+    s.fold(railGroup(s.layout.value)!.id);
     s.show('story');
     s.close('story');
     expect(railGroup(s.layout.value)!.fold?.by).toBe('person');

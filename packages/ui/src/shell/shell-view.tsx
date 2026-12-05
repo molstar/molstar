@@ -35,6 +35,7 @@ import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
+import { BottomHandle, LeftEdge } from './folds-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -256,6 +257,7 @@ export function ShellView(props: ShellViewProps) {
             )
           }
         </Show>
+        <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
         <MaximizedHost shell={shell} bodies={bodies} />
         <PageHost shell={shell} bodies={bodies} />
         {props.railToggle === false ? null : <RailToggle shell={shell} compact={compact} icon={props.railToggleIcon} />}
@@ -289,6 +291,7 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   dock.style.position = 'relative';
   return (
     <>
+      <LeftEdge shell={shell} expanded={shell.expanded} />
       {dock}
       <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
       <Show

@@ -9,6 +9,8 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'badge': 'msui-shell-badge',
+  'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
   'busyCard': 'msui-shell-busyCard',
   'busyPlace': 'msui-shell-busyPlace',
@@ -20,6 +22,9 @@ export const classes = {
   'drop': 'msui-shell-drop',
   'dropFormats': 'msui-shell-dropFormats',
   'dropText': 'msui-shell-dropText',
+  'edge': 'msui-shell-edge',
+  'edgeButton': 'msui-shell-edgeButton',
+  'edgeGroup': 'msui-shell-edgeGroup',
   'grip': 'msui-shell-grip',
   'group': 'msui-shell-group',
   'layout': 'msui-shell-layout',
@@ -67,6 +72,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-shell-head-row: var(--msui-shell-button);
   --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit));
+  --msui-shell-edge: calc(7 * var(--msui-unit));
+  --msui-shell-badge: calc(3.5 * var(--msui-unit));
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
   background: var(--msui-bg);
   width: 100%;
@@ -377,6 +384,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   justify-content: center;
   align-items: center;
   display: flex;
+  position: relative;
 
   &:hover {
     background: var(--msui-control-hover);
@@ -401,6 +409,80 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-shell-caption);
+}
+
+.msui-shell-edge {
+  width: var(--msui-shell-edge);
+  min-height: 0;
+  padding-block: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset -1px 0 0 var(--msui-shell-line);
+  cursor: pointer;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  display: flex;
+}
+
+.msui-shell-edgeGroup {
+  align-self: stretch;
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex-direction: column;
+  display: flex;
+  position: relative;
+
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &:before {
+      content: "";
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      background: var(--msui-shell-line);
+      height: 1px;
+      position: absolute;
+    }
+  }
+}
+
+.msui-shell-edgeButton {
+  width: calc(6 * var(--msui-unit));
+  height: calc(6 * var(--msui-unit));
+  cursor: default;
+  position: relative;
+}
+
+.msui-shell-bottomHandle {
+  bottom: 0;
+  left: var(--msui-space-2);
+  z-index: 2;
+  padding: var(--msui-space-1) var(--msui-space-1) 0;
+  border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
+  background: var(--msui-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  display: flex;
+  position: absolute;
+}
+
+.msui-shell-badge {
+  min-width: var(--msui-shell-badge);
+  height: var(--msui-shell-badge);
+  padding-inline: var(--msui-space-1);
+  border-radius: calc(var(--msui-shell-badge) / 2);
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: var(--msui-shell-badge);
+  text-align: center;
+  pointer-events: none;
+  position: absolute;
+  top: -2px;
+  right: -2px;
 }
 
 .msui-shell-windows {
@@ -477,6 +559,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   flex: none;
   display: flex;
+  position: relative;
 
   &:hover {
     color: var(--msui-text);

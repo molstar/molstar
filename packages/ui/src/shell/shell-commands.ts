@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CommandDefinition, CommandRunOptions } from '../commands/types.js';
-import { findView, mainNode } from './layout.js';
-import type { ShellModel } from './shell-model.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
+import { findView, mainNode, placedViews, type Refusal } from './layout.js';
+import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -30,6 +31,15 @@ export function shellCommands<Ctx = unknown>(
     options?.origin === 'person' ? 'person' : 'app';
   // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
   const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
+  // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
+  const refused = (r: Refusal, title: string, nothing: string): CommandResult => ({
+    message: r.refused === 'layoutLocked' ? t.layoutLocked : r.refused === 'cannotMove' ? t.cannotMove(title) : nothing,
+    changed: false,
+  });
+  const titleOf = (ref: string) => shell.view(ref)?.title ?? ref;
+  // The view a reset-location run is about: the argument, else the active pane.
+  const refOf = (args: Readonly<Record<string, unknown>>) => String(args.ref || shell.activePane.value);
+  const layoutRows = () => shell.layouts.map((l): [string, string] => [l.id, l.label]);
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -118,6 +128,31 @@ export function shellCommands<Ctx = unknown>(
       },
     },
     {
+      // a view shown by its ref (shell §3.2, Put back): a hidden one back where it was, a folded one unfolded
+      id: 'view.show',
+      title: t.showViewTitle,
+      category,
+      icon: 'eye',
+      alias: ['put back', 'show view'],
+      params: () => {
+        const refs = [...new Set([...shell.layout.value.hidden, ...shell.views.value.keys()])].filter((r) =>
+          shell.view(r),
+        );
+        return {
+          ref: PD.Select(
+            refs[0] ?? '',
+            refs.map((r) => [r, shell.view(r)!.title] as [string, string]),
+          ),
+        };
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = typeof args.ref === 'string' ? args.ref : '';
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        shell.show(viewIdOf(ref), { key: keyOf(ref), by: by(options) });
+        return {};
+      },
+    },
+    {
       // the person's last layout step back (docking L2, Undo): a drop in the wrong place is one key back
       id: 'view.undo-layout',
       title: t.undoLayout,
@@ -134,10 +169,48 @@ export function shellCommands<Ctx = unknown>(
       title: t.resetLayoutTitle,
       category,
       icon: 'list-restart',
+      // undoable (shell §2, Persistence): the status offers Undo
       run: (_args, _ctx, _signal, options) => {
-        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
-        shell.resetLayout({ by: by(options) });
-        return { message: t.layoutResetMessage };
+        const r = shell.resetLayout({ by: by(options) });
+        return r ? refused(r, '', t.layoutUnchanged) : { message: t.layoutResetMessage, undoable: true, changed: true };
+      },
+    },
+    {
+      id: 'view.reset-location',
+      title: t.resetLocationTitle,
+      category,
+      icon: 'list-restart',
+      when: () => (shell.locked.value ? t.layoutLocked : true),
+      params: () => {
+        const views = placedViews(shell.layout.value).map((r): [string, string] => [r, titleOf(r)]);
+        return { ref: PD.Select(views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '', views) };
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = refOf(args);
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        const r = shell.resetLocation(ref, { by: by(options) });
+        return r
+          ? refused(r, titleOf(ref), t.atHome(titleOf(ref)))
+          : { message: t.locationResetMessage(titleOf(ref)), undoable: true, changed: true };
+      },
+    },
+    {
+      // one row a layout in the palette (its label), each applying that layout
+      id: 'view.layouts',
+      title: t.layoutsTitle,
+      category,
+      icon: 'layout-grid',
+      when: () => (shell.locked.value ? t.layoutLocked : shell.layouts.length ? true : t.noSuchLayout),
+      params: () => ({ id: PD.Select(shell.layouts[0]?.id ?? '', layoutRows()) }),
+      presets: () => shell.layouts.map((l) => ({ id: l.id, title: l.label, values: { id: l.id } })),
+      run: (args, _ctx, _signal, options) => {
+        const id = String(args.id ?? '');
+        const label = shell.layouts.find((l) => l.id === id)?.label ?? id;
+        const r = shell.applyLayout(id, { by: by(options) });
+        if (!r) return { message: t.layoutAppliedMessage(label), undoable: true, changed: true };
+        return r.refused === 'nowhere'
+          ? { message: t.noSuchLayout, changed: false }
+          : refused(r, label, t.layoutUnchanged);
       },
     },
   ];

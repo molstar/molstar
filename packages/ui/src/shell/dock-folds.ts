@@ -58,7 +58,7 @@ export class DockFolds {
       const o = this.#opened[i];
       if (inside(o.box, x, y) || inside(o.rail, x, y)) continue;
       this.#opened.splice(i, 1);
-      this.#shell.collapse(o.id, true);
+      this.#shell.fold(o.id);
       this.#changed();
       return;
     }
@@ -75,7 +75,7 @@ export class DockFolds {
     this.#hover = undefined;
     if (!findGroup(this.#shell.layout.value, id)?.group.fold) return;
     this.#opened.push({ id });
-    this.#shell.collapse(id, false);
+    this.#shell.unfold(id);
     this.#changed();
   }
 
@@ -91,6 +91,6 @@ export class DockFolds {
     const opened = this.#opened;
     this.#opened = [];
     this.#folded = [];
-    for (const o of opened) if (o.id !== keep) this.#shell.collapse(o.id, true);
+    for (const o of opened) if (o.id !== keep) this.#shell.fold(o.id);
   }
 }

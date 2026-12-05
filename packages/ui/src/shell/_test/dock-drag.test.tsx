@@ -363,7 +363,7 @@ describe('dock-drag: folded parts', () => {
     const m = mount();
     m.shell.splitBelow('outline');
     const lower = groupOf(m, 'outline').id;
-    m.shell.collapse(lower);
+    m.shell.fold(lower);
     flush();
     expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
     return { m, lower };

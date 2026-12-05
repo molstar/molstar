@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { DockTarget, Rect, Side, ViewMoves, ViewRef } from './layout.js';
+import type { DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -129,6 +129,11 @@ export interface ShellViewDef {
   readonly place?: 'head' | 'strip' | 'foot';
   /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */
   readonly visible?: ReadonlyState<boolean>;
+  /**
+   * A count or a short mark on its tab, its rail button and its edge button (shell §2, badges); a number is read with its
+   * title ("Issues, 3"); undefined, empty or 0 shows none.
+   */
+  readonly badge?: ReadonlyState<number | string | undefined>;
   /** Which rail buttons go under More first when the rail is too short: the higher, the sooner. */
   readonly priority?: number;
   /** In the compact layout's bar (the rest go under More there). */
@@ -236,12 +241,24 @@ export interface OpenLayer {
 
 export type ShellMode = 'desktop' | 'compact' | 'embedded';
 
+/** An arrangement of the shell the app offers by name (`ShellOptions.layouts`): its words are the app's. */
+export interface NamedLayout {
+  readonly id: string;
+  readonly label: string;
+  readonly layout: ShellLayout;
+}
+
 export interface ShellOptions {
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
   readonly mode?: 'auto' | ShellMode;
   readonly compactWidth?: number;
   /** The layout to start from (a stored one: `validateLayout` is applied); default: the right group. */
   readonly layout?: unknown;
+  /**
+   * The arrangements the app offers by name (shell §2, Persistence; `ShellModel.applyLayout`). The first is the default:
+   * what the shell starts from without `layout`, and what a reset returns to. Without them, the shell's own default.
+   */
+  readonly layouts?: readonly NamedLayout[];
   /**
    * An edge container's size when it is made (px; shell §2, homes): the left and the right column's width (default
    * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
@@ -260,6 +277,16 @@ export interface ShellOptions {
   readonly locked?: boolean;
   /** How many of the person's layout steps `undoLayout` keeps (docking L2; default 20, 0 none). */
   readonly layoutUndoDepth?: number;
+  /**
+   * Where the folded bottom group's one button is (shell §3.3): `rail` (default: in the rail's foot, nothing over the
+   * main area; the handle when there is no rail) or `handle` (a small tab at the main area's bottom edge).
+   */
+  readonly bottomFold?: 'rail' | 'handle';
+  /**
+   * Which of ✕ and the fold button ends a docked view's header (shell §3.1): `fold-last` (default) or `close-last`.
+   * Provisional: kept or removed by the authors' answer at the look of slice-1.
+   */
+  readonly headerEnd?: 'close-last' | 'fold-last';
   /** A view dragged and dropped outside every target (shell §3.10): `float` (default), a window there; `cancel`. */
   readonly dropOutside?: 'float' | 'cancel';
 }
