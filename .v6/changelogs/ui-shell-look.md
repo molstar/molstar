@@ -6,3 +6,8 @@
   for an app without one.
 - The active pane's accent line is off by default; an app names the panes that are peers (`ShellView`'s `paneMark`), and
   the line shows only while two or more of them do. A panel beside the content no longer draws it.
+- The main area's panes keep the content at its least size when a view is split or moved into it (they were clamped
+  only on a resize).
+- A docked group with nowhere to fold to no longer disappears when its open tab is pressed; a stored layout holding one
+  folded comes back unfolded.
+- A view moved back into a folded group after a layout is restored shows its body again.

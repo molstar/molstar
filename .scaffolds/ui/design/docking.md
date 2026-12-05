@@ -76,6 +76,12 @@ The layout value (`ShellLayout`, shell › 2) and its parts:
   the layout each time. A view that stands alone refuses every join both ways: a group's join guide and tab strip, the
   bottom edge when it would join the bottom group, Dock right; with the reason (`ShellLabels.standsAlone(title)`,
   "Plot stands alone"). Splits, edges, the region and a window stay offered.
+- **Whose moves the locks govern**: `moves: 'chosen'` and `locked` govern the person's ways (a drag, the layout rows,
+  Move to, the layout commands run from a menu or a key); the app's own calls (`split`, `dock`, `float`, `move`,
+  `place` from its code) still put any view where the app says, so an app's command that splits its canvas works on
+  a view the person cannot move. A view's `moves` object (where it may go: `float`, `region`, `docked`, `join`,
+  `homes`) holds for every move, the app's too: an app's call against it is refused as the person's is. Why: the
+  default `chosen` fixes the app's frame against the person, not against the app that made it.
 
 ### L2. One operation for every move
 
