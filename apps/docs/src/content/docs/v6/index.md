@@ -27,6 +27,8 @@ These are the v6 pages written so far. For everything else, see the [v5 document
 
 - The [Struct\* viewer](/struct-viewer/beta/) is the new viewer; its documentation (running it, embedding it, extending
   it) is in the [UI Storybook](/ui-storybook/), under Struct\* › Viewer › Docs.
+- [Representations](/docs/v6/representations/blob-surface/): so far the blob surface, its grouping methods and
+  parameters.
 - The [Mol\* repository](https://github.com/molstar/molstar) holds the v6 sources, with design notes and plans in its
   `.v6` folder.
 - The [v5 documentation](/docs/v5/) covers the plugin, the data access tools and the extensions as of the current

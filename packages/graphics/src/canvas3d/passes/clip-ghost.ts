@@ -20,6 +20,7 @@ import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ICamera } from '../camera.js';
 import type { PassBuilder } from './pass-builder.js';
+import { ImageTiles } from './image-tiles.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 
@@ -30,7 +31,11 @@ export const ClipGhostParams = {
   resolution: PD.Numeric(
     0.5,
     { min: 0.25, max: 1, step: 0.25 },
-    { description: 'Resolution of the ghost relative to the drawing buffer (a ghost is faint, its cost per pixel).' },
+    {
+      description:
+        'Resolution of the ghost relative to the drawing buffer, rounded down to a power of two (a ghost is faint, ' +
+        'its cost per pixel).',
+    },
   ),
 };
 export type ClipGhostProps = PD.Values<typeof ClipGhostParams>;
@@ -120,12 +125,13 @@ export class ClipGhostPass {
     this.target.setSize(w, h);
   }
 
-  /** the ghost's depth of `scene` as `camera` sees it, at `props.resolution` */
+  /** the ghost's depth of `scene` as `camera` sees it, at `props.resolution` (a power of two, `ImageTiles.reducedScale`) */
   render(b: PassBuilder, renderer: Renderer, camera: ICamera, scene: Scene, props: ClipGhostProps) {
     // resized when drawn only: a plan (`Canvas3D.prepare` with other props) leaves the target, which the illumination's
     // later iterations composite, as drawn
-    if (b.drawing) this.setScale(props.resolution);
-    const s = b.drawing ? this.scale : props.resolution;
+    const scale = ImageTiles.reducedScale(props.resolution);
+    if (b.drawing) this.setScale(scale);
+    const s = b.drawing ? this.scale : scale;
     b.begin(this.target, { label: 'clip ghost' });
     const { x, y, width, height } = camera.viewport;
     if (b.drawing) {

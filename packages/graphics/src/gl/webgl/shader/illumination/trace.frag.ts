@@ -35,7 +35,7 @@ ${common}
 
     float randomFloat(inout float state) {
         state += 0.06711056;
-        return 1.0 - hash14(vec4(gl_FragCoord.xy, float(uFrameNo), state));
+        return 1.0 - hash14(vec4(gl_FragCoord.xy + uFrameOffset, float(uFrameNo), state));
     }
 #else
     #define StateType uint
@@ -337,8 +337,10 @@ void main() {
     #if __VERSION__ == 100
         float rngState = 26699.0;
     #else
-        // initialize a random number state based on gl_FragCoord and uFrameNo
-        uint rngState = uint(uint(gl_FragCoord.x) * 1973u + uint(gl_FragCoord.y) * 9277u + uint(uFrameNo) * 26699u) | 1u;
+        // initialize a random number state based on the frame's pixel (uFrameOffset: a tile of an image's offset in
+        // it) and uFrameNo
+        vec2 framePixel = gl_FragCoord.xy + uFrameOffset;
+        uint rngState = uint(uint(framePixel.x) * 1973u + uint(framePixel.y) * 9277u + uint(uFrameNo) * 26699u) | 1u;
     #endif
 
     vec3 cameraPos = vec3(0.0, 0.0, 0.0);

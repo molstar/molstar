@@ -30,6 +30,11 @@ export interface ImageTileGrid {
   /** each side of a tile's `outer` is at most this */
   readonly maxSide: number;
   readonly overlap: number;
+  /**
+   * The period the tiles' rendered parts keep the frame's grids at (`grid`'s `align`, halved where tiles of
+   * `maxSide` cannot keep it); 1 for one tile
+   */
+  readonly align: number;
   readonly tiles: readonly ImageTile[];
 }
 
@@ -61,6 +66,16 @@ export interface TileEffects {
 }
 
 export namespace ImageTiles {
+  /**
+   * The scale a pass at a reduced resolution renders at: `scale` rounded down to a power of two (at most 1), so that its
+   * texels are whole frame pixels in a power-of-two grid a tile's aligned origin keeps; one rule for the canvas and
+   * images, whole or tiled, so that tiling never changes the look
+   */
+  export function reducedScale(scale: number): number {
+    if (!(scale < 1)) return 1;
+    return Math.pow(2, Math.floor(Math.log2(scale) + 1e-9));
+  }
+
   /**
    * Pixels per world unit at the nearest depth drawn (the near plane, or the camera's radius short of its target):
    * what an effect's world-space reach covers on screen at its widest
@@ -99,9 +114,22 @@ export namespace ImageTiles {
   /**
    * The tile grid of a `width` × `height` frame rendered on targets of at most `maxSide` a side: one tile when the frame
    * fits, else tiles whose rendered part reaches `overlap` pixels past their own on every side inside the frame, so
-   * that a screen-space effect (occlusion, outline) sees its neighborhood and the stitched frame has no seams
+   * that a screen-space effect (occlusion, outline) sees its neighborhood and the stitched frame has no seams.
+   *
+   * A rendered part's edges inside the frame are at multiples of `align` (a power of two: the coarsest grid of a pass
+   * at a reduced scale, `reducedScale`) from the frame's left and top, or from its bottom with `alignFromBottom` (where
+   * a target's texels start: its top-left on WebGPU, its bottom-left on WebGL), widening the overlap by less than
+   * `align`: a reduced target's texels are the whole frame's. Where tiles of `maxSide` cannot keep `align`, it is
+   * halved.
    */
-  export function grid(width: number, height: number, maxSide: number, overlap: number): ImageTileGrid {
+  export function grid(
+    width: number,
+    height: number,
+    maxSide: number,
+    overlap: number,
+    align = 1,
+    alignFromBottom = false,
+  ): ImageTileGrid {
     if (!(width > 0 && height > 0)) throw new Error(`ImageTiles: a frame of ${width} × ${height}`);
     if (width <= maxSide && height <= maxSide) {
       const whole = { x: 0, y: 0, width, height };
@@ -112,33 +140,45 @@ export namespace ImageTiles {
         rows: 1,
         maxSide,
         overlap: 0,
+        align: 1,
         tiles: [{ column: 0, row: 0, inner: whole, outer: whole }],
       };
     }
-    const step = maxSide - 2 * overlap;
+    // the steps are multiples of the alignment; a rendered part widens by less than it on each side
+    const stepFor = (a: number) => Math.floor((maxSide - 2 * overlap - 2 * (a - 1)) / a) * a;
+    let a = Math.max(1, align);
+    let step = stepFor(a);
+    while (a > 1 && step < a) {
+      a /= 2;
+      step = stepFor(a);
+    }
     if (step < 1) throw new Error(`ImageTiles: an overlap of ${overlap} leaves no tile within ${maxSide}`);
     const columns = Math.ceil(width / step);
     const rows = Math.ceil(height / step);
     const tiles: ImageTile[] = [];
     for (let row = 0; row < rows; ++row) {
       for (let column = 0; column < columns; ++column) {
+        // y counted from where the alignment starts, flipped to the top-left at the end
         const x = column * step;
         const y = row * step;
         const w = Math.min(step, width - x);
         const h = Math.min(step, height - y);
-        const ox = Math.max(0, x - overlap);
-        const oy = Math.max(0, y - overlap);
-        const ox1 = Math.min(width, x + w + overlap);
-        const oy1 = Math.min(height, y + h + overlap);
+        const ox = Math.max(0, Math.floor((x - overlap) / a) * a);
+        const oy = Math.max(0, Math.floor((y - overlap) / a) * a);
+        const ox1 = Math.min(width, Math.ceil((x + w + overlap) / a) * a);
+        const oy1 = Math.min(height, Math.ceil((y + h + overlap) / a) * a);
+        const iy = alignFromBottom ? height - y - h : y;
+        const oyTop = alignFromBottom ? height - oy1 : oy;
         tiles.push({
           column,
-          row,
-          inner: { x, y, width: w, height: h },
-          outer: { x: ox, y: oy, width: ox1 - ox, height: oy1 - oy },
+          row: alignFromBottom ? rows - 1 - row : row,
+          inner: { x, y: iy, width: w, height: h },
+          outer: { x: ox, y: oyTop, width: ox1 - ox, height: oy1 - oy },
         });
       }
     }
-    return { width, height, columns, rows, maxSide, overlap, tiles };
+    if (alignFromBottom) tiles.sort((p, q) => p.row - q.row || p.column - q.column);
+    return { width, height, columns, rows, maxSide, overlap, align: a, tiles };
   }
 
   /** The part of `a` inside `b`, undefined when they do not meet */

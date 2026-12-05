@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 export const background_frag = `
 precision mediump float;
 
@@ -9,6 +15,12 @@ vec3 ScreenSpaceDither(vec2 vScreenPos) {
     vec3 vDither = vec3(dot(vec2(171.0, 231.0), vScreenPos.xy));
     vDither.rgb = fract(vDither.rgb / vec3(103.0, 71.0, 97.0));
     return vDither.rgb / 255.0;
+}
+
+// the fragment in pixels of the frame (uViewport, when adjusted: a tile of an image's whole frame), so that a tile
+// dithers as the whole frame
+vec2 framePixel() {
+    return uViewportAdjusted ? gl_FragCoord.xy - uViewport.xy : gl_FragCoord.xy;
 }
 
 vec3 saturateColor(vec3 c, float amount) {
@@ -54,7 +66,7 @@ void main() {
             d = (gl_FragCoord.y / uTexSize.y) + 1.0 - (uGradientRatio * 2.0);
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, clamp(d, 0.0, 1.0)), 1.0);
-        gl_FragColor.rgb += ScreenSpaceDither(gl_FragCoord.xy);
+        gl_FragColor.rgb += ScreenSpaceDither(framePixel());
     #elif defined(dVariant_radialGradient)
         float d;
         if (uViewportAdjusted) {
@@ -63,7 +75,7 @@ void main() {
             d = distance(vec2(0.5), gl_FragCoord.xy / uTexSize) + uGradientRatio - 0.5;
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, 1.0 - clamp(d, 0.0, 1.0)), 1.0);
-        gl_FragColor.rgb += ScreenSpaceDither(gl_FragCoord.xy);
+        gl_FragColor.rgb += ScreenSpaceDither(framePixel());
     #endif
 }
 `;

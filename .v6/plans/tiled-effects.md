@@ -1,0 +1,180 @@
+# Tiled images: every effect
+
+An image past the render target's side renders as tiles (`ImagePass.getPixels`, `ImageTiles`): sub-frusta of one camera
+(`Camera.Crop`), each with an overlap, stitched. Today bloom, depth of field and illumination are refused or turned off
+(`ImagePass.untileable`, `struct.export.untileable`, `effects-off`), multi-scale occlusion is turned off by Struct\*, and
+the effects that do tile have seams the overlap does not cover. Goal: every effect tiles, and a tiled image equals the
+same frame rendered whole.
+
+## Principle
+
+**A pixel's computation depends on frame coordinates only, never on the tile's.** The whole render is the one-tile case
+of the tiled one. Three things break it today, each with its fix:
+
+1. **Tile-local coordinates**: noise and sizes keyed to `gl_FragCoord`, `uTexSize` or the viewport → a frame rect
+   (tile origin and frame size) every pass can read.
+2. **Grids and patterns that start at the tile's origin**: reduced-resolution targets, the mip chain, the 4×4 patterns →
+   tile origins aligned to the largest period, reduced sizes derived from the frame's.
+3. **Reach past the overlap**: an overlap that is the max of three effects' reaches, where the chain needs the sum of
+   all of them, and effects whose reach is a share of the frame → every pass declares its reach; what reaches past an
+   overlap budget reads a context frame (the whole frame at reduced resolution, rendered once).
+
+## Where each effect stands (audit)
+
+| Effect                   | Reach in frame pixels                                                                    | Tile-local today                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| SSAO, single scale       | `2^radius·ppu` + blur `(k/2)/s` + normals 2/s + upsample 1/s (`s` with the pixel ratio)  | bayer4 rotation on `gl_FragCoord`; `floor(W·s)` grid; `uPixelScale` per tile; clamp to the tile  |
+| SSAO, multi-scale        | up to `reach` frame heights (bounded, but a share of the frame); blur ≤ 10 CSS px        | as above, plus the half and quarter depth copies' grids                                          |
+| Shadows                  | `maxDistance·ppu`                                                                        | `screenFade` over 1/12 of the tile; a ray leaving the tile counts as lit                         |
+| Outlines                 | `round(scale·pixelRatio)` + 2 (`reach` assumes `4·ceil(scale)`)                          | none                                                                                             |
+| Marking                  | `edgeScale·pixelRatio` (≤ 3·pr) + 1 + its mask AA                                        | none                                                                                             |
+| FXAA / SMAA / CAS        | ≤ 26.5 (default) / 58.5; `2·maxSearchSteps + 4`; +1                                      | none; not counted                                                                                |
+| Bloom                    | about 580, fixed (5 levels, kernels 3–11, down to W/32)                                  | mip sizes `round`ed from the tile; the mip grid starts at the tile's origin                      |
+| Depth of field           | `(round(blurSize·pr)−1)/2·blurSpread`, ≤ ~155·pr                                         | none (focus from the scene and camera)                                                           |
+| Illumination             | unbounded: rays and bounces cross the frame; denoise ±6                                  | RNG on `gl_FragCoord` (WebGPU: tile height too); clamp to the tile; quality adapts to frame time |
+| Clip ghost, volumes      | `1/r`, `1/volumeResolutionScale`                                                         | `round`/`floor` grids; volume jitter hashed with the cropped projection's off-centre terms       |
+| Background               | 0                                                                                        | crop handled, except the ortho skybox (uncropped) and the gradient dither                        |
+| Lines, points (attenuated) | 0                                                                                      | sized by the renderer's `uViewport.w`: the tile's height                                         |
+| LOD fade                 | 0                                                                                        | 4×4 Bayer on `gl_FragCoord`                                                                      |
+| Output dither (on `modular-render-passes-pr`) | 0                                                                   | interleaved gradient noise on `gl_FragCoord`; WebGL and WebGPU origins differ                    |
+
+No pass reduces over the whole frame (no exposure or histogram); `emissiveAverage`, `opacityAverage` and the DOF focus
+are scene values, the same in every tile.
+
+## Steps
+
+Each step lands on its own and leaves tiling no worse; the equivalence test (step 1) grows with each.
+
+### 1. The equivalence test
+
+A Dawn (and WebGL headless) harness: render a fixture whole at W×H, then the same frame with `maxTargetSize` a third of
+it (tiled), compare. It reports the largest difference and the count of pixels past 1 level of 8 bits: at most 1 level
+for 99.9% of the pixels, a few levels only next to a depth discontinuity (a cropped projection rounds differently in the
+last bits, so coverage can flip at silhouettes: bit-exact is not reachable). The same bar for the effects that read the
+context (step 5): tiled and whole are one computation. Each effect parametrised over the cases that move its reach
+(pixel ratio 1, 1.5 and 2, resolution scale < 1, ortho and perspective). Quick lane: one effect, a small frame; medium:
+the sweep. It fails today for each row of the table above: the test list is the work list. Where levels move to the
+context (bloom's, SSAO's coarse ones), whole and tiled images are also compared by eye at the default settings: metrics
+alone misjudge those.
+
+Measured on Dawn (`plugin/headless`, `webgpu-image-tiles.test.ts`: 1CBS at 240², targets of 128, so 9 to 64 tiles;
+`MOLSTAR_TILES_MEASURE=1` prints each case's difference):
+
+- Within the bar: no effects (perspective, orthographic), outlines (pixel ratio 1 and 2), FXAA, sharpening, shadows,
+  both gradients (their dither within a level), depth of field at its defaults, and occlusion at a small radius (its
+  rotation and half-resolution grid start at the tile, its blur hides them).
+- Seams: occlusion at its defaults (2755 pixels, a line of 98) and multi-scale (5006, 128), both reaching past the overlap
+  (capped at 48 px here); bloom (20603, 196).
+- So far the seams are reach (steps 4–5) and bloom's grid (step 3); what step 2 fixes stays within a level where a blur
+  follows. Its cases still to add: the unblurred patterns (volume jitter, LOD fade, the illumination RNG), attenuated
+  lines and points, the ortho skybox, pixel ratio 1.5 and resolution scales below 1.
+- SMAA is not measured: its lookup textures are decoded images, Node has none (the visual tests cover it).
+
+### 2. Frame coordinates
+
+The frame comes from `Camera.Crop` (`Camera.getFrame`); each pattern keeps its own y origin (the existing patterns
+count from the bottom-left in both backends: they stay as they are on the canvas, a tile adds its offset):
+
+- Done:
+  - The renderer's global `uFrameRect`: xy what a fragment's coordinates from the target's bottom-left add to be the
+    frame's (0 but in a tile), zw the frame's size; `RenderCamera.crop` sets it. In the target's pixels: a pass at a
+    reduced scale (picking, volumes, the clip ghost) gets it scaled as its viewport is to the camera's, so attenuated
+    sizes there stay what its viewport gave. It sizes attenuated points and lines (were the tile's height: ~20k pixels
+    off, now 0 and 3) and keys the LOD fade's Bayer pattern.
+  - Shadows: `uFrameBounds` (a `bounds` window rect, the frame in uv of the target), the screen fade at the frame's
+    edges (a long-ray case: 66 pixels in a line of 8 along a tile edge, now 1).
+  - Gradient backgrounds: the dither at the frame's pixel (the background's `uViewport` is already the frame under a
+    crop): 36k pixels a level off, now 1.
+  - SSAO: `uFrameOffset`, the tile's offset in SSAO texels, keys the kernel's rotation (exact once tiles align, step 3;
+    the test's tiles happen to, so it shows no change there).
+  - Volumes: the ray jitter's noise at the frame's pixel (`uFrameRect`, at the volume's scale), varied by
+    `uViewOffset` (the projection's off-centre terms it hashed before differ per tile under a crop).
+  - Illumination: the tracer's random state at the frame's pixel (`uFrameOffset`); exact once illumination tiles
+    (step 6).
+  - The orthographic skybox's camera copies the crop, as the perspective one already did.
+- Left: the output dither (on `modular-render-passes-pr`); SSAO's `uPixelScale` (multi-scale, on `ssao-multiscale`)
+  goes with that branch. A volume at a reduced scale is exact only where a tile's origin is a whole texel (step 3).
+
+### 3. Alignment and reduced grids
+
+- Done:
+  - **Every reduced scale is a power of two, always**, rounded down (`ImageTiles.reducedScale`): SSAO's `s`
+    (`min(1, resolutionScale, 1/pixelRatio)`, so pixel ratio 1.5 gives 0.5, not 2/3), the clip ghost's `r` (0.75
+    goes), the volume scale. Why: one rule for the canvas, whole and tiled images, so tiling never changes the look;
+    rounding down never costs more; the defaults (0.5) already are. The params keep their ranges and document it.
+  - `ImageTiles.grid(…, align, alignFromBottom)`: every edge of a rendered part inside the frame on a multiple of
+    `align` from the frame's left and top, or its bottom on WebGL (a target's texels start at its bottom-left there),
+    so a reduced target's texels are the frame's and its size is `outer / 2^k` exactly. `align` is not a fixed 64 but
+    `ImagePass.tileAlign`: the coarsest grid of the passes on (SSAO `1/s`, ×4 multi-scale; volumes; the clip ghost;
+    bloom's `BloomPass.Period`, 32), 1 when none: a fixed 64 costs up to 2·63 pixels a side for nothing, and leaves no
+    tile at small targets. Halved where tiles of the target cannot keep it.
+  - Bloom's mips need nothing more: the aligned interior tiles halve exactly, and a tile at the frame's edge rounds
+    as the frame does.
+  - SSAO samples its own depth at a full-resolution pixel's center (`uSampleShift`, `(s − 1)/2` texels): at `s < 1`
+    a texel's center falls between pixels, and which one the read takes was rounding, changed by the tile's size (the
+    small-radius case: 540 pixels differed with tiles at 2-pixel multiples, 16 now; 105 before alignment).
+- Measured: occlusion at a small radius (half and quarter scale, pixel ratio 1.5) within the bar; the rest as step 1
+  (reach).
+- Left: a frame whose side is not a multiple of `1/s` has texels `W / floor(W·s)` wide, not `1/s`: the whole and the
+  tiled image differ by a fraction of a texel at the far edge. Sizing reduced targets `ceil(W·s)` with exact `1/s`
+  texels removes it (each reduced pass maps by its scale, not its target's size).
+
+### 4. Reach as a pass contract
+
+- Each pass (producer, AA, marking, ghost, volume, DOF, bloom) states `reach(props, view): number` in frame pixels,
+  `view` giving pixels per world unit at the nearest depth, the pixel ratio and the frame size. `ImageTiles.reach`,
+  `TileEffects` and `ImagePass.tileEffects` go; the overlap is the **sum** along the chain in its order.
+- With steps 2–3 this makes bloom and depth of field tileable (bounded reaches): out of `untileable`.
+- **The overlap budget is an eighth of the target's side** (`maxOverlap`, three eighths today). Why: a tile's own share of
+  what it renders is `(S − 2o)² / S²`, 56% at `S/8`, 6% at `3S/8` (about 9× the renders).
+- Multi-resolution passes split by level: **a level at scale `2^−j` with `j ≥ k` (the context's, step 5) reads the
+  context; the finer levels render in the tile** and their reach counts in the overlap. Bloom: levels 0–2 (about 70 px
+  with resampling) in the tile, levels 3–4 (the bulk of its ~580 px) from the context when `k ≤ 3`; SSAO: as step 5.
+- A single-resolution pass whose reach exceeds what is left of the budget reads the context for the part past the
+  overlap (shadows, illumination's rays).
+
+### 5. The context frame
+
+- When a frame tiles and some pass's reach exceeds the budget: render the whole frame once, uncropped, at the largest
+  power-of-two fraction that fits the target (`2^−k`), keeping what the far reads need: depth (and its half/quarter
+  levels), normals, and for illumination the shaded and colour inputs. Each tile binds it with its frame rect.
+- Reads: inside the tile's outer rect → the tile's own targets; outside it and inside the frame → the context; outside
+  the frame → as today. One `sampleFrame` helper per input, used by:
+  - **Multi-scale SSAO**: the half and quarter depth copies become a depth pyramid, and a sample reads the pyramid level
+    its spacing selects, nothing else (today: past 32 texels the half, past 64 the quarter). The whole render builds
+    every level itself; a tiled one builds the levels finer than `2^−k` per tile and takes the rest from the context.
+    Same inputs, same level choice: tiled and whole are one computation, no special case. The overlap holds every
+    level finer than the context (step 4).
+  - **Bloom**: levels 3–4 from the context (step 4).
+  - **Shadows** past the overlap: the ray continues in the context's depth.
+  - **Illumination**: a ray leaving the outer rect continues against the context's depth, normals and colour.
+- The context's memory counts in `ImagePass.getByteCount` and Struct\*'s export plan (`peakBytes`).
+
+### 6. Illumination, deterministic
+
+- RNG on frame pixels (step 2); in an image render, no adaptation to frame time (`getAdjustedProps` off: fixed `steps`,
+  `refineSteps`, `rendersPerFrame`), so every tile runs the same samples.
+- Denoise's ±6 and the compose chain count in the overlap (step 4); rays past it read the context (step 5).
+- Out of `untileable`.
+
+### 7. Removals
+
+- `ImagePass.untileable`/`untileableEffects`, Struct\*'s `struct.export.untileable` and `struct.export.effects-off`,
+  `config.export.tile.untileable`; the multi-scale occlusion stop-gap in Struct\*'s export plan. Public API: in
+  `breaking-v6-changes.md`. Spec (Struct\* Tiles, graphics passes), docs (image export), changelog entry.
+
+## Decisions
+
+- Reduced scales: powers of two, always, rounded down (step 3).
+- The whole render is the one-tile case: SSAO's coarse levels through the same pyramid (step 5).
+- Overlap budget: an eighth of the target; levels at or below the context's scale read the context (step 4).
+- Tolerance: at most 1 level for 99.9% of the pixels, a few at silhouettes, the same for the context's effects; the
+  multi-resolution tradeoffs also judged by eye (step 1).
+
+## Seen in passing
+
+- `ImagePass` renders multi-sample without `forceOn`: in `temporal` mode the helper starts at sample `-2` and
+  `planTemporalMultiSample` returns at once; check whether the export forces `'on'`, else an image in temporal mode
+  draws nothing new.
+- `ImageTiles.reach` uses `resolutionScale` where the SSAO target uses `min(1, resolutionScale, 1/pixelRatio)`, and
+  outlines ignore the pixel ratio: both too short at pixel ratio > 2; both go with step 4.

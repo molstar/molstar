@@ -35,7 +35,7 @@ export const BlobSurfaceCoreParams = {
       grid: PD.Group({}),
       clustering: PD.Group({
         iterations: PD.Numeric(
-          2,
+          1,
           { min: 1, max: 20, step: 1 },
           {
             description:
@@ -43,10 +43,20 @@ export const BlobSurfaceCoreParams = {
           },
         ),
       }),
+      emeans: PD.Group({
+        epochs: PD.Numeric(
+          2,
+          { min: 1, max: 10, step: 1 },
+          {
+            description:
+              'Number of passes over the atoms. Two come close to the best possible clustering; each costs about 1.3x a k-means iteration.',
+          },
+        ),
+      }),
     },
     {
       description:
-        'How atoms are grouped into blobs before fitting a shape to each group. "grid" bins atoms on a fixed spatial grid (fast, single pass). "clustering" refines those grid bins further via k-means, which can better separate atoms that are close in space but land on opposite sides of a bin boundary.',
+        'How atoms are grouped into blobs before fitting a shape to each group. "grid" bins atoms on a fixed spatial grid (fast, single pass). "clustering" refines those grid bins further via k-means, which can better separate atoms that are close in space but land on opposite sides of a bin boundary. "emeans" refines them via mini-batch e-means, which gets closer to the best clustering in fewer passes than k-means.',
     },
   ),
   resolution: PD.Numeric(
@@ -123,6 +133,9 @@ export function shouldUpdateBlobGeometry(newProps: BlobDensityProps, currentProp
     (newProps.blobMethod.name === 'clustering' &&
       currentProps.blobMethod.name === 'clustering' &&
       newProps.blobMethod.params.iterations !== currentProps.blobMethod.params.iterations) ||
+    (newProps.blobMethod.name === 'emeans' &&
+      currentProps.blobMethod.name === 'emeans' &&
+      newProps.blobMethod.params.epochs !== currentProps.blobMethod.params.epochs) ||
     newProps.blobShape.name !== currentProps.blobShape.name ||
     (newProps.blobShape.name === 'sphericalHarmonics' &&
       currentProps.blobShape.name === 'sphericalHarmonics' &&
@@ -188,7 +201,7 @@ async function getBlobDensityData(
     // Grid binning can split a coherent cluster across a bin boundary into smaller fragments
     // (slightly finer features); clustering merges them into rounder, slightly larger blobs.
     // Minor secondary effect.
-    const methodFactor = blobMethod.name === 'clustering' ? 1 : 0.9;
+    const methodFactor = blobMethod.name === 'grid' ? 0.9 : 1;
     // Scale the atomic-calibrated resolution by the feature-size ratio (biased finer by
     // `BlobResolutionScale`), but never go finer than the base resolution and never coarser
     // than the hard cap.
@@ -201,7 +214,12 @@ async function getBlobDensityData(
   return computeBlobSurface(ctx, position, boundary, radius, {
     blobSize,
     method: blobMethod.name,
-    clusterIterations: blobMethod.name === 'clustering' ? blobMethod.params.iterations : 0,
+    clusterIterations:
+      blobMethod.name === 'clustering'
+        ? blobMethod.params.iterations
+        : blobMethod.name === 'emeans'
+          ? blobMethod.params.epochs
+          : 0,
     shape: blobShape.name === 'sphericalHarmonics' ? 'sh' : 'ellipsoid',
     shDegree: blobShape.name === 'sphericalHarmonics' ? blobShape.params.degree : 0,
     shRegularization: blobShape.name === 'sphericalHarmonics' ? blobShape.params.regularization : 0,

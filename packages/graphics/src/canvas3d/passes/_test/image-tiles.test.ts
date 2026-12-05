@@ -48,6 +48,47 @@ describe('the tile grid', () => {
     expect([twice, none]).toEqual([0, 0]);
   });
 
+  it('keeps the frame grids of reduced passes: rendered parts at multiples of the alignment inside the frame', () => {
+    const [width, height] = [1000, 900];
+    for (const fromBottom of [false, true]) {
+      const g = ImageTiles.grid(width, height, 256, 20, 32, fromBottom);
+      expect(g.align).toBe(32);
+      expect(g.tiles.length).toBeGreaterThan(9);
+      for (const t of g.tiles) {
+        const o = t.outer;
+        expect(o.width).toBeLessThanOrEqual(256);
+        expect(o.height).toBeLessThanOrEqual(256);
+        // each edge at the frame's or on the grid: from the top-left (WebGPU's texels) or the bottom-left (WebGL's)
+        const top = fromBottom ? height - o.y : o.y;
+        const bottom = fromBottom ? height - o.y - o.height : o.y + o.height;
+        for (const e of [o.x, top, bottom]) expect(e % 32 === 0 || e === height).toBe(true);
+        expect((o.x + o.width) % 32 === 0 || o.x + o.width === width).toBe(true);
+        // the overlap at least the one asked for, inside the frame
+        expect(t.inner.x - o.x).toBeGreaterThanOrEqual(Math.min(t.inner.x, 20));
+        expect(t.inner.y - o.y).toBeGreaterThanOrEqual(Math.min(t.inner.y, 20));
+        const right = t.inner.x + t.inner.width;
+        expect(o.x + o.width - right).toBeGreaterThanOrEqual(Math.min(width - right, 20));
+        const below = t.inner.y + t.inner.height;
+        expect(o.y + o.height - below).toBeGreaterThanOrEqual(Math.min(height - below, 20));
+      }
+      const inner = g.tiles.reduce((n, t) => n + t.inner.width * t.inner.height, 0);
+      expect(inner).toBe(width * height);
+      // in reading order
+      expect(g.tiles[0].inner).toMatchObject({ x: 0, y: 0 });
+    }
+  });
+
+  it('halves the alignment where tiles of the target side cannot keep it; one tile is aligned', () => {
+    expect(ImageTiles.grid(400, 400, 128, 16, 64).align).toBe(32);
+    expect(ImageTiles.grid(100, 100, 128, 16, 64).align).toBe(1);
+  });
+
+  it('rounds reduced scales down to powers of two', () => {
+    expect([1, 2, 0.75, 0.5, 0.3, 0.25, 0.1].map(ImageTiles.reducedScale)).toEqual([
+      1, 1, 0.5, 0.5, 0.25, 0.25, 0.0625,
+    ]);
+  });
+
   it('refuses an overlap that leaves no tile, and an empty frame', () => {
     expect(() => ImageTiles.grid(100, 100, 64, 32)).toThrow(/no tile/);
     expect(() => ImageTiles.grid(0, 100, 64, 8)).toThrow(/frame/);

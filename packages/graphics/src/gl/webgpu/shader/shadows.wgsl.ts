@@ -54,8 +54,10 @@ fn getDepth(coords: vec2<f32>) -> f32 {
     return read_tDepth(coords).r;
 }
 
+// faded at the frame's edges (uFrameBounds: a tile of an image fades as the whole frame)
 fn screenFade(coords: vec2<f32>) -> f32 {
-    let c = fullCoordsToBoundsCoords(coords);
+    let f = uObject.uFrameBounds;
+    let c = (coords - f.xy) / (f.zw - f.xy);
     let fade = max(12.0 * abs(c - 0.5) - 5.0, vec2<f32>(0.0));
     return clamp(1.0 - dot(fade, fade), 0.0, 1.0);
 }

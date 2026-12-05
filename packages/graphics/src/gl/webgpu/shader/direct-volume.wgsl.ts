@@ -195,14 +195,14 @@ const GradOffset = 0.5;
 
 /**
  * The offset of a pixel's samples in [0, 1) steps, against the banding of samples at the same depths: interleaved
- * gradient noise (Jimenez 2014), varied by the projection's off-center terms (the sub-pixel offset of multi-sampling,
- * 0 otherwise) so that multi-sampling averages the noise out
+ * gradient noise (Jimenez 2014) in the frame's pixels from its bottom-left, as WebGL counts (uFrameRect: a tile of an
+ * image draws the whole frame's noise), varied by the sub-pixel offset of multi-sampling (uViewOffset, 0 otherwise) so
+ * that multi-sampling averages the noise out
  */
 fn rayJitter(fragCoord: vec2<f32>) -> f32 {
-    let noise = fract(52.9829189 * fract(dot(fragCoord, vec2<f32>(0.06711056, 0.00583715))));
-    let projection = uGlobal.uProjection;
-    let offset = vec4<f32>(projection[2].xy, projection[3].xy);
-    return fract(noise + fract(sin(dot(offset, vec4<f32>(12.9898, 78.233, 37.719, 4.581))) * 43758.5453));
+    let coord = vec2<f32>(fragCoord.x, uGlobal.uDrawingBufferSize.y - fragCoord.y) + uGlobal.uFrameRect.xy;
+    let noise = fract(52.9829189 * fract(dot(coord, vec2<f32>(0.06711056, 0.00583715))));
+    return fract(noise + fract(sin(dot(uGlobal.uViewOffset, vec2<f32>(12.9898, 78.233))) * 43758.5453));
 }
 
 /** the edge of a brick in cells, \`BrickSize\` of the direct-volume geometry */

@@ -40,7 +40,8 @@ fn fadeLod(position: vec4<f32>, modelPosition: vec3<f32>) -> bool {
     let plane = uGlobal.uCameraPlane;
     let d = (dot(plane.xyz, modelPosition) + plane.w) / uGlobal.uModelScale;
     let ta = min(smoothstep(lod.x, lod.x + lod.z, d), 1.0 - smoothstep(lod.y - lod.z, lod.y, d));
-    let coord = vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uViewOffset * 0.25;
+    // in the frame's pixels (uFrameRect): a tile of an image dithers as the whole frame
+    let coord = vec2<f32>(position.x, uGlobal.uDrawingBufferSize.y - position.y) + uGlobal.uFrameRect.xy + uGlobal.uViewOffset * 0.25;
     let thresholds = mat4x4<f32>(
         1.0 / 17.0, 9.0 / 17.0, 3.0 / 17.0, 11.0 / 17.0,
         13.0 / 17.0, 5.0 / 17.0, 15.0 / 17.0, 7.0 / 17.0,

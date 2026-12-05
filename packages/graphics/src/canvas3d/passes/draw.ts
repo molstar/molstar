@@ -33,6 +33,7 @@ import { OverlayPass } from './overlay.js';
 import { type ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
+import { ImageTiles } from './image-tiles.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 
@@ -704,7 +705,7 @@ export class DrawPass {
   ) {
     const { renderer, camera, scene, frame } = ctx;
     if (camera.disabled) return;
-    this.volumeScale = props.volumeResolutionScale;
+    this.volumeScale = ImageTiles.reducedScale(props.volumeResolutionScale);
     this.skippedDraws = this.graphics.stats.skippedDraws;
 
     const volumeRendering = scene.volumes.renderables.length > 0;

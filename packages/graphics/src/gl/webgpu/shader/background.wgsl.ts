@@ -46,6 +46,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let viewportAdjusted = uObject.uViewportAdjusted != 0u;
     // window coordinates, top-left origin as the viewport
     let fragCoord = in.position.xy;
+    // in pixels of the frame (the viewport, when adjusted: a tile of an image's whole frame): a tile dithers as it
+    let framePixel = select(fragCoord, fragCoord - viewport.xy, viewportAdjusted);
 
     #if defined(dVariant_skybox)
         let t = uObject.uViewDirectionProjectionInverse * in.vPosition;
@@ -69,7 +71,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = 2.0 - (fragCoord.y / texSize.y) - (uObject.uGradientRatio * 2.0);
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, clamp(d, 0.0, 1.0));
-        return vec4<f32>(color + screenSpaceDither(fragCoord), 1.0);
+        return vec4<f32>(color + screenSpaceDither(framePixel), 1.0);
     #elif defined(dVariant_radialGradient)
         var d: f32;
         if (viewportAdjusted) {
@@ -78,7 +80,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = distance(vec2<f32>(0.5), fragCoord / texSize) + uObject.uGradientRatio - 0.5;
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, 1.0 - clamp(d, 0.0, 1.0));
-        return vec4<f32>(color + screenSpaceDither(fragCoord), 1.0);
+        return vec4<f32>(color + screenSpaceDither(framePixel), 1.0);
     #else
         return vec4<f32>(0.0);
     #endif

@@ -46,8 +46,8 @@ export const ImageParams = {
     { min: 0.25, max: 1, step: 0.05 },
     {
       description:
-        'Resolution of direct volumes relative to the drawing buffer, upsampled with the depth (volumes are smooth, ' +
-        'their cost is per pixel)',
+        'Resolution of direct volumes relative to the drawing buffer, rounded down to a power of two (0.5, 0.25), ' +
+        'upsampled with the depth (volumes are smooth, their cost is per pixel)',
     },
   ),
   multiSample: PD.Group(MultiSampleParams),
@@ -411,6 +411,33 @@ export class ImagePass {
   }
 
   /**
+   * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
+   * `align`): occlusion at its scale (its depth's half and quarter levels when multi-scale), direct volumes when
+   * `scene` has any, the clip ghost, bloom's mip chain; 1 when none
+   */
+  static tileAlign(
+    props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost'>,
+    pixelRatio: number,
+    scene?: Pick<Scene, 'volumes' | 'emissiveAverage'>,
+  ): number {
+    const pp = props.postprocessing;
+    let align = 1;
+    if (pp.enabled && pp.occlusion.name === 'on') {
+      const o = pp.occlusion.params;
+      const s = ImageTiles.reducedScale(Math.min(1, o.resolutionScale, 1 / pixelRatio));
+      align = Math.max(align, (o.multiScale.name === 'on' ? 4 : 1) / s);
+    }
+    if (!scene || scene.volumes.renderables.length > 0) {
+      align = Math.max(align, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
+    }
+    if (props.clipGhost.name === 'on')
+      align = Math.max(align, 1 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
+    const bloom = scene ? BloomPass.isActive(scene as Scene, pp) : BloomPass.isEnabled(pp);
+    if (bloom) align = Math.max(align, BloomPass.Period);
+    return align;
+  }
+
+  /**
    * The overlap tiles need for the screen-space effects on in `props`, at least `floor`, in pixels: each effect's reach
    * (`ImageTiles.reach`) at `ppu` pixels per world unit (`ImageTiles.pixelsPerUnit`; without it, only the blur and
    * the outline's scale count)
@@ -448,7 +475,10 @@ export class ImagePass {
       options?.overlap ?? ImagePass.tileOverlap(this.props, MinTileOverlap, ppu),
       ImageTiles.maxOverlap(maxSide),
     );
-    const grid = ImageTiles.grid(width, height, maxSide, overlap);
+    const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);
+    // WebGL's targets count texels from their bottom-left: the tiles keep the frame's grid from its bottom
+    const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
+    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom);
 
     if (grid.tiles.length === 1) {
       await options?.onTile?.(0, 1);

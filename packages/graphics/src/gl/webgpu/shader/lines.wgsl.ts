@@ -143,7 +143,8 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 
     // calculate linewidth
     #if defined(dLineSizeAttenuation)
-        var linewidth = size * uGlobal.uPixelRatio * ((viewport.w / 2.0) / -start.z) * 5.0;
+        // attenuated by the frame's height, not the target's: a tile of an image draws as the frame (uFrameRect)
+        var linewidth = size * uGlobal.uPixelRatio * ((uGlobal.uFrameRect.w / 2.0) / -start.z) * 5.0;
     #else
         var linewidth = size * uGlobal.uPixelRatio;
     #endif

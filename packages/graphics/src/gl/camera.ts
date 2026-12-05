@@ -39,6 +39,17 @@ export interface RenderCamera {
    * levels of detail by one camera plane; none: the camera's own
    */
   readonly cullView?: CullView;
+  /** where the viewport is a tile of a larger frame (an image's, `Camera.Crop`): what screen sizes count in */
+  readonly crop?: RenderCrop;
+}
+
+/** A tile of a frame: its offset in the frame (from the frame's top-left) and the frame's size, in pixels */
+export interface RenderCrop {
+  readonly enabled: boolean;
+  readonly fullWidth: number;
+  readonly fullHeight: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
 }
 
 /** The culling of views drawn together: a frustum enclosing all of them and the camera plane of their levels */

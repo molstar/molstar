@@ -52,7 +52,7 @@ void main(){
     ${assign_size}
 
     #ifdef dPointSizeAttenuation
-        float pointSize = size * uPixelRatio * ((uViewport.w / 2.0) / -mvPosition.z) * 5.0;
+        float pointSize = size * uPixelRatio * ((uFrameRect.w / 2.0) / -mvPosition.z) * 5.0;
     #else
         float pointSize = size * uPixelRatio;
     #endif

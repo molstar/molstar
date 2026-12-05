@@ -170,7 +170,8 @@ float getPixelSize(const in vec2 coords, const in float depth) {
 // StarCraft II Ambient Occlusion by [Filion and McNaughton 2008]
 void main(void) {
     vec2 invTexSize = 1.0 / uTexSize;
-    vec2 selfCoords = gl_FragCoord.xy * invTexSize;
+    // at the center of a full-resolution pixel (uSampleShift)
+    vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
     if (isBackground(selfDepth)) {
         gl_FragColor = vec4(packUnitIntervalToRG(1.0), packUnitIntervalToRG(0.0));
@@ -183,7 +184,8 @@ void main(void) {
     // point keeps a constant view z precision, unlike the window depth
     vec2 selfPackedDepth = packUnitIntervalToRG(clamp((uFar + selfViewPos.z) / (uFar - uNear), 0.0, 1.0));
 
-    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy), 0.0);
+    // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
+    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);
     vec3 tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
     vec3 bitangent = cross(selfViewNormal, tangent);
     mat3 TBN = mat3(tangent, bitangent, selfViewNormal);

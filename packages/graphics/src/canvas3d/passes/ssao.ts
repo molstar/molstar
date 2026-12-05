@@ -8,6 +8,7 @@
  */
 
 import type { PassBuilder } from './pass-builder.js';
+import { ImageTiles } from './image-tiles.js';
 import { type CopyRenderable, createCopyRenderable, QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { TextureSpec, type Values, UniformSpec, DefineSpec } from '@molstar/graphics/gl/renderable/schema';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
@@ -84,7 +85,7 @@ export const SsaoParams = {
     {
       description:
         'Resolution of the occlusion relative to the drawing buffer, at most that of CSS pixels (high pixel ratios), ' +
-        'upsampled with the depth',
+        'rounded down to a power of two (1, 0.5, 0.25, ...), upsampled with the depth',
     },
   ),
   color: PD.Color(Color(0x000000)),
@@ -282,8 +283,8 @@ export class SsaoPass {
   /** `SsaoProps.resolutionScale` of the last update */
   private resolutionScale = DefaultResolutionScale;
   private calcSsaoScale(resolutionScale: number) {
-    // at most the resolution of CSS pixels for high pixel ratios
-    return Math.min(1, resolutionScale, 1 / this.graphics.pixelRatio);
+    // at most the resolution of CSS pixels for high pixel ratios; a power of two (`ImageTiles.reducedScale`)
+    return ImageTiles.reducedScale(Math.min(1, resolutionScale, 1 / this.graphics.pixelRatio));
   }
 
   // the SSAO pass reads the full-resolution depth at any SSAO resolution: a downsampled copy (nearest texels) widens
@@ -496,6 +497,15 @@ export class SsaoPass {
     ValueCell.update(b, b.ref.value);
     ValueCell.update(this.blurFirstPassRenderable.values.uBounds, b.ref.value);
     ValueCell.update(this.blurSecondPassRenderable.values.uBounds, b.ref.value);
+
+    // a tile's offset in its frame from the frame's bottom-left (the crop's is from its top-left), in SSAO texels:
+    // whole where the tile's origin is a multiple of the texel (rounded otherwise)
+    const crop = camera.crop;
+    const fo = this.renderable.values.uFrameOffset.ref.value;
+    const fx = crop?.enabled ? Math.round(crop.offsetX * s) : 0;
+    const fy = crop?.enabled ? Math.round((crop.fullHeight - crop.offsetY - v.height) * s) : 0;
+    if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
+    ValueCell.updateIfChanged(this.renderable.values.uSampleShift, (s - 1) / 2);
 
     ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.blurSecondPassRenderable.values.uNear, camera.near);
@@ -800,6 +810,17 @@ export const SsaoSchema = {
   uFar: UniformSpec('f'),
 
   uTexSize: UniformSpec('v2'),
+  /**
+   * what a texel's coordinates from the target's bottom-left add to be the frame's, in SSAO texels (0 but in a tile of
+   * an image, `Camera.Crop`): the kernel's rotation is the frame's, a tile rotates as the whole frame
+   */
+  uFrameOffset: UniformSpec('v2'),
+  /**
+   * what a texel's center adds to be at the center of the first full-resolution pixel it covers, in SSAO texels
+   * (`(scale - 1) / 2`): at a reduced scale the center falls between pixels, the pixel read there decided by
+   * rounding, which a tile's size changes
+   */
+  uSampleShift: UniformSpec('f'),
 
   uRadius: UniformSpec('f'),
   uBias: UniformSpec('f'),
@@ -853,6 +874,8 @@ function getSsaoRenderable(
     uBounds: ValueCell.create(Vec4()),
 
     uTexSize: ValueCell.create(Vec2.create(drawingBufferSize.width, drawingBufferSize.height)),
+    uFrameOffset: ValueCell.create(Vec2()),
+    uSampleShift: ValueCell.create(0),
 
     uRadius: ValueCell.create(Math.pow(2, 5)),
     uBias: ValueCell.create(0.8),
