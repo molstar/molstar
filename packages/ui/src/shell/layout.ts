@@ -95,4 +95,6 @@ export {
   CascadeStep,
   WindowMargin,
   placeWindow,
+  type FreeCornerOptions,
+  freeCorner,
 } from './layout-geometry.js';

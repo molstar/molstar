@@ -23,6 +23,7 @@ import {
 } from './layout.js';
 
 import { foldGroup, isFolded, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
+import { giveWay } from './give-way.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { FreeRect } from './free-rect.js';
@@ -197,6 +198,7 @@ export class ShellModel {
         placement: this.#placement,
         views: () => [...this.#views.value.values()],
         view: (id) => this.view(id),
+        lastRects: this.#lastRects,
         setLayout: (l, reveal) => this.#setLayout(l, reveal),
         move: (ref, target, rules) => this.#moves.move(ref, target, rules),
         dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
@@ -235,6 +237,7 @@ export class ShellModel {
         this.#maximized.set(undefined);
       },
     });
+    giveWay(this.#layout, this.#absent, (l) => this.#setLayout(l)); // a conditional view gives way (`give-way.ts`)
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */

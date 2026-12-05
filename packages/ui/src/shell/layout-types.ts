@@ -93,6 +93,11 @@ export interface ShellLayout {
   readonly rail: boolean;
   /** The next id for a split or a group the layout makes. */
   readonly seq: number;
+  /**
+   * A view's last window rectangle (relative to the main area), kept with a saved layout (shell §2, Window geometry):
+   * `save()` fills it, a window opens there. A view that does not `remember` has none.
+   */
+  readonly places?: Readonly<Record<ViewRef, Rect>>;
 }
 
 /** The right group's id: the default home of a view. */

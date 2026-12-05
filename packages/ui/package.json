@@ -404,6 +404,7 @@
     "./shell/dock-session": null,
     "./shell/dock-tree": null,
     "./shell/folds-view": null,
+    "./shell/give-way": null,
     "./shell/layer-hosts": null,
     "./shell/rail-view": null,
     "./shell/region-view": null,
