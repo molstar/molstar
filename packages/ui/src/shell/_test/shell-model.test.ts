@@ -69,7 +69,7 @@ describe('ShellModel', () => {
     expect(railGroup(s.layout.value)!.active).toBe('layers');
   });
 
-  it('a group with nowhere to fold to does not fold: a press does nothing, collapse is refused, a restore unfolds it', () => {
+  it('a group with nowhere to fold to does not fold: a press does nothing, fold is refused, a restore unfolds it', () => {
     const s = shell();
     // `layers` alone in a group left of the main area: no rail strip, no open group beside it to fold to
     s.move('layers', { kind: 'split', node: 'main', side: 'left' });
@@ -79,7 +79,7 @@ describe('ShellModel', () => {
     const before = s.layout.value;
     s.select('layers');
     expect(s.layout.value).toBe(before);
-    s.collapse(id);
+    s.fold(id);
     expect(s.layout.value).toBe(before);
     expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
     // a stored layout that holds it folded comes back unfolded
@@ -91,6 +91,69 @@ describe('ShellModel', () => {
     s.select('home');
     s.select('home');
     expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
+  });
+
+  it('fold by the person from open only; unfold with a view, whoever folded it; toggleFold', () => {
+    const s = shell();
+    // folded by its part (placed, nothing opened): the person's fold leaves it as it is
+    s.fold(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'part' });
+    s.unfold(RightGroup, 'layers');
+    expect(railGroup(s.layout.value)!.active).toBe('layers');
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    s.fold(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    s.toggleFold(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    s.toggleFold(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    // a group that does not fold (a pane of the main area) stays as it is
+    s.split('layers', 'right');
+    const pane = findView(s.layout.value, 'layers')!.group.id;
+    const before = s.layout.value;
+    s.fold(pane);
+    expect(s.layout.value).toBe(before);
+  });
+
+  it('rest and wake are the part’s: wake unfolds what it rested, never the person’s fold', () => {
+    const s = shell();
+    s.show('layers');
+    s.rest(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'part' });
+    s.wake(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    s.fold(RightGroup);
+    s.wake(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    // resting a folded group keeps who folded it
+    s.rest(RightGroup);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+  });
+
+  it('reveal: back from hidden, through a folded column, active; a view in a window raises', () => {
+    const s = shell();
+    s.show('layers');
+    s.splitBelow('settings');
+    const lower = findView(s.layout.value, 'settings')!.group.id;
+    s.fold(lower);
+    s.fold(RightGroup);
+    s.close('settings');
+    s.reveal('settings');
+    const l = s.layout.value;
+    expect(railGroup(l)!.fold).toBeUndefined();
+    expect(findView(l, 'settings')!.group).toMatchObject({ id: lower, active: 'settings' });
+    expect(findView(l, 'settings')!.group.fold).toBeUndefined();
+    expect(l.hidden).not.toContain('settings');
+    // unfold of a lower group unfolds its column too
+    s.fold(RightGroup);
+    s.unfold(lower);
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    s.show('plot', { key: 'a' });
+    s.show('plot', { key: 'b' });
+    const a = findView(s.layout.value, 'plot#a')!.window!;
+    expect(a.z).toBeLessThan(findView(s.layout.value, 'plot#b')!.window!.z);
+    s.reveal('plot#a');
+    expect(findView(s.layout.value, 'plot#a')!.window!.z).toBeGreaterThan(findView(s.layout.value, 'plot#b')!.window!.z);
   });
 
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
@@ -259,7 +322,7 @@ describe('ShellModel', () => {
   it('a fold is kept with who made it (version 2); a version-1 layout is refused, the current or default kept', () => {
     const s = shell();
     s.show('layers');
-    s.collapse(RightGroup);
+    s.fold(RightGroup);
     const saved = JSON.parse(JSON.stringify(s.save()));
     expect(saved.version).toBe(2);
     const t = new ShellModel();

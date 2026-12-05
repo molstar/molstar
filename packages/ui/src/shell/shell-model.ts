@@ -20,7 +20,6 @@ import {
   type Rect,
   raiseWindow,
   removeView,
-  setFold,
   setRail,
   setWindowRect,
   type ShellLayout,
@@ -29,6 +28,7 @@ import {
   type ViewRef,
 } from './layout.js';
 
+import { foldGroup, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
 import { PaneState } from './pane-state.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
@@ -82,9 +82,6 @@ export {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
-
-/** The person's fold (shell D2): a press on the open view, the fold's button, `collapse`. */
-const PersonFold = { by: 'person' } as const;
 
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
@@ -232,18 +229,14 @@ export class ShellModel {
   }
 
   /**
-   * Opens one undo step of the person's over time (docking L2: a splitter's or a window's drag, a control that closes
-   * several views); returns its commit, which records the step when the layout changed. It changes no rules: each write
-   * of the gesture says who does it (`{ by: 'person' }`), and an operation of the person's inside it is part of it.
+   * Opens one undo step of the person's over time (docking L2: a drag, a control closing several views); returns its
+   * commit (a step when the layout changed). It changes no rules: each write says who does it (`{ by: 'person' }`).
    */
   layoutStep(): () => void {
     return this.#acts.step();
   }
 
-  /**
-   * Runs `fn` under the rules of who does it (`ActOptions`): the person's run is one undo step; `locks`: the lock refuses
-   * the person's (a resize, a window's drag, the grid, a reset).
-   */
+  /** Runs `fn` under who does it (`ActOptions`): the person's run is one undo step; `locks`: the lock refuses theirs. */
   #act<T>(options: ActOptions | undefined, fn: (rules: MoveRules) => T, locks = false): T | undefined {
     if (locks && options?.by === 'person' && this.#acts.locked.value) return undefined;
     return this.#acts.act(options?.by ?? 'app', fn);
@@ -285,10 +278,9 @@ export class ShellModel {
   }
 
   /**
-   * Adds views; returns their undo (an extension unloads). A view with a docked home is placed there now, by its order
-   * (unless the layout has it already: a stored layout keeps where the person put it); a view with another home waits
-   * for `show`. A view registered again under its id replaces the one before (its `visible` flag followed instead);
-   * the undo of the one before then leaves it.
+   * Adds views; returns their undo. A view with a docked home is placed there now by its order (unless the layout has
+   * it), a late one changing nothing else (shell §2, late views); another home waits for `show`. One registered again
+   * under its id replaces the one before (whose undo then does nothing).
    */
   registerViews(defs: readonly ShellViewDef[]): () => void {
     return this.#registry.registerViews(defs);
@@ -330,13 +322,10 @@ export class ShellModel {
   }
 
   /**
-   * Every layout write (shell §2, §2.1): the windows fitted (their views' least sizes, inside the main area), and what
-   * refers to the layout follows it in the same batch. The maximized and the active pane follow what their region
-   * group shows (a tab switch); a maximize ends when its pane is no longer one (closed, docked out of the main area)
-   * and when `reveal` (a view shown or moved) lands in the region outside it (it would stay hidden behind the
-   * maximize); the active pane falls back to `content` when its ref is no longer a pane. What was kept for a ref that
-   * left the layout and every layer goes (its port's states, its title, its subject and section focus; a port an app
-   * holds keeps working, and a new one is made on demand).
+   * Every layout write (shell §2, §2.1): the windows fitted, and what refers to the layout follows in the same batch:
+   * the maximized and the active pane follow their group's tab; a maximize ends when its pane is no longer one, or when
+   * `reveal` (a view shown or moved) lands in the region outside it; the active pane falls back to `content`. What was
+   * kept for a ref that left the layout and every layer goes (its port's states, title, subject, section focus).
    */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
@@ -355,10 +344,7 @@ export class ShellModel {
     });
   }
 
-  /**
-   * The layout as a value to keep (shell §2, persistence): views whose geometry is not to be remembered
-   * (`remember: false`) and instances whose key the app maps back on restore are left as they are; the app stores it.
-   */
+  /** The layout as a value to keep (shell §2, persistence): `remember: false` and on-demand views left out. */
   save(): ShellLayout {
     // the person's sizes, not what a narrower shell made of them for now (`#clampSizes`)
     let l = this.#sizing.persisted(this.#layout.value);
@@ -390,10 +376,7 @@ export class ShellModel {
     this.#setLayout(this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, views))));
   };
 
-  /**
-   * Back to the default layout: every view at its home, nothing hidden, windows closed, the rail shown (the person's:
-   * not while locked).
-   */
+  /** The default layout: every view at its home, nothing hidden, no windows, the rail shown (the person's: unlocked). */
   resetLayout(options?: ActOptions): void {
     const reset = () => {
       this.#lastRects.clear();
@@ -450,24 +433,53 @@ export class ShellModel {
   }
 
   /**
-   * A press on a view's button in its strip: shows it, or, when it is already the open one of an open group docked
-   * beside the main area, folds the group (a rail's panel closes to the rail). A pane's tab (in the main area's region,
-   * on its top) and a window's never fold: a pane has no strip to fold to.
+   * A press on a view's button in its strip: shows it, or folds its group when it is the open one of an open docked
+   * group (the rail's: the column into the rail). A pane's tab and a window's never fold: a pane has no strip.
    */
   select(ref: ViewRef, options?: ActOptions): void {
     const l = this.#layout.value;
     const place = findView(l, ref);
     if (place?.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
-      this.#act(options, () => this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold)));
+      this.#fold(options, (l) => foldGroup(l, place.group.id));
       return;
     }
     // a press that shows a view (an instance as itself) is no undo step: only its fold is
     this.show(viewIdOf(ref), { key: keyOf(ref) });
   }
 
-  /** Folds a group to its strip (by the person, shell D2), or opens it. */
-  collapse(groupId: string, collapsed = true, options?: ActOptions): void {
-    this.#act(options, () => this.#setLayout(setFold(this.#layout.value, groupId, collapsed ? PersonFold : undefined)));
+  // Folds (shell §2, `folds.ts`): pure on the layout, through the one write; who acts is the caller's.
+  #fold(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
+    this.#act(options, () => this.#setLayout(op(this.#layout.value)));
+  }
+
+  /** The person's fold of a group, from open only (its edge, the rail, its header or its button shows). */
+  fold(group: string, options?: ActOptions): void {
+    this.#fold(options, (l) => foldGroup(l, group));
+  }
+
+  /** Unfolds a group whoever folded it (its column too when it is under a folded one), showing `ref` in it. */
+  unfold(group: string, ref?: ViewRef, options?: ActOptions): void {
+    this.#fold(options, (l) => unfoldGroup(l, group, ref));
+  }
+
+  /** Folds a group, or unfolds it (`fold`, `unfold`). */
+  toggleFold(group: string, options?: ActOptions): void {
+    this.#fold(options, (l) => toggleFold(l, group));
+  }
+
+  /** The part's own fold: it has nothing to show (an open group rests; `wake` unfolds it). */
+  rest(group: string): void {
+    this.#fold(undefined, (l) => restGroup(l, group));
+  }
+
+  /** The part's content came back: a group it rested unfolds; one the person folded stays folded. */
+  wake(group: string): void {
+    this.#fold(undefined, (l) => wakeGroup(l, group));
+  }
+
+  /** An action needs this view: back if hidden, its group (and column) unfolded whoever folded it, active; raised. */
+  reveal(ref: ViewRef, options?: ActOptions): void {
+    this.show(viewIdOf(ref), { key: keyOf(ref), ...options });
   }
 
   /**
@@ -640,9 +652,7 @@ export class ShellModel {
     this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
   }
 
-  /**
-   * How a view fits its node to its content (`fit`): true when it did. Returns the removal.
-   */
+  /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */
   setFitter(ref: ViewRef, fit: () => boolean): () => void {
     return this.#sizing.setFitter(ref, fit);
   }
@@ -679,9 +689,6 @@ export class ShellModel {
     return this.#railShown;
   }
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // Layers
-
   get card(): ReadonlyState<OpenLayer | undefined> {
     return this.#chrome.card;
   }
@@ -698,10 +705,8 @@ export class ShellModel {
   // Expand and Fullscreen (shell §3.9)
 
   /**
-   * Expanded: the shell's own chrome steps away (the rail, the docked column, the windows: hidden, paused) and the main
-   * area takes the shell, showing what it shows (every pane, or the maximized one); the layers (card, page, modal) still
-   * open over it. The shell's presentation, not a pane's: a pane alone is `maximize` (shell §2.1); an app wanting both
-   * from one button calls both. What is open, not the layout: not saved. Showing a docked view or a window leaves it.
+   * Expanded (shell §3.9): the shell's own chrome away (hidden, paused), the main area takes the shell; the layers still
+   * open over it. Not a pane's maximize (§2.1); not saved. Showing a docked view or a window leaves it.
    */
   get expanded(): ReadonlyState<boolean> {
     return this.#expanded.asReadonly;
@@ -741,9 +746,6 @@ export class ShellModel {
   setFullscreenAvailable(available: true | string): void {
     this.#chrome.setFullscreenAvailable(available);
   }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // A view's own state
 
   /** What an instance is about (`show`'s `subject`). */
   subject(ref: ViewRef): ReadonlyState<unknown> {

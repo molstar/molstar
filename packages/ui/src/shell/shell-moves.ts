@@ -32,6 +32,7 @@ import {
   type Side,
   type ViewRef,
 } from './layout.js';
+import { unfoldColumn } from './folds.js';
 import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
 import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
 
@@ -122,7 +123,8 @@ export class ShellMoves {
     const place = findView(l, ref);
     if (def.onDemand && place && !options.target) this.noteOver(ref, l);
     if (place && !options.target) {
-      l = selectView(l, ref);
+      // its group opens, and the column it is under when that is folded (shell §2, Folds: `reveal`)
+      l = unfoldColumn(selectView(l, ref), place.group.id);
       if (place.window) l = raiseWindow(l, place.window.group.id);
     } else if (options.target) {
       const moved = moveTarget(l, ref, options.target, rules);

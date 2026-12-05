@@ -89,7 +89,7 @@ describe('shell review regressions', () => {
     flush();
     const main = m.main();
     const parent = main.parentElement;
-    m.shell.collapse('right');
+    m.shell.fold('right');
     flush();
     m.shell.toggleRail(false);
     flush();

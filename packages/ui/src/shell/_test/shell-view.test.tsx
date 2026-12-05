@@ -395,8 +395,8 @@ describe('ShellView: a split column never strands its views', () => {
     m.shell.splitBelow('inspect');
     flush();
     const lower = findView(m.shell.layout.value, 'inspect')!.group.id;
-    m.shell.collapse(lower);
-    m.shell.collapse('right');
+    m.shell.fold(lower);
+    m.shell.fold('right');
     flush();
     expect(m.groupNode(lower)?.getAttribute('data-shown')).toBe('false');
     expect(m.groupNode('right')?.getAttribute('data-shown')).toBe('false');
@@ -451,7 +451,7 @@ describe('ShellView: a view moved into a folded group after a restore', () => {
     const base = shell.save();
     // `notes` beside the content, the rail's group folded: one write, so the group's frame for `notes` is paused
     shell.split('notes', 'right', 'content', 180);
-    shell.collapse(railGroup(shell.layout.value)!.id);
+    shell.fold(railGroup(shell.layout.value)!.id);
     const side = shell.save();
     shell.restore(base);
     flush();
