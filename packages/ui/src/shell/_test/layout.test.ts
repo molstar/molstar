@@ -7,10 +7,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   allGroups,
+  bottomGroup,
   clampRect,
   columnOf,
+  DefaultBottomSize,
+  DefaultColumnSize,
   defaultLayout,
   dockedGroups,
+  edgeNodes,
+  edgeOf,
+  homeOf,
   findView,
   type LayoutNode,
   type LayoutTarget,
@@ -18,7 +24,9 @@ import {
   MinWindow,
   mergeGroup,
   moveInColumn,
+  moveToEdge,
   moveView,
+  normalize,
   placedViews,
   placeWindow,
   RightGroup,
@@ -212,6 +220,91 @@ describe('the shell layout', () => {
       }
       expect(placedViews(l).length).toBeLessThanOrEqual(refs.length);
     }
+  });
+});
+
+describe('edge containers (shell §2: row(left?, column(row(…main…), bottom?), right?))', () => {
+  /** The tree's shape by ids: a group its id, a split its children. */
+  const shape = (n: LayoutNode): unknown =>
+    n.kind === 'split' ? { [n.dir]: n.children.map(shape) } : n.kind === 'group' ? n.id : n.kind;
+
+  it('makes each at its side, its size given or the default, a further group into a column', () => {
+    let l = moveToEdge(base(), 'settings', 'left', { id: 'left' });
+    checkInvariants(l);
+    expect(shape(l.root)).toEqual({ row: ['left', 'main', RightGroup] });
+    expect(edgeOf(l, 'left')).toMatchObject({ id: 'left', size: DefaultColumnSize });
+    l = moveToEdge(l, 'layers', 'bottom', { size: 200 });
+    checkInvariants(l);
+    const bottom = edgeOf(l, 'bottom')!;
+    // between the columns, not under them
+    expect(shape(l.root)).toEqual({ row: ['left', { column: ['main', bottom.id] }, RightGroup] });
+    expect(bottom).toMatchObject({ kind: 'group', views: ['layers'], size: 200 });
+    expect(homeOf(l, bottom.id)).toBe('bottom');
+    // a further group at the left goes into its column, at its index
+    l = moveToEdge(l, 'x', 'left', { index: 0 });
+    checkInvariants(l);
+    const left = edgeOf(l, 'left') as any;
+    expect(left).toMatchObject({ kind: 'split', dir: 'column', size: DefaultColumnSize });
+    expect(left.children.map((c: LayoutNode) => c.id)).toEqual([findView(l, 'x')!.group.id, 'left']);
+    // the bottom edge joins the bottom group
+    expect(bottomGroup(l)?.id).toBe(bottom.id);
+    l = moveToEdge(l, 'y', 'bottom');
+    expect(findView(l, 'y')!.group.id).toBe(bottom.id);
+    // a right column made where there is none
+    const r = moveToEdge(rightLayout([]), 'z', 'right');
+    expect(shape(r.root)).toEqual({ row: ['main', findView(r, 'z')!.group.id] });
+    expect(edgeOf(r, 'right')).toMatchObject({ size: DefaultColumnSize });
+    expect(edgeOf(moveToEdge(defaultLayout(), 'b', 'bottom'), 'bottom')).toMatchObject({ size: DefaultBottomSize });
+  });
+
+  it('normalize keeps them outermost: a group split off under the whole row goes between the columns', () => {
+    let l = moveToEdge(base(), 'settings', 'left', { id: 'left' });
+    // below the root row itself: the columns would end above it
+    l = moveView(l, 'layers', { kind: 'edge', of: l.root.id, side: 'bottom' });
+    checkInvariants(l);
+    const e = edgeNodes(l.root);
+    expect(e.left?.id).toBe('left');
+    expect(e.right?.id).toBe(RightGroup);
+    expect(e.bottom).toMatchObject({ kind: 'group', views: ['layers'] });
+    expect(shape(l.root)).toEqual({ row: ['left', { column: ['main', e.bottom!.id] }, RightGroup] });
+    // a column root handed to normalize comes back as a row around it
+    const hand = normalize({
+      ...defaultLayout(),
+      root: {
+        kind: 'split',
+        id: 'c',
+        dir: 'column',
+        children: [
+          {
+            kind: 'split',
+            id: 'r',
+            dir: 'row',
+            children: [
+              { kind: 'group', id: 'L', views: ['a'], size: 300 },
+              { kind: 'main', id: 'main' },
+              { kind: 'group', id: 'R', views: ['b'], size: 300 },
+            ],
+          },
+          { kind: 'group', id: 'B', views: ['c'], size: 200 },
+        ],
+      },
+    });
+    checkInvariants(hand);
+    expect(shape(hand.root)).toEqual({ row: ['L', { column: ['main', 'B'] }, 'R'] });
+    expect(edgeOf(hand, 'bottom')).toMatchObject({ id: 'B', size: 200 });
+    expect(edgeOf(hand, 'left')).toMatchObject({ id: 'L', size: 300 });
+  });
+
+  it('drops an empty one', () => {
+    let l = moveToEdge(base(), 'settings', 'left');
+    l = moveToEdge(l, 'layers', 'bottom');
+    expect(edgeOf(l, 'left')).toBeDefined();
+    l = removeView(l, 'settings');
+    l = moveView(l, 'layers', { kind: 'group', id: RightGroup });
+    checkInvariants(l);
+    expect(edgeOf(l, 'left')).toBeUndefined();
+    expect(edgeOf(l, 'bottom')).toBeUndefined();
+    expect(shape(l.root)).toEqual({ row: ['main', RightGroup] });
   });
 });
 

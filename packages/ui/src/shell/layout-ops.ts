@@ -7,8 +7,11 @@
 // The operations on a layout (shell §2, §2.1): each returns a new layout that keeps the invariants. Split from `layout.ts`, which re-exports it all.
 
 import {
+  DefaultBottomSize,
+  DefaultColumnSize,
   DefaultGroupSize,
   type GroupNode,
+  type Home,
   type LayoutNode,
   MinGroupSize,
   MinPaneSize,
@@ -21,6 +24,7 @@ import {
 } from './layout-types.js';
 import { clean, normalize, withoutSize } from './layout-normalize.js';
 import { allGroups, findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
+import { bottomGroup, withEdge } from './layout-edges.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Operations
@@ -154,6 +158,27 @@ export function moveView(layout: ShellLayout, ref: ViewRef, target: LayoutTarget
     next = { ...next, root: root!, seq };
   }
   return normalize({ ...next, seq: Math.max(seq, next.seq), hidden: next.hidden.filter((v) => v !== ref) });
+}
+
+/**
+ * `ref` into the edge container at `home` (shell §2, docking L1): a new group in it at `index` (default the end), or the
+ * container made at its side, `size` px (default `DefaultColumnSize` at the sides, `DefaultBottomSize` at the bottom);
+ * the bottom group joined (at `index` of its views) when there is one. Its new group's id `id`, default the next.
+ */
+export function moveToEdge(
+  layout: ShellLayout,
+  ref: ViewRef,
+  home: Home,
+  options: { readonly index?: number; readonly size?: number; readonly id?: string } = {},
+): ShellLayout {
+  const joins = home === 'bottom' ? bottomGroup(layout) : undefined;
+  if (joins) return moveView(layout, ref, { kind: 'group', id: joins.id, index: options.index });
+  const next = findView(layout, ref) ? withoutViewKeepingGroups(layout, ref) : layout;
+  let seq = next.seq;
+  const group: GroupNode = { kind: 'group', id: options.id ?? `g${seq++}`, views: [ref], active: ref };
+  const size = options.size ?? (home === 'bottom' ? DefaultBottomSize : DefaultColumnSize);
+  const root = withEdge(next.root, home, group, options.index, size, () => `s${seq++}`);
+  return normalize({ ...next, root, seq, hidden: next.hidden.filter((v) => v !== ref) });
 }
 
 /** `ref` out of its group, the group kept even when empty (a move into it, or next to it, still finds it). */

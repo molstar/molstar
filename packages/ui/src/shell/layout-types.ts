@@ -110,8 +110,17 @@ export const RailWidth = 40;
 /** A docked group's size when nothing gave it one (px). */
 export const DefaultGroupSize = 280;
 
-/** The right column's width when it is made (px; `ShellOptions.size`), and the card's without a column. */
+/** A column's width at the left or the right edge when it is made (px; `ShellOptions.sizes`), and the card's without a column. */
 export const DefaultColumnSize = 340;
+
+/** The bottom group's height when it is made (px; `ShellOptions.sizes.bottom`, shell §2). */
+export const DefaultBottomSize = 180;
+
+/**
+ * An edge container of the docked tree (docking L1, One tree; shell §2): a column at the shell's left or right edge (the
+ * right one the rail's), a group under the main area between the columns.
+ */
+export type Home = 'left' | 'right' | 'bottom';
 
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;

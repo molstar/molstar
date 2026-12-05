@@ -30,6 +30,8 @@ export {
   RailWidth,
   DefaultGroupSize,
   DefaultColumnSize,
+  DefaultBottomSize,
+  type Home,
   DefaultSplitSize,
   DefaultTopSize,
   DefaultWindowSize,
@@ -56,10 +58,12 @@ export {
   containsMain,
 } from './layout-index.js';
 export { normalize } from './layout-normalize.js';
+export { type EdgeNodes, edgeNodes, edgeOf, homeOf, bottomGroup } from './layout-edges.js';
 export {
   type LayoutTarget,
   removeView,
   moveView,
+  moveToEdge,
   viewOpen,
   selectView,
   setGroupState,

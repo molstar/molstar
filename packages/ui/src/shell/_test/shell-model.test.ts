@@ -5,7 +5,19 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dockedGroups, findView, RightGroup, railGroup, rightColumn, setGroupState, stacked } from '../layout.js';
+import {
+  dockedGroups,
+  edgeOf,
+  findView,
+  MinGroupSize,
+  MinMainSize,
+  RailWidth,
+  RightGroup,
+  railGroup,
+  rightColumn,
+  setGroupState,
+  stacked,
+} from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -76,6 +88,31 @@ describe('ShellModel', () => {
     s.select('home');
     s.select('home');
     expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+  });
+
+  it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
+    const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('files', { home: 'left' }),
+      view('output', { home: 'bottom', order: 0 }),
+      view('notes', { home: 'bottom', order: 1 }),
+    ]);
+    const l = s.layout.value;
+    expect(edgeOf(l, 'left')).toMatchObject({ id: 'left', views: ['files'], size: 300 });
+    expect(edgeOf(l, 'right')).toMatchObject({ id: RightGroup, views: ['home'], size: 500 });
+    expect(edgeOf(l, 'bottom')).toMatchObject({ id: 'bottom', views: ['output', 'notes'], size: 200 });
+    // a narrower shell: the columns give way so the main area keeps its least width, the largest first
+    s.setWidth(1000);
+    const left = edgeOf(s.layout.value, 'left') as { size: number };
+    const right = edgeOf(s.layout.value, 'right') as { size: number };
+    expect(left.size + right.size).toBe(1000 - RailWidth - MinMainSize);
+    expect(left.size).toBe(300);
+    s.setWidth(400);
+    expect((edgeOf(s.layout.value, 'left') as { size: number }).size).toBe(MinGroupSize);
+    // what gave way comes back as it widens
+    s.setWidth(2000);
+    expect((edgeOf(s.layout.value, 'right') as { size: number }).size).toBe(500);
   });
 
   it('cards, pages and modals open in their layers; a page closes a card, a docked view leaves a card', () => {

@@ -24,6 +24,7 @@ import {
   type WindowNode,
 } from './layout-types.js';
 import { containsLeaf, isGridShape, stacked0 } from './layout-tree.js';
+import { hoistEdges } from './layout-edges.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Invariants
@@ -32,8 +33,8 @@ import { containsLeaf, isGridShape, stacked0 } from './layout-tree.js';
  * The layout as it must be (every operation ends here): exactly one main area, in the tree; no empty group (a group
  * whose views are all gone leaves; one holding only hidden views stays, to come back to); no split with fewer than two
  * children (one child takes its place, with the split's size); no split directly in a split of its direction (its
- * children join the parent); a group's active view one of its views (else its first that is not hidden); each view in one
- * place; windows' rectangles at least the minimum size; ids unique. A node that needs no change is kept as it is (the
+ * children join the parent); the edge containers outermost (`hoistEdges`); a group's active view one of its views
+ * (else its first that is not hidden); each view in one place; windows' rectangles at least the minimum size; ids unique. A node that needs no change is kept as it is (the
  * same object), and so is every node above it whose children are all kept: a write that moves one node (a window's
  * move, a drag's size) rebuilds only the path to it, and readers compare nodes by identity.
  */
@@ -166,24 +167,25 @@ export function normalize(layout: ShellLayout): ShellLayout {
       break;
     }
   }
-  if (
+  const out: ShellLayout =
     root === layout.root &&
     !windows &&
     hiddenList === layout.hidden &&
     seq === layout.seq &&
     layout.version === LayoutVersion &&
     hasOnly(layout, 6)
-  ) {
-    return layout;
-  }
-  return {
-    version: LayoutVersion,
-    root: root!,
-    windows: windows ?? layout.windows,
-    hidden: hiddenList,
-    rail: layout.rail,
-    seq,
-  };
+      ? layout
+      : {
+          version: LayoutVersion,
+          root: root!,
+          windows: windows ?? layout.windows,
+          hidden: hiddenList,
+          rail: layout.rail,
+          seq,
+        };
+  // The edge containers outermost (shell §2): a tree that moves is normalized again (once: its root is then a row).
+  const hoisted = hoistEdges(out);
+  return hoisted === out ? out : normalize(hoisted);
 }
 
 /** The windows bottom to top: the same array when it is in order already. */

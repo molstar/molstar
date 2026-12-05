@@ -125,7 +125,7 @@ describe('ShellView: the docked tree', () => {
         : 0;
       return { left: 0, top: 0, right: w, bottom: 0, width: w, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
     });
-    const m = mountShell([probeView('layers')], { size: 300 });
+    const m = mountShell([probeView('layers')], { sizes: { right: 300 } });
     m.shell.show('layers');
     flush();
     const main = m.main();

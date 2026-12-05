@@ -7,6 +7,7 @@
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   allGroups,
+  DefaultBottomSize,
   DefaultColumnSize,
   defaultLayout,
   DefaultSplitSize,
@@ -115,7 +116,7 @@ export class ShellModel {
   readonly #mode: ReadonlyState<ShellMode>;
   /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell. */
   readonly #expanded: State<boolean>;
-  /** What placing a view reads (`view-placement.ts`): the right group's width when it is made (`ShellOptions.size`). */
+  /** What placing a view reads (`view-placement.ts`): the edge containers' sizes when made (`ShellOptions.sizes`). */
   readonly #placement: PlacementHost;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
@@ -160,7 +161,16 @@ export class ShellModel {
     this.#mode = this.#chrome.modeState;
     this.#expanded = this.#chrome.expandedState;
     this.#top = options.top ?? 'split';
-    this.#placement = { view: (id) => this.view(id), size: options.size ?? DefaultColumnSize, top: this.#top };
+    const sizes = options.sizes;
+    this.#placement = {
+      view: (id) => this.view(id),
+      sizes: {
+        left: sizes?.left ?? DefaultColumnSize,
+        right: sizes?.right ?? DefaultColumnSize,
+        bottom: sizes?.bottom ?? DefaultBottomSize,
+      },
+      top: this.#top,
+    };
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
     if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));

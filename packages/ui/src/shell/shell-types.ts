@@ -42,7 +42,7 @@ export interface ShellViewContext {
  * area's region (`stage`: beside the app's content; `top`: on the content's top, overlaid or split by the shell's `top`
  * option; shell §2.1).
  */
-export type ViewHome = string | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
+export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
 
 /** A side of a node in the main area's region. */
 export type StageSide = 'left' | 'right' | 'top' | 'bottom';
@@ -137,7 +137,10 @@ export interface ShellViewDef {
   readonly size?: { readonly width: number; readonly height: number };
   /** The least size of a window holding it (every window rectangle the shell sets, `MinWindow` at least). */
   readonly minSize?: { readonly width: number; readonly height: number };
-  /** Where it goes when first shown (default the right group). */
+  /**
+   * Where it goes (default the right group): a docked group's id (`left`, `right`, `bottom`: the edge containers, made at
+   * their side when not there; shell §2, homes), a window or a layer at `show`, the main area's region.
+   */
   readonly home?: ViewHome;
   /**
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
@@ -232,8 +235,11 @@ export interface ShellOptions {
   readonly compactWidth?: number;
   /** The layout to start from (a stored one: `validateLayout` is applied); default: the right group. */
   readonly layout?: unknown;
-  /** The right group's width when it is made (default `DefaultColumnSize`, 340). */
-  readonly size?: number;
+  /**
+   * An edge container's size when it is made (px; shell §2, homes): the left and the right column's width (default
+   * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
+   */
+  readonly sizes?: { readonly left?: number; readonly right?: number; readonly bottom?: number };
   /** Where a `top` view goes (shell §2.1): `split` (default; above the content), `overlay` (on its top), or `both`. */
   readonly top?: TopMode;
   /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
