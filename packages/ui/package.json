@@ -401,6 +401,7 @@
     "./shell/badge": null,
     "./shell/compact-view": null,
     "./shell/dock-drag": null,
+    "./shell/dock-session": null,
     "./shell/dock-tree": null,
     "./shell/folds-view": null,
     "./shell/layer-hosts": null,
