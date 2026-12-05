@@ -46,6 +46,15 @@ function byAttr(root: HTMLElement, attr: string, value: string): HTMLElement | u
   return undefined;
 }
 
+/** The part of `r` inside `within` (an empty box at its nearest edge when they do not meet). */
+function clip(r: Rect, within: Rect): Rect {
+  const x = Math.min(Math.max(r.x, within.x), within.x + within.width);
+  const y = Math.min(Math.max(r.y, within.y), within.y + within.height);
+  const right = Math.max(x, Math.min(r.x + r.width, within.x + within.width));
+  const bottom = Math.max(y, Math.min(r.y + r.height, within.y + within.height));
+  return { x, y, width: right - x, height: bottom - y };
+}
+
 /** An element's box (client px). */
 export function box(el: Element): Rect {
   const r = el.getBoundingClientRect();
@@ -89,7 +98,11 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
   }
   const mainEl = root.querySelector('[data-msui-shell-main]');
   const main = mainEl ? box(mainEl) : box(root);
+  // `over` (shell §2.1): the part of the main area no docked part covers, from the model (never measured)
+  const f = shell.docking === 'over' && shell.mode.value !== 'compact' ? shell.free.value : undefined;
+  const free = f && { x: main.x + f.x, y: main.y + f.y, width: f.width, height: f.height };
   const contentEl = root.querySelector('[data-pane="content"]');
+  const contentBox = contentEl ? box(contentEl) : main;
   const nodeBox = (id: string | undefined) => {
     const el = id === undefined ? undefined : byAttr(root, 'data-node', id);
     return el ? box(el) : undefined;
@@ -107,7 +120,8 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
   return {
     shell: box(root),
     main,
-    content: contentEl ? box(contentEl) : main,
+    content: free ? clip(contentBox, free) : contentBox,
+    free,
     groups,
     rail: nav ? { box: box(nav), tabs: rv.buttons.map(box), refs: rv.refs } : undefined,
     edges: { left: nodeBox(e.left?.id), right: nodeBox(e.right?.id), bottom: nodeBox(e.bottom?.id) },

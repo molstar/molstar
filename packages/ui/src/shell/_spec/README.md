@@ -382,7 +382,10 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   inside the whole main area, as their rectangles are relative to it); its region is one (`z-index: 0`), so the
   content's own layers stay under the parts. The main area's other layers (the `over` chrome, a page, a window's
   maximized pane, the rail's toggle, the bottom handle) are laid out in the free rectangle, by its insets on the main
-  area (`--msui-shell-free-top|right|bottom|left`, the view's).
+  area (`--msui-shell-free-top|right|bottom|left`, the view's). A drag (§3.10) reads the content's box as its part in
+  the free rectangle (`DockBoxes.content`, `free`; from the model, never measured): its edge zones, previews, compass
+  and Window drop lie where no part covers it, a window's rectangle still relative to the whole main area. The busy card
+  centres on the free rectangle.
 - **The ground**: the main area paints the stage's colour (stage › 2 Ink, `--msui-stage-color`) over the whole box under
   the parts, so no other colour shows past a part as it slides.
 - **The press focuses the content** (`ShellOptions.focusOnPress`; default on in `over`, off in `beside`): a press in the

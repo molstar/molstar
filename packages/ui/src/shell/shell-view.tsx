@@ -244,7 +244,14 @@ export function ShellView(props: ShellViewProps) {
       <>
         {layout}
         <ModalHost shell={shell} bodies={bodies} />
-        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} over={mainArea} /> : null}
+        {props.busy ? (
+          <BusyOverlay
+            busy={props.busy}
+            cancel={t.cancel}
+            over={mainArea}
+            free={shell.docking === 'over' ? shell.free : undefined}
+          />
+        ) : null}
         {props.onDropFiles ? (
           <FileDrop onDrop={props.onDropFiles} label={t.dropFiles} formats={props.dropFormats} />
         ) : null}
