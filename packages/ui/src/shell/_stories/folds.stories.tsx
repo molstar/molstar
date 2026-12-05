@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Button } from '../../components/button/button.js';
 import { type Child, domView } from '../../dom/index.js';
@@ -151,4 +152,89 @@ export const HeaderEnd: StoryObj = {
         right={() => <FoldsShell height="calc(100vh - 48px)" options={{ headerEnd: 'close-last' }} />}
       />
     )),
+};
+
+/**
+ * Badges (shell §2): a count on Files' and Output's buttons, a mark on Notes'; on a tab, the rail's button, the left
+ * edge's button and summed on the folded bottom group's (a mark counts 1). A number is read with the title.
+ */
+export const Badges: StoryObj = {
+  render: () =>
+    story(() => {
+      const files = new State<number | string | undefined>(3);
+      const output = new State<number | string | undefined>(12);
+      const notes = new State<number | string | undefined>('new');
+      const issues = new State<number | string | undefined>(2);
+      return (
+        <FoldsShell
+          setup={(s) => {
+            const badged = { files, output, notes } as const;
+            s.registerViews([
+              ...edgeViews().map((v) => (v.id in badged ? { ...v, badge: badged[v.id as keyof typeof badged] } : v)),
+              sideView('issues', 'Issues', 'triangle-alert', { order: 5, badge: issues }),
+            ]);
+            s.fold('left');
+            s.fold('bottom');
+          }}
+          controls={() => (
+            <>
+              <Button size="sm" onClick={() => files.set(((files.value as number) ?? 0) + 1)}>
+                One more file
+              </Button>
+              <Button size="sm" onClick={() => output.set(0)}>
+                Output read
+              </Button>
+              <Button size="sm" onClick={() => notes.set(notes.value ? undefined : 'new')}>
+                Notes mark
+              </Button>
+              <Button size="sm" onClick={() => issues.set(((issues.value as number) ?? 0) + 1)}>
+                One more issue
+              </Button>
+            </>
+          )}
+        />
+      );
+    }),
+};
+
+/**
+ * Views registered after mount (shell §2, late views): each at its home by order; the group's active view stays, a
+ * folded group stays folded (its edge or the rail gains the button).
+ */
+export const LateViews: StoryObj = {
+  render: () =>
+    story(() => {
+      let n = 0;
+      return (
+        <FoldsShell
+          setup={(s) => s.fold('left')}
+          controls={(s) => (
+            <>
+              <Button
+                size="sm"
+                onClick={() =>
+                  s.registerViews([sideView(`left-${++n}`, `Left ${n}`, 'file', { home: 'left', order: n })])
+                }
+              >
+                A view at the left (folded)
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => s.registerViews([sideView(`right-${++n}`, `Right ${n}`, 'file', { order: 4 + n })])}
+              >
+                A view at the right
+              </Button>
+              <Button
+                size="sm"
+                onClick={() =>
+                  s.registerViews([sideView(`below-${++n}`, `Below ${n}`, 'file', { home: 'bottom', order: n })])
+                }
+              >
+                A view at the bottom
+              </Button>
+            </>
+          )}
+        />
+      );
+    }),
 };

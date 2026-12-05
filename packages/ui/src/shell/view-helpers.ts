@@ -62,7 +62,11 @@ export function sameEntries(a: readonly RailEntry[], b: readonly RailEntry[]): b
   return (
     a.length === b.length &&
     a.every(
-      (e, i) => e.id === b[i].id && e.view?.def === b[i].view?.def && e.view?.group === b[i].view?.group && e.item === b[i].item,
+      (e, i) =>
+        e.id === b[i].id &&
+        e.view?.def === b[i].view?.def &&
+        e.view?.group === b[i].view?.group &&
+        e.item === b[i].item,
     )
   );
 }

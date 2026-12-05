@@ -129,7 +129,12 @@ export function shellCommands<Ctx = unknown>(
         const refs = [...new Set([...shell.layout.value.hidden, ...shell.views.value.keys()])].filter((r) =>
           shell.view(r),
         );
-        return { ref: PD.Select(refs[0] ?? '', refs.map((r) => [r, shell.view(r)!.title] as [string, string])) };
+        return {
+          ref: PD.Select(
+            refs[0] ?? '',
+            refs.map((r) => [r, shell.view(r)!.title] as [string, string]),
+          ),
+        };
       },
       run: (args, _ctx, _signal, options) => {
         const ref = typeof args.ref === 'string' ? args.ref : '';

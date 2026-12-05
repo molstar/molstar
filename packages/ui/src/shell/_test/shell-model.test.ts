@@ -149,7 +149,9 @@ describe('ShellModel', () => {
     const a = findView(s.layout.value, 'plot#a')!.window!;
     expect(a.z).toBeLessThan(findView(s.layout.value, 'plot#b')!.window!.z);
     s.reveal('plot#a');
-    expect(findView(s.layout.value, 'plot#a')!.window!.z).toBeGreaterThan(findView(s.layout.value, 'plot#b')!.window!.z);
+    expect(findView(s.layout.value, 'plot#a')!.window!.z).toBeGreaterThan(
+      findView(s.layout.value, 'plot#b')!.window!.z,
+    );
   });
 
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {

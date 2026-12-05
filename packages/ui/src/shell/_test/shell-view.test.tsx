@@ -726,10 +726,7 @@ describe('ShellView: views registered after mount (shell §2, late views)', () =
     m.shell.show('layers');
     m.shell.fold('right');
     flush();
-    m.shell.registerViews([
-      probeView('output', { home: 'bottom' }).def,
-      probeView('inspect', { order: 3 }).def,
-    ]);
+    m.shell.registerViews([probeView('output', { home: 'bottom' }).def, probeView('inspect', { order: 3 }).def]);
     flush();
     const l = m.shell.layout.value;
     const bottom = findView(l, 'output')!.group;

@@ -128,7 +128,12 @@ export function viewMenu(
     items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
   // Put back (shell §3.1): the views hidden in this group, back in their place
-  items.push(...putBackRows(shell, layout.hidden.filter((h) => place.group.views.includes(h))));
+  items.push(
+    ...putBackRows(
+      shell,
+      layout.hidden.filter((h) => place.group.views.includes(h)),
+    ),
+  );
   if (!shell.locked.value) {
     items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   }

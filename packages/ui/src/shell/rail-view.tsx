@@ -36,14 +36,17 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   // The column folded into the rail (shell §3.2): its lower groups' views join the rail's buttons, never a strip beside.
   const lower = derive(
     shell.layout,
-    (l) => (railGroup(l)?.fold ? dockedGroups(l).filter((g) => g.id !== railGroup(l)!.id && inRightColumn(l, g.id)) : []),
+    (l) =>
+      railGroup(l)?.fold ? dockedGroups(l).filter((g) => g.id !== railGroup(l)!.id && inRightColumn(l, g.id)) : [],
     (a, b) => a.length === b.length && a.every((g, i) => sameGroup(g, b[i])),
   );
   const entries = derive(
     [railNode, lower, shell.absent, shell.views, shell.railItems, shell.hiddenViews],
     (g, low, absent, _, items) => {
       const views = shownViews(shell, g).map((ref) => ({ ref, def: shell.view(ref)! }));
-      const column = low.flatMap((c) => shownViews(shell, c).map((ref) => ({ ref, def: shell.view(ref)!, group: c.id })));
+      const column = low.flatMap((c) =>
+        shownViews(shell, c).map((ref) => ({ ref, def: shell.view(ref)!, group: c.id })),
+      );
       const tools = items.filter((i) => !absent.has(`item:${i.id}`));
       return railEntries(views, tools, column);
     },
