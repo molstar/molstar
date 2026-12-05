@@ -141,17 +141,11 @@ export const BottomFold: StoryObj = {
 };
 
 /**
- * The header's end (provisional, for the authors at the look): ✕ then the fold button last (`headerEnd: 'fold-last'`,
- * the default, as the authors asked), or the fold button then ✕ (`'close-last'`, ✕ last as in every frame before).
+ * The header's end: ⋯, ✕ (only a view the person can remove), then the fold button last; a group of one view shows
+ * both.
  */
 export const HeaderEnd: StoryObj = {
-  render: () =>
-    story(() => (
-      <SideBySide
-        left={() => <FoldsShell height="calc(50vh - 52px)" options={{ headerEnd: 'fold-last' }} />}
-        right={() => <FoldsShell height="calc(50vh - 52px)" options={{ headerEnd: 'close-last' }} />}
-      />
-    )),
+  render: () => story(() => <FoldsShell height="calc(100vh - 52px)" />),
 };
 
 /**

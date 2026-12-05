@@ -462,10 +462,9 @@ keeps its state (a canvas is not rebuilt).
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
-  or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in the order `ShellOptions.headerEnd`
-  says: `fold-last` (default) or `close-last`. A group of one view shows both. Why: ✕ is the open view's (it hides it,
-  never folds), the fold the group's: two acts, two buttons; the button that puts a part away at the end the authors
-  asked for. Which is last is provisional (slice-1's look, gate 2).
+  or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in that order, for every app (no
+  option). A group of one view shows both; a `removable: false` view has no ✕. Why: ✕ is the open view's (it hides it,
+  never folds), the fold the group's: two acts, two buttons; the button that puts a part away is at the end.
 
 ### 3.2 The rail
 
@@ -865,6 +864,5 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to        | a list of `{ id, label, layout }`                          |
 | `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area                      | `handle`                                                   |
 | `ShellViewDef.removable`       | removable (unset)                               | the app says which views are its fixed frame; the person's ✕ never removes them | `false`: no ✕, no Remove row, `close` refused              |
-| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked                     | `close-last`                                               |
 | `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                            | `cancel`                                                   |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |

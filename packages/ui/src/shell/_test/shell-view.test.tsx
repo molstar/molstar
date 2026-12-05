@@ -601,33 +601,30 @@ describe('ShellView: the header’s order and its end (shell §3.1)', () => {
     m.dispose();
   });
 
-  it('a view with `removable: false` has no ✕ in either order, no Remove row, no Put back; the fold button stays', () => {
-    for (const headerEnd of ['fold-last', 'close-last'] as const) {
-      const m = mountShell([probeView('layers', { order: 1, removable: false }), probeView('notes', { order: 2 })], {
-        headerEnd,
-      });
-      m.shell.show('layers');
-      flush();
-      const frame = m.frame('layers')!;
-      expect(headerButtons(frame)).toEqual(['Layers: layout', 'Fold Layers']);
-      frame.querySelector('header')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-      const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
-      expect(rows).not.toContain('Remove from layout');
-      menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      flush();
-      m.shell.show('notes');
-      flush();
-      expect(headerButtons(m.frame('notes')!)).toContain('Close Notes');
-      m.dispose();
-    }
+  it('a view with `removable: false` has no ✕, no Remove row, no Put back; the fold button stays', () => {
+    const m = mountShell([probeView('layers', { order: 1, removable: false }), probeView('notes', { order: 2 })]);
+    m.shell.show('layers');
+    flush();
+    const frame = m.frame('layers')!;
+    expect(headerButtons(frame)).toEqual(['Layers: layout', 'Fold Layers']);
+    frame.querySelector('header')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+    expect(rows).not.toContain('Remove from layout');
+    menu()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    m.shell.show('notes');
+    flush();
+    expect(headerButtons(m.frame('notes')!)).toContain('Close Notes');
+    m.dispose();
   });
 
-  it('`headerEnd: close-last` puts ✕ last; a folded lower group’s button unfolds it', () => {
-    const m = mountShell([...views(), probeView('notes', { order: 2 })], { headerEnd: 'close-last' });
+  it('the header ends ⋯, ✕, then the fold button, in every group; a group of one view shows both', () => {
+    const m = mountShell([...views(), probeView('notes', { order: 2 })]);
     m.shell.show('layers');
     m.shell.splitBelow('notes');
     flush();
-    expect(headerButtons(m.frame('layers')!)).toEqual(['Layers: layout', 'Fold Layers', 'Close Layers']);
+    expect(headerButtons(m.frame('layers')!)).toEqual(['Layers: layout', 'Close Layers', 'Fold Layers']);
+    expect(headerButtons(m.frame('notes')!)).toEqual(['Notes: layout', 'Close Notes', 'Fold Notes']);
     const lower = findView(m.shell.layout.value, 'notes')!.group.id;
     m.frame('notes')!.querySelector<HTMLElement>('[aria-label="Fold Notes"]')!.click();
     flush();
