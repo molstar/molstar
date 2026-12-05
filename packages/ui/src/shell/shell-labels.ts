@@ -78,6 +78,9 @@ export interface ShellLabels {
   readonly putBackMenu: string;
   readonly hideRail: string;
   readonly resetLayout: string;
+  /** The layout rows (shell D2, D11): Reset location, and Layouts › (the app's named layouts). */
+  readonly resetLocation: string;
+  readonly layoutsMenu: string;
   /** Move to › (docking L5): its row, a group's splits (`Beside Notes ›`, `Out of its group ›`), the content's sides. */
   readonly moveTo: string;
   readonly moveBeside: (title: string) => string;
@@ -212,6 +215,8 @@ export const DefaultShellLabels: ShellLabels = {
   putBackMenu: 'Put back',
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',
+  resetLocation: 'Reset location',
+  layoutsMenu: 'Layouts',
   moveTo: 'Move to',
   moveBeside: (title) => `Beside ${title}`,
   moveOutOfGroup: 'Out of its group',
