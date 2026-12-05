@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dockedGroups, findView, RightGroup, railGroup, rightColumn, stacked } from '../layout.js';
+import { dockedGroups, findView, RightGroup, railGroup, rightColumn, setGroupState, stacked } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -52,6 +52,30 @@ describe('ShellModel', () => {
     expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
     s.select('layers');
     expect(railGroup(s.layout.value)!.active).toBe('layers');
+  });
+
+  it('a group with nowhere to fold to does not fold: a press does nothing, collapse is refused, a restore unfolds it', () => {
+    const s = shell();
+    // `layers` alone in a group left of the main area: no rail strip, no open group beside it to fold to
+    s.move('layers', { kind: 'edge', of: 'main', side: 'left' });
+    s.show('layers');
+    const id = findView(s.layout.value, 'layers')!.group.id;
+    expect(id).not.toBe(RightGroup);
+    const before = s.layout.value;
+    s.select('layers');
+    expect(s.layout.value).toBe(before);
+    s.collapse(id);
+    expect(s.layout.value).toBe(before);
+    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    // a stored layout that holds it folded comes back unfolded
+    const stored = setGroupState(before, id, 'layers', true);
+    expect(findView(stored, 'layers')!.group.collapsed).toBe(true);
+    expect(s.restore(stored)).toBe(true);
+    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    // the rail's group still folds, and a group under another folds to its header
+    s.select('home');
+    s.select('home');
+    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
   });
 
   it('cards, pages and modals open in their layers; a page closes a card, a docked view leaves a card', () => {

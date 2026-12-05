@@ -362,6 +362,35 @@ describe('ShellView: a split column never strands its views', () => {
   });
 });
 
+describe('ShellView: a group with nowhere to fold to', () => {
+  it('a press on its open tab does nothing: the group and its body stay', () => {
+    const m = mountShell(
+      [
+        probeView('home', { place: 'head', order: 0 }),
+        probeView('layers', { order: 1 }),
+        probeView('inspect', { order: 2 }),
+      ],
+      {},
+      { viewMenu: false },
+    );
+    m.shell.move('layers', { kind: 'edge', of: 'main', side: 'left' });
+    m.shell.move('inspect', { kind: 'group', id: findView(m.shell.layout.value, 'layers')!.group.id });
+    m.shell.show('layers');
+    flush();
+    const id = findView(m.shell.layout.value, 'layers')!.group.id;
+    const tab = m
+      .qa<HTMLButtonElement>(`[data-group="${id}"] [role="tab"]`)
+      .find((b) => b.getAttribute('aria-selected') === 'true')!;
+    expect(m.frame('layers')).not.toBeNull();
+    tab.click();
+    flush();
+    expect(m.groupNode(id)?.getAttribute('data-shown')).not.toBe('false');
+    expect(m.frame('layers')).not.toBeNull();
+    expect(m.frame('layers')!.querySelector('[data-probe="layers"]')).not.toBeNull();
+    m.dispose();
+  });
+});
+
 describe('ShellView: a view’s footer', () => {
   it('moves under the body’s scroll, wherever the view writes it', async () => {
     const { ViewFooter, ViewStack } = await import('../view-frame.js');
