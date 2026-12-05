@@ -4,7 +4,7 @@
 - [x] GATE 0: the plan agreed, its six questions answered (agreed 2026-12-05 as recommended, the authors: "we can skip foldback for this. and continue")
 
 <!-- Stage 1: the ground -->
-- [ ] **SPLIT** (`briefs/split.md`, fast, strong review) `shell-model.ts` and `shell-view.tsx` under the bound, `layout.ts` said or split; no behaviour change; the baselines removed
+- [x] **SPLIT** (`briefs/split.md`, fast, strong review) `shell-model.ts` and `shell-view.tsx` under the bound, `layout.ts` said or split; no behaviour change; the baselines removed (`084d8ceb5`)
 - [ ] **BUGS** (`briefs/bugs.md`, fast) the region's panes clamped on `split` and `move`; a body shown after `restore` then a move into a folded group; a folded group of one view never lost
 
 <!-- Stage 2: the layout -->
