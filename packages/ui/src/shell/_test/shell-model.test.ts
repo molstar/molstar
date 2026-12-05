@@ -571,6 +571,19 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     expect(none.canUndoLayout.value).toBe(false);
   });
 
+  it('view.show: a view by its ref, a hidden one put back where it was; an unknown ref refused', async () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.registerViews([view('home', { order: 0 }), view('layers', { order: 1 })]);
+    s.show('layers');
+    s.close('layers', { by: 'person' });
+    const cmd = shellCommands(s).find((c) => c.id === 'view.show')!;
+    const signal = new AbortController().signal;
+    await cmd.run({ ref: 'layers' }, undefined, signal, { origin: 'person' });
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(railGroup(s.layout.value)!.active).toBe('layers');
+    expect(await cmd.run({ ref: 'nothing' }, undefined, signal)).toMatchObject({ changed: false });
+  });
+
   it('view.undo-layout: mod+alt+z, refused when empty or locked, one step a run (no step of its own)', () => {
     const s = undoing();
     const undo = shellCommands(s).find((c) => c.id === 'view.undo-layout')!;

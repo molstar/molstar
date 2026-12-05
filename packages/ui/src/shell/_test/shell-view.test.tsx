@@ -78,7 +78,7 @@ describe('ShellView: the rail', () => {
     m.dispose();
   });
 
-  it('Shift+F10 and the context menu open the rail menu: Hide, Show, Reset layout', () => {
+  it('Shift+F10 and the context menu open the rail menu: Hide, Put back, Reset layout', () => {
     const m = mountShell(views());
     key(m.railButton('Layers')!, 'F10', { shiftKey: true });
     expect(menu()).not.toBeNull();
@@ -88,8 +88,8 @@ describe('ShellView: the rail', () => {
     expect(m.shell.layout.value.hidden).toEqual(['layers']);
     m.railButton('Home')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     flush();
-    expect(menuItem('Show Layers')).toBeDefined();
-    menuItem('Show Layers')!.click();
+    expect(menuItem('Put back Layers')).toBeDefined();
+    menuItem('Put back Layers')!.click();
     flush();
     expect(m.railButton('Layers')).not.toBeNull();
     expect(m.frame('layers')).not.toBeNull();
@@ -590,6 +590,64 @@ describe('ShellView: the header’s order and its end (shell §3.1)', () => {
     flush();
     expect(findView(m.shell.layout.value, 'notes')!.group.fold).toBeUndefined();
     expect(m.groupNode(lower)!.hasAttribute('data-folded')).toBe(false);
+    m.dispose();
+  });
+});
+
+describe('ShellView: Put back (shell §3.1, docking L2)', () => {
+  const views = () => [
+    probeView('home', { place: 'head', order: 0 }),
+    probeView('layers', { order: 1 }),
+    probeView('files', { home: 'left', order: 0 }),
+    probeView('outline', { home: 'left', order: 1 }),
+  ];
+  const closeOf = (ref: string, title: string) =>
+    m0(ref).querySelector<HTMLElement>(`header [aria-label="Close ${title}"]`)!;
+  let m0: (ref: string) => HTMLElement;
+
+  it('✕ hides the view in its place; the rail’s button menu puts it back there', () => {
+    const m = mountShell(views(), {});
+    m0 = (r) => m.frame(r)!;
+    m.shell.show('files');
+    flush();
+    closeOf('files', 'Files').click();
+    flush();
+    expect(m.shell.layout.value.hidden).toEqual(['files']);
+    expect(findView(m.shell.layout.value, 'files')!.group.id).toBe('left');
+    m.railButton('Home')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flush();
+    menuItem('Put back Files')!.click();
+    flush();
+    expect(m.shell.layout.value.hidden).toEqual([]);
+    expect(findView(m.shell.layout.value, 'files')!.group).toMatchObject({ id: 'left', active: 'files' });
+    expect(m.frame('files')).not.toBeNull();
+    m.dispose();
+  });
+
+  it('⋯ lists the views hidden in its group, each “Put back <title>”; a group of only hidden views draws nothing', () => {
+    const m = mountShell(views(), {});
+    m0 = (r) => m.frame(r)!;
+    m.shell.show('outline');
+    flush();
+    closeOf('outline', 'Outline').click();
+    flush();
+    expect(m.frame('files')).not.toBeNull();
+    m.frame('files')!.querySelector<HTMLElement>('[aria-label="Files: layout"]')!.click();
+    flush();
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+    expect(rows).toContain('Put back Outline');
+    expect(rows.filter((r) => r?.startsWith('Put back'))).toEqual(['Put back Outline']);
+    menuItem('Put back Outline')!.click();
+    flush();
+    expect(findView(m.shell.layout.value, 'outline')!.group).toMatchObject({ id: 'left', active: 'outline' });
+    expect(m.frame('outline')).not.toBeNull();
+    // every view of the group hidden: it draws nothing, its place kept
+    closeOf('outline', 'Outline').click();
+    flush();
+    closeOf('files', 'Files').click();
+    flush();
+    expect(m.groupNode('left')!.getAttribute('data-shown')).toBe('false');
+    expect(findView(m.shell.layout.value, 'files')!.group.id).toBe('left');
     m.dispose();
   });
 });

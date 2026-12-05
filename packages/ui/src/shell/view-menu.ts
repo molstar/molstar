@@ -127,6 +127,8 @@ export function viewMenu(
   if (!place.window && (def.instances ?? 'single') === 'single') {
     items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
+  // Put back (shell §3.1): the views hidden in this group, back in their place
+  items.push(...putBackRows(shell, layout.hidden.filter((h) => place.group.views.includes(h))));
   if (!shell.locked.value) {
     items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   }
@@ -248,25 +250,30 @@ export function paneMenu(
 }
 
 /**
- * A rail button's menu (a context menu, Shift+F10): Hide (`close`), Show each hidden view, Hide the rail (the rail
+ * Put back (shell §3.1, docking L2): a row a hidden view, "Put back <title>", showing it where it was hidden (`show`, an
+ * instance as itself, its key kept). Not an on-demand view: it is hidden until asked for, not by the person.
+ */
+function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): ContextMenuItem[] {
+  const items: ContextMenuItem[] = [];
+  for (const h of hidden) {
+    const def = shell.view(h);
+    if (!def || def.onDemand) continue;
+    const run = () => shell.show(viewIdOf(h), { key: keyOf(h), ...P });
+    items.push({ id: `show:${h}`, label: shell.labels.putBack(def.title), icon: def.icon, run });
+  }
+  return items;
+}
+
+/**
+ * A rail button's menu (a context menu, Shift+F10): Hide (`close`), Put back each hidden view, Hide the rail (the rail
  * toggle in the main area's corner brings it back), Reset layout.
  */
 export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
   if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
-  for (const h of shell.layout.value.hidden) {
-    const def = shell.view(h);
-    // An instance shows as itself (its key kept); an on-demand view is hidden until asked for, not by the person.
-    if (def && !def.onDemand) {
-      items.push({
-        id: `show:${h}`,
-        label: t.showView(def.title),
-        icon: def.icon,
-        run: () => shell.show(viewIdOf(h), { key: keyOf(h), ...P }),
-      });
-    }
-  }
+  // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
+  items.push(...putBackRows(shell, shell.layout.value.hidden));
   items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false, P) });
   if (!shell.locked.value) {
     items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
