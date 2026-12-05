@@ -4,7 +4,7 @@
 - [x] GATE 0: the plan agreed, its six questions answered (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended")
 
 <!-- Stage 1: the model -->
-- [ ] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story
+- [x] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story (`592ff6d92`)
 - [x] **KEEPER** (`briefs/keeper.md`, fast) `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and `overridden`, `ShellSection.count` (`f18006f32`)
 - [ ] GATE 1: the model's API read against D1 and D9
 

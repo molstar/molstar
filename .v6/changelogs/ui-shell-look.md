@@ -47,3 +47,6 @@
   layout (a free corner otherwise); a group whose open view goes away shows the one before; `lazyView` loads a view on
   its first show with a Retry line; `ordered` and `overridden` order contributed parts; a section list says when it is
   empty (`ShellSection.count`).
+- `ShellOptions.docking: 'over'` lays the main area under the docked parts, so a scene keeps its size as parts open or
+  fold; `ShellModel.free`, `freeInsets` and `contentRect` say the part no docked part covers; `focusOnPress` (on in
+  `over`) focuses the content's group on a press it does not take.
