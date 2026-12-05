@@ -25,10 +25,10 @@ export function shellCommands<Ctx = unknown>(
       ? true
       : t.onePane;
   // The layout commands (docking L1, Locks): refused while the layout is locked; run by the person (no origin, or
-  // `person`), as the person's act.
+  // `person`), the person's operation.
   const unlocked = () => (shell.locked.value ? t.layoutLocked : true);
-  const byPerson = <T>(options: CommandRunOptions | undefined, fn: () => T): T =>
-    !options?.origin || options.origin === 'person' ? shell.asPerson(fn) : fn();
+  const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
+    !options?.origin || options.origin === 'person' ? 'person' : 'app';
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -97,7 +97,7 @@ export function shellCommands<Ctx = unknown>(
       alias: ['grid', 'tile panes'],
       when: () => (shell.locked.value ? t.layoutLocked : mainNode(shell.layout.value).root ? true : t.onePane),
       run: (_args, _ctx, _signal, options) => {
-        byPerson(options, () => shell.arrangeGrid());
+        shell.arrangeGrid(undefined, { by: by(options) });
         return { message: t.gridMessage };
       },
     },
@@ -111,7 +111,7 @@ export function shellCommands<Ctx = unknown>(
         shell.activePane.value !== 'content' && shell.paneNode(shell.activePane.value) ? true : t.nothingToClose,
       run: (_args, _ctx, _signal, options) => {
         // The active pane falls back to the content as its ref leaves (shell §2.1).
-        byPerson(options, () => shell.close(shell.activePane.value));
+        shell.close(shell.activePane.value, { by: by(options) });
         return { message: t.paneClosedMessage };
       },
     },
@@ -134,7 +134,7 @@ export function shellCommands<Ctx = unknown>(
       icon: 'list-restart',
       when: unlocked,
       run: (_args, _ctx, _signal, options) => {
-        byPerson(options, () => shell.resetLayout());
+        shell.resetLayout({ by: by(options) });
         return { message: t.layoutResetMessage };
       },
     },

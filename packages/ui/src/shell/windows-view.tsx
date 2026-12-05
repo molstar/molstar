@@ -16,6 +16,7 @@ import { viewMenu, type WindowAdjust } from './view-menu.js';
 import { groupNode, shownState, Tabs } from './dock-tree.js';
 import { paneInputs } from './region-view.js';
 import { KeptFrame } from './layer-hosts.js';
+import { closeViews } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -142,10 +143,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   // Its pane's status (shell §2.1): hovered and focused, fed as the region's are.
   paneInputs(shell, el, () => view.value.active);
   // ✕ or Escape: its views hidden in it (docking L2, one close rule), the person's act
-  const closeAll = () =>
-    shell.asPerson(() => {
-      for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-    });
+  const closeAll = () => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? []);
   dismissable({
     layer: () => el,
     close: (reason) => {

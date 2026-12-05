@@ -18,14 +18,18 @@ export interface PersonActsHost {
   apply(layout: ShellLayout): void;
 }
 
+/** Who does an operation (docking L1, Whose moves the locks govern): the person, or the app (the default). */
+export type Actor = 'person' | 'app';
+
 /** The layout values an undo keeps by default (docking L2, `layoutUndoDepth`). */
 export const DefaultLayoutUndoDepth = 20;
 
 /**
  * The person's acts on the layout (docking L1 Whose moves the locks govern, L2 Undo), a collaborator of `ShellModel`:
- * which views the person may move and the lock, the rules a move is under (the person's inside `asPerson`, the app's
- * outside), and the undo of the layout values the person's acts wrote (a move, a close, a fold, a resize at its end, a
- * put back), the last `depth` of them; the app's own calls are no steps, and a `restore` clears them.
+ * which views the person may move and the lock, the rules an operation is under (by who does it, said by its caller:
+ * no mode), and the undo of the layout values the person's acts wrote, the last `depth` of them. A step is one
+ * operation of the person's (`act`) or one gesture over time (`step`, committed at its end); a step opened inside an
+ * open one is part of it. The app's own calls are no steps, and a `restore` clears them.
  */
 export class PersonActs {
   readonly #host: PersonActsHost;
@@ -34,12 +38,10 @@ export class PersonActs {
   readonly locked: State<boolean>;
   readonly #steps: ShellLayout[] = [];
   readonly #canUndo = new State(false);
-  /** Inside the person's act: its depth (the outermost one is the step). */
-  #acts = 0;
-  /** The step the outermost act began with: the layout then, and as it is kept. */
+  /** The steps open now (the outermost records). */
+  #open = 0;
+  /** The outermost open step's start: the layout then, and as it is kept. */
   #before: { layout: ShellLayout; kept: ShellLayout } | undefined;
-  /** The current act is no step (a tab switch, an undo). */
-  #quiet = false;
 
   constructor(host: PersonActsHost, options: { moves?: 'chosen' | 'all'; locked?: boolean; layoutUndoDepth?: number }) {
     this.#host = host;
@@ -48,13 +50,10 @@ export class PersonActs {
     this.locked = new State(options.locked ?? false);
   }
 
-  /**
-   * The rules a move is under now (docking L1): a view's `moves` for every move; the lock and the chosen views only for
-   * the person's (inside `asPerson`).
-   */
-  rules(): MoveRules {
+  /** The rules a move by `by` is under (docking L1): a view's `moves` for every move; the lock and the chosen views the person's. */
+  rules(by: Actor): MoveRules {
     const moves = (r: ViewRef) => this.#host.moves(r);
-    if (!this.#acts) return { moves };
+    if (by !== 'person') return { moves };
     const chosen = this.#movable === 'all' ? undefined : (r: ViewRef) => this.#host.moves(r) !== undefined;
     return { locked: this.locked.value, chosen, moves };
   }
@@ -64,40 +63,36 @@ export class PersonActs {
     return !this.locked.value && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
   }
 
-  /** Runs `fn` as the person's act: its moves under the person's rules, its layout writes one undo step. */
-  asPerson<T>(fn: () => T): T {
-    const end = this.begin();
+  /** Runs `fn` under `by`'s rules; the person's run is one undo step. */
+  act<T>(by: Actor, fn: (rules: MoveRules) => T): T {
+    if (by !== 'person') return fn(this.rules(by));
+    const commit = this.step();
     try {
-      return fn();
+      return fn(this.rules(by));
     } finally {
-      end();
+      commit();
     }
   }
 
-  /** Begins one act of the person's (a splitter's drag: one step at its end); returns its end. */
-  begin(): () => void {
-    if (this.#acts++ === 0) {
-      this.#quiet = false;
-      this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
-    }
-    let ended = false;
+  /**
+   * Opens one step of the person's over time (a splitter's or a window's drag); returns its commit, which records it
+   * when the layout changed (once; a step inside an open one is part of it). It changes no rules: the drag's writes say
+   * who does them.
+   */
+  step(): () => void {
+    if (this.#open++ === 0) this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
+    let done = false;
     return () => {
-      if (ended) return;
-      ended = true;
-      if (--this.#acts > 0) return;
+      if (done) return;
+      done = true;
+      if (--this.#open > 0) return;
       const before = this.#before;
       this.#before = undefined;
-      if (!before || this.#quiet || this.#host.layout.value === before.layout || !this.#depth) return;
+      if (!before || this.#host.layout.value === before.layout || !this.#depth) return;
       this.#steps.push(before.kept);
       if (this.#steps.length > this.#depth) this.#steps.shift();
       this.#canUndo.set(true);
     };
-  }
-
-  /** Runs `fn` inside the person's act as no step (a press that only switches the view shown). */
-  quiet<T>(fn: () => T): T {
-    if (this.#acts) this.#quiet = true;
-    return fn();
   }
 
   get canUndo(): ReadonlyState<boolean> {
@@ -109,9 +104,9 @@ export class PersonActs {
     if (this.locked.value || !this.#steps.length) return false;
     const step = this.#steps.pop()!;
     this.#canUndo.set(this.#steps.length > 0);
-    // inside a person's act (the command run by the person): the undo is no step of it
-    if (this.#acts) this.#quiet = true;
+    // an open step (a drag) starts again from the value undone: the undo is no part of it
     this.#host.apply(step);
+    if (this.#open) this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
     return true;
   }
 

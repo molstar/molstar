@@ -109,10 +109,8 @@ export const ClosedInPlace = shellStory({
     s.show('home');
     s.splitBelow('layers');
     s.float('inspect');
-    s.asPerson(() => {
-      s.close('layers');
-      s.close('inspect');
-    });
+    s.close('layers', { by: 'person' });
+    s.close('inspect', { by: 'person' });
   },
 });
 
@@ -124,8 +122,8 @@ export const UndoLayout = shellStory({
   setup: (s) => {
     s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', title: s.labels.undoLayout, run: () => s.undoLayout() }]);
     s.show('home');
-    s.asPerson(() => s.float('inspect'));
-    s.asPerson(() => s.move('layers', { kind: 'edge', home: 'left' }));
+    s.float('inspect', undefined, { by: 'person' });
+    s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });
   },
 });
 

@@ -262,8 +262,17 @@ export interface ShellOptions {
   readonly layoutUndoDepth?: number;
 }
 
-/** Options of `show`. */
-export interface ShowOptions {
+/**
+ * Who does a layout operation (docking L1, Whose moves the locks govern; L2, Undo), said by its caller: `person`, a
+ * control's or a command the person runs: under the lock and the chosen views, and one undo step; the app's (the
+ * default, `by` left out): only a view's `moves`, and no step.
+ */
+export interface ActOptions {
+  readonly by?: 'person' | 'app';
+}
+
+/** Options of `show` (`by: 'person'`: a put back, an undo step; a target under the person's rules). */
+export interface ShowOptions extends ActOptions {
   /** The instance (`instances: 'many'`). */
   readonly key?: string;
   readonly subject?: unknown;

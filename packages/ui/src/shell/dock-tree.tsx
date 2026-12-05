@@ -47,7 +47,17 @@ import {
 import { type ShellModel } from './shell-model.js';
 import { paneMenu, viewMenu } from './view-menu.js';
 import { KeptFrame } from './layer-hosts.js';
-import { holds, menuRoot, anchorIn, shownViews, hasShown, activeOf, sameList, sameGroup } from './view-helpers.js';
+import {
+  activeOf,
+  anchorIn,
+  closeViews,
+  hasShown,
+  holds,
+  menuRoot,
+  sameGroup,
+  sameList,
+  shownViews,
+} from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 export interface DockTreeOptions {
@@ -389,13 +399,13 @@ export function Splitter(props: {
         const i = keys.indexOf(e.key);
         if (i < 0) return;
         e.preventDefault();
-        shell.asPerson(() => shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign()));
+        shell.resize(id, size() + (i === 0 ? -1 : 1) * step * sign(), { by: 'person' });
       }}
     />
   ) as HTMLElement;
   const next = frameState(0);
   watch([next], () => {
-    if (next.value > 0) shell.resize(id, next.value);
+    if (next.value > 0) shell.resize(id, next.value, { by: 'person' });
   });
   // a double-click fits the node to its content (shell §3.3): its view's own fit, else the size it measures (the node
   // put at its least for one read, then back as it was)
@@ -405,7 +415,9 @@ export function Splitter(props: {
       props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
     );
     // across: never narrower than a column's default (a form there reflows rather than cuts: its least would squeeze it)
-    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize));
+    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize), {
+      by: 'person',
+    });
   });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {
@@ -459,7 +471,7 @@ export function Splitter(props: {
     start: (e) => {
       e.preventDefault();
       dragging = true;
-      act = shell.personAct();
+      act = shell.layoutStep();
       relight();
       el.setAttribute('data-dragging', '');
       return { from: dir === 'row' ? e.clientX : e.clientY, size: size(), sign: sign() };
@@ -470,7 +482,7 @@ export function Splitter(props: {
       dragging = false;
       relight();
       // the size at its end written now (the frame lane would a frame later), then the step taken
-      if (next.latest > 0) shell.resize(id, next.latest);
+      if (next.latest > 0) shell.resize(id, next.latest, { by: 'person' });
       act?.();
       act = undefined;
     },
@@ -515,7 +527,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               headerRef={(el) => (header = el)}
               // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
               // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
-              onClose={() => shell.asPerson(() => shell.close(ref))}
+              onClose={() => shell.close(ref, { by: 'person' })}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -559,11 +571,7 @@ export function PaneGroupView(props: { shell: ShellModel; id: string; bodies: Vi
               head={def?.canvas && !tabs ? 'none' : 'header'}
               tabs={tabs}
               headerRef={(el) => (header = el)}
-              onClose={() =>
-                shell.asPerson(() => {
-                  for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
-                })
-              }
+              onClose={() => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? [])}
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );
@@ -615,7 +623,7 @@ export function Tabs(props: {
             class={classes.tab}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
-            onClick={() => shell.asPerson(() => shell.select(ref))}
+            onClick={() => shell.select(ref, { by: 'person' })}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault();
               openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));

@@ -59,10 +59,10 @@ describe('the shell', () => {
     expect(rows('ext.card.plot')).toEqual(expect.arrayContaining(['float', 'stage-right']));
     expect(rows('core.tab.scene')).not.toContain('float');
     // the person's move of a built-in panel is refused; the viewer's own calls still move it
-    expect(shell.asPerson(() => shell.move('core.tab.scene', { kind: 'edge', home: 'left' }))).toMatchObject({
+    expect(shell.move('core.tab.scene', { kind: 'edge', home: 'left' }, { by: 'person' })).toMatchObject({
       refused: 'cannotMove',
     });
-    expect(shell.asPerson(() => shell.move('ext.card.plot', { kind: 'edge', home: 'left' }))).toBeUndefined();
+    expect(shell.move('ext.card.plot', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
     expect(findView(shell.layout.value, 'ext.card.plot')!.group.id).not.toBe('right');
   });
 

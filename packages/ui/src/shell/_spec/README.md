@@ -20,7 +20,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `placeWindow`: window geometry (§2)                                                                  |
 | `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                       |
 | `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                        |
-| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules a move is under, the layout's undo (§2)                                     |
+| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)              |
 | `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                      |
 | `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                        |
 | `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                              |
@@ -160,7 +160,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `RightGroup`); `merge(from, into)` (a window's views into another group); `splitBelow(ref)` (a new group of
   `DefaultSplitSize`, 240 px, under its own, when its group has another view); `moveInColumn(ref, ±1)`; `close(ref)`;
   `resize(node, px)`; `setWindowRect`; `raise`; `toggleRail(shown?)`; `resetLayout`; `undoLayout`. A group left empty
-  goes; a split left with one child collapses.
+  goes; a split left with one child collapses. Each layout operation takes `ActOptions` last (`{ by: 'person' }`; left
+  out, the app's): who does it, said by its caller (below, Whose moves the locks govern).
 - **One operation for every move** (`moveTarget(layout, ref, target, rules)`, `layout-move.ts`): a `DockTarget`, the one
   way a view changes place: `tab` (a group's tabs at an index, default the end), `split` (a new group beside a node: a
   group, the main area, the content, a split; on a side), `edge` (into an edge container at an index: a new group in a
@@ -183,16 +184,23 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   shares a group, neither joining one nor taken in, the bottom edge onto a group included; `homes`, the edge containers
   it may be docked in); `ShellOptions.locked`, `ShellModel.locked` (a settable state: the layout fixed for the person).
   `mayMove(ref)`: the person may move it (not locked, chosen). **Whose moves they govern**: `chosen` and `locked` the
-  person's ways only (`asPerson(fn)`: a menu row, a frame's or a window's ✕, a rail or tab press, a splitter, a command
-  run by the person; `personAct()` for one over several writes), so an app's own command that splits its canvas works on
-  a view the person cannot move; a view's `moves` object holds for every move, the app's too. A target a view may not
-  take is never offered (the menus ask `moveRefusal` per row). Why the default: an app's frame is its own design; the
-  few views a person arranges opt in.
+  person's operations only, and each operation says whose it is: `{ by: 'person' }` from every control (a menu row, a
+  frame's, a pane's or a window's ✕, a view's own `ctx.close`, a rail or tab press, the rail's overflow and its show and
+  hide, a splitter, a window's title and grips, a command the person runs); left out, the app's. No mode: an app's call
+  made while a person's gesture is held or from inside a person's act is the app's. So an app's own command that splits
+  its canvas works on a view the person cannot move; a view's `moves` object holds for every move, the app's too. The
+  lock also refuses the person's resizes (a splitter, a fit), a window's drag, the grid and a reset; showing, closing,
+  folding and the rail stay the person's. A target a view may not take is never offered (the menus run `moveTarget` per
+  row). Why the default: an app's frame is its own design; the few views a person arranges opt in. Why no mode: a mode
+  read from the model leaks into whatever runs while it is set (an app's move refused, or taken into the person's undo
+  step).
 - **Undo** (`undoLayout()`, `canUndoLayout`, `view.undo-layout`): the last `layoutUndoDepth` (default 20, 0 none) layout
-  values the person's acts wrote, each act one step (a move, a close, a fold, a put back, a resize at its end: a
-  splitter's drag is one), kept as `save` keeps them (the person's sizes); the app's own calls are no steps, nor a press
-  that only shows a view, nor an undo itself; a `restore` from outside clears them; a locked layout refuses. Why: a drop
-  in the wrong place is one key back, without the app's document undo (a layout is not the document).
+  values the person's acts wrote, each operation `by: 'person'` one step (a move, a close, a fold, a put back, a
+  resize), and a gesture over time one step at its end (`layoutStep()`, its commit: a splitter's or a window's drag, a ✕
+  that closes a group's views; an operation inside an open step is part of it; it changes no rules), kept as `save`
+  keeps them (the person's sizes); the app's own calls are no steps, nor a press that only shows a view, nor an undo
+  itself; a `restore` from outside clears them; a locked layout refuses. Why: a drop in the wrong place is one key back,
+  without the app's document undo (a layout is not the document).
 - **Close** (`close`, the one way out; the menus' Hide is it; docking L2's one close rule): a layer's view leaves its
   layer; a placed view is hidden where it is, its place kept: in any group (the rail's too: ✕ never folds), an edge
   container, the region, a window; a group holding only hidden views stays (a hidden place: its node draws nothing, a
@@ -429,7 +437,7 @@ keeps its state (a canvas is not rebuilt).
 - The view menu (`viewMenu`) of a docked view: Float, Split below (its group has another view), Move up / Move down (in
   a column), Dock right (any view not in the right group), Move to each open window, Hide (single: `close`), Reset
   layout. Its layout rows show only where the person may move the view there (`mayMove` and the view's `moves`: a target
-  never offered rather than refused), Reset layout not while locked; every row is the person's act.
+  never offered rather than refused), Reset layout not while locked; every row is the person's (`by: 'person'`).
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least `MinGroupSize` and at most what
   leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same, and
@@ -557,7 +565,7 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   `view.toggle-rail`, `view.reset-layout`, `view.undo-layout` (`mod+alt+z`; refused when there is nothing to undo) (and
   §2.1's pane commands), titled and answered in `shell.labels` (§6); the app registers them with its command manager.
   The layout commands (`view.reset-layout`, `view.grid-panes`, `view.undo-layout`) are refused while the layout is
-  locked; run by the person (no `origin`, or `person`), they are the person's act (§2, chosen views). Every
+  locked; run by the person (no `origin`, or `person`), they are the person's operations (§2, chosen views). Every
   person-facing operation of the shell is a model method; these are the ones a person asks for by name.
 
 ## 4. Keyboard and accessibility

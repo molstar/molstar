@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { listen } from '@molstar/core/reactive';
 import {
   dockedGroups,
   edgeOf,
@@ -190,7 +191,7 @@ describe('ShellModel', () => {
     expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ views: ['output'] });
     expect(findView(s.layout.value, 'scratch')!.window).toBeDefined();
     for (const [ref, group] of places) {
-      s.asPerson(() => s.close(ref));
+      s.close(ref, { by: 'person' });
       expect(s.layout.value.hidden, ref).toContain(ref);
       // its place kept: a group of only hidden views stays (a hidden place)
       expect(findView(s.layout.value, ref)?.group.id, ref).toBe(group);
@@ -345,13 +346,13 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
     const s = moving();
     expect([s.mayMove('layers'), s.mayMove('notes')]).toEqual([false, true]);
     const before = s.layout.value;
-    expect(s.asPerson(() => s.move('layers', { kind: 'float', rect }))).toEqual({
+    expect(s.move('layers', { kind: 'float', rect }, { by: 'person' })).toEqual({
       refused: 'cannotMove',
       ref: 'layers',
     });
-    s.asPerson(() => s.float('layers'));
+    s.float('layers', undefined, { by: 'person' });
     expect(s.layout.value).toBe(before);
-    expect(s.asPerson(() => s.move('notes', { kind: 'float', rect }))).toBeUndefined();
+    expect(s.move('notes', { kind: 'float', rect }, { by: 'person' })).toBeUndefined();
     expect(findView(s.layout.value, 'notes')!.window).toBeDefined();
     // the app's own call: any view where the app says
     expect(s.move('layers', { kind: 'float', rect })).toBeUndefined();
@@ -364,7 +365,7 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
   it('a view’s moves object holds for every move, the app’s too; join: false refuses joins both ways', () => {
     const s = moving();
     expect(s.move('plot', { kind: 'float', rect })).toEqual({ refused: 'cannotMove', ref: 'plot' });
-    expect(s.asPerson(() => s.move('plot', { kind: 'float', rect }))).toEqual({ refused: 'cannotMove', ref: 'plot' });
+    expect(s.move('plot', { kind: 'float', rect }, { by: 'person' })).toEqual({ refused: 'cannotMove', ref: 'plot' });
     // stands alone: joins none, none joins it
     expect(s.move('plot', { kind: 'tab', group: RightGroup })).toEqual({ refused: 'standsAlone', ref: 'plot' });
     const bottom = findView(s.layout.value, 'plot')!.group.id;
@@ -380,14 +381,37 @@ describe('ShellModel: chosen views and locks (docking L1)', () => {
     const s = moving({ locked: true });
     expect(s.locked.value).toBe(true);
     expect(s.mayMove('notes')).toBe(false);
-    expect(s.asPerson(() => s.move('notes', { kind: 'float', rect }))).toEqual({ refused: 'layoutLocked' });
+    expect(s.move('notes', { kind: 'float', rect }, { by: 'person' })).toEqual({ refused: 'layoutLocked' });
+    expect(s.move('notes', { kind: 'float', rect })).toBeUndefined();
     const reset = shellCommands(s).find((c) => c.id === 'view.reset-layout')!;
     expect(reset.when!(undefined)).toBe(s.labels.layoutLocked);
-    expect(s.move('notes', { kind: 'float', rect })).toBeUndefined();
     s.locked.set(false);
     expect(s.mayMove('notes')).toBe(true);
     expect(reset.when!(undefined)).toBe(true);
-    expect(s.asPerson(() => s.move('notes', { kind: 'edge', home: 'left' }))).toBeUndefined();
+    expect(s.move('notes', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
+  });
+
+  it('who moves is said by the call, never a mode: an app’s move inside a person’s gesture or act is the app’s', () => {
+    const s = moving();
+    // a splitter's drag held open across time: an app's move then is no person's, and not part of the drag's rules
+    const commit = s.layoutStep();
+    expect(s.move('layers', { kind: 'float', rect })).toBeUndefined();
+    commit();
+    s.dock('layers');
+    // an app reacting synchronously to the person's close moves a view the person may not move
+    const stop = listen(s.hiddenViews, () => {
+      if (s.hiddenViews.value.includes('notes')) s.move('layers', { kind: 'edge', home: 'left' });
+    });
+    s.close('notes', { by: 'person' });
+    stop();
+    expect(edgeOf(s.layout.value, 'left')).toMatchObject({ views: ['layers'] });
+    // the person's calls say so, and are checked as the person's
+    expect(s.move('layers', { kind: 'float', rect }, { by: 'person' })).toEqual({
+      refused: 'cannotMove',
+      ref: 'layers',
+    });
+    // no ambient mode on the model
+    expect('asPerson' in s || 'personAct' in s).toBe(false);
   });
 });
 
@@ -404,7 +428,7 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
   it('takes the person’s move back; the app’s calls and a press that shows a view are no steps', () => {
     const s = undoing();
     expect(s.canUndoLayout.value).toBe(false);
-    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
     expect(groupOf(s, 'layers').window).toBeDefined();
     expect(s.canUndoLayout.value).toBe(true);
     expect(s.undoLayout()).toBe(true);
@@ -415,13 +439,13 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     s.dock('layers');
     expect(s.canUndoLayout.value).toBe(false);
     // a press on another view shows it: no step; a press on the open one folds: a step
-    s.asPerson(() => s.select('notes'));
+    s.select('notes', { by: 'person' });
     expect(s.canUndoLayout.value).toBe(false);
-    s.asPerson(() => s.select('notes'));
+    s.select('notes', { by: 'person' });
     expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
     // a close and a put back
-    s.asPerson(() => s.close('home'));
-    s.asPerson(() => s.show('home'));
+    s.close('home', { by: 'person' });
+    s.show('home', { by: 'person' });
     expect(s.undoLayout()).toBe(true);
     expect(s.layout.value.hidden).toEqual(['home']);
     expect(s.undoLayout()).toBe(true);
@@ -433,19 +457,21 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
 
   it('keeps the last layoutUndoDepth steps; a restore clears them; locked refuses', () => {
     const s = undoing({ layoutUndoDepth: 2 });
-    s.asPerson(() => s.move('layers', { kind: 'edge', home: 'left' }));
-    s.asPerson(() => s.move('notes', { kind: 'edge', home: 'bottom' }));
-    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
+    s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });
+    s.move('notes', { kind: 'edge', home: 'bottom' }, { by: 'person' });
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
     expect([s.undoLayout(), s.undoLayout(), s.undoLayout()]).toEqual([true, true, false]);
     expect(edgeOf(s.layout.value, 'left')).toMatchObject({ views: ['layers'] });
-    s.asPerson(() => s.move('notes', { kind: 'float', rect }));
+    s.move('notes', { kind: 'float', rect }, { by: 'person' });
     s.locked.set(true);
     expect(s.undoLayout()).toBe(false);
     s.locked.set(false);
     expect(s.restore(s.save())).toBe(true);
     expect(s.canUndoLayout.value).toBe(false);
     expect(s.undoLayout()).toBe(false);
-    expect(undoing({ layoutUndoDepth: 0 }).asPerson(() => undefined)).toBeUndefined();
+    const none = undoing({ layoutUndoDepth: 0 });
+    none.move('layers', { kind: 'float', rect }, { by: 'person' });
+    expect(none.canUndoLayout.value).toBe(false);
   });
 
   it('view.undo-layout: mod+alt+z, refused when empty or locked, one step a run (no step of its own)', () => {
@@ -453,14 +479,14 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     const undo = shellCommands(s).find((c) => c.id === 'view.undo-layout')!;
     expect(undo.shortcut).toEqual({ key: 'z', mod: true, alt: true });
     expect(undo.when!(undefined)).toBe(s.labels.nothingToUndo);
-    s.asPerson(() => s.move('layers', { kind: 'float', rect }));
-    s.asPerson(() => s.move('notes', { kind: 'float', rect }));
+    s.move('layers', { kind: 'float', rect }, { by: 'person' });
+    s.move('notes', { kind: 'float', rect }, { by: 'person' });
     expect(undo.when!(undefined)).toBe(true);
     s.locked.set(true);
     expect(undo.when!(undefined)).toBe(s.labels.layoutLocked);
     s.locked.set(false);
-    // run by the person (no origin): its own write is no step, so a second run goes one further back
-    expect(s.asPerson(() => undo.run({}, undefined, new AbortController().signal))).toMatchObject({
+    // run by the person: its own write is no step, so a second run goes one further back
+    expect(undo.run({}, undefined, new AbortController().signal, { origin: 'person' })).toMatchObject({
       message: s.labels.layoutUndoneMessage,
     });
     expect(groupOf(s, 'notes').window).toBeUndefined();

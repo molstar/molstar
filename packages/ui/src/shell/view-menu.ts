@@ -37,10 +37,8 @@ function offers(shell: ShellModel, ref: ViewRef): (target: DockTarget | undefine
   return (target) => may && !!target && !isRefusal(moveTarget(layout, ref, target, rules));
 }
 
-/** A menu's rows run as the person's acts (`asPerson`: the person's rules). */
-function byPerson(shell: ShellModel, items: ContextMenuItem[]): ContextMenuItem[] {
-  return items.map((i) => (i.run ? { ...i, run: () => shell.asPerson(() => i.run!()) } : i));
-}
+/** A menu's rows are the person's acts (docking L1): each operation says so. */
+const P = { by: 'person' } as const;
 
 /** What a window's keyboard adjusting does (its menu's Move, Resize). */
 export type WindowAdjust = 'move' | 'resize';
@@ -66,7 +64,7 @@ export function viewMenu(
   const offered = offers(shell, ref);
   if (place.window) {
     if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
-      items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref) });
+      items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
     }
     if (options.adjust) {
       items.push({ id: 'move', label: t.moveWithKeyboard, icon: 'move-3d', run: () => options.adjust?.('move') });
@@ -86,22 +84,22 @@ export function viewMenu(
         id: 'float',
         label: t.float,
         icon: 'app-window',
-        run: () => shell.float(ref, options.anchorRect?.()),
+        run: () => shell.float(ref, options.anchorRect?.(), P),
       });
     }
     if (place.group.views.length > 1 && offered({ kind: 'split', node: place.group.id, side: 'bottom' })) {
-      items.push({ id: 'split', label: t.splitBelow, icon: 'panel-bottom', run: () => shell.splitBelow(ref) });
+      items.push({ id: 'split', label: t.splitBelow, icon: 'panel-bottom', run: () => shell.splitBelow(ref, P) });
     }
     if (columnOf(layout, place.group.id)) {
       if (offered(moveInColumnTarget(layout, ref, -1))) {
-        items.push({ id: 'up', label: t.moveUp, icon: 'arrow-up', run: () => shell.moveInColumn(ref, -1) });
+        items.push({ id: 'up', label: t.moveUp, icon: 'arrow-up', run: () => shell.moveInColumn(ref, -1, P) });
       }
       if (offered(moveInColumnTarget(layout, ref, 1))) {
-        items.push({ id: 'down', label: t.moveDown, icon: 'arrow-down', run: () => shell.moveInColumn(ref, 1) });
+        items.push({ id: 'down', label: t.moveDown, icon: 'arrow-down', run: () => shell.moveInColumn(ref, 1, P) });
       }
     }
     if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, (id) => shell.view(id), RightGroup))) {
-      items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup) });
+      items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
     }
   }
   items.push(...stageItems(shell, ref));
@@ -115,16 +113,16 @@ export function viewMenu(
       id: `into:${g.id}`,
       label: t.moveToWindow(first.title),
       icon: 'app-window',
-      run: () => shell.move(ref, { kind: 'tab', group: g.id }),
+      run: () => shell.move(ref, { kind: 'tab', group: g.id }, P),
     });
   }
   if (!place.window && (def.instances ?? 'single') === 'single') {
-    items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref) });
+    items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
   if (!shell.locked.value) {
-    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
+    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   }
-  return byPerson(shell, items);
+  return items;
 }
 
 /**
@@ -138,19 +136,29 @@ function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   const t = shell.labels;
   if (!offers(shell, ref)({ kind: 'region', side: 'right' })) return [];
   const items: ContextMenuItem[] = [
-    { id: 'stage-right', label: t.besideMain, icon: 'panel-right', run: () => shell.split(ref, 'right') },
-    { id: 'stage-below', label: t.belowMain, icon: 'panel-bottom', run: () => shell.split(ref, 'bottom') },
+    {
+      id: 'stage-right',
+      label: t.besideMain,
+      icon: 'panel-right',
+      run: () => shell.split(ref, 'right', undefined, undefined, P),
+    },
+    {
+      id: 'stage-below',
+      label: t.belowMain,
+      icon: 'panel-bottom',
+      run: () => shell.split(ref, 'bottom', undefined, undefined, P),
+    },
   ];
   if (shell.top !== 'overlay') {
     items.push({
       id: 'stage-above',
       label: t.aboveMain,
       icon: 'panel-top',
-      run: () => shell.split(ref, 'top'),
+      run: () => shell.split(ref, 'top', undefined, undefined, P),
     });
   }
   if (shell.top !== 'split') {
-    items.push({ id: 'stage-top', label: t.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref) });
+    items.push({ id: 'stage-top', label: t.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref, P) });
   }
   return items;
 }
@@ -183,8 +191,18 @@ export function paneMenu(
     );
     if (place.group.views.length > 1 && region) {
       items.push(
-        { id: 'split-right', label: t.splitRight, icon: 'panel-right', run: () => shell.split(ref, 'right', ref) },
-        { id: 'split-below', label: t.splitBelow, icon: 'panel-bottom', run: () => shell.split(ref, 'bottom', ref) },
+        {
+          id: 'split-right',
+          label: t.splitRight,
+          icon: 'panel-right',
+          run: () => shell.split(ref, 'right', ref, undefined, P),
+        },
+        {
+          id: 'split-below',
+          label: t.splitBelow,
+          icon: 'panel-bottom',
+          run: () => shell.split(ref, 'bottom', ref, undefined, P),
+        },
       );
     }
     if (shell.top !== 'split' && region) {
@@ -192,18 +210,18 @@ export function paneMenu(
         id: 'stage-top',
         label: t.overMainTop,
         icon: 'panel-top',
-        run: () => shell.toTop(ref),
+        run: () => shell.toTop(ref, P),
       });
     }
     if (!shell.locked.value) {
-      items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid() });
+      items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid(undefined, P) });
     }
   } else if (shell.top !== 'overlay' && region) {
     items.push({
       id: 'stage-above',
       label: t.aboveMain,
       icon: 'panel-top',
-      run: () => shell.split(ref, 'top'),
+      run: () => shell.split(ref, 'top', undefined, undefined, P),
     });
   }
   if (offered({ kind: 'float', rect: SomeRect })) {
@@ -211,14 +229,14 @@ export function paneMenu(
       id: 'float',
       label: t.float,
       icon: 'app-window',
-      run: () => shell.float(ref, options.anchorRect?.()),
+      run: () => shell.float(ref, options.anchorRect?.(), P),
     });
   }
   if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
-    items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup) });
+    items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
-  items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref) });
-  return byPerson(shell, items);
+  items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
+  return items;
 }
 
 /**
@@ -228,7 +246,7 @@ export function paneMenu(
 export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
-  if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref) });
+  if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   for (const h of shell.layout.value.hidden) {
     const def = shell.view(h);
     // An instance shows as itself (its key kept); an on-demand view is hidden until asked for, not by the person.
@@ -237,13 +255,13 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMe
         id: `show:${h}`,
         label: t.showView(def.title),
         icon: def.icon,
-        run: () => shell.show(viewIdOf(h), { key: keyOf(h) }),
+        run: () => shell.show(viewIdOf(h), { key: keyOf(h), ...P }),
       });
     }
   }
-  items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false) });
+  items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false, P) });
   if (!shell.locked.value) {
-    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout() });
+    items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   }
-  return byPerson(shell, items);
+  return items;
 }

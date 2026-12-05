@@ -15,6 +15,7 @@ import {
   inRegion,
   layoutIndex,
   type DockTarget,
+  type MoveRules,
   type Refusal,
   type Rect,
   raiseWindow,
@@ -39,6 +40,7 @@ import { ShellMoves } from './shell-moves.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import {
+  type ActOptions,
   isLayerHome,
   keyOf,
   type OpenLayer,
@@ -59,6 +61,7 @@ import {
 
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
+  type ActOptions,
   keyOf,
   type OpenLayer,
   type PaneInsets,
@@ -219,7 +222,6 @@ export class ShellModel {
       windowHost: () => this.#windowHost(),
       lastRects: this.#lastRects,
       shows: (ref) => this.shows(ref),
-      rules: () => this.#acts.rules(),
       showPanes: () => {
         if (this.#expanded.value) this.#expanded.set(false);
         this.#maximized.set(undefined);
@@ -238,16 +240,21 @@ export class ShellModel {
   }
 
   /**
-   * Runs `fn` as the person's act (a menu row, a header's button, a command the person runs): its moves checked as the
-   * person's (docking L1), its layout writes one undo step (L2). An app's own call is not wrapped.
+   * Opens one undo step of the person's over time (docking L2: a splitter's or a window's drag, a control that closes
+   * several views); returns its commit, which records the step when the layout changed. It changes no rules: each write
+   * of the gesture says who does it (`{ by: 'person' }`), and an operation of the person's inside it is part of it.
    */
-  asPerson<T>(fn: () => T): T {
-    return this.#acts.asPerson(fn);
+  layoutStep(): () => void {
+    return this.#acts.step();
   }
 
-  /** Begins one act of the person's over several writes (a splitter's drag: one step, its end); returns its end. */
-  personAct(): () => void {
-    return this.#acts.begin();
+  /**
+   * Runs `fn` under the rules of who does it (`ActOptions`): the person's run is one undo step; `locks`: the lock refuses
+   * the person's (a resize, a window's drag, the grid, a reset).
+   */
+  #act<T>(options: ActOptions | undefined, fn: (rules: MoveRules) => T, locks = false): T | undefined {
+    if (locks && options?.by === 'person' && this.#acts.locked.value) return undefined;
+    return this.#acts.act(options?.by ?? 'app', fn);
   }
 
   /** Takes the person's last layout step back (docking L2, Undo); false when there is none or the layout is locked. */
@@ -387,9 +394,12 @@ export class ShellModel {
     return true;
   }
 
-  /** Back to the default layout: every view at its home, nothing hidden, windows closed, the rail shown. */
-  resetLayout(): void {
-    batch(() => {
+  /**
+   * Back to the default layout: every view at its home, nothing hidden, windows closed, the rail shown (the person's:
+   * not while locked).
+   */
+  resetLayout(options?: ActOptions): void {
+    const reset = () => {
       this.#lastRects.clear();
       this.#sizing.reset();
       this.#moves.clearOver();
@@ -397,7 +407,8 @@ export class ShellModel {
       const l = placeMissing(this.#placement, this.#defaultLayout, [...this.#views.value.values()]);
       // Embedded keeps its rail hidden (the host page drives it).
       this.#setLayout(this.#modeOption.value === 'embedded' ? setRail(l, false) : l);
-    });
+    };
+    this.#act(options, () => batch(reset), true);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -412,19 +423,21 @@ export class ShellModel {
     const def = this.view(id);
     if (!def) return;
     const ref = viewRef(def.id, def.instances === 'many' ? (options.key ?? 'default') : undefined);
-    batch(() => {
-      if ('subject' in options) this.#viewState.subjectOf(ref).set(options.subject);
-      if (options.section !== undefined) this.#viewState.focusOf(ref).set(options.section);
-      if (!options.target && isLayerHome(def.home)) {
-        this.#chrome.open(ref, def, options.anchor);
-        return;
-      }
-      // Opening a docked view (or a window) leaves Expand: what it opens must show.
-      if (this.#expanded.value) this.#expanded.set(false);
-      // Opening a docked view leaves a card (it shows in the card's place).
-      if (this.#card.value && !options.target) this.#card.set(undefined);
-      this.#setLayout(this.#moves.shown(ref, def, options), ref);
-    });
+    this.#act(options, (rules) =>
+      batch(() => {
+        if ('subject' in options) this.#viewState.subjectOf(ref).set(options.subject);
+        if (options.section !== undefined) this.#viewState.focusOf(ref).set(options.section);
+        if (!options.target && isLayerHome(def.home)) {
+          this.#chrome.open(ref, def, options.anchor);
+          return;
+        }
+        // Opening a docked view (or a window) leaves Expand: what it opens must show.
+        if (this.#expanded.value) this.#expanded.set(false);
+        // Opening a docked view leaves a card (it shows in the card's place).
+        if (this.#card.value && !options.target) this.#card.set(undefined);
+        this.#setLayout(this.#moves.shown(ref, def, options, rules), ref);
+      }),
+    );
   }
 
   /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
@@ -445,27 +458,27 @@ export class ShellModel {
    * beside the main area, folds the group (a rail's panel closes to the rail). A pane's tab (in the main area's region,
    * on its top) and a window's never fold: a pane has no strip to fold to.
    */
-  select(ref: ViewRef): void {
+  select(ref: ViewRef, options?: ActOptions): void {
     const l = this.#layout.value;
     const place = findView(l, ref);
     if (place?.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
-      this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold));
+      this.#act(options, () => this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold)));
       return;
     }
     // a press that shows a view (an instance as itself) is no undo step: only its fold is
-    this.#acts.quiet(() => this.show(viewIdOf(ref), { key: keyOf(ref) }));
+    this.show(viewIdOf(ref), { key: keyOf(ref) });
   }
 
   /** Folds a group to its strip (by the person, shell D2), or opens it. */
-  collapse(groupId: string, collapsed = true): void {
-    this.#setLayout(setFold(this.#layout.value, groupId, collapsed ? PersonFold : undefined));
+  collapse(groupId: string, collapsed = true, options?: ActOptions): void {
+    this.#act(options, () => this.#setLayout(setFold(this.#layout.value, groupId, collapsed ? PersonFold : undefined)));
   }
 
   /**
    * Closes a view where it is (shell §2, close; docking L2, one close rule): a card, page or modal leaves its layer; a
    * placed view is hidden in its place, kept wherever it is (`show` puts it back there); an instance leaves the layout.
    */
-  close(ref: ViewRef): void {
+  close(ref: ViewRef, options?: ActOptions): void {
     batch(() => {
       for (const layer of [this.#card, this.#page, this.#modal]) {
         if (layer.value?.ref === ref) {
@@ -473,7 +486,7 @@ export class ShellModel {
           return;
         }
       }
-      this.#moves.close(ref);
+      this.#act(options, () => this.#moves.close(ref));
     });
   }
 
@@ -481,31 +494,31 @@ export class ShellModel {
    * Moves a view (shell §2, docking L2: the one way a view changes place): `moveTarget` through the one layout write.
    * Undefined when it moved, else why not (`Refusal`: the rules, a target not there, nothing changed).
    */
-  move(ref: ViewRef, target: DockTarget): Refusal | undefined {
-    return this.#moves.move(ref, target);
+  move(ref: ViewRef, target: DockTarget, options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#moves.move(ref, target, rules));
   }
 
   /** Moves a group's views as one, its active view kept (docking L2, `moveGroup`). */
-  moveGroup(group: string, target: DockTarget): Refusal | undefined {
-    return this.#moves.moveGroup(group, target);
+  moveGroup(group: string, target: DockTarget, options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#moves.moveGroup(group, target, rules));
   }
 
   /** Pops a view out into a window of its own (at its last place this session, beside `anchorRect`, or cascaded). */
-  float(ref: ViewRef, anchorRect?: Rect): void {
-    this.#moves.float(ref, anchorRect);
+  float(ref: ViewRef, anchorRect?: Rect, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.float(ref, anchorRect, rules));
   }
 
   /**
    * A view docked (from a window, the main area's region, another group): into `into` (a docked group's id, made at its
    * side or beside the main area on its right when it is not there; Dock right is `RightGroup`), default its home.
    */
-  dock(ref: ViewRef, into?: string): void {
-    this.#moves.dock(ref, into);
+  dock(ref: ViewRef, into?: string, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.dock(ref, into, rules));
   }
 
   /** A window's views into another group (a window docked whole). */
-  merge(fromGroup: string, intoGroup: string): void {
-    this.#moves.merge(fromGroup, intoGroup);
+  merge(fromGroup: string, intoGroup: string, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.merge(fromGroup, intoGroup, rules));
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -516,21 +529,21 @@ export class ShellModel {
    * group), on `side`, `size` px (default `DefaultGroupSize`, at least `MinPaneSize`). A view opened anew comes in; a
    * placed one moves (from the right column, a window, another pane). Ends Expand and a maximize.
    */
-  split(ref: ViewRef, side: StageSide, of = 'content', size?: number): void {
-    batch(() => this.#moves.split(ref, side, of, size));
+  split(ref: ViewRef, side: StageSide, of = 'content', size?: number, options?: ActOptions): void {
+    this.#act(options, (rules) => batch(() => this.#moves.split(ref, side, of, size, rules)));
   }
 
   /**
    * The main area's panes as a grid (shell §2.1, `arrangeGrid`): equal cells over the main area, lined up (a line across
    * moves as one) when the panes fill it. `columns` defaults to the square root of the panes, rounded up.
    */
-  arrangeGrid(columns?: number): void {
-    this.#sizing.arrangeGrid(columns);
+  arrangeGrid(columns?: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
   }
 
   /** `ref` overlaid on the top of the main area's content (shell §2.1): the app places it (a stage's band slot). */
-  toTop(ref: ViewRef): void {
-    this.#moves.toTop(ref);
+  toTop(ref: ViewRef, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.toTop(ref, rules));
   }
 
   /** The shell's `top` option: where a `top` view goes. */
@@ -613,13 +626,13 @@ export class ShellModel {
   }
 
   /** A docked view into a new group under its own (Split below). */
-  splitBelow(ref: ViewRef): void {
-    this.#moves.splitBelow(ref);
+  splitBelow(ref: ViewRef, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.splitBelow(ref, rules));
   }
 
   /** A docked view into the group above or below its own in its column. */
-  moveInColumn(ref: ViewRef, dir: -1 | 1): void {
-    this.#moves.moveInColumn(ref, dir);
+  moveInColumn(ref: ViewRef, dir: -1 | 1, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.moveInColumn(ref, dir, rules));
   }
 
   /**
@@ -627,8 +640,8 @@ export class ShellModel {
    * (`setFitter`: a band that follows its content) does it; else the node takes `measured`, the size its content needs
    * as the view measured it (`fitSize`), clamped as a resize.
    */
-  fit(nodeId: string, measured?: number): void {
-    this.#sizing.fit(nodeId, measured);
+  fit(nodeId: string, measured?: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
   }
 
   /**
@@ -643,13 +656,13 @@ export class ShellModel {
    * known); a pane of the main area's region at least `MinPaneSize`, at most what leaves the content its least size
    * (`clampRegion`, the main area's size known).
    */
-  resize(nodeId: string, size: number): void {
-    this.#sizing.resize(nodeId, size);
+  resize(nodeId: string, size: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.resize(nodeId, size), true);
   }
 
-  /** A window's rectangle: at least its views' least size, inside the main area (`fitWindows`). */
-  setWindowRect(groupId: string, rect: Rect): void {
-    this.#setLayout(setWindowRect(this.#layout.value, groupId, rect));
+  /** A window's rectangle: at least its views' least size, inside the main area (`fitWindows`); the person's not while locked. */
+  setWindowRect(groupId: string, rect: Rect, options?: ActOptions): void {
+    this.#act(options, () => this.#setLayout(setWindowRect(this.#layout.value, groupId, rect)), true);
   }
 
   raise(groupId: string): void {
@@ -662,8 +675,8 @@ export class ShellModel {
   }
 
   /** Shows or hides the rail (and the docked column with it). */
-  toggleRail(shown = !this.#layout.value.rail): void {
-    this.#setLayout(setRail(this.#layout.value, shown));
+  toggleRail(shown = !this.#layout.value.rail, options?: ActOptions): void {
+    this.#act(options, () => this.#setLayout(setRail(this.#layout.value, shown)));
   }
 
   get railShown(): ReadonlyState<boolean> {
