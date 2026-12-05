@@ -1,0 +1,123 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { batch, type ReadonlyState, type State } from '@molstar/core/reactive';
+import {
+  arrangeGrid,
+  type GroupNode,
+  nodeOf,
+  regionHas,
+  resizeNode,
+  type ShellLayout,
+  setSizes,
+  type ViewRef,
+} from './layout.js';
+import { clampRegion, clampSizes } from './region-sizes.js';
+
+/** What the sizing reads of the model and does to it. */
+export interface RegionSizingHost {
+  readonly layout: ReadonlyState<ShellLayout>;
+  readonly area: State<{ width: number; height: number }>;
+  readonly width: State<number>;
+  readonly groupShows: (g: GroupNode) => boolean;
+  setLayout(layout: ShellLayout): void;
+  /** Ends a maximize (a grid shows every pane). */
+  unmaximize(): void;
+}
+
+/**
+ * The sizes of what is docked and of the main area's region (shell §2.1, §3.3), a collaborator of `ShellModel`: the
+ * clamps against the shell's width and the main area's size (`region-sizes.ts`), the sizes a narrower shell took (kept
+ * to give back), how views fit their nodes, a grid asked for before the main area was measured.
+ */
+export class RegionSizing {
+  /**
+   * The sizes a narrower shell took from docked nodes (`clampSizes`), by node: given back as the shell widens. Why: a
+   * moment's narrow width (a page still laying out, a window dragged narrow) must not keep a panel at its least size.
+   */
+  readonly #wanted = new Map<string, number>();
+  /** How views fit their nodes to their content (`setFitter`). */
+  readonly #fitters = new Map<ViewRef, () => boolean>();
+  /** A grid asked for before the main area had a size (`arrangeGrid`). */
+  #gridPending: { columns?: number } | undefined;
+  readonly #host: RegionSizingHost;
+
+  constructor(host: RegionSizingHost) {
+    this.#host = host;
+  }
+
+  /** The docked sizes kept within the shell's width (`clampSizes`). */
+  clampSizes(l: ShellLayout): ShellLayout {
+    return clampSizes(l, this.#host.width.value, this.#wanted);
+  }
+
+  /** The person's sizes, not what a narrower shell made of them for now. */
+  persisted(l: ShellLayout): ShellLayout {
+    return this.#wanted.size ? setSizes(l, this.#wanted) : l;
+  }
+
+  /** A layout replaced: a grid asked for before the main area was measured was the layout's being replaced. */
+  reset(): void {
+    this.#gridPending = undefined;
+    this.#wanted.clear();
+  }
+
+  arrangeGrid(columns?: number): void {
+    const { layout, area, groupShows } = this.#host;
+    batch(() => {
+      this.#host.unmaximize();
+      this.#host.setLayout(arrangeGrid(layout.value, area.value, columns, groupShows));
+      // Asked before the main area was measured (an app arranging as it starts): arranged again at its first size.
+      this.#gridPending = area.value.width > 0 ? undefined : { columns };
+    });
+  }
+
+  fit(nodeId: string, measured?: number): void {
+    const node = nodeOf(this.#host.layout.value, nodeId);
+    const views = node?.kind === 'group' ? node.views : [];
+    for (const ref of views) if (this.#fitters.get(ref)?.()) return;
+    if (measured !== undefined) this.resize(nodeId, measured);
+  }
+
+  setFitter(ref: ViewRef, fit: () => boolean): () => void {
+    this.#fitters.set(ref, fit);
+    return () => {
+      if (this.#fitters.get(ref) === fit) this.#fitters.delete(ref);
+    };
+  }
+
+  resize(nodeId: string, size: number): void {
+    const l = resizeNode(this.#host.layout.value, nodeId, size);
+    // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
+    this.#wanted.delete(nodeId);
+    this.#host.setLayout(this.clampSizes(regionHas(l, nodeId) ? clampRegion(l, this.#host.area.value, nodeId) : l));
+    this.#wanted.delete(nodeId);
+  }
+
+  setWidth(width: number): void {
+    if (width === this.#host.width.value) return;
+    batch(() => {
+      this.#host.width.set(width);
+      // A narrower shell: the docked sizes give way so the main area keeps its least width.
+      this.#host.setLayout(this.clampSizes(this.#host.layout.value));
+    });
+  }
+
+  setArea(width: number, height: number): void {
+    const a = this.#host.area.value;
+    if (a.width === width && a.height === height) return;
+    batch(() => {
+      this.#host.area.set({ width, height });
+      let l = this.#host.layout.value;
+      if (this.#gridPending && width > 0) {
+        l = arrangeGrid(l, { width, height }, this.#gridPending.columns, this.#host.groupShows);
+        this.#gridPending = undefined;
+      }
+      // The region's panes give way so the content keeps its least size (shell §2.1).
+      this.#host.setLayout(clampRegion(l, this.#host.area.value));
+    });
+  }
+}

@@ -1,0 +1,139 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { type RailItem, type ShellSection, type ShellViewDef } from './shell-types.js';
+
+/** What the registry does to the model: a view's place when it registers, the layers a view leaves. */
+export interface ViewRegistryHost {
+  /** Views registered: those with a docked home the layout has not are placed there (hidden, when on demand). */
+  place(defs: readonly ShellViewDef[]): void;
+  /** Views unregistered: what showed any of them in a layer goes. */
+  dropLayers(removed: ReadonlySet<string>): void;
+}
+
+/**
+ * What is registered (shell §2), a collaborator of `ShellModel`: the views, the sections of their slots, the rail items,
+ * and which of them are absent (their `visible` flag is false: out of their strips, their places kept).
+ */
+export class ViewRegistry {
+  readonly views = new State<ReadonlyMap<string, ShellViewDef>>(new Map());
+  readonly #sections = new State<readonly ShellSection[]>([]);
+  readonly railItems = new State<readonly RailItem[]>([]);
+  /** Views whose `visible` is false now: out of their strips, their places kept. */
+  readonly absent = new State<ReadonlySet<string>>(new Set());
+  /** The listener of each registered view's `visible` flag (one a view id: registering anew replaces it). */
+  readonly #visibleStops = new Map<string, () => void>();
+  readonly #sectionOpen = new Map<string, boolean>();
+  readonly #slots = new Map<string, ReadonlyState<readonly ShellSection[]>>();
+  readonly #host: ViewRegistryHost;
+
+  constructor(host: ViewRegistryHost) {
+    this.#host = host;
+  }
+
+  #setAbsent(id: string, absent: boolean): void {
+    const now = this.absent.value;
+    if (now.has(id) === absent) return;
+    const next = new Set(now);
+    if (absent) next.add(id);
+    else next.delete(id);
+    this.absent.set(next);
+  }
+
+  /**
+   * Adds views; returns their undo (an extension unloads). A view with a docked home is placed there now, by its order
+   * (unless the layout has it already: a stored layout keeps where the person put it); a view with another home waits
+   * for `show`. A view registered again under its id replaces the one before (its `visible` flag followed instead);
+   * the undo of the one before then leaves it.
+   */
+  registerViews(defs: readonly ShellViewDef[]): () => void {
+    batch(() => {
+      const next = new Map(this.views.value);
+      for (const d of defs) {
+        next.set(d.id, d);
+        this.#followVisible(d.id, d.visible);
+      }
+      this.views.set(next);
+      this.#host.place(defs);
+    });
+    return () =>
+      batch(() => {
+        const next = new Map(this.views.value);
+        const removed = new Set<string>();
+        for (const d of defs) {
+          // Registered anew since: that one stays.
+          if (next.get(d.id) !== d) continue;
+          next.delete(d.id);
+          removed.add(d.id);
+          this.#followVisible(d.id, undefined);
+        }
+        if (!removed.size) return;
+        this.views.set(next);
+        // Its place stays in the layout (a view that registers again lands there); what showed it in a layer goes.
+        this.#host.dropLayers(removed);
+      });
+  }
+
+  /** Follows a view's `visible` flag (none: present), the listener of the view registered before under its id stopped. */
+  #followVisible(id: string, flag: ReadonlyState<boolean> | undefined): void {
+    this.#visibleStops.get(id)?.();
+    this.#visibleStops.delete(id);
+    if (!flag) return this.#setAbsent(id, false);
+    const write = () => this.#setAbsent(id, !flag.value);
+    write();
+    this.#visibleStops.set(id, listen(flag, write));
+  }
+
+  /** The sections of a slot, by order. */
+  sections(slot: string): ReadonlyState<readonly ShellSection[]> {
+    // One derived state a slot, made once (every list of the slot shares it).
+    let d = this.#slots.get(slot);
+    if (!d) {
+      d = derive(this.#sections, (all) =>
+        all.filter((s) => s.slot === slot).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+      );
+      this.#slots.set(slot, d);
+    }
+    return d;
+  }
+
+  registerSections(sections: readonly ShellSection[]): () => void {
+    this.#sections.set([...this.#sections.value, ...sections]);
+    return () => this.#sections.set(this.#sections.value.filter((s) => !sections.includes(s)));
+  }
+
+  /** Adds the app's rail items; their `visible` flags are followed as views' are (`absent`, `item:<id>`). */
+  registerRailItems(items: readonly RailItem[]): () => void {
+    const stops: (() => void)[] = [];
+    batch(() => {
+      for (const i of items) {
+        if (!i.visible) continue;
+        const flag = i.visible;
+        const write = () => this.#setAbsent(`item:${i.id}`, !flag.value);
+        write();
+        stops.push(listen(flag, write));
+      }
+      this.railItems.set([...this.railItems.value, ...items]);
+    });
+    return () => {
+      for (const stop of stops) stop();
+      batch(() => {
+        for (const i of items) if (i.visible) this.#setAbsent(`item:${i.id}`, false);
+        this.railItems.set(this.railItems.value.filter((i) => !items.includes(i)));
+      });
+    };
+  }
+
+  /** Whether a section is open, as the person left it this session (`undefined`: not touched yet). */
+  sectionOpen(view: string, section: string): boolean | undefined {
+    return this.#sectionOpen.get(`${view}/${section}`);
+  }
+
+  setSectionOpen(view: string, section: string, open: boolean): void {
+    this.#sectionOpen.set(`${view}/${section}`, open);
+  }
+}
