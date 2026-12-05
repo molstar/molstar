@@ -28,6 +28,9 @@ operations and the targets headless, the drag's overlay and the move mode its vi
 - **Lumino's DockPanel** (JupyterLab): taken, split and tab layouts in one tree, the overlay that shows the landing
   rectangle, a single-document mode that is a layout state, not a second widget; not taken, HTML5 drag and drop for
   layout moves.
+- **Visual Studio's docking guides**: taken, a compass of guides at the centre of the pane under the pointer and a
+  guide at each outer edge, each a pictogram of where the dragged window lands, the landing rectangle shown while a
+  guide is hit; not taken, its guides for document tabs (one kind of group here).
 - **Qt Advanced Docking System**: taken, auto-hide side bars (a dock area folded to an edge strip of its tabs, shown on
   a press), the dock overlay's cross of targets, a central widget that is never undocked; not taken, floating
   containers that are top-level OS windows.
@@ -72,7 +75,6 @@ type DockTarget =
   | { kind: 'split'; node: NodeId; side: Side }                         // a new group beside a group or a pane
   | { kind: 'edge'; home: 'left' | 'right' | 'bottom'; index?: number } // into an edge container (a new group in it at index)
   | { kind: 'region'; side: Side }                                      // beside the main area's content
-  | { kind: 'over' }                                                    // over the content (shell D4)
   | { kind: 'float'; rect: Rect };                                      // a window
 ```
 
@@ -81,45 +83,65 @@ type DockTarget =
 - **Pure and checked**: `moveTarget(layout, ref, target): ShellLayout | Refusal`, ending in `normalize`; refused when
   the lock says so or when the move changes nothing (a view onto its own place). The model's `move` writes it through
   the one layout write (shell §2).
+- **Over the content is not a drag target**: a drop on the content's centre floats a window there (movable,
+  resizable, docked back by a drag like any window); `over` (shell D4) is a placement chosen from a view's menu or a
+  command, never a drop. Why: a second kind of floating thing beside windows, which could only be closed, was a dead
+  end when played (gate 0b, the authors).
+- **Where a view lives is where the person put it** (`home` follows a move): a view moved by the person has its new
+  place as its home for the session and in the saved layout; ✕ hides it there (its place kept, `hidden`) and Put back
+  (shell D2) brings it back there, whatever the place: a group, an edge container, the region, a window. No target
+  makes a place that closing destroys: an edge container or a region pane left with only hidden views stays in the
+  layout as a hidden place (normalize keeps a group holding only hidden views, shell §2's invariants). Why: a view
+  dropped at the bottom and closed went away for good, while one dropped elsewhere came back (gate 0b, the authors).
 - **Undo** (`ShellModel.undoLayout()`, `view.undo-layout`): the last `layoutUndoDepth` (default 20) layout values the
   person's moves wrote, kept for the session; a restore or reset clears it. Why: a drop in the wrong place is one key
   back, without the app's document undo (a layout is not the document).
 
 ### L3. The targets a drag offers
 
-`dockTargets(layout, ref, boxes): DockZone[]` (pure, `shell/dock-targets.ts`): from the layout and one box per group,
-pane, tab strip and the shell (read once when a drag starts), every zone the dragged view may drop on, each a
-`DockZone { target, hit: Rect, preview: Rect }`:
+`dockTargets(layout, ref, boxes): DockTarget[]` (pure, `shell/dock-targets.ts`): from the layout and one box per
+group, pane, tab strip and the shell (read once when a drag starts), every target the dragged view may drop on, each a
+`DockZone { target, guide?: Rect, hit: Rect, preview: Rect, label: string }`: a **guide** (a button the pointer aims
+at), a **hit** area (where a drop lands without aiming at the guide), the **preview** (what the result takes) and the
+**label** (what the result is, in `ShellLabels`' words: "Split right of Notes", "New column at the left", "Join
+Outline", "Window").
 
-- **Over a group**: five zones (dockview's): its centre (`tab`, at the end), its four edges (`split`), each edge zone a
-  quarter of the group's size, at least 24 px, at most 80 px; the preview is the half (or the group) it would take.
-- **Over a tab strip**: an insertion point between tabs (`tab`, at that index); the preview is the caret.
-- **The shell's edges**: a 24 px band at the left, right and bottom of the shell (`edge`): a new edge container, or a
-  new group at the end of the existing one; the preview is the column or the group at its default size.
-- **The main area**: its content's four edges (`region`) and its centre (`over`, where the view may go over the
-  content); a view that may not enter the region is offered none of them.
-- **Nowhere** (outside every zone, still over the shell): `float` at the pointer, the view's window size
-  (`ShellOptions.dropOutside`: `float`, the default, or `cancel`).
-- **Hit test** (`hitZone(zones, x, y)`): the innermost zone under the point (a tab strip before its group, a group's
-  edge before its centre); allocation-free, run once a frame.
+- **The compass** (the group under the pointer): five guides at its centre, each a 32 px button with a pictogram of its
+  result (the left half filled: split left; a tab over the whole: join), in a cross 8 px apart; the four splits and
+  the join. Its hit areas are the group's edges (a quarter of its size, 24–80 px) and its centre, as a fast path for a
+  drop that does not aim.
+- **The content's compass** (the pointer over the main area): the same five guides over the content, its four splits
+  `region` (beside the content) and its centre **Window** (`float` at the pointer); a view that may not enter the
+  region shows only Window.
+- **Edge guides** (the shell's edges): a guide at the middle of the shell's left, right and bottom edges, a pictogram of
+  a new column or a new bottom group, shown for the whole drag; its hit area a 32 px band along that edge.
+- **Tab strips**: an insertion caret between tabs (`tab`, at that index), the strip itself the hit area.
+- **Nowhere** (outside every hit area, still over the shell): a window at the pointer (`ShellOptions.dropOutside`:
+  `float`, the default, or `cancel`).
+- **Hit test** (`hitZone(zones, x, y)`): a guide under the point first, then an edge band (within its band it wins over
+  the group under it: the bottom band was missed under a group's edge when played), then a tab strip, then the
+  innermost group's edge, then its centre; allocation-free, run once a frame.
+- **Refused targets** (a lock, the view's `moves`): their guides greyed, `cursor: no-drop` over them, never a preview.
 
 ### L4. The drag
 
-- **What drags**: a tab, a docked view's header, a window's header (as now, it moves the window; dragged onto a zone it
-  docks there), a rail button, a folded edge's button, and a group header's empty part (the group). A press moves
-  `DragSlopPx` (4) before a drag starts, so a click stays a click; on touch, a long press starts it (`dom/long-press`).
-  Pointer events (`dom` §5's `drag`, in the frame lane), never HTML5 drag and drop: the shell owns the preview, touch
-  works, and a file drop (shell §3.6) is never confused with it.
-- **What shows**: a ghost of the tab at the pointer (its icon and title), the zones of the group under the pointer as
-  a quiet cross (the five targets' marks), the shell's edge bands, and the preview rectangle of the zone hit, in the
-  accent at low alpha with its edge, moving with a short transition between zones (none under reduced motion). The
-  dragged view's own group dims its tab. Nothing in the layout moves until the drop: the preview is an overlay, so
-  the main area is never resized mid-drag.
-- **Drop**: the zone hit's `move`; Escape, a press of the other button or the pointer leaving the window cancels.
+- **What drags**: a tab, a docked view's header, a window's header (as now, it moves the window; dragged onto a guide
+  or a hit area it docks there), a rail button, a folded edge's button, and a group header's empty part (the group).
+  A press moves `DragSlopPx` (4) before a drag starts, so a click stays a click; on touch, a long press starts it
+  (`dom/long-press`). Pointer events (`dom` §5's `drag`, in the frame lane), never HTML5 drag and drop: the shell owns
+  the preview, touch works, and a file drop (shell §3.6) is never confused with it.
+- **What shows** (the indication, played at gate 0b: grey bands said nothing about the result): from the drag's start,
+  every group and the content take a faint outline (where a drop can go at all) and the edge guides show; over a
+  group or the content, its compass; the target hit lights its guide (the accent) and draws the **preview**: the
+  rectangle the result takes, the accent at 16 % with a 2 px accent edge, its **label** in a pill at its top, moving
+  between targets in `--msui-motion-fast` (none under reduced motion); a ghost of the tab (its icon and title) at the
+  pointer. Nothing in the layout moves until the drop: the preview is an overlay, so the main area is never resized
+  mid-drag.
+- **Drop**: the target hit's `move`; Escape, a press of the other button or the pointer leaving the window cancels.
   After a drop the moved view is active and has the focus in its group, and the status says where it went
-  (`ShellLabels.moved(title, where)`, polite).
-- **Scroll and rail**: a drag over a folded edge or a folded header unfolds it after `DockHoverMs` (500 ms) so its
-  groups take drops; it folds again if the drag leaves without dropping.
+  (`ShellLabels.moved(title, where)`, the label's words, polite).
+- **Folded parts**: a drag over a folded edge or a folded header unfolds it after `DockHoverMs` (500 ms) so its groups
+  take drops; it folds again if the drag leaves without dropping.
 
 ### L5. The move mode (the keyboard's drag)
 
@@ -138,18 +160,23 @@ compact (no drag: the sheet), the layers.
 ## Defaults
 
 - Drags on, every view movable except where its `moves` says, `locked` off.
-- Zones: the cross's marks 32 px squares at the centre and halfway to each edge of the group under the pointer, the
-  stage's or the surface's ink at 60 %; the preview the accent at 16 % with a 1 px accent edge and the radius of a
-  group (styles §6); the ghost a raised tab (styles §7.1's float shadow) at the pointer's lower right.
+- Guides: 32 px raised buttons (the surface, its edge, styles §7.1's float shadow), their pictograms 20 px in the
+  surface's ink, the one hit in the accent; the compass's cross 8 px apart; the edge guides centred on their edge, 8 px
+  in. Outlines from the drag's start: a 1 px dashed edge in the ink at 40 %. The preview the accent at 16 % with a 2 px
+  accent edge and the radius of a group (styles §6), its label a pill in the accent with the inverse text. The ghost a
+  raised tab at the pointer's lower right.
 - Dropped outside: a window at the pointer, its default size.
 - Empty: a shell with one view drags to the edges and to a window only. Crowded: zones under 48 px wide offer the
   centre only; a group under `MinGroupSize` offers no split.
 - Light and dark: the surface's ink; over the main area, the canvas's ink (stage §2).
+- Every docked part draws its hairline on its side toward the main area, whichever edge it is at (a left column's on
+  its right: missing when played).
 
 **Mock**: `Design/Mocks/Docking` in `packages/ui`'s Storybook, on the shell with stand-in views: `DragTab` (a tab into
-another group, onto an edge, onto the shell's edge, outside), `DragGroup`, `Region` (beside the content and over it, a
-view that may not enter refused), `MoveMode` (the keyboard), `Locked`, `Undo`. Played with a real pointer and on touch.
-**Precedent**: dockview's overlay and preview; Qt ADS's edge strips.
+another group, onto an edge, onto the shell's edge, outside), `DragGroup`, `Region` (beside the content, a window from its
+centre, a view that may not enter refused), `Close` (✕ and Put back in every place), `MoveMode` (the keyboard), `Locked`, `Undo`. Played with a real pointer and on touch.
+**Precedent**: Visual Studio's and Qt ADS's docking guides (the compass, the edge guides, pictograms of the result);
+dockview's preview.
 
 ## Configuration
 
@@ -194,7 +221,7 @@ view that may not enter refused), `MoveMode` (the keyboard), `Locked`, `Undo`. P
   cancels the drag.
 - **Performance representatives**: a drag's frame (hit test and the overlay's one transform write) 0 B warm
   (`_test/dock-drag.quick.ts`); boxes read once at the drag's start; the layout written once, at the drop.
-- **Matrix cells**: a view × drag to tab, split, edge, region, over, float, cancel, move mode, undo; a group × drag;
+- **Matrix cells**: a view × drag to tab, split, edge, region, window, cancel; close and put back in each place, move mode, undo; a group × drag;
   each a test driving its gesture with pointer events (and touch's long press).
 
 ## Tensions

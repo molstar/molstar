@@ -9,6 +9,7 @@
 - [x] **MOCKS-DOCKING** (`briefs/mocks-docking.md`, strong) drag a tab, a group, the region, the move mode, locked, undo (`f174cf8e0`)
 - [x] **MOCKS-SELECTION** (`briefs/mocks-selection.md`, fast) the grammar, the context menu by kind, find (`64ec71c7d`)
 - [x] **MOCKS-KEYS** (`briefs/mocks-keys.md`, fast) contexts, the ladder (`4e3e6e971`)
+- [ ] **MOCKS-DOCKING-2** (`briefs/mocks-docking-2.md`, strong) the authors' play: a window from the content's centre, one close rule, the docking guides, the hit order, the hairline
 - [ ] GATE 0b: the mocks played and the drafts agreed into `design/`
 - [ ] The slicing: slice-1 … slice-4 plans and their briefs
 - [ ] FINALIZE: reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

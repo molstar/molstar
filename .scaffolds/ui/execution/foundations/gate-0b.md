@@ -18,6 +18,19 @@ answers go into the drafts before they move to `design/`.
 2. **A group docked left of the main area vanishes** when its open tab is pressed (it folds with no strip to fold
    to) and nothing brings it back: the edge fold (shell D2) answers it.
 
+## Played by the authors (2026-12-05), folded into the drafts
+
+The docking mock, played: "once docked "over the content", i can no longer move the "dialog" around"; "when i docked
+it to the very bottom and closed, it went fully away. so this is not consistent behavior"; "the left panel is missing
+border on the right"; the bottom dock not registering under the cursor; "we need to be better about indicating where
+you can dock … the "gray transparent panels" on the side aren't really all that good". Folded into
+[docking](drafts/docking.md): a drop on the content's centre makes a window, `over` a menu placement only (L2); a
+moved view's place is its home, ✕ hides it there and Put back returns it, in every place (L2); the docking guides
+(a compass of pictograms over the group or the content, edge guides, outlines from the drag's start, a labelled
+preview) and the hit order (an edge band wins over the group under it) (L3, L4); a hairline on every docked part's
+main-area side (Defaults). The docking mock's second round (MOCKS-DOCKING-2) plays them. Question 1 below is answered
+by it.
+
 ## Questions
 
 ### Docking

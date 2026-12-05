@@ -85,6 +85,9 @@ applies them.
   strong model for the shell's redesign and its reviews.
 - **A fold-back at every close** (tightens §reconcile-before-merge): every close writes `foldback.md` with the authors'
   decision on its own line.
+- **A remark on a mock is a rule**: the authors' correction on a mock is written into its draft or design in the same
+  change, and into the mock's twin when it can be tested. Why: the docking mock's first play (gate 0b, 2026-12-05)
+  found five behaviours the draft had left loose.
 - **The novice pass is standing** (tightens §used-before-done's "may"): every slice that draws.
 
 ## Open items
