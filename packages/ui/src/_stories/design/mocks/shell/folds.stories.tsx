@@ -14,7 +14,8 @@ const meta: Meta = { title: 'Design/Mocks/Shell/Folds', parameters: { layout: 'f
 export default meta;
 
 /**
- * Folding in place (shell draft D2): a column to its 28 px edge, a lower group and the bottom group to their header.
+ * Folding in place (shell draft D2): the left column to its 28 px edge, the right column into the rail, a lower group
+ * and the bottom group to their header.
  *
  * Try: fold the left column (its « button), the Outline group and the Notes group (their ⌄ buttons); press an edge's
  * icon, a folded header's tab or its empty part. Press "Content gone", then "Content back". Fold Outline yourself, then

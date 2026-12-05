@@ -21,7 +21,8 @@ export default meta;
  *
  * What should happen: in `beside` the canvas ends where the parts begin (its size changes as they fold); in `over` the
  * canvas fills the box and never changes size ("canvas" readout steady), the parts are opaque over its margins. The
- * dashed outline is the free rectangle; the marker slides to its centre (200 ms, none under reduced motion). A press on
+ * dashed outline is the free rectangle; the marker slides to its centre (200 ms, none under reduced motion). The right
+ * column folds into the rail: only the rail stays, its buttons the column's views (never a second strip). A press on
  * the canvas focuses it in `over` (and in `beside` with focusOnPress): a ring and the line "keys reach the canvas".
  */
 export const Docking: StoryObj = {

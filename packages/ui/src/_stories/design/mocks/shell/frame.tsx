@@ -85,20 +85,23 @@ export function foldKind(g: GroupValue): 'edge' | 'header' {
   return g.home !== 'bottom' && !g.lower ? 'edge' : 'header';
 }
 
-/** What a home takes from the shell's box across its side: 0 when it is not there. */
-export function extent(layout: LayoutValue, home: Home): number {
+/**
+ * What a home takes from the shell's box across its side: 0 when it is not there. Folded (D2, "What a folded group
+ * draws"): the right column into the rail (0, the rail is its edge already), the left to its edge.
+ */
+export function extent(layout: LayoutValue, home: Home, rail = false): number {
   const groups = layout.groups.filter((g) => g.home === home && shownViews(layout, g).length > 0);
   if (!groups.length) return 0;
   const head = headOf(layout, home);
   const folded = head ? !!head.fold && shownViews(layout, head).length > 0 : false;
-  if (folded) return home === 'bottom' ? Header : Edge;
+  if (folded) return home === 'bottom' ? Header : home === 'right' && rail ? 0 : Edge;
   return head && shownViews(layout, head).length ? head.size : groups[0].size;
 }
 
 /** The part of the main area no docked part covers (D1), in the shell's coordinates. */
 export function freeRect(layout: LayoutValue, area: Size, rail: boolean): Rect {
   const l = extent(layout, 'left');
-  const r = extent(layout, 'right') + (rail ? Rail : 0);
+  const r = extent(layout, 'right', rail) + (rail ? Rail : 0);
   const b = extent(layout, 'bottom');
   return { x: l, y: 0, width: Math.max(0, area.width - l - r), height: Math.max(0, area.height - b) };
 }
@@ -436,9 +439,9 @@ function HomePart(props: { shell: MockShell; home: Home }) {
   const { shell, home } = props;
   const groups = derive(shell.layout, (l) => l.groups.filter((g) => g.home === home && shownViews(l, g).length));
   const box = derive([shell.layout, shell.area], (l, a) => {
-    const e = extent(l, home);
+    const e = extent(l, home, shell.rail);
     const lw = extent(l, 'left');
-    const rw = extent(l, 'right') + (shell.rail ? Rail : 0);
+    const rw = extent(l, 'right', shell.rail) + (shell.rail ? Rail : 0);
     if (home === 'left') return { x: 0, y: 0, width: e, height: a.height };
     if (home === 'right') return { x: a.width - rw, y: 0, width: e, height: a.height };
     return { x: lw, y: a.height - e, width: Math.max(0, a.width - lw - rw), height: e };
@@ -467,6 +470,8 @@ function HomePart(props: { shell: MockShell; home: Home }) {
             if (!gs.length) return null;
             const l = shell.layout.value;
             const head = gs[0];
+            // The right column folds into the rail: nothing drawn here (D2).
+            if (head.home === 'right' && shell.rail && head.fold) return null;
             if (foldKind(head) === 'edge' && head.fold) return <EdgeStrip shell={shell} groups={gs} />;
             return gs.map((g, i) => {
               const folded = isFolded(l, g);
@@ -488,14 +493,24 @@ function HomePart(props: { shell: MockShell; home: Home }) {
   );
 }
 
-/** The rail at the right edge: the right home's views, and its menu (Put back rows for the hidden views). */
+/**
+ * The rail at the right edge: the right column's views (its edge when the column is folded: D2, never a second strip),
+ * and its menu (Put back rows for the hidden views).
+ */
 function RailStrip(props: { shell: MockShell }) {
   const { shell } = props;
-  const rightViews = derive(shell.layout, (l) => l.groups.filter((g) => g.home === 'right').flatMap((g) => g.views));
+  const rightViews = derive(
+    shell.layout,
+    (l) => l.groups.filter((g) => g.home === 'right').flatMap((g) => shownViews(l, g)),
+    (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+  );
   return (
     <div
       class="mock-part"
       data-rail=""
+      role="toolbar"
+      aria-orientation="vertical"
+      aria-label="Rail"
       style={`position: absolute; top: 0; right: 0; width: ${Rail}px; height: 100%; z-index: 2; ${surface} border-left: 1px solid var(--msui-line); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0;`}
     >
       <For each={rightViews}>
