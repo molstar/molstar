@@ -1,0 +1,78 @@
+# Gate 0b: the mocks played, the drafts agreed
+
+The mocks are on `ui/scaffold`, in `packages/ui`'s Storybook under `UI/Design/Mocks/` (20 stories, each light and
+dark, each with a jsdom twin: 79 tests). Play each, then answer the questions; each has a recommendation, and the
+answers go into the drafts before they move to `design/`.
+
+| Mock | Stories | Draft |
+|---|---|---|
+| Docking | DragTab, DragGroup, Region, MoveMode, LockedAndUndo, Touch | [docking](drafts/docking.md) |
+| Shell | Docking, Folds, ToolbarLine, Placements, Homes, Slots | [shell](drafts/shell.md) |
+| Selection | Grammar, SelectionBar, ContextMenu, FindMode, BreadcrumbCut | [menus-and-selection](drafts/menus-and-selection.md) |
+| Keys | Contexts, Help, Ladder | [keys](drafts/keys.md) |
+
+## Bugs the mocks found on `master` (slice-1 fixes them whatever the gate decides)
+
+1. **The region's panes are not clamped on `split` and `move`**: two region panes at their default size left the
+   content 0 px tall in a 440 px main area (the clamp runs only on `resize` and `setArea`).
+2. **A group docked left of the main area vanishes** when its open tab is pressed (it folds with no strip to fold
+   to) and nothing brings it back: the edge fold (shell D2) answers it.
+
+## Questions
+
+### Docking
+
+1. Over the content's centre is the `over` zone, so a window comes only from a drop outside the shell. Keep, or keep
+   a window zone in the content's middle and `over` only by menu? **Recommended**: keep `over` on the centre only for
+   a view whose placements allow it; for the rest the centre floats a window.
+2. The rail covers the shell's right edge band: the band sits under the rail's last button. **Recommended**: as the
+   mock.
+3. A split above the rail's group makes the new view the rail's group. **Recommended**: no: a split above the rail's
+   group makes a lower group under it in the column; the rail's group stays.
+4. Spoken targets: "Above Notes", "Below Notes", a group "Files and 2 more". **Recommended**: as written here.
+5. One view over the content at a time, a second sending the first back. **Recommended**: as the draft (D4).
+6. A window floated when its old group vanishes lands off its preview. **Recommended**: a bug of the build to fix: the
+   window's rect is taken after the layout write.
+7. Unfolding a folded part on hover during a drag (500 ms) was not played. **Recommended**: keep it in the draft; the
+   build's mock plays it at the slice's look.
+
+### Shell
+
+8. Do slots on different lines rank in one yield order, and does `topRight` yield? **Recommended**: an order per line;
+   `topRight` never cuts, it scrolls in its own column (stage › 2).
+9. The line's compact fit by the stage's width or the free width? **Recommended**: the free width (what the line has).
+10. A crowded line where the chip and one menu do not fit: **Recommended**: the columns give way first (`MinMainSize`,
+    shell › 3.3), the line never wraps.
+11. A beside view changing side: slide or cut? **Recommended**: slide.
+12. `beside`'s 40 %: of the free rectangle or of the region? **Recommended**: of the free rectangle.
+13. A folded column's edge lists its lower groups' views too. **Recommended**: yes, a hairline between groups.
+14. A late view that makes a home: active? **Recommended**: yes when the home is new (nothing else to show); no in an
+    existing group (D7).
+
+### Menus and selection
+
+15. Can a shape on the canvas be a member itself, or does it select its item? **Recommended**: the app's: the grammar
+    takes keys; which keys a surface picks is the app's (no change to the draft).
+16. A selected group lights its items softly without selecting them. **Recommended**: as the mock (the app decides
+    membership).
+17. Words: "2 files" for one kind, "3 selected: 2 files, 1 folder" mixed. **Recommended**: as the mock, plurals through
+    `Intl.PluralRules` in the labels (the mock's "1 items" is fixed).
+18. Split the stories into Selection, ContextMenu and Find as the draft named them? **Recommended**: one topic, as the
+    mock (they share one selection).
+19. The title row's widen and narrow buttons were injected; `openContextMenu` gains a title-row slot. **Recommended**:
+    yes (M1).
+
+### Keys
+
+20. With two contexts active, the last entered wins. **Recommended**: yes (as the draft).
+21. A yielded command in the log line. **Recommended**: the status says only what ran.
+22. A refused context key on a plain key (an arrow): taken (the mock) or left (commands › 6.1's rule)? **Recommended**:
+    left, as commands › 6.1: a plain key that cannot run is not taken, so the next rung hears it.
+23. The ladder listens on the app's root. **Recommended**: yes (only the focused app reacts).
+24. Escape with no rung active: silent. **Recommended**: silent, as the draft.
+25. Help's context caption a row or a heading? **Recommended**: rows, as the mock.
+
+## Then
+
+Agreed, the drafts take the answers and move to `design/`; the slicing writes slice-1's plan (docking, the shell's
+split, the two bugs above).

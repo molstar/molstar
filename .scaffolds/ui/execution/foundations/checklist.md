@@ -5,10 +5,10 @@
 - [x] The sources table, every need restated and placed (`bb344154c`)
 - [x] Drafts: docking, shell, menus-and-selection, keys, components (`bb344154c`)
 - [x] GATE 0a: the scaffold, the sources and the drafts' text agreed; the plan's seven questions answered (the authors' words in the tick's commit) (agreed 2026-12-05, the authors: "agree the rest as recommended"; `bb344154c`)
-- [ ] **MOCKS-SHELL** (`briefs/mocks-shell.md`, strong) docking, folds, the toolbar line, placements, homes, slots
-- [ ] **MOCKS-DOCKING** (`briefs/mocks-docking.md`, strong) drag a tab, a group, the region, the move mode, locked, undo
-- [ ] **MOCKS-SELECTION** (`briefs/mocks-selection.md`, fast) the grammar, the context menu by kind, find
-- [ ] **MOCKS-KEYS** (`briefs/mocks-keys.md`, fast) contexts, the ladder
+- [x] **MOCKS-SHELL** (`briefs/mocks-shell.md`, strong) docking, folds, the toolbar line, placements, homes, slots (`4a7b6d829`)
+- [x] **MOCKS-DOCKING** (`briefs/mocks-docking.md`, strong) drag a tab, a group, the region, the move mode, locked, undo (`f174cf8e0`)
+- [x] **MOCKS-SELECTION** (`briefs/mocks-selection.md`, fast) the grammar, the context menu by kind, find (`64ec71c7d`)
+- [x] **MOCKS-KEYS** (`briefs/mocks-keys.md`, fast) contexts, the ladder (`4e3e6e971`)
 - [ ] GATE 0b: the mocks played and the drafts agreed into `design/`
 - [ ] The slicing: slice-1 … slice-4 plans and their briefs
 - [ ] FINALIZE: reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

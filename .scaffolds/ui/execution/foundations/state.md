@@ -4,23 +4,22 @@ Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: `bb344154c`
 
 ## Where it stands
 
-Gate 0a agreed (2026-12-05): the scaffold, the sources and the five drafts' text; questions 1–6 as recommended, 7
-settled (no API change of `@molstar/ui`, Struct\* or Seq\* is a break). The four mock briefs are written
-(`briefs/`, shared rules in `briefs/README.md`). The scaffold is committed (`bb344154c`); the four mock lanes run.
+The four mock lanes are merged (`4e3e6e971` keys, `64ec71c7d` selection, `f174cf8e0` docking, `4a7b6d829` shell):
+20 stories under `UI/Design/Mocks/`, 79 twin tests; `packages/ui`'s quick lane 1563 passed, the Storybook type check
+and lint green. The work waits at **gate 0b**: the authors play the mocks and answer `gate-0b.md`'s 25 questions.
 
 ## In progress
 
-- 2026-12-05: MOCKS-DOCKING (strong), MOCKS-SHELL (strong), MOCKS-SELECTION (fast), MOCKS-KEYS (fast), each in a
-  worktree of its own branched from `ui/scaffold`.
+None.
 
 ## Owners
 
-- sources, drafts, briefs: the orchestrator.
+- MOCKS-* lanes: closed; worktrees `.claude/worktrees/ui-mocks-*` (to remove after the gate).
 
 ## Next
 
-MOCKS-DOCKING and MOCKS-SHELL (strong) beside MOCKS-SELECTION and
-MOCKS-KEYS (fast), each in its own worktree; merge each after its look; gate 0b plays them.
+Gate 0b; then the drafts take the answers into `design/`, and the slicing (slice-1: docking, the shell's split, the two
+bugs on `master` the docking mock found).
 
 ## API changes the drafts make (none a break: `@molstar/ui`, Struct\* and Seq\* were never released; agreed with the designs)
 
