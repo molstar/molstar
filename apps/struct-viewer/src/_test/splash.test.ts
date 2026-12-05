@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The page's splash (`index.html`'s `#splash` and its inline script, run here as the page would): the favicon's star,
 // drawn before any script, faded out and removed when the app says it is up (`struct-viewer:ready`, sent by
-// `index.ts`) or a script fails, no sooner than a second into the page; without the fade with reduced motion.
+// `index.ts`) or a script fails, no sooner than 250 ms into the page; without the fade with reduced motion.
 
 const html = readFileSync(resolve(process.cwd(), 'apps/struct-viewer/src/index.html'), 'utf8');
 const code = /<script id="splash-script">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
@@ -52,21 +52,43 @@ describe('the splash', () => {
     expect(index).toContain("new Event('struct-viewer:ready')");
   });
 
-  it('stays until the app is up and at least a second, fades out after its first paint, then is removed', async () => {
+  it('waits 300 ms before the star fades in (longer than the least wait), with no fade under reduced motion', () => {
+    const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+    const star = /#splash svg \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(star).toMatch(/opacity:\s*0;/);
+    expect(star).toMatch(/animation:\s*splash-in 200ms ease-out 300ms forwards;/);
+    // a quick start (up before 300 ms) fades out before the star shows: the script's least is shorter than the wait
+    expect(code).toMatch(/Math\.max\(0, 250 - performance\.now\(\)\)/);
+    const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n {6}\}/.exec(css)?.[1] ?? '';
+    expect(reduced).toMatch(/#splash svg \{\s*animation-duration: 0s;/);
+    expect(reduced).not.toMatch(/animation:\s*none/);
+  });
+
+  it('stays until the app is up and at least 250 ms, fades out after its first paint, then is removed', async () => {
     vi.useFakeTimers();
     const splash = mount();
     await vi.advanceTimersByTimeAsync(1000);
     expect(splash.isConnected).toBe(true);
-    // the app up 100 ms into the page: the splash stays the rest of the second
+    // the app up 100 ms into the page: the splash stays the rest of the 250 ms
     vi.spyOn(performance, 'now').mockReturnValue(100);
     document.dispatchEvent(new Event('struct-viewer:ready'));
-    await vi.advanceTimersByTimeAsync(850);
+    await vi.advanceTimersByTimeAsync(100);
     expect(splash.classList.contains('done')).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
     expect(splash.classList.contains('done')).toBe(true);
     expect(splash.isConnected).toBe(true);
     await vi.advanceTimersByTimeAsync(400);
     expect(splash.isConnected).toBe(false);
+  });
+
+  it('fades out at the first paint when the app is up after 250 ms, with no wait of its own', async () => {
+    vi.useFakeTimers();
+    const splash = mount();
+    vi.spyOn(performance, 'now').mockReturnValue(600);
+    document.dispatchEvent(new Event('struct-viewer:ready'));
+    // two frames (the viewer's first paint under it), nothing more
+    await vi.advanceTimersByTimeAsync(50);
+    expect(splash.classList.contains('done')).toBe(true);
   });
 
   it('goes without the fade with reduced motion, and when a script fails', async () => {
