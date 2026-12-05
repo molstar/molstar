@@ -25,6 +25,7 @@ import {
 import { foldGroup, isFolded, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
+import { FreeRect } from './free-rect.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
@@ -36,6 +37,8 @@ import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import {
   type ActOptions,
+  type Docking,
+  type Insets,
   isLayerHome,
   keyOf,
   type NamedLayout,
@@ -58,6 +61,8 @@ import {
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
   type ActOptions,
+  type Docking,
+  type Insets,
   keyOf,
   type NamedLayout,
   type OpenLayer,
@@ -95,15 +100,6 @@ export class ShellModel {
   readonly #absent: State<ReadonlySet<string>>;
   readonly #layout: State<ShellLayout>;
   readonly #chrome: ShellChrome;
-  readonly #card: State<OpenLayer | undefined>;
-  readonly #page: State<OpenLayer | undefined>;
-  readonly #modal: State<OpenLayer | undefined>;
-  readonly #width: State<number>;
-  readonly #area: State<{ width: number; height: number }>;
-  readonly #modeOption: State<'auto' | ShellMode>;
-  readonly #mode: ReadonlyState<ShellMode>;
-  /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell. */
-  readonly #expanded: State<boolean>;
   readonly #placement: PlacementHost;
   readonly #store: LayoutStore; // the layout as a value (`layout-store.ts`)
   readonly #moves: ShellMoves;
@@ -130,11 +126,22 @@ export class ShellModel {
   readonly folds: Readonly<Required<Pick<ShellOptions, 'bottomFold'>>>;
   /** What a drag dropped outside every target does (`ShellOptions.dropOutside`, shell §3.10). */
   readonly dropOutside: 'float' | 'cancel';
+  /** Where the main area ends (`ShellOptions.docking`, shell §2.1), and whether a press on it focuses its content. */
+  readonly docking: Docking;
+  readonly focusOnPress: boolean;
+  /** The part of the main area no docked part covers (shell §2.1, `free-rect.ts`): all of it in `beside`. */
+  readonly free: ReadonlyState<Rect>;
+  /** What the docked parts cover of each edge of the main area: `free`'s distance from them. */
+  readonly freeInsets: ReadonlyState<Insets>;
+  /** The content's share of the free rectangle (shell §2.1): `free`. */
+  readonly contentRect: ReadonlyState<Rect>;
 
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
     this.folds = { bottomFold: options.bottomFold ?? 'rail' };
     this.dropOutside = options.dropOutside ?? 'float';
+    this.docking = options.docking ?? 'beside';
+    this.focusOnPress = options.focusOnPress ?? this.docking === 'over';
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
       dropLayers: (removed) => this.#chrome.dropViews(removed),
@@ -147,18 +154,10 @@ export class ShellModel {
       this.labels.fullscreenUnavailable,
       (id) => this.view(id),
     );
-    this.#card = this.#chrome.cardState;
-    this.#page = this.#chrome.pageState;
-    this.#modal = this.#chrome.modalState;
-    this.#width = this.#chrome.widthState;
-    this.#area = this.#chrome.areaState;
-    this.#modeOption = this.#chrome.modeOptionState;
-    this.#mode = this.#chrome.modeState;
-    this.#expanded = this.#chrome.expandedState;
     this.#top = options.top ?? 'split';
     this.#placement = placementOf((id) => this.view(id), options);
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
-    if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
+    if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
       this.#layout,
@@ -166,10 +165,13 @@ export class ShellModel {
       (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
     );
     this.#railShown = derive(this.#layout, (l) => l.rail);
+    const free = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows);
+    this.free = this.contentRect = free.free;
+    this.freeInsets = free.insets;
     this.#sizing = new RegionSizing({
       layout: this.#layout,
-      area: this.#area,
-      width: this.#width,
+      area: this.#chrome.areaState,
+      width: this.#chrome.widthState,
       groupShows: this.#groupShows,
       setLayout: (l) => this.#setLayout(l),
       unmaximize: () => this.#maximized.set(undefined),
@@ -204,7 +206,7 @@ export class ShellModel {
           this.#moves.clearOver();
           this.#maximized.set(undefined);
         },
-        embedded: () => this.#modeOption.value === 'embedded',
+        embedded: () => this.#chrome.modeOptionState.value === 'embedded',
       },
       options.layouts,
     );
@@ -229,7 +231,7 @@ export class ShellModel {
       lastRects: this.#lastRects,
       shows: (ref) => this.shows(ref),
       showPanes: () => {
-        if (this.#expanded.value) this.#expanded.set(false);
+        if (this.#chrome.expandedState.value) this.#chrome.expandedState.set(false);
         this.#maximized.set(undefined);
       },
     });
@@ -329,7 +331,8 @@ export class ShellModel {
 
   /** What a new window's rectangle reads, as it is now. */
   #windowHost(): WindowHost {
-    return { area: this.#area.value, lastRects: this.#lastRects, mode: this.#mode.value, layout: this.#layout.value };
+    const { areaState: area, modeState: mode } = this.#chrome;
+    return { area: area.value, lastRects: this.#lastRects, mode: mode.value, layout: this.#layout.value };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -345,14 +348,14 @@ export class ShellModel {
    */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
-    const next = this.#sizing.clampRegion(fitWindows(layout, this.#area.value, (r) => this.view(r)?.minSize));
+    const area = this.#chrome.areaState.value;
+    const next = this.#sizing.clampRegion(fitWindows(layout, area, (r) => this.view(r)?.minSize));
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
       this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
-      const before = layoutIndex(prev).views;
-      for (const ref of before.keys()) {
+      for (const ref of layoutIndex(prev).views.keys()) {
         if (ix.views.has(ref) || this.#chrome.layered(ref)) continue;
         this.#panes.forget(ref);
         this.#viewState.forget(ref);
@@ -416,9 +419,9 @@ export class ShellModel {
           return;
         }
         // Opening a docked view (or a window) leaves Expand: what it opens must show.
-        if (this.#expanded.value) this.#expanded.set(false);
+        if (this.#chrome.expandedState.value) this.#chrome.expandedState.set(false);
         // Opening a docked view leaves a card (it shows in the card's place).
-        if (this.#card.value && !options.target) this.#card.set(undefined);
+        if (this.#chrome.cardState.value && !options.target) this.#chrome.cardState.set(undefined);
         this.#setLayout(this.#moves.shown(ref, def, options, rules), ref);
       }),
     );
@@ -496,9 +499,7 @@ export class ShellModel {
    */
   close(ref: ViewRef, options?: ActOptions): Refusal | undefined {
     return batch(() => {
-      for (const layer of [this.#card, this.#page, this.#modal]) {
-        if (layer.value?.ref === ref) return void layer.set(undefined);
-      }
+      if (this.#chrome.closeLayer(ref)) return undefined;
       const refused = this.#acts.closeRefusal(ref, options?.by);
       const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));
@@ -711,12 +712,12 @@ export class ShellModel {
    * open over it. Not a pane's maximize (§2.1); not saved. Showing a docked view or a window leaves it.
    */
   get expanded(): ReadonlyState<boolean> {
-    return this.#expanded.asReadonly;
+    return this.#chrome.expandedState.asReadonly;
   }
 
   /** Expands (`true`), steps back (`false`), or toggles (no argument). */
-  toggleExpanded(on = !this.#expanded.value): void {
-    this.#expanded.set(on);
+  toggleExpanded(on = !this.#chrome.expandedState.value): void {
+    this.#chrome.expandedState.set(on);
   }
 
   /** Whether the shell is fullscreen now (the view writes back what the browser did, its own Esc included). */
@@ -773,25 +774,25 @@ export class ShellModel {
   }
 
   get area(): ReadonlyState<{ width: number; height: number }> {
-    return this.#area.asReadonly;
+    return this.#chrome.areaState.asReadonly;
   }
 
   /** The shell's own measured width (px; 0 while unmeasured, headless). */
   get width(): ReadonlyState<number> {
-    return this.#width.asReadonly;
+    return this.#chrome.widthState.asReadonly;
   }
 
   get mode(): ReadonlyState<ShellMode> {
-    return this.#mode;
+    return this.#chrome.modeState;
   }
 
   /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
   get modeOption(): ReadonlyState<'auto' | ShellMode> {
-    return this.#modeOption.asReadonly;
+    return this.#chrome.modeOptionState.asReadonly;
   }
 
   /** The mode from now on (shell §3.7): `auto` (by the width), `desktop` or `compact`, as a person picks it. Not saved. */
   setModeOption(mode: 'auto' | ShellMode): void {
-    this.#modeOption.set(mode);
+    this.#chrome.modeOptionState.set(mode);
   }
 }

@@ -69,6 +69,16 @@ export class ShellChrome {
     }
   }
 
+  /** A ref open in a layer leaves it (a card, a page, a modal); false when it is open in none. */
+  closeLayer(ref: ViewRef): boolean {
+    for (const layer of [this.cardState, this.pageState, this.modalState]) {
+      if (layer.value?.ref !== ref) continue;
+      layer.set(undefined);
+      return true;
+    }
+    return false;
+  }
+
   /** Whether a ref is open in a layer (a card, a page, a modal). */
   layered(ref: ViewRef): boolean {
     return this.cardState.value?.ref === ref || this.pageState.value?.ref === ref || this.modalState.value?.ref === ref;
