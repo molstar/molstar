@@ -35,3 +35,10 @@ about checked rows are here; the rest is in the code's comments and the styles s
 - **Not a button with a press of its own** (`data-own-press`): a `Toolbar`'s, whose press is held for its menu and whose
   click runs its action (a split button: Reset the camera, Orient). Why: a synthetic click on the press ran its action
   and its held state was never cleared.
+
+## 4. A row's preview
+
+- (`ContextMenuItem.onActive`): called each time a row takes the focus or the pointer (a flyout's too;
+  not for a greyed row). The function it returns ends the preview: called when another row, a greyed one too, takes the
+  focus or the pointer, and when the menu closes (a choice, Escape, a press outside), before a choice's `run`. Why: Move
+  to's active row shows the drag's preview, and nothing is left drawn when the menu goes (docking L5).

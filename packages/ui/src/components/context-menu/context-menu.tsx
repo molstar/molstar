@@ -46,8 +46,12 @@ export interface ContextMenuItem {
    * for such a row.
    */
   items?: readonly ContextMenuItem[];
-  /** The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. */
-  onActive?(): void;
+  /**
+   * The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. A function it returns
+   * ends the preview: called when another row takes the focus or the pointer (a greyed one too), and when the menu closes
+   * (a choice, Escape, a press outside), before a choice's `run`.
+   */
+  onActive?(): void | (() => void);
 }
 
 /** A row's picture: a data color's swatch, or a view of its own. */
@@ -250,9 +254,19 @@ function openMenu(
   };
   // its button says it is open while it is (`aria-expanded` on the anchor: a menu button's state)
   options.anchor?.setAttribute('aria-expanded', 'true');
+  // The preview of the row now active (`onActive`'s end), over every level.
+  let activeEnd: (() => void) | undefined;
+  const activate = (item: ContextMenuItem) => {
+    const end = activeEnd;
+    activeEnd = undefined;
+    end?.();
+    if (!item.disabled) activeEnd = item.onActive?.() || undefined;
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    activeEnd?.();
+    activeEnd = undefined;
     if (options.anchor && openByAnchor.get(options.anchor) === close) openByAnchor.delete(options.anchor);
     options.anchor?.setAttribute('aria-expanded', 'false');
     stopTimer();
@@ -361,9 +375,9 @@ function openMenu(
               aria-description={item.disabled || undefined}
               data-tip={item.disabled}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
-              onFocus={() => item.onActive?.()}
+              onFocus={() => activate(item)}
               onPointerOver={(e: PointerEvent) => {
-                if (!item.disabled) item.onActive?.();
+                activate(item);
                 rest(e);
               }}
               // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start

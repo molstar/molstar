@@ -9,11 +9,12 @@
 import { classes } from './_generated/dock.module.css.js';
 import { Icon } from '../components/icon/icon.js';
 import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
-import { type DockSource, dockBoxes, dockSource } from './dock-read.js';
+import { type DockSource, dockPlaces, dockSource } from './dock-read.js';
 import { DockFolds } from './dock-folds.js';
 import { DockOverlay, DockWindowMove } from './dock-overlay.js';
-import { type DockBoxes, type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
+import type { DockBoxes, DockDragged, DockZone } from './dock-targets.js';
 import { DefaultWindowSize, type DockTarget, findGroup, findView, type Rect, type ViewRef } from './layout.js';
+import { registerMoveTo } from './move-to.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
 
@@ -135,13 +136,7 @@ export function DockDrag(props: { shell: ShellModel }) {
 
   /** The boxes read and the targets made (at the start; again after a folded part unfolds or folds back). */
   const build = (host: HTMLElement, dragged: DockDragged) => {
-    const boxes = dockBoxes(shell, host);
-    const zones = dockTargets(shell.layout.value, dragged, boxes, {
-      rules: { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves },
-      labels: t,
-      title: (r) => shell.paneTitle(r).value,
-      windowSize: (r) => shell.view(r)?.size,
-    });
+    const { boxes, zones } = dockPlaces(shell, host, dragged);
     folds.read(boxes);
     return { boxes, zones };
   };
@@ -372,6 +367,49 @@ export function DockDrag(props: { shell: ShellModel }) {
     const first = frame ? focusables(frame)[0] : undefined;
     (tab ?? rail ?? first)?.focus({ preventScroll: true });
   };
+
+  // Move to (docking L5): its places are read here, its active row shown with this overlay, its move said and focused as
+  // a drop's.
+  let previewing: object | undefined;
+  onCleanup(
+    registerMoveTo(shell, {
+      read: (ref) => {
+        const host = shellRoot();
+        if (!host || drag) return undefined;
+        const { boxes, zones } = dockPlaces(shell, host, { kind: 'view', ref });
+        const read = {
+          zones,
+          preview: (zone: DockZone) => {
+            if (previewing !== read) {
+              previewing = read;
+              const o = boxes.shell;
+              overlay.begin({
+                quiet: true,
+                zones,
+                origin: { x: o.x, y: o.y },
+                width: o.width,
+                outlines: [],
+                main: boxes.main,
+                windowSize: shell.view(ref)?.size ?? DefaultWindowSize,
+                windowLabel: t.dockWindow,
+              });
+            }
+            overlay.preview(zone);
+            return () => {
+              if (previewing !== read) return;
+              previewing = undefined;
+              overlay.end();
+            };
+          },
+        };
+        return read;
+      },
+      moved: (ref, text) => {
+        say(text);
+        focusView(ref);
+      },
+    }),
+  );
 
   on<PointerEvent>(
     doc,

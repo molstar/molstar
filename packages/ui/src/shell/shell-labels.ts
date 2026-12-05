@@ -78,6 +78,15 @@ export interface ShellLabels {
   readonly putBackMenu: string;
   readonly hideRail: string;
   readonly resetLayout: string;
+  /** Move to › (docking L5): its row, a group's splits (`Beside Notes ›`, `Out of its group ›`), the content's sides. */
+  readonly moveTo: string;
+  readonly moveBeside: (title: string) => string;
+  readonly moveOutOfGroup: string;
+  readonly moveBesideContent: string;
+  /** `view.move`: its title, its param's label, why it cannot run or did not. */
+  readonly moveViewTitle: string;
+  readonly noSuchPlace: string;
+  readonly noPlaces: string;
   readonly besideMain: string;
   readonly belowMain: string;
   readonly aboveMain: string;
@@ -203,6 +212,13 @@ export const DefaultShellLabels: ShellLabels = {
   putBackMenu: 'Put back',
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',
+  moveTo: 'Move to',
+  moveBeside: (title) => `Beside ${title}`,
+  moveOutOfGroup: 'Out of its group',
+  moveBesideContent: 'Beside the content',
+  moveViewTitle: 'Move a view to a place',
+  noSuchPlace: 'No such place',
+  noPlaces: 'No place to move to',
   besideMain: 'Beside the main view',
   belowMain: 'Below the main view',
   aboveMain: 'Above the main view',

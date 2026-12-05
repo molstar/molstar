@@ -498,6 +498,51 @@ describe('a submenu (a flyout)', () => {
   });
 });
 
+describe('onActive: a row\u2019s preview', () => {
+  const open = (extra: Partial<ContextMenuItem> = {}) => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const log: string[] = [];
+    const item = (id: string, more: Partial<ContextMenuItem> = {}): ContextMenuItem => ({
+      id,
+      label: id,
+      run: () => log.push(`run ${id}`),
+      onActive: () => {
+        log.push(`on ${id}`);
+        return () => log.push(`end ${id}`);
+      },
+      ...more,
+    });
+    const close = openContextMenu(
+      root,
+      { x: 0, y: 0 },
+      [item('a'), item('b'), item('c', { disabled: 'not here', ...extra })],
+      () => log.push('closed'),
+    );
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    return { log, rows, close };
+  };
+
+  it('ends the preview when another row takes the focus, a greyed one too, and when the menu closes (before run)', () => {
+    const { log, rows } = open();
+    // the first row has the focus when the menu opens
+    rows[1].focus();
+    rows[2].focus();
+    expect(log).toEqual(['on a', 'end a', 'on b', 'end b']);
+    rows[0].focus();
+    rows[0].click();
+    // closed first (the preview ended), then the choice runs
+    expect(log.slice(4)).toEqual(['on a', 'end a', 'closed', 'run a']);
+  });
+
+  it('Escape closes it with the preview ended and nothing run', () => {
+    const { log, rows } = open();
+    rows[1].focus();
+    rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'closed']);
+  });
+});
+
 describe('menu aim: a flyout kept while the pointer heads into it', () => {
   const items = (pick: () => void): ContextMenuItem[] => [
     { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },

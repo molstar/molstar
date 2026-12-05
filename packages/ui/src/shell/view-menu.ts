@@ -22,6 +22,7 @@ import {
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
+import { moveToMenu } from './move-to.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -45,12 +46,13 @@ const P = { by: 'person' } as const;
 export type WindowAdjust = 'move' | 'resize';
 
 /**
- * A view's layout menu (shell §2, §3.3: pop out and dock back are moves): Fold (its docked group open, shell §3.1);
- * a docked view's Float, Split below, Move up, Move down (in a column), Dock right (away from the right group); a
- * window's Dock (to its home), Move and Resize (from the keyboard), Reset position; then into the main area's region
- * (§2.1), Move to each other window, Remove from layout (a single view docked: `close`), Reset layout. The layout rows
- * only where the person may move the view there (docking L1), Reset layout only while the layout is not locked; every
- * row is the person's act.
+ * A view's layout menu (shell §2, §3.3: pop out and dock back are moves; D2's order): Fold (its docked group open, shell
+ * §3.1); Move to › (every place a drag offers, docking L5); a docked view's Float, Split below, Move up, Move down (in a
+ * column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from the keyboard),
+ * Reset position; then into the main area's region (§2.1), Move to each other window (the short ways); Remove from
+ * layout (a single view docked: `close`); the layout rows (`layoutRows`: Reset location, Layouts ›, Reset layout);
+ * Put back › (§3.1). The layout rows only where the person may
+ * move the view there (docking L1), the reset ones only while the layout is not locked; every row is the person's act.
  */
 export function viewMenu(
   shell: ShellModel,
@@ -70,6 +72,8 @@ export function viewMenu(
     const run = () => shell.fold(place.group.id, P);
     items.push({ id: 'fold', label: t.fold, icon: foldIcon(fold) ?? 'chevron-down', run });
   }
+  const moveTo = moveToMenu(shell, ref);
+  if (moveTo) items.push(moveTo);
   if (place.window) {
     if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
       items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
@@ -235,6 +239,8 @@ export function paneMenu(
       run: () => shell.split(ref, 'top', undefined, undefined, P),
     });
   }
+  const moveTo = moveToMenu(shell, ref);
+  if (moveTo) items.push(moveTo);
   if (offered({ kind: 'float', rect: SomeRect })) {
     items.push({
       id: 'float',
@@ -280,12 +286,14 @@ export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
 }
 
 /**
- * A rail button's menu (a context menu, Shift+F10): Hide (`close`), Put back each hidden view, Hide the rail (the rail
- * toggle in the main area's corner brings it back), Reset layout.
+ * A rail button's menu (a context menu, Shift+F10): Move to ›, Hide (`close`), Put back each hidden view, Hide the rail
+ * (the rail toggle in the main area's corner brings it back), then the layout rows (`layoutRows`).
  */
 export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
+  const moveTo = ref ? moveToMenu(shell, ref) : undefined;
+  if (moveTo) items.push(moveTo);
   if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
