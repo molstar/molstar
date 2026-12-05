@@ -629,6 +629,22 @@ describe('ShellModel: the layout’s undo (docking L2)', () => {
     expect(s.undoLayout()).toBe(false);
   });
 
+  it('every press that unfolds is a step alike: a rail button’s as the edge’s and the bottom’s', () => {
+    const s = undoing();
+    s.select('notes', { by: 'person' });
+    s.select('notes', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    expect(s.undoLayout()).toBe(true);
+    s.select('notes', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+    expect(s.canUndoLayout.value).toBe(true);
+    // a rail button pressed on the folded column: it unfolds, one step
+    s.select('home', { by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
+    expect(s.undoLayout()).toBe(true);
+    expect(railGroup(s.layout.value)!.fold).toEqual({ by: 'person' });
+  });
+
   it('an undone value is placed as a restore places it: a view registered after the step keeps its place', () => {
     const s = undoing();
     s.move('layers', { kind: 'float', rect }, { by: 'person' });

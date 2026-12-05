@@ -229,7 +229,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   values the person's acts wrote, each operation `by: 'person'` one step (a move, a close, a fold, a put back, a
   resize), and a gesture over time one step at its end (`layoutStep()`, its commit: a splitter's or a window's drag, a ✕
   that closes a group's views; an operation inside an open step is part of it; it changes no rules), kept as `save`
-  keeps them (the person's sizes); the app's own calls are no steps, nor a press that only shows a view, nor an undo
+  keeps them (the person's sizes); the app's own calls are no steps, nor a press that only shows a view in an open group
+  (a press that unfolds, on a rail button, an edge, the bottom's button or a header, is a step alike), nor an undo
   itself, nor a write of the same value; a `restore` from outside clears them; a locked layout refuses. An undone value
   is written as a `restore` writes one (the views registered since at their homes, folds that cannot fold opened, sizes
   clamped), the steps kept. It is value undo: the whole layout goes back to the step's, so an app's own write made after
