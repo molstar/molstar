@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../../../../components/context-menu/context-menu.js';
 import {
   containsMain,
@@ -22,6 +22,7 @@ import {
   setHidden,
 } from '../../../../shell/layout.js';
 import type { ShellModel } from '../../../../shell/shell-model.js';
+import { applyHairlines } from './hairline.js';
 import {
   type Direction,
   dockZones,
@@ -132,6 +133,23 @@ export class DockingMock {
     this.#listen(root, 'contextmenu', (e) => this.#contextMenu(e as MouseEvent), true);
     this.#listen(root, 'keydown', (e) => this.#rootKey(e as KeyboardEvent), true);
     this.#listen(root, 'click', (e) => this.#closeClick(e as MouseEvent), true);
+    // The hairline on each docked part's side toward the main area (draft Defaults), after each render.
+    let queued = false;
+    const hairline = () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        applyHairlines(root, options.shell.layout.value);
+      });
+    };
+    const stopLayout = listen(options.shell.layout, hairline);
+    const observer = new MutationObserver((records) => {
+      if (records.some((r) => !this.#overlay.contains(r.target))) hairline();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    this.#cleanups.push(stopLayout, () => observer.disconnect());
+    hairline();
   }
 
   get #locked(): boolean {

@@ -37,10 +37,12 @@ const play = (notes: readonly string[], options: DockingShellProps = {}): StoryO
  * right of Notes", "New column at the left", "Join Outline", "Window"). Without aiming, the areas still work: a group's
  * edges and centre, a caret between tabs, a 32 px band along each shell edge (it wins over the group under it).
  * Outside the shell, a window at the pointer. A window's header drags it like a group: onto a target it docks there,
- * onto the content it moves. Nothing in the layout moves before the drop; Escape cancels.
+ * onto the content it moves. Nothing in the layout moves before the drop; Escape cancels. Every docked part draws its
+ * hairline on its side toward the main area (draft Defaults): the left column's on its right, a bottom group's on top.
  */
 export const DragTab = play([
   'Drag a tab or a rail button: 4 px starts the drag. Outlines and the three edge guides show at once; over a group or the content, its compass of five guides. The guide hit lights, the preview and its label show the result.',
+  'Every docked part has its hairline toward the main area: the left column on its right, the right column on its left, a group dropped at the bottom on its top.',
   'Aim at a guide, or drop on an area without aiming: a tab strip, a group’s edge or centre, a 32 px band along a shell edge, beside the content. The content’s centre or outside the shell makes a window; drag the window by its header onto a guide to dock it back. Escape cancels.',
 ]);
 

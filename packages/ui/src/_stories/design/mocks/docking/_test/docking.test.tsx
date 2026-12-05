@@ -589,6 +589,28 @@ describe('close', () => {
   });
 });
 
+describe('hairline', () => {
+  const side = (m: Mounted, ref: string) =>
+    m.root
+      .querySelector(`[data-group="${findView(m.shell.layout.value, ref)!.group.id}"]`)
+      ?.getAttribute('data-mock-hairline');
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('every docked part draws it on its side toward the main area', async () => {
+    const m = mount();
+    await tick();
+    // The left column: on its right; the right column (the rail's group): on its left.
+    expect(side(m, 'files')).toBe('right');
+    expect(side(m, 'notes')).toBe('left');
+    const left = m.root.querySelector<HTMLElement>(`[data-group="${leftId(m.shell)}"]`)!;
+    expect(left.style.boxShadow).toContain('inset -1px 0 0');
+    // A group dropped at the bottom: on its top.
+    drag(m, railButton(m, 'Outline'), [980, 50], [430, 590]);
+    await tick();
+    expect(side(m, 'outline')).toBe('top');
+  });
+});
+
 function key(target: EventTarget, k: string, init: KeyboardEventInit = {}): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
   flush();
