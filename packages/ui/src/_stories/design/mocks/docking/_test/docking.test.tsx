@@ -344,6 +344,124 @@ describe('region', () => {
   });
 });
 
+/** ✕ on a view's header (the shell's button: its name is `Close <title>`). */
+function closeButton(m: Mounted, ref: string): HTMLElement {
+  const title = m.shell.view(ref)!.title;
+  const b = m.root.querySelector<HTMLElement>(`[data-msui-view="${ref}"] > header button[aria-label="Close ${title}"]`);
+  if (!b) throw new Error(`no ✕ on ${ref}`);
+  return b;
+}
+
+/** The story's toolbar row: Put back <title>. */
+function putBackButton(m: Mounted, title: string): HTMLElement {
+  const row = m.root.querySelector<HTMLElement>('[data-mock-put-back]')!;
+  const b = [...row.querySelectorAll<HTMLElement>('button')].find((e) => e.textContent?.trim() === title);
+  if (!b) throw new Error(`no Put back ${title}`);
+  return b;
+}
+
+/** Where a view is: its group, and whether in a window or the region. */
+function where(m: Mounted, ref: string) {
+  const l = m.shell.layout.value;
+  const p = findView(l, ref)!;
+  return { group: p.group.id, window: !!p.window, region: inRegion(l, p.group.id) };
+}
+
+describe('close', () => {
+  // A view dropped somewhere, closed by ✕ there, put back: the same place (draft L2, one close rule).
+  const places: {
+    name: string;
+    title: string;
+    ref: string;
+    from: (m: Mounted) => HTMLElement;
+    at: [number, number];
+    to: [number, number];
+  }[] = [
+    {
+      name: 'a group',
+      title: 'Outline',
+      ref: 'outline',
+      from: (m) => railButton(m, 'Outline'),
+      at: [980, 50],
+      to: [100, 300],
+    },
+    {
+      name: 'the left edge',
+      title: 'Notes',
+      ref: 'notes',
+      from: (m) => railButton(m, 'Notes'),
+      at: [980, 20],
+      to: [10, 300],
+    },
+    {
+      name: 'the right edge',
+      title: 'Properties',
+      ref: 'properties',
+      from: (m) => tab(m, 'Properties'),
+      at: [130, 16],
+      to: [990, 400],
+    },
+    {
+      name: 'the bottom edge',
+      title: 'Files',
+      ref: 'files',
+      from: (m) => tab(m, 'Files'),
+      at: [40, 16],
+      to: [430, 590],
+    },
+    {
+      name: 'beside the content',
+      title: 'Files',
+      ref: 'files',
+      from: (m) => tab(m, 'Files'),
+      at: [40, 16],
+      to: [250, 300],
+    },
+    { name: 'a window', title: 'Files', ref: 'files', from: (m) => tab(m, 'Files'), at: [40, 16], to: [1100, 300] },
+  ];
+  for (const p of places) {
+    it(`${p.name}: ✕ hides it there, Put back returns it there`, async () => {
+      const m = mount();
+      drag(m, p.from(m), p.at, p.to);
+      // The drop's own click is swallowed until the next turn.
+      await new Promise((r) => setTimeout(r, 0));
+      const home = where(m, p.ref);
+      closeButton(m, p.ref).click();
+      flush();
+      const l = m.shell.layout.value;
+      expect(l.hidden).toContain(p.ref);
+      expect(m.shell.shows(p.ref)).toBe(false);
+      // Its place kept, hidden.
+      expect(findView(l, p.ref)?.group.id).toBe(home.group);
+      putBackButton(m, p.title).click();
+      flush();
+      expect(m.shell.layout.value.hidden).not.toContain(p.ref);
+      expect(where(m, p.ref)).toEqual(home);
+      expect(findView(m.shell.layout.value, p.ref)!.group.active).toBe(p.ref);
+    });
+  }
+
+  it('Put back from the rail’s menu', async () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [430, 590]);
+    await new Promise((r) => setTimeout(r, 0));
+    const home = where(m, 'files');
+    closeButton(m, 'files').click();
+    flush();
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 980, clientY: 20 });
+    railButton(m, 'Notes').dispatchEvent(menu);
+    flush();
+    const row = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
+      e.textContent?.includes('Put back Files'),
+    );
+    expect(row).toBeDefined();
+    row!.click();
+    flush();
+    expect(where(m, 'files')).toEqual(home);
+    expect(m.shell.shows('files')).toBe(true);
+  });
+});
+
 function key(target: EventTarget, k: string, init: KeyboardEventInit = {}): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
   flush();

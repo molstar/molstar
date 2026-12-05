@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
 import { Icon } from '../../../../components/icon/icon.js';
-import { type Child, domView, onCleanup } from '../../../../dom/index.js';
+import { type Child, domView, For, onCleanup } from '../../../../dom/index.js';
 import { findView, type Rect } from '../../../../shell/layout.js';
 import { ShellModel, type ShellViewDef } from '../../../../shell/shell-model.js';
 import { ShellView } from '../../../../shell/shell-view.js';
@@ -140,7 +140,7 @@ export interface DockingShellProps {
   measure?(el: Element): Rect;
 }
 
-/** The stand-in shell with the docking mock on it, a bar above: Undo, Locked, and the status of the last move. */
+/** The stand-in shell with the docking mock on it, a bar above: Undo, Locked, Put back, and the status of the last move. */
 export function DockingShell(props: DockingShellProps): Child {
   const shell = new ShellModel({ mode: 'desktop' });
   shell.registerViews(standInViews());
@@ -168,7 +168,7 @@ export function DockingShell(props: DockingShellProps): Child {
   return (
     <div style="display: grid; gap: var(--msui-space-2); justify-items: start;">
       <style>{css}</style>
-      <div style="display: flex; align-items: center; gap: var(--msui-space-3);">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-3);">
         <Button
           size="sm"
           icon={<Icon name="undo-2" />}
@@ -187,6 +187,20 @@ export function DockingShell(props: DockingShellProps): Child {
           />
           Locked
         </label>
+        <span
+          data-mock-put-back=""
+          style="display: flex; align-items: center; gap: var(--msui-space-1);"
+          hidden={derive(shell.hiddenViews, (h) => h.length === 0)}
+        >
+          Put back:
+          <For each={shell.hiddenViews} by={(r) => r}>
+            {(ref) => (
+              <Button size="sm" icon={<Icon name="undo-2" />} onClick={() => m.putBack(ref)}>
+                {shell.view(ref)?.title ?? ref}
+              </Button>
+            )}
+          </For>
+        </span>
         <span data-mock-status="" style="color: var(--msui-text-muted);">
           {status}
         </span>

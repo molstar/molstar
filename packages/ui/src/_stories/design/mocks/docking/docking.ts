@@ -19,6 +19,7 @@ import {
   railGroup,
   rightColumn,
   type ShellLayout,
+  setHidden,
 } from '../../../../shell/layout.js';
 import type { ShellModel } from '../../../../shell/shell-model.js';
 import {
@@ -125,6 +126,7 @@ export class DockingMock {
     this.#listen(root, 'pointerdown', (e) => this.#down(e as PointerEvent), true);
     this.#listen(root, 'contextmenu', (e) => this.#contextMenu(e as MouseEvent), true);
     this.#listen(root, 'keydown', (e) => this.#rootKey(e as KeyboardEvent), true);
+    this.#listen(root, 'click', (e) => this.#closeClick(e as MouseEvent), true);
   }
 
   get #locked(): boolean {
@@ -147,6 +149,49 @@ export class DockingMock {
     this.#o.shell.restore(s);
     this.#say('Layout put back');
     return true;
+  }
+
+  // -------------------------------------------------------------------------------------------------------------------
+  // One close rule (draft L2): where a view is, is its home; ✕ hides it there, Put back returns it there
+
+  /**
+   * ✕ on a view's header, wherever the view is (a group, an edge, the region, a window): hidden in its place, kept
+   * (the shell's own ✕ closes a group into the rail's, a pane out of the layout, a window back home). The rail's
+   * group keeps the shell's rule: its ✕ folds it to the rail, whose buttons open it again.
+   */
+  #closeClick(e: MouseEvent): void {
+    const button = (e.target as Element).closest?.('button');
+    const frame = button?.closest('[data-msui-view]');
+    if (!button || !frame || button.closest('header')?.parentElement !== frame) return;
+    const ref = frame.getAttribute('data-msui-view')!;
+    const shell = this.#o.shell;
+    const title = shell.view(ref)?.title;
+    if (!title || button.getAttribute('aria-label') !== shell.labels.close(title)) return;
+    const place = findView(shell.layout.value, ref);
+    if (!place || (!place.window && place.group.id === railGroup(shell.layout.value)?.id)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.hide(ref);
+  }
+
+  /** Hides a view where it is: its place kept, a group or a window holding only hidden views kept with it. */
+  hide(ref: string): void {
+    const shell = this.#o.shell;
+    if (!findView(shell.layout.value, ref) || shell.layout.value.hidden.includes(ref)) return;
+    this.#remember();
+    // The shell has no public write of a hide in place for every place: its layout value, hidden, restored.
+    shell.restore(setHidden(shell.layout.value, ref, true));
+    this.#say(`Closed ${shell.view(ref)?.title ?? ref}: Put back returns it here`);
+  }
+
+  /** Puts a hidden view back where it was hidden (the shell's `show`: a placed view shown in its place). */
+  putBack(ref: string): void {
+    const shell = this.#o.shell;
+    if (!shell.layout.value.hidden.includes(ref)) return;
+    this.#remember();
+    shell.show(ref);
+    this.#say(`Put back ${shell.view(ref)?.title ?? ref}`);
+    this.#focusView(ref);
   }
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -738,7 +783,12 @@ export class DockingMock {
     ];
     if (findView(shell.layout.value, ref)?.group.id !== RightGroup)
       items.push({ id: 'dock', label: 'Dock right', run: () => this.#act(() => shell.dock(ref, RightGroup)) });
-    items.push({ id: 'hide', label: 'Hide', separated: true, run: () => this.#act(() => shell.close(ref)) });
+    items.push({ id: 'hide', label: 'Hide', separated: true, run: () => this.hide(ref) });
+    // The rail's menu: Put back for every hidden view (where it was hidden).
+    for (const h of shell.layout.value.hidden) {
+      const def = shell.view(h);
+      if (def) items.push({ id: `put-back:${h}`, label: `Put back ${def.title}`, run: () => this.putBack(h) });
+    }
     if (this.#undo.length)
       items.push({ id: 'undo', label: 'Undo layout change', shortcut: 'mod+alt+Z', run: () => this.undo() });
     return items;

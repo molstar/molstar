@@ -67,6 +67,17 @@ export const Region = play(
 );
 
 /**
+ * Close and Put back, one rule in every place (draft L2: where a view is, is its home). Try: drop a view anywhere (a
+ * group, the shell's left, right or bottom edge, beside the content, the content's centre for a window), then press
+ * ✕ on its header: it hides there, its place kept. Put back (the toolbar's row, or a rail button's right-click menu)
+ * returns it to that same place. The rail's own group keeps the shell's rule: its ✕ folds it to the rail.
+ */
+export const Close = play([
+  'Drop a view anywhere: a group, the shell’s left, right or bottom edge, beside the content, a window. Press ✕ on its header: it hides there.',
+  'Put back (the toolbar row, or right-click a rail button) returns it to the same place, whichever it was.',
+]);
+
+/**
  * The move mode, the keyboard's drag (draft L5). Try: focus Properties' tab (a click, or Tab; a click on the open tab
  * folds its group, the shell's own rule), press Shift+F10 (the tab's menu: Move…, Float,
  * Dock right, Hide), then M (or choose Move…). The same overlay shows the first zone; ← → ↑ ↓ go to the nearest zone
