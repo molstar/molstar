@@ -10,6 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../../../commands/keys.js';
+import { Css } from '../dom.js';
 import { createWorkbench, type Workbench } from '../workbench.js';
 
 const mac = KeyPlatform.mac;
@@ -336,5 +337,102 @@ describe('the context menu', () => {
     ev('pointerup');
     ev('click');
     expect(sel()).toEqual([]);
+  });
+});
+
+describe('how a selection is drawn', () => {
+  // jsdom drops `var()` values from computed styles: read what the mock's own sheet declares for an element
+  // (the rules in source order, a later one over an earlier; the state selectors :hover and :focus-visible skipped)
+  const rules = [...Css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({
+    sels: sel.split(',').map((x) => x.trim()),
+    decl: Object.fromEntries(
+      body
+        .split(';')
+        .map((d) => d.split(/:(.+)/).map((x) => x?.trim()))
+        .filter(([k, v]) => k && v),
+    ) as Record<string, string>,
+  }));
+  const declared = (el: Element) => {
+    const out: Record<string, string> = {};
+    for (const r of rules) {
+      if (!r.sels.some((q) => !/:hover|:focus/.test(q) && el.matches(q))) continue;
+      for (const [k, v] of Object.entries(r.decl)) {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+  const style = (el: Element) => {
+    const d = declared(el);
+    return {
+      background: d.background ?? '',
+      borderTopWidth: d.border ?? d['border-top'] ?? '',
+      boxShadow: d['box-shadow'] ?? '',
+      outlineStyle: d.outline ?? '',
+      marginTop: d.margin ?? '',
+      marginBottom: d.margin ?? '',
+    };
+  };
+
+  it('a member row has the selected fill only: no border, no box, no accent edge, and members meet without a gap', () => {
+    mount();
+    press(row(wb.list.el, 'docs/notes.txt'));
+    press(row(wb.list.el, 'docs/plan.txt'), { ctrlKey: true });
+    const [a, b] = ['docs/notes.txt', 'docs/plan.txt'].map((k) => row(wb.list.el, k));
+    for (const r of [a, b]) {
+      const s = style(r);
+      expect(r.getAttribute('aria-selected')).toBe('true');
+      expect(s.background).toContain('--msui-control-active');
+      expect(s.borderTopWidth).toBe('');
+      expect(['', 'none']).toContain(s.boxShadow);
+      expect(['', 'none']).toContain(s.outlineStyle);
+      expect(s.marginTop).toBe('');
+      expect(s.marginBottom).toBe('');
+    }
+    expect(a.nextElementSibling).toBe(b);
+  });
+
+  it('a lit row (an item of a selected folder, a hover from the canvas) has the hover fill, never an edge', () => {
+    mount();
+    press(row(wb.tree.el, 'f:source').querySelector('[data-chevron]')!);
+    press(row(wb.tree.el, 'f:source'));
+    const item = row(wb.tree.el, 'source/main.ts');
+    expect(item.hasAttribute('data-lit')).toBe(true);
+    expect(style(item).background).toContain('--msui-control-hover');
+    expect(['', 'none']).toContain(style(item).boxShadow);
+    expect(['', 'none']).toContain(style(item).outlineStyle);
+
+    press(wb.canvas);
+    over(row(wb.canvas, 'pictures/map.png#0'));
+    const lit = row(wb.list.el, 'pictures/map.png');
+    expect(lit.hasAttribute('data-hover')).toBe(true);
+    expect(style(lit).background).toContain('--msui-control-hover');
+    expect(['', 'none']).toContain(style(lit).boxShadow);
+  });
+
+  it('the focus ring is on one row, from the keyboard only, by :focus-visible; the anchor has no mark', () => {
+    mount();
+    const list = wb.list.el;
+    press(row(list, 'docs/notes.txt'));
+    expect(list.querySelectorAll('[data-focus]').length).toBe(0); // a press: no ring
+    key(list, 'ArrowDown');
+    expect([...list.querySelectorAll('[data-focus]')].map((r) => (r as HTMLElement).dataset.key)).toEqual([
+      wb.list.rowKeys[wb.list.rowKeys.indexOf('docs/notes.txt') + 1],
+    ]);
+    key(list, 'ArrowDown');
+    expect(list.querySelectorAll('[data-focus]').length).toBe(1);
+    // the anchor (the pressed row) carries nothing of its own
+    expect(row(list, 'docs/notes.txt').getAttributeNames().sort()).toEqual(
+      ['aria-selected', 'class', 'data-key', 'data-kind', 'role', 'style', 'data-cursor'].filter((n) =>
+        row(list, 'docs/notes.txt').hasAttribute(n),
+      ),
+    );
+    expect(row(list, 'docs/notes.txt').hasAttribute('data-focus')).toBe(false);
+    // the ring's rule: focus-visible on the list, an inset shadow, on the ringed row only
+    const css = wb.el.querySelector('style')!.textContent!;
+    expect(css).toMatch(/\.mk-rows:focus-visible \.mk-row\[data-focus\] \{ box-shadow: inset 0 0 0 1px/);
+    expect(css).not.toMatch(/\.mk-row\[data-focus\] \{ outline/);
+    press(row(list, 'docs/plan.txt'));
+    expect(list.querySelectorAll('[data-focus]').length).toBe(0);
   });
 });

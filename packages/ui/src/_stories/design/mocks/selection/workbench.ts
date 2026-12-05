@@ -168,7 +168,7 @@ export function createWorkbench(options: WorkbenchOptions = {}, store = new Stor
           // the keys' target is a list, its focused row the thing
           const row =
             at?.closest?.<HTMLElement>('[data-key]') ??
-            at?.closest?.('.mk-rows')?.querySelector<HTMLElement>('[data-focus]');
+            at?.closest?.('.mk-rows')?.querySelector<HTMLElement>('[data-cursor]');
           return row ? { target: { kind: row.dataset.kind!, id: row.dataset.key! }, anchor: row } : undefined;
         },
         { hold: options.hold },
