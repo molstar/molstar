@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2018-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Taken/adapted from DensityServer (https://github.com/dsehnal/DensityServer)
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author Jose Duarte <jose.duarte@rcsb.org>
  */
 
 import * as express from 'express';
@@ -15,7 +16,7 @@ import * as Coords from './algebra/coordinate.js';
 import { ConsoleLogger } from '@molstar/core/util/console-logger';
 import { State } from './state.js';
 import { LimitsConfig, ServerConfig } from '@molstar/volume-server/config';
-import { interpolateIdPath, validateIdPathTemplate } from '@molstar/core/util/string';
+import { createIdToPathMapper } from './id-mapping.js';
 import { getSchema, shortcutIconLink } from './web-schema.js';
 import { swaggerUiIndexHandler, swaggerUiAssetsHandler } from '@molstar/common-server/swagger-ui';
 import { healthCheck } from '@molstar/common-server/util';
@@ -60,15 +61,7 @@ export function init(app: express.Express) {
 }
 
 function getMapFileFn() {
-  const idMap = new Map<string, string>();
-  for (const [type, path] of ServerConfig.idMap) {
-    validateIdPathTemplate(path);
-    idMap.set(type.toLowerCase(), path);
-  }
-  return (type: string, id: string) => {
-    const path = idMap.get(type.toLowerCase());
-    return path ? interpolateIdPath(path, id.toLowerCase()) : void 0;
-  };
+  return createIdToPathMapper(ServerConfig.idMap, ServerConfig.idNormalization);
 }
 
 function wrapResponse(fn: string, res: express.Response) {

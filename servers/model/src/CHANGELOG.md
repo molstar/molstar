@@ -4,6 +4,11 @@
 
 - web requests can no longer use the `_local_` data source (400): it used to take the entry id for a path or URL
 
+## Entry ids
+
+- `idNormalization` config prop (`--idNormalization SOURCE MODE`) to serve requests by legacy (`1abc`) and extended
+  (`pdb_00001abc`) PDB ids from the same storage
+
 ## Memory and caching
 
 - fix the structure cache leaking every entry (molstar#1816): expired entries are freed, cache hits no longer add
