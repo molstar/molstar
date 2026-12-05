@@ -15,7 +15,7 @@
 - [x] **FOLDS** (`briefs/folds.md`, strong) the four folds, the header's order (both ends in a story), Put back, badges, the bottom group, late views, rest, wake, reveal (`3e48e224f`)
 - [x] **DRAG** (`briefs/drag.md`, strong) zones and the hit test, the overlay, the rail's slot, a window's header drag, touch, hover-unfold, `dock-drag.quick.ts` (`c7ba9defa`)
 - [x] **RESETS** (`briefs/resets.md`, fast) Reset layout undoable, Reset location, named layouts, their commands (the model, no menu rows) (`69c8a06d7`)
-- [ ] **MOVE-TO** (`briefs/move-to.md`, fast) Move to with its preview; the view menu's rows (Move to, Reset location, Layouts ›, Reset layout); the mock's twins ported; the docking mock deleted
+- [x] **MOVE-TO** (`briefs/move-to.md`, fast) Move to with its preview; the view menu's rows (Move to, Reset location, Layouts ›, Reset layout); the mock's twins ported; the docking mock deleted (`c04369ea4`)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the header's end decided

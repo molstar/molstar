@@ -33,3 +33,5 @@
   group's compass, the shell's edge guides and the rail's slot, with a preview and its label; refused places say why;
   the drop is one undoable move; a long press starts it on touch. A window's header moves it and docks it only on a
   guide. `ShellOptions.dropOutside`.
+- Move to › in every view menu and `view.move` list every place a drag offers, in words, with the drag's preview on the
+  active row; the view menu gains Reset location and Layouts ›; a docked group's hairline is drawn toward the main area.

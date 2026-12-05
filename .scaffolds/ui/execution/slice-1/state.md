@@ -1,15 +1,16 @@
 # State: slice-1   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold`   Head: `c7ba9defa`
+Branch: `ui/scaffold`   Head: `c04369ea4`
 
 ## Where it stands
 
-Planned: [plan.md](plan.md) and [checklist.md](checklist.md), from the designs agreed at `foundations`' gate 0b. Gate 0
-agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the bound. BUGS merged (`1128babe4`). LAYOUT merged (`b25916bc2`), its review's six bugs fixed in the lane. GATE 1 agreed as recommended. FOLDS, DRAG and RESETS run together (`briefs/folds.md`, `briefs/drag.md`, `briefs/resets.md`).
+Every lane is merged (SPLIT `084d8ceb5`, BUGS `1128babe4`, LAYOUT `b25916bc2`, RESETS `69c8a06d7`, FOLDS `3e48e224f`,
+DRAG `c7ba9defa`, MOVE-TO `c04369ea4`), each reviewed by a second agent and its findings fixed. The docking mock is
+deleted. The work waits at **GATE 2** (`gate-2.md`: the look, six questions).
 
 ## In progress
 
-- 2026-12-05: MOVE-TO, fast (Sonnet), worktree `.claude/worktrees/ui-move-to`, branch `ui/move-to`.
+Nothing: waiting for the authors at GATE 2.
 
 ## Owners
 
@@ -19,9 +20,8 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 
 ## Next
 
-1. FOLDS (`3e48e224f`), RESETS (`69c8a06d7`), DRAG (`c7ba9defa`) merged. MOVE-TO runs; then a review and merge. DRAG: done at `b478826c6`; after FOLDS merges, it merges `ui/scaffold` in, moves `collapse` to `fold`/`unfold`, adds `data-ref` on tabs and rail buttons, fixes its look items (a pill over the compass, the guides' ink over the canvas, `touch-action`); then merge it.
-2. RESETS merged (`69c8a06d7`).
-3. GATE 2: the look (a sheet: the header's end, Put back's places, the Struct\* changes).
+1. GATE 2: the authors play and answer `gate-2.md`.
+2. `fixes.md` from their answers and finds; FIXES; the novice pass; the measurements; FINALIZE; slice-2's plan.
 
 ## Blockers and open questions
 
