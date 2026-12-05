@@ -13,7 +13,7 @@ import { type DockSource, dockBoxes, dockSource } from './dock-read.js';
 import { DockFolds } from './dock-folds.js';
 import { DockOverlay } from './dock-overlay.js';
 import { type DockBoxes, type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
-import { DefaultWindowSize, type DockTarget, findGroup, type Rect, type ViewRef } from './layout.js';
+import { DefaultWindowSize, type DockTarget, findGroup, findView, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
 
@@ -132,7 +132,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (!w || current >= 0) return;
     w.moved = true;
     const m = d.main;
-    shell.setWindowRect(w.id, { ...w.start, x: at.x - w.dx - m.x, y: at.y - w.dy - m.y }, { by: 'person' });
+    own(() => shell.setWindowRect(w.id, { ...w.start, x: at.x - w.dx - m.x, y: at.y - w.dy - m.y }, { by: 'person' }));
   };
   watch([tick], frame);
 
@@ -194,18 +194,49 @@ export function DockDrag(props: { shell: ShellModel }) {
     return { box: m, theme, covers };
   };
 
-  /** A folded part unfolded (or folded back) under the drag: its boxes and targets read again, once. */
-  const folds = new DockFolds(shell, () => {
+  /** The layout as the drag last read it (`rebuild`), and whether the drag itself is writing it (a window's move). */
+  let readLayout: unknown;
+  let writing = false;
+  const own = (fn: () => void) => {
+    writing = true;
+    try {
+      fn();
+    } finally {
+      writing = false;
+    }
+    readLayout = shell.layout.value;
+  };
+
+  /** The layout changed under the drag (a folded part, the app): its boxes and targets read again, once. */
+  const rebuild = () => {
     const d = drag;
     const host = shellRoot();
     if (!d || !host) return;
+    readLayout = shell.layout.value;
     flush();
     const { boxes, zones } = build(host, d.source.dragged);
     d.zones = zones;
     d.main = boxes.main;
     show(d, boxes);
     tick.offer(++ticks);
+  };
+  const folds = new DockFolds(shell, () => {
+    if (shell.layout.value !== readLayout) rebuild();
   });
+
+  /**
+   * Anyone else's change mid-drag (shell §3.10): the dragged view (or group) gone from the registry or the layout
+   * cancels, said; any other layout change reads the targets again, so no drop goes to a place that is gone.
+   */
+  const sync = () => {
+    const d = drag;
+    if (!d || writing) return;
+    const views = viewsOf(d.source.dragged);
+    const l = shell.layout.value;
+    if (!views.length || views.some((v) => !shell.view(v) || !findView(l, v))) return cancel(true);
+    if (l !== readLayout) rebuild();
+  };
+  watch([shell.layout, shell.views], sync);
 
   /** The press becomes a drag: the boxes read once, the targets made, the overlay shown. */
   const begin = (p: Press, x: number, y: number) => {
@@ -230,6 +261,7 @@ export function DockDrag(props: { shell: ShellModel }) {
         : undefined;
     const d: Drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged), window };
     drag = d;
+    readLayout = shell.layout.value;
     ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{d.title}</span>) as Node);
     show(d, boxes);
     // The first frame in the frame lane, as every one after it.
@@ -257,6 +289,7 @@ export function DockDrag(props: { shell: ShellModel }) {
 
   /** The drop (docking L4): the target's `move`, the person's (one undo step); a refused one moves nothing. */
   const drop = (x: number, y: number) => {
+    sync();
     const d = drag;
     if (!d) return;
     at.x = x;
@@ -287,8 +320,9 @@ export function DockDrag(props: { shell: ShellModel }) {
     } else if (z && !z.refused) {
       target = z.target;
       where = z.label;
-    } else if (z?.reason) return say(z.reason);
-    if (!target) return;
+    } else if (z?.refused) return say(z.reason ?? (z.refused === 'unchanged' ? t.layoutUnchanged : t.dockNowhere));
+    // Nowhere (`dropOutside: 'cancel'`): nothing moved, said.
+    if (!target) return say(t.moveCancelled);
     const { dragged } = d.source;
     const refused =
       dragged.kind === 'view'
@@ -299,6 +333,8 @@ export function DockDrag(props: { shell: ShellModel }) {
       if (refused.refused === 'standsAlone') say(t.standsAlone(who));
       else if (refused.refused === 'cannotMove') say(t.cannotMove(who));
       else if (refused.refused === 'layoutLocked') say(t.layoutLocked);
+      else if (refused.refused === 'unchanged') say(t.layoutUnchanged);
+      else say(t.dockNowhere);
       return;
     }
     say(t.moved(d.title, where));

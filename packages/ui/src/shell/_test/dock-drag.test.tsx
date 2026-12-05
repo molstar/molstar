@@ -588,6 +588,42 @@ describe('dock-drag: folded parts', () => {
   });
 });
 
+describe('dock-drag: what changes under a drag', () => {
+  it('the dragged view unregistered mid-drag: the drag cancelled, said', () => {
+    const m = mount();
+    const off = m.shell.registerViews([probeView('extra', { home: 'left' }).def]);
+    m.shell.show('extra');
+    flush();
+    const t = tab(m, 'Extra');
+    drag(m, t, [200, 16], [790, 200], false);
+    expect(overlay(m).hidden).toBe(false);
+    off();
+    flush();
+    expect(overlay(m).hidden).toBe(true);
+    expect(status(m)).toBe('Move cancelled');
+  });
+
+  it('the layout changed by the app mid-drag: the targets read again; a drop is never silent', () => {
+    const m = mount();
+    const b = railButton(m, 'Notes');
+    drag(m, b, [980, 24], [120, 300], false);
+    expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Join Files');
+    // The app takes the left group's views into the rail's group: the left group is gone.
+    const right = railGroup(m.shell.layout.value)!.id;
+    m.shell.move('files', { kind: 'tab', group: right });
+    m.shell.move('properties', { kind: 'tab', group: right });
+    flush();
+    expect(findGroup(m.shell.layout.value, 'left')).toBeUndefined();
+    // The rail was drawn again (its button gone): the events reach the drag as the browser sends them, to the overlay.
+    overlay(m).dispatchEvent(pointer('pointermove', 121, 300));
+    flushFrame();
+    expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Window');
+    up(m, overlay(m), [121, 300]);
+    expect(status(m)).toBe('Moved Notes: Window');
+    expect(findView(m.shell.layout.value, 'notes')?.window).toBeDefined();
+  });
+});
+
 describe('dock-drag: what starts nothing, what moves nothing', () => {
   it('a press that moves under 4 px is a click', () => {
     const m = mount();

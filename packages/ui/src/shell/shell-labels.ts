@@ -152,6 +152,8 @@ export interface ShellLabels {
   /** A window's header drag that docked nothing: the window moved. */
   readonly windowMoved: (title: string) => string;
   readonly moveCancelled: string;
+  /** A drop on a place that is gone (the layout changed under it). */
+  readonly dockNowhere: string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -263,4 +265,5 @@ export const DefaultShellLabels: ShellLabels = {
   moved: (title, where) => `Moved ${title}: ${where}`,
   windowMoved: (title) => `Moved the ${title} window`,
   moveCancelled: 'Move cancelled',
+  dockNowhere: 'Not moved: that place is gone',
 };

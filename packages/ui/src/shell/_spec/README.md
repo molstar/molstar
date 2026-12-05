@@ -715,6 +715,10 @@ person's.
   refused drop moves nothing and says why.
 - **Cancel**: Escape, a press of another button or finger, `pointercancel`, the window's blur, the pointer leaving the
   window; nothing moved (`labels.moveCancelled`).
+- **Changes under a drag**: the drag watches the registry and the layout. The dragged view (or group) gone cancels it,
+  said; anyone else's layout change reads the boxes and targets again (so no drop goes to a place that is gone). A drop
+  is never silent: moved, refused with its reason (`unchanged`: `layoutUnchanged`; a place gone: `dockNowhere`), or
+  `moveCancelled`.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
@@ -782,8 +786,8 @@ have `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(t
 `badged(title, count)`, `removeFromLayout`, `putBack(title)`, `putBackMenu`, `showViewTitle`; the drag's targets are
 named in them (`dockSplit`, `dockJoin`, `dockJoinBefore`, `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`,
 `dockWindow`; a dragged group `dockGroup`: "Files and 2 more"; `dockTooSmall`), and what a drop says (`moved`,
-`windowMoved`, `moveCancelled`). Why: the shell is a base library; an app in another language replaces its words without
-forking it. A view's own words are the view's. Search aliases of the commands stay English.
+`windowMoved`, `moveCancelled`, `dockNowhere`). Why: the shell is a base library; an app in another language replaces
+its words without forking it. A view's own words are the view's. Search aliases of the commands stay English.
 
 ## 7. Configuration
 
