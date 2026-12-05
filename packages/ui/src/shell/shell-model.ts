@@ -87,10 +87,9 @@ const PersonFold = { by: 'person' } as const;
 let nextShellId = 1;
 
 /**
- * The shell's state (shell §2), DOM-free: what is registered (views, sections, rail items), the layout (a `State` of
- * a `ShellLayout`, the value an app saves and restores), what is open in the layers over it (a card, a page, a modal),
- * the mode. Operations are named for what a person does (show, select, move, float, dock, close); each is one
- * change of the layout.
+ * The shell's state (shell §2), DOM-free: what is registered (views, sections, rail items), the layout (the value an app
+ * saves and restores), what is open in the layers over it, the mode. Operations are named for what a person does; each
+ * is one change of the layout.
  */
 export class ShellModel {
   /** What is registered (`view-registry.ts`): the views and which are absent are read here. */
@@ -98,7 +97,6 @@ export class ShellModel {
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
   readonly #absent: State<ReadonlySet<string>>;
   readonly #layout: State<ShellLayout>;
-  /** The layers and the frame's chrome (`shell-chrome.ts`); the model reads and writes its states. */
   readonly #chrome: ShellChrome;
   readonly #card: State<OpenLayer | undefined>;
   readonly #page: State<OpenLayer | undefined>;
@@ -109,10 +107,8 @@ export class ShellModel {
   readonly #mode: ReadonlyState<ShellMode>;
   /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell. */
   readonly #expanded: State<boolean>;
-  /** What placing a view reads (`view-placement.ts`): the edge containers' sizes when made (`ShellOptions.sizes`). */
   readonly #placement: PlacementHost;
   readonly #store: LayoutStore; // the layout as a value (`layout-store.ts`)
-  /** The moves (`shell-moves.ts`): each builds a `DockTarget` and writes through `#setLayout`. */
   readonly #moves: ShellMoves;
   /** The person's acts (`person-acts.ts`): the chosen views, the lock, the rules, the layout's undo. */
   readonly #acts: PersonActs;
@@ -196,7 +192,9 @@ export class ShellModel {
         placement: this.#placement,
         views: () => [...this.#views.value.values()],
         view: (id) => this.view(id),
-        setLayout: (l) => this.#setLayout(l),
+        setLayout: (l, reveal) => this.#setLayout(l, reveal),
+        move: (ref, target, rules) => this.#moves.move(ref, target, rules),
+        dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
         clearSteps: () => this.#acts.clear(),
         forgetSession: () => {
           this.#lastRects.clear();
@@ -207,15 +205,12 @@ export class ShellModel {
       },
       options.layouts,
     );
-    const persisted = () => this.#sizing.persisted(this.#layout.value);
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
-    const acts = {
-      layout: this.#layout,
-      moves: (r: ViewRef) => this.view(r)?.moves,
-      persisted,
-      apply: this.#store.apply,
-    };
-    this.#acts = new PersonActs(acts, options);
+    const persisted = () => this.#sizing.persisted(this.#layout.value);
+    this.#acts = new PersonActs(
+      { layout: this.#layout, moves: (r) => this.view(r)?.moves, persisted, apply: this.#store.apply },
+      options,
+    );
     this.#moves = new ShellMoves({
       layout: this.#layout,
       setLayout: (l, reveal) => this.#setLayout(l, reveal),
@@ -369,6 +364,16 @@ export class ShellModel {
   /** A named layout taken: one undo step when the person's, views it lacks at their homes; why not when refused. */
   applyLayout(id: string, options?: ActOptions): Refusal | undefined {
     return this.#act(options, (rules) => this.#store.applyLayout(id, rules));
+  }
+
+  /** Whether a view is at its place in the default layout (`resetLocation` would change nothing). */
+  atHome(ref: ViewRef): boolean {
+    return this.#store.atHome(ref);
+  }
+
+  /** A view back at its place in the default layout, shown, the rest kept; one undo step when the person's. */
+  resetLocation(ref: ViewRef, options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#store.resetLocation(ref, rules));
   }
 
   /** Back to the default layout (shell §2, Reset; the person's: not while locked). */

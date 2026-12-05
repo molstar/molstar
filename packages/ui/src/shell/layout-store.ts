@@ -8,9 +8,15 @@ import { batch, type State } from '@molstar/core/reactive';
 import {
   allGroups,
   defaultLayout,
+  type DockTarget,
+  findGroup,
   findView,
+  inRightColumn,
+  selectView,
+  type ViewRef,
   type Refusal,
   type MoveRules,
+  RightGroup,
   removeView,
   setHidden,
   setRail,
@@ -20,7 +26,7 @@ import {
 } from './layout.js';
 import type { RegionSizing } from './region-sizing.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
-import type { NamedLayout, ShellViewDef } from './shell-types.js';
+import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
 
 /** What the layout's store reads of the model and does to it. */
 export interface LayoutStoreHost {
@@ -30,8 +36,11 @@ export interface LayoutStoreHost {
   /** Every registered view. */
   views(): readonly ShellViewDef[];
   view(ref: string): ShellViewDef | undefined;
-  /** The model's one layout write. */
-  setLayout(layout: ShellLayout): void;
+  /** The model's one layout write (`reveal`: the view moved, shown where it lands). */
+  setLayout(layout: ShellLayout, reveal?: ViewRef): void;
+  /** `ShellMoves.move`, and `dock` (into the view's home). */
+  move(ref: ViewRef, target: DockTarget, rules: MoveRules): Refusal | undefined;
+  dock(ref: ViewRef, rules: MoveRules): void;
   /** The person's undo steps forgotten (a layout from outside: they were on another one). */
   clearSteps(): void;
   /** What the session kept of the layout it leaves (window rectangles, an on-demand view's over, a maximize). */
@@ -108,6 +117,53 @@ export class LayoutStore {
     if (kept(this.#host) !== was) return undefined;
     this.#host.setLayout(before);
     return { refused: 'unchanged' };
+  }
+
+  /** The group a view is at home in: its group in the default layout, else its def's docked home (none: it has no place). */
+  #homeOf(ref: ViewRef): string | undefined {
+    const placed = findView(resetBase(this.#default), ref)?.group.id;
+    const def = this.#host.view(ref);
+    if (placed || !def || def.instances === 'many') return placed;
+    return isLayerHome(def.home) || isShownHome(def.home) ? undefined : (def.home ?? RightGroup);
+  }
+
+  /** Whether a view is at its place in the default layout: shown, in its group there (a view with no place is). */
+  atHome(ref: ViewRef): boolean {
+    const home = this.#homeOf(ref);
+    const l = this.#host.layout.value;
+    const now = findView(l, ref);
+    return home === undefined || (!!now && !now.window && now.group.id === home && !l.hidden.includes(ref));
+  }
+
+  /**
+   * A view back at its place in the default layout, shown, the rest kept: into its group there when that group is in
+   * the layout, else to its def's home. Refused: under the lock, for a view the person may not move, when it is at home.
+   */
+  resetLocation(ref: ViewRef, rules: MoveRules): Refusal | undefined {
+    const h = this.#host;
+    if (rules.locked) return { refused: 'layoutLocked' };
+    if (!h.view(ref)) return { refused: 'nowhere' };
+    if (rules.chosen && !rules.chosen(ref)) return { refused: 'cannotMove', ref };
+    if (this.atHome(ref)) return { refused: 'unchanged' };
+    const before = h.layout.value;
+    const home = this.#homeOf(ref)!;
+    const group = findGroup(before, home);
+    const index = findView(resetBase(this.#default), ref)?.group.views.indexOf(ref) ?? -1;
+    if (group && !group.window && index >= 0) {
+      const refused = h.move(
+        ref,
+        { kind: 'tab', group: home, index: Math.min(index, group.group.views.length) },
+        rules,
+      );
+      if (refused && refused.refused !== 'unchanged') return refused;
+    } else h.dock(ref, rules);
+    const placed = findView(h.layout.value, ref);
+    if (!placed || (h.layout.value === before && placed.group.id !== home)) return { refused: 'cannotMove', ref };
+    let l = selectView(h.layout.value, ref);
+    // shown in the right column while the rail is hidden: the rail comes back (as `show` does)
+    if (!l.rail && !placed.window && inRightColumn(l, placed.group.id)) l = setRail(l, true);
+    h.setLayout(l, ref);
+    return undefined;
   }
 
   /**
