@@ -16,6 +16,7 @@ import {
   type ElementProps,
   type MaybeReactive,
   onCleanup,
+  render,
   requireScope,
   Show,
   type ViewRenderer,
@@ -23,6 +24,7 @@ import {
 import { classes as formClasses } from '../components/params/_generated/params-form.module.css.js';
 import { classes } from './_generated/view.module.css.js';
 import type { ViewRef } from './layout.js';
+import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel, ShellViewContext, ShellViewDef, ViewPlacement } from './shell-model.js';
 
 /** The context a view of `ref` is rendered with; `placement` is read where it is now (a view moves). */
@@ -82,6 +84,59 @@ export function ViewHost<C>(props: { renderer: ViewRenderer<C>; ctx: C; class?: 
     scope.dispose();
   });
   return host;
+}
+
+/**
+ * A renderer loaded on its first show (shell §2, Lazy views): `load` is asked when it is first mounted, once (what it
+ * gave is kept). A load that fails draws one line in the view, "<what> could not load", with a Retry that asks again;
+ * the app goes on. `labels` default to the shell's own (`ShellLabels.loadFailed`, `retry`).
+ */
+export function lazyView<C extends ShellViewContext>(
+  load: () => Promise<ViewRenderer<C>>,
+  options: { what: string; labels?: Partial<Pick<ShellLabels, 'loadFailed' | 'retry'>> },
+): ViewRenderer<C> {
+  let loaded: Promise<ViewRenderer<C>> | undefined;
+  const get = () =>
+    (loaded ??= new Promise<ViewRenderer<C>>((resolve) => resolve(load())).catch((e) => {
+      loaded = undefined;
+      throw e;
+    }));
+  return {
+    mount(host, ctx, scope) {
+      let stopped = false;
+      let leave: (() => void) | undefined;
+      const attempt = () => {
+        leave?.();
+        leave = undefined;
+        get().then(
+          (renderer) => {
+            if (!stopped) leave = renderer.mount(host, ctx, scope);
+          },
+          () => {
+            if (stopped) return;
+            const labels = { ...ctx.shell.labels, ...options.labels };
+            leave = render(
+              () => (
+                <div class={classes.loadFailed} role="status">
+                  <span>{labels.loadFailed(options.what)}</span>
+                  <Button size="xs" variant="ghost" onClick={attempt}>
+                    {labels.retry}
+                  </Button>
+                </div>
+              ),
+              host,
+              scope,
+            );
+          },
+        );
+      };
+      attempt();
+      return () => {
+        stopped = true;
+        leave?.();
+      };
+    },
+  };
 }
 
 export interface ViewFrameProps {
