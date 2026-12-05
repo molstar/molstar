@@ -102,6 +102,11 @@ export function sameGroup(a: GroupNode | undefined, b: GroupNode | undefined): b
   );
 }
 
+/** Whether the person may remove a view (`ShellViewDef.removable` is not false; docking L2). */
+export function isRemovable(shell: ShellModel, ref: ViewRef | undefined): boolean {
+  return !ref || shell.view(ref)?.removable !== false;
+}
+
 /** A group's views closed by the person's ✕ (a window's, a pane's): one act, one undo step (docking L2). */
 export function closeViews(shell: ShellModel, views: readonly ViewRef[]): void {
   const commit = shell.layoutStep();

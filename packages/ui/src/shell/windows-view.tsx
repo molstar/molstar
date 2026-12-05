@@ -16,7 +16,7 @@ import { viewMenu, type WindowAdjust } from './view-menu.js';
 import { groupNode, shownState, Tabs } from './dock-tree.js';
 import { paneInputs } from './region-view.js';
 import { KeptFrame } from './layer-hosts.js';
-import { closeViews } from './view-helpers.js';
+import { closeViews, isRemovable } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -239,7 +239,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
                   ) : undefined
                 }
                 headerRef={(h) => (header = h)}
-                onClose={closeAll}
+                onClose={isRemovable(shell, ref) ? closeAll : undefined}
                 menu={() =>
                   viewMenu(shell, ref, {
                     adjust: (how) => {

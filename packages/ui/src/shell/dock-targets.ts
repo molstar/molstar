@@ -73,7 +73,14 @@ export interface DockBoxes {
  * Why a zone is refused: a `Refusal`'s key (`layoutLocked`, `cannotMove`, `standsAlone` have words; `unchanged`,
  * `nowhere` none), or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no split).
  */
-export type DockRefusal = 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'unchanged' | 'nowhere' | 'tooSmall';
+export type DockRefusal =
+  | 'layoutLocked'
+  | 'cannotMove'
+  | 'standsAlone'
+  | 'cannotRemove'
+  | 'unchanged'
+  | 'nowhere'
+  | 'tooSmall';
 
 /** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot. */
 export type DockPictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom' | 'rail';

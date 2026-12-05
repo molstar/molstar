@@ -205,17 +205,18 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   group, the main area, the content, a split; on a side), `edge` (into an edge container at an index: a new group in a
   column, the bottom group joined; the container made at its side when not there), `region` (beside the content),
   `float` (a window at a rect); each may give the new group's `size`. Pure, ending in `normalize`, or a `Refusal` with
-  its reason's key: `layoutLocked`, `cannotMove` and `standsAlone` (the rules, below; `ref` the view titled), `nowhere`
-  (no such group or node, or a split outside the edge containers), `unchanged` (onto its own place, whether or not it
-  showed there: the layouts compared by shape, ids aside). A group a move makes keeps the id of the group its view
-  leaves when that was its one view and it lands in the same edge container. Why: the edges' well-known ids (`right`,
-  `left`) stay, so a later view at that home joins its group rather than making a second one.
-  `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view kept, its hidden ones
-  hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout write and answer the
-  refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go through it (`dock` into
-  a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move too (refused, the view
-  shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked as a move into the
-  region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one value.
+  its reason's key: `layoutLocked`, `cannotMove` and `standsAlone` (the rules, below; `ref` the view titled),
+  `cannotRemove` (a `close` only), `nowhere` (no such group or node, or a split outside the edge containers),
+  `unchanged` (onto its own place, whether or not it showed there: the layouts compared by shape, ids aside). A group a
+  move makes keeps the id of the group its view leaves when that was its one view and it lands in the same edge
+  container. Why: the edges' well-known ids (`right`, `left`) stay, so a later view at that home joins its group rather
+  than making a second one. `moveGroup(layout, group, target, rules)`: every view of a group in order, its active view
+  kept, its hidden ones hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout
+  write and answer the refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go
+  through it (`dock` into a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move
+  too (refused, the view shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked
+  as a move into the region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one
+  value.
 - **Chosen views and locks** (`move-rules.ts`, `person-acts.ts`): `ShellOptions.moves` (`chosen`, the default: a view
   moves by the person only when it opts in; `all`: every view); `ShellViewDef.moves` (`true`, or an object that opts in
   too and says where the view may not go: `float`, `region`, `docked` false; `join: false`, it stands alone: never
@@ -247,10 +248,15 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   layer; a placed view is hidden where it is, its place kept: in any group (the rail's too: ✕ never folds), an edge
   container, the region, a window; a group holding only hidden views stays (a hidden place: its node draws nothing, a
   window none of whose views shows is hidden, a pane of only hidden views is no pane: a maximize ends, the active pane
-  falls back to the content). `show` (Put back) returns it there. A view moved by the person has its new place as its
-  home: its place in the layout is it. An instance, and a view whose home places it at `show` (`float`, `stage`, `top`),
-  leave the layout (shown again, at their home: the app placed them, and a band's body goes with it); an on-demand view
-  keeps its rule (below). Why: a view closed in one place came back and in another was lost for good.
+  falls back to the content). `show` (Put back) returns it there. **A view the person cannot remove**
+  (`removable: false`): the person's `close` (a ✕, a menu row, `ctx.close`, `view.close-pane`) is refused, `close`
+  returns `{ refused: 'cannotRemove', ref }` and nothing changes; the app's own `close` hides it as any, and a layer's
+  view (card, page, modal) is no placed view: its ✕ stays. Why: a view the app cannot do without (Struct\*'s Home) must
+  not leave by a stray click, while the app still decides; the rule is `PersonActs.closeRefusal`, with the moves'
+  (`person-acts.ts`). A view moved by the person has its new place as its home: its place in the layout is it. An
+  instance, and a view whose home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their
+  home: the app placed them, and a band's body goes with it); an on-demand view keeps its rule (below). Why: a view
+  closed in one place came back and in another was lost for good.
 - **Every layout write** (`#setLayout`, one place) keeps what refers to the layout true in the same batch: the windows
   fitted (each at least its views' `minSize`, inside the main area); the maximize and the active pane (§2.1); what was
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
@@ -447,10 +453,12 @@ keeps its state (a canvas is not rebuilt).
   it. Why: titles repeat (two instances, two views of one name), and a badge changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
-  over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. The
-  layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the header (and on a tab or a rail button);
-  a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for; moving a view is
-  rarer.
+  over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. A view
+  with `removable: false` has no ✕ (nor Remove from layout, nor a row in Put back ›: the person never hides it); its
+  group's fold button stays, and a window whose open view is such has no ✕ (a window's ✕ docks nothing and hides
+  nothing: absent, the simpler). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the
+  header (and on a tab or a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a
+  header's button is for; moving a view is rarer.
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
@@ -832,7 +840,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`,
   `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`,
   `moveBesideContent`.
-- **Why a move is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`.
+- **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
+  `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
   `noBack`; `expandTitle`, `expandedMessage`, `notExpandedMessage`; `fullscreenTitle`; `toggleRailTitle`,
   `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `maximizedMessage`, `allPanesMessage`, `onePane`;
@@ -846,15 +855,16 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 
 ## 7. Configuration
 
-| Item                           | Default                                         | Why                                                                      | Alternatives                                               |
-| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in     | `all`: every view                                          |
-| `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                              | `true`; `float`, `region`, `docked`, `join` false; `homes` |
-| `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                                | on: kiosk, embedded                                        |
-| `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high          | any px, clamped by `MinMainSize`                           |
-| `ShellOptions.layoutUndoDepth` | 20                                              | a session's mistakes                                                     | any count, 0 none                                          |
-| `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to | a list of `{ id, label, layout }`                          |
-| `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area               | `handle`                                                   |
-| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked              | `close-last`                                               |
-| `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                     | `cancel`                                                   |
-| `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                             | (styles §8.1)                                              |
+| Item                           | Default                                         | Why                                                                             | Alternatives                                               |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in            | `all`: every view                                          |
+| `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                                     | `true`; `float`, `region`, `docked`, `join` false; `homes` |
+| `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                                       | on: kiosk, embedded                                        |
+| `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high                 | any px, clamped by `MinMainSize`                           |
+| `ShellOptions.layoutUndoDepth` | 20                                              | a session's mistakes                                                            | any count, 0 none                                          |
+| `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to        | a list of `{ id, label, layout }`                          |
+| `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area                      | `handle`                                                   |
+| `ShellViewDef.removable`       | removable (unset)                               | the app says which views are its fixed frame; the person's ✕ never removes them | `false`: no ✕, no Remove row, `close` refused              |
+| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked                     | `close-last`                                               |
+| `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                            | `cancel`                                                   |
+| `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |

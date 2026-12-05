@@ -179,6 +179,11 @@ export interface ShellViewDef {
    */
   readonly moves?: ViewMoves;
   /**
+   * `false`: the person cannot remove it (docking L2): no ✕ on its header, no Remove from layout or Put back row, its
+   * `close` by the person refused (`ShellLabels.cannotRemove`). The app's own `close` still hides it. Default: removable.
+   */
+  readonly removable?: false;
+  /**
    * A canvas, not a panel (shell §2.1): alone in its pane (in the main area's region, or maximized out of a window) it
    * has no header (a lone canvas has no chrome above it; its menu is a right-click on its tab when it has one).
    */

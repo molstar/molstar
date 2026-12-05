@@ -34,7 +34,14 @@ export function shellCommands<Ctx = unknown>(
   const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
   const refused = (r: Refusal, title: string, nothing: string): CommandResult => ({
-    message: r.refused === 'layoutLocked' ? t.layoutLocked : r.refused === 'cannotMove' ? t.cannotMove(title) : nothing,
+    message:
+      r.refused === 'layoutLocked'
+        ? t.layoutLocked
+        : r.refused === 'cannotMove'
+          ? t.cannotMove(title)
+          : r.refused === 'cannotRemove'
+            ? t.cannotRemove(title)
+            : nothing,
     changed: false,
   });
   const titleOf = (ref: string) => shell.view(ref)?.title ?? ref;
@@ -124,8 +131,9 @@ export function shellCommands<Ctx = unknown>(
         shell.activePane.value !== 'content' && shell.paneNode(shell.activePane.value) ? true : t.nothingToClose,
       run: (_args, _ctx, _signal, options) => {
         // The active pane falls back to the content as its ref leaves (shell §2.1).
-        shell.close(shell.activePane.value, { by: by(options) });
-        return { message: t.paneClosedMessage };
+        const ref = shell.activePane.value;
+        const no = shell.close(ref, { by: by(options) });
+        return no ? refused(no, titleOf(ref), '') : { message: t.paneClosedMessage };
       },
     },
     {

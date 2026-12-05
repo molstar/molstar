@@ -55,6 +55,7 @@ import {
   activeOf,
   anchorIn,
   closeViews,
+  isRemovable,
   hasShown,
   holds,
   menuRoot,
@@ -559,7 +560,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
               }}
               // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
               // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
-              onClose={() => shell.close(ref, { by: 'person' })}
+              onClose={isRemovable(shell, ref) ? () => shell.close(ref, { by: 'person' }) : undefined}
               // the fold button (shell §3.1): the group folds (the column into the rail, the left to its edge, …)
               fold={
                 s.fold
@@ -610,7 +611,11 @@ export function PaneGroupView(props: { shell: ShellModel; id: string; bodies: Vi
               head={def?.canvas && !tabs ? 'none' : 'header'}
               tabs={tabs}
               headerRef={(el) => (header = el)}
-              onClose={() => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? [])}
+              onClose={
+                isRemovable(shell, ref)
+                  ? () => closeViews(shell, findGroup(shell.layout.value, id)?.group.views ?? [])
+                  : undefined
+              }
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
             />
           );

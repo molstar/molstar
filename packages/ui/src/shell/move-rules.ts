@@ -45,11 +45,11 @@ export interface MoveRules {
 
 /**
  * Why a move is refused: the key of its reason in `ShellLabels` (`layoutLocked`, `cannotMove(title)`,
- * `standsAlone(title)`, with `ref` the view titled), or `unchanged` (a view onto its own place) and `nowhere` (no
+ * `standsAlone(title)`, `cannotRemove(title)`, with `ref` the view titled), or `unchanged` (a view onto its own place) and `nowhere` (no
  * such group or node), which have no words: a target that changes nothing is not offered.
  */
 export interface Refusal {
-  readonly refused: 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'unchanged' | 'nowhere';
+  readonly refused: 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'cannotRemove' | 'unchanged' | 'nowhere';
   readonly ref?: ViewRef;
 }
 
