@@ -261,7 +261,7 @@ export class DockingMock {
     if (home && findGroup(l, home.group.id)) {
       // Unfolded first: a view moved into a folded group after a `restore` shows its header without its body (a bug
       // on master, gate 0b's bugs; the slice fixes it).
-      if (findGroup(l, home.group.id)!.group.collapsed) shell.collapse(home.group.id, false);
+      if (findGroup(l, home.group.id)!.group.fold) shell.collapse(home.group.id, false);
       const index = Math.min(home.group.views.indexOf(ref), findGroup(l, home.group.id)!.group.views.length);
       shell.move(ref, { kind: 'group', id: home.group.id, index });
     } else shell.dock(ref);

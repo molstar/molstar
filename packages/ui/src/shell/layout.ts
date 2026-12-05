@@ -14,6 +14,7 @@
 export {
   type ViewRef,
   LayoutVersion,
+  type GroupFold,
   type GroupNode,
   type MainNode,
   type ContentNode,
@@ -67,7 +68,7 @@ export {
   viewOpen,
   selectView,
   setGroupState,
-  setCollapsed,
+  setFold,
   canFold,
   unfoldStranded,
   resizeNode,

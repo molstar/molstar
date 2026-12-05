@@ -19,6 +19,7 @@ import {
   homeOf,
   findView,
   type LayoutNode,
+  LayoutVersion,
   type LayoutTarget,
   MinGroupSize,
   MinWindow,
@@ -36,7 +37,7 @@ import {
   resizeNode,
   rightColumn,
   selectView,
-  setCollapsed,
+  setFold,
   setHidden,
   type ShellLayout,
   stacked,
@@ -178,10 +179,10 @@ describe('the shell layout', () => {
     expect((rightColumn(l) as any).size).toBe(MinGroupSize);
     l = resizeNode(l, RightGroup, 412.6);
     expect((rightColumn(l) as any).size).toBe(413);
-    l = setCollapsed(l, RightGroup, true);
-    expect(dockedGroups(l)[0].collapsed).toBe(true);
+    l = setFold(l, RightGroup, { by: 'person' });
+    expect(dockedGroups(l)[0].fold).toEqual({ by: 'person' });
     l = selectView(l, 'layers');
-    expect(dockedGroups(l)[0].collapsed).toBeUndefined();
+    expect(dockedGroups(l)[0].fold).toBeUndefined();
   });
 
   it('keeps its invariants over random sequences of operations', () => {
@@ -313,7 +314,7 @@ describe('stored layouts', () => {
     const stored = JSON.parse(JSON.stringify(base()));
     expect(validateLayout(stored)).toEqual(base());
     expect(validateLayout(undefined)).toBeUndefined();
-    expect(validateLayout({ ...stored, version: 2 })).toBeUndefined();
+    expect(validateLayout({ ...stored, version: LayoutVersion + 1 })).toBeUndefined();
     expect(validateLayout({ ...stored, root: { kind: 'nope' } })).toBeUndefined();
     for (const field of ['windows', 'hidden', 'rail', 'seq']) {
       const { [field]: _, ...missing } = stored;
@@ -324,7 +325,10 @@ describe('stored layouts', () => {
     expect(validateLayout(group({}))).toBeDefined();
     expect(validateLayout(group({ views: ['a', 3] }))).toBeUndefined();
     expect(validateLayout(group({ size: 'wide' }))).toBeUndefined();
-    expect(validateLayout(group({ collapsed: 1 }))).toBeUndefined();
+    expect(validateLayout(group({ fold: true }))).toBeUndefined();
+    expect(validateLayout(group({ fold: { by: 'nobody' } }))).toBeUndefined();
+    // who folded it comes back as it was kept
+    expect(findView(validateLayout(group({ fold: { by: 'part' } }))!, 'a')!.group.fold).toEqual({ by: 'part' });
     const win = {
       group: { kind: 'group', id: 'w', views: ['x'] },
       rect: { x: 0, y: 0, width: 300, height: 200 },
@@ -335,9 +339,18 @@ describe('stored layouts', () => {
     expect(validateLayout({ ...stored, windows: [{ ...win, rect: { ...win.rect, width: 'wide' } }] })).toBeUndefined();
   });
 
+  it('refuses a version-1 layout (its `collapsed` folds): version 2 holds who folded a group', () => {
+    const v2 = JSON.parse(JSON.stringify(setFold(base(), RightGroup, { by: 'person' })));
+    expect(LayoutVersion).toBe(2);
+    expect(validateLayout(v2)).toEqual(setFold(base(), RightGroup, { by: 'person' }));
+    const v1 = { ...v2, version: 1, root: { ...v2.root } };
+    v1.root.children = [v2.root.children[0], { ...v2.root.children[1], fold: undefined, collapsed: true }];
+    expect(validateLayout(v1)).toBeUndefined();
+  });
+
   it('keeps unknown view ids, puts the main area back, clamps sizes', () => {
     const stored = {
-      version: 1,
+      version: LayoutVersion,
       root: { kind: 'group', id: 'right', views: ['later'], size: 5 },
       windows: [{ group: { kind: 'group', id: 'w', views: ['x'] }, rect: { x: 0, y: 0, width: 10, height: 1 }, z: 1 }],
       hidden: ['later', 'gone'],

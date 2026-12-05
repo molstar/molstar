@@ -10,7 +10,16 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
-import { findView, MinGroupSize, MinMainSize, RailWidth, railGroup, rightColumn, validateLayout } from '../layout.js';
+import {
+  findView,
+  LayoutVersion,
+  MinGroupSize,
+  MinMainSize,
+  RailWidth,
+  railGroup,
+  rightColumn,
+  validateLayout,
+} from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
 
 // Regressions from an independent review of the shell (each `it` names what went wrong).
@@ -227,7 +236,7 @@ describe('shell review regressions', () => {
   it('a stored layout with a stacking order out of sequence is read renumbered; one with no number is refused', () => {
     const rect = { x: 0, y: 0, width: 300, height: 200 };
     const stored = (za: number, zb: number) => ({
-      version: 1,
+      version: LayoutVersion,
       root: { kind: 'main', id: 'main' },
       windows: [
         { group: { kind: 'group', id: 'a', views: ['x'] }, rect, z: za },

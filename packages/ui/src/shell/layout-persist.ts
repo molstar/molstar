@@ -49,10 +49,11 @@ function validNode(v: unknown, depth: number): LayoutNode | undefined {
   if (v.kind === 'content') return { kind: 'content', id: 'content' };
   if (typeof v.id !== 'string') return undefined;
   if (v.kind === 'group') {
-    const { views, active, collapsed } = v;
+    const { views, active, fold } = v;
     if (!isStrings(views) || (active !== undefined && typeof active !== 'string')) return undefined;
-    if (collapsed !== undefined && typeof collapsed !== 'boolean') return undefined;
-    return clean({ kind: 'group' as const, id: v.id, views, active, collapsed: collapsed || undefined, size });
+    if (fold !== undefined && !(isObject(fold) && (fold.by === 'person' || fold.by === 'part'))) return undefined;
+    const by = fold?.by as 'person' | 'part' | undefined;
+    return clean({ kind: 'group' as const, id: v.id, views, active, fold: by && { by }, size });
   }
   if (v.kind === 'split' && (v.dir === 'row' || v.dir === 'column') && Array.isArray(v.children)) {
     if (v.grid !== undefined && typeof v.grid !== 'boolean') return undefined;

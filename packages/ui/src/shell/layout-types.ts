@@ -9,7 +9,16 @@
 /** A view in the layout: its id, or `id#key` for one instance of a view that has several (shell §2). */
 export type ViewRef = string;
 
-export const LayoutVersion = 1;
+/** The layout value's version (shell §2, persistence): a stored value of another version is refused. */
+export const LayoutVersion = 2;
+
+/**
+ * A group folded (shell §2, D2): by the person (it unfolds on their explicit act or a `reveal`), or by its part (the
+ * app's: it had nothing to show; it unfolds when its content comes back, and at every explicit act).
+ */
+export interface GroupFold {
+  readonly by: 'person' | 'part';
+}
 
 /** A group: views shown one at a time, a strip to switch them. */
 export interface GroupNode {
@@ -18,8 +27,8 @@ export interface GroupNode {
   readonly views: readonly ViewRef[];
   /** The view it shows; undefined only when it has none to show. */
   readonly active?: ViewRef;
-  /** Only its strip shows (a rail's panel closed, a tab row's content folded). */
-  readonly collapsed?: boolean;
+  /** Folded: only its strip shows (a rail's panel closed, a tab row's content folded), and who folded it. */
+  readonly fold?: GroupFold;
   /** Its size along its parent split, px; undefined: it takes the rest. */
   readonly size?: number;
 }

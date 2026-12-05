@@ -16,7 +16,7 @@ import {
   RightGroup,
   type Rect,
   type ShellLayout,
-  setCollapsed,
+  setFold,
   setGroupState,
   setHidden,
   stacked,
@@ -92,14 +92,15 @@ export function placeAtHome(
     }
     l = moveView(layout, ref, { kind: 'group', id: home, index });
     // Placing is not opening: the group keeps showing what it showed, folded or not.
-    if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.collapsed === true);
+    if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.fold);
   } else {
     // Made here (shell §2, homes): a named home at its side (the default layout has none), at the option's size;
     // another group beside the main area, on its right, a column's width.
     l = isHome(home)
       ? moveToEdge(layout, ref, home, { id: home, size: host.sizes[home] })
       : moveView(layout, ref, { kind: 'edge', of: 'main', side: 'right', id: home, size: host.sizes.right });
-    if (!activate) l = setCollapsed(l, findView(l, ref)!.group.id, true);
+    // folded by its part until a view of it is shown (nothing opened it yet)
+    if (!activate) l = setFold(l, findView(l, ref)!.group.id, { by: 'part' });
   }
   return l;
 }

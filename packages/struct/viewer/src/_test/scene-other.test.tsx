@@ -458,9 +458,9 @@ describe('A click on a Scene row right after a load', () => {
     expect(s).toBeTruthy();
     for (const k of [`${s}/other`, `${s}/sequence`]) {
       press(rowOf(k));
-      expect(rail().collapsed, `a click on ${k}`).toBeFalsy();
+      expect(rail().fold, `a click on ${k}`).toBeFalsy();
       twice(rowOf(k));
-      expect(rail().collapsed, `a double-click on ${k}`).toBeFalsy();
+      expect(rail().fold, `a double-click on ${k}`).toBeFalsy();
     }
     await loading;
     await settle();
@@ -468,7 +468,7 @@ describe('A click on a Scene row right after a load', () => {
     twice(placeRow('marker.row.main'));
     await settle();
     expect(rail()).toMatchObject({ active: 'core.tab.scene' });
-    expect(rail().collapsed).toBeFalsy();
+    expect(rail().fold).toBeUndefined();
   });
 });
 

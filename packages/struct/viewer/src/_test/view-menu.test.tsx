@@ -117,7 +117,7 @@ describe('the view menu', () => {
     shell.show('core.tab.scene');
     items[1].run!();
     await settle();
-    expect([shell.railShown.value, railGroup(shell.layout.value)?.collapsed, items[1].pressed!.value]).toEqual([
+    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, items[1].pressed!.value]).toEqual([
       true,
       true,
       true,
@@ -133,7 +133,7 @@ describe('the view menu', () => {
     expect(row(menu(), 'show-controls')!.pressed).toBeUndefined();
     items[0].run!();
     await settle();
-    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.collapsed, items[0].pressed!.value]).toEqual([
+    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, items[0].pressed!.value]).toEqual([
       true,
       false,
       true,

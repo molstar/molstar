@@ -90,7 +90,7 @@ export function sameGroup(a: GroupNode | undefined, b: GroupNode | undefined): b
       !!b &&
       a.id === b.id &&
       a.active === b.active &&
-      !!a.collapsed === !!b.collapsed &&
+      a.fold?.by === b.fold?.by &&
       a.size === b.size &&
       sameList(a.views, b.views))
   );

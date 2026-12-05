@@ -66,11 +66,8 @@ export function normalize(layout: ShellLayout): ShellLayout {
     if (active === undefined || isHidden(active) || !views.includes(active)) active = views.find((v) => !isHidden(v));
     const id = ids.has(g.id) ? freshId('g') : g.id;
     ids.add(id);
-    const collapsed = g.collapsed || undefined;
-    if (views === g.views && active === g.active && id === g.id && collapsed === g.collapsed && !hasUndefined(g)) {
-      return g;
-    }
-    return clean({ ...g, id, views, active, collapsed });
+    if (views === g.views && active === g.active && id === g.id && !hasUndefined(g)) return g;
+    return clean({ ...g, id, views, active });
   };
   // The tree's one leaf that takes the rest: the main area at the top, the app's content in the main area's region
   // (shell §2.1). Each level keeps exactly one of its leaf and none of the other's.
@@ -151,8 +148,7 @@ export function normalize(layout: ShellLayout): ShellLayout {
   for (let i = 0; i < order.length; i++) {
     const w = order[i];
     let g = group(w.group);
-    if (g && (g.size !== undefined || g.collapsed !== undefined))
-      g = clean({ ...g, size: undefined, collapsed: undefined });
+    if (g && (g.size !== undefined || g.fold !== undefined)) g = clean({ ...g, size: undefined, fold: undefined });
     const rect = g && minRect(w.rect);
     const z = (windows?.length ?? i) + 1;
     const same = g === w.group && rect === w.rect && z === w.z && order === layout.windows;

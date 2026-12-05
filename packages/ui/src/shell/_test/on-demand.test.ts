@@ -62,12 +62,12 @@ describe('on-demand views (shell §2, hidden views)', () => {
     s.close('story');
     expect(s.shows('story')).toBe(false);
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'snapshots' });
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     // shown from a folded panel: closing it folds the panel again
     s.collapse(railGroup(s.layout.value)!.id);
     s.show('story');
     s.close('story');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
   });
 
   it('a saved layout leaves them out; a restore and a reset place them hidden', () => {

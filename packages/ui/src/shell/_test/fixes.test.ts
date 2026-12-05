@@ -47,11 +47,11 @@ describe('a pane’s tabs', () => {
     const s = tabbed();
     const group = () => findView(s.layout.value, 'a')!.group;
     s.select('a');
-    expect(group().collapsed).toBeUndefined();
+    expect(group().fold).toBeUndefined();
     expect(group().active).toBe('a');
     s.show('home');
     s.select('home');
-    expect(findView(s.layout.value, 'home')!.group.collapsed).toBe(true);
+    expect(findView(s.layout.value, 'home')!.group.fold?.by).toBe('person');
   });
 
   it('the active pane follows a tab switch in its pane (and in a window)', () => {

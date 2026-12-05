@@ -272,7 +272,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const close = [...frame.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Close Layers');
     close!.click();
     flush();
-    expect(railGroup(m.shell.layout.value)?.collapsed).toBe(true);
+    expect(railGroup(m.shell.layout.value)?.fold?.by).toBe('person');
     m.dispose();
   });
 
@@ -412,10 +412,10 @@ describe('ShellView: a view moved into a folded group after a restore', () => {
     shell.restore(side);
     flush();
     expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
-    expect(railGroup(shell.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(shell.layout.value)!.fold?.by).toBe('person');
     shell.move('notes', { kind: 'group', id: railGroup(shell.layout.value)!.id, index: 0 });
     flush();
-    expect(railGroup(shell.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(shell.layout.value)!.fold).toBeUndefined();
     expect(m.frame('notes')).not.toBeNull();
     expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
     expect(m.probes.notes.scope!.active).toBe(true);

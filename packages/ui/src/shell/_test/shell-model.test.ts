@@ -49,19 +49,19 @@ describe('ShellModel', () => {
     const right = railGroup(s.layout.value)!;
     expect(right.id).toBe(RightGroup);
     expect(right.views).toEqual(['home', 'layers', 'settings']);
-    expect(right.collapsed).toBe(true);
+    expect(right.fold?.by).toBe('part');
     s.show('layers');
     expect(railGroup(s.layout.value)).toMatchObject({ active: 'layers' });
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
   });
 
   it('a press on the open view folds the group; another press opens it', () => {
     const s = shell();
     s.show('home');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBeUndefined();
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
     s.select('layers');
     expect(railGroup(s.layout.value)!.active).toBe('layers');
   });
@@ -78,16 +78,16 @@ describe('ShellModel', () => {
     expect(s.layout.value).toBe(before);
     s.collapse(id);
     expect(s.layout.value).toBe(before);
-    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
     // a stored layout that holds it folded comes back unfolded
-    const stored = setGroupState(before, id, 'layers', true);
-    expect(findView(stored, 'layers')!.group.collapsed).toBe(true);
+    const stored = setGroupState(before, id, 'layers', { by: 'person' });
+    expect(findView(stored, 'layers')!.group.fold?.by).toBe('person');
     expect(s.restore(stored)).toBe(true);
-    expect(findView(s.layout.value, 'layers')!.group.collapsed).toBeUndefined();
+    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
     // the rail's group still folds, and a group under another folds to its header
     s.select('home');
     s.select('home');
-    expect(railGroup(s.layout.value)!.collapsed).toBe(true);
+    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
   });
 
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
@@ -197,6 +197,28 @@ describe('ShellModel', () => {
     expect(findView(t.layout.value, 'layers')?.window).toBeDefined();
     expect(findView(t.layout.value, 'help')?.group.id).toBe(RightGroup);
     expect(t.restore({ version: 99 })).toBe(false);
+  });
+
+  it('a fold is kept with who made it (version 2); a version-1 layout is refused, the current or default kept', () => {
+    const s = shell();
+    s.show('layers');
+    s.collapse(RightGroup);
+    const saved = JSON.parse(JSON.stringify(s.save()));
+    expect(saved.version).toBe(2);
+    const t = new ShellModel();
+    expect(t.restore(saved)).toBe(true);
+    expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'person' });
+    // the same value as version 1 wrote it (`collapsed`): refused, in one place (`validateLayout`)
+    const right = saved.root.children[1];
+    const v1 = {
+      ...saved,
+      version: 1,
+      root: { ...saved.root, children: [saved.root.children[0], { ...right, fold: undefined, collapsed: true }] },
+    };
+    const before = t.layout.value;
+    expect(t.restore(v1)).toBe(false);
+    expect(t.layout.value).toBe(before);
+    expect(new ShellModel({ layout: v1 }).layout.value.root).toEqual({ kind: 'main', id: 'main' });
   });
 
   it('a view that is not remembered is left out of the saved layout', () => {

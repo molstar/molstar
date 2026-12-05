@@ -27,7 +27,7 @@ import {
   raiseWindow,
   removeView,
   selectView,
-  setCollapsed,
+  setFold,
   setGroupState,
   setHidden,
   setRail,
@@ -88,6 +88,9 @@ export {
   viewIdOf,
   viewRef,
 } from './shell-types.js';
+
+/** The person's fold (shell D2): a press on the open view, the fold's button, `collapse`. */
+const PersonFold = { by: 'person' } as const;
 
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
@@ -378,8 +381,8 @@ export class ShellModel {
       // An on-demand view shown over its group's open view: its ✕ goes back there (shell §2, hidden views).
       if (def.onDemand && place && !options.target) {
         const over = place.group.active;
-        if (over && over !== ref && !place.group.collapsed && !l.hidden.includes(over)) this.#over.set(ref, over);
-        else if (over !== ref || place.group.collapsed) this.#over.delete(ref);
+        if (over && over !== ref && !place.group.fold && !l.hidden.includes(over)) this.#over.set(ref, over);
+        else if (over !== ref || place.group.fold) this.#over.delete(ref);
       }
       if (place && !options.target) {
         l = selectView(l, ref);
@@ -420,16 +423,16 @@ export class ShellModel {
     const place = findView(l, ref);
     // Not placed: shown as what it is (an instance keeps its key).
     if (!place) return this.show(viewIdOf(ref), { key: keyOf(ref) });
-    if (place.group.active === ref && !place.group.collapsed && !place.window && !inRegion(l, place.group.id)) {
-      this.#setLayout(setCollapsed(this.#layout.value, place.group.id, true));
+    if (place.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
+      this.#setLayout(setFold(this.#layout.value, place.group.id, PersonFold));
       return;
     }
     this.show(viewIdOf(ref), { key: keyOf(ref) });
   }
 
-  /** Folds a group to its strip, or opens it. */
+  /** Folds a group to its strip (by the person, shell D2), or opens it. */
   collapse(groupId: string, collapsed = true): void {
-    this.#setLayout(setCollapsed(this.#layout.value, groupId, collapsed));
+    this.#setLayout(setFold(this.#layout.value, groupId, collapsed ? PersonFold : undefined));
   }
 
   /**
@@ -469,10 +472,10 @@ export class ShellModel {
     const over = this.#over.get(ref);
     this.#over.delete(ref);
     const next = setHidden(l, ref, true);
-    if (!def.onDemand || place.group.active !== ref || place.group.collapsed) return next;
+    if (!def.onDemand || place.group.active !== ref || place.group.fold) return next;
     if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.shows(over))
       return selectView(next, over);
-    return setCollapsed(next, place.group.id, true);
+    return setFold(next, place.group.id, PersonFold);
   }
 
   /** Moves a view (shell §2: pop out, dock, split, into another group). */
@@ -517,7 +520,7 @@ export class ShellModel {
     for (const v of from.group.views) next = moveView(next, v, { kind: 'group', id: rail.id });
     // What the person hid stays hidden (a move shows a view: not this one).
     next = keepHidden(next, l.hidden);
-    this.#setLayout(setGroupState(next, rail.id, rail.active, rail.collapsed === true));
+    this.#setLayout(setGroupState(next, rail.id, rail.active, rail.fold));
   }
 
   // ---------------------------------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import {
   DefaultBottomSize,
   DefaultColumnSize,
   DefaultGroupSize,
+  type GroupFold,
   type GroupNode,
   type Home,
   type LayoutNode,
@@ -114,12 +115,12 @@ export function moveView(layout: ShellLayout, ref: ViewRef, target: LayoutTarget
       const views = [...g.views];
       const at = target.index === undefined ? views.length : Math.max(0, Math.min(views.length, target.index));
       views.splice(at, 0, ref);
-      return { ...g, views, active: ref, collapsed: false };
+      return { ...g, views, active: ref, fold: undefined };
     });
   } else if (target.kind === 'top') {
     const main = mainNode(next);
     const top: GroupNode = main.top
-      ? { ...main.top, views: [...main.top.views, ref], active: ref, collapsed: false }
+      ? { ...main.top, views: [...main.top.views, ref], active: ref, fold: undefined }
       : { kind: 'group', id: TopGroup, views: [ref], active: ref };
     next = { ...next, root: mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, top } : n))! };
   } else if (target.kind === 'float') {
@@ -196,7 +197,7 @@ function withoutViewKeepingGroups(layout: ShellLayout, ref: ViewRef): ShellLayou
  */
 export function viewOpen(layout: ShellLayout, ref: ViewRef): boolean {
   const place = findView(layout, ref);
-  if (!place || layout.hidden.includes(ref) || place.group.active !== ref || place.group.collapsed) return false;
+  if (!place || layout.hidden.includes(ref) || place.group.active !== ref || place.group.fold) return false;
   return !!place.window || layout.rail || !inRightColumn(layout, place.group.id);
 }
 
@@ -205,7 +206,7 @@ export function selectView(layout: ShellLayout, ref: ViewRef): ShellLayout {
   if (!findView(layout, ref)) return layout;
   const hidden = layout.hidden.filter((v) => v !== ref);
   return normalize({
-    ...mapGroups({ ...layout, hidden }, (g) => (g.views.includes(ref) ? { ...g, active: ref, collapsed: false } : g)),
+    ...mapGroups({ ...layout, hidden }, (g) => (g.views.includes(ref) ? { ...g, active: ref, fold: undefined } : g)),
     hidden,
   });
 }
@@ -215,9 +216,9 @@ export function setGroupState(
   layout: ShellLayout,
   groupId: string,
   active: ViewRef | undefined,
-  collapsed: boolean,
+  fold: GroupFold | undefined,
 ): ShellLayout {
-  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, active, collapsed } : g)));
+  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, active, fold } : g)));
 }
 
 /**
@@ -230,7 +231,7 @@ export function canFold(layout: ShellLayout, groupId: string): boolean {
   if (ix.rightGroups.has(groupId)) return true;
   const open = (c: LayoutNode): boolean =>
     c.kind === 'group'
-      ? c.id !== groupId && !c.collapsed && c.views.some((v) => !layout.hidden.includes(v))
+      ? c.id !== groupId && !c.fold && c.views.some((v) => !layout.hidden.includes(v))
       : c.kind === 'split' && c.children.some(open);
   return !!ix.columns.get(groupId)?.children.some(open);
 }
@@ -239,15 +240,17 @@ export function canFold(layout: ShellLayout, groupId: string): boolean {
 export function unfoldStranded(layout: ShellLayout): ShellLayout {
   let l = layout;
   for (const g of allGroups(layout)) {
-    if (findGroup(l, g.id)?.group.collapsed && !canFold(l, g.id)) l = setGroupState(l, g.id, g.active, false);
+    if (findGroup(l, g.id)?.group.fold && !canFold(l, g.id)) l = setGroupState(l, g.id, g.active, undefined);
   }
   return l;
 }
 
-/** A group folded or opened; a group that cannot fold (`canFold`) stays as it is. */
-export function setCollapsed(layout: ShellLayout, groupId: string, collapsed: boolean): ShellLayout {
-  if (collapsed && !canFold(layout, groupId)) return layout;
-  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, collapsed } : g)));
+/**
+ * A group folded (`fold`: by whom, shell D2) or opened (undefined); a group that cannot fold (`canFold`) stays as it is.
+ */
+export function setFold(layout: ShellLayout, groupId: string, fold: GroupFold | undefined): ShellLayout {
+  if (fold && !canFold(layout, groupId)) return layout;
+  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, fold } : g)));
 }
 
 /** A docked node's size (px, at least `MinGroupSize`; the node that takes the rest has none). */

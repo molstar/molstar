@@ -135,7 +135,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && !!n.collapsed && ix.rail?.id !== n.id);
+        setAttr(el, 'data-folded', n.kind === 'group' && !!n.fold && ix.rail?.id !== n.id);
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         // The node that takes the rest has no splitter (hidden for assistive tech too, not only by its style).
@@ -238,15 +238,15 @@ export function nodeShows(
   if (n.kind === 'main' || n.kind === 'content') return true;
   if (n.kind === 'group') {
     if (!hasShown(shell, n)) return false;
-    if (n.collapsed && ix.rail?.id === n.id) return false;
+    if (n.fold && ix.rail?.id === n.id) return false;
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
     // A folded group shows its header only beside an open group of its column: with every group of the column folded,
     // the column closes to the rail (no header left alone over an empty column).
-    if (n.collapsed) {
+    if (n.fold) {
       const column = ix.columns.get(n.id);
       const open = (c: LayoutNode): boolean =>
         c.kind === 'group'
-          ? c.id !== n.id && !c.collapsed && hasShown(shell, c)
+          ? c.id !== n.id && !c.fold && hasShown(shell, c)
           : c.kind === 'split' && c.children.some(open);
       return !!column && column.children.some(open);
     }
@@ -262,7 +262,7 @@ export function sameTree(a: LayoutNode, b: LayoutNode): boolean {
   if (a.kind !== b.kind || a.id !== b.id) return false;
   if (a.kind === 'group') {
     const g = b as GroupNode;
-    return a.size === g.size && !!a.collapsed === !!g.collapsed && sameList(a.views, g.views);
+    return a.size === g.size && a.fold?.by === g.fold?.by && sameList(a.views, g.views);
   }
   if (a.kind === 'split') {
     const s = b as SplitNode;
@@ -295,7 +295,7 @@ export function flexIndex(
   shows: (n: LayoutNode) => boolean,
   away: (n: LayoutNode) => boolean,
 ): number {
-  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.collapsed) && !away(c);
+  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c);
   // The leaf takes the rest, unless it is away (another pane maximized): then the pane that shows does.
   let flex = n.children.findIndex((c) => holds(ix, c, leaf) && !away(c));
   if (flex < 0) flex = n.children.findIndex((c) => (c as GroupNode).size === undefined && open(c));
@@ -479,7 +479,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
     (a, b) => a.active === b.active && a.rail === b.rail && sameList(a.views, b.views),
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
-  const open = derive(node, (g) => !g?.collapsed);
+  const open = derive(node, (g) => !g?.fold);
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">

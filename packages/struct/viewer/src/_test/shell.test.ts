@@ -85,10 +85,10 @@ describe('the shell', () => {
     flush();
     const group = findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group;
     expect(group.active).toBe('core.tab.scene');
-    expect(group.collapsed).toBeFalsy();
+    expect(group.fold).toBeUndefined();
     m.el.querySelector<HTMLButtonElement>('nav button[aria-label="Scene"]')!.click();
     flush();
-    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.collapsed).toBe(true);
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.fold?.by).toBe('person');
     // an unknown view is refused with its code
     const r = await plugin.commands.run('view.open', { view: 'nope' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });

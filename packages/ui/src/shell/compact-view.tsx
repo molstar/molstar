@@ -44,7 +44,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   });
   const openDocked = derive(shell.layout, (l) =>
     sideGroups(l)
-      .map((g) => (g.collapsed ? '' : (activeOf(shell, g) ?? '')))
+      .map((g) => (g.fold ? '' : (activeOf(shell, g) ?? '')))
       .join('|'),
   );
   const picked = new State<ViewRef | undefined>(topWindow.value ?? openDocked.value.split('|').find((r) => r));

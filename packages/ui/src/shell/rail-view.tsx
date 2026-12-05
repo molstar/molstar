@@ -56,7 +56,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     (a, b) => a.step === b.step && a.hidden.size === b.hidden.size && [...a.hidden].every((id) => b.hidden.has(id)),
   );
   const active = derive([railNode, shell.absent, shell.views, shell.hiddenViews], (g) =>
-    g && !g.collapsed ? activeOf(shell, g) : undefined,
+    g && !g.fold ? activeOf(shell, g) : undefined,
   );
   const rail = (<nav class={classes.rail} aria-label={t.rail} data-msui-region="" />) as HTMLElement;
   observeResize(rail, () => {
