@@ -184,9 +184,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   group, default its home; Dock right is `RightGroup`); `merge(from, into)` (a window's views into another group);
   `splitBelow(ref)` (a new group of `DefaultSplitSize`, 240 px, under its own, when its group has another view);
   `moveInColumn(ref, ±1)`; `close(ref)`; `resize(node, px)`; `setWindowRect`; `raise`; `toggleRail(shown?)`;
-  `resetLayout`; `undoLayout`. A group left empty goes; a split left with one child collapses. Each layout operation
-  takes `ActOptions` last (`{ by: 'person' }`; left out, the app's): who does it, said by its caller (below, Whose moves
-  the locks govern).
+  `resetLayout`; `resetLocation(ref)`; `applyLayout(id)`; `undoLayout`. A group left empty goes; a split left with one
+  child collapses. Each layout operation takes `ActOptions` last (`{ by: 'person' }`; left out, the app's): who does it,
+  said by its caller (below, Whose moves the locks govern).
 - **One operation for every move** (`moveTarget(layout, ref, target, rules)`, `layout-move.ts`): a `DockTarget`, the one
   way a view changes place: `tab` (a group's tabs at an index, default the end), `split` (a new group beside a node: a
   group, the main area, the content, a split; on a side), `edge` (into an edge container at an index: a new group in a
@@ -269,9 +269,25 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   fitted, registered views it lacks placed at their homes, unknown refs kept (a view registering later lands where it
   was left). `ShellOptions.layout` starts from a stored one. Why: whether a session remembers the layout is the app's
   choice.
-- **Reset** (`resetLayout`): the default layout, every registered view at its home, nothing hidden but the on-demand
-  views, no windows, the rail shown, the session's last window rectangles forgotten. Reset and restore also drop a grid
+- **Named layouts** (`ShellOptions.layouts: { id, label, layout }[]`, `ShellModel.layouts`,
+  `applyLayout(id, options?)`): the app's own arrangements; the shell knows ids, labels and values only. The first is
+  the default (what the shell starts from without `layout`, and what the resets return to; none: the shell's own).
+  `applyLayout` writes one as a `restore` places a layout (the views it lacks, late ones included, at their homes), is
+  one undo step when the person's and never clears the steps (a `restore` is from outside; this is the app's own list).
+  It returns why not when refused (`Refusal`): an unknown id `nowhere`, the layout already so `unchanged`, the person's
+  while locked `layoutLocked`. Why: an app's preset layouts were its own command over `restore`; one list makes them
+  every app's and undoable.
+- **Reset** (`resetLayout(options?)`, in `layout-store.ts`): the default layout, every registered view at its place in
+  it (those it lacks at their homes, late ones included), nothing hidden but the on-demand views, no windows, the rail
+  shown, the session's last window rectangles forgotten. The person's is one undo step (never a clear of the steps),
+  refused while locked (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid
   asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
+- **Reset location** (`resetLocation(ref, options?)`, `atHome(ref)`): one view back at its place in the default layout,
+  shown (unhidden, its group open and active), the rest kept: into its group there when that group is in the layout,
+  else to its def's `home` (`dock`). `atHome` is true when it is shown in that group (a view with no place, an instance
+  or a layer, always is). One undo step when the person's; refused while locked, `cannotMove` for a view the person may
+  not move (`chosen`), `unchanged` when at home, `nowhere` for an unregistered ref. Why: one view dragged somewhere odd
+  should not cost the rest.
 - **Modes** (`mode`): `desktop`; `compact` (`auto`, the default, below `compactWidth`, 720, of the shell's own width,
   `setWidth`); `embedded` (by option only): the rail starts hidden, windows open smaller.
 
@@ -613,13 +629,16 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   with it and asking does nothing. Headless: unavailable.
 - **Commands** (`shellCommands(shell, category?)`, `shell-commands.ts`): `view.expand`, `view.fullscreen`,
   `view.toggle-rail`, `view.show` (a view by its `ref`: a hidden one put back, a folded one unfolded; an unknown ref
-  refused), `view.reset-layout`, `view.undo-layout` (`mod+alt+z`; refused when there is nothing to undo) (and §2.1's
-  pane commands), titled and answered in `shell.labels` (§6); the app registers them with its command manager. The
-  layout commands (`view.reset-layout`, `view.grid-panes`, `view.undo-layout`) run by the person (`origin: 'person'`:
-  the command manager passes it on the menu's, the palette's and the keys' paths) are the person's operations (§2,
-  chosen views), refused while the layout is locked; run with no origin they are the app's, which the lock does not
-  govern (undo is the person's only: refused while locked either way). Every person-facing operation of the shell is a
-  model method; these are the ones a person asks for by name.
+  refused), `view.reset-layout`, `view.reset-location` (param `ref`, default the active pane), `view.layouts` (param
+  `id`; a preset, so a row in the palette, per layout, titled by its label), `view.undo-layout` (`mod+alt+z`; refused
+  when there is nothing to undo) (and §2.1's pane commands), titled and answered in `shell.labels` (§6); the app
+  registers them with its command manager. The three that write a layout answer `undoable: true` when they did and
+  `changed: false` with the reason (locked, not movable, at its place, already so) when not. The layout commands
+  (`view.reset-layout`, `view.reset-location`, `view.layouts`, `view.grid-panes`, `view.undo-layout`) run by the person
+  (`origin: 'person'`: the command manager passes it on the menu's, the palette's and the keys' paths) are the person's
+  operations (§2, chosen views), refused while the layout is locked; run with no origin they are the app's, which the
+  lock does not govern (undo is the person's only: refused while locked either way). Every person-facing operation of
+  the shell is a model method; these are the ones a person asks for by name.
 
 ## 4. Keyboard and accessibility
 
@@ -674,21 +693,24 @@ Every word the shell shows or says (its chrome, its menus, its commands, the ful
 functions for those with a title in them (`close(title)`, `moveToWindow(title)`). The app passes `ShellOptions.labels`
 (a `Partial`), merged once in the model (`shell.labels`, frozen), so the view, `viewMenu` / `paneMenu` / `railMenu` and
 `shellCommands` read the same words, headless too. A refused move says why in them (`cannotMove(title)`,
-`standsAlone(title)`, `layoutLocked`); undo has `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; folds have
-`foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
-`badged(title, count)`, `removeFromLayout`, `putBack(title)`, `showViewTitle`, `noSuchView`. Why: the shell is a base
-library; an app in another language replaces its words without forking it. A view's own words are the view's. Search
-aliases of the commands stay English.
+`standsAlone(title)`, `layoutLocked`); undo has `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; the resets have
+`resetLocationTitle`, `locationResetMessage(title)`, `atHome(title)`, `layoutsTitle`, `layoutAppliedMessage(label)`,
+`layoutResetMessage`, `layoutUnchanged`, `noSuchView`, `noSuchLayout` (a named layout's own label is the app's); folds
+have `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
+`badged(title, count)`, `removeFromLayout`, `putBack(title)`, `showViewTitle`. Why: the shell is a base library; an app
+in another language replaces its words without forking it. A view's own words are the view's. Search aliases of the
+commands stay English.
 
 ## 7. Configuration
 
-| Item                           | Default                                         | Why                                                                  | Alternatives                                               |
-| ------------------------------ | ----------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in | `all`: every view                                          |
-| `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                          | `true`; `float`, `region`, `docked`, `join` false; `homes` |
-| `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                            | on: kiosk, embedded                                        |
-| `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high      | any px, clamped by `MinMainSize`                           |
-| `ShellOptions.layoutUndoDepth` | 20                                              | a session's mistakes                                                 | any count, 0 none                                          |
-| `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area           | `handle`                                                   |
-| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked          | `close-last`                                               |
-| `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                         | (styles §8.1)                                              |
+| Item                           | Default                                         | Why                                                                      | Alternatives                                               |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in     | `all`: every view                                          |
+| `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                              | `true`; `float`, `region`, `docked`, `join` false; `homes` |
+| `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                                | on: kiosk, embedded                                        |
+| `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high          | any px, clamped by `MinMainSize`                           |
+| `ShellOptions.layoutUndoDepth` | 20                                              | a session's mistakes                                                     | any count, 0 none                                          |
+| `ShellOptions.layouts`         | none (the shell's own default)                  | the app's arrangements are its own; the first is what a reset returns to | a list of `{ id, label, layout }`                          |
+| `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area               | `handle`                                                   |
+| `ShellOptions.headerEnd`       | `fold-last` (provisional, gate 2)               | the button that puts a part away last, as the authors asked              | `close-last`                                               |
+| `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                             | (styles §8.1)                                              |

@@ -21,3 +21,6 @@
 - ✕ hides a view where it is, in every place (the rail's group too); Put back returns it there.
 - The layout's undo: `undoLayout()`, `view.undo-layout` (mod+alt+Z), the last 20 of the person's layout changes.
 - Struct\*: the panels an extension contributes are the person's to move; the viewer's own stay where they are.
+- Named layouts from the app (`ShellOptions.layouts`, `applyLayout`, `view.layouts`); Reset layout is one undo step and
+  keeps late views at their homes; Reset location puts one view back at its place (`resetLocation`, `atHome`,
+  `view.reset-location`).

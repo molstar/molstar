@@ -5,7 +5,7 @@ Branch: `ui/scaffold`   Head: `b25916bc2`
 ## Where it stands
 
 Planned: [plan.md](plan.md) and [checklist.md](checklist.md), from the designs agreed at `foundations`' gate 0b. Gate 0
-agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the bound. BUGS merged (`1128babe4`). LAYOUT merged (`b25916bc2`), its review's six bugs fixed in the lane. GATE 1 agreed as recommended. FOLDS and DRAG run together (`briefs/folds.md`, `briefs/drag.md`).
+agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the bound. BUGS merged (`1128babe4`). LAYOUT merged (`b25916bc2`), its review's six bugs fixed in the lane. GATE 1 agreed as recommended. FOLDS, DRAG and RESETS run together (`briefs/folds.md`, `briefs/drag.md`, `briefs/resets.md`).
 
 ## In progress
 
@@ -21,7 +21,8 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 ## Next
 
 1. FOLDS' and DRAG's reports; a review each; merge (FOLDS first: DRAG may need the frame's attributes and `unfold`).
-2. `briefs/move-to.md`; MOVE-TO after DRAG.
+2. RESETS merged (`69c8a06d7`).
+3. `briefs/move-to.md`; MOVE-TO after FOLDS and DRAG.
 
 ## Blockers and open questions
 

@@ -14,7 +14,7 @@ the first slice of this scaffold; only what differs or must not be missed is her
 
 ## Lanes at once
 
-**Two lanes at once** (the plan's Gate 0, item 6), never two in one file; SPLIT, BUGS and LAYOUT alone.
+**Three lanes at once where they do not overlap** (the authors, 2026-12-05: "you can run all 3 if they don't oveerlap"), never two in one file (a file two lanes touch: one moves code out, the other adds; the brief says which); SPLIT, BUGS and LAYOUT ran alone.
 
 ## Rules for this slice
 

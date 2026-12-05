@@ -17,10 +17,11 @@ import {
   RightGroup,
   railGroup,
   rightColumn,
+  type ShellLayout,
   stacked,
 } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
-import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -622,5 +623,255 @@ describe('ShellModel: Expand and Fullscreen, headless', () => {
     expect(typeof s.fullscreenAvailable.value).toBe('string');
     s.requestFullscreen(true);
     expect(s.fullscreenRequest.value).toBeUndefined();
+  });
+});
+
+describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => {
+  const defs = () => [
+    view('home', { order: 0 }),
+    view('layers', { order: 1 }),
+    view('notes', { order: 2, moves: true }),
+    view('plot', { order: 3, home: 'bottom', moves: { float: false, join: false } }),
+  ];
+  // an arrangement as an app would keep it: a model's saved layout
+  const arrangement = (arrange: (s: ShellModel) => void): ShellLayout => {
+    const s = new ShellModel({ moves: 'all' });
+    s.registerViews(defs());
+    arrange(s);
+    return s.save();
+  };
+  const leftLayers = arrangement((s) => s.move('layers', { kind: 'edge', home: 'left' }));
+  const layouts = [
+    { id: 'default', label: 'Default', layout: arrangement(() => {}) },
+    { id: 'left', label: 'Layers left', layout: leftLayers },
+  ];
+  const withLayouts = (options: ShellOptions = {}) => {
+    const s = new ShellModel({ moves: 'all', layouts, ...options });
+    s.registerViews(defs());
+    return s;
+  };
+  // a layout with a window and a hidden view, to start from
+  const floating = arrangement((s) => {
+    s.float('notes');
+    s.close('layers');
+  });
+  const kept = (s: ShellModel) => JSON.stringify(s.save());
+  const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!.group.id;
+
+  describe('resetLayout', () => {
+    it('writes the default layout (the first named one), keeping late views at their homes; the person’s is one undo step', () => {
+      const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
+      s.registerViews([view('late', { order: 9 })]);
+      s.applyLayout('default');
+      s.close('notes', { by: 'person' });
+      s.float('home', undefined, { by: 'person' });
+      const arranged = kept(s);
+      expect(s.resetLayout({ by: 'person' })).toBeUndefined();
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(groupOf(s, 'late')).toBe(RightGroup);
+      expect(s.layout.value.hidden).toEqual([]);
+      expect(s.layout.value.windows).toEqual([]);
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(arranged);
+    });
+
+    it('closes the windows and shows what was hidden, as the shell’s own default does', () => {
+      const s = withLayouts({ layouts: [{ id: 'floating', label: 'Floating', layout: floating }] });
+      expect(s.layout.value.windows.length).toBe(1);
+      s.resetLayout();
+      expect(s.layout.value.windows).toEqual([]);
+      expect(s.layout.value.hidden).toEqual([]);
+      expect(groupOf(s, 'notes')).toBe(RightGroup);
+    });
+
+    it('never clears the person’s steps, is refused while locked for the person and as it already is', () => {
+      const s = withLayouts();
+      expect(s.resetLayout({ by: 'person' })).toEqual({ refused: 'unchanged' });
+      expect(s.canUndoLayout.value).toBe(false);
+      s.move('notes', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, { by: 'person' });
+      s.locked.set(true);
+      const l = s.layout.value;
+      expect(s.resetLayout({ by: 'person' })).toEqual({ refused: 'layoutLocked' });
+      expect(s.layout.value).toBe(l);
+      expect(s.resetLayout()).toBeUndefined();
+      s.locked.set(false);
+      expect(s.canUndoLayout.value).toBe(true);
+    });
+  });
+
+  describe('resetLocation', () => {
+    const rect = { x: 0, y: 0, width: 300, height: 200 };
+
+    it('puts a moved view back in its group there, shown, the rest kept; one undo step', () => {
+      const s = withLayouts();
+      expect(s.atHome('notes')).toBe(true);
+      s.move('notes', { kind: 'edge', home: 'left' }, { by: 'person' });
+      s.move('layers', { kind: 'float', rect }, { by: 'person' });
+      s.close('notes', { by: 'person' });
+      expect(s.atHome('notes')).toBe(false);
+      const arranged = kept(s);
+      expect(s.resetLocation('notes', { by: 'person' })).toBeUndefined();
+      expect(groupOf(s, 'notes')).toBe(RightGroup);
+      expect(s.layout.value.hidden).not.toContain('notes');
+      expect(s.atHome('notes')).toBe(true);
+      // the rest kept
+      expect(findView(s.layout.value, 'layers')!.window).toBeDefined();
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(arranged);
+    });
+
+    it('a view whose group in the default is gone from the layout goes to its def’s home', () => {
+      const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
+      expect(s.atHome('layers')).toBe(true);
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      // its group there (the left column's) is gone once it floats: its def's home is the right group
+      s.move('layers', { kind: 'float', rect });
+      expect(s.resetLocation('layers')).toBeUndefined();
+      expect(groupOf(s, 'layers')).toBe(RightGroup);
+      expect(s.atHome('layers')).toBe(false);
+    });
+
+    it('a view at its place is refused as unchanged; a fixed view is refused for the person, not the app', () => {
+      const s = withLayouts({ moves: 'chosen' });
+      expect(s.resetLocation('notes', { by: 'person' })).toEqual({ refused: 'unchanged' });
+      expect(s.canUndoLayout.value).toBe(false);
+      s.move('layers', { kind: 'float', rect });
+      const l = s.layout.value;
+      expect(s.resetLocation('layers', { by: 'person' })).toEqual({ refused: 'cannotMove', ref: 'layers' });
+      expect(s.layout.value).toBe(l);
+      expect(s.resetLocation('layers')).toBeUndefined();
+      s.locked.set(true);
+      s.move('notes', { kind: 'float', rect });
+      expect(s.resetLocation('notes', { by: 'person' })).toEqual({ refused: 'layoutLocked' });
+      expect(s.resetLocation('nowhere')).toEqual({ refused: 'nowhere' });
+    });
+  });
+
+  describe('commands', () => {
+    const rect = { x: 0, y: 0, width: 300, height: 200 };
+    const signal = new AbortController().signal;
+    const person = { origin: 'person' };
+    const command = (s: ShellModel, id: string) => shellCommands(s).find((c) => c.id === id)!;
+
+    it('view.reset-layout is undoable and says why nothing changed', () => {
+      const s = withLayouts();
+      const reset = command(s, 'view.reset-layout');
+      expect(reset.run({}, undefined, signal, person)).toMatchObject({
+        message: s.labels.layoutUnchanged,
+        changed: false,
+      });
+      s.move('notes', { kind: 'float', rect });
+      const floated = kept(s);
+      expect(reset.run({}, undefined, signal, person)).toEqual({
+        message: s.labels.layoutResetMessage,
+        undoable: true,
+        changed: true,
+      });
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(floated);
+    });
+
+    it('view.reset-location takes a ref (else the active pane): the person’s is checked, the app’s no origin is not', () => {
+      const s = withLayouts({ moves: 'chosen' });
+      const reset = command(s, 'view.reset-location');
+      s.move('notes', { kind: 'float', rect });
+      s.move('layers', { kind: 'float', rect });
+      expect(reset.run({ ref: 'layers' }, undefined, signal, person)).toEqual({
+        message: s.labels.cannotMove('layers'),
+        changed: false,
+      });
+      expect(reset.run({ ref: 'notes' }, undefined, signal, person)).toEqual({
+        message: s.labels.locationResetMessage('notes'),
+        undoable: true,
+        changed: true,
+      });
+      expect(reset.run({ ref: 'notes' }, undefined, signal, person)).toEqual({
+        message: s.labels.atHome('notes'),
+        changed: false,
+      });
+      expect(reset.run({ ref: 'layers' }, undefined, signal)).toMatchObject({ changed: true });
+      expect(reset.run({ ref: 'nope' }, undefined, signal)).toEqual({ message: s.labels.noSuchView, changed: false });
+      s.locked.set(true);
+      expect(reset.when!(undefined)).toBe(s.labels.layoutLocked);
+      s.locked.set(false);
+    });
+
+    it('view.layouts is a row a layout in the palette, each applying that layout, refused when locked or already so', () => {
+      const s = withLayouts();
+      const apply = command(s, 'view.layouts');
+      expect(apply.presets!(undefined)).toEqual([
+        { id: 'default', title: 'Default', values: { id: 'default' } },
+        { id: 'left', title: 'Layers left', values: { id: 'left' } },
+      ]);
+      expect(apply.when!(undefined)).toBe(true);
+      expect(apply.run({ id: 'left' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutAppliedMessage('Layers left'),
+        undoable: true,
+        changed: true,
+      });
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(apply.run({ id: 'left' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutUnchanged,
+        changed: false,
+      });
+      expect(apply.run({ id: 'x' }, undefined, signal)).toEqual({ message: s.labels.noSuchLayout, changed: false });
+      s.locked.set(true);
+      expect(apply.when!(undefined)).toBe(s.labels.layoutLocked);
+      expect(apply.run({ id: 'default' }, undefined, signal, person)).toEqual({
+        message: s.labels.layoutLocked,
+        changed: false,
+      });
+      expect(command(new ShellModel(), 'view.layouts').when!(undefined)).toBe(s.labels.noSuchLayout);
+    });
+  });
+
+  describe('applyLayout', () => {
+    it('lists the layouts, the first the default the shell starts from', () => {
+      const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
+      expect(s.layouts.map((l) => l.id)).toEqual(['left', 'default']);
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(new ShellModel().layouts).toEqual([]);
+    });
+
+    it('takes a layout; the person’s is one undo step that puts the layout before back', () => {
+      const s = withLayouts();
+      const before = kept(s);
+      expect(s.applyLayout('left', { by: 'person' })).toBeUndefined();
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(before);
+      expect(s.canUndoLayout.value).toBe(false);
+    });
+
+    it('the app’s is no step, and never clears the person’s steps', () => {
+      const s = withLayouts();
+      s.move('notes', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, { by: 'person' });
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.applyLayout('left')).toBeUndefined();
+      expect(s.canUndoLayout.value).toBe(true);
+      expect(s.undoLayout()).toBe(true);
+      expect(s.canUndoLayout.value).toBe(false);
+    });
+
+    it('a view registered late, which the layout does not hold, is at its home', () => {
+      const s = withLayouts();
+      s.registerViews([view('late', { order: 9 })]);
+      s.move('late', { kind: 'edge', home: 'left' });
+      s.applyLayout('left');
+      expect(groupOf(s, 'late')).toBe(RightGroup);
+    });
+
+    it('refuses an unknown id, a layout already so, and the person’s while locked', () => {
+      const s = withLayouts();
+      expect(s.applyLayout('nowhere')).toEqual({ refused: 'nowhere' });
+      s.applyLayout('left');
+      const l = s.layout.value;
+      expect(s.applyLayout('left')).toEqual({ refused: 'unchanged' });
+      s.locked.set(true);
+      expect(s.applyLayout('default', { by: 'person' })).toEqual({ refused: 'layoutLocked' });
+      expect(s.layout.value).toBe(l);
+      expect(s.applyLayout('default')).toBeUndefined();
+    });
   });
 });

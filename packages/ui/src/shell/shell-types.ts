@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { DockTarget, Rect, Side, ViewMoves, ViewRef } from './layout.js';
+import type { DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -241,12 +241,24 @@ export interface OpenLayer {
 
 export type ShellMode = 'desktop' | 'compact' | 'embedded';
 
+/** An arrangement of the shell the app offers by name (`ShellOptions.layouts`): its words are the app's. */
+export interface NamedLayout {
+  readonly id: string;
+  readonly label: string;
+  readonly layout: ShellLayout;
+}
+
 export interface ShellOptions {
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
   readonly mode?: 'auto' | ShellMode;
   readonly compactWidth?: number;
   /** The layout to start from (a stored one: `validateLayout` is applied); default: the right group. */
   readonly layout?: unknown;
+  /**
+   * The arrangements the app offers by name (shell §2, Persistence; `ShellModel.applyLayout`). The first is the default:
+   * what the shell starts from without `layout`, and what a reset returns to. Without them, the shell's own default.
+   */
+  readonly layouts?: readonly NamedLayout[];
   /**
    * An edge container's size when it is made (px; shell §2, homes): the left and the right column's width (default
    * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
