@@ -12,6 +12,7 @@
 - [ ] **MOCKS-DOCKING-2** (`briefs/mocks-docking-2.md`, strong) the authors' play: a window from the content's centre, one close rule, the docking guides, the hit order, the hairline
 - [x] **MOCKS-SELECTION-2** (`briefs/mocks-selection-2.md`, fast) the authors' play: a selection drawn as the picked row's fill (`713c6eef1`)
 - [ ] **MOCKS-SHELL-2** (`briefs/mocks-shell-2.md`, strong) the authors' play: the right column into the rail, the bottom to one button
+- [ ] **MOCKS-BANDS** (`briefs/mocks-bands.md`, strong) bands along each edge, over or pushing, fit, fold, little chrome, the guides
 - [ ] GATE 0b: the mocks played and the drafts agreed into `design/`
 - [ ] The slicing: slice-1 … slice-4 plans and their briefs
 - [ ] FINALIZE: reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

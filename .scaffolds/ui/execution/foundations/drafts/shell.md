@@ -211,6 +211,33 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   id. For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
   (`data/util/`); none orders by an id list with a rest marker today.
 
+### D10. Bands: a part laid along an edge of the content
+
+A **band** is a view laid along one edge of the content, over it or pushing it, as part of the stage rather than a
+panel beside it: a strip of data that reads with the content (a track over a scene, a ruler, a colour bar, a timeline
+under a chart). It is one concept for every edge and every app, in place of the region's `top` home and its `TopMode`.
+
+- **A placement** (D4's list gains it: `band`, with an `edge`: `top` | `bottom` | `left` | `right`): `place(ref,
+  'band', edge)`. Several bands at one edge stack in their `order`, the first nearest the edge. A view says where it
+  may lie (`placements.edges`, default `top` and `bottom`) and refuses the rest with its reason, as any placement.
+- **Over or pushing** (`band.mode`: `over` | `push`, the view's default, the person's choice in its menu): `over` lays
+  it on the content, its backdrop the content's colour fading out past its content over `--msui-stage-band-fade` (the
+  stage's band, stage › 2), the faded part letting the pointer through; the free rectangle (D1) is inset by its
+  content's extent, so the content centres beside it. `push` makes it a region pane at that edge (a split, its hairline,
+  the content's box ending where it begins). Why both: a scene keeps its size under a track it reads with; a chart
+  framed by its axes is pushed.
+- **Its size is its content's** (the fit): the band measures what it shows along its axis (`setFitter`, shell › 3.3)
+  and takes it, at most `band.maxShare` of the main area (default 0.4), the rest scrolling inside it; a drag on its
+  inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
+- **Little chrome**: no frame header; its title, its menu (Fold, Over or Push, Move to another edge, Remove) and its
+  fold on hover or focus at its end, and on a right-click. **Folded**, it is one line (a title and a fold button) along
+  its edge, never gone. Why: a band reads as part of the content, not as a panel.
+- **Hover from a band**: the stage's hover label follows a pointer over a band (`relayHover`, D6), so what the band
+  points at is labelled where the content's own hover is.
+- **By drag** (docking): the content's compass gives each edge two guides: the inner one beside (a split, as now), the
+  outer one a band at that edge (`DockTarget` `{ kind: 'band'; edge }`), each with its pictogram and label ("Band at the
+  top"); a view that may not lie at that edge shows that guide greyed.
+
 ## Defaults
 
 - **`docking`**: `beside` (every app today). An app with a scene sets `over`.
@@ -226,6 +253,8 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
 - **Bottom group**: 180 px, its tabs in a 32 px header; folded, one 24 px button in the rail's foot (or a 24 px handle at
   the main area's bottom edge), the main area at full height.
 - **Corner stacks**: `max` 2, "N more" a ghost button at the stack's end.
+- **Bands**: at the top, `over`, the height of their content up to 0.4 of the main area, the backdrop fading over 24 px;
+  folded, one 24 px line; the title, menu and fold showing on hover at the band's end.
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
   main area at least `MinMainSize` (shell §3.3), the toolbar line then at `one-menu`.
 
@@ -249,6 +278,8 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |
 | `Stage` over dim (`--msui-stage-over-dim`) | 0.6 | the content stays readable under a view over it | 0..1 |
 | `CornerStack.max` | 2 | a corner never covers the content | a state |
+| `band.mode` | the view's (default `over`) | a band reads with the content | `push` |
+| `band.maxShare` | 0.4 | a band never takes the content | 0..1 |
 | `keepLayout` `debounceMs` | 150 | one write after a drag | ms |
 | placement motion | cut, fade, slide | styles §7.1's vocabulary | reduced: fade |
 
@@ -270,7 +301,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   `over` home, `PaneLinks`), §3.1 (the fold button), §3.3 (edges and headers), §3.6 (nothing), §5; stage §2 (the
   `toolbar` slot, four-edge insets, corner stacks, the hover relay), §3.3 (the chip in the line); styles §8.1 (the
   edge's and the line's sizes).
-- **Parts added**: `ToolbarLine`, `CornerStack`, `keepLayout`, `freeCorner`, `lazyView`, `ordered`/`overridden`,
+- **Parts added**: bands (the `band` placement, its fit, its fold, its guides), `ToolbarLine`, `CornerStack`, `keepLayout`, `freeCorner`, `lazyView`, `ordered`/`overridden`,
   `placementItem`, `paneToggle`, `relayHover`, `PaneLinks`.
 - **Reconciled with Struct\*'s viewer** (each a lane; Struct\* composes the shared part, its defaults stay its own):
   its layout keeper becomes `keepLayout` with its settings group as the store and `freeCorner`; its conditional tabs
@@ -278,7 +309,8 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   `overridden` and `chunkView` become D9's; its corner overlays become `CornerStack`; its toolbar's overflow group and
   pane items become the toolbar's overflow block and `paneToggle`; its hover relay becomes `relayHover`; its `view.*`
   commands that duplicate `shellCommands` (back, expand, fullscreen, reset layout) are taken from `shellCommands`
-  (Struct\*'s `view.set-layout` and `view.show-tabs` stay its own). Struct\* keeps `docking: 'beside'` and its corner
+  (Struct\*'s `view.set-layout` and `view.show-tabs` stay its own); its sequence band (a `top` view, its kept height, its fit at
+  `maxShare` 0.4, its hover relay) becomes a band at the top. Struct\* keeps `docking: 'beside'` and its corner
   pill unless the authors move it (Tensions).
 - **Edge cases**: a lower group folded under a folded column reports folded and unfolds with it; a moved group folds
   as its new place does; `reveal` of a hidden view in a window raises the window; a placement asked before the main
@@ -320,3 +352,4 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | D7 views registered after mount | shell › 2. The model |
 | D8 sections with a count | shell › 2. The model |
 | D9 keeping the layout, lazy views, ordered contributions | shell › 2. The model |
+| D10 bands along an edge of the content | shell › 2.1 The main area's region: the split stage |

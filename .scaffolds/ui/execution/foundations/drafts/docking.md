@@ -75,6 +75,7 @@ type DockTarget =
   | { kind: 'split'; node: NodeId; side: Side }                         // a new group beside a group or a pane
   | { kind: 'edge'; home: 'left' | 'right' | 'bottom'; index?: number } // into an edge container (a new group in it at index)
   | { kind: 'region'; side: Side }                                      // beside the main area's content
+  | { kind: 'band'; edge: Side }                                        // a band along an edge of the content (shell D10)
   | { kind: 'float'; rect: Rect };                                      // a window
 ```
 
@@ -111,8 +112,8 @@ Outline", "Window").
   the join. Its hit areas are the group's edges (a quarter of its size, 24–80 px) and its centre, as a fast path for a
   drop that does not aim.
 - **The content's compass** (the pointer over the main area): the same five guides over the content, its four splits
-  `region` (beside the content) and its centre **Window** (`float` at the pointer); a view that may not enter the
-  region shows only Window.
+  `region` (beside the content) and its centre **Window** (`float` at the pointer), and outside each split guide a
+  **band** guide (a band along that edge, shell D10); a view that may not enter the region shows only Window.
 - **Edge guides** (the shell's edges): a guide at the middle of the shell's left, right and bottom edges, a pictogram of
   a new column or a new bottom group, shown for the whole drag; its hit area a 32 px band along that edge.
 - **Tab strips**: an insertion caret between tabs (`tab`, at that index), the strip itself the hit area.

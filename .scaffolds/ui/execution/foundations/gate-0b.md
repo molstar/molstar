@@ -45,6 +45,15 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
 
 ## Questions
 
+### Bands (shell D10, asked by the authors at gate 0b: "we need a more generic concept for "over the canvas" thing
+(even though its a separate panel) like for the "sequence" in the viewer")
+
+30. A band replaces the region's `top` home and its `TopMode` (no other kind of part over the content's edge).
+    **Recommended**: yes.
+31. A band's default `over` (the content keeps its size, centres beside it) with `push` the other value. **Recommended**:
+    yes.
+32. The content's compass gives each edge a band guide outside its split guide. **Recommended**: yes.
+
 ### Docking
 
 1. Over the content's centre is the `over` zone, so a window comes only from a drop outside the shell. Keep, or keep
