@@ -18,6 +18,7 @@ import { type RailItem, type ShellModel } from './shell-model.js';
 import { railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
 import { BottomFoldButton, foldedPart } from './folds-view.js';
+import { Badge, badgedLabel } from './badge.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup } from './view-helpers.js';
 
 /**
@@ -95,7 +96,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           class={classes.railButton}
           data-rail-button=""
           data-tip-side="left"
-          aria-label={def.title}
+          aria-label={badgedLabel(t, def.title, def.badge)}
           data-tip={def.title}
           onClick={() => pressView(e.view!)}
           onContextMenu={(ev: MouseEvent) => {
@@ -111,6 +112,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           }}
         >
           <Icon name={def.icon} />
+          <Badge value={def.badge} />
         </button>
       ) as HTMLElement;
       watch([active, fit], () => {

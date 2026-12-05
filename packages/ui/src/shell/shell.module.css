@@ -556,6 +556,7 @@
 
 /* A labelled tab: its label never cut (styles §2); the open one its text, the others muted, an accent line under it. */
 .tab {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;

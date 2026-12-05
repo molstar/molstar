@@ -10,6 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
+import { Badge, badgedLabel } from './badge.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   drag,
@@ -635,11 +636,14 @@ export function Tabs(props: {
     <div class={classes.tabs} role="tablist">
       {props.views.map((ref) => {
         const def = shell.view(ref)!;
+        const label = def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref);
         return (
           <button
             type="button"
             role="tab"
             class={classes.tab}
+            // its badge read with its name (shell §2, badges)
+            aria-label={def.badge ? badgedLabel(shell.labels, label, def.badge) : undefined}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
             onClick={() => shell.select(ref, { by: 'person' })}
@@ -656,7 +660,8 @@ export function Tabs(props: {
             }}
           >
             <Icon name={def.icon} />
-            {def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref)}
+            {label}
+            <Badge value={def.badge} />
           </button>
         );
       })}

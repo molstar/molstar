@@ -10,7 +10,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Icon } from '../components/icon/icon.js';
 import { rovingFocus, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { Badge, type BadgeValue, badgeCount } from './badge.js';
+import { Badge, type BadgeValue, badgeCount, badgedLabel } from './badge.js';
 import { edgeHead } from './folds.js';
 import {
   dockedGroups,
@@ -96,7 +96,7 @@ export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boo
   );
 }
 
-/** A folded view's icon button (the rail's button at the edge's size), its title the tip. */
+/** A folded view's icon button (the rail's button at the edge's size), its title the tip, its badge on it. */
 function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => void }) {
   const def = props.shell.view(props.ref);
   if (!def) return null;
@@ -106,11 +106,12 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
       class={`${classes.railButton} ${classes.edgeButton}`}
       data-edge-button=""
       data-tip-side="right"
-      aria-label={def.title}
+      aria-label={badgedLabel(props.shell.labels, def.title, def.badge)}
       data-tip={def.title}
       onClick={props.onPress}
     >
       <Icon name={def.icon} />
+      <Badge value={def.badge} />
     </button>
   );
 }

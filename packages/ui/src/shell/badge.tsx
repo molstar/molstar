@@ -29,6 +29,17 @@ export function badgedName(labels: ShellLabels, title: string, v: BadgeValue): s
   return typeof v === 'number' && v !== 0 ? labels.badged(title, v) : title;
 }
 
+/** A button's name with its view's badge read with it (`badgedName`), following both; the title alone without a badge. */
+export function badgedLabel(
+  labels: ShellLabels,
+  title: string | ReadonlyState<string>,
+  badge: ReadonlyState<BadgeValue> | undefined,
+): string | ReadonlyState<string> {
+  if (!badge) return title;
+  if (typeof title === 'string') return derive(badge, (v) => badgedName(labels, title, v));
+  return derive([title, badge], (t, v) => badgedName(labels, t, v));
+}
+
 /**
  * The badge on a button (shell §3.2, §3.3; `--msui-shell-badge`): a pill in the accent at its top right, taking no
  * pointer, hidden from assistive tech (the button's name reads it).

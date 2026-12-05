@@ -652,6 +652,46 @@ describe('ShellView: Put back (shell §3.1, docking L2)', () => {
   });
 });
 
+describe('ShellView: badges (shell §2)', () => {
+  it('on a rail button, a tab and an edge button, a number read with the title; none for 0', () => {
+    const count = new State<number | string | undefined>(3);
+    const mark = new State<number | string | undefined>('new');
+    const m = mountShell(
+      [
+        probeView('home', { place: 'head', order: 0 }),
+        probeView('issues', { order: 1, badge: count }),
+        probeView('files', { home: 'left', order: 0, badge: mark }),
+        probeView('outline', { home: 'left', order: 1, badge: count }),
+      ],
+      {},
+      { viewMenu: false },
+    );
+    // the rail's button
+    const rail = m.q('nav button[aria-label="Issues, 3"]')!;
+    expect(rail.querySelector('[data-badge]')!.textContent).toBe('3');
+    expect(rail.getAttribute('data-tip')).toBe('Issues');
+    // a tab (the left group of two views: tabs)
+    m.shell.show('files');
+    flush();
+    const tabs = m.qa('[data-group="left"] [role="tab"]');
+    expect(tabs.map((t) => t.getAttribute('aria-label'))).toEqual(['Files', 'Outline, 3']);
+    expect(tabs[0].querySelector('[data-badge]')!.textContent).toBe('new');
+    expect(tabs[1].querySelector('[data-badge]')!.textContent).toBe('3');
+    // an edge button
+    m.shell.fold('left');
+    flush();
+    const edge = m.qa('[data-edge="left"] [data-edge-button]');
+    expect(edge.map((b) => b.getAttribute('aria-label'))).toEqual(['Files', 'Outline, 3']);
+    expect(edge[0].querySelector('[data-badge]')!.textContent).toBe('new');
+    // 0: no badge, the title alone
+    count.set(0);
+    flush();
+    expect(m.q('nav button[aria-label="Issues"]')!.querySelector('[data-badge]')).toBeNull();
+    expect(m.qa('[data-edge="left"] [data-edge-button]')[1].getAttribute('aria-label')).toBe('Outline');
+    m.dispose();
+  });
+});
+
 describe('ShellView: the bottom group folds to one button (shell §3.3)', () => {
   const views = () => [
     probeView('home', { place: 'head', order: 0 }),

@@ -559,6 +559,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   flex: none;
   display: flex;
+  position: relative;
 
   &:hover {
     color: var(--msui-text);
