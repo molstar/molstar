@@ -75,10 +75,22 @@ it. An app keeps its content, its tools, its views, its words and where it store
   `ref` in it, unfolding its column too when the group is under a folded one); `rest(group)` and `wake(group)` (the
   part's own); `reveal(ref)` (an action needs this view: it comes back if hidden, its group unfolds whoever folded it,
   it becomes the active view; a view in a window raises); `toggleFold(group)`.
-- **What a folded group draws**: to its edge, a strip 28 px wide (`--msui-shell-edge`, styles §8.1) on its side: a
-  vertical `toolbar` of its views' icon buttons, each with its `badge` (D5) and its title as the tip; to its header,
-  its 32 px header with its tabs (a tab unfolds the group on that view) and a fold button. A press on the edge's or the
-  header's empty part unfolds it. Only in desktop; compact has the sheet (shell §3.7).
+- **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece: a fold gives it
+  back its room and never adds a control that is already there):
+  - **The right column folds into the rail**: the rail is its edge already; folded, only the rail shows, its buttons
+    the column's views. Never a second strip beside the rail. Why: a 28 px strip beside the rail repeated its buttons
+    (gate 0b, the authors: "the "fold right" composes very weirdly").
+  - **The left column folds to its edge**: a strip 28 px wide (`--msui-shell-edge`, styles §8.1) at the shell's left: a
+    vertical `toolbar` of its views' icon buttons, each with its `badge` (D5) and its title as the tip.
+  - **The bottom group folds to one button**, never a band across the main area (`ShellOptions.bottomFold`): the
+    group's icon (`panel-bottom`, or its active view's) with the sum of its views' badges and their titles in its tip;
+    a press unfolds it on the view shown last. Where (configurable, both played at gate 0b): `rail` (default: a button
+    in the rail's foot section; the rail is where every folded thing lives, and nothing lies over the main area) or
+    `handle` (a small tab at the main area's bottom edge, at the group's start, in the stage's ink). Why: the authors:
+    "for the bottom fold .. should this collapse into a single icon instead? basically i would like the "canvas" to be
+    the "centerpiece" of the app".
+  - **A lower group in a column folds to its 32 px header** (its tabs and a fold button), inside its column.
+  - A press on an edge's empty part or a header's unfolds it. Only in desktop; compact has the sheet (shell §3.7).
 - **✕ and Remove**: a docked view's header has a fold button where it now has ✕ (shell §3.1, every frame has a ✕: a
   docked view's already folds its group); **Remove from layout** is a row of the view's menu (`close`: hidden, its
   place kept), and **Put back** rows for the hidden views stay in the rail's menu (shell §3.2) and become a command
@@ -139,7 +151,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
 - **Badges** (`ShellViewDef.badge?: ReadonlyState<number | string | undefined>`): a count or a short mark on the view's
   tab, its rail button and its edge button; a number is read out with the title ("Issues, 3"). Why a field: a count
   parsed from a title breaks on translated titles.
-- **The bottom group folds to its tab header** (D2); its tabs are in its views' `order`; a view with `visible` false
+- **The bottom group folds to one button** (D2: in the rail's foot, or a handle); its tabs are in its views' `order`; a view with `visible` false
   leaves it and comes back at its place.
 
 ### D6. The stage's chrome slots
@@ -207,7 +219,8 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   drawn while the app gives no items.
 - **Placements**: `beside` the content at its first side, 40 % of the region's width (right, left) or height (top,
   bottom) unless the view gives `region.size`; `over` inset 8 px, the content dimmed to 60 %.
-- **Bottom group**: 180 px; its header 32 px with its tabs.
+- **Bottom group**: 180 px, its tabs in a 32 px header; folded, one 24 px button in the rail's foot (or a 24 px handle at
+  the main area's bottom edge), the main area at full height.
 - **Corner stacks**: `max` 2, "N more" a ghost button at the stack's end.
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
   main area at least `MinMainSize` (shell §3.3), the toolbar line then at `one-menu`.
@@ -226,6 +239,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ShellOptions.docking` | `beside` | no app changes until it asks | `over` |
 | `ShellOptions.focusOnPress` | on in `over`, off in `beside` | keys reach the content after a click | on, off |
 | `ShellOptions.sizes` | left, right 340; bottom 180 | a column's and a strip's usual size | any px |
+| `ShellOptions.bottomFold` | `rail` | every folded thing on the rail, nothing over the main area | `handle` |
 | `--msui-shell-edge` | 28 px | an icon button and its inset | not built |
 | `ToolbarLine.viewMenuBelow` | 800 px | the view segment's room beside tools and options | any px |
 | `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |

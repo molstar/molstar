@@ -36,6 +36,12 @@ compose"": per-row boxes doubled where members met and fought the parent's edge.
 [menus-and-selection](drafts/menus-and-selection.md) M2 (how a selection is drawn: the picked row's fill only,
 contiguous members one block, a lit row the hover step, the focus ring on one row); MOCKS-SELECTION-2 plays it.
 
+The shell mock, played: "the "fold right" composes very weirdly" (a strip beside the rail repeating its buttons);
+"for the bottom fold .. should this collapse into a single icon instead? basically i would like the "canvas" to be the
+"centerpiece" of the app". Folded into [shell](drafts/shell.md) D2 (what a folded group draws: the right column into
+the rail, the left to its edge, the bottom to one button in the rail's foot or a handle, `bottomFold`); MOCKS-SHELL-2
+plays both places for the bottom's button.
+
 ## Questions
 
 ### Docking
