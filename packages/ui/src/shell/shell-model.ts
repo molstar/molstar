@@ -245,9 +245,9 @@ export class ShellModel {
     return this.#acts.locked;
   }
 
-  /** Whether the person may move a view: the layout not locked, and the view chosen (`moves`, or `moves: 'all'`). */
-  mayMove(ref: ViewRef): boolean {
-    return this.#acts.mayMove(ref);
+  /** Whether the person may move a view: not locked (unless `ignoreLock`), and the view chosen (`moves`, or `all`). */
+  mayMove(ref: ViewRef, ignoreLock = false): boolean {
+    return this.#acts.mayMove(ref, ignoreLock);
   }
 
   /** Opens one undo step of the person's over time (docking L2: a drag); returns its commit. It changes no rules. */

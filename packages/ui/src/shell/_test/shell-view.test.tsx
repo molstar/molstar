@@ -311,9 +311,11 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     expect(rows('notes')).toEqual(
       expect.arrayContaining(['Fold', 'Float', 'Dock right', 'Beside the main view', 'Remove from layout']),
     );
-    // locked: no layout row, no reset (folding and hiding are visibility)
+    // locked: no layout row, no reset (folding and hiding are visibility); a chosen view says why, one greyed row
     m.shell.locked.set(true);
-    expect(rows('notes')).toEqual(['Fold', 'Remove from layout']);
+    expect(rows('notes')).toEqual(['Fold', 'Remove from layout', 'The layout is locked']);
+    // a fixed view is the app's frame: silent
+    expect(rows('layers')).toEqual(['Fold', 'Remove from layout']);
     m.dispose();
   });
 

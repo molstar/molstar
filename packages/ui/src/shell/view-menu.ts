@@ -185,6 +185,10 @@ function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
 export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
+  // Locked: a chosen view says why it has no layout rows (a fixed view is the app's frame: silent)
+  if (ref && shell.locked.value && shell.mayMove(ref, true)) {
+    return [{ id: 'locked', label: t.layoutLocked, disabled: t.layoutLocked, run: () => {} }];
+  }
   if (ref && shell.mayMove(ref)) {
     const title = shell.view(ref)?.title ?? ref;
     items.push({

@@ -62,9 +62,9 @@ export class PersonActs {
     return { locked: this.locked.value, chosen, moves, person: true };
   }
 
-  /** Whether the person may move a view: the layout not locked, and the view chosen. */
-  mayMove(ref: ViewRef): boolean {
-    return !this.locked.value && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
+  /** Whether the person may move a view: the layout not locked (unless `ignoreLock`), and the view chosen. */
+  mayMove(ref: ViewRef, ignoreLock = false): boolean {
+    return (ignoreLock || !this.locked.value) && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
   }
 
   /** Why a close by `by` is refused (docking L2, a view the person cannot remove): only the person's is. */
