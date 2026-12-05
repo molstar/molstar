@@ -76,9 +76,9 @@ export interface KMeans3DOptions {
 
 /**
  * k-means (Lloyd's algorithm) from the given seed centres: each iteration assigns every point to
- * its exact nearest centre and moves each centre to the mean of its points. An empty cluster is
- * reseeded to the point farthest from its assigned centre, which moves into it (so several empty
- * in one pass get distinct points). Seeding is the caller's (a spatial binning gives both `k` and
+ * its exact nearest centre and moves each centre to the mean of its points. The empty clusters of a
+ * pass are reseeded to the points farthest from their assigned centres, one each, which move into
+ * them (distinct points; found in one scan for all of them). Seeding is the caller's (a spatial binning gives both `k` and
  * well-spread centres).
  */
 export async function kMeans3D(
@@ -169,51 +169,117 @@ function createLloyd(position: PositionData, seeds: Centroids3D, options: KMeans
       cy[c] = sums[c * 3 + 1] / counts[c];
       cz[c] = sums[c * 3 + 2] / counts[c];
     }
-    // empty clusters: each reseeded to the point farthest from its centre (this pass's means),
-    // which moves into it before the next empty one picks; never a cluster's only point, which
-    // would empty that one (one already passed stays empty with a stale centre)
-    for (let c = 0; c < k; ++c) {
-      if (counts[c] > 0) continue;
-      let farthestT = -1,
-        farthestDistSq = -1;
-      for (let t = 0; t < n; ++t) {
-        const a = assignment[t];
-        if (a < 0 || counts[a] <= 1) continue;
+    // empty clusters, in order: each reseeded to the next of the points farthest from their
+    // centres (this pass's means), which moves into it; never a cluster's only point, which would
+    // empty that one. The candidates come from one scan for all empty clusters (a scan per empty
+    // cluster is O(n k) a pass: 1M atoms at blobSize 4, 38 s); a round repeats only when a skipped
+    // candidate left clusters empty
+    let empty = 0;
+    for (let c = 0; c < k; ++c) if (counts[c] === 0) empty++;
+    let nextEmpty = 0;
+    while (empty > 0) {
+      const m = farthestPoints(empty);
+      if (m === 0) break; // no cluster with a point to spare
+      for (let j = 0; j < m && empty > 0; ++j) {
+        const t = candT[j];
+        const from = assignment[t];
+        if (counts[from] <= 1) continue;
+        while (counts[nextEmpty] > 0) nextEmpty++;
+        const c = nextEmpty;
         const i = ia === undefined ? i0 + t : ia[t];
-        const dx = x[i] - cx[a],
-          dy = y[i] - cy[a],
-          dz = z[i] - cz[a];
-        const dSq = dx * dx + dy * dy + dz * dz;
-        if (dSq > farthestDistSq) {
-          farthestDistSq = dSq;
-          farthestT = t;
-        }
-      }
-      if (farthestT < 0) break; // no cluster with a point to spare
-      const i = ia === undefined ? i0 + farthestT : ia[farthestT];
-      const from = assignment[farthestT];
-      counts[from]--;
-      sums[from * 3] -= x[i];
-      sums[from * 3 + 1] -= y[i];
-      sums[from * 3 + 2] -= z[i];
-      if (counts[from] > 0) {
+        counts[from]--;
+        sums[from * 3] -= x[i];
+        sums[from * 3 + 1] -= y[i];
+        sums[from * 3 + 2] -= z[i];
         cx[from] = sums[from * 3] / counts[from];
         cy[from] = sums[from * 3 + 1] / counts[from];
         cz[from] = sums[from * 3 + 2] / counts[from];
+        assignment[t] = c;
+        counts[c] = 1;
+        sums[c * 3] = x[i];
+        sums[c * 3 + 1] = y[i];
+        sums[c * 3 + 2] = z[i];
+        cx[c] = x[i];
+        cy[c] = y[i];
+        cz[c] = z[i];
+        empty--;
+        // a point moved at distance 0 (fewer distinct points than clusters) changes no centre: not
+        // a change, or the pass would never converge
+        if (candD[j] > 0) changed = true;
       }
-      assignment[farthestT] = c;
-      counts[c] = 1;
-      sums[c * 3] = x[i];
-      sums[c * 3 + 1] = y[i];
-      sums[c * 3 + 2] = z[i];
-      cx[c] = x[i];
-      cy[c] = y[i];
-      cz[c] = z[i];
-      // a point moved at distance 0 (fewer distinct points than clusters) changes no centre: not a
-      // change, or the pass would never converge
-      if (farthestDistSq > 0) changed = true;
     }
     return changed;
+  };
+
+  // the reseed's candidates, farthest first (ties: the lower ordinal first)
+  let candT = new Int32Array(0),
+    candD = new Float64Array(0);
+  /**
+   * The `m` points farthest from their cluster's centre among clusters of 2 or more points, into
+   * `candT`/`candD` sorted farthest first; returns how many (fewer when fewer points qualify). A
+   * min-heap of size `m` (a binary heap on the typed arrays, inlined: `util/fibonacci-heap` allocates
+   * a node per entry), so one scan is O(n log m).
+   */
+  const farthestPoints = (m: number) => {
+    if (candT.length < m) {
+      candT = new Int32Array(m);
+      candD = new Float64Array(m);
+    }
+    // the root holds the nearest kept candidate: a smaller distance, or the same and a later ordinal
+    const less = (a: number, b: number) => candD[a] < candD[b] || (candD[a] === candD[b] && candT[a] > candT[b]);
+    const swap = (a: number, b: number) => {
+      const t = candT[a];
+      candT[a] = candT[b];
+      candT[b] = t;
+      const d = candD[a];
+      candD[a] = candD[b];
+      candD[b] = d;
+    };
+    const siftDown = (root: number, size: number) => {
+      for (;;) {
+        const l = 2 * root + 1,
+          r = l + 1;
+        let low = root;
+        if (l < size && less(l, low)) low = l;
+        if (r < size && less(r, low)) low = r;
+        if (low === root) return;
+        swap(root, low);
+        root = low;
+      }
+    };
+    let size = 0;
+    for (let t = 0; t < n; ++t) {
+      const a = assignment[t];
+      if (a < 0 || counts[a] <= 1) continue;
+      const i = ia === undefined ? i0 + t : ia[t];
+      const dx = x[i] - cx[a],
+        dy = y[i] - cy[a],
+        dz = z[i] - cz[a];
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (size < m) {
+        // sift up
+        let j = size++;
+        candT[j] = t;
+        candD[j] = dSq;
+        while (j > 0) {
+          const parent = (j - 1) >> 1;
+          if (!less(j, parent)) break;
+          swap(j, parent);
+          j = parent;
+        }
+      } else if (dSq > candD[0]) {
+        // a later ordinal at an equal distance loses the tie: kept out
+        candT[0] = t;
+        candD[0] = dSq;
+        siftDown(0, size);
+      }
+    }
+    // heap sort: popping the nearest to the end leaves the farthest first
+    for (let end = size - 1; end > 0; --end) {
+      swap(0, end);
+      siftDown(0, end);
+    }
+    return size;
   };
 
   return { step, result: { assignment, k, centroids } as Clustering3D };
@@ -230,14 +296,11 @@ export interface EMeans3DOptions {
   batches?: number;
   /** the initial step (the weight of a batch's mean in a centre's running average), in (0, 1], cosine-decayed to a tenth */
   alpha0?: number;
-  /** a cluster that got no point for a whole epoch and whose running count is below this fraction of the mean is revived */
-  reviveFraction?: number;
   /**
-   * revival runs every this many batches, and at the end of each epoch but the last; a cluster is
-   * dead only after a whole epoch without a point, so the periodic runs matter from the second
-   * epoch on (with 3 or more epochs: there is no revival in the last)
+   * at the end of each epoch but the last, a cluster that got no point in that epoch and whose
+   * running count is below this fraction of the mean is revived
    */
-  reviveEvery?: number;
+  reviveFraction?: number;
   /** the seed of the batches and the revival directions */
   seed?: number;
 }
@@ -246,7 +309,6 @@ export const DefaultEMeans3DOptions = {
   batches: 32,
   alpha0: 0.6,
   reviveFraction: 0.1,
-  reviveEvery: 5,
   seed: 42,
 };
 
@@ -254,11 +316,14 @@ export const DefaultEMeans3DOptions = {
  * e-means (Bessa et al., "e-means: outperforming k-means (in one-tenth the epochs)", arXiv
  * 2611.09501) from the given seed centres: a mini-batch k-means whose centres are running averages
  * `S_j / N_j` of the points assigned to them, updated once per batch with a step that decays over
- * the run (cosine, `alpha0` to a tenth of it). A cluster that no point chose for a whole epoch is
- * revived by splitting one of the largest clusters. Only such dead ones: a small cluster that
- * merely misses batches (an isolated ligand, an ion; most clusters at small `blobSize`) is real,
- * and moving it next to a large one would leave its points to a far centre. The paper seeds at random, which needs more epochs; a spatial
- * binning seeds better.
+ * the run (cosine, `alpha0` to a tenth of it). A cluster that no point chose in an epoch is
+ * revived at the epoch's end by splitting one of the largest clusters. Only such dead ones: a
+ * small cluster that merely misses batches (an isolated ligand, an ion; most clusters at small
+ * `blobSize`) is real, and moving it next to a large one would leave its points to a far centre.
+ * Only at epoch ends: batches are redrawn each epoch, so a cluster of one point can go almost two
+ * epochs between batches that hold it (its point early in one epoch, late in the next), and a
+ * window of an epoch's batches checked mid-epoch revives it. The paper seeds at random, which
+ * needs more epochs; a spatial binning seeds better.
  *
  * Measured on whole structures' atoms (1k to 1M, seeded from 30 Å bins), in mean squared
  * point-to-centre distance: 2 epochs come within 1-3% of the k-means optimum (Lloyd run to
@@ -282,7 +347,6 @@ export async function eMeans3D(
   // `??`, not a spread: an option given as `undefined` keeps its default
   const alpha0 = options.alpha0 ?? DefaultEMeans3DOptions.alpha0;
   const reviveFraction = options.reviveFraction ?? DefaultEMeans3DOptions.reviveFraction;
-  const reviveEvery = options.reviveEvery ?? DefaultEMeans3DOptions.reviveEvery;
   const seed = options.seed ?? DefaultEMeans3DOptions.seed;
   const { indices, x, y, z } = position;
   const n = OrderedSet.size(indices);
@@ -377,8 +441,7 @@ export async function eMeans3D(
         S[c * 3 + 2] = gamma * S[c * 3 + 2] + alpha * batchSum[c * 3 + 2];
       }
 
-      const reviveNow = (step + 1) % reviveEvery === 0 || b === batches - 1;
-      if (reviveNow && epoch < epochs - 1) {
+      if (b === batches - 1 && epoch < epochs - 1) {
         reviveClusters(S, N, k, reviveFraction, random, lastSeen, step, batches, revival);
       }
       readCentroids();
@@ -405,7 +468,7 @@ function startingAssignment(n: number, initial?: InitialAssignment) {
 }
 
 /**
- * Revives each dead cluster (no point for the last `window` steps, a whole epoch) whose running
+ * Revives each dead cluster (no point for the last `window` steps: the epoch that ends) whose running
  * count is below `fraction` of the mean: one of the largest clusters is split in two, half its
  * count each, centres 1 Å either side of its own along a random direction (the paper follows
  * Faiss's split, a relative perturbation, which in 3D world coordinates would scale with the

@@ -278,6 +278,18 @@ describe('non-finite points and options', () => {
     expect(placed.size).toBe(3);
   });
 
+  it('reseeds past a candidate whose cluster it would empty', () => {
+    // a cluster of two far-apart points (the two farthest, but only one to spare) and a tight clump
+    const x = Float64Array.of(-50, 50, ...Array.from({ length: 10 }, (_, j) => 200 + j * 0.01));
+    const p = { x, y: new Float64Array(12), z: new Float64Array(12), indices: OrderedSet.ofBounds(0, 12) };
+    const seeds = { x: Float64Array.of(0, 200, 1000, 2000), y: new Float64Array(4), z: new Float64Array(4) };
+    const r = kMeans3DSync(p, seeds, { iterations: 1 });
+    const counts = new Int32Array(4);
+    for (const a of r.assignment) counts[a]++;
+    for (const c of counts) expect(c).toBeGreaterThan(0);
+    expect(r.assignment[0]).not.toBe(r.assignment[1]);
+  });
+
   it('e-means keeps finite centres at a step of 1, and an option given as undefined keeps its default', async () => {
     const p = cloud(3000, 15);
     const seeds = seedsOf(p, 200);
@@ -288,7 +300,6 @@ describe('non-finite points and options', () => {
       epochs: 2,
       alpha0: undefined,
       reviveFraction: undefined,
-      reviveEvery: undefined,
       seed: undefined,
       batches: undefined,
     });
@@ -344,5 +355,24 @@ describe('non-finite points and options', () => {
     for (let i = 0; i < 20000; ++i) if (r.assignment[i] === label) shared++;
     expect(shared).toBe(0);
     expect(r.centroids.x[label]).toBeGreaterThan(105);
+  });
+
+  it('e-means keeps an isolated point in a cluster of its own over several epochs', async () => {
+    // batches are redrawn each epoch: a one-point cluster can go almost two epochs between batches
+    // that hold it, which is not dead
+    const p0 = cloud(3000, 17);
+    const n = 3001;
+    const x = Float64Array.of(...p0.x, 300),
+      y = Float64Array.of(...p0.y, 50),
+      z = Float64Array.of(...p0.z, 50);
+    const p = { x, y, z, indices: OrderedSet.ofBounds(0, n) };
+    const s = seedsOf(p0, 20);
+    const seeds = { x: Float64Array.of(...s.x, 300), y: Float64Array.of(...s.y, 50), z: Float64Array.of(...s.z, 50) };
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const r = await eMeans3D(ctx, p, seeds, { epochs: 5, seed });
+      expect(r.assignment[3000]).toBe(20);
+      expect(r.centroids.x[20]).toBeCloseTo(300, 6);
+      for (let t = 0; t < 3000; ++t) expect(r.assignment[t]).not.toBe(20);
+    }
   });
 });
