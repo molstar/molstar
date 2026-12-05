@@ -462,8 +462,64 @@ describe('ShellView: what a folded group draws (shell §3.3)', () => {
   });
 });
 
-describe('ShellView: a group with nowhere to fold to', () => {
-  it('a press on its open tab does nothing: the group and its body stay', () => {
+describe('ShellView: the left column folds to its edge (shell §3.3)', () => {
+  const views = () => [
+    probeView('home', { place: 'head', order: 0 }),
+    probeView('files', { home: 'left', order: 0 }),
+    probeView('outline', { home: 'left', order: 1 }),
+  ];
+  const edge = (m: ReturnType<typeof mountShell>) => m.q('[data-edge="left"]');
+  const edgeButtons = (m: ReturnType<typeof mountShell>) =>
+    m.qa('[data-edge="left"] [data-edge-button]').map((b) => b.getAttribute('aria-label'));
+
+  it('a group at the left folds to a strip of its views’ buttons; a button or the strip’s own part unfolds it', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('files');
+    flush();
+    expect(edge(m)).toBeNull();
+    m.shell.fold('left');
+    flush();
+    expect(edge(m)!.getAttribute('role')).toBe('toolbar');
+    expect(edge(m)!.getAttribute('aria-orientation')).toBe('vertical');
+    expect(edgeButtons(m)).toEqual(['Files', 'Outline']);
+    expect(edge(m)!.querySelector('[data-edge-button]')!.getAttribute('data-tip')).toBe('Files');
+    expect(m.groupNode('left')!.getAttribute('data-shown')).toBe('false');
+    m.qa<HTMLButtonElement>('[data-edge="left"] [data-edge-button]')[1].click();
+    flush();
+    expect(edge(m)).toBeNull();
+    expect(m.frame('outline')).not.toBeNull();
+    expect(findView(m.shell.layout.value, 'outline')!.group.active).toBe('outline');
+    m.shell.fold('left');
+    flush();
+    edge(m)!.click();
+    flush();
+    expect(edge(m)).toBeNull();
+    expect(m.groupNode('left')!.getAttribute('data-shown')).not.toBe('false');
+    m.dispose();
+  });
+
+  it('a column of two groups folds whole: the lower group’s views too, a hairline between the groups', () => {
+    const m = mountShell(views(), {}, { viewMenu: false });
+    m.shell.show('files');
+    m.shell.move('outline', { kind: 'edge', home: 'left', index: 1 });
+    const lower = findView(m.shell.layout.value, 'outline')!.group.id;
+    expect(lower).not.toBe('left');
+    m.shell.fold('left');
+    flush();
+    expect(m.qa('[data-edge="left"] [data-edge-group]').map((g) => g.getAttribute('data-edge-group'))).toEqual([
+      'left',
+      lower,
+    ]);
+    expect(m.groupNode(lower)!.getAttribute('data-shown')).toBe('false');
+    m.qa<HTMLButtonElement>('[data-edge="left"] [data-edge-button]')[1].click();
+    flush();
+    expect(edge(m)).toBeNull();
+    expect(m.frame('outline')).not.toBeNull();
+    expect(m.frame('files')).not.toBeNull();
+    m.dispose();
+  });
+
+  it('a press on the open tab of a group left of the main area folds it to its edge (every group folds)', () => {
     const m = mountShell(
       [
         probeView('home', { place: 'head', order: 0 }),
@@ -481,12 +537,10 @@ describe('ShellView: a group with nowhere to fold to', () => {
     const tab = m
       .qa<HTMLButtonElement>(`[data-group="${id}"] [role="tab"]`)
       .find((b) => b.getAttribute('aria-selected') === 'true')!;
-    expect(m.frame('layers')).not.toBeNull();
     tab.click();
     flush();
-    expect(m.groupNode(id)?.getAttribute('data-shown')).not.toBe('false');
-    expect(m.frame('layers')).not.toBeNull();
-    expect(m.frame('layers')!.querySelector('[data-probe="layers"]')).not.toBeNull();
+    expect(m.groupNode(id)?.getAttribute('data-shown')).toBe('false');
+    expect(edgeButtons(m)).toEqual(['Layers', 'Inspect']);
     m.dispose();
   });
 });

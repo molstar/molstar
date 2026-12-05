@@ -36,6 +36,12 @@ export interface ShellLabels {
   readonly compactBar: string;
   /** The file drop's overlay (`ShellView`'s `dropFormats` goes under it). */
   readonly dropFiles: string;
+  /** Folds (shell §3.3): the left edge's toolbar, a header's fold button, ⋯'s Fold row. */
+  readonly foldedViews: string;
+  readonly foldGroup: (title: string) => string;
+  readonly fold: string;
+  /** A view and its badge's count, read together (shell §2, badges: "Issues, 3"). */
+  readonly badged: (title: string, count: number) => string;
   /** A frame's ✕ and its ⋯ button. */
   readonly close: (title: string) => string;
   readonly layoutMenu: (title: string) => string;
@@ -62,6 +68,9 @@ export interface ShellLabels {
   /** Into an open window, named by its view's title. */
   readonly moveToWindow: (title: string) => string;
   readonly hide: string;
+  /** ⋯'s close row (docking L2: hidden in place), and a hidden view's row back (shell §3.2, Put back). */
+  readonly removeFromLayout: string;
+  readonly putBack: (title: string) => string;
   readonly showView: (title: string) => string;
   readonly hideRail: string;
   readonly resetLayout: string;
@@ -98,6 +107,9 @@ export interface ShellLabels {
   readonly paneClosedMessage: string;
   readonly resetLayoutTitle: string;
   readonly layoutResetMessage: string;
+  /** `view.show` (a hidden view put back, a view shown by its ref): its title, why it cannot run. */
+  readonly showViewTitle: string;
+  readonly noSuchView: string;
   /** `view.undo-layout` (docking L2, Undo): its title, what it says back, why it cannot run. */
   readonly undoLayout: string;
   readonly layoutUndoneMessage: string;
@@ -121,6 +133,10 @@ export const DefaultShellLabels: ShellLabels = {
   cancel: 'Cancel',
   compactBar: 'Views',
   dropFiles: 'Drop files to open them',
+  foldedViews: 'Folded views',
+  foldGroup: (title) => `Fold ${title}`,
+  fold: 'Fold',
+  badged: (title, count) => `${title}, ${count}`,
   close: (title) => `Close ${title}`,
   layoutMenu: (title) => `${title}: layout`,
   back: (title) => `Back to ${title}`,
@@ -141,6 +157,8 @@ export const DefaultShellLabels: ShellLabels = {
   dockRight: 'Dock right',
   moveToWindow: (title) => `Move to the ${title} window`,
   hide: 'Hide',
+  removeFromLayout: 'Remove from layout',
+  putBack: (title) => `Put back ${title}`,
   showView: (title) => `Show ${title}`,
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',
@@ -174,6 +192,8 @@ export const DefaultShellLabels: ShellLabels = {
   paneClosedMessage: 'Pane closed',
   resetLayoutTitle: 'Reset the layout',
   layoutResetMessage: 'Layout reset',
+  showViewTitle: 'Show a view',
+  noSuchView: 'No such view',
   undoLayout: 'Undo the layout change',
   layoutUndoneMessage: 'Layout change undone',
   nothingToUndo: 'No layout change to undo',

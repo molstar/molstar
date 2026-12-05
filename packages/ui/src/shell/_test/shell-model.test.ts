@@ -17,7 +17,6 @@ import {
   RightGroup,
   railGroup,
   rightColumn,
-  setGroupState,
   stacked,
 } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
@@ -69,28 +68,25 @@ describe('ShellModel', () => {
     expect(railGroup(s.layout.value)!.active).toBe('layers');
   });
 
-  it('a group with nowhere to fold to does not fold: a press does nothing, fold is refused, a restore unfolds it', () => {
+  it('every docked group folds: a group left of the main area folds, a restore keeps it folded', () => {
     const s = shell();
-    // `layers` alone in a group left of the main area: no rail strip, no open group beside it to fold to
     s.move('layers', { kind: 'split', node: 'main', side: 'left' });
     s.show('layers');
     const id = findView(s.layout.value, 'layers')!.group.id;
     expect(id).not.toBe(RightGroup);
-    const before = s.layout.value;
     s.select('layers');
-    expect(s.layout.value).toBe(before);
-    s.fold(id);
-    expect(s.layout.value).toBe(before);
-    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
-    // a stored layout that holds it folded comes back unfolded
-    const stored = setGroupState(before, id, 'layers', { by: 'person' });
-    expect(findView(stored, 'layers')!.group.fold?.by).toBe('person');
+    expect(findView(s.layout.value, 'layers')!.group.fold).toEqual({ by: 'person' });
+    const stored = s.save();
+    s.unfold(id);
     expect(s.restore(stored)).toBe(true);
-    expect(findView(s.layout.value, 'layers')!.group.fold).toBeUndefined();
-    // the rail's group still folds, and a group under another folds to its header
-    s.select('home');
-    s.select('home');
-    expect(railGroup(s.layout.value)!.fold?.by).toBe('person');
+    expect(findView(s.layout.value, 'layers')!.group.fold).toEqual({ by: 'person' });
+    // a lower group folds on its own, to its header
+    s.show('home');
+    s.splitBelow('settings');
+    const lower = findView(s.layout.value, 'settings')!.group.id;
+    s.fold(lower);
+    expect(findView(s.layout.value, 'settings')!.group.fold).toEqual({ by: 'person' });
+    expect(railGroup(s.layout.value)!.fold).toBeUndefined();
   });
 
   it('fold by the person from open only; unfold with a view, whoever folded it; toggleFold', () => {

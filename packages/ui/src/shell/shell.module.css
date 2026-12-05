@@ -16,6 +16,7 @@
   --msui-shell-head-row: var(--msui-shell-button);
   --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit)); /* 8: the splitter's hit area, over the hairline */
+  --msui-shell-edge: calc(7 * var(--msui-unit)); /* 28: a column folded to its edge (styles §8.1, shell §3.3) */
   /* The shell's hairlines: half a line (styles §8.1). Its parts are told apart by their surfaces first; a line only
      where two of one surface meet (the column and the rail, the rail's sections). */
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
@@ -393,6 +394,53 @@
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-shell-caption);
+}
+
+/* The left column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a
+   press on its own part unfolds it. */
+.edge {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: var(--msui-shell-edge);
+  min-height: 0;
+  padding-block: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset -1px 0 0 var(--msui-shell-line);
+  cursor: pointer;
+}
+
+.edgeGroup {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--msui-space-1);
+
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      height: 1px;
+      background: var(--msui-shell-line);
+    }
+  }
+}
+
+/* An edge's button: the rail's button at the edge's size (24, its 16px icon). */
+.edgeButton {
+  position: relative;
+  width: calc(6 * var(--msui-unit));
+  height: calc(6 * var(--msui-unit));
+  cursor: default;
 }
 
 /* The windows' layer over the main area: it lets the pointer through, its windows do not. */

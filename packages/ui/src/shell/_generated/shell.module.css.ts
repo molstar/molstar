@@ -20,6 +20,9 @@ export const classes = {
   'drop': 'msui-shell-drop',
   'dropFormats': 'msui-shell-dropFormats',
   'dropText': 'msui-shell-dropText',
+  'edge': 'msui-shell-edge',
+  'edgeButton': 'msui-shell-edgeButton',
+  'edgeGroup': 'msui-shell-edgeGroup',
   'grip': 'msui-shell-grip',
   'group': 'msui-shell-group',
   'layout': 'msui-shell-layout',
@@ -67,6 +70,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-shell-head-row: var(--msui-shell-button);
   --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit));
+  --msui-shell-edge: calc(7 * var(--msui-unit));
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
   background: var(--msui-bg);
   width: 100%;
@@ -401,6 +405,50 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-shell-caption);
+}
+
+.msui-shell-edge {
+  width: var(--msui-shell-edge);
+  min-height: 0;
+  padding-block: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset -1px 0 0 var(--msui-shell-line);
+  cursor: pointer;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  display: flex;
+}
+
+.msui-shell-edgeGroup {
+  align-self: stretch;
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex-direction: column;
+  display: flex;
+  position: relative;
+
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &:before {
+      content: "";
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      background: var(--msui-shell-line);
+      height: 1px;
+      position: absolute;
+    }
+  }
+}
+
+.msui-shell-edgeButton {
+  width: calc(6 * var(--msui-unit));
+  height: calc(6 * var(--msui-unit));
+  cursor: default;
+  position: relative;
 }
 
 .msui-shell-windows {

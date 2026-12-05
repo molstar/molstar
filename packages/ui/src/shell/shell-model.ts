@@ -23,7 +23,6 @@ import {
   setRail,
   setWindowRect,
   type ShellLayout,
-  unfoldStranded,
   validateLayout,
   type ViewRef,
 } from './layout.js';
@@ -373,7 +372,7 @@ export class ShellModel {
   readonly #apply = (l: ShellLayout): void => {
     this.#sizing.reset();
     const views = [...this.#views.value.values()];
-    this.#setLayout(this.#sizing.clampSizes(unfoldStranded(placeMissing(this.#placement, l, views))));
+    this.#setLayout(this.#sizing.clampSizes(placeMissing(this.#placement, l, views)));
   };
 
   /** The default layout: every view at its home, nothing hidden, no windows, the rail shown (the person's: unlocked). */

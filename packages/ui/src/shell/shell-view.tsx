@@ -34,6 +34,7 @@ import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
 import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
+import { LeftEdge } from './folds-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -288,6 +289,7 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   dock.style.position = 'relative';
   return (
     <>
+      <LeftEdge shell={shell} expanded={shell.expanded} />
       {dock}
       <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
       <Show
