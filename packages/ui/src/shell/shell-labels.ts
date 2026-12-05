@@ -89,7 +89,6 @@ export interface ShellLabels {
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
-  readonly noPlaces: string;
   readonly besideMain: string;
   readonly belowMain: string;
   readonly aboveMain: string;
@@ -223,7 +222,6 @@ export const DefaultShellLabels: ShellLabels = {
   moveBesideContent: 'Beside the content',
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
-  noPlaces: 'No place to move to',
   besideMain: 'Beside the main view',
   belowMain: 'Below the main view',
   aboveMain: 'Above the main view',

@@ -786,16 +786,32 @@ Every word the shell shows or says (its chrome, its menus, its commands, the ful
 `railViews`, `railTools`, never their internal names) is in `ShellLabels`; `DefaultShellLabels` is English. Strings, or
 functions for those with a title in them (`close(title)`, `moveToWindow(title)`). The app passes `ShellOptions.labels`
 (a `Partial`), merged once in the model (`shell.labels`, frozen), so the view, `viewMenu` / `paneMenu` / `railMenu` and
-`shellCommands` read the same words, headless too. A refused move says why in them (`cannotMove(title)`,
-`standsAlone(title)`, `layoutLocked`); undo has `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; the resets have
-`resetLocationTitle`, `locationResetMessage(title)`, `atHome(title)`, `layoutsTitle`, `layoutAppliedMessage(label)`,
-`layoutResetMessage`, `layoutUnchanged`, `noSuchView`, `noSuchLayout` (a named layout's own label is the app's); folds
-have `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
-`badged(title, count)`, `removeFromLayout`, `putBack(title)`, `putBackMenu`, `showViewTitle`; the drag's targets are
-named in them (`dockSplit`, `dockJoin`, `dockJoinBefore`, `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`,
-`dockWindow`; a dragged group `dockGroup`: "Files and 2 more"; `dockTooSmall`), and what a drop says (`moved`,
-`windowMoved`, `moveCancelled`, `dockNowhere`). Why: the shell is a base library; an app in another language replaces
-its words without forking it. A view's own words are the view's. Search aliases of the commands stay English.
+`shellCommands` read the same words, headless too. A view's own words are the view's. Search aliases of the commands
+stay English. Why: the shell is a base library; an app in another language replaces its words without forking it. Every
+key is named here (`shell-model.test.ts` checks it), by what it says:
+
+- **Chrome**: `workspace`, `workspaceRole`, `mainArea`, `mainTitle`, `resize`, `rail`, `railViews`, `railTools`, `more`,
+  `hideViews`, `showViews`, `window`, `cancel`, `compactBar`, `dropFiles`, `close(title)`, `layoutMenu(title)`,
+  `back(title)`, `fullscreenUnavailable`, `fullscreenNoApi`, `fullscreenNotAllowed`.
+- **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
+  `badged(title, count)`.
+- **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,
+  `float`, `splitBelow`, `splitRight`, `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`,
+  `removeFromLayout`, `putBack(title)`, `putBackMenu`, `hideRail`, `besideMain`, `belowMain`, `aboveMain`,
+  `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`,
+  `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`,
+  `moveBesideContent`.
+- **Why a move is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`.
+- **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
+  `noBack`; `expandTitle`, `expandedMessage`, `notExpandedMessage`; `fullscreenTitle`; `toggleRailTitle`,
+  `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `maximizedMessage`, `allPanesMessage`, `onePane`;
+  `gridTitle`, `gridMessage`; `closePaneTitle`, `nothingToClose`, `paneClosedMessage`; `showViewTitle`;
+  `resetLayoutTitle`, `layoutResetMessage`; `resetLocationTitle`, `locationResetMessage(title)`, `atHome(title)`,
+  `noSuchView`; `layoutsTitle`, `layoutAppliedMessage(label)`, `noSuchLayout` (a named layout's own label is the app's),
+  `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
+- **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
+  `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`; a dragged group `dockGroup` ("Files and 2
+  more"); `dockTooSmall`; and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 
