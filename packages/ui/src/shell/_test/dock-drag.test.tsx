@@ -35,6 +35,7 @@ function groupBox(l: ShellLayout, id: string): Rect {
     return below.fold ? R(620, 0, 340, 568) : R(620, 0, 340, 300);
   }
   if (inRegion(l, id)) return R(500, 0, 120, 600);
+  if (id === 'bottom') return R(240, 400, 380, 200);
   return R(0, 0, 240, 600);
 }
 
@@ -46,6 +47,11 @@ function geometry(m: () => Mounted) {
       if (el.matches('[data-msui-shell]')) return Shell;
       // The overlay, hidden until a drag starts: no box of its own (it is drawn relative to the shell's).
       if (el.matches('[data-msui-dock]')) return Zero;
+      // A folded part's group is not drawn (its edge, its button or the rail shows instead).
+      if (el.closest('[data-shown="false"]')) return Zero;
+      // The left edge strip; the folded bottom's button in the rail's foot.
+      if (el.matches('[data-edge="left"], [data-edge-group]')) return R(0, 0, 32, 600);
+      if (el.matches('[data-bottom-fold]')) return R(960, 560, 40, 32);
       if (el.matches('[data-msui-shell-main], [data-pane="content"]')) return Main;
       if (el.matches('nav')) return R(960, 0, 40, 600);
       if (el.matches('[data-rail-button]')) {
@@ -54,7 +60,9 @@ function geometry(m: () => Mounted) {
       }
       if (el.matches('[data-node]')) {
         const id = el.getAttribute('data-node')!;
-        return l.windows.some((w) => w.group.id === id) || id.startsWith('g') || id === 'left' || id === 'right'
+        return l.windows.some((w) => w.group.id === id) ||
+          id.startsWith('g') ||
+          ['left', 'right', 'bottom'].includes(id)
           ? groupBox(l, id)
           : Zero;
       }
@@ -87,13 +95,18 @@ afterEach(() => {
 });
 
 /** Files and Properties at the left, Notes and Outline in the rail's group; every view moves unless said. */
-function mount(options: ShellOptions = { moves: 'all' }, extra: Record<string, Partial<ShellViewDef>> = {}): Mounted {
+function mount(
+  options: ShellOptions = { moves: 'all' },
+  extra: Record<string, Partial<ShellViewDef>> = {},
+  more: ReturnType<typeof probeView>[] = [],
+): Mounted {
   const m = mountShell(
     [
       probeView('files', { home: 'left', ...extra.files }),
       probeView('properties', { home: 'left', ...extra.properties }),
       probeView('notes', extra.notes),
       probeView('outline', extra.outline),
+      ...more,
     ],
     options,
   );
@@ -357,13 +370,14 @@ describe('dock-drag: a window’s header', () => {
 });
 
 describe('dock-drag: folded parts', () => {
-  /** Outline in a lower group of the right column, folded to its header (620–960 × 568–600). */
-  function folded() {
+  /** Outline in a lower group of the right column, folded to its header (620–960 × 568–600): the person's or the part's. */
+  function folded(by: 'person' | 'part' = 'person') {
     vi.useFakeTimers();
     const m = mount();
     m.shell.splitBelow('outline');
     const lower = groupOf(m, 'outline').id;
-    m.shell.fold(lower);
+    if (by === 'part') m.shell.rest(lower);
+    else m.shell.fold(lower);
     flush();
     expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
     return { m, lower };
@@ -409,6 +423,72 @@ describe('dock-drag: folded parts', () => {
     expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
+  });
+  const foldOf = (m: Mounted, id: string) => findGroup(m.shell.layout.value, id)?.group.fold;
+  const move = (m: Mounted, el: HTMLElement, x: number, y: number) => {
+    el.dispatchEvent(pointer('pointermove', x, y));
+    flushFrame();
+  };
+  const escape = () =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+  it('a fold the part made comes back as the part’s, not the person’s', () => {
+    const { m, lower } = folded('part');
+    expect(foldOf(m, lower)).toEqual({ by: 'part' });
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [790, 584], false);
+    vi.advanceTimersByTime(500);
+    expect(foldOf(m, lower)).toBeUndefined();
+    move(m, t, 430, 300);
+    expect(foldOf(m, lower)).toEqual({ by: 'part' });
+    // At the drag's end too.
+    move(m, t, 790, 584);
+    vi.advanceTimersByTime(500);
+    expect(foldOf(m, lower)).toBeUndefined();
+    escape();
+    expect(foldOf(m, lower)).toEqual({ by: 'part' });
+  });
+
+  it('the left edge strip, rested on, unfolds its column; leaving the column folds it back', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    m.shell.fold('left');
+    flush();
+    expect(m.q('[data-edge-group="left"]')).not.toBeNull();
+    const b = railButton(m, 'Notes');
+    const r = b.getBoundingClientRect();
+    drag(m, b, [r.left + 20, r.top + 16], [16, 300], false);
+    vi.advanceTimersByTime(499);
+    expect(foldOf(m, 'left')).toEqual({ by: 'person' });
+    vi.advanceTimersByTime(1);
+    expect(foldOf(m, 'left')).toBeUndefined();
+    // Anywhere in the column keeps it open; the main area folds it back as it was.
+    move(m, b, 200, 300);
+    expect(foldOf(m, 'left')).toBeUndefined();
+    move(m, b, 430, 300);
+    expect(foldOf(m, 'left')).toEqual({ by: 'person' });
+    escape();
+    expect(foldOf(m, 'left')).toEqual({ by: 'person' });
+  });
+
+  it('the folded bottom’s button, rested on, unfolds the bottom group; leaving it folds it back', () => {
+    vi.useFakeTimers();
+    const m = mount({ moves: 'all' }, {}, [probeView('output', { home: 'bottom' })]);
+    m.shell.show('output');
+    m.shell.fold('bottom');
+    flush();
+    expect(m.q('nav [data-bottom-fold]')).not.toBeNull();
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [980, 576], false);
+    vi.advanceTimersByTime(500);
+    expect(foldOf(m, 'bottom')).toBeUndefined();
+    // Still on the button's place, then in the group: open; the main area above it: folded back.
+    move(m, t, 978, 574);
+    move(m, t, 430, 500);
+    expect(foldOf(m, 'bottom')).toBeUndefined();
+    move(m, t, 430, 100);
+    expect(foldOf(m, 'bottom')).toEqual({ by: 'person' });
+    escape();
   });
 });
 

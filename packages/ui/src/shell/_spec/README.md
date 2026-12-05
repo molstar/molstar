@@ -693,9 +693,12 @@ person's.
   and says why.
 - **Cancel**: Escape, a press of another button or finger, `pointercancel`, the window's blur, the pointer leaving the
   window; nothing moved (`labels.moveCancelled`).
-- **Folded parts** (`DockFolds`): rested on for `DockHoverMs` (500 ms), a folded header, or the rail while its group is
-  folded, unfolds (the app's call, no undo step) so its groups take drops, the boxes and targets read again once; the
-  pointer leaving it, or the drag ending without a drop into it, folds it again.
+- **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
+  strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
+  unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
+  once; the pointer leaving it (its group, or its edge container when its column unfolded; and where it was rested on),
+  or the drag ending without a drop into it, folds it again as found: the same groups, the person's fold by `fold`, the
+  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again).
 
 ## 4. Keyboard and accessibility
 

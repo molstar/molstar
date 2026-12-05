@@ -6,10 +6,11 @@
 
 // What a drag reads of the frame (shell §3.10): what a press is on (a tab, a header, a rail button) and the boxes the
 // targets are made from, once at the drag's start. The frame is read through its data attributes (`data-group`,
-// `data-window`, `data-node`, `data-pane`, `data-msui-view`, `data-rail-button`, `data-rail-section`) and its tabs'
-// roles; nothing here writes it.
+// `data-window`, `data-node`, `data-pane`, `data-msui-view`, `data-rail-button`, `data-rail-section`, `data-edge-group`,
+// `data-bottom-fold`) and its tabs' roles; nothing here writes it.
 
 import type { DockBoxes, DockDragged, DockGroupBox, DockStrip } from './dock-targets.js';
+import { edgeHead } from './folds.js';
 import { edgeNodes, findGroup, type Rect, railGroup, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
@@ -153,6 +154,13 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
   const e = edgeNodes(l.root);
   const nav = [...root.querySelectorAll('nav')].find((n) => ownedBy(root, n) && n.querySelector('[data-rail-button]'));
   const rv = railViews(shell, root);
+  // The folded parts' marks: the left edge strip's groups, the bottom's button (in the rail's foot or its handle).
+  const folds: { id: string; box: Rect }[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>('[data-edge-group]'))
+    if (ownedBy(root, el)) folds.push({ id: el.getAttribute('data-edge-group')!, box: box(el) });
+  const bottom = edgeHead(l, 'bottom');
+  for (const el of root.querySelectorAll<HTMLElement>('[data-bottom-fold]'))
+    if (bottom && ownedBy(root, el) && !el.hidden) folds.push({ id: bottom.id, box: box(el) });
   return {
     shell: box(root),
     main,
@@ -160,5 +168,6 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
     groups,
     rail: nav ? { box: box(nav), tabs: rv.buttons.map(box), refs: rv.refs } : undefined,
     edges: { left: nodeBox(e.left?.id), right: nodeBox(e.right?.id), bottom: nodeBox(e.bottom?.id) },
+    folds,
   };
 }

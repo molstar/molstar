@@ -63,6 +63,8 @@ export interface DockBoxes {
   readonly rail?: DockStrip;
   /** The edge containers' boxes, where they are (what a new group in them previews). */
   readonly edges?: { readonly left?: Rect; readonly right?: Rect; readonly bottom?: Rect };
+  /** The folded parts' own marks a drag unfolds by resting on (the left edge strip's groups, the bottom's button). */
+  readonly folds?: readonly { readonly id: string; readonly box: Rect }[];
 }
 
 /**
