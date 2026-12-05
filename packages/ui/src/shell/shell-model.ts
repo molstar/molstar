@@ -4,11 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { Child } from '../dom/index.js';
-import type { ViewRenderer } from '../dom/view.js';
-import type { IconRef } from '../components/icon/icon.js';
 import {
   allGroups,
   arrangeGrid,
@@ -60,435 +56,54 @@ import {
   type ViewRef,
 } from './layout.js';
 
-/**
- * Where a view shows (shell §3; it may look different in each): `stage`, a pane of the main area's region; `top`,
- * overlaid on the content's top (shell §2.1).
- */
-export type ViewPlacement = 'docked' | 'window' | 'card' | 'page' | 'modal' | 'sheet' | 'stage' | 'top';
+import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
+import {
+  isLayerHome,
+  isShownHome,
+  keyOf,
+  NoInsets,
+  type OpenLayer,
+  type PaneInsets,
+  type PanePort,
+  type PaneStatus,
+  type RailItem,
+  type ShellMode,
+  type ShellOptions,
+  type ShellSection,
+  type ShellViewDef,
+  type ShowOptions,
+  type StageSide,
+  type TopMode,
+  UnmeasuredArea,
+  viewIdOf,
+  viewRef,
+} from './shell-types.js';
 
-/** What a view is rendered with. */
-export interface ShellViewContext {
-  readonly shell: ShellModel;
-  /** The view's ref in the layout (its id, or `id#key` for an instance). */
-  readonly ref: ViewRef;
-  /** The instance's key (`instances: 'many'`). */
-  readonly key?: string;
-  /** What it is about (given to `show`): the structure a plot is of, an item an inspector shows. */
-  readonly subject: ReadonlyState<unknown>;
-  /** The section to bring into view (`show(id, { section })`), anew at each such `show`. */
-  readonly focus: ReadonlyState<string | undefined>;
-  readonly placement: ViewPlacement;
-  /** Closes it where it is (`ShellModel.close`: a layer's view leaves it; a docked single view is hidden). */
-  close(): void;
-  /** Its pane's port (shell §2.1): what the layout tells the pane, and the little the pane tells the layout. */
-  readonly pane: PanePort;
-}
-
-/**
- * Where a view goes when it is first shown (shell §2): a docked group, a window, one of the shell's layers, or the main
- * area's region (`stage`: beside the app's content; `top`: on the content's top, overlaid or split by the shell's `top`
- * option; shell §2.1).
- */
-export type ViewHome = string | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
-
-/** A side of a node in the main area's region. */
-export type StageSide = 'left' | 'right' | 'top' | 'bottom';
-
-/**
- * A pane's status as the layout knows it (shell §2.1), for the pane's own content to react to (a stage shows its
- * toolbar while active or hovered): the layout gives the status, the panel decides what it shows.
- */
-export interface PaneStatus {
-  /** The pane a person or an agent works in (`activePane`): one at a time (the app's content when nothing was chosen). */
-  readonly active: boolean;
-  /** The pointer is over it. */
-  readonly hovered: boolean;
-  /** The focus is in it. */
-  readonly focused: boolean;
-  /** It is the one maximized pane. */
-  readonly maximized: boolean;
-  /** Several panes show (not one alone, nor one maximized): one on its own needs no mark of being the active one. */
-  readonly several: boolean;
-}
-
-/**
- * What of a pane's bottom edge the shell's own chrome covers (px from each corner; shell §2.1): `ShellView`'s `over`
- * sits over the main area's bottom corners, so the pane in a corner keeps its own bottom bar clear of it.
- */
-export interface PaneInsets {
-  readonly bottomLeft: number;
-  readonly bottomRight: number;
-}
-
-const NoInsets: PaneInsets = { bottomLeft: 0, bottomRight: 0 };
-
-/**
- * A pane's port (shell §2.1): the layout's side of a pane. The layout tells the pane where it stands (`status`, `insets`)
- * and does to it what a person does (maximize, float, close); the pane tells the layout only its title. What a pane
- * holds (a stage, a plugin) is the app's: the layout never stores it (`PaneMap` keeps it, app side).
- */
-export interface PanePort {
-  /** The pane's id: `content` (the app's main view) or a view's ref (one kind of id in every pane API, shell §2.1). */
-  readonly id: string;
-  readonly status: ReadonlyState<PaneStatus>;
-  readonly insets: ReadonlyState<PaneInsets>;
-  /**
-   * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
-   * snapshot's name, a summary). Returns the undo.
-   */
-  setTitle(title: string | ReadonlyState<string>): () => void;
-  /**
-   * Shows it alone in the main area, or every pane again (shell §2.1): a pane of the region alone, a window's out of its
-   * window over the main area; nothing for a view that is no pane (docked beside the main area). The shell's chrome
-   * stays (that is `toggleExpanded`, the shell's).
-   */
-  toggleMaximized(): void;
-  float(): void;
-  close(): void;
-}
-
-/**
- * Where a `top` view goes (shell §2.1): overlaid on the content's top (the app places it: a stage's band slot), above
- * the content in a split of its own, or either (both offered).
- */
-export type TopMode = 'overlay' | 'split' | 'both';
-
-/** A view contributed by the app or an extension (shell §2: what a tab, a card, a dialog or a page is). */
-export interface ShellViewDef {
-  readonly id: string;
-  /** Its name: the rail's tooltip, a tab's label, and its header unless `heading` says otherwise. */
-  readonly title: string;
-  /** Its header when it differs from its name: shorter text, or a view (a wordmark). */
-  readonly heading?: string | (() => Child);
-  readonly icon: IconRef;
-  readonly render: ViewRenderer<ShellViewContext>;
-  /**
-   * What kind of thing the view shows now, when its title names the thing ("Representation" under a title "Polymer"):
-   * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
-   * (styles §8.3).
-   */
-  readonly kind?: string | ReadonlyState<string>;
-  /** What goes in its header after the title (a page's own tabs, a view's actions). */
-  readonly actions?: ViewRenderer<ShellViewContext>;
-  /** Its place among the views of its group (across contributors). */
-  readonly order?: number;
-  /** On a rail: its head (Home, a section of its own), the strip (default), or its foot (Settings, Help). */
-  readonly place?: 'head' | 'strip' | 'foot';
-  /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */
-  readonly visible?: ReadonlyState<boolean>;
-  /** Which rail buttons go under More first when the rail is too short: the higher, the sooner. */
-  readonly priority?: number;
-  /** In the compact layout's bar (the rest go under More there). */
-  readonly compactBar?: boolean;
-  /** Its size as a window (default `DefaultWindowSize`, 360 × 320). */
-  readonly size?: { readonly width: number; readonly height: number };
-  /** The least size of a window holding it (every window rectangle the shell sets, `MinWindow` at least). */
-  readonly minSize?: { readonly width: number; readonly height: number };
-  /** Where it goes when first shown (default the right group). */
-  readonly home?: ViewHome;
-  /**
-   * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
-   * default `DefaultGroupSize`) and `home: 'top'` in a split (`size`, default `DefaultTopSize`; shell §2.1).
-   */
-  readonly region?: { readonly side?: StageSide; readonly size?: number };
-  /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
-  readonly instances?: 'single' | 'many';
-  /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
-  readonly remember?: boolean;
-  /** A card that stays on a press outside it (Escape or its ✕ close it). */
-  readonly persistent?: boolean;
-  /**
-   * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
-   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
-   * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
-   */
-  readonly onDemand?: boolean;
-  /**
-   * A card's own width (px, shell §3.6): at least the right column's, at most half the shell (an export's preview).
-   * Default the column's.
-   */
-  readonly cardWidth?: number;
-  /** Its content takes the body's whole height and scrolls its own parts (the body does not scroll). */
-  readonly fill?: boolean;
-  /**
-   * A canvas, not a panel (shell §2.1): alone in its pane (in the main area's region, or maximized out of a window) it
-   * has no header (a lone canvas has no chrome above it; its menu is a right-click on its tab when it has one).
-   */
-  readonly canvas?: boolean;
-}
-
-/** A section contributed to a slot of a view (an Export view's `export` slot): extensions add sections, not views. */
-export interface ShellSection {
-  readonly id: string;
-  readonly slot: string;
-  readonly title: string;
-  /** Its header's words when they follow what it offers. */
-  readonly heading?: ReadonlyState<string>;
-  readonly order?: number;
-  /** Shown only while this holds: asked again when the view's subject changes, and when `whenChanged` changes. */
-  readonly when?: (ctx: ShellViewContext) => boolean;
-  /** Changes when `when` may answer otherwise for reasons the list cannot see (a value fetched for the subject). */
-  readonly whenChanged?: ReadonlyState<unknown>;
-  /** Open until folded, in a list whose sections start folded. */
-  readonly open?: boolean;
-  readonly render: ViewRenderer<ShellViewContext>;
-}
-
-/** A button on the rail that is no view: an app-wide tool (the theme, the command menu). */
-export interface RailItem {
-  readonly id: string;
-  readonly icon: IconRef;
-  readonly title: string;
-  /** Items of one group sit together, a hairline between groups; items without one go at the foot. */
-  readonly group?: string;
-  /**
-   * In the shell's bottom-right corner: the rail's last button, under its Hide button (the command menu; shell §3.2).
-   * Its `group` is ignored; it stays when the rail runs short.
-   */
-  readonly corner?: boolean;
-  readonly order?: number;
-  readonly priority?: number;
-  /** A small caption under its icon (a shortcut). */
-  readonly caption?: string;
-  readonly pressed?: ReadonlyState<boolean>;
-  readonly visible?: ReadonlyState<boolean>;
-  /**
-   * What a press does; `anchor` is the button (to place what it opens). An item with a `menu` and no `run` opens the
-   * menu on a press (not on hover: the pointer travels along the rail, and the hover is the tooltip's).
-   */
-  run?(anchor: Element): void;
-  /** Its menu, read as it opens (a choice's rows mark the chosen one with `checked`): beside the button, on a press. */
-  menu?(): readonly ContextMenuItem[];
-}
-
-/** A view open in one of the shell's layers (a card, a page, a modal). */
-export interface OpenLayer {
-  readonly ref: ViewRef;
-  readonly def: ShellViewDef;
-  /** Where it was opened from (focus goes back there). */
-  readonly anchor?: Element;
-  /** The card it was opened from (shell §3.6): its Back returns there. Cards only. */
-  readonly back?: OpenLayer;
-}
-
-export type ShellMode = 'desktop' | 'compact' | 'embedded';
-
-export interface ShellOptions {
-  /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
-  readonly mode?: 'auto' | ShellMode;
-  readonly compactWidth?: number;
-  /** The layout to start from (a stored one: `validateLayout` is applied); default: the right group. */
-  readonly layout?: unknown;
-  /** The right group's width when it is made (default `DefaultColumnSize`, 340). */
-  readonly size?: number;
-  /** Where a `top` view goes (shell §2.1): `split` (default; above the content), `overlay` (on its top), or `both`. */
-  readonly top?: TopMode;
-  /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
-  readonly labels?: Partial<ShellLabels>;
-}
-
-/**
- * Every word the shell shows or says (shell §6): its chrome, its menus, its commands. Strings, or functions for the
- * parametrized ones (a view's title in them). The app passes its own (`ShellOptions.labels`), merged once in the
- * model (`shell.labels`), so the view, the menus and the commands read the same words, headless too.
- */
-export interface ShellLabels {
-  /** The shell's root: its default name, and what it is (`aria-roledescription`). */
-  readonly workspace: string;
-  readonly workspaceRole: string;
-  readonly mainArea: string;
-  /** The app's content as a pane, when it gave itself no title. */
-  readonly mainTitle: string;
-  /** A splitter. */
-  readonly resize: string;
-  /** The rail (a `nav`). */
-  readonly rail: string;
-  /** The rail's lists of views (its head, its strip, its foot: tab lists). */
-  readonly railViews: string;
-  /** The rail's groups of tools (the app's rail items, by group; its foot's; its corner's). */
-  readonly railTools: string;
-  readonly more: string;
-  /** The rail's Hide button, and the button that shows it again. */
-  readonly hideViews: string;
-  readonly showViews: string;
-  /** A window none of whose views shows. */
-  readonly window: string;
-  /** The busy overlay's button. */
-  readonly cancel: string;
-  /** The compact layout's bar. */
-  readonly compactBar: string;
-  /** The file drop's overlay (`ShellView`'s `dropFormats` goes under it). */
-  readonly dropFiles: string;
-  /** A frame's ✕ and its ⋯ button. */
-  readonly close: (title: string) => string;
-  readonly layoutMenu: (title: string) => string;
-  /** A card's Back, named by the card it returns to (shell §3.6). */
-  readonly back: (title: string) => string;
-  /** The `view.back` command, and why it cannot run. */
-  readonly backTitle: string;
-  readonly noBack: string;
-  /** Why fullscreen cannot be asked for (`fullscreenAvailable`): headless, no API, not allowed by the page. */
-  readonly fullscreenUnavailable: string;
-  readonly fullscreenNoApi: string;
-  readonly fullscreenNotAllowed: string;
-  // The menus (`viewMenu`, `paneMenu`, `railMenu`)
-  readonly dock: string;
-  readonly moveWithKeyboard: string;
-  readonly resizeWithKeyboard: string;
-  readonly resetPosition: string;
-  readonly float: string;
-  readonly splitBelow: string;
-  readonly splitRight: string;
-  readonly moveUp: string;
-  readonly moveDown: string;
-  readonly dockRight: string;
-  /** Into an open window, named by its view's title. */
-  readonly moveToWindow: (title: string) => string;
-  readonly hide: string;
-  readonly showView: (title: string) => string;
-  readonly hideRail: string;
-  readonly resetLayout: string;
-  readonly besideMain: string;
-  readonly belowMain: string;
-  readonly aboveMain: string;
-  readonly overMainTop: string;
-  readonly maximize: string;
-  readonly showEveryPane: string;
-  readonly arrangeGrid: string;
-  readonly closePane: string;
-  // The commands (`shellCommands`): titles, then what they say back
-  /** Their category (default; `shellCommands`' own argument replaces it). */
-  readonly commandCategory: string;
-  readonly expandTitle: string;
-  readonly expandedMessage: string;
-  readonly notExpandedMessage: string;
-  readonly fullscreenTitle: string;
-  readonly toggleRailTitle: string;
-  readonly viewsShownMessage: string;
-  readonly viewsHiddenMessage: string;
-  readonly maximizePaneTitle: string;
-  readonly maximizedMessage: string;
-  readonly allPanesMessage: string;
-  readonly onePane: string;
-  readonly gridTitle: string;
-  readonly gridMessage: string;
-  readonly closePaneTitle: string;
-  readonly nothingToClose: string;
-  readonly paneClosedMessage: string;
-  readonly resetLayoutTitle: string;
-  readonly layoutResetMessage: string;
-}
-
-/** The shell's words in English (shell §6). */
-export const DefaultShellLabels: ShellLabels = {
-  workspace: 'Workspace',
-  workspaceRole: 'workspace',
-  mainArea: 'Main area',
-  mainTitle: 'Main',
-  resize: 'Resize',
-  rail: 'Views and tools',
-  railViews: 'Views',
-  railTools: 'Tools',
-  more: 'More',
-  hideViews: 'Hide controls',
-  showViews: 'Show controls',
-  window: 'Window',
-  cancel: 'Cancel',
-  compactBar: 'Views',
-  dropFiles: 'Drop files to open them',
-  close: (title) => `Close ${title}`,
-  layoutMenu: (title) => `${title}: layout`,
-  back: (title) => `Back to ${title}`,
-  backTitle: 'Back to the card it came from',
-  noBack: 'This card was not opened from another',
-  fullscreenUnavailable: 'Fullscreen is not available here',
-  fullscreenNoApi: 'This browser has no fullscreen',
-  fullscreenNotAllowed: 'Fullscreen is not allowed here (the page embedding this does not allow it)',
-  dock: 'Dock',
-  moveWithKeyboard: 'Move with the keyboard',
-  resizeWithKeyboard: 'Resize with the keyboard',
-  resetPosition: 'Reset position',
-  float: 'Float',
-  splitBelow: 'Split below',
-  splitRight: 'Split right',
-  moveUp: 'Move up',
-  moveDown: 'Move down',
-  dockRight: 'Dock right',
-  moveToWindow: (title) => `Move to the ${title} window`,
-  hide: 'Hide',
-  showView: (title) => `Show ${title}`,
-  hideRail: 'Hide the rail',
-  resetLayout: 'Reset layout',
-  besideMain: 'Beside the main view',
-  belowMain: 'Below the main view',
-  aboveMain: 'Above the main view',
-  overMainTop: 'Over the main view’s top',
-  maximize: 'Maximize',
-  showEveryPane: 'Show every pane',
-  arrangeGrid: 'Arrange as a grid',
-  closePane: 'Close',
-  commandCategory: 'View',
-  expandTitle: 'Expand the main area',
-  expandedMessage: 'Expanded: Escape to come back',
-  notExpandedMessage: 'Back from expanded',
-  fullscreenTitle: 'Fullscreen',
-  toggleRailTitle: 'Show or hide the controls',
-  viewsShownMessage: 'Controls shown',
-  viewsHiddenMessage: 'Controls hidden',
-  maximizePaneTitle: 'Maximize the pane',
-  maximizedMessage: 'Maximized: Escape to come back',
-  allPanesMessage: 'All panes',
-  onePane: 'There is one pane',
-  gridTitle: 'Arrange the panes as a grid',
-  gridMessage: 'Panes arranged as a grid',
-  closePaneTitle: 'Close the pane',
-  nothingToClose: 'Nothing to close',
-  paneClosedMessage: 'Pane closed',
-  resetLayoutTitle: 'Reset the layout',
-  layoutResetMessage: 'Layout reset',
-};
-
-/** Options of `show`. */
-export interface ShowOptions {
-  /** The instance (`instances: 'many'`). */
-  readonly key?: string;
-  readonly subject?: unknown;
-  /** The section to bring into view. */
-  readonly section?: string;
-  /** What opened it: a card or a page gives focus back there; a new window opens beside it (`anchorRect`). */
-  readonly anchor?: Element;
-  /** The anchor's rectangle relative to the main area (where a new window opens). */
-  readonly anchorRect?: Rect;
-  /** Where it goes, for this once (a window instead of its home). */
-  readonly target?: LayoutTarget;
-}
-
-/** The main area's size while it is not measured (headless, before the first layout): where new windows are placed. */
-export const UnmeasuredArea = { width: 1200, height: 800 } as const;
-
-/** A view's ref: its id, or `id#key`. */
-export function viewRef(id: string, key?: string): ViewRef {
-  return key === undefined ? id : `${id}#${key}`;
-}
-
-/** The view id of a ref. */
-export function viewIdOf(ref: ViewRef): string {
-  const i = ref.indexOf('#');
-  return i < 0 ? ref : ref.slice(0, i);
-}
-
-/** The instance key of a ref (`id#key`), if it has one. */
-export function keyOf(ref: ViewRef): string | undefined {
-  const i = ref.indexOf('#');
-  return i < 0 ? undefined : ref.slice(i + 1);
-}
+export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
+export {
+  keyOf,
+  type OpenLayer,
+  type PaneInsets,
+  type PanePort,
+  type PaneStatus,
+  type RailItem,
+  type ShellMode,
+  type ShellOptions,
+  type ShellSection,
+  type ShellViewContext,
+  type ShellViewDef,
+  type ShowOptions,
+  type StageSide,
+  type TopMode,
+  UnmeasuredArea,
+  type ViewHome,
+  type ViewPlacement,
+  viewIdOf,
+  viewRef,
+} from './shell-types.js';
 
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
-
-const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
-/** A home that places a view when it is shown, not when it is registered: a window, the main area's region. */
-const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'top';
 
 /**
  * The shell's state (shell §2), DOM-free: what is registered (views, sections, rail items), the layout (a `State` of
