@@ -459,11 +459,11 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   bottom: 0;
   left: var(--msui-space-2);
   z-index: 2;
+  padding: var(--msui-space-1) var(--msui-space-1) 0;
   border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
   background: var(--msui-surface-raised);
   box-shadow: inset 0 0 0 1px var(--msui-line),
     var(--msui-shadow-float);
-  padding: 2px 2px 0;
   display: flex;
   position: absolute;
 }
@@ -471,6 +471,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 .msui-shell-badge {
   min-width: var(--msui-shell-badge);
   height: var(--msui-shell-badge);
+  padding-inline: var(--msui-space-1);
   border-radius: calc(var(--msui-shell-badge) / 2);
   background: var(--msui-accent);
   color: var(--msui-on-accent);
@@ -479,7 +480,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   line-height: var(--msui-shell-badge);
   text-align: center;
   pointer-events: none;
-  padding-inline: 3px;
   position: absolute;
   top: -2px;
   right: -2px;

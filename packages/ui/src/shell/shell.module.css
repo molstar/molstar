@@ -453,7 +453,7 @@
   left: var(--msui-space-2);
   z-index: 2;
   display: flex;
-  padding: 2px 2px 0;
+  padding: var(--msui-space-1) var(--msui-space-1) 0;
   border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
   background: var(--msui-surface-raised);
   box-shadow:
@@ -468,7 +468,7 @@
   right: -2px;
   min-width: var(--msui-shell-badge);
   height: var(--msui-shell-badge);
-  padding-inline: 3px;
+  padding-inline: var(--msui-space-1);
   border-radius: calc(var(--msui-shell-badge) / 2);
   background: var(--msui-accent);
   color: var(--msui-on-accent);
