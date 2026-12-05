@@ -8,7 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame } from '../../dom/index.js';
-import { findView, inRegion, type Rect, railGroup, type ShellLayout } from '../layout.js';
+import { findGroup, findView, homeOf, inRegion, type Rect, railGroup, type ShellLayout } from '../layout.js';
 import type { ShellOptions, ShellViewDef } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
@@ -25,7 +25,15 @@ const Zero = R(0, 0, 0, 0);
 function groupBox(l: ShellLayout, id: string): Rect {
   const w = l.windows.find((v) => v.group.id === id);
   if (w) return R(Main.x + w.rect.x, Main.y + w.rect.y, w.rect.width, w.rect.height);
-  if (railGroup(l)?.id === id) return R(620, 0, 340, 600);
+  // A lower group in the right column: under the rail's group, folded to its 32 px header.
+  if (railGroup(l)?.id !== id && homeOf(l, id) === 'right')
+    return findGroup(l, id)?.group.fold ? R(620, 568, 340, 32) : R(620, 300, 340, 300);
+  if (railGroup(l)?.id === id) {
+    const lower = l.root.kind === 'split' ? l.root.children.at(-1) : undefined;
+    const below = lower?.kind === 'split' ? lower.children.at(-1) : undefined;
+    if (below?.kind !== 'group') return R(620, 0, 340, 600);
+    return below.fold ? R(620, 0, 340, 568) : R(620, 0, 340, 300);
+  }
   if (inRegion(l, id)) return R(500, 0, 120, 600);
   return R(0, 0, 240, 600);
 }
@@ -333,6 +341,62 @@ describe('dock-drag: a window’s header', () => {
     flush();
     expect(findView(m.shell.layout.value, 'outline')!.window!.rect).toEqual(start);
     expect(m.shell.canUndoLayout.value).toBe(false);
+  });
+});
+
+describe('dock-drag: folded parts', () => {
+  /** Outline in a lower group of the right column, folded to its header (620–960 × 568–600). */
+  function folded() {
+    vi.useFakeTimers();
+    const m = mount();
+    m.shell.splitBelow('outline');
+    const lower = groupOf(m, 'outline').id;
+    m.shell.collapse(lower);
+    flush();
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
+    return { m, lower };
+  }
+
+  it('rested on for DockHoverMs, a folded header unfolds and takes drops', () => {
+    const { m, lower } = folded();
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [790, 584], false);
+    vi.advanceTimersByTime(499);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
+    vi.advanceTimersByTime(1);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
+    // Its centre now (620–960 × 300–600), clear of its guides: its join.
+    t.dispatchEvent(pointer('pointermove', 720, 520));
+    flushFrame();
+    expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Join Outline');
+    up(m, t, [720, 520]);
+    expect(groupOf(m, 'files').id).toBe(lower);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
+  });
+
+  it('a pass shorter than DockHoverMs unfolds nothing; leaving an unfolded part folds it again', () => {
+    const { m, lower } = folded();
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [790, 584], false);
+    vi.advanceTimersByTime(300);
+    t.dispatchEvent(pointer('pointermove', 430, 300));
+    flushFrame();
+    vi.advanceTimersByTime(600);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
+    t.dispatchEvent(pointer('pointermove', 790, 584));
+    flushFrame();
+    vi.advanceTimersByTime(500);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
+    t.dispatchEvent(pointer('pointermove', 430, 300));
+    flushFrame();
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
+    // Unfolded again, then the drag cancelled: folded again.
+    t.dispatchEvent(pointer('pointermove', 790, 584));
+    flushFrame();
+    vi.advanceTimersByTime(500);
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeUndefined();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(findGroup(m.shell.layout.value, lower)?.group.fold).toBeDefined();
   });
 });
 

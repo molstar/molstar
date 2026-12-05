@@ -10,8 +10,9 @@ import { classes } from './_generated/dock.module.css.js';
 import { Icon } from '../components/icon/icon.js';
 import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
 import { type DockSource, dockBoxes, dockSource } from './dock-read.js';
+import { DockFolds } from './dock-folds.js';
 import { DockOverlay } from './dock-overlay.js';
-import { type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
+import { type DockBoxes, type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
 import { DefaultWindowSize, type DockTarget, findGroup, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
@@ -59,9 +60,10 @@ interface Drag {
   readonly source: DockSource;
   readonly window?: WindowDrag;
   readonly pointer: number;
-  readonly zones: readonly DockZone[];
-  /** The main area at the start (client px): a window's rectangle is relative to it. */
-  readonly main: Rect;
+  /** The targets, made at the start (and again when a folded part unfolds under the drag). */
+  zones: readonly DockZone[];
+  /** The main area (client px): a window's rectangle is relative to it. */
+  main: Rect;
   /** What the drag is called: the view's title, a group's "Files and 2 more". */
   readonly title: string;
 }
@@ -123,6 +125,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     const d = drag;
     if (!d) return;
     const current = overlay.frame(at.x, at.y);
+    folds.frame(at.x, at.y);
     const w = d.window;
     if (!w || current >= 0) return;
     w.moved = true;
@@ -136,12 +139,8 @@ export function DockDrag(props: { shell: ShellModel }) {
     press = undefined;
   };
 
-  /** The press becomes a drag: the boxes read once, the targets made, the overlay shown. */
-  const begin = (p: Press, x: number, y: number) => {
-    endPress();
-    const host = shellRoot();
-    if (!host) return;
-    const { dragged } = p.source;
+  /** The boxes read and the targets made (at the start; again after a folded part unfolds or folds back). */
+  const build = (host: HTMLElement, dragged: DockDragged) => {
     const boxes = dockBoxes(shell, host);
     const zones = dockTargets(shell.layout.value, dragged, boxes, {
       rules: { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves },
@@ -149,6 +148,51 @@ export function DockDrag(props: { shell: ShellModel }) {
       title: (r) => shell.paneTitle(r).value,
       windowSize: (r) => shell.view(r)?.size,
     });
+    folds.read(boxes);
+    return { boxes, zones };
+  };
+
+  /** The overlay for the targets: outlined, the guides made. */
+  const show = (d: Drag, boxes: DockBoxes) => {
+    const { dragged } = d.source;
+    const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
+    const o = root.getBoundingClientRect();
+    const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
+    const outlines = boxes.groups.filter((g) => g.id !== draggedGroup).map((g) => g.box);
+    if (boxes.content) outlines.push(boxes.content);
+    if (boxes.rail) outlines.push(boxes.rail.box);
+    overlay.begin({
+      zones: d.zones,
+      origin: { x: o.left, y: o.top },
+      outlines,
+      main: boxes.main,
+      windowSize: (lead && shell.view(lead)?.size) || DefaultWindowSize,
+      windowLabel: t.dockWindow,
+      floatOutside: shell.dropOutside === 'float',
+      guidesOnly: !!d.window,
+    });
+  };
+
+  /** A folded part unfolded (or folded back) under the drag: its boxes and targets read again, once. */
+  const folds = new DockFolds(shell, () => {
+    const d = drag;
+    const host = shellRoot();
+    if (!d || !host) return;
+    flush();
+    const { boxes, zones } = build(host, d.source.dragged);
+    d.zones = zones;
+    d.main = boxes.main;
+    show(d, boxes);
+    tick.offer(++ticks);
+  });
+
+  /** The press becomes a drag: the boxes read once, the targets made, the overlay shown. */
+  const begin = (p: Press, x: number, y: number) => {
+    endPress();
+    const host = shellRoot();
+    if (!host) return;
+    const { dragged } = p.source;
+    const { boxes, zones } = build(host, dragged);
     const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
     const def = lead ? shell.view(lead) : undefined;
     const rect = p.source.window ? findGroup(shell.layout.value, p.source.window)?.window?.rect : undefined;
@@ -163,23 +207,10 @@ export function DockDrag(props: { shell: ShellModel }) {
             moved: false,
           }
         : undefined;
-    drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged), window };
-    const o = root.getBoundingClientRect();
-    const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
-    const outlines = boxes.groups.filter((g) => g.id !== draggedGroup).map((g) => g.box);
-    if (boxes.content) outlines.push(boxes.content);
-    if (boxes.rail) outlines.push(boxes.rail.box);
-    ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{drag.title}</span>) as Node);
-    overlay.begin({
-      zones,
-      origin: { x: o.left, y: o.top },
-      outlines,
-      main: boxes.main,
-      windowSize: (lead && shell.view(lead)?.size) || DefaultWindowSize,
-      windowLabel: t.dockWindow,
-      floatOutside: shell.dropOutside === 'float',
-      guidesOnly: !!window,
-    });
+    const d: Drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged), window };
+    drag = d;
+    ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{d.title}</span>) as Node);
+    show(d, boxes);
     // The first frame in the frame lane, as every one after it.
     at.x = x;
     at.y = y;
@@ -193,6 +224,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (!d) return;
     drag = undefined;
     overlay.end();
+    folds.end();
     // A window moved by the drag: back where it was (no step: the layout is as it was).
     if (d.window) {
       if (d.window.moved) shell.setWindowRect(d.window.id, d.window.start, { by: 'person' });
@@ -213,6 +245,16 @@ export function DockDrag(props: { shell: ShellModel }) {
     const f = overlay.float;
     drag = undefined;
     overlay.end();
+    // What the drag unfolded folds again, but the group the drop goes into.
+    const into =
+      z && !z.refused
+        ? z.target.kind === 'tab'
+          ? z.target.group
+          : z.target.kind === 'split'
+            ? z.target.node
+            : undefined
+        : undefined;
+    folds.end(into);
     if (d.window) return dropWindow(d, d.window, z);
     let target: DockTarget | undefined;
     let where = '';
