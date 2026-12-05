@@ -56,8 +56,8 @@ describe('overridden', () => {
     ]);
   });
 
-  it('refuses an id that is not there, with a reason', () => {
-    expect(overridden(entries, { nope: null })).toEqual({ refused: expect.stringContaining('nope') });
+  it('ignores an override of an id that is not there (it may register later)', () => {
+    expect(overridden(entries, { nope: null, later: { title: 'X' } }).entries).toEqual(entries);
   });
 
   it('returns the same entries for no overrides', () => {

@@ -50,15 +50,13 @@ export function ordered<T extends { readonly id: string }>(
 }
 
 /**
- * `entries` with the app's overrides, by id: `null` removes an entry, an object patches it (its id kept). Refused, with
- * its reason, an override of an id that is no entry.
+ * `entries` with the app's overrides, by id: `null` removes an entry, an object patches it (its id kept). An override
+ * of an id that is no entry is ignored, not refused: the entry may register later (shell §2, homes of late views).
  */
 export function overridden<T extends { readonly id: string }>(
   entries: readonly T[],
   overrides: Readonly<Record<string, null | Partial<T>>>,
 ): Contributed<T> {
-  const known = new Set(entries.map((e) => e.id));
-  for (const id of Object.keys(overrides)) if (!known.has(id)) return { refused: `'${id}' is not one of the entries` };
   const out: T[] = [];
   for (const e of entries) {
     const o = Object.hasOwn(overrides, e.id) ? overrides[e.id] : undefined;

@@ -120,7 +120,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   first in the list's order, the marker (`...`) standing for the others in their own order (the others last when the
   list has no marker); an unknown id, an id listed twice or a second marker is refused with a reason (`{ refused }`,
   else `{ entries }`). `overridden(entries, overrides)`: `null` removes an entry, an object patches it, its id kept; an
-  id that is no entry is refused. `@molstar/core` has no id-list ordering with a rest marker (`data/util/` checked).
+  id that is no entry is ignored, not refused (the entry may register later). `@molstar/core` has no id-list ordering
+  with a rest marker (`data/util/` checked).
 - **Rail items** (`RailItem`: `run?(anchor)`, `menu?()`, `group?`, `order?`, `priority?`, `caption?`, `pressed?`,
   `visible?`): app-wide tools on the rail that are no view (the theme, the command menu); `registerRailItems` returns
   its undo. An item with a `menu` and no `run` opens it on a press, beside the button (`openMenuBeside`: its top at the
