@@ -43,7 +43,7 @@ import { DefaultMaxBlockValues, DefaultMaxColumnLength } from './tables.js';
 // The records runtime (_spec/README.md "Data", Records): a file of records (TSV, CSV, JSON, MessagePack) or an inline
 // value, read whole at open, its conventions undone by the source's transform (`fields`, `records`, `letters`,
 // `system`, `base`, `ends`, `types`) into `seq` data: a pair a system over the whole system at level 1, answered by
-// region by the `seq` runtime's join. An entry of its own (`@molstar/seqx-core/data/records`): a reader of a spec never
+// region by the `seq` runtime's join. An entry of its own (`@molstar/seq-core/data/records`): a reader of a spec never
 // pays for it.
 
 /** The records runtime's codes: one issue a cause, with its count and its first places. */

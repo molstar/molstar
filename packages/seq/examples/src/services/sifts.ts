@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqSpecBuilder } from '@molstar/seqx-core/lang';
+import type { SeqSpecBuilder } from '@molstar/seq-core/lang';
 
 // PDBe's SIFTS as an application-layer runtime: the mappings response of an entry
-// (`/pdbe/api/mappings/uniprot/<entry>`) read into chain mappings, and those into `structure` maps (seqx-core _spec
+// (`/pdbe/api/mappings/uniprot/<entry>`) read into chain mappings, and those into `structure` maps (seq-core _spec
 // "Resolve", Maps) the way a host with its own SIFTS would write them. The response is read as published: `unp_start`
 // and `unp_end` are UniProt's numbers (from 1, the last included), `start.residue_number` and `end.residue_number` the
 // entity's positions (from 1, `label_seq_id`), and the author's numbers beside them (`author_residue_number`, null

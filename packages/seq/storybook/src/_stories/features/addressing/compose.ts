@@ -4,15 +4,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqPorts } from '@molstar/seqx-core/context';
-import { printLink } from '@molstar/seqx-core/query';
-import type { ExampleView } from '@molstar/seqx-examples';
-import type { LinkRun } from '@molstar/seqx-viewer/behaviors';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { RefEntry } from '@molstar/seqx-viewer/models';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
+import type { SeqPorts } from '@molstar/seq-core/context';
+import { printLink } from '@molstar/seq-core/query';
+import type { ExampleView } from '@molstar/seq-examples';
+import type { LinkRun } from '@molstar/seq-viewer/behaviors';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { RefEntry } from '@molstar/seq-viewer/models';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 
 // The addressing stories' composition, DOM-free: the story and its headless twin call these, so the twin composes the
 // viewer and acts on it as the story does. Every action goes through the viewer's commands or its address model (a

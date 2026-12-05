@@ -10,8 +10,8 @@
 // Page Down scroll with the pointer in the band, and the pan-only rail takes a grip as its body.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { LanesRail, type RangesLay, type Rail } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { LanesRail, type RangesLay, type Rail } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

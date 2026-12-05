@@ -9,7 +9,7 @@
 // them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { camelCaseToWords } from '@molstar/core/util/string';
+import { nameToLabel } from '../forms/labels.js';
 import {
   type FieldKind,
   type FieldValue,
@@ -38,7 +38,10 @@ export interface Built {
 export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandValues): Built {
   const params = command.params?.(ctx, values);
   if (!params) throw new Error(`Command "${command.id}" has no params.`);
-  const fields = formFields(params, command.fields);
+  const inline = formFields(params, command.fields);
+  // The declared few, and every required one (it must be set); the rest are options (commands §2.2).
+  const primary = command.primary;
+  const fields = primary ? inline.filter((f) => f.required || primary.includes(f.id)) : inline;
   const formOnly = formOnlyParams(params, fields);
   return { params, fields, formOnly, key: JSON.stringify([fields, formOnly]) };
 }
@@ -56,7 +59,7 @@ export function readNumber(text: string): number | undefined {
 }
 
 export function paramLabel(params: PD.Params, name: string): string {
-  return params[name]?.label || camelCaseToWords(name);
+  return params[name]?.label || nameToLabel(name);
 }
 
 /** Required fields still empty, in order. */
@@ -109,7 +112,11 @@ export function sentenceFields(
   active: string | undefined,
   proposed: readonly string[],
   error: { field?: string; message: string } | undefined,
+  /** How a format's value reads (its `label`, commands §2.2); none: the value. */
+  labelOf?: (f: FormFieldView, value: string) => string | undefined,
 ): SentenceField[] {
+  const shown = (f: FormFieldView, v: FieldValue | undefined) =>
+    (labelOf && f.format && typeof v === 'string' && v ? labelOf(f, v) : undefined) ?? valueLabel(f, v);
   return fields.map((f) => {
     const value = values[f.id];
     const param = params[f.id];
@@ -119,9 +126,9 @@ export function sentenceFields(
     return {
       ...f,
       value,
-      display: valueLabel(f, value),
+      display: shown(f, value),
       defaultValue,
-      defaultDisplay: valueLabel(f, defaultValue),
+      defaultDisplay: shown(f, defaultValue),
       empty: value === undefined,
       active: f.id === active,
       proposed: proposed.includes(f.id),

@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, conservation, P53 } from './data.js';
 
 // p53 as tracks: its letters, its domains (in lanes), its conservation (two residues missing). All data is inline.

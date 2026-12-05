@@ -8,9 +8,9 @@
 // the language's table names one for each (`none` ends the chain), the renderer's built-ins are the table's names, and a
 // view resolves each type's chain as declared.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { LayerTypes, resolveView } from '@molstar/seqx-core/view';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { LayerTypes, resolveView } from '@molstar/seq-core/view';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { BuiltInLayerTypes } from '../built-ins.js';
 

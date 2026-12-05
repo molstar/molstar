@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

@@ -11,8 +11,8 @@ with no DOM, and from the **command line**. All three draw the same draw lists f
 ## Mounting the viewer
 
 ```ts
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 
 const viewer = createSeqViewer(DefaultSeqViewerSpec(), element);
 await viewer.load(spec); // a SeqViewSpec tree, from the builder or JSON
@@ -21,8 +21,8 @@ await viewer.settle(); // optional: wait until the data in view has arrived
 viewer.retire(); // releases everything it made
 ```
 
-- **The viewer spec** is the composition (see [Extending](?path=/docs/seq-next-docs-extending--docs)). Its `ui` lists
-  the parts mounted with the canvas: in the default spec the legends, the navigators around the view and the history; a
+- **The viewer spec** is the composition (see [Extending](?path=/docs/seq-docs-extending--docs)). Its `ui` lists the
+  parts mounted with the canvas: in the default spec the legends, the navigators around the view and the history; a
   toolbar is a part a host adds (`ui.toolbar`). Leave out `ui` for a viewer with no DOM.
 - **Size**: the canvas takes its element's width, and its height follows the view unless the host fixes one
   (`viewer.resize`). A host that fits the viewer into its own panel decides the tracks' heights through the track sizing
@@ -46,17 +46,16 @@ each time the canvas comes to rest:
 
 ## Headless
 
-The core composes the same pipeline with no viewer: `createSeqContext()` from `@molstar/seqx-core/context` gives
-`check`, `resolve`, `view` and `renderSvg(spec, { size })`. It runs in Node, has no DOM, and reads no file unless its
-assets port is given one. `headlessAssetPolicy({ root, hosts })` allows files under a folder and `https:` on the listed
-hosts only. A viewer can run headless too, with `headlessAnimation()` as its clock: that is how the tests drive every
-story.
+The core composes the same pipeline with no viewer: `createSeqContext()` from `@molstar/seq-core/context` gives `check`,
+`resolve`, `view` and `renderSvg(spec, { size })`. It runs in Node, has no DOM, and reads no file unless its assets port
+is given one. `headlessAssetPolicy({ root, hosts })` allows files under a folder and `https:` on the listed hosts only.
+A viewer can run headless too, with `headlessAnimation()` as its clock: that is how the tests drive every story.
 
-## The command line: `seqx-render`
+## The command line: `seq-render`
 
 ```sh
-seqx-render spec.json -o figure.svg --width 960 --theme dark
-seqx-render spec.json -o figure.png --scale 2 --allow-host rest.uniprot.org
+seq-render spec.json -o figure.svg --width 960 --theme dark
+seq-render spec.json -o figure.png --scale 2 --allow-host rest.uniprot.org
 ```
 
 A spec file (JSON, S-expression or MessagePack) becomes an SVG or a PNG. Its data is read from files under the spec's
@@ -68,26 +67,26 @@ SVG rasterized with bundled fonts, so a figure is the same on every machine.
 
 A sequence view and a structure viewer link through **plain data**: locations on a structure's units.
 
-- `@molstar/seqx-core/structure` translates between Seq\*'s locations and a structure's chains and residues (`toUnits`,
+- `@molstar/seq-core/structure` translates between Seq\*'s locations and a structure's chains and residues (`toUnits`,
   `fromUnits`). It is pure and works headless, for example on a server coloring a structure.
-- `linkStructure(viewer, side)` (`@molstar/seqx-viewer/link-structure`) wires both ways. The **side** is the host's:
+- `linkStructure(viewer, side)` (`@molstar/seq-viewer/link-structure`) wires both ways. The **side** is the host's:
   `highlight`, `select` and `focus` on the structure, and `onHover`, `onSelect` and `onFocus` coming back. Hover and
   selection follow each other, a focus moves both, and a link still waiting for its chain maps holds its hover rather
   than clearing it.
-- The structure viewer can also serve its data to Seq\* (see [Data](?path=/docs/seq-next-docs-data--docs), seq data
-  ports), so the sequence panel never reads the file twice.
+- The structure viewer can also serve its data to Seq\* (see [Data](?path=/docs/seq-docs-data--docs), seq data ports),
+  so the sequence panel never reads the file twice.
 
 Seq\* never imports a structure viewer's types. The host's adapter is the only code that knows both sides.
-[Features › Structure link](?path=/story/seq-next-features-structure-link--hover-both-ways) shows a fake structure
-viewer: [hover with latency](?path=/story/seq-next-features-structure-link--hover-with-latency),
-[selection](?path=/story/seq-next-features-structure-link--selection-both-ways),
-[focus and back](?path=/story/seq-next-features-structure-link--focus-and-back) and
-[color by a track](?path=/story/seq-next-features-structure-link--color-by-this-track).
-[Showcases › Nightingale](?path=/story/seq-next-showcases-nightingale--the-link) goes further: EBI's components draw the
-same spec from the resolved view and the store, linked to the viewer's hover and selection.
+[Features › Structure link](?path=/story/seq-features-structure-link--hover-both-ways) shows a fake structure viewer:
+[hover with latency](?path=/story/seq-features-structure-link--hover-with-latency),
+[selection](?path=/story/seq-features-structure-link--selection-both-ways),
+[focus and back](?path=/story/seq-features-structure-link--focus-and-back) and
+[color by a track](?path=/story/seq-features-structure-link--color-by-this-track).
+[Showcases › Nightingale](?path=/story/seq-showcases-nightingale--the-link) goes further: EBI's components draw the same
+spec from the resolved view and the store, linked to the viewer's hover and selection.
 
 ## Where next
 
-- [Performance and limits](?path=/docs/seq-next-docs-performance-and-limits--docs): what a host can expect.
-- For contributors: [Design › Rendering](?path=/docs/seq-next-design-rendering--docs) and
-  [Design › Structure syncing](?path=/docs/seq-next-design-structure-syncing--docs).
+- [Performance and limits](?path=/docs/seq-docs-performance-and-limits--docs): what a host can expect.
+- For contributors: [Design › Rendering](?path=/docs/seq-design-rendering--docs) and
+  [Design › Structure syncing](?path=/docs/seq-design-structure-syncing--docs).

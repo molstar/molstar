@@ -7,18 +7,18 @@
 // The viewer's configuration items of the first slice (_spec/README.md "Configuration"): one default object of the
 // shape the models read. Where a behavior could go more than one way, it is an item here with the recommended default.
 
-import { configItem, type SeqConfigItem } from '@molstar/seqx-core/context';
-import { DefaultMaxBlockValues } from '@molstar/seqx-core/data';
-import { DefaultSpecBounds, type SpecBounds } from '@molstar/seqx-core/lang';
+import { configItem, type SeqConfigItem } from '@molstar/seq-core/context';
+import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
+import { DefaultSpecBounds, type SpecBounds } from '@molstar/seq-core/lang';
 import {
   DefaultRowsZoom,
   DefaultZoomStrip,
   type PositionsRailMode,
   type RailPlace,
   type RowsRailMode,
-} from '@molstar/seqx-core/render';
-import type { ZoomOverBlocks } from '@molstar/seqx-core/render/window';
-import { DefaultStoryConfig, type StoryConfig } from '@molstar/seqx-core/story';
+} from '@molstar/seq-core/render';
+import type { ZoomOverBlocks } from '@molstar/seq-core/render/window';
+import { DefaultStoryConfig, type StoryConfig } from '@molstar/seq-core/story';
 
 /** What the models and behaviors read; read-only after composition. */
 export interface ViewerConfig {
@@ -75,6 +75,12 @@ export interface ViewerConfig {
      * default: what is selected is what is seen), or `span`, the hidden stretches too (a gene's whole span to export).
      */
     readonly acrossBreaks: 'shown' | 'span';
+    /**
+     * A unit's unobserved positions (outside its `observed` runs): `live` (the default) hovered and selected as any;
+     * `inert` no hover (no box, no card) and never in what a drag selects (a structure's host: nothing was modeled
+     * there, so there is nothing to light).
+     */
+    readonly unobserved: 'live' | 'inert';
   };
   readonly highlight: {
     /** A highlight channel's color when `colors` names none: a hex literal or `token:<name>` (`token:cat-5`). */
@@ -248,6 +254,13 @@ export interface ViewerConfig {
     readonly pinchMaxDelta: number;
     /** Pixels a line of a wheel in line mode (`deltaMode` 1) scrolls: 16. A page (mode 2) is the viewport's own axis. */
     readonly lineHeight: number;
+    /**
+     * A plain wheel that is mostly vertical, once nothing of the view scrolls by it (a rows band, lanes, a section past
+     * its cap, a text): `pan` (the default) the view's (the bindings' `wheel`), the page never scrolled under it; `page`
+     * given back to the page (a view embedded in a scrolling host: a band over a canvas), the horizontal wheel and the
+     * modified ones still the view's.
+     */
+    readonly verticalWheel: 'pan' | 'page';
   };
   readonly address: {
     /** The most nodes or elements an address may name (10,000): more is an issue, never a truncation. */
@@ -339,7 +352,7 @@ export const DefaultViewerConfig: ViewerConfig = {
   bindings: { preset: 'default' },
   store: { cacheBytes: 64 * 1024 * 1024, inFlight: 6, tileBins: 1024 },
   hover: { projectLinked: true, closeCodons: true, card: true, cardItems: 8, tooltipLines: 3 },
-  selection: { holdNodes: true, extendScope: 'range', acrossBreaks: 'shown' },
+  selection: { holdNodes: true, extendScope: 'range', acrossBreaks: 'shown', unobserved: 'live' },
   highlight: {
     color: 'token:cat-5',
     // the search's channels: apart from the links' (cat-5) and the accent (data and chrome never share a role)
@@ -422,7 +435,14 @@ export const DefaultViewerConfig: ViewerConfig = {
   },
   theme: { source: 'root', cvdSafe: false },
   canvas: { height: 'content', maxHeight: 2048, dpr: 'device', settleMs: 150 },
-  pointer: { rehit: true, pinchFromCtrlWheel: true, pinchSpeed: 0.01, pinchMaxDelta: 50, lineHeight: 16 },
+  pointer: {
+    rehit: true,
+    pinchFromCtrlWheel: true,
+    pinchSpeed: 0.01,
+    pinchMaxDelta: 50,
+    lineHeight: 16,
+    verticalWheel: 'pan',
+  },
   address: { limit: 10_000, maxDepth: 64, refDepth: 8 },
   links: { prefix: 'seq-', maxLength: 8192, maxActions: 16, highlightChannel: 'link', hoverChannel: 'link-hover' },
   revisions: { keepRecent: 64 },

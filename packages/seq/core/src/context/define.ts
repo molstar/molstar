@@ -6,10 +6,10 @@
 
 import { validate } from '@molstar/core/repr/schema';
 import type { Issue, Node, TreePath } from '@molstar/core/repr/tree';
-import type { ExtensionTables, SeqExtension } from '@molstar/seqx-core/context';
-import { builtInSchemes, SchemeRegistry, type SchemeEntry } from '@molstar/seqx-core/theme';
-import { SeqLanguageVersion } from '@molstar/seqx-core/lang';
-import type { LayerShape } from '@molstar/seqx-core/view';
+import type { ExtensionTables, SeqExtension } from '@molstar/seq-core/context';
+import { builtInSchemes, SchemeRegistry, type SchemeEntry } from '@molstar/seq-core/theme';
+import { SeqLanguageVersion } from '@molstar/seq-core/lang';
+import type { LayerShape } from '@molstar/seq-core/view';
 
 // An extension's descriptor checked and completed where it is defined (_spec/README.md "Context", Extensions): here,
 // in the entry an extension imports, so a composition with none bundles none of it.

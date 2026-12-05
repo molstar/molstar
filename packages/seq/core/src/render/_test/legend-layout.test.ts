@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Legend } from '@molstar/seqx-core/theme/index';
+import type { Legend } from '@molstar/seq-core/theme/index';
 import { describe, expect, it } from 'vitest';
 import type { PassWriter } from '../draw-lists.js';
 import { LightTokens } from '../index.js';

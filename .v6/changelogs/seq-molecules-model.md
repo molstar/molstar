@@ -1,4 +1,4 @@
-## Seq* (next): complexes' units, molecules and atoms as coordinate systems
+## Seq*: complexes' units, molecules and atoms as coordinate systems
 
 - A complex's units, molecules and their atoms are coordinate systems: a unit follows, hovers, selects and exports as its
   sequence's range (from 0), copies are derived, links lie on per-row units, atoms collapse onto residues at a path's

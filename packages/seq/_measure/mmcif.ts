@@ -9,4 +9,4 @@
 // this row). `@molstar/io`'s parser is a chunk loaded when the first mmCIF source opens, listed apart by `sizes.mjs`.
 // Bundled by `sizes.mjs`, never run.
 
-export { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';
+export { MmcifRuntime } from '@molstar/seq-core/runtimes/mmcif';

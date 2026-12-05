@@ -9,9 +9,9 @@
 // behavior): a click on the chip clears every filtered layer's filter in one patch, undone in one step; the section's
 // hidden track draws nothing (the application lists it).
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { LettersType, RangesType, TracksLayout } from '@molstar/seqx-core/render';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { LettersType, RangesType, TracksLayout } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HoverProvider, LegendProvider, NavigateProvider } from '../behaviors/index.js';
 import { FilteredHeaderEntry } from '../filter-chip.js';

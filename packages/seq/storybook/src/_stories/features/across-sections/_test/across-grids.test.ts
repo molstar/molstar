@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens, MatrixLay, type PairsLay, type SectionLayout } from '@molstar/seqx-core/render';
-import { loadMembers } from '@molstar/seqx-core/render/members-hooks';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { DarkTokens, LightTokens, MatrixLay, type PairsLay, type SectionLayout } from '@molstar/seq-core/render';
+import { loadMembers } from '@molstar/seq-core/render/members-hooks';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import {
   blocksOf,
   Gap,
@@ -14,7 +14,7 @@ import {
   ItemsPitch,
   PeachToGrape,
   Translocation,
-} from '@molstar/seqx-examples/across/genomes';
+} from '@molstar/seq-examples/across/genomes';
 import {
   ContactBins,
   contactValues,
@@ -23,10 +23,10 @@ import {
   kinshipValues,
   Samples,
   SamplesSystem,
-} from '@molstar/seqx-examples/across/grids';
-import { AcrossViews, GrapeSection } from '@molstar/seqx-examples/across/views';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-examples/across/grids';
+import { AcrossViews, GrapeSection } from '@molstar/seq-examples/across/views';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { clickAt } from '../../selection/compose.js';

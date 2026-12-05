@@ -14,7 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { derive } from '@molstar/core/reactive';
 import { observeResize } from '../../../dom/index.js';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../../_stories/support.js';
+import { Heading, story, ThemePair } from '../../../_stories/support.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
 import { TextInput } from '../../text-input/text-input.js';
@@ -648,4 +648,84 @@ export const Columns: StoryObj = {
         </div>
       );
     }),
+};
+
+/**
+ * Numbers with their units (`units`, by the param's name: "%", "×", "Å"), then the same form narrow: under about 120 px
+ * of value column the labels go over their values (a switch stays beside its label), and a slider narrower than about
+ * 120 px drops its track and keeps the number. Widths 280, 200 and 150; light and dark.
+ */
+export const UnitsAndNarrow: StoryObj = {
+  render: () =>
+    story(() => {
+      const params = {
+        opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }),
+        size: PD.Numeric(1, { min: 0, max: 3, step: 0.01 }),
+        probeRadius: PD.Numeric(1.4, { min: 0, max: 10, step: 0.1 }, { label: 'Probe radius' }),
+        quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high', 'low'])),
+        doubleSided: PD.Boolean(false, { label: 'Double sided' }),
+      };
+      const units = { opacity: '%', size: '×', probeRadius: 'Å' };
+      const at = (width: number) => (
+        <div style="display: grid; gap: var(--msui-space-1);">
+          <Heading>{`${width} px`}</Heading>
+          <div class="msui-surface" style={`width: ${width}px; padding-block: var(--msui-space-1);`}>
+            <ParamsForm form={new ParamsFormModel(params)} units={units} />
+          </div>
+        </div>
+      );
+      return (
+        <div ref={(el: HTMLElement) => installTooltips(el)}>
+          <ThemePair>
+            {() => (
+              <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-3); align-items: start;">
+                {at(280)}
+                {at(200)}
+                {at(150)}
+              </div>
+            )}
+          </ThemePair>
+        </div>
+      );
+    }),
+};
+
+/** A form whose fields check what is typed: an entry id's shape, a radius's bound. */
+function CheckedForm() {
+  const form: ParamsFormModel<any> = new ParamsFormModel(
+    {
+      id: PD.Text('9xyz!', { label: 'Entry' }),
+      source: PD.Select('pdb', [
+        ['pdb', 'PDB'],
+        ['afdb', 'AlphaFold DB'],
+      ]),
+      view: PD.Group({ radius: PD.Numeric(25, { min: 0, max: 40 }) }, { isFlat: true }),
+    },
+    undefined,
+    { onChange: (v) => check(v) },
+  );
+  function check(v: PD.Values<any>) {
+    form.setError('id', /^\d\w{3}$/.test(v.id) ? undefined : 'An entry id is 4 characters, a digit first: 1cbs.');
+    form.setError('view/radius', v.view.radius <= 20 ? undefined : 'At most 20 Å around the selection.');
+  }
+  check(form.values.value);
+  return (
+    <div class="msui-surface" style="width: 320px;">
+      <ParamsForm form={form} units={{ radius: 'Å' }} />
+    </div>
+  );
+}
+
+/**
+ * A field error (visual-language B9; `ParamsFormModel.setError`): a check on what is being typed, before anything runs.
+ * The control is `aria-invalid` and ringed, one line under its row says why. Type an id that is not four characters
+ * starting with a digit, or drag the radius past 20; fix it and both clear. Light and dark.
+ */
+export const FieldError: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="padding: var(--msui-space-5);">
+        <ThemePair>{() => <CheckedForm />}</ThemePair>
+      </div>
+    )),
 };

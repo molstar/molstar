@@ -8,13 +8,13 @@
 // no navigators, stories, editing, history, records runtime, rows, grids). Bundled by `sizes.mjs`, never run; the
 // script checks its bundle holds none of what it leaves out (`Unlisted` there).
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { LettersType, RangesType, TracksLayout } from '@molstar/seqx-core/render';
-import { createSeqViewer } from '@molstar/seqx-viewer';
-import { frameAnimation } from '@molstar/seqx-viewer/animation';
-import { HoverProvider, NavigateProvider } from '@molstar/seqx-viewer/behaviors';
-import { FilteredHeaderEntry } from '@molstar/seqx-viewer/filter-chip';
-import { defaultPorts } from '@molstar/seqx-viewer/ports';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { LettersType, RangesType, TracksLayout } from '@molstar/seq-core/render';
+import { createSeqViewer } from '@molstar/seq-viewer';
+import { frameAnimation } from '@molstar/seq-viewer/animation';
+import { HoverProvider, NavigateProvider } from '@molstar/seq-viewer/behaviors';
+import { FilteredHeaderEntry } from '@molstar/seq-viewer/filter-chip';
+import { defaultPorts } from '@molstar/seq-viewer/ports';
 
 export const create = (target: HTMLElement) =>
   createSeqViewer(

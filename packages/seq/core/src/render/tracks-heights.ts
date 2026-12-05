@@ -5,7 +5,7 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { ResolvedLayer, ResolvedSection, ResolvedTrack } from '@molstar/seqx-core/view';
+import type { ResolvedLayer, ResolvedSection, ResolvedTrack } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import { RenderIssues } from './issues.js';
 import type { LayerType } from './layer-type.js';

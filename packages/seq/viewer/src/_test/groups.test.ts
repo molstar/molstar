@@ -10,8 +10,8 @@
 // edit of `collapsed` resets the session's set; a fold keeps the selection.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

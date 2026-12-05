@@ -6,7 +6,7 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import { type Node, printAddress } from '@molstar/core/repr/tree';
-import { addRefPatch, createSeqSpec } from '@molstar/seqx-core/lang';
+import { addRefPatch, createSeqSpec } from '@molstar/seq-core/lang';
 import { plasmidData, type PlasmidVariant, scaleData, scaleStrand } from './data.js';
 
 // The Plasmid's views over pUC19c (INSDC L09137.2): the ring with a linear detail following its window (EC-108,

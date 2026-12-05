@@ -5,7 +5,7 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import { DefaultStoreSettings, type StoreSettings, type Want } from '@molstar/seqx-core/data';
+import { DefaultStoreSettings, type StoreSettings, type Want } from '@molstar/seq-core/data';
 import {
   inversePath,
   type Path,
@@ -14,7 +14,7 @@ import {
   projectPoint,
   projectRanges,
   type StaticModel,
-} from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/resolve';
 import {
   blockPositionAt,
   blockSpan,
@@ -29,7 +29,7 @@ import {
   type ResolvedView,
   sameBlocks,
   unitOfPlace,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type { AxisTransform, Viewport } from './axis.js';
 import type { ThemeContext } from './channels.js';
 import { DefaultRenderConfig, type RenderConfig } from './config.js';

@@ -1,0 +1,37 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/_test/**"],
+  "references": [
+    {
+      "path": "../../core"
+    },
+    {
+      "path": "../../graphics"
+    },
+    {
+      "path": "../../model"
+    },
+    {
+      "path": "../../mvs/runtime"
+    },
+    {
+      "path": "../../plugin/core"
+    },
+    {
+      "path": "../../plugin/headless"
+    },
+    {
+      "path": "../../seq/viewer"
+    },
+    {
+      "path": "../../ui"
+    }
+  ],
+  "files": ["src/_test/api-types.ts", "src/_test/api-root.ts"]
+}

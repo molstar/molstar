@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GenomesViews } from '@molstar/seqx-examples';
+import { GenomesViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { storyId } from '../../story-id.js';
 
@@ -28,7 +28,7 @@ const GenomesExports: Readonly<Record<string, string>> = {
 
 const Sources: readonly (readonly [title: string, summary: string])[] = [
   [
-    'Generated (LicenseRef-seqx-generated)',
+    'Generated (LicenseRef-seq-generated)',
     'two toy genomes (A prefixed, B unprefixed), A′ (A revised), their alignment and map in the seq format, 150 genes as GFF3 and GTF, a bedGraph, a VCF of 40 samples (the four bgzipped with their tabix indexes), methylation, the dot plot’s and the Hi-C’s grid tiles: made by `generateGenomes` from one seed (core’s PCG and hash3), byte-identical to the committed files; the letters of both toys from an in-memory adapter, never stored.',
   ],
   [

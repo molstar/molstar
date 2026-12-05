@@ -5,10 +5,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { railSections } from '@molstar/seqx-core/render';
-import { hiddenTracksOf } from '@molstar/seqx-core/render/headers';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { railSections } from '@molstar/seq-core/render';
+import { hiddenTracksOf } from '@molstar/seq-core/render/headers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
@@ -299,7 +299,7 @@ describe('mountHiddenTracks', () => {
     const off = mountHiddenTracks(v, el);
     expect(button(el).getAttribute('aria-disabled')).toBe('true');
     expect(button(el).getAttribute('aria-label')).toBe('Hidden tracks');
-    const badge = () => el.querySelector<HTMLElement>('.seqx-hidden-tracks-badge')!;
+    const badge = () => el.querySelector<HTMLElement>('.seq-hidden-tracks-badge')!;
     expect([badge().textContent, badge().style.display]).toEqual(['', 'none']);
     await v.execute('track.hide', { address: A });
     await v.execute('track.hide', { address: C });

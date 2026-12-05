@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
-import { DrawLists, drawListsToSvg, type Frame, type SectionLayout, WarpKind } from '@molstar/seqx-core/render';
-import { projectOntoView } from '@molstar/seqx-core/view';
-import { CanvasBackend, type CanvasLike, type Context2D } from '@molstar/seqx-viewer/canvas';
-import { describerFor } from '@molstar/seqx-viewer/describe';
-import { legendRows } from '@molstar/seqx-viewer/legends';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
+import { DrawLists, drawListsToSvg, type Frame, type SectionLayout, WarpKind } from '@molstar/seq-core/render';
+import { projectOntoView } from '@molstar/seq-core/view';
+import { CanvasBackend, type CanvasLike, type Context2D } from '@molstar/seq-viewer/canvas';
+import { describerFor } from '@molstar/seq-viewer/describe';
+import { legendRows } from '@molstar/seq-viewer/legends';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { type Bounds, passBoxes, probesOf } from './hover-probes.js';
 
 // The hover contract's sweep (_spec/README.md "Render", Emphasis, The hover contract): each probe on a drawn mark

@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { Coverage, PairsList, SeqData, SeqPair, SystemInfo } from '@molstar/seqx-core/data';
+import type { Coverage, PairsList, SeqData, SeqPair, SystemInfo } from '@molstar/seq-core/data';
 
 // Three generated toy genomes and their alignments (Features/Across sections): peach, grape made from peach by an
 // inversion, a translocation and a gap, and plum made from grape by a second translocation and a fusion. An alignment

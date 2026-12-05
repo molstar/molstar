@@ -8,8 +8,8 @@
 // the layout and opened by a hover): the hover on the grouped label is a `group` hit, its card lists the members, a
 // click selects them all, and the hover's emphasis draws the fan with no layout.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { RingPlacement } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { RingPlacement } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

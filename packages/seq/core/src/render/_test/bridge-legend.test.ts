@@ -9,7 +9,7 @@
 // width note only where a drawn ribbon's width is its aligned length (never a line).
 
 import type { Node } from '@molstar/core/repr/tree';
-import { theme } from '@molstar/seqx-core/lang';
+import { theme } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBridges } from '../bridge-load.js';
 import { viewLegends } from '../legends.js';

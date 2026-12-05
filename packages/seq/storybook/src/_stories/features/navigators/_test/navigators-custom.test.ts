@@ -9,8 +9,8 @@
 // the host-drawn navigator (the viewer's `navigator(def)` model, the host's picture of its domains and windows, a drag
 // through the model moving the view).
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { blockAt, blockReadout, CoverageView, HostSection, hostDrawnSpec, hostPicture } from '../compose.js';

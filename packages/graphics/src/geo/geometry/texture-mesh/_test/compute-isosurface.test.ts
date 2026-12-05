@@ -5,6 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { setImmediate } from 'node:timers/promises';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { Sphere3D } from '@molstar/core/math/geometry';
@@ -76,7 +77,7 @@ function fakeExtractions(compute: ComputeContext) {
     const vertices = Math.ceil(drawn / 6);
     pending[i]({ count: drawn, vertices, drawn: missingPages ? 0 : drawn, pages: 1, missingPages, arenaFull });
     // the readback's handling: reservations in turn (a promise chain) before an extraction again
-    for (let k = 0; k < 20; ++k) await Promise.resolve();
+    await setImmediate(); // node's: the fake timers below never hold it
   };
   return { extract, resolve, calls: () => pending.length };
 }

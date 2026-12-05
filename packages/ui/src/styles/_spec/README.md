@@ -15,6 +15,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   gets consistent shades, and a host restyles by setting a few tokens.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
+- **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
+  set to that color): the base under the text at the theme's `--msui-well-mix` (light 8 %, dark and blue 14 %, contrast
+  20 %), in sRGB so it reads on any color. Why a token and the larger dark mix: the wells hardly stood apart on a dark
+  canvas at light's mix (the author, 2026-12-01: "the contrast on the wells in the dark mode is really bad").
 - The accent is for actions and the picked item only; separation is by surface first, hairlines second.
 - The Mol\* logo's colors are tokens (`--msui-logo-1` … `-4`, lighter on a dark scheme by `light-dark()`): the
   wordmark's gradient and its glass read them, and a host may set them.
@@ -26,7 +30,17 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - Four sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24. Why: text of different sizes
   in neighboring columns lands on the same grid.
 - Two weights: regular, and strong (600) for headers and the one action that matters.
+- **Sizes by role**: a view's title 14 strong; a section's header (an `Expandable` well's) 12 strong, the UI's size, so
+  it reads a step under the title; rows, labels and values 12 regular; a heading over a group (`ViewHeading`) and
+  captions 11. Why: a well whose header matches the view's title reads as a second title, and a panel of folded wells as
+  a stack of titles (the author: "the font sizing is off, should use smaller font").
+- **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
+  in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
+  "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - Tabular figures wherever numbers stack (`.msui-num`).
+- **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
+  `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
+  starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).
 - **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
   name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
   they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name is still
@@ -43,6 +57,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - A row is 24px; a form row is a list row; a control is a unit shorter (20px) and centered in its row, so stacked
   controls keep a gap and their text sits where a row's text does; a header is 32px; an icon 16px. Why: a list beside a
   form lines up row by row.
+- **A press target is a line of text at least** (16px both ways: a fold's label, a switch, a legend's title, a dot); a
+  control's box is 20px. Why: a smaller target is missed, more so by a finger.
 
 ### 4.1 Icon sizing
 
@@ -52,11 +68,22 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - 16px where an icon identifies an object: in a list or tree row (24px), a header, a default (24px) button.
   - 12px where an icon marks a control or a command: in a 20px control (a small button, a select's chevron, a field's
     clear), in a menu or an option list (an item's icon, a check, a submenu chevron), next to small text.
-  - 20px with large text and in empty states. Why: 12px text beside a 16px command icon reads heavy; an object's icon is
-    what a row is recognized by, so it keeps the larger size.
+  - 20px with large text, in empty states, and in a strip of primary choices (`Segmented`'s `lg`: 32px segments, a
+    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px
+    command icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.
+- **Molecular glyphs are drawn to Lucide's optical size** (`icon/molecular.ts`): about 18 of the 24 units for a compact
+  shape, up to 20-22 for a round or wide one, about a Lucide icon's ink, nothing finer than reads at 12px (a hollow
+  circle of r 1.75 or more, a unit clear between parallel strokes). Why: they sit in the same rows and strips as Lucide
+  icons at the same size; one drawn larger, heavier or busier reads as more important, and detail under a pixel blurs at
+  12px (the contact sheet: `Components/Icon`, Contact sheet).
+- **An icon is a name or a glyph** (`IconRef`): a name of Lucide or `molecular.ts`, or inner SVG markup on the 24-unit
+  grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an
+  extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph is parsed
+  as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
+  attributes), so a script, image, use, handler or href throws instead of rendering. Parts' `icon` fields take either.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.
@@ -73,6 +100,13 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
     heading xs muted on the text column. Labels are never cut (§2). The chosen one of a choice takes the accent text,
     not bold. A menu below or above its button is shifted by its padding, so its icon slot lies under the button's icon.
     Why: the bar's icons and the menu's share a column.
+  - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
+    press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
+    on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
+    it takes the mark's place; a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the
+    menu opens on hover). Why: a mode and its level read as one button, and the level is seen without opening the menu;
+    a click on the badge that opened the menu instead was a click on the mode lost (the author: "clicking the selection
+    mode icon in the toolbar doesn't always accept the click").
 
 ## 5. Alignment
 
@@ -82,23 +116,110 @@ Things that belong together visually share a column; each column is a token, so 
   edge. A surface pads its sides by `--msui-surface-pad` (4px, so a hovered row keeps off its edge); what is in it pads
   the rest (`--msui-inner`).
 - **Icon slots** (`--msui-icon-slot`): a row's icon has a fixed slot, kept when empty (`.msui-slot` without content), so
-  the text after it starts in one column with or without an icon. A list without icons uses `.msui-row-plain`.
-- **A level is a slot** (`--msui-indent` = slot + gap, 16 + 4 = 20px): a child's icon sits under its parent's text
-  (`--msui-level`). Why so small: a tree goes several levels deep in a narrow panel.
+  the text after it starts in one column with or without an icon. A labelled button in a view toolbar puts its icon in
+  the same slot, centred: its icon on the centre line of the rows' icons and chevrons under it, its label on their text
+  column (the author: "the chevron on the left and the button icon over it should also line up"). A list without icons
+  uses `.msui-row-plain`.
+- **A tree's level is a step** (`--msui-tree-indent`, 12px, as a form level; `--msui-level`): a child's chevron sits a
+  step right of its parent's, not under its text. Why: a tree goes several levels deep in a narrow panel, and a slot a
+  level (20px) pushed the deep rows' text off it. `--msui-indent` (slot + gap, 20px) stays for what lines up under an
+  icon's text: a menu's labels, a list's items.
 - **One label column** for every form (`.msui-form`): `--msui-label` (112px), or wider when a form's longest label needs
-  it, up to about half the form's width; one width for the whole form, so values line up across its sections. Labels
-  never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip. Why: a
-  wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
+  it, up to about half the form's width; in a narrow form, at most 40% of it (the form is a size container), so the
+  values keep room at a docked group's least width; one width for the whole form, so values line up across its sections.
+  Labels never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip.
+  Why: a wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
   parameter, recognizable from its start.
 - **Nested form levels keep one value column.** A group, a choice's settings, an advanced fold or a list item inside a
   form is a level deeper: its labels indent by a form level (`--msui-form-indent`, 12px: form labels have no icon to
   align under, so a level is a step of the scale, not the tree's slot) inside the same label column, so every field at
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
+- **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
+  start keeps its text (cut with an ellipsis only where the header is narrower than the title); the description takes
+  the room left, aligned to the end against the chevron (a gap before it, never under it), muted, cut first with an
+  ellipsis and whole in its tooltip. Why: the descriptions of a list of wells line up on one edge instead of trailing
+  each title at its own length (the author: "maybe the panel descriptions should be right-aligned?").
+- **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
+  title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
+  built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
+  sections at the edge (the author: "the top level ones should get the arrow all the way to the right").
+- **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
+  level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
+  the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
+  help is missing padding (again!)").
 - **Values start where controls write** (`--msui-control-inset`): a plain value (`.msui-value`) starts where a control's
   text does, so read-only and editable rows line up.
 - **A control sits in a row** (§4): a form beside a list lines up row by row.
-- **Numbers by place** (`.msui-num`): tabular, right-aligned; units in their own column.
+- **Numbers by place** (`.msui-num`): tabular, right-aligned; units in their own column. A params form writes a number's
+  unit (`ParamsForm`'s `units`, by the param's name: "%", "×", "Å") after its field, muted; a slider reads it with its
+  value (`aria-valuetext`).
+- **A field error** (`ParamsFormModel.setError(path, message)`, `errors`, `error(path)`; a path is `name`, a group's
+  `group/name`): a check on what is being typed, before anything runs (an id in the wrong shape, a key already used).
+  The controls the field's label names are `aria-invalid` and `aria-describedby` one line under the row, on the value
+  column at the control inset, `--msui-danger`, the type's xs; the control is ringed in the same color. The line is made
+  at a field's first error, so a form with none adds nothing to its rows; while an error is set, a control drawn again
+  in the field (a choice's params) is marked too (one observer of the field, only then). Why: what a person typed is
+  corrected where it was typed; a command's failure after it ran goes to the status line instead, never under a field
+  (visual-language B9).
+- **Long text** (a multiline text param: a description, a script) is a block at any width: its label over it, the field
+  the whole row, six lines tall by default and resizable. Why: a paragraph in the value column is a few words a line
+  (the author: "the description for the snapshot should be full width and taller by default").
+- **The narrow form**: a slider keeps its track wherever its row is side by side, so the value column beside a label is
+  never under 120 px: under 280 px a label is capped at 40% of the form (not half), and under 220 px inside its padding
+  (a docked group near its least) each label goes over its value (a switch stays beside its label). A slider drops its
+  track (and keeps its number, a container of its own) only under 100 px, a last resort no form reaches by itself
+  (stacked at a docked group's least it is 150). Why: a 48 px number box beside a track under 20 px is neither a slider
+  nor a field, and a fading label beside a squeezed value hides both; a form of long labels at the docked width (a
+  half-width label column) left its sliders a number alone (the author: "this is now wrong ... with just the text value
+  without a slider").
+- **Reordering** (`components/reorder`, `reorderRows`): the list it drives gets `.msui-reorder`, and the foundations
+  draw its marks: the row moved at half opacity, a 2px accent line on the text column where it would land; the handle is
+  the caller's (a grip, marked `data-grip`, the row's picture, or the whole row). A press on a button, link or field
+  inside the handle starts no drag (it keeps its own click); where the whole row is the handle, a press is a drag only
+  past a 4px slop, and released within it is the row's click with the release's modifiers, and its focus (the drag's
+  pointer capture sends the browser's click to the list); a grip's press is never a click on its row. A grip is
+  `ReorderGrip` (`reorder-grip.ts`): a button in the row's trailing actions, its ArrowUp and ArrowDown moving the row a
+  place (its `aria-keyshortcuts`), the focus kept on the moved row's grip and where it went said ("2 of 3") by the
+  lists' one polite live region, made with the first grip. A list that can be reordered is dragged: arrows are the
+  keyboard's path, never buttons as the only control. Why: every reorderable list looks and moves the same, and no view
+  styles the gesture's marks again.
+- **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
+  of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
+  with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
+  its own label column put their values on different columns.
+- **When a strip fits** (`Segmented`; `segmented/fits.ts`, `segmentedFits`): a strip is for a mode the person flips
+  while working (Interact | Select, Tracks | Text, an axis, a list's view), of two to four one-word names (their count
+  times the widest 32 at most, in drawn characters, `textWidth`: a grapheme one, a CJK, fullwidth or emoji one two; four
+  of eight, two of twelve) or two to six icons (the strip's `iconOnly` and an icon on every option: the flag alone does
+  not make names icons), so it is one line at a docked panel's width. Anything else is a `Select` in a labelled row: a
+  format, a method, a scheme or a language picked once, however few its options; a set that grows (open panes, outputs)
+  is a strip while it fits and a `Select` past it. A boolean is a switch (a param's `Toggle`, a `SwitchRow`), never two
+  segments. A form never draws a strip: its choice is a select, its boolean a switch, an on/off case a switch with its
+  settings (params §2). `Choices` is a form row of primary picks with their icons (Show as's types) or of one-click
+  actions, on columns it declares. Why: strips everywhere made forms tall and a long name wrapped one segment alone onto
+  a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The 'segmented' … select
+  should prolly be used in a more targettted way"). A strip of modes carries an icon on each (with its name where the
+  names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
+  Kind, Scene's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
+  control (a query's language: a `Select`).
+- **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
+  widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
+  `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
+  a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
+  centred alone. A strip of names fits one line or is a `Select` (when a strip fits, above); wrapping is the narrowest
+  widths' last resort (under 180 px). Why: a flex row that wrapped left "Plane" alone in the middle of a second line,
+  and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Segmented` is one
+  line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid above) only when its measured line is past its width:
+  a strip whose width is its content's (in a flex row, a corner) has no width for `auto-fit` to fill, and collapsed to
+  one choice a line.
+- **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
+  own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
+  column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
+  line at any width: the name keeps its width, the value fades where it is cut (§2), whole in its tooltip. Why: the
+  caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
+  what its icons show; a value that wrapped pushed the strip down as the pick changed (the author: "No wrapping at 180:
+  keep the strip in place").
 - **On the grid** (§3, §2): sizes, gaps and line heights.
 - The Alignment stories draw the columns over a panel built with the primitives, and over the same content laid out ad
   hoc.
@@ -127,9 +248,27 @@ Things that belong together visually share a column; each column is a token, so 
   `max(0px, calc(<parent radius> - <inset>))`; where the inset is the radius or more, the inner element is square or
   takes `sm`.
 - **A popover covers its column**: opened from a panel (a surface), it takes the panel's left edge and width, never
-  wider; where there is no panel, it is as wide as its content, at most 340px. Why: a floating panel wider than the
-  column it opens from overhangs the layout and reads as detached from it.
+  wider, and pads its sides as the view does (§8.2), so its title and its form land on the view's columns; where there
+  is no panel, it is as wide as its content, from a new docked group's width (280) to 340px. Why: a floating panel wider
+  than the column it opens from overhangs the layout and reads as detached from it; a form in it is a size container
+  with no width of its own, and without the floor it was squeezed to its button's width.
 - A fill that touches its parent's edge (no inset) takes the parent's radius on the touching corners and none inside.
+- **Picked tiles** (`Swatches`, any strip of painted choices): the picked one is ringed by `--msui-picked-ring` (2px of
+  `--msui-focus`) at `--msui-picked-offset` (2px) outside it, an outline, so it follows the tile's radius and corner
+  shape (concentric); tiles are two units apart, so a ring keeps a unit clear of its neighbour. Tiles take the controls'
+  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below, on one line while
+  they fit narrowed to square (24), else on even lines of one set of columns (`swatchColumns`: nine at seven a line are
+  five and four, never seven and two: a tile alone on a line reads as a stray). A tile's paint (`swatchPaint`): one
+  color flat, several a gradient (a scale), or with `bands` side by side in equal bands (a theme's categories: a
+  gradient between them reads as a scale). Why: a thick box around a tile outweighs the colors it marks; a thin
+  concentric ring marks it without covering them.
+- **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
+  painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
+  `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
+  tile; nothing above it moves. Every strip with a Uniform choice does so (Scene's quick section; Selection's Color).
+  Why the second press: picking Uniform is a choice of theme as any tile's, its color the next step (the author,
+  2026-11-26). Why: a uniform color picked from the strip then had to be found again in the form to change it (the
+  author: "the "uniform" color should likely get a color picker popup when clicked? so it can be adjusted in place?").
 
 ## 7. Motion
 
@@ -153,11 +292,16 @@ What enters and leaves the UI, one vocabulary (tokens `--msui-enter`, `--msui-ex
   waited on; a panel (a popover) at `--msui-enter`. Each layer sets both offsets itself: they are custom properties,
   which inherit, and a layer inside another (a select in a popover, a submenu) must not rise by its parent's.
 - **A fold grows and shrinks** (`Show`'s `reveal`): to its height on opening, back to nothing on closing, both over
-  base, eased in and out. What slides or fades in (`reveal` `side`, `fade`) enters at `--msui-enter` and fades out at
-  the exit. The closing plays through the runtime's `Motion.close`, installed with the styles (`adoptStyles`, so any
-  root that takes them, `styles/transitions.ts`); without Web Animations or under reduced motion the content goes at
-  once. The durations are registered `<time>` properties, so the closing reads them resolved whatever a theme wrote (a
-  `calc()`, a `var()`).
+  base, eased in and out. An `Expandable` grows only on a person's press, once: never when a view mounts or restores a
+  kept open state, nor again when its view is shown again (a kept body put back, a tab). Why: a well left open that grew
+  in again on coming back to Home "looks weird" (the author). What slides or fades in (`reveal` `side`, `fade`) enters
+  at `--msui-enter` and fades out at the exit. The closing plays through the runtime's `Motion.close`, installed with
+  the styles (`adoptStyles`, so any root that takes them, `styles/transitions.ts`); without Web Animations or under
+  reduced motion the content goes at once. The durations are registered `<time>` properties, so the closing reads them
+  resolved whatever a theme wrote (a `calc()`, a `var()`).
+- **A tree's fold moves as one block** (`components/tree`, tree §3): a node opened by hand brings its rows out from
+  under it in one clip while the rows below move with them (enter); closed, they go back under it (exit) and leave
+  after. Only that: the rows of a list otherwise never animate (below).
 - **A swap crossfades in place**: what replaces content in the same place (a placeholder by its content: `Loaded`)
   shares its cell; the old fades out (exit) as the new fades in. Nothing moves when the two have the same shape (§5,
   placeholders).
@@ -194,9 +338,19 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the rail, two units (8) as loose.
 - **Text on one column**, the view's padding plus a block's own (`--msui-inner`): 6 + 8 = 14. The header pads its start
   by the same sum; each block in the body (a section's header, a form, a list's rows, `ViewToolbar`, `ViewEmpty`,
-  `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding. A view never pads its own content again. A
-  field at either end of a `ViewToolbar` (a search) is the exception: it pads its own text, so its box sits at the block
-  edge, in line with the sections' wells, and its text still lands on the column.
+  `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding; any other block (a strip under its caption,
+  a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same; a strip
+  (`Segmented`, `Swatches`: `data-strip` on its root) that is a direct child of a `ViewStack` or a section's body gets
+  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit wraps as
+  an even grid (§5, strips that wrap), never overflows. A view never pads its own content again. **A slot that takes
+  another's content** (a section's body, a popover, the command menu's own form) pads as the view does, never zero, so a
+  form or a row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is the one
+  mistake left, and it shows as a block left of the column. Why: the container owns the column; a slot that leaves it to
+  its content puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the exception: it
+  pads its own text, so its box sits at the block edge, in line with the sections' wells, and its text still lands on
+  the column; so does a labelled button at its start (its icon on the column, over the rows' icons). It is the toolbar's
+  direct child, never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its box on the
+  column, its text a step right of it.
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:
@@ -211,10 +365,18 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row would otherwise sit on.
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
-- The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart.
+- The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart. A view's `kind`
+  (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header under 240 px
+  drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
-  the body's gap and `ViewStack`'s default); sections one (`ExpandableList`, `ViewStack gap="sections"`). An open
-  section has a unit under its header and two at its bottom (`Expandable`).
+  the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
+  picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
+  outermost `ViewStack` fills the body; a stack inside it takes its content's height, so nothing below a fold moves when
+  the fold opens. An open section has a unit under its header and two at its bottom (`Expandable`).
+- **A section's action is in its well** (`Expandable`'s `footer`, an `ActionFooter`): its last row, two units under the
+  body's content and a unit above the well's bottom; set defaults at its start, the action (the accent) at its end. A
+  view's own action stays in `ViewFooter`. Why: the action belongs to the section's settings, and a panel of several
+  sections has one action each.
 - `ViewEmpty` pads two units around its line and its action; `ViewHeading` two units above it, xs strong muted.
 
 ### 8.4 Composition
@@ -224,6 +386,38 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   anywhere in the view, it moves into its body's footer slot, under the `ScrollArea`, at the view's full width with its
   padding, a hairline above. Why: in the scroll, its fade washed over the footer and its bar ran past it. An
   `ActionFooter`'s action text ends on the trailing column (§8.2), over the fields' chevrons.
+- **Long forms**: a view of several forms (settings, a canvas card) takes one search in its `ViewToolbar`: `formSearch`
+  (a form's `searchParams` as a state, a section's and a form's title taking their words first) drives each
+  `ParamsForm`'s `search`; a section with no match hides, one that matches opens over the person's own open state, which
+  returns when the search is cleared. Why: past a screen of rows, finding a setting by scrolling and unfolding is the
+  author's complaint.
+- **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
+  own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
+  says it twice and costs a line. `SettingsView` and the forms apply it.
+- **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
+  Scene, the state tree, Snapshots) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start);
+  any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's share,
+  half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
+  container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
+  part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel keeps the ratio;
+  the divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a
+  focusable `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16
+  px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel
+  shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`)
+  for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture lost) is kept as one,
+  and a resize before the app's keep comes back shows the share let go (the author: "trying to resize the inspect panel
+  often snaps back"). Each part's clip box takes the panel's end padding (`--msui-scroll-edge`), so a list's bar at the
+  panel's edge is not cut off (the author: "scene tree is missing slider"); a list that fills a panel (`ScrollArea`'s
+  `edge`) keeps its bar shown while it overflows. Why: the author, "maybe add border between the scene tree and
+  inspect?", "the log we should show together with history"; neither list fits its content; a tree that hugged its rows
+  moved the inspector under it as rows folded (the author: "i would like to ratio between the tree and inspect to stay
+  the same so it the ui doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to
+  scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
+  (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
+  part left an empty band over its editor (Snapshots).
+- **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
+  colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
+  a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -246,7 +440,79 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
   keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
   off, a card beside the view shows the whole text, at the row's height and the parts' sizes and weights. Why: a name is
-  data a person needs whole; a card beside the panel shows it without covering the next rows.
+  data a person needs whole; a card beside the panel shows it without covering the next rows. A row of the host's own
+  (`content`: a playback bar in a tree) fills the text column in place of the label and description and shrinks with it,
+  never in the trailing column (which keeps its width and would run past the row's edge). A list of facts (label and
+  value, no icons) is `plain`: no slot, its text on the column; a list of things keeps the slot even when empty.
+- **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
+  as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
+  form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
+  so a list of switches reads as cut labels and switches mid-row. Its trailing actions are square icon buttons
+  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description fades before
+  them (the row's rule, whole in the side card), never cut mid-word under a label that showed on hover (Settings'
+  Options drew "sliders-horizontal" over its description).
+- **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
+  lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
+  and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
+  compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
+  for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
+  read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
+  list shows is a per-viewer preference.
+- **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, Snapshots, layers, an
+  inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: Scene, the state
+  tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
+  or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty (opacity only, so
+  nothing moves when they show). Why: a list's few rows each read as something to act on (the author: "should the
+  controls be always visible?"), a tree of hundreds reads as its things. A control that says a state of the row (an eye
+  showing it is hidden, a mark that it has its own look) always shows: a button with `data-row-state`, or a mark that is
+  not a button. What a popover or a menu opened from the row holds (`role="dialog"`, `role="menu"` in the row's slot: a
+  layer's color picker) is not a row action and always shows: the rule reached the picker's swatches, which went blank
+  after a pick. A drag grip is an action too: in a `.msui-reorder` list a grip (`data-grip`) shows on its row's hover or
+  focus and while the row is dragged, its slot kept, always without hover (the foundations). Why: a tree reads as its
+  things, not as a column of icons, and a grip is a gesture's, not an action to read (the author: "also only show drag
+  grips on hover too?"); a state must be seen without a pointer over it; a touch has no hover, and the picked row is the
+  one being acted on.
+- **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
+  counted, DOM-free, held by the view's model), the row shows it: the control's `Button` `busy` (a spinner in its icon's
+  place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state), the row `aria-busy`
+  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (Scene's, the
+  extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author: "maybe some
+  "async/active" state for the rows?").
+- **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
+  a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
+  lost its place.
+- **An action is a button, content is a row** (`ActionToolbar`, `components/button`): a block's actions are one toolbar
+  row on the text column at a control's height, never text rows nor ghost text: a plain action an icon button named by
+  its verb (its tooltip; its label shown where the toolbar is 400 px or wider, a container query), a menu action its
+  short label and a chevron, an action whose icon says too little alone `labelled`; groups a gap apart from 300 px; it
+  wraps by whole buttons. An action that cannot run now keeps its place, greyed and focusable (`Button`'s `reason`:
+  `aria-disabled`, the reason its tooltip and description), never hidden or `disabled` silently. Why: the author, "the
+  UI feels like 'all text' and it's not clear which is action"; a grid of labelled buttons took too much room ("just
+  using an icon toolbar wouldn't be better?").
+- **A row with options** (the row pattern): its trailing column the options toggle (`sliders-horizontal`, pressed and
+  shown while open: it says the row's state), the eye, ⋯ (its menu: no Options item); its options unfold under it in
+  `RowOptions`, a well a form level in from the row's start, its content at the normal inner padding, a form in it on
+  the section's value column (its labels a level in). A sub-panel's fold is `Expandable` `concise`: its label muted, the
+  chevron right after it, what differs after that ("2 changed", never the accent nor the chevron at the far end), its
+  body a form level in. Why: options behind ⋯ › Options took two presses and sat flush with the panel; full-width accent
+  folds read as a card's header (the author).
+- **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
+  control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
+  neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
+- **One color in a row** (a level's color in its slot, a chain's trailing its check) is `ColorTile`
+  (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
+  marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon
+  does, on the slot's column or the trailing column; hand-drawn, each view gave it another size and radius.
+- **A control on a drawing** (a box's ✕ on a plot, over pixels of any color) is `OverlayButton` (`components/button`):
+  an 18 px round chip, a dark fill, a light ring and a white icon whatever the theme, named (`label`, its tooltip too),
+  focusable with the focus ring. The caller places it (absolutely, kept inside the drawing) beside the drawing's
+  element, not in it: an `img` role makes its content presentational, and the drawing's listeners never see its press,
+  which still bubbles (never stopped: the tooltip layer hides on the root's pointerdown). Why: a control drawn per plot
+  read on one theme's cells and not another's, and the PAE box's only ✕ sat under the scale, off the docked pane (the
+  author: "quite hard to figure out how to close").
+- **A row's own content** (`content`) is a size container (`msui-row-content`): what is in it drops its least needed
+  parts where the column is narrow (a playback row: its name, then its position, before play is cut). Why: at a docked
+  group's least (180) the row's controls ran past its edge and were clipped.
 
 ## 9. Delivery
 
@@ -259,3 +525,38 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   host styles outside the layers always win.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
+
+## 10. Shared patterns
+
+One pattern in `@molstar/ui` per case, used by every view that has it; a look bug is fixed here, never in a view.
+
+- **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
+  shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
+  option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
+  above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
+  ArrowDown enters them, Enter picks the first.
+- **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
+- **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
+  (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
+- **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
+  once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
+  (`tooltip.ts`).
+- **A list's keys**: ↑/↓ (Home, End) move through the rows of Scene, the State tree and Snapshots; Enter opens (picks);
+  Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
+  opens the row's "…" menu.
+- **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
+  message or a costly step, held while hovered: status §1, §2.
+- **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
+  too, `StructPreset.icon`), never a colored thumbnail at a row's size.
+- **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
+  `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
+  `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
+  read as two kinds of control.
+- **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
+  one column on every row of a list (Scene's rows and its Extras').
+- **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
+  last row (tree §1).
+- **A resize bar's double-click** fits its pane to its content (the sequence panel, the side panel): shell §3.3.
+- **Sticky search**: a view toolbar leading with a field, first in a scrolling view body (Settings' search), stays at
+  the top while the content scrolls under it, on the view's surface. Scene's search and the State tree's filter sit
+  above their own scrolling trees and stay already.

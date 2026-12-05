@@ -8,7 +8,8 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../testing/popovers.js';
 import { flush, render } from '../../dom/index.js';
 import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
@@ -18,12 +19,12 @@ import { collapsedRows, StageToolbar, type StageToolbarProps } from '../toolbar.
 // The stage's toolbar (stage §3.2): menus open upward, bounded by the room above (measured as one opens); folded, one
 // button whose menu lists the rows (toggles checkable, actions, menus as submenus led by their own action).
 
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
 beforeAll(() => {
   stubPointerCapture();
-  // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`.
-  const style = document.createElement('style');
-  style.textContent = '[popover] { display: block !important; }';
-  document.head.append(style);
+  removePopoverStyle = showPopovers();
 });
 
 // Every mount disposed after its test: an open menu's document listeners would outlive it (files share a worker).
@@ -63,7 +64,7 @@ const resize = (el: Element, width: number) => {
 };
 
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
   flush();
 };
 const over = (el: Element) =>

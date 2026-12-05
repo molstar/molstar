@@ -11,7 +11,7 @@ import { validateAndNormalize } from '@molstar/core/repr/schema';
 import type { CategoryColumn, Node } from '@molstar/core/repr/tree';
 import { parseCifText } from '@molstar/io/reader/cif/text/parser';
 import type { CifFrame } from '@molstar/io/reader/cif/data-model';
-import { checkDataNode, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seqx-core/lang';
+import { checkDataNode, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from '@molstar/seq-core/lang';
 import { expect } from 'vitest';
 import { DefaultOpenLimits, type OpenedSource } from '../../data/protocol.js';
 import { type MmcifOptions, openMmcif } from '../mmcif.js';

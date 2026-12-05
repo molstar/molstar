@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Anchor, DrawLists, drawListsToSvg, lineTo, moveTo, Passes, Round } from '@molstar/seqx-core/render';
+import { Anchor, DrawLists, drawListsToSvg, lineTo, moveTo, Passes, Round } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { CanvasBackend } from '../backend.js';
 import { canvasTextMetrics } from '../metrics.js';

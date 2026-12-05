@@ -9,10 +9,10 @@
 // codes and IMGT's out-of-order CDR3 among them), in the draw lists and the SVG alike; a numbering whose labels are a
 // records source's column draws nothing while they come, then its labels, and the query model reads them once held.
 
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { overlayQueryModel, EmptyOverlay } from '@molstar/seqx-core/resolve';
-import { resolveAddressIn } from '@molstar/seqx-core/query';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { overlayQueryModel, EmptyOverlay } from '@molstar/seq-core/resolve';
+import { resolveAddressIn } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { H, Imgt, Kabat } from '../../resolve/_test/antibody.js';
 import { type RulerLay, withSourceNumberings } from '../index.js';

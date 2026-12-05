@@ -10,7 +10,7 @@
 // every listed one (the vocabulary), or the painted ones with "values in view" (EC-204), a value no palette lists one
 // hashed colour on every track (EC-203).
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

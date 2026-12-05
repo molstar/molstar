@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { location, rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { location, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { type DrawLists, type GridPlacement, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

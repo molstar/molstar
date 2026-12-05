@@ -10,8 +10,8 @@
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
 import { BuiltInNavigatorPictures } from '../navigator-picture.js';
 import type { Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec, ideogramNavigator, stripNavigator } from '@molstar/seqx-core/lang';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec, ideogramNavigator, stripNavigator } from '@molstar/seq-core/lang';
 import {
   bundledTextMetrics,
   type Frame,

@@ -10,7 +10,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import type { CommandManager } from '../../commands/manager.js';
 import type { FieldChoices } from '../../commands/sentence.js';
-import type { CommandMenuPrefix } from '../../commands/types.js';
+import type { CommandDefinition, CommandMenuPrefix } from '../../commands/types.js';
 import type { Child } from '../../dom/index.js';
 
 export interface CommandMenuProps {
@@ -23,6 +23,36 @@ export interface CommandMenuProps {
   prefixes?: readonly CommandMenuPrefix[];
   /** Opens inside this group. */
   group?: string;
+  /**
+   * Where it opens (commands §5.1): `centred` (default) over its container, wherever it was opened from; `anchored`
+   * under `anchor` (its button), locked to `group` (no going up past it).
+   */
+  placement?: 'centred' | 'anchored';
+  /** The element an anchored menu opens under. */
+  anchor?: Element;
+  /**
+   * What a centred menu is centred on (a stage), found from the scrim (commands §5.1): its rect, not the viewport's nor
+   * the scrim's container's; full width of it below `narrowBelow`.
+   */
+  within?(scrim: HTMLElement): Element | undefined;
+  /** The width of `within` below which the menu takes all of it. */
+  narrowBelow?: number;
+  /**
+   * The scrim lets the pointer through (commands §5.1): what is behind stays usable (a canvas turns), and the host
+   * closes the menu on a press outside it (its own rule: a click there does nothing else). Default: the scrim is modal,
+   * a press on it closes the menu.
+   */
+  passThrough?: boolean;
+  /**
+   * Where the focus goes as the menu closes when what opened it is gone (a run removed it): the host's root, so its keys
+   * (the menu's own) still reach it (commands §5.1). None: the focus stays where the page puts it.
+   */
+  returnFocus?(): HTMLElement | null | undefined;
+  /**
+   * Where a command lives, for "Open in …" (⌥↵): the host's, over the command's own `view` (a host whose definitions do
+   * not carry one: commands §5.3).
+   */
+  openIn?(command: CommandDefinition<any>): { title: string; open(): void } | undefined;
   /** The assistant: typed words get an Ask row. */
   assistant?: CommandMenuAssistant;
   /** Opens the app's help (a `HelpView`): the first row of `?`, then the menu closes. */

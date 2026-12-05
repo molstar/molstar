@@ -7,8 +7,8 @@
 // The places index's allocation (_spec/README.md "Resolved view", Places): a query into a caller's arrays (what a
 // layer reads per arc or ribbon end) allocates nothing once warm. By hand: `pnpm -C packages/seq/core test:perf`.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { resolveView } from '../index.js';

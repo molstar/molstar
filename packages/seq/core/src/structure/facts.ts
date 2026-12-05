@@ -9,8 +9,8 @@
 // else its molecule's of that id shifted to the unit (EC-8), labels as written (EC-1 to EC-7: read, never re-derived).
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { findNumbering, type Numbering } from '@molstar/seqx-core/query';
-import type { UnitEntry } from '@molstar/seqx-core/resolve';
+import { findNumbering, type Numbering } from '@molstar/seq-core/query';
+import type { UnitEntry } from '@molstar/seq-core/resolve';
 import { type StructureModel, type StructureReads, structureReads } from './model.js';
 
 /** A unit's molecule's kind: a sequence's unit `polymer`, a `branched` molecule's, else `other` (a ligand, an ion). */

@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { decodeSeq, encodeSeq } from '@molstar/seqx-core/data';
+import { decodeSeq, encodeSeq } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { HemoglobinFile, SeedFile } from '../globins/data.js';
 import {

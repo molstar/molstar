@@ -25,6 +25,8 @@ export {
   type ViewElementClass,
   type ViewElementProps,
 } from './element.js';
+export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
+export { type LongPressOptions, longPress } from './long-press.js';
 export { activeElement, eventTarget, isEditable, isInside } from './events.js';
 export {
   deepActiveElement,
@@ -35,6 +37,7 @@ export {
   menuKeys,
   rememberFocus,
   rovingFocus,
+  rovingOptions,
   rovingTabs,
   trapTab,
   uniqueId,
@@ -58,7 +61,7 @@ export type {
   EventProps,
   SVGProps,
 } from './jsx-types.js';
-export { Motion, type RevealKind } from './motion.js';
+export { Motion, markReveal, type RevealKind } from './motion.js';
 export { DomCounts, DomProbe } from './probe.js';
 export {
   createElement,

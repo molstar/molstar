@@ -291,6 +291,59 @@ export namespace VolumeStreaming {
 
   export type DefaultChannelParams = { [name in ChannelType]?: Partial<ChannelParams> };
 
+  /**
+   * The camera the `camera-target` view streams around, read when used: its snapshot (position, target, field of view),
+   * its frame's aspect, and when it may have moved. The engine's canvas by default (`canvasCamera`, Mol* 5.x); a host
+   * gives its own camera model (`setCamera`), so streaming needs no canvas.
+   */
+  export interface CameraModel {
+    /** The camera now; none: the `camera-target` view streams the whole cell. */
+    snapshot(): Camera.Snapshot | undefined;
+    /** The width over the height of the frame the field of view spans. */
+    aspect(): number;
+    /** Calls `changed` whenever the camera may have moved, until the returned function. */
+    listen(changed: () => void): () => void;
+  }
+
+  /**
+   * The engine's canvas as the camera model: the camera of the canvas attached when read; `listen` follows the frames of
+   * each canvas attached (`behaviors.canvas3d.attached`), so a canvas attached later, or attached again, is followed.
+   */
+  export function canvasCamera(plugin: PluginContext): CameraModel {
+    return {
+      snapshot: () => plugin.canvas3d?.camera.getSnapshot(),
+      aspect: () => {
+        const camera = plugin.canvas3d?.camera;
+        if (!camera) return 1;
+        const frame = Camera.getFrame(Viewport.zero(), camera);
+        return frame.height > 0 ? frame.width / frame.height : 1;
+      },
+      listen: (changed) => {
+        let draws: { unsubscribe(): void } | undefined;
+        const attached = plugin.behaviors.canvas3d.attached.subscribe((canvas) => {
+          draws?.unsubscribe();
+          draws = canvas?.didDraw?.subscribe(changed);
+        });
+        return () => {
+          attached.unsubscribe();
+          draws?.unsubscribe();
+        };
+      },
+    };
+  }
+
+  const Cameras = new WeakMap<PluginContext, CameraModel>();
+
+  /** The camera model the streaming behaviors of `plugin` read (`undefined`: back to the canvas's). */
+  export function setCamera(plugin: PluginContext, camera: CameraModel | undefined) {
+    if (camera) Cameras.set(plugin, camera);
+    else Cameras.delete(plugin);
+  }
+
+  export function cameraOf(plugin: PluginContext): CameraModel {
+    return Cameras.get(plugin) ?? canvasCamera(plugin);
+  }
+
   export class Behavior extends PluginBehavior.WithSubscribers<Params> {
     private cache = LRUCache.create<{ data: ChannelsData; asset: Asset.Wrapper }>(25);
     public params: Params = {} as any;
@@ -298,12 +351,50 @@ export namespace VolumeStreaming {
     private ref: string = '';
     public infoMap: Map<string, VolumeServerInfo.EntryData>;
     private updateQueue: SingleAsyncQueue;
-    private cameraTargetObservable = this.plugin.canvas3d!.didDraw!.pipe(
-      throttleTime(500, undefined, { leading: true, trailing: true }),
-      map(() => this.plugin.canvas3d?.camera.getSnapshot()),
-      distinctUntilChanged((a, b) => this.isCameraTargetSame(a, b)),
-      filter((a) => a !== undefined),
-    ) as Observable<Camera.Snapshot>;
+    /** The last job queued and the pending work it holds until the queue runs dry (`PluginContext.pendingWork`). */
+    private lastJob = 0;
+    private streamingDone: (() => void) | undefined = undefined;
+    /** Unregistered or disposed: nothing more is queued or run, its reads aborted (`stop`). */
+    private stopped = false;
+    private readonly reads = new AbortController();
+
+    /** Queues `job`, replacing a queued one; counted as `streaming` until the last job queued has run. */
+    private enqueue(job: () => Promise<void>) {
+      if (this.stopped) return;
+      const id = ++this.lastJob;
+      this.streamingDone ??= this.plugin.pendingWork.begin('streaming', 'volume streaming');
+      this.updateQueue.enqueue(async () => {
+        try {
+          // stopped while queued: its cells are gone
+          if (!this.stopped) await job();
+        } finally {
+          if (id === this.lastJob) {
+            this.streamingDone?.();
+            this.streamingDone = undefined;
+          }
+        }
+      });
+    }
+
+    /** Drops the queued job and aborts the read in flight; the pending work is released now, not when they end. */
+    private stop() {
+      if (this.stopped) return;
+      this.stopped = true;
+      this.lastJob++;
+      this.reads.abort();
+      this.streamingDone?.();
+      this.streamingDone = undefined;
+    }
+
+    /** The camera's moves, at most every 500 ms, as snapshots whose target or distance changed. */
+    private cameraTargetChanges(camera: CameraModel): Observable<Camera.Snapshot> {
+      return new Observable<void>((sub) => camera.listen(() => sub.next())).pipe(
+        throttleTime(500, undefined, { leading: true, trailing: true }),
+        map(() => camera.snapshot()),
+        distinctUntilChanged((a, b) => this.isCameraTargetSame(a, b)),
+        filter((a) => a !== undefined),
+      ) as Observable<Camera.Snapshot>;
+    }
     private cameraTargetSubscription?: PluginCommand.Subscription = undefined;
 
     channels: Channels = {};
@@ -339,9 +430,19 @@ export namespace VolumeStreaming {
       if (entry) return entry.data;
 
       const urlAsset = Asset.getUrlAsset(this.plugin.managers.asset, url);
-      const asset = await this.plugin.runTask(this.plugin.managers.asset.resolve(urlAsset, 'binary'));
+      const asset = await this.plugin.runTask(
+        this.plugin.managers.asset.resolve(urlAsset, 'binary', { signal: this.reads.signal }),
+      );
+      // stopped while it was read (it ended before the abort) or parsed: nothing kept
+      if (this.stopped) {
+        asset.dispose();
+        return;
+      }
       const data = await this.parseCif(asset.data);
-      if (!data) return;
+      if (!data || this.stopped) {
+        asset.dispose();
+        return;
+      }
 
       const removed = LRUCache.set(this.cache, url, { data, asset });
       if (removed) removed.asset.dispose();
@@ -371,6 +472,8 @@ export namespace VolumeStreaming {
     }
 
     private async updateParams(box: Box3D | undefined, autoIsSelection: boolean = false) {
+      // a job that passed the queue's check before the stream went: its cell is gone
+      if (this.stopped) return;
       const newParams = copyParams(this.params);
       const viewType = newParams.entry.params.view.name;
       if (viewType !== 'off' && viewType !== 'cell') {
@@ -384,7 +487,12 @@ export namespace VolumeStreaming {
       const state = this.plugin.state.data;
       const update = state.build().to(this.ref).update(newParams);
 
-      await PluginCommands.State.Update(this.plugin, { state, tree: update, options: { doNotUpdateCurrent: true } });
+      try {
+        await PluginCommands.State.Update(this.plugin, { state, tree: update, options: { doNotUpdateCurrent: true } });
+      } catch (e) {
+        // waited in the state's queue behind the removal of its cell: nothing to update
+        if (!this.stopped) throw e;
+      }
     }
 
     private getStructureRoot() {
@@ -430,6 +538,7 @@ export namespace VolumeStreaming {
     }
 
     unregister() {
+      this.stop();
       let entry = this.cache.entries.first;
       while (entry) {
         entry.value.data.asset.dispose();
@@ -477,7 +586,7 @@ export namespace VolumeStreaming {
     }
 
     private updateAuto(loci: StructureElement.Loci | EmptyLoci) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         this.lastLoci = loci;
         if (isEmptyLoci(loci)) {
           await this.updateParams(this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0, false);
@@ -488,7 +597,7 @@ export namespace VolumeStreaming {
     }
 
     private updateSelectionBox(loci: StructureElement.Loci | EmptyLoci) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         if (Loci.areEqual(this.lastLoci, loci)) {
           this.lastLoci = EmptyLoci;
         } else {
@@ -500,7 +609,7 @@ export namespace VolumeStreaming {
     }
 
     private updateCameraTarget(snapshot: Camera.Snapshot) {
-      this.updateQueue.enqueue(async () => {
+      this.enqueue(async () => {
         const origManualReset = this.plugin.canvas3d?.props.camera.manualReset;
         try {
           if (!origManualReset) this.plugin.canvas3d?.setProps({ camera: { manualReset: true } });
@@ -518,11 +627,8 @@ export namespace VolumeStreaming {
       const top = Math.tan(0.5 * snapshot.fov) * distance;
       let radius = top;
       // the frame the field of view spans, not just its drawn part
-      const camera = this.plugin.canvas3d?.camera;
-      const viewport = camera && Camera.getFrame(Viewport.zero(), camera);
-      if (viewport && viewport.width > viewport.height) {
-        radius *= viewport.width / viewport.height;
-      }
+      const aspect = cameraOf(this.plugin).aspect();
+      if (aspect > 1) radius *= aspect;
       const relativeRadius =
         this.params.entry.params.view.name === 'camera-target' ? this.params.entry.params.view.params.radius : 0.5;
       radius *= relativeRadius;
@@ -599,14 +705,18 @@ export namespace VolumeStreaming {
           Box3D.expand(box, box, Vec3.create(r, r, r));
           break;
         }
-        case 'camera-target':
+        case 'camera-target': {
+          const camera = cameraOf(this.plugin);
           if (!this.cameraTargetSubscription) {
-            this.cameraTargetSubscription = this.subscribeObservable(this.cameraTargetObservable, (e) =>
+            this.cameraTargetSubscription = this.subscribeObservable(this.cameraTargetChanges(camera), (e) =>
               this.updateCameraTarget(e),
             );
           }
-          box = this.boxFromCameraTarget(this.plugin.canvas3d!.camera.getSnapshot(), true);
+          const snapshot = camera.snapshot();
+          if (snapshot) box = this.boxFromCameraTarget(snapshot, true);
+          else box = this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0;
           break;
+        }
         case 'cell':
           box = this.info.kind === 'x-ray' ? this.data.structure.boundary.box : void 0;
           break;
@@ -672,6 +782,11 @@ export namespace VolumeStreaming {
         opacity: i.opacity,
         isoValue: i.isoValue.kind === 'relative' ? i.isoValue : Volume.IsoValue.toRelative(i.isoValue, stats),
       };
+    }
+
+    override dispose() {
+      this.stop();
+      super.dispose();
     }
 
     getDescription() {

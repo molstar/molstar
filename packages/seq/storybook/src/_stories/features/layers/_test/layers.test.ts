@@ -12,11 +12,11 @@ import {
   type RulerLay,
   type SecondaryLay,
   type VariantsLay,
-} from '@molstar/seqx-core/render';
-import { LayerViews } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { GeneFile, Secondary, Variants } from '@molstar/seqx-examples/p53/data';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/render';
+import { LayerViews } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { GeneFile, Secondary, Variants } from '@molstar/seq-examples/p53/data';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 

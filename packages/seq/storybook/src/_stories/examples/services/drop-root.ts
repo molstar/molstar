@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -22,7 +22,7 @@ export interface DropStory {
 }
 
 class DropRoot extends UiElement<DropStory> {
-  static readonly tag = 'seqx-drop-root';
+  static readonly tag = 'seq-drop-root';
 
   protected render(story: DropStory): HTMLElement {
     const root = document.createElement('div');

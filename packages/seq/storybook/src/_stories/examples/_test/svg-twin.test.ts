@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ComplexViews } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession } from '../../features/editing/compose.js';
@@ -68,7 +68,7 @@ describe('the SVG twin follows the canvas', () => {
 describe('the example root’s twin', () => {
   it('Family: after a fold the twin is the export of what the canvas shows', async () => {
     const { openExample } = await import('./draw-checks.js');
-    const { GlobinsViews } = await import('@molstar/seqx-examples');
+    const { GlobinsViews } = await import('@molstar/seq-examples');
     const v = (opened = await openExample(GlobinsViews.find((x) => x.id === 'family')!, { fixtures: true }));
     const host = { innerHTML: '' } as unknown as HTMLElement;
     const svg = (followed = followSvg(v, host, { prefix: 't' }));
@@ -87,7 +87,7 @@ describe('the example root’s twin', () => {
 
   it('Family: a selection set and then cleared is drawn, then gone, by the twin as by the canvas', async () => {
     const { openExample } = await import('./draw-checks.js');
-    const { GlobinsViews } = await import('@molstar/seqx-examples');
+    const { GlobinsViews } = await import('@molstar/seq-examples');
     const v = (opened = await openExample(GlobinsViews.find((x) => x.id === 'family')!, { fixtures: true }));
     const host = { innerHTML: '' } as unknown as HTMLElement;
     const svg = (followed = followSvg(v, host, { prefix: 't' }));
@@ -109,7 +109,7 @@ describe('the example root’s twin', () => {
 
   it('p53: a search cleared (its channels gone) is gone from the twin as from the canvas', async () => {
     const { openExample, turnUntil } = await import('./draw-checks.js');
-    const { P53Views } = await import('@molstar/seqx-examples');
+    const { P53Views } = await import('@molstar/seq-examples');
     const v = (opened = await openExample(P53Views.find((x) => x.id === 'protein-on-gene')!, { fixtures: true }));
     const host = { innerHTML: '' } as unknown as HTMLElement;
     const svg = (followed = followSvg(v, host, { prefix: 't' }));
@@ -133,7 +133,7 @@ describe('the example root’s twin', () => {
 
   it('Track groups: a header’s fold, then Back, are the twin’s as the canvas’s', async () => {
     const { openExample } = await import('./draw-checks.js');
-    const { FeatureViews } = await import('@molstar/seqx-examples');
+    const { FeatureViews } = await import('@molstar/seq-examples');
     const v = (opened = await openExample(FeatureViews.find((x) => x.id === 'groups')!, { delayMs: 0 }));
     v.resize(900);
     await vi.advanceTimersByTimeAsync(100);

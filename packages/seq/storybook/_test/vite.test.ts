@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixtureFile, seqExampleFixtures } from '../vite.js';
+import { canSymlink } from '@molstar/test-harness/platform';
 
 // The fixtures plugin: what it serves in development and emits in a build, and what it never serves.
 
@@ -37,8 +38,9 @@ describe('seqExampleFixtures', () => {
     expect(fixtureFile('/fixtures/p53/tp53-gene.seq?/../..')).toBe(file);
   });
 
-  it('refuses a link that leads out of the folder, by the real path', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'seqx-fixtures-'));
+  // links need a right Windows gives only in Developer Mode or to an administrator
+  it.skipIf(!canSymlink())('refuses a link that leads out of the folder, by the real path', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'seq-fixtures-'));
     try {
       mkdirSync(join(dir, 'root'));
       writeFileSync(join(dir, 'secret.txt'), 'secret');

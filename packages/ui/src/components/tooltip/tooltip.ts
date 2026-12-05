@@ -7,8 +7,23 @@
 import { observeResize, on, restartable } from '../../dom/index.js';
 import { classes } from './_generated/tooltip.module.css.js';
 
-/** Shown after the pointer rests this long; moving to a neighbour while one is shown switches at once. */
+/** Shown after the pointer rests this long; moving to the next item of the group while one is shown switches at once. */
 const ShowDelayMs = 350;
+/** After a tip hides, the next anchor of its group still shows at once for this long (the pointer crossing the gap). */
+const GroupGraceMs = 300;
+
+/** The containers that are a tooltip group without `data-tip-group`: composite widgets and lists' rows. */
+const ImplicitGroups =
+  '[role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="tablist"], [role="grid"], [role="list"], ul, ol';
+
+/**
+ * The tooltip group of an anchor: its nearest ancestor with `data-tip-group` (`none` opts out: no group), else an
+ * implicit one (ux-principles §6). Its tip shows at once after another of the same group's; others wait.
+ */
+function groupOf(el: HTMLElement): Element | undefined {
+  const g = el.parentElement?.closest(`[data-tip-group], ${ImplicitGroups}`);
+  return g && (g as HTMLElement).dataset.tipGroup !== 'none' ? g : undefined;
+}
 
 /**
  * Tooltips for icon buttons: any element in `root` with `data-tip` (the text) gets one, placed by `data-tip-side`
@@ -22,18 +37,44 @@ const ShowDelayMs = 350;
  * parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
  * there is room there, else the side with more room (toward the content a panel sits beside); none where neither has
  * room (a card over the panel would cover the next rows).
+ * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
+ * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
+ * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
  * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
  */
 export function installTooltips(root: HTMLElement): () => void {
   const tip = document.createElement('div');
   tip.className = classes.tooltip;
   tip.setAttribute('role', 'tooltip');
+  // In the top layer (a manual popover, as Select's floating options): its fixed position is the viewport's whatever
+  // its ancestors are. Without it, a transformed, filtered or contained ancestor (a host's dialog, an animated panel, a
+  // docs page's story frame) would be the box it is placed in, and the tip would land offset by that box.
+  tip.setAttribute('popover', 'manual');
   tip.hidden = true;
   root.append(tip);
+  const reveal = () => {
+    tip.hidden = false;
+    if (typeof tip.showPopover === 'function' && tip.isConnected && !tip.matches(':popover-open')) tip.showPopover();
+  };
+  const conceal = () => {
+    tip.hidden = true;
+    if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
+  };
 
   let target: HTMLElement | undefined;
   // Whether the pointer (not the keyboard focus) brought the tip: it then ends when the pointer is not over the anchor.
   let byPointer = false;
+  // The group of the last tip shown, and when it hid (0 while shown): the next anchor of that group shows at once while
+  // one is shown or within `GroupGraceMs` of it hiding.
+  let shownGroup: Element | undefined;
+  let hiddenAt = 0;
+  // Whether the pointer has stayed in the group of the last tip shown since (a toolbar: its gaps, its separators): the
+  // group stays warm, its next tip at once however long the pointer took.
+  let inGroup = false;
+  const handsOff = (el: HTMLElement) => {
+    const g = groupOf(el);
+    return !!g && g === shownGroup && (!tip.hidden || inGroup || Date.now() - hiddenAt <= GroupGraceMs);
+  };
   // The anchor waiting for the show delay. Its timer is the scope's (dom §6): held while the scope is paused (hidden UI
   // shows no tip), dropped with it.
   let pending: HTMLElement | undefined;
@@ -50,9 +91,12 @@ export function installTooltips(root: HTMLElement): () => void {
     const row = el.dataset.tipRow !== undefined;
     if (row) fillRow(tip, el);
     else tip.textContent = el.dataset.tip ?? el.textContent ?? '';
+    // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
+    // without a name (axe `aria-tooltip-name`), shown empty.
+    if (!tip.textContent?.trim()) return hide();
     tip.dataset.kind = row ? 'row' : '';
     tip.style.paddingBlock = '';
-    tip.hidden = false;
+    reveal();
     // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
     // own padding.
     if (row) {
@@ -120,7 +164,8 @@ export function installTooltips(root: HTMLElement): () => void {
     pending = undefined;
     watch?.disconnect();
     target = undefined;
-    tip.hidden = true;
+    if (!tip.hidden) hiddenAt = Date.now();
+    conceal();
   };
 
   const showNow = (el: HTMLElement) => {
@@ -128,6 +173,7 @@ export function installTooltips(root: HTMLElement): () => void {
     if (target !== el || !usable(el)) return hide();
     place(el);
     if (tip.hidden) return;
+    shownGroup = groupOf(el);
     watch?.disconnect();
     watch?.observe(el);
   };
@@ -140,11 +186,16 @@ export function installTooltips(root: HTMLElement): () => void {
     // down, so text that fits can read 1 px over).
     if (el.dataset.tip === undefined && !cutOff(el)) {
       target = undefined;
-      tip.hidden = true;
+      conceal();
       return;
     }
     target = el;
     if (immediate) return showNow(el);
+    // Another group's (or none's) tip waits: the one shown for the previous anchor ends now.
+    if (!tip.hidden) {
+      hiddenAt = Date.now();
+      conceal();
+    }
     pending = el;
     timer.start(ShowDelayMs);
   };
@@ -161,13 +212,19 @@ export function installTooltips(root: HTMLElement): () => void {
   };
 
   const onOver = (e: PointerEvent) => {
-    // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
-    if (target && !target.isConnected) hide();
-    const el = tipOf(e);
-    if (!el || el === target) return;
-    show(el, !tip.hidden, true);
+    try {
+      // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
+      if (target && !target.isConnected) hide();
+      const el = tipOf(e);
+      if (!el || el === target) return;
+      // warm by where the pointer was before this move (entering the group from outside is not staying in it)
+      show(el, handsOff(el), true);
+    } finally {
+      inGroup = !!shownGroup && shownGroup.contains(e.target as Node);
+    }
   };
   const onOut = (e: PointerEvent) => {
+    if (shownGroup && !shownGroup.contains(e.relatedTarget as Node | null)) inGroup = false;
     const el = tipOf(e);
     if (el && !el.contains(e.relatedTarget as Node)) hide();
   };

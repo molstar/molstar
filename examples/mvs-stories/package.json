@@ -54,9 +54,6 @@
     "@molstar/query-language": "workspace:*"
   },
   "devDependencies": {
-    "@molstar/prism-ui": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@storybook/web-components-vite": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react-dom": "catalog:",

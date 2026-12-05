@@ -6,12 +6,15 @@
 
 /* A panel of controls over the layout: a raised surface (styles §6: the surface radius, the overlay's shadow); its
    sides pad by the surface's pad, its content the rest of the inset (§5). Taller than the window, it scrolls. As wide
-   as its column (the panel it opens from: `Floating`'s `column`), never wider; with none, as its content needs, at most
-   340px. */
+   as its column (the panel it opens from: `Floating`'s `column`), never wider; with none, as its content needs, at
+   least 280px and at most 340px. */
 .popover {
   display: grid;
   align-content: start;
   width: max-content;
+  /* At least a new docked group's width (styles §8.4: 280): a form in it is a size container with no width of its own
+     to give, and would be squeezed into the anchor's width or into the narrow form's stacked labels. */
+  min-width: min(280px, calc(100vw - 16px));
   max-width: min(340px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow-y: auto;
@@ -25,9 +28,14 @@
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
 
+  /* Covering a view's column, it pads its sides as the view does (styles §8.2: a slot that takes another's content),
+     so its title and its form's labels land on the view's text column and its fields end on its trailing column; the
+     view's padding is inherited from the frame it opens from (else the surface's pad). */
   [data-column] > & {
     width: auto;
+    min-width: 0;
     max-width: none;
+    padding-inline: var(--msui-view-pad, var(--msui-surface-pad));
   }
 }
 

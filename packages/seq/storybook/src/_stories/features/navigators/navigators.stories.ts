@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews, GlobinsViews, P53Views } from '@molstar/seqx-examples';
+import { FeatureViews, GlobinsViews, P53Views } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { viewerItem } from '@molstar/seqx-viewer/config';
+import { viewerItem } from '@molstar/seq-viewer/config';
 import { exampleStory } from '../../examples/example-root.js';
 import { CoverageView, openStrip } from './compose.js';
 import { hostNavigatorStory } from './host-navigator-root.js';

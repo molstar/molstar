@@ -10,9 +10,9 @@
 // with none says nothing.
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { FormatRuntime, RegionAnswer, RegionRequest } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Hit as RenderHit } from '@molstar/seqx-core/render';
+import type { FormatRuntime, RegionAnswer, RegionRequest } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Hit as RenderHit } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { Announcer } from '../announcer.js';

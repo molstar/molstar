@@ -12,9 +12,9 @@
 
 import { patchToNode } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { type RowsLay, recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { type RowsLay, recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { headlessAnimation } from '../animation.js';
 import { keyConflicts } from '../bindings.js';

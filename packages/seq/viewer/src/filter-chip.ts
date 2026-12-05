@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { HeaderStateNames } from '@molstar/seqx-core/render';
+import { HeaderStateNames } from '@molstar/seq-core/render';
 import type { HeaderEntry } from './header-entries.js';
 
 // The "n filtered" chip's entry (_spec/README.md "Behaviors", Headers: Entries), a module of its own: a viewer without

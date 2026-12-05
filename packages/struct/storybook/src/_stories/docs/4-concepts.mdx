@@ -1,0 +1,167 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Live from './live.stories';
+import { DocsCss } from './docs-style';
+
+<Meta title="Viewer/Docs/Concepts" />
+
+<style>{DocsCss}</style>
+
+# Concepts
+
+The ideas the rest of Struct\* is built from. They are the plugin's, so they hold for the default viewer, for a host's
+own UI and for an agent alike.
+
+## The plugin and its features
+
+`createStructPlugin(spec, ports)` makes one object, `StructPlugin`. Its spec is plain data:
+
+- **Features**, in order, `core` first. A feature brings models (state you can read and watch), commands (what changes
+  it), behaviors (what it does on its own) and settings. `DefaultStructPluginSpec()` lists every built-in feature (the
+  scene, selection, focus, the look, snapshots, the sequence band, volumes, measurements, …);
+  `MinimalStructPluginSpec()` only what loading and drawing a structure needs.
+- **Extensions**: features from other packages, eager or lazy
+  ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
+- **Config**, a patch over the defaults, and **overrides** by id: take a feature, a command or a behavior out, or change
+  its title, key or params.
+
+The **ports** are how the plugin meets the world: the assets (every read goes through them and the read policy), the
+clock, storage, the canvas host, media. A browser host passes the page's; a test passes fixture files and a manual
+clock. The plugin itself has no DOM: `plugin.models` are reactive states, `plugin.commands` the command manager,
+`plugin.api` a typed function per command (`plugin.api.data.loadUrl(...)` runs `data.load-url`), `plugin.events` what
+happened.
+
+```ts
+import { createStructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+
+// the ports: the defaults here; a page passes the DOM's (`domPorts()`), a test fixture files and a manual clock
+const plugin = await createStructPlugin(DefaultStructPluginSpec());
+await plugin.api.data.loadUrl({ url: 'https://files.rcsb.org/download/1cbs.cif' });
+plugin.models.scene.roots.subscribe((roots) => console.log(roots.map((r) => r.label)));
+```
+
+Specs: `packages/struct/plugin/_spec/README.md › Composition › Built-in features`,
+`packages/struct/plugin/_spec/README.md › Lifecycle`, `packages/struct/plugin/_spec/README.md › Ports`.
+
+## Commands and their results
+
+A command is one definition: an id (`<area>.<verb>`, `representation.color-by`), a title, params (checked before it
+runs), and what it may change, its **effect**:
+
+<div className="docs-scroll">
+
+| Effect      | What it may change                                           | Undo     |
+| ----------- | ------------------------------------------------------------ | -------- |
+| `commit`    | the document: what is loaded, its look                       | one step |
+| `view`      | how you look at it: the camera, the selection, an open panel | none     |
+| `transient` | a preview or a drag in progress                              | none     |
+| `read`      | nothing: it answers a question                               | none     |
+| `output`    | nothing in the scene: an image, a file, a video              | none     |
+| `history`   | the position in History (`history.undo`, `.redo`, `.go`)     | is undo  |
+
+</div>
+
+A command also says whether a link may run it (`safe`), what it needs (`needs: ['loaded-structure']`: greyed with
+"Nothing is loaded." until something is), and whether it can be cancelled. A run never throws: it returns an outcome,
+`ok` with one line for the person and data for a program, or a class (`invalid`, `blocked`, `not-found`, `aborted`,
+`failed`) with a stable code (`struct.theme.not-applicable`) a host can branch on. Every run carries an **origin**
+(`person`, `host`, `url`, `file`, `link`, `script`; a script's reads are judged as a person's), which the read policy
+judges and History shows.
+
+Targets are data too: `'ligand'`, `'A 10-17'`, `'resn REA'`, `'vmd: resname REA'`, `'selection'`, `'@<node>'`. One
+reader turns text into a target, the same for the command menu, a script and a host.
+
+Specs: `packages/struct/plugin/_spec/README.md › Commands`,
+`packages/struct/plugin/_spec/README.md › Commands › Results`, `packages/struct/plugin/_spec/README.md › Targets`.
+
+## Transactions and the history
+
+A `commit` run is one step, taken in one engine transaction with a checkpoint: if it throws or is cancelled the
+checkpoint is restored, so a failed command leaves nothing behind. A command that composes others runs them in a
+**group**, which is one step too. Runs with the same gesture (a slider's drag) **coalesce** into one step. A run that
+changes nothing is no step and says so.
+
+Undo is a command, refused with a reason when it cannot run (nothing to undo, too old to undo, a change made outside
+commands). A checkpoint holds the engine's immutable tree, which shares structure with the trees after it, so keeping
+many steps costs only what changed. Each step is labelled by what it did to what ("Color ligand red").
+
+Three commands, then an undo, with History open on them: the colorings are steps, the third command is undone (muted,
+with Redo to on hover), the load below them.
+
+<Canvas of={Live.CommandsAndUndo} />
+
+Specs: `packages/struct/plugin/_spec/README.md › History`,
+`packages/struct/plugin/_spec/README.md › History › Checkpoint`,
+`packages/struct/plugin/_spec/README.md › History › Step labels`. The stories:
+[History › After work and an undo](?path=/story/struct-viewer-history--after-work).
+
+## The scene and its nodes
+
+`plugin.models.scene` is the scene as data, derived from the engine's state tree: roots (structures, volumes, particle
+lists, measurements, shapes), each node's children and lazy groups (a structure's components, entities, other rows),
+facts (counts, kinds) computed when read. A node's id is its engine cell's ref, stable across saves, opens and undo. A
+node's kind decides how it reads; an extension registers kinds of its own.
+
+Cells that are plumbing (the data, the parse, the model) are hidden and looked through. Among them are **v5's properties
+nodes**: every load makes the model's and the structure's custom-properties nodes, as v5 did. A custom property (ANVIL's
+membrane settings, SB NCBR's charges) is a param of that node, so setting it is an ordinary update that undo and a
+session keep, and the State tree shows them as v5 does.
+
+Computed properties (secondary structure, symmetry, validation) attach on demand, with a status per structure and a
+cancel.
+
+Specs: `packages/struct/plugin/_spec/README.md › Scene`, `packages/struct/plugin/_spec/README.md › Scene › Kinds`,
+`packages/struct/plugin/_spec/README.md › Loading`, `packages/struct/plugin/_spec/README.md › Properties`. The stories:
+[Scene › One structure](?path=/story/struct-viewer-scene--one-structure),
+[State tree › The page](?path=/story/struct-viewer-statetree--the-page).
+
+## Selection, focus and hover
+
+Three models, one each, shared by every surface:
+
+- **Selection** is what you are about to act on. It is view state: never an undo step, never saved (a named selection is
+  the saved form). Set, add, remove, toggle, extend, invert, expand, around, at a granularity (residue by default);
+  clearing keeps the one before, so Restore brings it back. Anything can be selected: atoms, a volume's region, a
+  particle.
+- **Focus** is what you look at closely: the camera frames it and its surroundings are drawn. It has its own recent
+  history (`focus.again`).
+- **Hover** lights the same atoms on every surface that shows them (the canvas, the band, a scene row), and the hover
+  label names it in the same words. Holding Shift shows what a Shift+click would add.
+
+What a click does depends on the mode: in **Interact** a click focuses, in **Select** a click toggles; Cmd/Ctrl+click
+toggles and Shift+click extends in both. Marks (a pane's highlight of its own) are owned, so a pane clears only its own.
+
+Specs: `packages/struct/plugin/_spec/README.md › Selection`, `packages/struct/plugin/_spec/README.md › Focus`,
+`packages/struct/plugin/_spec/README.md › Interaction`. The stories:
+[Selection › Selected](?path=/story/struct-viewer-selection--selected),
+[Scene › Focused](?path=/story/struct-viewer-scene--focused).
+
+## Looks and themes
+
+A structure's look is its components (parts written as targets: polymer, ligand, water, a chain) and their
+representations, each colored by a theme. A **preset** is a pure function of a structure's facts that returns those
+nodes, so it previews, diffs and is tested without an engine; `auto` picks one by the structure's size and colors a
+predicted model by its confidence. **Themes** come from one catalog; those not loaded yet are listed and load when first
+used. **Style layers** (a color, transparency, emissive, a wiggle over a part) sit on top in order, each one step. The
+canvas has a look of its own (lighting, outline, background), part of the scene.
+
+Specs: `packages/struct/plugin/_spec/README.md › Presets`, `packages/struct/plugin/_spec/README.md › Themes › Layers`,
+`packages/struct/plugin/_spec/README.md › Canvas › Look and device`. The stories:
+[Looks › Preset](?path=/story/struct-viewer-looks--preset),
+[Looks › Color by](?path=/story/struct-viewer-looks--color-by).
+
+## Sessions
+
+A session is one tree in one language (`molstar-session`), in levels: the data, the scene and its look, the behaviors,
+the sequences, named selections, the view (cameras, the current step), the snapshots and the assets. The committed
+levels are what undo restores; the view, the snapshots and the assets are saved, never undone. A level of a feature this
+composition lacks is kept and saved back unchanged. A v5 state is translated on open, with what could not be carried
+said once. Saving and opening load their code at the first save or open.
+
+Your preferences (the theme, the layout, the device settings, the keys) are not the session's: they are kept per browser
+in the storage port and never travel with a file.
+
+Specs: `packages/struct/plugin/_spec/README.md › Session`,
+`packages/struct/plugin/_spec/README.md › Session › Snapshots`, `packages/struct/plugin/_spec/README.md › Persistence`.
+The stories: [Snapshots › Eight snapshots](?path=/story/struct-viewer-snapshots--eight-snapshots),
+[Export › Files](?path=/story/struct-viewer-export--files).

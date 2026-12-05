@@ -5,7 +5,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 # Genome ring
 
 A genome ring is a Rondo-like circular view of a genome's links: chromosomes as arcs, cytobands and a hue ring outside,
-links bundled into **ribbons** between **stems** inside. It is an extension, `@molstar/seqx-ext-rondo`: the headless
+links bundled into **ribbons** between **stems** inside. It is an extension, `@molstar/seq-ext-rondo`: the headless
 `rondo` (the `rondo:ribbons` layer type, the `rondo:hues` scheme, `rondoRing`) and `rondoViewer` (its commands and a
 binding). A reader without it draws the same spec with core's pairs.
 
@@ -91,22 +91,22 @@ chords again.
 GRCh38's 23 chromosomes, 12,000 generated links (BEDPE) and UCSC's recorded cytobands, through `rondoRing`; each the
 canvas and the SVG of one view, light and dark by the toolbar's theme:
 
-1. [The genome at the fit](?path=/story/seq-next-features-genome-ring--the-genome-at-the-fit)
-2. [Without the extension](?path=/story/seq-next-features-genome-ring--without-the-extension) (EC-235)
-3. [One chromosome](?path=/story/seq-next-features-genome-ring--one-chromosome): chr4's links as items once they fit
-4. [A pair](?path=/story/seq-next-features-genome-ring--a-pair): chr4 × chr7
-5. [The square beside](?path=/story/seq-next-features-genome-ring--the-square-beside)
-6. [Hovering a stem](?path=/story/seq-next-features-genome-ring--hovering-a-stem)
-7. [Two assemblies on one ring](?path=/story/seq-next-features-genome-ring--two-assemblies-on-one-ring) (EC-210)
-8. [Crowded: 3,000 contigs](?path=/story/seq-next-features-genome-ring--crowded)
-9. [Links pending](?path=/story/seq-next-features-genome-ring--links-pending),
-   [failed](?path=/story/seq-next-features-genome-ring--links-failed) and
-   [none](?path=/story/seq-next-features-genome-ring--no-links)
-10. [Dark](?path=/story/seq-next-features-genome-ring--dark)
-11. [Kinds of links](?path=/story/seq-next-features-genome-ring--kinds-of-links), on
-    [one chromosome](?path=/story/seq-next-features-genome-ring--kinds-of-links-on-one-chromosome) and
-    [a pair](?path=/story/seq-next-features-genome-ring--kinds-of-links-on-a-pair); each kind hidden in turn
-    ([contacts](?path=/story/seq-next-features-genome-ring--kinds-of-links-contacts-hidden),
-    [translocations](?path=/story/seq-next-features-genome-ring--kinds-of-links-translocations-hidden));
-    [dark](?path=/story/seq-next-features-genome-ring--kinds-of-links-dark);
-    [read by region](?path=/story/seq-next-features-genome-ring--kinds-of-links-read-by-region)
+1. [The genome at the fit](?path=/story/seq-features-genome-ring--the-genome-at-the-fit)
+2. [Without the extension](?path=/story/seq-features-genome-ring--without-the-extension) (EC-235)
+3. [One chromosome](?path=/story/seq-features-genome-ring--one-chromosome): chr4's links as items once they fit
+4. [A pair](?path=/story/seq-features-genome-ring--a-pair): chr4 × chr7
+5. [The square beside](?path=/story/seq-features-genome-ring--the-square-beside)
+6. [Hovering a stem](?path=/story/seq-features-genome-ring--hovering-a-stem)
+7. [Two assemblies on one ring](?path=/story/seq-features-genome-ring--two-assemblies-on-one-ring) (EC-210)
+8. [Crowded: 3,000 contigs](?path=/story/seq-features-genome-ring--crowded)
+9. [Links pending](?path=/story/seq-features-genome-ring--links-pending),
+   [failed](?path=/story/seq-features-genome-ring--links-failed) and
+   [none](?path=/story/seq-features-genome-ring--no-links)
+10. [Dark](?path=/story/seq-features-genome-ring--dark)
+11. [Kinds of links](?path=/story/seq-features-genome-ring--kinds-of-links), on
+    [one chromosome](?path=/story/seq-features-genome-ring--kinds-of-links-on-one-chromosome) and
+    [a pair](?path=/story/seq-features-genome-ring--kinds-of-links-on-a-pair); each kind hidden in turn
+    ([contacts](?path=/story/seq-features-genome-ring--kinds-of-links-contacts-hidden),
+    [translocations](?path=/story/seq-features-genome-ring--kinds-of-links-translocations-hidden));
+    [dark](?path=/story/seq-features-genome-ring--kinds-of-links-dark);
+    [read by region](?path=/story/seq-features-genome-ring--kinds-of-links-read-by-region)

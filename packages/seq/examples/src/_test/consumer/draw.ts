@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesField, Tables } from '@molstar/seqx-core/data';
-import type { DataStore } from '@molstar/seqx-core/data';
-import { LightTokens, layerSource } from '@molstar/seqx-core/render';
-import { complementCode, type StaticModel } from '@molstar/seqx-core/resolve';
+import type { RangesField, Tables } from '@molstar/seq-core/data';
+import type { DataStore } from '@molstar/seq-core/data';
+import { LightTokens, layerSource } from '@molstar/seq-core/render';
+import { complementCode, type StaticModel } from '@molstar/seq-core/resolve';
 import {
   builtInSchemes,
   type Channel,
@@ -16,19 +16,19 @@ import {
   lettersDefault,
   type ThemeBody,
   type ThemeDatum,
-} from '@molstar/seqx-core/theme';
+} from '@molstar/seq-core/theme';
 import {
   cellOffset,
   nearestOffsetOf,
   type ResolvedLayer,
   type ResolvedSection,
   type ResolvedView,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { cell, readTables } from './read.js';
 
 // The second consumer of the resolved view (EC-183; `_spec` Resolved view): letters, ranges, values and variants of one
 // section, as plain SVG, from the resolved view, the static model and the store, through the public entries of
-// `@molstar/seqx-core` and nothing else. Its own tiny layout (a label column, a plot, tracks stacked) and no draw list
+// `@molstar/seq-core` and nothing else. Its own tiny layout (a label column, a plot, tracks stacked) and no draw list
 // of core's: what it draws is a list of marks, each with the positions it stands for, the x it lands at, its label and
 // its fill, so a test reads what is where.
 

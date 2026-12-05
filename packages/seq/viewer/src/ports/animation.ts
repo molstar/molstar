@@ -12,11 +12,11 @@
 // - the animation (Seq* asks the application): Seq*'s own motions (a jump, a step's view) are plans handed over with
 //   `request(plan, { duration })`, so a host that animates a structure's camera runs both together, or cuts both.
 //
-// Adapters live in the composition roots (`@molstar/seqx-viewer/animation`): the page's frames by default, a fake clock
+// Adapters live in the composition roots (`@molstar/seq-viewer/animation`): the page's frames by default, a fake clock
 // headless.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { Frame, TransitionPlan } from '@molstar/seqx-core/story';
+import type { Frame, TransitionPlan } from '@molstar/seq-core/story';
 
 /** The participant face: what the viewer gives the application's clock. */
 export interface SeqAnimationParticipant {

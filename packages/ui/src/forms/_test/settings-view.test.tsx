@@ -7,13 +7,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { axeViolations } from '../../testing/axe.js';
 import { ParamsFormModel } from '../params-form.js';
-import { searchParams } from '../../components/params/params-form.js';
+import { formSearch, searchParams, shownRows } from '../../components/params/params-form.js';
 import { type SettingsGroup, SettingsView } from '../settings-view.js';
 
 /** The groups a text shows, headless: the one search, each group's title its scope. */
@@ -72,6 +74,21 @@ describe('the settings view', () => {
     expect(v.expanded('camera')).toBe('false');
     expect(v.container.textContent).toContain('Background');
     expect(v.container.querySelector('input[aria-label="Search settings"]')).not.toBeNull();
+  });
+
+  it('its search is sticky (styles §10): a toolbar leading with its field, first in the view’s body (the rule below)', () => {
+    const v = mount();
+    const field = v.container.querySelector<HTMLElement>('input[aria-label="Search settings"]')!;
+    const toolbar = field.parentElement!;
+    expect(toolbar.getAttribute('role')).toBe('toolbar');
+    expect(toolbar.firstElementChild).toBe(field);
+    expect(toolbar.previousElementSibling).toBeNull();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../../shell/_generated/view.module.css.ts'), 'utf8');
+    const at = css.indexOf('.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {');
+    expect(at).toBeGreaterThan(0);
+    const rule = css.slice(at, css.indexOf('}', at));
+    expect(rule).toContain('position: sticky');
+    expect(rule).toContain('background: var(--msui-surface)');
   });
 
   it('searches every group: matching ones open with only their matching rows, the rest hide', async () => {
@@ -197,5 +214,36 @@ describe('the settings view', () => {
   it('is accessible (axe)', async () => {
     const v = mount();
     expect(await axeViolations(v.container)).toBe('');
+  });
+});
+
+describe('long forms (styles §8.4)', () => {
+  it('a group of one row draws no heading: the row stands alone, its label naming it; the search still reaches it', () => {
+    const v = mount();
+    // Performance has one row (Quality): no panel over it
+    expect(v.group('perf').querySelector('[class*="expandable"]')).toBeNull();
+    expect(v.group('perf').textContent).toContain('Quality');
+    v.query.set('quality');
+    flush();
+    expect(v.group('perf').hidden).toBe(false);
+    expect(v.group('camera').hidden).toBe(true);
+  });
+
+  it('`shownRows` counts the rows a form shows; `formSearch` is the form’s search as a state, its scope first', () => {
+    const params = {
+      a: PD.Boolean(false, { label: 'Alpha' }),
+      b: PD.Numeric(1, {}, { label: 'Beta', hideIf: (v: { a: boolean }) => !v.a }),
+      c: PD.Text('', { isHidden: true }),
+    };
+    expect(shownRows(params, { a: false })).toBe(1);
+    expect(shownRows(params, { a: true })).toBe(2);
+    const form = new ParamsFormModel(params);
+    const text = new State('');
+    const search = formSearch(form, text, 'Lighting');
+    expect(search.value).toBeUndefined();
+    text.set('lighting alpha');
+    expect(search.value).toMatchObject({ any: true, query: 'alpha' });
+    text.set('gamma');
+    expect(search.value?.any).toBe(false);
   });
 });

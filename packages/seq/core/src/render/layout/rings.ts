@@ -14,11 +14,11 @@
 // (what a follower shows, `render/window.ts`) is a sector over the rings with its grips on the rim, out of the ring's
 // key: a pan of its follower draws the ring from its kept lays.
 
-import { piecesTotal, type ResolvedSection } from '@molstar/seqx-core/view';
+import { piecesTotal, type ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import type { RenderConfig } from '../config.js';
 import { fontSize } from '../config.js';
-import type { Key } from '@molstar/seqx-core/query';
+import type { Key } from '@molstar/seq-core/query';
 import { Anchor, grown, NoColor, type PassWriter } from '../draw-lists.js';
 import type { Box, Emphasis, Hit, LabelSink } from '../layer-type.js';
 import { sectionId } from '../layer-type.js';

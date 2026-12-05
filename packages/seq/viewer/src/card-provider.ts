@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesList } from '@molstar/seqx-core/data';
-import type { Location } from '@molstar/seqx-core/query';
-import type { ItemDescription, LayerLayout, SectionLayout } from '@molstar/seqx-core/render';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedView } from '@molstar/seqx-core/view';
-import type { StoreModel } from '@molstar/seqx-viewer/models';
+import type { RangesList } from '@molstar/seq-core/data';
+import type { Location } from '@molstar/seq-core/query';
+import type { ItemDescription, LayerLayout, SectionLayout } from '@molstar/seq-core/render';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedView } from '@molstar/seq-core/view';
+import type { StoreModel } from '@molstar/seq-viewer/models';
 import type { Place } from './describe.js';
 import type { HoverCardRow } from './hover-card.js';
 

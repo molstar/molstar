@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
+import { createSeqContext } from '@molstar/seq-core/context/default';
 import {
   type BlockPlacement,
   DarkTokens,
   LightTokens,
   type RingPlacement,
   recordDrawLists,
-} from '@molstar/seqx-core/render';
-import { actionsShown } from '@molstar/seqx-core/render/headers-draw';
-import { Describer } from '@molstar/seqx-viewer/describe';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/render';
+import { actionsShown } from '@molstar/seq-core/render/headers-draw';
+import { Describer } from '@molstar/seq-viewer/describe';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { GenomeViews } from '../views.js';

@@ -14,7 +14,7 @@
 
 // @module-tag medium
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { followSvg } from '../../../follow-svg.js';
 import { DragKinds, openDragView } from './drag-kinds.js';

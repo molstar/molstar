@@ -20,6 +20,13 @@ Branch: `<integration branch>`   Head: `<commit>`
 
 - <date time>: <agent>, <model>, <what>, worktree <path from the repository root>.
 
+## Owners
+
+<!-- Who built each area and when its agent last ran, so related work resumes it while its cache is warm. -->
+
+- <area>: <agent id> (<lane>), worktree <path>, last commit <hash>, last active <date time>; rewritten at each
+  agent's start and stop, so a cold pickup resumes from it.
+
 ## Next
 
 <!-- The next steps in order, enough to resume: which checklist item, which brief, which model, what it waits on. -->

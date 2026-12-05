@@ -14,8 +14,8 @@ import {
   type OpenedSource,
   type RegionAnswer,
   type RegionRequest,
-} from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** Human p53 (UniProt P04637), 393 residues. */
 export const P53 =

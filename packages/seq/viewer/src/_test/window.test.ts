@@ -8,8 +8,8 @@
 // dragged pans it, an end resizes it about the other, a floor holds, Esc puts it back where the press found it, its
 // slider's text is said when it settles (a drag's end, a step), never while it moves; its steps are commands.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { TracksLayout } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { TracksLayout } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { windowBehavior } from '../behaviors/window.js';
 import { changeKindOf } from '../commands.js';

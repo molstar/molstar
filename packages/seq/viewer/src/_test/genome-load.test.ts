@@ -13,10 +13,10 @@ import { describe, expect, it, vi } from 'vitest';
 async function fresh(fail = false) {
   vi.resetModules();
   if (fail)
-    vi.doMock('@molstar/seqx-core/resolve/genome-chunk', () => {
+    vi.doMock('@molstar/seq-core/resolve/genome-chunk', () => {
       throw new Error('offline');
     });
-  const lang = await import('@molstar/seqx-core/lang');
+  const lang = await import('@molstar/seq-core/lang');
   const { SpecModel } = await import('../models/spec.js');
   const b = lang.createSeqSpec();
   b.data.assembly('g', lang.assembly('toy', [{ name: 'chr1', length: 10 }]));
@@ -52,6 +52,6 @@ describe('the spec model while the genome chunk loads', () => {
     await spec.model.value.loading;
     await Promise.resolve();
     expect(spec.model.value.issues.map((i) => i.code)).toContain('seq.resolve.genome.load');
-    vi.doUnmock('@molstar/seqx-core/resolve/genome-chunk');
+    vi.doUnmock('@molstar/seq-core/resolve/genome-chunk');
   });
 });

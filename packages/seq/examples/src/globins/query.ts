@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { familySources } from './sources.js';
 
 // The Globins for the query stories (Features/Query): the whole Pfam seed read from its file (`/data/globins`, a row form

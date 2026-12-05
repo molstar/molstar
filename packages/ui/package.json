@@ -33,6 +33,11 @@
       "types": "./lib/components/button/command-button.d.ts",
       "import": "./lib/components/button/command-button.js"
     },
+    "./components/caption/caption": {
+      "molstar-src": "./src/components/caption/caption.tsx",
+      "types": "./lib/components/caption/caption.d.ts",
+      "import": "./lib/components/caption/caption.js"
+    },
     "./components/choices/choices": {
       "molstar-src": "./src/components/choices/choices.tsx",
       "types": "./lib/components/choices/choices.d.ts",
@@ -103,6 +108,11 @@
       "types": "./lib/components/iso-level/iso-level.d.ts",
       "import": "./lib/components/iso-level/iso-level.js"
     },
+    "./components/layer-row/layer-row": {
+      "molstar-src": "./src/components/layer-row/layer-row.tsx",
+      "types": "./lib/components/layer-row/layer-row.d.ts",
+      "import": "./lib/components/layer-row/layer-row.js"
+    },
     "./components/legend/legend": {
       "molstar-src": "./src/components/legend/legend.tsx",
       "types": "./lib/components/legend/legend.d.ts",
@@ -138,6 +148,11 @@
       "types": "./lib/components/params/number-input.d.ts",
       "import": "./lib/components/params/number-input.js"
     },
+    "./components/params/number-field": {
+      "molstar-src": "./src/components/params/number-field.tsx",
+      "types": "./lib/components/params/number-field.d.ts",
+      "import": "./lib/components/params/number-field.js"
+    },
     "./components/params/params-form": {
       "molstar-src": "./src/components/params/params-form.tsx",
       "types": "./lib/components/params/params-form.d.ts",
@@ -148,10 +163,23 @@
       "types": "./lib/components/params/presets.d.ts",
       "import": "./lib/components/params/presets.js"
     },
+    "./components/params/multi-select-dialog": null,
+    "./components/params/params-changed": null,
+    "./components/params/params-fields": null,
+    "./components/params/params-folds": null,
+    "./components/params/params-list": null,
+    "./components/params/params-place": null,
+    "./components/params/params-row-wrap": null,
+    "./components/params/params-rows": null,
     "./components/playback/playback": {
       "molstar-src": "./src/components/playback/playback.tsx",
       "types": "./lib/components/playback/playback.d.ts",
       "import": "./lib/components/playback/playback.js"
+    },
+    "./components/playback/timeline-row": {
+      "molstar-src": "./src/components/playback/timeline-row.tsx",
+      "types": "./lib/components/playback/timeline-row.d.ts",
+      "import": "./lib/components/playback/timeline-row.js"
     },
     "./components/popover/popover": {
       "molstar-src": "./src/components/popover/popover.tsx",
@@ -183,6 +211,11 @@
       "types": "./lib/components/splash/splash.d.ts",
       "import": "./lib/components/splash/splash.js"
     },
+    "./components/swatches/swatches": {
+      "molstar-src": "./src/components/swatches/swatches.tsx",
+      "types": "./lib/components/swatches/swatches.d.ts",
+      "import": "./lib/components/swatches/swatches.js"
+    },
     "./components/text-input/text-input": {
       "molstar-src": "./src/components/text-input/text-input.tsx",
       "types": "./lib/components/text-input/text-input.d.ts",
@@ -197,6 +230,11 @@
       "molstar-src": "./src/components/transfer-function/transfer-function.tsx",
       "types": "./lib/components/transfer-function/transfer-function.d.ts",
       "import": "./lib/components/transfer-function/transfer-function.js"
+    },
+    "./components/tree/tree": {
+      "molstar-src": "./src/components/tree/tree.tsx",
+      "types": "./lib/components/tree/tree.d.ts",
+      "import": "./lib/components/tree/tree.js"
     },
     "./components/virtual-list/recycled-list": {
       "molstar-src": "./src/components/virtual-list/recycled-list.tsx",
@@ -278,6 +316,11 @@
       "types": "./lib/status/status-line.d.ts",
       "import": "./lib/status/status-line.js"
     },
+    "./status/task-list": {
+      "molstar-src": "./src/status/task-list.tsx",
+      "types": "./lib/status/task-list.d.ts",
+      "import": "./lib/status/task-list.js"
+    },
     "./styles/foundations.css": "./src/styles/foundations.css",
     "./_stories/*": null,
     "./_test/*": null,
@@ -287,6 +330,8 @@
     "./components/action-footer/_test/*": null,
     "./components/button/_stories/*": null,
     "./components/button/_test/*": null,
+    "./components/caption/_stories/*": null,
+    "./components/caption/_test/*": null,
     "./components/choices/_stories/*": null,
     "./components/choices/_test/*": null,
     "./components/color/_stories/*": null,
@@ -303,6 +348,8 @@
     "./components/icon/_test/*": null,
     "./components/iso-level/_stories/*": null,
     "./components/iso-level/_test/*": null,
+    "./components/layer-row/_stories/*": null,
+    "./components/layer-row/_test/*": null,
     "./components/legend/_stories/*": null,
     "./components/logo/_stories/*": null,
     "./components/logo/_test/*": null,
@@ -326,6 +373,8 @@
     "./components/skeleton/_test/*": null,
     "./components/splash/_stories/*": null,
     "./components/splash/_test/*": null,
+    "./components/swatches/_stories/*": null,
+    "./components/swatches/_test/*": null,
     "./components/text-input/_stories/*": null,
     "./components/text-input/_test/*": null,
     "./components/toolbar/_stories/*": null,
@@ -334,6 +383,8 @@
     "./components/tooltip/_test/*": null,
     "./components/transfer-function/_stories/*": null,
     "./components/transfer-function/_test/*": null,
+    "./components/tree/_stories/*": null,
+    "./components/tree/_test/*": null,
     "./components/virtual-list/_stories/*": null,
     "./components/virtual-list/_test/*": null,
     "./dom/_test/*": null,
@@ -374,6 +425,7 @@
     "typecheck:storybook": "tsc -p tsconfig.storybook.json",
     "styles": "node scripts/css.mjs",
     "styles:check": "node scripts/css.mjs --check",
+    "size": "node _measure/sizes.mjs",
     "styles:watch": "node scripts/css.mjs --watch",
     "icons": "node scripts/icons.mjs",
     "icons:check": "node scripts/icons.mjs --check"

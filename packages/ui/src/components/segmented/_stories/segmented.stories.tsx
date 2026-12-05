@@ -8,7 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { type Child, onCleanup } from '../../../dom/index.js';
-import { Heading, Note, story } from '../../../_stories/support.js';
+import { Heading, Note, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Segmented, type SegmentedOption } from '../segmented.js';
@@ -157,4 +157,42 @@ export const NarrowPanel: StoryObj = {
         </Panel>
       );
     }),
+};
+
+/**
+ * A strip of primary choices (`lg`: 32 px segments, 20 px icons in a 40 px well) at its column's full width, the
+ * segments equal; its caption names the value, also one the strip has no shortcut for (`valueLabel`). Under it, tabs of
+ * an icon and a word. Light and dark.
+ */
+export const Strip: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => {
+          const type = state('cartoon');
+          const tab = state('image');
+          return (
+            <Panel>
+              <Segmented label="Type" options={types.slice(0, 5)} value={type} iconOnly size="lg" />
+              <Segmented
+                label="Type"
+                options={types.slice(0, 5)}
+                value="backbone"
+                valueLabel="Backbone"
+                iconOnly
+                size="lg"
+              />
+              <Segmented
+                options={[
+                  { value: 'image', label: 'Image', icon: 'image' },
+                  { value: 'animation', label: 'Animation', icon: 'clapperboard' },
+                ]}
+                value={tab}
+                aria-label="Output"
+              />
+            </Panel>
+          );
+        }}
+      </ThemePair>
+    )),
 };

@@ -13,11 +13,17 @@ import { storyPreviewsPlugin } from './story-previews.js';
 // The stories of every registered package (../packages.ts), under its group; by convention they sit in `_stories/`
 // folders.
 const config: StorybookConfig = {
-  stories: StoryPackages.map((pkg) => ({
-    directory: `../../${pkg.dir}/src`,
-    files: '**/*.@(mdx|stories.ts|stories.tsx)',
-    titlePrefix: pkg.group,
-  })),
+  // Static files: the brand logo (manager.ts).
+  staticDirs: ['../public'],
+  stories: [
+    // This folder's own pages (the top-level Introduction).
+    '../src/**/*.mdx',
+    ...StoryPackages.map((pkg) => ({
+      directory: `../../${pkg.dir}/src`,
+      files: '**/*.@(mdx|stories.ts|stories.tsx)',
+      titlePrefix: pkg.group,
+    })),
+  ],
   addons: [
     // GitHub-flavored Markdown in MDX pages (tables, strikethrough, task lists).
     {

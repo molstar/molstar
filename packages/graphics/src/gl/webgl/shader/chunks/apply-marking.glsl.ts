@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 export const apply_marking = `
 float markingOpacity = clamp(material.a, 0.0, 1.0);
 if (uMarkingType == 1) {
@@ -5,7 +12,7 @@ if (uMarkingType == 1) {
         discard;
     material = packDepthWithAlphaToRGBA(fragmentDepth, markingOpacity);
 } else {
-    if (marker == 0.0)
+    if (marker == 0.0 || (!uMarkInvisible && markingOpacity == 0.0))
         discard;
     float viewZ = depthToViewZ(uIsOrtho, fragmentDepth, uNear, uFar);
     float depthTest = 1.0;
@@ -17,10 +24,9 @@ if (uMarkingType == 1) {
         float markingViewZ = depthToViewZ(uIsOrtho, max(markingDepth - 4.0 / 16777216.0, 0.0), uNear, uFar);
         depthTest = markingDepth > 0.0 && viewZ < markingViewZ - 0.0001 * abs(viewZ) ? 1.0 : 0.0;
     }
-    bool isHighlight = (uMarkerPriority == 1 && marker != 2.0) || (uMarkerPriority != 1 && marker == 1.0);
     float fogFactor = smoothstep(uFogNear, uFogFar, abs(viewZ));
     if (fogFactor == 1.0)
         discard;
-    material = packMarkingMask(depthTest, isHighlight, 1.0 - fogFactor, markingOpacity);
+    material = packMarkingMask(depthTest, markKind(marker, uMarkerPriority), 1.0 - fogFactor, markingOpacity);
 }
 `;

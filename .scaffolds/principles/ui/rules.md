@@ -21,6 +21,8 @@ A project may keep look-and-feel patterns in its instance, built on these rules.
 - Streaming content and its committed form are one item under one id from the first delta.
 - A command palette (⌘K) lists the registry's commands for the current context, policy-filtered; never hand-listed.
 - Every app has a headless mode: its models without the view layer, on the same ports (§headless-mode).
+- A configured value is drawn as set; an adaptation is an option (§settings-as-set). A part that loads late reads the
+  current state, and a picker lists the catalog (§late-parts-read-now).
 
 **Design system and Storybook** (§design-system).
 - One token-driven design system (tokens once, emitted as CSS variables; scoped styles such as CSS Modules; no raw values in components).
@@ -56,6 +58,8 @@ is agreed with an interactive mock (§interactive-mocks).
 9. **Streaming content and its committed form are one item.** {#streaming-is-one-item} Anything that streams and then commits (a model's message, a tool's output, an upload, a generated image) has a stable id from its first delta, the same id it is committed under. The UI keeps one item per id whose state moves in place: streaming, committed, failed; the committed version replaces the streamed one in the same update, never appears next to it, and does not re-layout, re-animate or move the scroll position. Two sources (a live overlay and the committed store) showing one thing are merged by id in the model, as `effective = committed ⊕ overlay` (§transient-overlay), never in the component. Rendering stays stable while streaming: incomplete structure (an open code block, a half table) renders tolerantly instead of flickering between layouts. Where the document's collaboration strategy merges small writes cheaply (a CRDT, §collaboration-adapters), a stream may also be written straight into the shared document under its stable id, which gives one item by construction; the item then carries a streaming status until it is finished.
 10. **Every action is reachable from a command palette.** {#command-palette} One keyboard entry (⌘K / Ctrl+K) lists the commands of the command registry (§registry-is-spec) that apply in the current context (the selection, the open document, the focused panel), filtered by the policy before they are shown (§one-policy-port), with their arguments prefilled from the context and a dry-run preview where the command has one. The palette is generated from the registry, not hand-listed, so a new command appears in it without UI work.
 11. **Every app has a headless mode.** {#headless-mode} Its reactive models run without the view layer, composed on the same ports (`local()` or a test composition), driven through the same model methods and commands, and observed through the same state. Tests, agents and tools use the app this way; the view layer only renders it. Nothing a model needs lives in a component, so the headless app is the whole app minus pixels.
+12. **A configured value is drawn as set.** {#settings-as-set} A runtime adaptation (contrast, a convenience) is an option the person turns on, never a silent override. Why: an adaptive mark replaced the canvas's colors unasked (Struct* slice-5).
+13. **A part that loads late reads the state as it is.** {#late-parts-read-now} It takes the current value first, then its changes, and rebuilds on a new definition; a picker lists the catalog, never only what has loaded. Why: forms and a panel showed only what had loaded before them (Struct* slice-5).
 
 ## Design system and Storybook {#design-system}
 

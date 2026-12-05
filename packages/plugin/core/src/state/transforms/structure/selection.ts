@@ -47,7 +47,7 @@ const StructureSelectionFromExpression = PluginStateTransform.BuiltIn({
   from: SO.Molecule.Structure,
   to: SO.Molecule.Structure,
   params: () => ({
-    expression: PD.Value<Expression>(MolScriptBuilder.struct.generator.all, { isHidden: true }),
+    expression: PD.Value<Expression>(MolScriptBuilder.struct.generator.all(), { isHidden: true }),
     label: PD.Optional(PD.Text('', { isHidden: true })),
   }),
 })({
@@ -96,7 +96,7 @@ const MultiStructureSelectionFromExpression = PluginStateTransform.BuiltIn({
         key: PD.Text(void 0, { description: 'A unique key.' }),
         ref: PD.Text(),
         groupId: PD.Optional(PD.Text()),
-        expression: PD.Value<Expression>(MolScriptBuilder.struct.generator.empty),
+        expression: PD.Value<Expression>(MolScriptBuilder.struct.generator.empty()),
       },
       (e) => e.ref,
       { isHidden: true },

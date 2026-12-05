@@ -79,13 +79,10 @@ reads `Data.String` or `Data.Binary` today changes.
 - Sniffing never converts: the body is a `Sniffable` (core `util/sniffable.ts`): its `header` (the first 64 KiB,
   kept in either form) for magic numbers and first lines, `sniffBytes` (the header at an offset), `sniffText` (a
   search over the held form: `asciiIndexOf` on bytes, `includes` on text), `heldBytes` (the bytes when held, for a
-  binary format read whole). `DataFormatProvider.applicable(info, o)`, used by `DataFormatRegistry.auto` and Prism's
-  `providerFor`, gives a response to `isApplicable` as itself for a provider that sets `sniffsResponse` (the CIF
+  binary format read whole). `DataFormatProvider.applicable(info, o)`, used by `DataFormatRegistry.auto`, gives a response to `isApplicable` as itself for a provider that sets `sniffsResponse` (the CIF
   ones), as its bytes for one that reads the extension as binary, as its text (turning the body to text: its parser
   reads text anyway) for the others. `guessCifVariant` and `looksLikeMmcifParticles` take a `Sniffable`, a string or
-  bytes. Prism sniffs a response's held form (`withContent`, the particle sniff).
-- `prism/viewer/src/sources/data-by-url.ts` indexes response cells and returns their held bytes (a copy of a text
-  encoded, the body keeping its form).
+  bytes.
 
 ### Decompression
 

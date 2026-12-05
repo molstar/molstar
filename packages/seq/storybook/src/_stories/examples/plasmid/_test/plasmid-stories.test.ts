@@ -6,10 +6,10 @@
 
 import { readFileSync } from 'node:fs';
 import { resolveAddress } from '@molstar/core/repr/tree';
-import { PlasmidViews } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { PlasmidLength } from '@molstar/seqx-examples/plasmid/derive';
-import { recordDrawLists, type RangesLay } from '@molstar/seqx-core/render';
+import { PlasmidViews } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { PlasmidLength } from '@molstar/seq-examples/plasmid/derive';
+import { recordDrawLists, type RangesLay } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession, historyRows } from '../../../features/editing/compose.js';

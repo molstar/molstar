@@ -2,7 +2,7 @@
   "name": "@molstar/command-language-extension",
   "version": "6.0.0-dev.0",
   "type": "module",
-  "description": "Mol* command-language-extension: PyMOL and VMD commands for the Prism viewer",
+  "description": "Mol* command-language-extension: PyMOL and VMD commands for Struct*",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
@@ -13,10 +13,19 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./struct-viewer": {
+      "molstar-src": "./src/struct-viewer.tsx",
+      "types": "./lib/struct-viewer.d.ts",
+      "import": "./lib/struct-viewer.js"
+    },
     "./_test/*": null,
-    "./prism-viewer/console": null,
-    "./language/_test/*": null,
-    "./prism-viewer/_test/*": null
+    "./struct/console-view": null,
+    "./language/_test/*": null
   },
   "files": [
     "lib",
@@ -26,9 +35,7 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "tsc -b",
-    "styles": "node ../../prism/ui/scripts/css.mjs --root . --prefix command-language",
-    "styles:check": "node ../../prism/ui/scripts/css.mjs --root . --prefix command-language --check"
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "tslib": "catalog:",
@@ -37,8 +44,9 @@
     "@molstar/model": "workspace:*",
     "@molstar/graphics": "workspace:*",
     "@molstar/plugin": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*"
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

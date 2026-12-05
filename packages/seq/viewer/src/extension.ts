@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { defineExtension } from '@molstar/seqx-core/extension';
+import { defineExtension } from '@molstar/seq-core/extension';
 import type { SeqViewerExtension, SeqViewerSpec } from './viewer-spec.js';
 
-// @molstar/seqx-viewer/extension (this file, through the package's `./*` export): a viewer extension's descriptor
+// @molstar/seq-viewer/extension (this file, through the package's `./*` export): a viewer extension's descriptor
 // checked and completed where it is defined (_spec/README.md "Composition", Extensions), so a viewer composed with none
 // bundles none of it.
 

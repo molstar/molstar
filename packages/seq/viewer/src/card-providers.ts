@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location } from '@molstar/seqx-core/query';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { extentText } from '@molstar/seqx-core/render/accessibility';
-import { itemText, type LayerLayout, type RowsLay, spanText } from '@molstar/seqx-core/render';
-import { type StaticModel, withTooltips } from '@molstar/seqx-core/resolve';
+import type { Location } from '@molstar/seq-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { extentText } from '@molstar/seq-core/render/accessibility';
+import { itemText, type LayerLayout, type RowsLay, spanText } from '@molstar/seq-core/render';
+import { type StaticModel, withTooltips } from '@molstar/seq-core/resolve';
 import type { CardAt, CardParts, CardProviderEntry } from './card-provider.js';
 import { alleleOf, alleleTitle, canonicalOf } from './describe-allele.js';
 import { chemistryRows } from './describe-molecules.js';

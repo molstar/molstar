@@ -5,10 +5,10 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { addDomains, addSecondary, addVariants, conservation, P53, seeded } from './data.js';
 
-// p53 for the track groups' stories (seqx-core _spec "Render", Track groups): the protein section in three groups, as
+// p53 for the track groups' stories (seq-core _spec "Render", Track groups): the protein section in three groups, as
 // the design's Defaults draw it. Features (domains, secondary structure) open; Variants (two variant tracks, a density
 // as its authored summary); Signals (conservation, a pLDDT-like and a disorder-like signal). `folds` says which groups
 // open folded.

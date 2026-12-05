@@ -8,7 +8,7 @@
 // ATP with its atoms, a water and a sodium ion, the links between them; a tRNA-like sequence with modified nucleotides.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers, modified } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers, modified } from '@molstar/seq-core/lang';
 
 export const FcLetters = 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKVKALPDAQFEVVHSLAKWKRQTLGQ';
 

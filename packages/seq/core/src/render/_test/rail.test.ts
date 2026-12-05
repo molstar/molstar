@@ -10,7 +10,7 @@
 // asked, and with `include` stacks them around the view as outlines, titled.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type FrameInput, hitView, LightTokens, railUnitAt, recordDrawLists, SlimRailPx } from '../index.js';
 import { renderSvg } from '../render-svg.js';

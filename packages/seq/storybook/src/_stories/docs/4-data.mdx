@@ -18,17 +18,17 @@ on the source and every node that reads it shares one open.
 
 The readers come as format runtimes:
 
-| Runtime                           | Formats                                    | Where                                         |
-| --------------------------------- | ------------------------------------------ | --------------------------------------------- |
-| the `seq` format                  | the protocol written down                  | in the default viewer spec                    |
-| records                           | TSV, CSV, JSON, MessagePack, GFF3 records  | in the default viewer spec                    |
-| FASTA; aligned FASTA, Stockholm   | sequences; alignments                      | `@molstar/seqx-core/data/…`, listed by a host |
-| bigWig                            | values by region and zoom level            | `@molstar/seqx-core/runtimes/bigwig`, opt in  |
-| BED, bedGraph, BEDPE, chrom sizes | intervals, values, pairs                   | `@molstar/seqx-core/runtimes/bed`, opt in     |
-| GFF3, GTF                         | genes and transcripts                      | `@molstar/seqx-core/runtimes/gff`, opt in     |
-| VCF (tabix)                       | variants and genotypes                     | `@molstar/seqx-core/runtimes/vcf`, opt in     |
-| GenBank                           | a record's sequence and features           | `@molstar/seqx-core/runtimes/genbank`, opt in |
-| mmCIF                             | a structure's molecules, chains and values | `@molstar/seqx-core/runtimes/mmcif`, opt in   |
+| Runtime                           | Formats                                    | Where                                        |
+| --------------------------------- | ------------------------------------------ | -------------------------------------------- |
+| the `seq` format                  | the protocol written down                  | in the default viewer spec                   |
+| records                           | TSV, CSV, JSON, MessagePack, GFF3 records  | in the default viewer spec                   |
+| FASTA; aligned FASTA, Stockholm   | sequences; alignments                      | `@molstar/seq-core/data/…`, listed by a host |
+| bigWig                            | values by region and zoom level            | `@molstar/seq-core/runtimes/bigwig`, opt in  |
+| BED, bedGraph, BEDPE, chrom sizes | intervals, values, pairs                   | `@molstar/seq-core/runtimes/bed`, opt in     |
+| GFF3, GTF                         | genes and transcripts                      | `@molstar/seq-core/runtimes/gff`, opt in     |
+| VCF (tabix)                       | variants and genotypes                     | `@molstar/seq-core/runtimes/vcf`, opt in     |
+| GenBank                           | a record's sequence and features           | `@molstar/seq-core/runtimes/genbank`, opt in |
+| mmCIF                             | a structure's molecules, chains and values | `@molstar/seq-core/runtimes/mmcif`, opt in   |
 
 A tree's Newick text is no file format here: it is written inline, on the `tree` node's `newick` param.
 
@@ -36,12 +36,12 @@ A runtime is opt in so that a host that never reads VCF never bundles it. A form
 read is an error, so which runtime reads a source never depends on the order they are listed in. A spec and its files
 can also be saved as one zip archive.
 
-Stories: [Features › Files](?path=/story/seq-next-features-files--uniprot-entry),
-[Genome formats › GFF3](?path=/story/seq-next-features-genome-formats-gff3--tp-53),
-[› VCF](?path=/story/seq-next-features-genome-formats-vcf--tp-53-clin-var),
-[› BED](?path=/story/seq-next-features-genome-formats-bed--cytobands),
-[› GenBank](?path=/story/seq-next-features-genome-formats-genbank--plasmid) and
-[Features › Archives](?path=/story/seq-next-features-archives--plasmid-saved).
+Stories: [Features › Files](?path=/story/seq-features-files--uniprot-entry),
+[Genome formats › GFF3](?path=/story/seq-features-genome-formats-gff3--tp-53),
+[› VCF](?path=/story/seq-features-genome-formats-vcf--tp-53-clin-var),
+[› BED](?path=/story/seq-features-genome-formats-bed--cytobands),
+[› GenBank](?path=/story/seq-features-genome-formats-genbank--plasmid) and
+[Features › Archives](?path=/story/seq-features-archives--plasmid-saved).
 
 ## Whole or by region
 
@@ -69,10 +69,10 @@ Only what reads an entry is told when it changes.
 - **The cache is bounded** (64 MB by default). The least recently used tiles go first, and never the ones in view.
 - **Shared.** The viewer and an export share one store, and an export's requests never disturb the view's.
 
-Stories: [Region reads › Zoom in](?path=/story/seq-next-features-region-reads-zoom-in--zoom-in-to-read),
-[› Pairs](?path=/story/seq-next-features-region-reads-pairs--zoomed-in),
-[› Hi-C](?path=/story/seq-next-features-region-reads-hi-c--over-the-genome) and
-[Genome formats › VCF, zoom in](?path=/story/seq-next-features-genome-formats-vcf--zoom-in).
+Stories: [Region reads › Zoom in](?path=/story/seq-features-region-reads-zoom-in--zoom-in-to-read),
+[› Pairs](?path=/story/seq-features-region-reads-pairs--zoomed-in),
+[› Hi-C](?path=/story/seq-features-region-reads-hi-c--over-the-genome) and
+[Genome formats › VCF, zoom in](?path=/story/seq-features-genome-formats-vcf--zoom-in).
 
 ## A host's own data: seq data ports
 
@@ -88,14 +88,13 @@ reads the `uri`.
 - A source can carry a host's name for data that has no file (`ref`, for an edited or predicted model). Next to a `uri`
   the spec stays portable; on its own, an issue says that only that host can open it.
 
-[Features › Host data](?path=/story/seq-next-features-host-data--served-by-the-fake) shows a fake structure viewer
-serving PDB 2OCJ from memory, then dropping a chain.
-[Examples › Services](?path=/story/seq-next-examples-services--composing-services) composes several services the same
-way.
+[Features › Host data](?path=/story/seq-features-host-data--served-by-the-fake) shows a fake structure viewer serving
+PDB 2OCJ from memory, then dropping a chain.
+[Examples › Services](?path=/story/seq-examples-services--composing-services) composes several services the same way.
 
 ## Where next
 
-- [Interaction](?path=/docs/seq-next-docs-interaction--docs): what a user does with the view.
-- For contributors: [Design › Sources](?path=/docs/seq-next-design-sources--docs),
-  [Design › Region reads](?path=/docs/seq-next-design-region-reads--docs) and
-  [Design › Seq data ports](?path=/docs/seq-next-design-seq-data-ports--docs).
+- [Interaction](?path=/docs/seq-docs-interaction--docs): what a user does with the view.
+- For contributors: [Design › Sources](?path=/docs/seq-design-sources--docs),
+  [Design › Region reads](?path=/docs/seq-design-region-reads--docs) and
+  [Design › Seq data ports](?path=/docs/seq-design-seq-data-ports--docs).

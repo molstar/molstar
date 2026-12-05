@@ -10,9 +10,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { itWithin } from '@molstar/test-harness/timing';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {

@@ -107,7 +107,7 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
     right: 2px;
   }
 
-  .msui-scroll-area-root:hover > &, .msui-scroll-area-root:focus-within > &, .msui-scroll-area-root[data-scrolling] > &, &[data-dragging] {
+  .msui-scroll-area-root[data-edge] > &, .msui-scroll-area-root:hover > &, .msui-scroll-area-root:focus-within > &, .msui-scroll-area-root[data-scrolling] > &, &[data-dragging] {
     opacity: 1;
   }
 
@@ -122,7 +122,7 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
 }
 
 .msui-scroll-area-thumb {
-  background: color-mix(in oklab, var(--msui-text), transparent 72%);
+  background: color-mix(in oklab, var(--msui-text), transparent 64%);
   transition: scale var(--msui-motion-fast) var(--msui-ease);
   border-radius: 3px;
   flex: none;

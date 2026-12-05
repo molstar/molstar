@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { LocationPart } from '@molstar/seqx-core/query';
+import type { LocationPart } from '@molstar/seq-core/query';
 import { NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import type { Emphasis } from './layer-type.js';
 import { partOn, rectOver } from './marks.js';

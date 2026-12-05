@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesDensity } from '@molstar/seqx-core/data';
+import type { RangesDensity } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import type { ImageData } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';

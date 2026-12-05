@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { configItem, settingOf } from '@molstar/seqx-core/extension';
+import { configItem, settingOf } from '@molstar/seq-core/extension';
 
 // The extension's settings (_spec/README.md, Configuration): how stems and ribbons are built and bounded, keys under
 // its namespace (`rondo.*`). The look shared with bridges is core's `ribbons.*` (`RenderConfig`).

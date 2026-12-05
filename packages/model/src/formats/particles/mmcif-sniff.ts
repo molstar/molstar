@@ -35,8 +35,8 @@ export function looksLikeMmcifParticles(info: FileNameInfo, data: StringLike | U
       const header = bcifHeader.dataBlocks[0]?.header;
       if (header && header.toLowerCase().includes('cellpack')) return true;
       if (binaryCifHasColumn(bcifHeader, PETWORLD_CATEGORY, PETWORLD_COLUMN)) return true;
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // a short or truncated header holds no variant: quiet, the next sniffer is tried
     }
     return false;
   } else if (info.ext === 'cif') {

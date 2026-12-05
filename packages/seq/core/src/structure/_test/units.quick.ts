@@ -9,8 +9,8 @@
 // new Location a hover (a host keeps it); bounded here so it does not grow. By hand, never in CI:
 // `pnpm -C packages/seq/core test:perf`.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, it } from 'vitest';
 import { DefaultSyncLimits, toUnits } from '../units.js';

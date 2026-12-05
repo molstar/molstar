@@ -5,7 +5,7 @@
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { encodeSeq, inlineSeq, type SeqData } from '@molstar/seqx-core/data';
+import { encodeSeq, inlineSeq, type SeqData } from '@molstar/seq-core/data';
 import { type Cif, cifRows } from '../files/cif.js';
 import type { Chain, Labels } from './numbering.js';
 

@@ -66,6 +66,61 @@ export const StatusLine: StoryObj = {
     }),
 };
 
+/**
+ * A command that failed (status §1): its error in the status line with its hint muted after it and what it offers (Retry,
+ * Show); never a line in the form it came from, so the form keeps its height.
+ */
+export const FailedCommand: StoryObj = {
+  name: 'A failed command',
+  render: () =>
+    story(() => {
+      const status = new StatusModel();
+      onCleanup(() => status.retire());
+      const ids = state('9xyz');
+      const busy = state(false);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      onCleanup(() => clearTimeout(timer));
+      const load = () => {
+        busy.set(true);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          busy.set(false);
+          const id = ids.value.trim().toUpperCase();
+          if (id.startsWith('9')) {
+            status.post(`No entry ${id} in PDB.`, 'error', {
+              detail: 'Check the id, or try another source.',
+              actions: [
+                { label: 'Retry', run: load },
+                { label: 'Show', run: () => status.announce('Showed the Download structure form') },
+              ],
+            });
+          } else status.post(`Loaded ${id}`, 'success');
+        }, 600);
+      };
+      load();
+      return (
+        <div style={page}>
+          <Stage>
+            <Line status={status} onOpenLog={() => status.announce('The log shows the problems')} />
+          </Stage>
+          <div style={row}>
+            <Button onClick={() => ids.set(ids.value.startsWith('9') ? '1cbs' : '9xyz')}>
+              {/* The next load fails or not. */}
+              Next id: <span>{ids}</span>
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={load}>
+              Load
+            </Button>
+          </div>
+          <Note>
+            The error stays until its ✕; Retry runs the load again (the message goes, and comes back if it fails again);
+            Tab reaches the message, Retry, Show, then the ✕. Switch the id to 1cbs and Retry: it loads.
+          </Note>
+        </div>
+      );
+    }),
+};
+
 /** A line of its own: dismissed after its time, a ring around its ✕ counting it down, held while hovered. */
 export const StatusPill: StoryObj = {
   render: () =>

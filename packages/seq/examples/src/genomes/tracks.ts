@@ -5,10 +5,11 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type AssetReader, DefaultOpenLimits, type NameHit } from '@molstar/seqx-core/data';
-import { createSeqSpec, genome, theme } from '@molstar/seqx-core/lang';
-import { GffRuntime } from '@molstar/seqx-core/runtimes/gff';
-import { VcfCategories } from '@molstar/seqx-core/runtimes/vcf';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import { DefaultOpenLimits, type NameHit } from '@molstar/seq-core/data';
+import { createSeqSpec, genome, theme } from '@molstar/seq-core/lang';
+import { GffRuntime } from '@molstar/seq-core/runtimes/gff';
+import { VcfCategories } from '@molstar/seq-core/runtimes/vcf';
 import { CpgStretch } from './generate/methylation.js';
 import { DeletionExtent } from './generate/variants.js';
 import { assemblyA, type Files, fileSource, GenomesFiles } from './toys.js';

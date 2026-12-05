@@ -9,8 +9,8 @@
 // link: at the item level each ribbon its links' colour (a stem pair split by it), at the bins level the layer's one
 // colour, the ranges' ink and `rondo.ribbons.color` said when the links' values are mixed; `opacity` scales the fill.
 
-import { theme } from '@molstar/seqx-core/lang';
-import { LightTokens, viewLegends } from '@molstar/seqx-core/render';
+import { theme } from '@molstar/seq-core/lang';
+import { LightTokens, viewLegends } from '@molstar/seq-core/render';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { install } from '../card.js';
 import { ColorMode, Kind, type RondoLay } from '../lay.js';

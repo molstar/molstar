@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ExampleViews } from '@molstar/seqx-examples';
+import { ExampleViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { HostileArchives } from './archive-model.js';
 import { archiveStory, refusalStory } from './archive-root.js';

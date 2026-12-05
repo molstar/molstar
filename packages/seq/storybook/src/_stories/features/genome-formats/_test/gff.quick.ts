@@ -8,8 +8,8 @@
 // the gene line (boxes, hairlines, chevrons) and a warm hover on a transcript allocate nothing; a pan frame (a layout
 // and a draw) a bounded size. By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
 import {
   bundledTextMetrics,
   drawView,
@@ -18,9 +18,9 @@ import {
   LightTokens,
   openModel,
   Renderer,
-} from '@molstar/seqx-core/render';
-import { GenomeFormatsViews } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
+} from '@molstar/seq-core/render';
+import { GenomeFormatsViews } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 

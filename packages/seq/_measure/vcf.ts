@@ -8,4 +8,4 @@
 // tabix in its lazy chunk; the protocol, issues and tree it imports are every viewer's already, so `sizes.mjs` leaves
 // them out of this row). Bundled by `sizes.mjs`, never run.
 
-export { VcfRuntime } from '@molstar/seqx-core/runtimes/vcf';
+export { VcfRuntime } from '@molstar/seq-core/runtimes/vcf';

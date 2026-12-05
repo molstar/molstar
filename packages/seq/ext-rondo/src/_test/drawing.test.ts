@@ -9,8 +9,8 @@
 // fan (a hub of 300 partners too); a stem's count the pairs with an end in it that leave it; a ribbon's ends inside
 // its stems’ necks; stubs only for ends with no place, one a stem a partner; a reversed block, pairs across a tile edge.
 
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { bundledTextMetrics } from '@molstar/seqx-core/render';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { bundledTextMetrics } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { rondo } from '../index.js';
 import { Kind, type RondoLay } from '../lay.js';

@@ -16,6 +16,7 @@ import {
   flush,
   Match,
   Motion,
+  markReveal,
   onCleanup,
   render,
   Show,
@@ -23,6 +24,9 @@ import {
   timeSlicing,
   ViewScope,
 } from '../index.js';
+
+/** Past the next frame (`markReveal`'s check: a rAF, or a timer where there is none). */
+const nextFrame = () => new Promise((r) => setTimeout(r, 40));
 
 // Control flow (dom §5).
 
@@ -86,6 +90,64 @@ describe('Show', () => {
     when.set(false);
     expect(cleanups).toBe(1);
     expect(host.textContent).toBe('');
+  });
+
+  it('a reveal plays once: its mark goes when its animation ends, so content shown again does not replay it', () => {
+    const when = new State(false);
+    const { host } = mount(() => (
+      <Show when={when} reveal>
+        {() => (
+          <p>
+            <span>x</span>
+          </p>
+        )}
+      </Show>
+    ));
+    when.set(true);
+    const p = host.querySelector('p')!;
+    expect(p.getAttribute('data-reveal')).toBe('');
+    // a child's animation is not the reveal's
+    p.querySelector('span')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(p.hasAttribute('data-reveal')).toBe(true);
+    p.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(p.hasAttribute('data-reveal')).toBe(false);
+    // hidden and shown again (a kept view put back): no mark, nothing replays
+    host.style.display = 'none';
+    host.style.display = '';
+    expect(p.hasAttribute('data-reveal')).toBe(false);
+  });
+
+  it("markReveal: marked again while revealing, one handler; the last reveal's cancel does not take the new mark", async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    // the new reveal runs (a browser's animation list); the first one's cancel arrives after the restart
+    const running = [{}] as unknown as Animation[];
+    el.getAnimations = () => running;
+    markReveal(el, 'side');
+    markReveal(el, 'side');
+    expect(el.getAttribute('data-reveal')).toBe('side');
+    el.dispatchEvent(new Event('animationcancel'));
+    await nextFrame();
+    expect(el.getAttribute('data-reveal')).toBe('side');
+    el.dispatchEvent(new Event('animationend'));
+    expect(el.hasAttribute('data-reveal')).toBe(false);
+    el.remove();
+  });
+
+  it('markReveal: no animation runs (reduced motion, `animation: none`, no layout): the mark goes on the next frame', async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    el.getAnimations = () => [];
+    markReveal(el, 'grow');
+    expect(el.getAttribute('data-reveal')).toBe('');
+    await nextFrame();
+    expect(el.hasAttribute('data-reveal')).toBe(false);
+    // without the Web Animations list at all (jsdom): the same
+    const bare = document.createElement('p');
+    markReveal(bare, 'fade');
+    await nextFrame();
+    expect(bare.hasAttribute('data-reveal')).toBe(false);
+    el.remove();
   });
 
   it('reveal marks opening content; a closing plays through Motion.close before it goes', async () => {

@@ -11,8 +11,8 @@
 // inside the view; it shows on rest and hides on a drag, on Esc and on leave; a rectangle dragged on a grid shows its
 // summary; `hover.card` off removes it. The keys panel lists every bound command once with its keys.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Hit as RenderHit } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Hit as RenderHit } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
 import { formatChord } from '@molstar/ui/commands/keys';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -767,7 +767,7 @@ describe('the hover card’s place and its life', () => {
     v.input.move(...letterPoint(v, 12));
     clock += 500;
     frames.timers.fire();
-    const el = target.querySelector<HTMLElement>('.seqx-hover-card')!;
+    const el = target.querySelector<HTMLElement>('.seq-hover-card')!;
     expect(el.classList.contains('msui-surface')).toBe(true);
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.style.display).toBe('');
@@ -782,7 +782,7 @@ describe('the hover card’s place and its life', () => {
     w.input.move(...letterPoint(w, 12));
     clock += 500;
     frames.timers.fire();
-    expect(off.querySelector('.seqx-hover-card')).toBeNull();
+    expect(off.querySelector('.seq-hover-card')).toBeNull();
     expect(w.behavior(HoverCardProvider)!.shown.value).toBeUndefined();
     detach();
   });
@@ -818,10 +818,10 @@ describe('the keys panel', () => {
     document.body.append(target);
     const v = await make(cardSpec(), { target });
     // its DOM a lazy chunk, asked for at the first open
-    expect(target.querySelector('.seqx-keys-panel')).toBeNull();
+    expect(target.querySelector('.seq-keys-panel')).toBeNull();
     expect(v.input.key({ key: '?', shiftKey: true })).toBe(true);
     await v.settle();
-    const panel = target.querySelector<HTMLElement>('.seqx-keys-panel')!;
+    const panel = target.querySelector<HTMLElement>('.seq-keys-panel')!;
     expect(panel.style.display).toBe('');
     expect(panel.getAttribute('aria-label')).toBe('Keys and gestures');
     expect(panel.textContent).toContain('Zoom in');
@@ -843,7 +843,7 @@ describe('the keys panel', () => {
     container.focus();
     key(container, '?');
     await v.settle();
-    const panel = target.querySelector<HTMLElement>('.seqx-keys-panel')!;
+    const panel = target.querySelector<HTMLElement>('.seq-keys-panel')!;
     expect(panel.style.display).toBe('');
     const close = panel.querySelector('button')!;
     expect(document.activeElement).toBe(close);
@@ -875,7 +875,7 @@ describe('the keys panel', () => {
     const container = target.querySelector<HTMLElement>('[role="application"]')!;
     await v.execute('help.keys', {});
     await v.settle();
-    const panel = target.querySelector<HTMLElement>('.seqx-keys-panel')!;
+    const panel = target.querySelector<HTMLElement>('.seq-keys-panel')!;
     const r = container.getBoundingClientRect();
     const [x, y] = letterPoint(v, 4);
     const move = (el: Element) =>

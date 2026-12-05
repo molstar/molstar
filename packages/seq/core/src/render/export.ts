@@ -6,8 +6,8 @@
 
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import { type Issue, issueOf, type Node } from '@molstar/core/repr/tree';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
 import {
-  type AssetReader,
   DataStore,
   type FormatRuntime,
   type OpenedSource,
@@ -15,16 +15,16 @@ import {
   type StoreClock,
   SourceOpenError,
   type Want,
-} from '@molstar/seqx-core/data';
-import { channelSource } from '@molstar/seqx-core/data/channels';
-import { checkSeqSpec, type SpecBounds } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { channelSource } from '@molstar/seq-core/data/channels';
+import { checkSeqSpec, type SpecBounds } from '@molstar/seq-core/lang';
 import {
   isEmptyLocation,
   type Location,
   locationOfResult,
   resolveAddressIn,
   unionLocations,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import {
   OverlayBuilder,
   overlayQueryModel,
@@ -32,7 +32,7 @@ import {
   resolveSpec,
   type StaticModel,
   sourceLengths,
-} from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/resolve';
 import {
   axisTotal,
   BuiltInLayerKinds,
@@ -44,7 +44,7 @@ import {
   resolveViews,
   type SystemPosition,
   unitOfPlace,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type { Viewport } from './axis.js';
 import { type RenderConfigOverrides, renderConfig } from './config.js';
 import { accessibleOf, locationText } from './accessibility.js';

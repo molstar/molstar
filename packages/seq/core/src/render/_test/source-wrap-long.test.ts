@@ -9,8 +9,8 @@
 // than one lap is one lap; a start past the length wraps on a cyclic system and is left out on a linear one, said.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { categoryColumn } from '@molstar/core/repr/tree';
 // the render entry first: the items and ranges modules import each other

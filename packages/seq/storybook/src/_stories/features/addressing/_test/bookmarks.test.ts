@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews, P53Views } from '@molstar/seqx-examples';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { locationsEqual } from '@molstar/seqx-core/query';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { FeatureViews, P53Views } from '@molstar/seq-examples';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { locationsEqual } from '@molstar/seq-core/query';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookmarkRows, bookmarkView, composeViewer, focusBookmark, followLink } from '../compose.js';

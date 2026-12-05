@@ -5,14 +5,14 @@
  */
 
 import { derive, type Listenable, ReactiveModel, type ReadonlyState, State } from '@molstar/core/reactive';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Issue, Node } from '@molstar/core/repr/tree';
 import {
   composeSeqContext,
   type SeqContext,
   type SeqExtension,
   type SeqRegistryEntry,
-} from '@molstar/seqx-core/context';
+} from '@molstar/seq-core/context';
 import {
   type Emphasis,
   type Frame,
@@ -25,19 +25,19 @@ import {
   type Viewport as RenderViewport,
   hitView,
   textMinScale,
-} from '@molstar/seqx-core/render';
-import { labelColumnWidth } from '@molstar/seqx-core/render/tracks';
-import { locationOfResult } from '@molstar/seqx-core/query';
-import { EmptyOverlay, type Lengths, sourceLengths } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/render';
+import { labelColumnWidth } from '@molstar/seq-core/render/tracks';
+import { locationOfResult } from '@molstar/seq-core/query';
+import { EmptyOverlay, type Lengths, sourceLengths } from '@molstar/seq-core/resolve';
 import { mapsEqual } from '@molstar/core/util/map';
-import type { SeqTokens } from '@molstar/seqx-core/render';
-import type { StepViewport, TransitionPlan } from '@molstar/seqx-core/story';
-import { opensComplexes, type ResolvedView } from '@molstar/seqx-core/view';
+import type { SeqTokens } from '@molstar/seq-core/render';
+import type { StepViewport, TransitionPlan } from '@molstar/seq-core/story';
+import { opensComplexes, type ResolvedView } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import { DomHost } from '@molstar/ui/dom/host';
-import { bindingTable, DefaultActions, type BindingTable, BindingPresets } from '@molstar/seqx-viewer/bindings';
-import type { CanvasBackend } from '@molstar/seqx-viewer/canvas';
-import { type ViewerConfig, viewerConfigOf } from '@molstar/seqx-viewer/config';
+import { bindingTable, DefaultActions, type BindingTable, BindingPresets } from '@molstar/seq-viewer/bindings';
+import type { CanvasBackend } from '@molstar/seq-viewer/canvas';
+import { type ViewerConfig, viewerConfigOf } from '@molstar/seq-viewer/config';
 import {
   AddressModel,
   HighlightModel,
@@ -46,11 +46,12 @@ import {
   SpecModel,
   sameIssues,
   StoreModel,
+  unobservedRanges,
   ViewModel,
-} from '@molstar/seqx-viewer/models';
-import type { AddressingBehavior, LinkRun } from '@molstar/seqx-viewer/behaviors';
+} from '@molstar/seq-viewer/models';
+import type { AddressingBehavior, LinkRun } from '@molstar/seq-viewer/behaviors';
 import type { SearchModel } from './search.js';
-import type { SeqAnimationParticipant } from '@molstar/seqx-viewer/ports';
+import type { SeqAnimationParticipant } from '@molstar/seq-viewer/ports';
 import { cardTitles, composeCard, describerFor } from './describe.js';
 import { frameAnimation } from './animation.js';
 import { ViewerInput } from './input.js';
@@ -313,6 +314,10 @@ export class SeqViewer extends ReactiveModel {
         acrossBreaks: config.selection.acrossBreaks,
         // a drag over nucleotides snaps to whole codons through the view's codon maps (EC-149)
         snap: snapOfCodons(() => view),
+        // a unit's unobserved positions, when the host keeps them inert (`selection.unobserved`)
+        ...(config.selection.unobserved === 'inert'
+          ? { inert: (system: string) => unobservedRanges(spec.model.value, system) }
+          : {}),
       },
     ));
     const emphasis = (this._emphasis = new ViewerEmphasis(this));
@@ -734,6 +739,29 @@ export class SeqViewer extends ReactiveModel {
   /** Shows or hides the ruler rails (the reader's session: the embedded layout's corner button). */
   setRailsShown(shown: boolean): void {
     this._rails.setShown(shown);
+  }
+
+  /**
+   * The host's room for the view, px (_spec/README.md "Composition", The host's text options): a text section with no
+   * `height` fills it, its lines scrolling inside past it; undefined: capped by `section.maxPx` (the default).
+   */
+  fillHeight: number | undefined = undefined;
+  /** The host's text density: `compact` shorter lines; `regular` (the default). */
+  textDensity: 'regular' | 'compact' = 'regular';
+
+  /** Sets the host's room for a text (`fillHeight`); a frame follows when it changed. */
+  setFillHeight(px: number | undefined): void {
+    const v = px === undefined ? undefined : Math.max(0, Math.round(px));
+    if (v === this.fillHeight) return;
+    this.fillHeight = v;
+    this.schedule();
+  }
+
+  /** Sets the host's text density (`textDensity`); a frame follows when it changed. */
+  setTextDensity(density: 'regular' | 'compact'): void {
+    if (density === this.textDensity) return;
+    this.textDensity = density;
+    this.schedule();
   }
 
   /** The emphasis the last frame drew (the selection, the highlights, the cursor): what a navigator's marks read. */

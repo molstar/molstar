@@ -5,9 +5,9 @@
  */
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
-import type { OverlayNode, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer, ResolvedSection, ResolvedTrack, ResolvedView } from '@molstar/seqx-core/view';
+import type { Want } from '@molstar/seq-core/data';
+import type { OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer, ResolvedSection, ResolvedTrack, ResolvedView } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import type { PassName, PassWriter } from './draw-lists.js';
@@ -233,6 +233,10 @@ export interface LayoutInput {
   readonly layouts?: Readonly<Record<string, SectionLayoutType<any>>>;
   /** Lays out every line of a text section, its box its content (an export: the figure). */
   readonly figure?: boolean;
+  /** The page height a text of `height: fill` fills (`FrameInput.fillHeight`). */
+  readonly fillHeight?: number;
+  /** A text's density (`FrameInput.textDensity`). */
+  readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows a figure leaves out by default (a ring's in an export). */
   readonly windows?: boolean;
   /** The clades a rows layer folds by its track's address, where its band gives none (an export's `folds`). */

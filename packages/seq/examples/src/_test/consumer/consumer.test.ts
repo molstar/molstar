@@ -6,19 +6,19 @@
 
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { openModel } from '@molstar/seqx-core/render';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { openModel } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets } from '../../node-assets.js';
 import { ExampleViews } from '../../views.js';
 import { readCoreSvg } from './core-svg.js';
 import { type Drawn, drawSection, type Mark } from './draw.js';
 
-// The second consumer of the resolved view (EC-183; seqx-core _spec "Resolved view", A second consumer): a plain-SVG
+// The second consumer of the resolved view (EC-183; seq-core _spec "Resolved view", A second consumer): a plain-SVG
 // drawing of letters, ranges, values and variants from the resolved view and the store alone (`./draw.ts`, `./read.ts`:
-// public entries of `@molstar/seqx-core` only). The field test: the same spec drawn by core and by the consumer agrees
+// public entries of `@molstar/seq-core` only). The field test: the same spec drawn by core and by the consumer agrees
 // on what is where, read back from core's SVG as positions (its plot maps a window of positions to its width): which
 // letter at which position in which colour, which range from where to where with which label, which bar at which
 // height, which head at which site. Layouts differ (px, heights, lanes); positions, text and colours by value do not.
@@ -263,7 +263,7 @@ describe('EC-183 the consumer needs nothing private', () => {
     // the entries a package lists by name: not its `./*` wildcard (a path into `src/`), not a hidden folder (null)
     const entries = Object.entries(pkg.exports)
       .filter(([k, v]) => k !== './*' && v !== null)
-      .map(([k]) => `@molstar/seqx-core${k.slice(1)}`);
+      .map(([k]) => `@molstar/seq-core${k.slice(1)}`);
     const dir = new URL('./', import.meta.url);
     const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'consumer.test.ts' && f !== 'core-svg.ts');
     expect(files.sort()).toEqual(['draw.ts', 'read.ts']);
@@ -274,7 +274,7 @@ describe('EC-183 the consumer needs nothing private', () => {
       for (const m of text.matchAll(/from '([^']+)'/g)) specifiers.push(m[1]);
       for (const m of text.matchAll(/\bimport\(\s*'([^']+)'/g)) specifiers.push(m[1]);
       // `render` is data access and the token table alone: no layout, draw list or backend
-      for (const m of text.matchAll(/(?:import|export)[^;]*?'@molstar\/seqx-core\/render'/gs)) {
+      for (const m of text.matchAll(/(?:import|export)[^;]*?'@molstar\/seq-core\/render'/gs)) {
         const names = /\{([^}]*)\}/
           .exec(m[0])?.[1]
           .split(',')
@@ -287,9 +287,9 @@ describe('EC-183 the consumer needs nothing private', () => {
     }
     for (const s of specifiers) {
       if (s.startsWith('./')) continue;
-      if (s.startsWith('@molstar/seqx-core')) expect(entries, s).toContain(s);
+      if (s.startsWith('@molstar/seq-core')) expect(entries, s).toContain(s);
       else expect(s, 'only Mol*’s tree besides').toBe('@molstar/core/repr/tree');
     }
-    expect(specifiers.filter((s) => s.startsWith('@molstar/seqx-core')).length).toBeGreaterThan(4);
+    expect(specifiers.filter((s) => s.startsWith('@molstar/seq-core')).length).toBeGreaterThan(4);
   });
 });

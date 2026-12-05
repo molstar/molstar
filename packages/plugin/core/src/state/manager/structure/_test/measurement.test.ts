@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { OrderedSet } from '@molstar/core/data/int';
 import { type Structure, StructureElement } from '@molstar/model/model/structure';
 import { PluginContext } from '@molstar/plugin/context';
@@ -68,6 +69,9 @@ function summary(state: StructureMeasurementManagerState) {
 
 describe('structure measurement manager', () => {
   it('lists the measurements of the measurement group after every change', async () => {
+    // no canvas module and no atlas kept from another file in the worker (a label then fails, as this test expects)
+    setCanvasModule(undefined);
+    clearFontAtlasCache();
     const plugin = await createPlugin();
     const s = await loadStructure(plugin, 'a');
     const t = await loadStructure(plugin, 'b');

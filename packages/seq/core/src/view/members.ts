@@ -9,7 +9,7 @@
 // section's `member_order` (x) or `member_order_y` (y) gives with the rows layer's values.
 
 import type { Value } from '@molstar/core/repr/tree';
-import { memberSystem } from '@molstar/seqx-core/resolve';
+import { memberSystem } from '@molstar/seq-core/resolve';
 
 /** The members' order: as the data lists them, a tree's leaves, or a field of the rows table. */
 export type MemberOrder = 'data' | 'tree' | { readonly field: string; readonly direction: 'ascending' | 'descending' };

@@ -9,8 +9,8 @@
 // positions; a pan whose window ends on a break showing nothing hidden; hits on a reversed collapsed axis with residue
 // rows through each reader (the cursor, a drag, a click's selection, the focus); a break's hit target.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { hitView } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { hitView } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

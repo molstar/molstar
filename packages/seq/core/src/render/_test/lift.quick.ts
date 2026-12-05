@@ -8,8 +8,8 @@
 // lifted onto the new assembly through a map read by region, the bridge's ribbons) and a warm hover over the lifted
 // genes allocate nothing. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 import { loadBridges } from '../bridge-load.js';

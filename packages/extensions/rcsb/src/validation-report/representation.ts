@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2020-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -148,7 +149,7 @@ function getIntraClashLabel(structure: Structure, unit: Unit.Atomic, clashes: In
   return [
     `Clash id: ${id[idx]} | Magnitude: ${mag} \u212B | Distance: ${dist} \u212B`,
     bondLabel(Bond.Location(structure, unit, clashes.a[idx], structure, unit, clashes.b[idx])),
-  ].join('</br>');
+  ].join('<br>');
 }
 
 function IntraClashLoci(structure: Structure, unit: Unit.Atomic, clashes: IntraUnitClashes, elements: number[]) {
@@ -301,7 +302,7 @@ function getInterClashLabel(structure: Structure, clashes: InterUnitClashes, ele
   return [
     `Clash id: ${c.props.id} | Magnitude: ${mag} \u212B | Distance: ${dist} \u212B`,
     bondLabel(Bond.Location(structure, uA, c.indexA, structure, uB, c.indexB)),
-  ].join('</br>');
+  ].join('<br>');
 }
 
 function InterClashLoci(structure: Structure, clashes: InterUnitClashes, elements: number[]) {

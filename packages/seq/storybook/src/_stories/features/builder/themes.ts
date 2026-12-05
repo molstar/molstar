@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, measure, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, measure, theme } from '@molstar/seq-core/lang';
 
 // A layer's channels take themes: a scheme, a field of its data (categorical), rules over a measure (a value).
 

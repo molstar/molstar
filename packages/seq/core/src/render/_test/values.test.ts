@@ -10,7 +10,7 @@
 // and the level a layer reads is at most `values.coarser` device pixels' positions a bin.
 
 import { describe, expect, it } from 'vitest';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Node } from '@molstar/core/repr/tree';
 import { AxisTransform, DefaultRenderConfig, type FrameInput, recordDrawLists } from '../index.js';
 import { layerLevel, type LayerSource } from '../layer-data.js';

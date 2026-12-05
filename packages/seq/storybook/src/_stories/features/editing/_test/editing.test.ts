@@ -5,8 +5,8 @@
  */
 
 import { hashNode, resolveAddress } from '@molstar/core/repr/tree';
-import { P53Views } from '@molstar/seqx-examples';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
+import { P53Views } from '@molstar/seq-examples';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
 import { DomHost } from '@molstar/ui/dom';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

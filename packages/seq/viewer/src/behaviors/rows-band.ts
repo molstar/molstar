@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesLay, RowsLay, ViewLayout } from '@molstar/seqx-core/render';
-import type { ViewModel } from '@molstar/seqx-viewer/models';
+import type { RangesLay, RowsLay, ViewLayout } from '@molstar/seq-core/render';
+import type { ViewModel } from '@molstar/seq-viewer/models';
 
 // A rows band's moves the `rows` and `cursor` behaviors share (_spec/README.md "Behaviors", Rows and Cursor): its
 // folds, kept with the row at its top, and its pages. Internal: not in the behaviors' entry.

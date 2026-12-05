@@ -4,16 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, decodeSeq, type RangesList, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { location } from '@molstar/seqx-core/query';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, decodeSeq, type RangesList, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { location } from '@molstar/seq-core/query';
 import {
   type BlockPlacement,
   bundledTextMetrics,
@@ -25,8 +25,8 @@ import {
   LightTokens,
   recordDrawLists,
   openModel,
-} from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import * as blocks from '../complex/blocks.js';
 import * as complexGrid from '../complex/complex-grid.js';

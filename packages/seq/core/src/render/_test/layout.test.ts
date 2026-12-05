@@ -9,8 +9,8 @@
 // layer); values show a column's extent; the text metrics' version in the key; an export's deadline covers opening.
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { FakeClock } from '../../data/_test/synthetic.js';
 import { hitView, type RangesLay, recordDrawLists } from '../index.js';

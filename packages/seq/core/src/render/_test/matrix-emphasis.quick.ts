@@ -8,7 +8,7 @@
 // states, own and projected, and the hover of a member, own hit and projected, allocate nothing once warm. By hand,
 // never in CI: `pnpm -C packages/seq/core test:perf`.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import type { Emphasis, FrameInput } from '../index.js';

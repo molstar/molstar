@@ -85,6 +85,11 @@ interface Cut {
 const cuts = new Map<number, Cut>();
 
 function cutFor(seed: number): Cut {
+  // Without canvas paths (Node, jsdom: a headless host or a test) nothing is drawn (the mark stays still and plain), so
+  // there is nothing to cut: an empty cut, not cached, keeps `Glass` constructible there.
+  if (typeof Path2D !== 'function') {
+    return { shard: [], cx: new Float32Array(0), cy: new Float32Array(0), reach: 0, atlases: new Map() };
+  }
   let cut = cuts.get(seed);
   if (cut) return cut;
   const random = generator(seed);

@@ -9,7 +9,7 @@
 // nucleotides 5, 6 and 12; on the minus strand residue 2 is 12, 6 and 5.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 export const Protein = '/data/p';
 export const Gene = '/data/g';

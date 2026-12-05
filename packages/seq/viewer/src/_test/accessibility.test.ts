@@ -10,9 +10,9 @@
 // colors read the system colors into the tokens; the rows' order is reachable from the keyboard.
 
 import { uiHistory } from '../ui-history.js';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { builtInTokens, colorHex } from '@molstar/seqx-core/render';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { builtInTokens, colorHex } from '@molstar/seq-core/render';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
@@ -280,6 +280,9 @@ describe('the mounted live region', () => {
     frames.flush();
     const live = target.querySelectorAll('[role="status"][aria-live="polite"]');
     expect(live).toHaveLength(1);
+    // at the container's top left: never past the canvases (a host sized to the content would scroll by its 1 px)
+    const style = (live[0] as HTMLElement).style;
+    expect([style.position, style.left, style.top]).toEqual(['absolute', '0px', '0px']);
     await v.execute('cursor.next', { section: Section });
     expect(live[0].textContent).toBe('s, p 1, letter M');
     // a key that leaves the cursor in place clears and sets the region again: the same words are heard again

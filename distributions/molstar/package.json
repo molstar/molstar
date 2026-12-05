@@ -7,7 +7,6 @@
   "files": [
     "build/viewer",
     "build/mvs-stories",
-    "build/prism-viewer",
     "build/esm",
     "!**/*.tsbuildinfo"
   ],

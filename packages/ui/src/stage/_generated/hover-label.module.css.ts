@@ -19,6 +19,7 @@ export const classes = {
   'out': 'msui-stage-hover-label-out',
   'primary': 'msui-stage-hover-label-primary',
   'secondary': 'msui-stage-hover-label-secondary',
+  'top': 'msui-stage-hover-label-top',
 } as const;
 
 defineStyles('stage/hover-label.module.css', `@layer msui.components {
@@ -49,6 +50,19 @@ defineStyles('stage/hover-label.module.css', `@layer msui.components {
   right: var(--msui-hover-label-right, var(--msui-space-3));
   bottom: var(--msui-hover-label-bottom, var(--msui-space-3));
   width: max-content;
+}
+
+.msui-stage-hover-label-top {
+  width: max-content;
+  max-width: 100%;
+  position: relative;
+}
+
+.msui-stage-hover-label-top.msui-stage-hover-label-out {
+  transition: opacity var(--msui-motion-fast) var(--msui-ease-in),
+    visibility 0s var(--msui-motion-fast),
+    display var(--msui-motion-fast) allow-discrete;
+  display: none;
 }
 
 .msui-stage-hover-label-body {

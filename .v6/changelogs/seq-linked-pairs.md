@@ -1,4 +1,4 @@
-## Seq* (next): linked pairs
+## Seq*: linked pairs
 
 - The `linkedPairs` behavior, in the default viewer spec: hovering or selecting a range element (a feature, a CDR)
   lights the pairs with an end in it on every pairs layer (arcs, chords, dots), on its own `linked-pairs` highlight

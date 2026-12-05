@@ -11,7 +11,8 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
-import { MuteButton, PlaybackDeck, StepCard, StepperRow, TimelineRow } from '../playback.js';
+import { MuteButton, PlaybackDeck, StepCard, StepperRow } from '../playback.js';
+import { TimelineRow } from '../timeline-row.js';
 import { Stepper } from '../stepper-model.js';
 import { Durationless, Timeline, type TimelineModel } from '../timeline-model.js';
 
@@ -128,12 +129,12 @@ describe('the stepper row', () => {
 });
 
 describe('the step card', () => {
-  it('shows the title and the description without a heading that repeats it', () => {
+  it('drops its title when the first heading repeats it, and keeps the heading', () => {
     const s = new Stepper({ steps: steps(2) });
     const m = mount(() => <StepCard model={s} />);
     expect(m.container.querySelector('section')?.getAttribute('aria-label')).toBe('Steps');
-    expect(m.container.textContent).toContain('Step 1');
-    expect(m.container.querySelector('h1')).toBeNull();
+    expect(m.container.querySelector('h1, h2, h3, h4, h5, h6, [role=heading]')?.textContent).toBe('Step 1');
+    expect(m.container.textContent?.match(/Step 1/g)).toHaveLength(1);
     expect(m.container.textContent).toContain('Text 1');
     s.next();
     flush();
@@ -148,6 +149,39 @@ describe('the step card', () => {
     flush();
     expect(m.container.querySelector('section')).not.toBeNull();
     expect(m.button('Next')).toBeNull();
+  });
+});
+
+describe("the step card's slots (playback §4)", () => {
+  it('a step row in place of its controls, a footer under the description, the title left to the frame', () => {
+    const s = new Stepper({ steps: steps(3) });
+    const m = mount(() => (
+      <StepCard
+        model={s}
+        title={false}
+        step={() => <span data-mine="bar">bar</span>}
+        footer={() => <span data-mine="audio">audio</span>}
+      />
+    ));
+    const section = m.container.querySelector('section')!;
+    expect(section.querySelector('[data-step-row] [data-mine="bar"]')).not.toBeNull();
+    expect(section.querySelector('[data-step-footer] [data-mine="audio"]')).not.toBeNull();
+    // the host's row replaces the card's controls
+    expect(m.button('Next')).toBeNull();
+    expect(section.lastElementChild?.hasAttribute('data-step-footer')).toBe(true);
+    // no title of its own: the heading of the description is the only "Step 1"
+    expect(m.container.textContent?.match(/Step 1/g)).toHaveLength(1);
+  });
+
+  it('with its title, the step row is under it; a heading that repeats it still drops it', () => {
+    const s = new Stepper({ steps: [{ title: 'Ligand', description: 'About it.' }, ...steps(1)] });
+    const m = mount(() => <StepCard model={s} step={() => <span data-mine="bar" />} />);
+    const section = m.container.querySelector('section')!;
+    expect(section.firstElementChild?.textContent).toBe('Ligand');
+    expect(section.children[1].hasAttribute('data-step-row')).toBe(true);
+    s.next();
+    flush();
+    expect(section.firstElementChild?.textContent).toBe('');
   });
 });
 
@@ -234,6 +268,20 @@ describe('the timeline row', () => {
     expect(v.container.querySelector('[role=progressbar]')?.getAttribute('aria-valuetext')).toBe('running');
     expect(v.button('Restart')).toBeNull();
     expect(v.container.querySelector('[aria-label="Speed"]')).toBeNull();
+  });
+  it('puts the host’s actions at the row’s end, after play and the speed, for every kind', () => {
+    const counted = new Timeline({ count: 10 });
+    const a = mount(() => <TimelineRow model={counted} actions={() => <button type="button" aria-label="Mode" />} />);
+    const buttons = [...a.container.querySelectorAll('[role=group] > button, [role=group] > * button')];
+    expect(buttons.at(-1)?.getAttribute('aria-label')).toBe('Mode');
+    expect(buttons.findIndex((b) => b.getAttribute('aria-label') === 'Mode')).toBeGreaterThan(
+      buttons.findIndex((b) => b.getAttribute('title') === 'Play'),
+    );
+    const d = mount(() => (
+      <TimelineRow model={new Durationless()} actions={() => <button type="button" aria-label="Mode" />} />
+    ));
+    expect(d.container.querySelector('[role=group]')?.lastElementChild?.getAttribute('aria-label')).toBe('Mode');
+    counted.dispose();
   });
 });
 

@@ -17,6 +17,7 @@ import type { CommandGroup, CommandMenuItem } from '../../commands/types.js';
 import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
+import { formatChord } from '../../commands/keys.js';
 import { Keys } from './footer.js';
 
 export type Row =
@@ -90,7 +91,9 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
         <Icon name={props.group.icon ?? 'list-tree'} />
       </span>
       <span class={classes.rowTitle}>{props.group.title}</span>
-      <span class={classes.rowMeta}>{path.join(' › ')}</span>
+      <span class={classes.rowMeta} title={path.join(' › ') || undefined}>
+        {path.join(' › ')}
+      </span>
       <span class={classes.rowEnd}>
         <Icon name="chevron-right" />
       </span>
@@ -115,7 +118,9 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
     >
       <span class={classes.rowSlot}>{item.icon ? <Icon name={item.icon} /> : null}</span>
       <span class={classes.rowTitle}>{item.label}</span>
-      <span class={classes.rowMeta}>{item.detail ?? ''}</span>
+      <span class={classes.rowMeta} title={item.detail || undefined}>
+        {item.detail ?? ''}
+      </span>
       <span />
     </div>
   ) as HTMLElement;
@@ -145,8 +150,14 @@ export function CommandRow(
   const { match, tail } = props.row;
   const c = match.command;
   const title = match.preset ? `${c.title.replace(/…$/, '')} ${match.preset.title}` : c.title;
-  const chord = manager.shortcut(c);
-  const meta = match.blocked ?? (props.path.length ? props.path.join(' › ') : props.inGroup ? '' : c.category);
+  // several keys per command: the first, "+N", every one in its title (commands §6.3)
+  const chords = manager.shortcuts(c);
+  const chord = chords[0];
+  // A preset's picture and description over its command's (commands §5.1).
+  const thumbnail = match.preset ? (match.preset.thumbnail ?? c.thumbnail) : c.thumbnail;
+  const description = match.preset ? (match.preset.description ?? c.description) : c.description;
+  const meta =
+    match.blocked ?? (props.path.length ? props.path.join(' › ') : (description ?? (props.inGroup ? '' : c.category)));
   const titleText = document.createElement('span');
   const metaText = document.createTextNode(meta);
   const el = (
@@ -155,16 +166,31 @@ export function CommandRow(
       class={classes.row}
       role="option"
       aria-disabled={match.blocked ? 'true' : undefined}
+      aria-description={description}
+      data-thumbnail={thumbnail ? '' : undefined}
       onClick={() => props.onPick()}
       onPointerMove={() => props.onHover()}
     >
-      <span class={classes.rowSlot}>{c.icon ? <Icon name={c.icon} /> : null}</span>
+      <span class={classes.rowSlot}>
+        {thumbnail ? <img class={classes.rowThumb} src={thumbnail} alt="" /> : c.icon ? <Icon name={c.icon} /> : null}
+      </span>
       <span class={classes.rowTitle}>
         {titleText}
         {tail ? <span class={classes.tail}>{tail}</span> : null}
       </span>
-      <span class={classes.rowMeta}>{metaText}</span>
-      {chord ? <Keys keys={chord} class={classes.rowEnd} /> : <span />}
+      <span class={classes.rowMeta} title={meta || undefined}>
+        {metaText}
+      </span>
+      {chord ? (
+        <Keys
+          keys={chord}
+          class={classes.rowEnd}
+          more={chords.length - 1}
+          title={chords.length > 1 ? chords.map((k) => formatChord(k)).join(' or ') : undefined}
+        />
+      ) : (
+        <span />
+      )}
     </div>
   ) as HTMLElement;
   let was = false;
@@ -175,7 +201,9 @@ export function CommandRow(
     was = writeSelected(el, props.selected.value, was);
     if (counted) {
       const b = manager.browsing.value;
-      setText(metaText, (b?.id === c.id ? b.count : undefined) ?? meta);
+      const text = (b?.id === c.id ? b.count : undefined) ?? meta;
+      setText(metaText, text);
+      (metaText.parentElement as HTMLElement | null)?.setAttribute('title', text);
     }
   });
   // The query's marks in their own watch: the query is a frame state, the highlight a key's.

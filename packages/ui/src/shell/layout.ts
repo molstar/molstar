@@ -723,6 +723,16 @@ function withoutViewKeepingGroups(layout: ShellLayout, ref: ViewRef): ShellLayou
   );
 }
 
+/**
+ * Whether `ref` is on screen in the layout: placed, not hidden, its group's open view, in a window or docked (in the
+ * right column only while the rail shows it). What the layers and the view's `visible` flag do is the model's.
+ */
+export function viewOpen(layout: ShellLayout, ref: ViewRef): boolean {
+  const place = findView(layout, ref);
+  if (!place || layout.hidden.includes(ref) || place.group.active !== ref || place.group.collapsed) return false;
+  return !!place.window || layout.rail || !inRightColumn(layout, place.group.id);
+}
+
 /** `ref` its group's active view (its group opened, the view shown again if it was hidden). */
 export function selectView(layout: ShellLayout, ref: ViewRef): ShellLayout {
   if (!findView(layout, ref)) return layout;
@@ -979,6 +989,34 @@ export function clampRect(rect: Rect, area: { width: number; height: number }): 
   const x = Math.min(Math.max(0, rect.x), Math.max(0, area.width - width));
   const y = Math.min(Math.max(0, rect.y), Math.max(0, area.height - height));
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+}
+
+/** A corner of the main area (`cornerRect`). */
+export type AreaCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/**
+ * A window's rectangle at a corner of the main area, `inset` px in (shell §2, window geometry): what an app asks for
+ * a pane it floats beside its content (a plot at the stage's top right), clamped as every window is. Before the area is
+ * measured, 1200 × 800 (as `UnmeasuredArea`). Why here: the rectangle is relative to the main area, which only the shell measures.
+ */
+export function cornerRect(
+  area: { width: number; height: number },
+  size: { width: number; height: number },
+  corner: AreaCorner,
+  inset = 0,
+): Rect {
+  const a = area.width > 0 ? area : { width: 1200, height: 800 };
+  const right = corner.endsWith('right');
+  const bottom = corner.startsWith('bottom');
+  return clampRect(
+    {
+      x: right ? a.width - size.width - inset : inset,
+      y: bottom ? a.height - size.height - inset : inset,
+      width: size.width,
+      height: size.height,
+    },
+    a,
+  );
 }
 
 /** Px a new window is offset from the one before it (the cascade). */

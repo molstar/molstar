@@ -17,7 +17,7 @@ the camera helper's axes. A label is one quad per glyph from a signed-distance-f
 
 - `fontFamily` stays a `PD.Select` of the generic families (`sans-serif`, `monospace`, `serif`, `cursive`): states, MVS
   and the UIs are unchanged. What a family draws with is `FontFamilyFonts[family]`, a CSS font-family list, generic
-  last. Defaults are Prism's theme stacks (`--msp-font-sans`, `--msp-font-mono`). Why not a free font param: the
+  last. Defaults are `@molstar/ui`'s theme stacks (`--msui-font-sans`, `--msui-font-mono`). Why not a free font param: the
   maintainers chose a table over extending `PD.Select` (2026-10-22).
 - `setFontFamilyFonts(family, fonts)` changes an entry, at startup: texts already built keep their glyphs until they
   rebuild.

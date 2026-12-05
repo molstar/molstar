@@ -8,15 +8,28 @@ right); the views are standalone.
 | ----------------- | ----------------------------------------------------------------------- |
 | `status-model.ts` | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx` | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
+| `task-list.tsx`   | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 
 ## 1. The model
 
 - **DOM-free** (a `ReactiveModel`): its fade's timer is injected (`timers`, the globals by default), so Node tests and a
   headless host run it; `retire()` clears it.
 - **Messages**: `post(text, kind, { detail })` shows a message (`current`), says it (`spoken`) and writes it into its
-  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them). It fades after
-  `fadeMs` (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade
-  never hides a newer message (`dismiss(id)`).
+  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them); `log: false` shows
+  and says it only (what failed wrote it already, a cancel logs nothing), its id below zero, its time the log's clock.
+  It fades after its time (`StatusMessage.ms`, `messageMs`): `fadeMs` (`DefaultFadeMs`, 3000; `setFadeMs`: the app's
+  setting, the viewer's Settings › Appearance › Messages), twice it for a step costly to redo (`post(…, { costly })`: a
+  load, a removal), more for a long message (40 ms a character past 60), at most three times `fadeMs`; **an error never
+  fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade never hides a newer message
+  (`dismiss(id)`). `hold(id, on)` pauses its fade while the pointer or the focus is on its line and resumes it with the
+  time left. Why about 3 s: most actions are read at a glance; one whose Undo matters more stays longer, and hovering
+  holds any.
+- **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
+  (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
+  that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
+  stays until dismissed. The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is
+  posted here, never inline in the form it came from (the form keeps its height), so what to do about it must be here
+  too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -27,9 +40,13 @@ right); the views are standalone.
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
+- **Tasks with parts**: a task's `parent` makes it a part of that task (a load's download, parse, build): `taskIds` are
+  the roots (a task whose parent is not listed is one), `parts(id)` a task's parts' ids, `taskTree` every task depth
+  first with its level (a tasks view's rows); each told only when the ids change. Why: one source of tasks for the line
+  (the roots, their parts inside) and a view of everything running.
 - **Kept by id**: `taskIds` (the line's, told only when the ids change, not on progress) and `task(id)` (one task's
-  record, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew restarted its
-  spinner and replaced its Cancel under a press.
+  record, root or part, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew
+  restarted its spinner and replaced its Cancel under a press.
 - `chips` (`setChips`): what the person works on, each with `activate` and `dismiss`.
 - Guarded: a burst of n posts and n progress events grow about linearly (`_test/status.scaling.test.ts`, heavy lane).
 
@@ -42,12 +59,29 @@ right); the views are standalone.
   `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and the live region
   (one line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
   everything (one line in the app).
-- **`StatusPill`**: an icon, its text (fading where cut), what follows, a ✕. With `autoDismiss` (ms) it goes on its own,
-  a ring around its ✕ drawing the time left; the pointer over it or the focus in it holds the time (the timer is the
-  scope's `restartable`: paused with hidden UI, gone with the line).
+- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
+  and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
+  never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
+  polite region says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
+  words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
+  muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
+  `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
+  none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
+  the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
+  With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI,
+  gone with the line). An action may carry an icon (`StatusAction.icon`) before its label.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
-  (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
-  the latest `abort`).
+  (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
+  app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
+  shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
+  and progress (`labels.progress`), one made per id.
+- **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
+  words are an element of their own that never shrinks, so the label is cut first.
+- **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
+  (`taskTree`): a `ViewRow` each, its parts a level in, its label, its `detail`, else its progress or "Running" as the
+  description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
+  stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
+  (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A

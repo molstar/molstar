@@ -5,12 +5,12 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { FeatureViews } from '@molstar/seqx-examples';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { FeatureViews } from '@molstar/seq-examples';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { projectOntoView } from '@molstar/seqx-core/view';
+import { projectOntoView } from '@molstar/seq-core/view';
 import {
   composeViewer,
   type QueryReport,

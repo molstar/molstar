@@ -1,10 +1,16 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtinModules } from 'node:module';
 // AST inspection only; builds and declaration checks use the native TypeScript 7 CLI.
 import ts from '@typescript/typescript6';
-import { expandExports, exportTargets, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
+import { expandExports, exportTargets, exportFiles, tsxBehindTsWildcard, tsxExportMessage } from './exports.mjs';
 import { importsFrom } from './imports.mjs';
 import { checkImportGraph, isOtherWorkspace } from './import-graph.mjs';
 import { checkMigrationRecords } from './migration-records.mjs';
@@ -26,6 +32,14 @@ if (new Set(packages.map((pkg) => pkg.path)).size !== packages.length)
 for (const pkg of packages) {
   if (!pkg.name || !pkg.path || path.isAbsolute(pkg.path) || pkg.path.split(/[\\/]/).includes('..'))
     errors.push(`invalid package inventory entry: ${JSON.stringify(pkg)}`);
+  // `pinnedBy`: the packages whose tests pin this package's output (the merge checks add them to a touched package's scope)
+  if (pkg.pinnedBy !== undefined) {
+    if (!Array.isArray(pkg.pinnedBy) || pkg.pinnedBy.some((n) => typeof n !== 'string'))
+      errors.push(`${pkg.name}: pinnedBy must be an array of package names`);
+    else
+      for (const n of pkg.pinnedBy)
+        if (!byName.has(n)) errors.push(`${pkg.name}: pinnedBy names ${n}, which is not in the inventory`);
+  }
   const manifest = manifestFor(pkg);
   if (manifest && manifest.name !== pkg.name)
     errors.push(`${pkg.path}: manifest name ${manifest.name} != inventory name ${pkg.name}`);
@@ -94,14 +108,14 @@ function listFiles(dir, collected = []) {
   }
   return collected;
 }
-function validateExport(pkg, key, target) {
+function validateExport(pkg, key, target, fromSource) {
   if (!target.startsWith('./') || target.split('/').includes('..')) {
     errors.push(`${pkg.name}: export ${key} target must stay package-local: ${target}`);
     return;
   }
   const dir = path.join(root, pkg.path);
   const output = path.resolve(dir, target);
-  if (!resolveFile(output) && !(sourceOnly && sourceCounterpart(pkg, target)))
+  if (!resolveFile(output) && !((fromSource || /\.(css|scss)$/.test(target)) && sourceCounterpart(pkg, target)))
     errors.push(`${pkg.name}: export ${key} target does not resolve: ${target}`);
 }
 for (const pkg of publicPackages) {
@@ -117,20 +131,15 @@ for (const pkg of publicPackages) {
       errors.push(`${pkg.name}: public package has no exports map`);
     try {
       const dir = path.join(root, pkg.path);
-      const files = listFiles(path.join(dir, 'src'))
-        .concat(sourceOnly ? [] : listFiles(path.join(dir, 'lib')))
-        .map((file) => path.relative(dir, file).split(path.sep).join('/'));
-      if (sourceOnly)
-        for (const file of [...files]) {
-          if (/^src\/.*\.tsx?$/.test(file) && !file.endsWith('.d.ts')) {
-            const base = file.replace(/^src\//u, 'lib/').replace(/\.tsx?$/u, '');
-            files.push(`${base}.js`, `${base}.d.ts`);
-          } else if (/^src\/.*\.s[ac]ss$/.test(file)) {
-            files.push(file.replace(/^src\//u, 'lib/'));
-            if (!path.basename(file).startsWith('_'))
-              files.push(file.replace(/^src\//u, 'lib/').replace(/\.s[ac]ss$/u, '.css'));
-          }
-        }
+      // `lib/` unbuilt (a fresh worktree) reads the sources the build would make it from, as `--source-only` does for
+      // every package; a built `lib/` is read as it is, so a pattern whose outputs are missing still fails
+      const fromSource = sourceOnly || !fs.existsSync(path.join(dir, 'lib'));
+      const relative = (list) => list.map((file) => path.relative(dir, file).split(path.sep).join('/'));
+      const files = exportFiles(
+        relative(listFiles(path.join(dir, 'src'))),
+        fromSource ? undefined : relative(listFiles(path.join(dir, 'lib'))),
+        sourceOnly,
+      );
       // A .tsx under a `./*` export to `.ts` sources: said with the entry to add, not as a target that does not resolve.
       const sources = files.filter((file) => file.startsWith('src/')).map((file) => file.slice('src/'.length));
       const tsx = tsxBehindTsWildcard(manifest.exports ?? {}, sources);
@@ -138,7 +147,7 @@ for (const pkg of publicPackages) {
       const reported = new Set(tsx.map((found) => found.key));
       for (const [key, value] of Object.entries(expandExports(manifest.exports ?? {}, files))) {
         if (reported.has(key)) continue;
-        for (const target of exportTargets(value)) validateExport(pkg, key, target);
+        for (const target of exportTargets(value)) validateExport(pkg, key, target, fromSource);
       }
     } catch (error) {
       errors.push(`${pkg.name}: ${error.message}`);
@@ -159,11 +168,8 @@ const sourceFiles = new Map();
 function scan(dir, pkg) {
   if (!fs.existsSync(dir)) return;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    // `_stories` holds Seq*'s Storybook stories and their support code (a private package whose content they are, like
-    // `_test` not published source); Prism's `_stories` folders are checked like the rest of its source.
     const skipped = /^(node_modules|lib|dist|build|tests?|_test|__tests__|fixtures?)$/i.test(ent.name);
-    if (ent.isDirectory() && (skipped || (ent.name === '_stories' && pkg.path.startsWith('packages/sequences/'))))
-      continue;
+    if (ent.isDirectory() && skipped) continue;
     const abs = path.join(dir, ent.name);
     if (ent.isDirectory()) scan(abs, pkg);
     else if (/\.[cm]?tsx?$/.test(ent.name) && !/\.test\.[cm]?tsx?$/.test(ent.name)) sourceFiles.set(abs, pkg);

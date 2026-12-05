@@ -13,12 +13,12 @@
 
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
-import { type BindingTable, type KeyChord, type ModifierState, parseChord } from '@molstar/seqx-viewer/bindings';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import type { Location } from '@molstar/seqx-core/query';
-import { blockSpan } from '@molstar/seqx-core/view';
-import { blockOfUnit, blockSwitchRange } from '@molstar/seqx-viewer/block-switch';
-import type { HitTarget, ViewModel } from '@molstar/seqx-viewer/models';
+import { type BindingTable, type KeyChord, type ModifierState, parseChord } from '@molstar/seq-viewer/bindings';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import type { Location } from '@molstar/seq-core/query';
+import { blockSpan } from '@molstar/seq-core/view';
+import { blockOfUnit, blockSwitchRange } from '@molstar/seq-viewer/block-switch';
+import type { HitTarget, ViewModel } from '@molstar/seq-viewer/models';
 
 /**
  * Which section a command acts on (the one under the pointer or with focus), what to focus (offsets), and for a step

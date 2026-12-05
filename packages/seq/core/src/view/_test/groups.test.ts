@@ -8,8 +8,8 @@
 // `trackGroups`, a hidden group's tracks left out, an authored summary marked, and the one walker.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { tracksOf } from '../groups.js';
 import { resolveView } from '../view.js';

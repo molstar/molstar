@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/view: the resolved view (_spec/README.md "Resolved view"), the public, renderer-independent form
+// @molstar/seq-core/view: the resolved view (_spec/README.md "Resolved view"), the public, renderer-independent form
 // other renderers read. Named re-exports only.
 
 export {

@@ -10,7 +10,7 @@
 // a pair by its arcs and by its dots, on a track, a ring and a grid, as the layer returns them and as the exported
 // SVG's accessible layer titles them.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type Frame, type ItemDescription, PairsType, RowsType } from '../index.js';
 import { renderSvg } from '../render-svg.js';

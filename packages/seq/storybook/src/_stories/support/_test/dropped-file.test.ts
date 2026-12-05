@@ -5,11 +5,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { describe, expect, it } from 'vitest';
-import { DefaultOpenLimits } from '@molstar/seqx-core/data';
+import { DefaultOpenLimits } from '@molstar/seq-core/data';
 import {
   droppedUri,
   DropRuntimes,

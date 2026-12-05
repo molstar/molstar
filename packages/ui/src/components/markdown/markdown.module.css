@@ -105,6 +105,21 @@
     border-radius: var(--msui-radius-sm);
   }
 
+  /* Bounded (`maxImageHeight`): at most that high at its aspect, its whole size a click away. */
+  & img[data-bounded] {
+    max-height: var(--md-image-max);
+    cursor: zoom-in;
+
+    &[aria-expanded="true"] {
+      max-height: none;
+      cursor: zoom-out;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--msui-focus);
+    }
+  }
+
   & a {
     color: var(--msui-accent);
     text-decoration: none;
@@ -117,6 +132,37 @@
       border-radius: var(--msui-radius-sm);
       outline: 2px solid var(--msui-focus);
     }
+  }
+}
+
+/* A link that runs nothing here (inert, blocked): its text muted, its reason a tooltip; no underline, no pointer. */
+.muted {
+  color: var(--msui-text-muted);
+  cursor: default;
+
+  &:focus-visible {
+    border-radius: var(--msui-radius-sm);
+    outline: 2px solid var(--msui-focus);
+  }
+}
+
+/* `[[label]](href)`: a link drawn as a button (the control's surface and shape, the text's color). */
+.markdown a.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--msui-space-2);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  color: var(--msui-text);
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--msui-control-hover);
+    text-decoration: none;
+  }
+
+  &:active {
+    background: var(--msui-control-active);
   }
 }
 

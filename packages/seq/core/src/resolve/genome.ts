@@ -9,7 +9,7 @@
 // (and the genome query forms with it). Until it lands an assembly is pending, never wrong. Why: a reader that never
 // opens a genome pays nothing for it.
 
-import { loadGenomeForms } from '@molstar/seqx-core/query';
+import { loadGenomeForms } from '@molstar/seq-core/query';
 import type { AssemblyNames, NamedSequence } from './assembly-names.js';
 import type { Genome } from './genome-chunk.js';
 import type { Placed } from './model-molecules.js';

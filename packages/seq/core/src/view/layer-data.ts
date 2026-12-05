@@ -8,8 +8,8 @@
 // annotation split into its base and the user's filter, and over an assembly the plan on its section's sequence.
 
 import { exactAddress, type Node, parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
-import { followRef } from '@molstar/seqx-core/lang';
-import { type StaticModel, withGenome } from '@molstar/seqx-core/resolve';
+import { followRef } from '@molstar/seq-core/lang';
+import { type StaticModel, withGenome } from '@molstar/seq-core/resolve';
 import type { LayerData } from './view.js';
 
 /**

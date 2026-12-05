@@ -143,6 +143,12 @@ export interface RenderConfig {
     readonly maxPx: number;
     /** The label face's cap height over the mono face's, per em: measured by the host (the canvas); 1 when it has none. */
     readonly capRatio: number;
+    /**
+     * A unit's unobserved positions (outside its `observed` runs): `plain` (the default) drawn as the others, `missing`
+     * their cells in `seq-missing` (the theme's grey for no data), the letters kept: a structure's host showing what was
+     * not modeled.
+     */
+    readonly unobserved: 'plain' | 'missing';
   };
   /** How far past its max width a text fades out, CSS px. */
   readonly fade: number;
@@ -285,6 +291,12 @@ export interface RenderConfig {
      * (the first block's row and a track of letters or any fixed height are kept), `keep` draws its well.
      */
     readonly emptyTracks: 'collapse' | 'keep';
+    /**
+     * Where a row's block labels go: `row` (the default) a label row above the tracks; `ruler` on the first track's line
+     * when it is a ruler, each at its block's start and the numbers clear of it (one compact row of names and numbers),
+     * else the label row.
+     */
+    readonly labels: 'row' | 'ruler';
   };
   /**
    * Rings (_spec/README.md "Render", Rings layout): the hole a share of the radius at least (0.35: room for the title,
@@ -387,6 +399,12 @@ export interface RenderConfig {
       readonly grabShare: number;
       /** The rail's tint: `neutral` (the text ink at 55%, the default) or `accent` (the accent at 55%). */
       readonly tint: RailTint;
+      /**
+       * The rail at the fit (its window the whole axis): `quiet` (the default) a hairline with small knobs, a hover a
+       * place marked; `shown` drawn as at any zoom (the window's segment and knobs), a hover over it growing it as over a
+       * window (a host whose rail is its only zoom control, always in view).
+       */
+      readonly atFit: 'quiet' | 'shown';
     };
     readonly overview: { readonly minPlotPx: number; readonly minPx: number };
     /**
@@ -478,7 +496,7 @@ export const DefaultRenderConfig: RenderConfig = {
     ranges: 36,
     values: 32,
     ruler: 22,
-    secondary: 16,
+    secondary: 20,
     variants: 32,
     frame: 16,
     rows: 240,
@@ -498,7 +516,7 @@ export const DefaultRenderConfig: RenderConfig = {
   labelFont: '12px sans',
   itemFont: '10px sans',
   labels: { minChars: 4 },
-  letters: { modifiedMark: { shape: 'dot', size: 3 }, maxPx: 0, capRatio: 1 },
+  letters: { modifiedMark: { shape: 'dot', size: 3 }, maxPx: 0, capRatio: 1, unobserved: 'plain' },
   fade: 12,
   squircleRatio: 1 / 3,
   squircleMax: 8,
@@ -542,7 +560,7 @@ export const DefaultRenderConfig: RenderConfig = {
     reference: { widthPx: 1, dashPx: 4, dotPx: 1.5, labelPx: 10, labelMinWellPx: 40 },
   },
   ruler: { labelGap: 48 },
-  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse' },
+  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse', labels: 'row' },
   rings: {
     hole: 0.35,
     trackMaxPx: 48,
@@ -573,7 +591,7 @@ export const DefaultRenderConfig: RenderConfig = {
     trackScale: 0.25,
     trackMinPx: 2,
     marks: ['selection', 'highlights', 'cursor'],
-    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral' },
+    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral', atFit: 'quiet' },
     overview: { minPlotPx: 160, minPx: 48 },
     square: { maxCells: 4096 },
   },
@@ -648,6 +666,7 @@ export function renderConfig(over: RenderConfigOverrides = {}): RenderConfig {
       modifiedMark: { ...DefaultRenderConfig.letters.modifiedMark, ...over.letters?.modifiedMark },
       maxPx: over.letters?.maxPx ?? DefaultRenderConfig.letters.maxPx,
       capRatio: over.letters?.capRatio ?? DefaultRenderConfig.letters.capRatio,
+      unobserved: over.letters?.unobserved ?? DefaultRenderConfig.letters.unobserved,
     },
     values: {
       ...DefaultRenderConfig.values,

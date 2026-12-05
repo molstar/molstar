@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RenderSvgOptions, RenderSvgResult } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { RenderSvgOptions, RenderSvgResult } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom/host';
 
 // The stories' SVG beside a canvas: the viewer's export of the spec it shows, drawn again when the view comes to rest,

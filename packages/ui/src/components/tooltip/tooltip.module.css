@@ -7,8 +7,10 @@
 /* Ink on paper, quick: the inverse of the panel colors, small and opaque so it reads over anything. */
 .tooltip {
   position: fixed;
-  top: 0;
-  left: 0;
+  /* A popover's own box reset (the top layer): placed by its transform from the viewport's corner. */
+  inset: 0 auto auto 0;
+  margin: 0;
+  border: 0;
   z-index: var(--msui-z-tooltip);
   max-width: 240px;
   padding: var(--msui-space-1) var(--msui-space-2);

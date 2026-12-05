@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { ofChain } from './blocks.js';
 import type { Derived } from './derived.js';
 import { constructOffset, crystal, Data, Lengths, prediction } from './data.js';

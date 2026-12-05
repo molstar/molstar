@@ -8,10 +8,10 @@
 // the range its title says (zoomed in: bars; out: a profile), a missing value is a gap, and hover outlines a value.
 
 import { readFileSync } from 'node:fs';
-import { type ValuesLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type ValuesLay, recordDrawLists } from '@molstar/seq-core/render';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../../../examples/view-registry.js';
 import { AllCells, Cells, ColorCells, zoomed } from '../compose.js';

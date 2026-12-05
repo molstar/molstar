@@ -14,6 +14,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                             |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)  |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                               |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                      |
 | `shell-view.tsx`                      | `ShellView`: the trees (the shell's, the main area's region), rail, windows, layers, F6 (§2.1, §3)   |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                   |
 
@@ -42,15 +43,17 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 pure function on it ending in `normalize`, so the model only ever holds a valid layout.
 
 - **A view** (`ShellViewDef`): `id`, `title` (its name: the rail's tooltip, a tab's label, its header), `heading?`
-  (shorter text or a view for its header), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element,
-  React's), `actions?` (rendered in its header), `order?` (among its group's views, across contributors), `place?`
-  (`head` | `strip` | `foot` on the rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`,
-  `size?` (as a window; default `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`,
-  `region?` (§2.1), `canvas?` (§2.1), `instances?`, `remember?`, `persistent?` (a card that stays on a press outside),
-  `fill?` (the content fills the body and scrolls its own parts). `registerViews` returns its undo (an extension
-  unloads); an unregistered view keeps its place in the layout (it lands there when registered again) and leaves any
-  layer it was open in. A view registered again under its id replaces the one before (its `visible` flag followed
-  instead, a new rail button); the undo of the one before then does nothing. Why: an extension reloads.
+  (shorter text or a view for its header), `kind?` (a muted word after the title, what the view shows now:
+  `styles §8.3`), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element, React's), `actions?` (rendered
+  in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
+  rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
+  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `canvas?` (§2.1),
+  `instances?`, `remember?`, `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden
+  until asked for: hidden views, below), `fill?` (the content fills the body and scrolls its own parts). `registerViews`
+  returns its undo (an extension unloads); an unregistered view keeps its place in the layout (it lands there when
+  registered again) and leaves any layer it was open in. A view registered again under its id replaces the one before
+  (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
+  extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `render`): what
   extensions add to another view's slot instead of a view of their own (`registerSections`). A section shows while its
   `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched for the
@@ -88,8 +91,9 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   the trees, the region's panes and their status untouched).
 - **The index** (`layoutIndex`): what readers ask of a layout value (a node, its parent, a view's or a group's place,
   the rail group, the right column, the region, a group's column), built at the first ask and kept with the value
-  (immutable). `findView`, `findGroup`, `inRegion`, `railGroup`, `columnOf`, `gridPeers` … read it. Why: a drag writes a
-  layout a frame, and every tree node, group, splitter and port asked again by walking it.
+  (immutable). `findView`, `findGroup`, `inRegion`, `railGroup`, `columnOf`, `gridPeers`, `viewOpen` (on screen: placed,
+  not hidden, its group's open view, its column shown) … read it. Why: a drag writes a layout a frame, and every tree
+  node, group, splitter and port asked again by walking it.
 - **Instances**: a view is `single` (default: one place; `show` brings it where it is) or `many`: each instance is a ref
   `id#key` (`viewRef`, `viewIdOf`), its own place, size, `subject` and section focus, opened by
   `show(id, { key, subject })` (key `default` when none) and gone on close. Instances are not placed at registration;
@@ -123,22 +127,30 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   and comes back there. `shows(ref)` is registered, not absent, not hidden.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a single view docked beside the main area, closed: out of view by
   the person's choice, without unregistering; its place kept; part of the layout, so a stored one keeps it hidden.
-  `show` brings it back: asked for by name, it shows.
+  `show` brings it back: asked for by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a
+  story, a plot, a form opened from another view): placed at its home hidden at registration, restore and reset, left
+  out of `save()` (a restore never opens it); `show` docks it in its group as any view (resizable, one at a time, its
+  strip button while not hidden), another view shown over it keeps it there; `close` (its ✕, not a fold) hides it and
+  its group shows the view it was shown over again while that one shows there (`#over`, kept for the session), else
+  folds. The rail's menu offers no Show for it. Why: a panel opened from another (Settings over a plot, a story over
+  Snapshots) docked as a card layer could not be resized, hid the panel under it, and closed when another panel opened.
 - **Window geometry** (`layout.ts`): a new window opens at its last rectangle this session (`remember` not false), else
   beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it), else cascaded from the main
   area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its `minSize`. Every layout write
   fits every window (`#fitWindows`): at least its views' `minSize`, then clamped (`clampRect`): no larger than the main
   area and inside it (the area wins over `minSize`). Before the main area is measured (headless), windows are placed in
   `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable however the shell shrinks.
+  `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px in (a plot floated at the
+  stage's top right), clamped the same; the app keeps a person's box per pane if it wants it (§5).
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is
   refused and the current layout stays; nothing is filled in, there is no other shape to migrate), windows fitted,
   registered views it lacks placed at their homes, unknown refs kept (a view registering later lands where it was left).
   `ShellOptions.layout` starts from a stored one. Why: whether a session remembers the layout is the app's choice.
-- **Reset** (`resetLayout`): the default layout, every registered view at its home, nothing hidden, no windows, the rail
-  shown, the session's last window rectangles forgotten. Reset and restore also drop a grid asked for before the main
-  area was measured, and what was kept for refs they leave out (subjects, focus, ports).
+- **Reset** (`resetLayout`): the default layout, every registered view at its home, nothing hidden but the on-demand
+  views, no windows, the rail shown, the session's last window rectangles forgotten. Reset and restore also drop a grid
+  asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
 - **Modes** (`mode`): `desktop`; `compact` (`auto`, the default, below `compactWidth`, 720, of the shell's own width,
   `setWidth`); `embedded` (by option only): the rail starts hidden, windows open smaller.
 
@@ -160,8 +172,12 @@ into the other):
   told only when a field changes; `insets` (`PaneInsets`: how much of its bottom-left and bottom-right the shell's
   `over` chrome covers, for the pane in that corner of the main area of those that show, both for a pane shown alone;
   none in a window); and what a person does to it: `toggleMaximized`, `float`, `close`. **Pane to layout**: only
-  `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). What a pane shows on
-  its status or insets (its toolbar while active, a bottom bar kept clear) is the pane's. Hover and focus are the view's
+  `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). **A reactive title**:
+  `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a snapshot's name, the selection's summary);
+  a view calls it as it renders and gives the undo to its cleanup, so the title is the view's while it shows and the
+  view's name (`title`) otherwise. The last set wins; an undo takes only its own back, by who set it, not by the text.
+  Why: a view's title follows its model, and the heading's text changes with nothing redrawn. What a pane shows on its
+  status or insets (its toolbar while active, a bottom bar kept clear) is the pane's. Hover and focus are the view's
   inputs (`setPaneHovered`, `setPaneFocused`), the `over` chrome's widths too (`setOverChrome`), fed by the region and
   by each window (and a window's pane maximized); headless they stay off. A splitter is the layout's: pressing, focusing
   or hovering it changes no pane (resizing is not choosing).
@@ -238,10 +254,22 @@ keeps its state (a canvas is not rebuilt).
 
 ### 3.1 Views and their bodies
 
-- **One frame** (`ViewFrame`): a header (the title or a group's tabs, the view's `actions`, a ⋯ layout menu, a ✕) over
-  one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills). The same in every place (`placement`:
-  `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view looks the same
-  wherever a person puts it.
+- **One frame** (`ViewFrame`): a header (the title or a group's tabs, the view's `kind`, its `actions`, a ⋯ layout menu,
+  a ✕) over one body (`viewBody`: a `ScrollArea`, or with `fill` a box the view fills, padded as the scrolling body is,
+  so a fill view's rows sit on every view's column; a fill view that holds frames, a tree over an inspector, pads
+  nothing: each frame pads once and scrolls to the view's edge, its scrollbar in the side padding; a list that fills a
+  frame reaches through its padding, `--msui-scroll-edge` being the view's padding). The same in every place
+  (`placement`: `docked`, `window`, `card`, `page`, `modal`, `sheet`; the view reads it from its context). Why: a view
+  looks the same wherever a person puts it.
+- **The panel header is one pattern** (the author's look, 2026-11-26): beside the rail (`data-head="rail"`) a view's
+  header is the rail's padding (`--msui-shell-head-inset`) over a row as tall as a rail item (`--msui-shell-head-row`,
+  the step's button), their sum `--msui-shell-head`; its title, actions and ✕ are centred in that row, so on the rail's
+  first item. The tokens are the shell's (`.shell`, and `.dock` where the steps set the button); no view sets its own.
+  Why: a header 36 high with its content centred sat half the padding above the rail item's centre.
+- **A header stays while its body scrolls**: the frame's header and body are this rule; a panel inside a view (Scene's
+  inspector, a section's details) takes it as `PinnedHeader` (its header a row outside the scrolling element, the body a
+  `ScrollArea` under it), never a sticky row of its own. Why: a header that scrolls away with its body loses what the
+  body is of.
 - **The tree is rebuilt only when its structure changes** (`sameShape`: nodes, order, direction, the rail's group);
   which nodes show and which are folded, which takes the rest, the sizes and the splitters' sides are written in place
   (`applyState`, a size only when it changed; whether a node shows asked once a node). `applyState` runs only when what
@@ -256,9 +284,10 @@ keeps its state (a canvas is not rebuilt).
   leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
   folding.
 - Every frame has a ✕: a docked view's folds its group (a lower group's closes the split, its views back into the rail's
-  group), a pane's closes its views, a window's, card's, page's and modal's close it (`close`). The layout menu (Float,
-  Dock, Split below, …) is a right-click or Shift+F10 on the header (and on a tab or a rail button); a ⋯ button for it
-  only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for; moving a view is rarer.
+  group; an on-demand view's hides it, §2), a pane's closes its views, a window's, card's, page's and modal's close it
+  (`close`). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the header (and on a tab or
+  a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for;
+  moving a view is rarer.
 
 ### 3.2 The rail
 
@@ -276,13 +305,15 @@ keeps its state (a canvas is not rebuilt).
   a menu. Measured by one `ResizeObserver` on the rail, recomputed when the rounded height or the entries change.
 - A press on a view's button selects it, or folds the column when it is the open one (`select`); a folded rail group's
   node does not show, the rail stays. The open view's button is its background only (`aria-selected`).
-- A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, Show for each hidden view, Hide the
-  rail, Reset layout (Show brings an instance back as itself, its key kept). A tab's (Shift+F10 too) is the menu of
-  where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top overlay.
-- **The rail's toggle** (`railToggle` prop, default on): a Hide button (») ends the rail's foot; with `layout.rail`
-  false the rail and every group of the right column are gone, and a star button in the main area's top-right corner
-  (`RailToggle`, not in compact) shows them again. The same in embedded, where the rail starts hidden. Showing a view of
-  the rail group shows the rail too.
+- A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, Show for each hidden view (not an
+  on-demand one), Hide the rail, Reset layout (Show brings an instance back as itself, its key kept). A tab's (Shift+F10
+  too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its
+  top overlay.
+- **The rail's toggle** (`railToggle` prop, default on): a Hide button (», "Hide controls") ends the rail's foot; with
+  `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
+  top-right corner (`RailToggle`, "Show controls", not in compact) shows them again. Why the words: v5's `showControls`
+  (the author, 2026-11-30). The same in embedded, where the rail starts hidden. Showing a view of the rail group shows
+  the rail too.
 
 ### 3.3 Docked groups and splitters
 
@@ -298,7 +329,14 @@ keeps its state (a canvas is not rebuilt).
   layout.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least `MinGroupSize` and at most what
-  leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same.
+  leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same, and
+  what gave way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then
+  on. Why: a moment's narrow width (a page still laying out) left a panel at its least size for good.
+- **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
+  (`setFitter`: the viewer's sequence band, back to what its content wants) does it; else the node takes the size the
+  view measures (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
+  along the axis: a side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows
+  rather than cuts), clamped as a resize.
 
 ### 3.4 Windows
 
@@ -307,7 +345,9 @@ keeps its state (a canvas is not rebuilt).
 - Its header drags it (not from a button, tab or field), its right edge, bottom edge and corner resize it, both in the
   frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A press or focus in
   it raises it; the windows' nodes keep a stable order (by id), so a raise moves none (moving one would drop the focus
-  in it): the stack is each window's `z-index`. A window none of whose views can show is hidden.
+  in it): the stack is each window's `z-index`. A window none of whose views can show is hidden. The windows' layer is
+  over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a window) and
+  under a card, a maximized pane and a page. Why: a window floats over the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;
@@ -321,13 +361,32 @@ keeps its state (a canvas is not rebuilt).
   `data-tip-row`) goes outside the view it is in, on the side with room (a docked group's: toward the main area), never
   over the view; with no room on either side, none. A row's card shows from a pointer over its text or the keyboard's
   focus on the row.
+- **Tooltip groups** (ux-principles §6): a tip waits `ShowDelayMs` for the first anchor of a group; while it is shown,
+  or within `GroupGraceMs` (300 ms) of its hiding, the next anchor **of the same group** shows at once. Another group's,
+  or one with none, waits (and ends the tip shown). A group is the nearest ancestor with `data-tip-group`
+  (`data-tip-group="none"` opts a container out), else an implicit one: `role` toolbar, menu, menubar, listbox, tree,
+  tablist, grid or list, and `ul`/`ol`. The keyboard's focus always shows at once. Why: scanning a toolbar or a list
+  reads tip after tip; an instant tip on an unrelated part the pointer only crosses is noise.
 
 ### 3.6 Layers
 
-- **Card** (`home: 'card'`): one at a time, in the right column's place (its width, the rail beside it; with no column,
-  340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
-  `persistent` one), opening a page, or showing a docked view. The groups it covers are inert and paused while it is
-  open. Opened from the keyboard, its first control gets the focus; else the card itself (§4).
+- **Card** (`home: 'card'`): for a short task an app wants over its panels (a panel opened from another docks instead:
+  `onDemand`, §2); one at a time, in the right column's place (its width, the rail beside it; with no column, 340 px at
+  the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a `persistent`
+  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `card-width.ts`): at least the
+  column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container query);
+  none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its first
+  control gets the focus; else the card itself (§4).
+- **Back in a card** (`OpenLayer.back`, `backTarget`, `back()`, the `view.back` command): a card opened while another is
+  open remembers it, its anchor dropped (it may leave the page); a card already in the chain cuts the chain there (it
+  never grows past the cards a person went through; shown again, a card keeps the one it came from). Its title bar shows
+  Back (‹) before the title while a target remains (the first card in the chain still registered), named
+  `labels.back(title)` by it (that view's title while it is not shown); a press opens it again in its place, a step at a
+  time. ✕, Escape, a press outside and a docked `show` close the cards, the chain with them. **No key of the shell's**:
+  Back is `view.back` in `shellCommands` (effect `view`; refused with `labels.noBack` without a target), so a host binds
+  a key through its keymap (the Cards story: Alt+←), and a text field keeps its Alt chords (word moves; `keymap` §6.1);
+  the designs give Alt+← to `camera.back` and the crop box too. Why: a short task opened from another (Export's canvas
+  settings) returns to it, not to the panel; every card's Back looks the same, and its key is the host's.
 - **Page** (`home: 'page'`): opaque over the main area (`role="region"`), its own header; Escape or ✕ close it; opening
   it closes the card. What it covers (the app's main view, the windows) is inert, the windows paused.
 - **Modal** (`home: 'modal'`): centered over the whole shell on a scrim, at most 480 px wide, `role="dialog"`,
@@ -336,7 +395,12 @@ keeps its state (a canvas is not rebuilt).
 - **Busy** (`busy` prop, a `ShellBusy`): a scrim and one card holding the app (`role="alertdialog"`): the current
   value's label, a progress bar (indeterminate without `progress`), Cancel while the current value has `cancel`
   (pressed, that one's). Why: the card says one task; its Cancel must stop what it says, not the first task's. The rest
-  of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends.
+  of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends. The
+  scrim covers the shell, the card is centred on the main area (measured, again as it resizes). Why: the task draws
+  there (a video's frames), and the panel that started it (Export's form) stays in sight beside it. The overlay is a
+  compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing each frame
+  of a video) is composited as its own layer, and the scrim and the card painted with the page went under it, the
+  structure over the card.
 - **File drop** (`onDropFiles`): files dragged over the shell show one overlay (`labels.dropFiles`, and `dropFormats`
   under it: what can be dropped); the cursor says copy; dropped, they go to `onDropFiles`, unless a view under the drop
   took it (prevented its default). Without it, no overlay and no handling.
@@ -350,15 +414,22 @@ keeps its state (a canvas is not rebuilt).
   by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
   closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
   rest are under More. The main area's region and top stay as they are: their views are never in the sheet (a body is in
-  one frame; taken into the sheet, its pane would be blank). No windows layer, no rail toggle.
+  one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`, an
+  app's "hide the controls") hides the sheet and its bar too, and the rail's toggle in the main area's corner brings
+  them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
+- **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,
+  `modeOption`: an app's layout menu, v5's controls display); not saved.
 
 ### 3.8 Motion
 
 On the motion vocabulary (styles §7.1), none at the first render, none under reduced motion (every duration 0):
 
-- A view replacing another in a group, a window or the sheet fades in (`data-reveal="fade"`).
+- A view replacing another in a group, a window or the sheet shows at once, never fading in. Why: the old view goes at
+  once (its body is kept, not left behind), so a fade showed the empty frame through the new one, and stayed part-way
+  whenever the frames were held (an app's large load: its first draw holds them a second or more, the panel read as
+  dimmed).
 - A docked group that opens slides in from the rail's side (`side`); one that folds plays it back (`Motion.close`)
   before its node hides. The main area takes or gives the room when the slide ends.
 - A card slides in (`side`) and back out; a page, a modal and the busy overlay fade; the rail slides in when shown.
@@ -407,7 +478,18 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   shells on a page, or refs `a#b` and `a_b`, never share one.
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
-  the modal.
+  the modal. **The dismissal rule**, every overlay's (a popover, a menu, a select's list, a toolbar's menu, a context
+  menu, a card): Escape closes the topmost wherever the focus is in its own UI (its `.msui-root` or shadow host; with
+  the focus on nothing, the UI under the pointer: EC-240, only the focused viewer reacts; a host page's key is not its),
+  but not in a text field, mid-composition, or on a surface it was not opened from (a window, another dialog, a native
+  `<dialog>`, another floating layer: found along the composed path); a search field with text has the Escape first (it
+  claims it, `data-msui-escape`: emptied, then the next Escape closes the overlay); a press outside it and its anchor
+  closes it; closed from the keyboard with the focus in it, the focus goes back to its anchor (`refocus`, default the
+  anchor). Why: a menu opened on hover or a popover tabbed out of must close as one opened by a click does, and its
+  caller should not have to place the focus. A focused view that uses Escape itself (a box being drawn, a field
+  mid-edit) claims it by marking its element `data-msui-escape="own"` while it does: no layer takes it then, the next
+  Escape (the mark gone) closes the layer. Why: the innermost thing is the view's, not the card it is in.
+- **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it

@@ -1,4 +1,4 @@
-# @molstar/seqx-core
+# @molstar/seq-core
 
 The SeqViewSpec language and everything that runs on it without a DOM: the language description and builder, the
 coordinate model and maps, the source protocol and the data store, queries, the resolve passes, draw lists, and the SVG
@@ -209,7 +209,7 @@ checks it cannot express.
   `SeqValidateOptions` (`seqLanguages`: the stored patches' `seq.patch`), which validation, the builder and `applyPatch`
   take.
 - **Checks of a change** (`check-changes.ts`, `checkSeqChanges`, `SeqPatchValidator`; their own entry,
-  `@molstar/seqx-core/lang/changes`, so reading a spec carries no editing and its persistent maps): the `seq.lang.*`
+  `@molstar/seq-core/lang/changes`, so reading a spec carries no editing and its persistent maps): the `seq.lang.*`
   checks as `repr/patch`'s validator, on what a patch's `Changes` reach: the nodes it made, set or moved; what names
   them, or named any node of a subtree it removed or moved away (walked in the old root); on through the user refs that
   name those, and through a ref with segments after it (`/refs/p/x` where `/refs/p` names a prefix of the node, at most
@@ -648,7 +648,7 @@ and a misuse for each code is in `_test/lang.test.ts`. The namespaces are `repr.
 
 ## Queries
 
-`src/query/` (`@molstar/seqx-core/query`): locations, keys, the three result types, and the query forms as `repr` form
+`src/query/` (`@molstar/seq-core/query`): locations, keys, the three result types, and the query forms as `repr` form
 resolvers over a model of systems, numberings, annotations and structures; property access apart from the language
 (Queries, Language; Properties). Forms and addresses are one language: a form is a segment of an address,
 `/data/p53/(range :from 94 :to 292)`.
@@ -936,7 +936,7 @@ form of the design not built yet (`search`, `onto`) has no story.
 
 ## Addressing
 
-`query/address.ts`, `query/links.ts` (`@molstar/seqx-core/query`): an address resolved to what it names and back, and
+`query/address.ts`, `query/links.ts` (`@molstar/seq-core/query`): an address resolved to what it names and back, and
 links that carry addresses. Forms and addresses are one language, so this sits with the queries.
 
 ### Resolving
@@ -1026,7 +1026,7 @@ over 20 runs; the heavy lane bounds one sample at 40 ms (`resolve/_test/addressi
 
 ## Data
 
-`src/data/` (`@molstar/seqx-core/data`): the source protocol, the `seq` format and its runtime, the data store.
+`src/data/` (`@molstar/seq-core/data`): the source protocol, the `seq` format and its runtime, the data store.
 
 ### Protocol
 
@@ -1259,7 +1259,7 @@ over 20 runs; the heavy lane bounds one sample at 40 ms (`resolve/_test/addressi
 
 ### Alignment readers
 
-`data/alignment-readers.ts`, an entry of its own (`@molstar/seqx-core/data/alignment-readers`: a reader of a spec never
+`data/alignment-readers.ts`, an entry of its own (`@molstar/seq-core/data/alignment-readers`: a reader of a spec never
 pays for them). Each reads text into plain data and reports what it cannot read, by line, never throwing (EC-40); held
 by fuzz tests (mutated text read without a throw).
 
@@ -1281,7 +1281,7 @@ by fuzz tests (mutated text read without a throw).
 
 ### Records
 
-`data/records.ts`, an entry of its own (`@molstar/seqx-core/data/records`: a reader of a spec never pays for it):
+`data/records.ts`, an entry of its own (`@molstar/seq-core/data/records`: a reader of a spec never pays for it):
 `RecordsRuntime` (formats `tsv`, `csv`, `json`, `msgpack`, `gff3`), registered by the viewer's default spec;
 `readRecords` the reading without the runtime (tests, a preset).
 
@@ -1385,7 +1385,7 @@ by fuzz tests (mutated text read without a throw).
 
 ### bigWig
 
-`runtimes/bigwig.ts` (`@molstar/seqx-core/runtimes/bigwig`, opt in: `BigWigRuntime`, `openBigWig`): a format runtime
+`runtimes/bigwig.ts` (`@molstar/seq-core/runtimes/bigwig`, opt in: `BigWigRuntime`, `openBigWig`): a format runtime
 (`bigwig`) of `values` by region and zoom level, read by range through the assets port.
 
 - **Reading**: opening reads the header (little- or big-endian, by its magic), the zoom headers and the chromosome B+
@@ -1489,7 +1489,7 @@ runtimes only).
 
 ### BED family
 
-`runtimes/bed.ts` (`@molstar/seqx-core/runtimes/bed`, opt in: `BedRuntime`, `bedRuntime(over)`, `BedOptions`,
+`runtimes/bed.ts` (`@molstar/seq-core/runtimes/bed`, opt in: `BedRuntime`, `bedRuntime(over)`, `BedOptions`,
 `DefaultBedOptions`, `BedpeSource`, `PairsAnswer`, `BedIssues`, `BedFormats`): a format runtime of `bed`, `bedgraph`,
 `bedpe` and `chrom-sizes` over the internals above; `bed-parse.ts` (the one line parser), `bed-pairs.ts` (BEDPE's
 index), `bed-read.ts` (what whole and region reads share), and two chunks loaded on first use: `bed-indexed.ts` (by
@@ -1575,7 +1575,7 @@ neither io's tabix nor the pairs index.
 
 ### GFF3 and GTF
 
-`runtimes/gff.ts` (`@molstar/seqx-core/runtimes/gff`, opt in: `GffRuntime`, `gffRuntime(over)`, `GffOptions`,
+`runtimes/gff.ts` (`@molstar/seq-core/runtimes/gff`, opt in: `GffRuntime`, `gffRuntime(over)`, `GffOptions`,
 `DefaultGffOptions`, `GffFeatures`, `GffFormats`, `assembleTranscripts`, `Assembly`, `GffItem`, `AssembleOptions`,
 `DefaultTranscriptTypes`, `PieceTypes`, `parseGff`, `GffRow`, `GffFormat`, `GffIssues`, `GtfIssues`): `gff3` and `gtf`
 read whole, or by region with a tabix `index`; `gff-parse.ts` (the one line parser), `gff-assemble.ts` (the hierarchy),
@@ -1674,7 +1674,7 @@ format). Why opt in: the default viewer is at its size bound.
 
 ### VCF
 
-`runtimes/vcf.ts` (`@molstar/seqx-core/runtimes/vcf`, opt in: `VcfRuntime`, `vcfRuntime(over)`, `VcfOptions`,
+`runtimes/vcf.ts` (`@molstar/seq-core/runtimes/vcf`, opt in: `VcfRuntime`, `vcfRuntime(over)`, `VcfOptions`,
 `DefaultVcfOptions`, `VcfFormats`, `readVcfHeader`, `VcfHeader`, `VcfHeaderLimits`, `DefaultVcfHeaderLimits`,
 `VcfHeaderResult`, `VcfDeclaration`, `VcfContig`, `VcfType`, `VcfIssues`, `MissingInt`, `VcfCategories` (the `category`
 field's values, a palette's), `VcfSource`: an opened source with its `header`, what a host shows of the file): **sites
@@ -1787,7 +1787,7 @@ share), and two chunks loaded on first use: `vcf-indexed.ts` (the first indexed 
 
 ### GenBank
 
-`runtimes/genbank.ts` (`@molstar/seqx-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
+`runtimes/genbank.ts` (`@molstar/seq-core/runtimes/genbank`, opt in: `GenbankRuntime`, `genbankRuntime(over)`,
 `GenbankOptions`, `DefaultGenbankOptions`, `GenbankFormats`, `GenbankSource` (an opened source with its `records`: name,
 accession, DEFINITION, organism, molecule, length, topology, features; what a host shows of the file),
 `GenbankRecordInfo`, `GenbankItem`, `parseGenbank`, `GenbankRecord`, `GenbankFeature`, `GenbankFile`, `GenbankLimits`,
@@ -1868,7 +1868,7 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
 
 ### mmCIF
 
-`runtimes/mmcif.ts` (`@molstar/seqx-core/runtimes/mmcif`, opt in: `MmcifRuntime`, `mmcifRuntime`, `openMmcif`,
+`runtimes/mmcif.ts` (`@molstar/seq-core/runtimes/mmcif`, opt in: `MmcifRuntime`, `mmcifRuntime`, `openMmcif`,
 `MmcifIssues`): a format runtime (`mmcif`) of a structure's nodes and its units' values.
 
 - **One converter**: the file is read whole (gzipped or not, by its magic; `DecompressionStream`, bounded by
@@ -1937,14 +1937,12 @@ over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a
   spec the reader opens is as written, not yet checked against the language (`checkSeqSpec` is the viewer's). The reader
   serves the files by name (`archiveReader`; `./` dropped; a location not an entry is `ArchiveEntryMissing`, so an
   archive's spec reads nothing of the network or the disk). Why: the archive is the only place its view reads from.
-- **Bounds** (EC-91, `ArchiveLimits`; a host raises them for a trusted archive): `maxEntries` 1,000, `maxBytes` 256 MB
-  (the archive's own bytes and the entries' declared sizes together), `maxEntryBytes` 64 MB (the bound of a file parsed
-  whole), `maxRatio` 200 for an entry over `ratioFloor` (64 KB), `maxNameLength` 256, the spec within
-  `SpecBounds.maxBytes` and its checks. All but the spec are read from the central directory before anything is inflated
-  (core's `unzip` limits, and the listing), so a bomb is refused by its declared sizes; a declared size that lies is
-  caught by core (the inflated length and CRC-32 must match). Why: the declared sizes are what allocates.
-- **Configuration** (`ArchiveLimits`, passed to `readArchive` and `writeArchive`; `DefaultArchiveLimits`; the host's,
-  never the archive's):
+- **Bounds** (EC-91, core's `ArchiveLimits`, `@molstar/core/data/archive`, `util/_spec/assets.md` §12; a host raises
+  them for a trusted archive): the archive's size, entries, names, declared sizes and ratios are core's, read from the
+  central directory before anything is inflated, so a bomb is refused by its declared sizes; this format adds the spec
+  within `SpecBounds.maxBytes` and its checks. Why: the declared sizes are what allocates.
+- **Configuration** (core's `ArchiveLimits`, passed to `readArchive` and `writeArchive`; `DefaultArchiveLimits`; the
+  host's, never the archive's):
 
   | Key             | Default | Whose                                       | Bounds                                         |
   | --------------- | ------- | ------------------------------------------- | ---------------------------------------------- |
@@ -2051,7 +2049,7 @@ over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a
 
 ## Seq io
 
-`src/io/` (`@molstar/seqx-core/io/structure`, `@molstar/core` only): a structure's host-neutral description and the one
+`src/io/` (`@molstar/seq-core/io/structure`, `@molstar/core` only): a structure's host-neutral description and the one
 converter from it to the nodes molecules are read as (Language, Molecules and complexes), shared by every adapter of a
 structure (a file's runtime, a host holding its model). Neither imports `@molstar/model` or `@molstar/io`. Its public
 names: `StructureDescription` and its table types, `structureNodes` (with `StructureNodes`, its options and
@@ -2102,11 +2100,11 @@ names: `StructureDescription` and its table types, `structureNodes` (with `Struc
 
 ## Structures
 
-`src/structure/` (`@molstar/seqx-core/structure`): the translation between Seq\*'s Locations and a structure's units,
-for a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is
-composed, no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data
-in and out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a
-path between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
+`src/structure/` (`@molstar/seq-core/structure`): the translation between Seq\*'s Locations and a structure's units, for
+a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is composed,
+no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data in and
+out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a path
+between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
 Node-tested. Its public names: `structureFacts`, `toUnits`, `fromUnits`, `unitRows`, `colorRuns`, `DefaultSyncLimits`
 and `StructureSyncIssues`, with their types. Why a library: the viewer's events are the surface every host already uses;
 a port would duplicate them for one consumer, and a headless host (a server coloring a structure) needs the translation
@@ -2190,7 +2188,7 @@ alone.
 
 ## Resolve
 
-`src/resolve/` (`@molstar/seqx-core/resolve`): the static model, tier 1: pure, over a checked spec, nothing from the
+`src/resolve/` (`@molstar/seq-core/resolve`): the static model, tier 1: pure, over a checked spec, nothing from the
 store (one exception: a source's opened complexes, read by the opened model, Overlay).
 `resolveSpec(spec, { runtimes, config })`, or `createResolver` to keep entries and paths between specs. `model.ts`
 builds and holds the model; `model-entries.ts` makes each node's entry (a source's binding, a sequence's and an
@@ -2529,7 +2527,7 @@ the catalog against the sources.
 
 ## Overlay
 
-`resolve/overlay.ts` (`@molstar/seqx-core/resolve`): tier 2, the store's dynamic nodes over the static model, never part
+`resolve/overlay.ts` (`@molstar/seq-core/resolve`): tier 2, the store's dynamic nodes over the static model, never part
 of it (`buildOverlay(model, reader)`; `OverlayBuilder` keeps one a node version and model; `EmptyOverlay`).
 
 - **A node** is `(source, key)`, addressed `<source>/(node :key <key>)` (`nodeAddress`); its depth is 0 under a spec
@@ -2588,7 +2586,7 @@ of it (`buildOverlay(model, reader)`; `OverlayBuilder` keeps one a node version 
 
 ## Resolved view
 
-`src/view/` (`@molstar/seqx-core/view`): the public, renderer-independent form (`resolveView(model, address)`,
+`src/view/` (`@molstar/seq-core/view`): the public, renderer-independent form (`resolveView(model, address)`,
 `resolveViews(model)`), built over the static model alone (or the opened model, for a section of a source's complex:
 Overlay, Opened sources), kept per model and view. No data, no dynamic node, no pixels, no target.
 
@@ -2866,7 +2864,7 @@ Overlay, Opened sources), kept per model and view. No data, no dynamic node, no 
 
 ## Render
 
-`src/render/` (`@molstar/seqx-core/render`): tier 3, the resolved view laid out for a size, a viewport, a target and the
+`src/render/` (`@molstar/seq-core/render`): tier 3, the resolved view laid out for a size, a viewport, a target and the
 store's entries, as draw lists; hit-testing on the same layout; the recording and SVG backends; `renderSvg`.
 
 ### Configuration
@@ -2877,14 +2875,14 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | Item                                                                              | Default                                                                                                                | Why the default; the alternatives                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `inset`                                                                           | 8                                                                                                                      | the page's inset around everything                                                                                                                                                                                                                                                                                                                                                                                        |
-| `labelWidth`, `labelGap`, `labelColumn`                                           | 112, 8; measured, 80 to 160                                                                                            | one label column a view, so the data columns align; measured to the widest track label between `labelColumn.min` and `.max`, an ellipsis past it, never a hard clip (decided from the defaults audit: a fixed 112 clipped real names); a view with an alignment's rows, or `labelWidth` given alone, keeps `labelWidth`                                                                                                   |
+| `labelWidth`, `labelGap`, `labelColumn`                                           | 112, 8; measured, 80 to 160                                                                                            | one label column a view, so the data columns align; measured to the widest track label between `labelColumn.min` and `.max`, an ellipsis past it, never a hard clip (decided from the defaults audit: a fixed 112 clipped real names); a view with an alignment's rows, or `labelWidth` given alone, keeps `labelWidth`; `labelWidth: 0` with `labelGap: 0` lays out no column (a host naming its tracks elsewhere)       |
 | `trackGap`, `sectionGap`                                                          | 4, 20                                                                                                                  | gaps between a section's tracks and between sections: a section is a unit, grouped by proximity (20, the audit; was 8)                                                                                                                                                                                                                                                                                                    |
 | `groupGap`                                                                        | 8                                                                                                                      | the gap before and after a group of tracks, in place of `trackGap` ("4px within a group, 8px between groups"; Track groups)                                                                                                                                                                                                                                                                                               |     |
 | `group.summary.stripPx`, `.maxStrips`                                             | 4 px, 4                                                                                                                | a folded group's values strip each (the values layer's thin look reads from 3 px), at most four (a folded row stays near one lane's height; the rest counted in its header)                                                                                                                                                                                                                                               |     |
 | `trackPadding`                                                                    | top 0, bottom 0                                                                                                        | a track's padding inside its well when its spec gives none (a host's default); never left or right: the horizontal is the axis                                                                                                                                                                                                                                                                                            |
 | `trackShape`                                                                      | `squircle`                                                                                                             | a track's well is a surface, so a squircle, its data clipped to it (the author's look); `square`, a box                                                                                                                                                                                                                                                                                                                   |
-| `heights`                                                                         | letters 20, ranges 36, values 32, ruler 22, secondary 16, variants 32, frame 16, rows 240, logo 48, pairs 64, grid 240 | a track's fixed height by its layers' types (the largest): what `heights: fixed` gives, and a lane-less track's (Track heights)                                                                                                                                                                                                                                                                                           |
-| `laneHeight`, `laneGap`, `lanePadding`                                            | 14, 2, 4                                                                                                               | a lane of ranges (a 12 px mark and its gap) and the padding above and below a band's lanes (one lane 22 px, two 36): Track heights                                                                                                                                                                                                                                                                                        |
+| `heights`                                                                         | letters 20, ranges 36, values 32, ruler 22, secondary 20, variants 32, frame 16, rows 240, logo 48, pairs 64, grid 240 | a track's fixed height by its layers' types (the largest): what `heights: fixed` gives, and a lane-less track's (Track heights)                                                                                                                                                                                                                                                                                           |
+| `laneHeight`, `laneGap`, `lanePadding`                                            | 14, 2, 4                                                                                                               | a lane of ranges (a 12 px mark and its gap) and the padding above and below a band's lanes (one lane 22 px, two 36): Track heights; `lanePadding` is the secondary layer's inset too (its blocks inside the track as a lane's marks, where an 8 px mark is left; a thin text track keeps a 1 px gap)                                                                                                                      |
 | `track.maxPx`, `track.overflow`, `track.empty`, `track.emptyPx`                   | 240 px; `scroll`; `note`, 18 px                                                                                        | a track of lanes is as tall as its lanes up to the cap (16 lanes and padding), then its lanes scroll inside it (`compact`: squeezed to the band; `density`: the rest in a density row; a track's `height: content` lifts the cap): Track heights; a track with no items in what it covers is a one-line row of `emptyPx`, with a quiet "no items" (`note`), the row alone (`collapse`) or its well (`keep`): Empty tracks |
 | `ranges.maxLanes`                                                                 | 1,000                                                                                                                  | the most lanes a layer packs: layout work a frame is bounded; the last lane is then the density row                                                                                                                                                                                                                                                                                                                       |
 | `rows.maxPx`                                                                      | 480 px                                                                                                                 | a rows band with no `height` is as tall as its rows up to this, then its rows scroll (an alignment wants more than features; the track's `height: content` lifts it)                                                                                                                                                                                                                                                      |
@@ -2895,6 +2893,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `letterSizes`                                                                     | 9 to 14                                                                                                                | a short scale; the largest that fits the cell and is within `letters.maxPx` is used                                                                                                                                                                                                                                                                                                                                       |
 | `letters.maxPx`                                                                   | 0: the label size × `capRatio`                                                                                         | the largest letter size, CSS px of the mono face: a letter’s cap height equals the chrome label’s (a wider cell adds room, not a bigger letter), the cap itself a size, not rounded to the scale; tracks, blocks, rings and rows. Not the logo (its letters’ height is data) nor a text figure (read as text: it keeps its scale). A host that wants letters to follow the cell sets it past the scale (teaching, slides) |
 | `letters.capRatio`                                                                | 1                                                                                                                      | the label face’s cap height over the mono face’s, per em, set by the context from the text metrics port’s `capHeight` (a canvas’s `actualBoundingBoxAscent` of `H`); 1 where the port measures none (Node: common mono faces are within a few % of the label face)                                                                                                                                                        |
+| `letters.unobserved`                                                              | `plain`                                                                                                                | a unit's unobserved positions (outside its `observed` runs) drawn as the others; `missing`: their cells in `seq-missing`, the letters kept (a structure's host showing what was not modeled: they read as residues, never as a gap)                                                                                                                                                                                       |
 | `monoAdvance`                                                                     | 0.6 em                                                                                                                 | a letter's size known from its cell with no measuring                                                                                                                                                                                                                                                                                                                                                                     |
 | `labelFont`, `itemFont`                                                           | `12px sans`, `10px sans`                                                                                               | a family role a backend maps to its stack                                                                                                                                                                                                                                                                                                                                                                                 |
 | `labels.minChars`                                                                 | 4                                                                                                                      | a label cut inside its mark keeps at least so many letters, else it is dropped (the author: “4 characters as default is fine, should be configurable”)                                                                                                                                                                                                                                                                    |
@@ -2934,6 +2933,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `ruler.labelGap`                                                                  | 48 px                                                                                                                  | the least between two ticks (the foundations' number); labels clear each other by an eighth of it                                                                                                                                                                                                                                                                                                                         |
 | `blocks.gapShare`, `blocks.groupGap`                                              | 0.25; 3 block gaps                                                                                                     | the gaps between blocks in view share at most a quarter of the row (positions keep three quarters at any count, each gap at most 12 px); a boundary between two assemblies reads wider (Circos), taken first, fixed                                                                                                                                                                                                       |
 | `blocks.emptyTracks`                                                              | `collapse`                                                                                                             | a stacked block's track with no items for that block is left out of its row (`keep`: its well); the first block too (a track's label and well sit in the first row that keeps it), a track of letters or any fixed height kept; a block with every track left out is its heading row alone; the chips share one row, left out where every chip is empty: Blocks                                                           |
+| `blocks.labels`                                                                   | `row`                                                                                                                  | a row's block labels in a label row above its tracks; `ruler`: on the first track's line when it is a ruler, each at its block's start, bold in the numbers' size on their baseline, in the text's ink, and the ruler's numbers clear of it (one compact row of names and numbers: a band), else the label row: Blocks                                                                                                    |
 | `blocks.runPx`, `blocks.readPx`                                                   | 2 CSS px; 1 device px                                                                                                  | below 2 px a block's gap and label are noise: consecutive ones are one run (a band, its count); inside a run a block is read and drawn while it can be seen (the joint rule with region reads); 0 for never and for every block                                                                                                                                                                                           |
 | `text.scale`, `text.groupGap`                                                     | 12 px a position, half a cell                                                                                          | the letter size a text opens at (its zoom); a space between words                                                                                                                                                                                                                                                                                                                                                         |
 | `text.lineGap`, `text.bandGap`                                                    | 10, 3                                                                                                                  | a line block reads as one when the line gap is the larger (10 and 3, the audit; were 8 and 2)                                                                                                                                                                                                                                                                                                                             |
@@ -2965,6 +2965,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `navigator.trackScale`, `navigator.trackMinPx`                                    | 0.25, 2 px                                                                                                             | a miniature reads as the view; a thinner track is not seen at dpr 1                                                                                                                                                                                                                                                                                                                                                       |
 | `navigator.marks`                                                                 | selection, highlights, cursor                                                                                          | where is what I picked; any subset                                                                                                                                                                                                                                                                                                                                                                                        |
 | `navigator.rail.grownPx`, `.grabShare`, `.tint`                                   | 6 px, 0.4, neutral                                                                                                     | a target in use; an alignment ruler's labels select columns, its bottom pans                                                                                                                                                                                                                                                                                                                                              |
+| `navigator.rail.atFit`                                                            | `quiet`                                                                                                                | at the fit a hairline with small knobs and a hover a place marked; `shown`: drawn and hovered there as at any zoom (a host whose rail is its only zoom control: a band)                                                                                                                                                                                                                                                   |
 | `navigator.overview.minPlotPx`, `.minPx`                                          | 160, 48 px                                                                                                             | a narrow frame gives way by the plot's width: the overview narrows to `minPx` to keep the plot `minPlotPx` wide, hides below it (the rows rail kept), then the label column and the tree, then the frame scrolls (the author's choice); any px, `minPlotPx` 0 never hides                                                                                                                                                 |
 | `navigator.square.maxCells`                                                       | 4,096                                                                                                                  | the square's lattice lines stay readable and a grid source's block-pair wants bounded (region reads); past it the lines are not drawn, said once; the picture always drawn                                                                                                                                                                                                                                                |
 | `internedStrings`                                                                 | 4,096                                                                                                                  | strings draw lists keep interned across frames, so a frame drawn again interns nothing; past it a full redraw starts the table again                                                                                                                                                                                                                                                                                      |
@@ -3384,25 +3385,26 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
 - `ruler`: the section's axis labelled by a numbering (`numbering`: a built-in or one the system declares; unknown is
   `seq.render.numbering` and `ordinal` is used; a source's draws no tick until its labels are in, Numberings from a
   source). A tick at each label that is a multiple of a step of 1, 2 or 5 × 10ⁿ, the least whose ticks are
-  `ruler.labelGap` px apart; a label that does not fit (between the data box's edges and the labels already drawn, 6 px
-  apart at least, majors first) is skipped, never shrunk. Majors are the step's round values only: the step never counts
-  an insertion, so it holds across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no
-  insertion standing in for it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position
-  (`MinorScale`), labeled where it clears the labels drawn and the data box (one rule for the ruler: the order decides
-  who wins), majors first, then the minors nearest a drawn major first, then the shorter, then by position: a number
-  between every pair of majors where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its
-  neighbour, a label wider than its own position too; decided at layout, never on a hover, so no jitter, and the hit
-  card names the rest (the author, 2026-11-20, replacing "within its own position's width", which left the comb of ticks
-  unnumbered at a mid zoom). A ruler track is unlabelled unless its spec names it; with more than one ruler over a view
-  (two chains' numberings, an against view) the spec names each (its chain, its scheme) and the name stays drawn: it is
-  the only sign whose numbers are which (intended, never a label the viewer adds). It labels the positions where they
-  are: a reversed axis counts down, a collapsed one labels its pieces. Where a text section prints a group's end number
-  (`group_labels` not `none`) the ruler draws the tick without its label: a position carries one label, the group's
-  (only where the ruler's numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on
-  a built-in numbering, the labels are looked up by number (a tick a step), not a position at a time. **Units**
-  (`units`): `none` labels the number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by
-  the step (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb
-  from 10 kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
+  `ruler.labelGap` px apart, at least 1 (positions are whole: a 5-residue chain wide on screen read 1.2, 1.79999…); a
+  label that does not fit (between the data box's edges and the labels already drawn, 6 px apart at least, majors first)
+  is skipped, never shrunk. Majors are the step's round values only: the step never counts an insertion, so it holds
+  across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no insertion standing in for
+  it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position (`MinorScale`), labeled
+  where it clears the labels drawn and the data box (one rule for the ruler: the order decides who wins), majors first,
+  then the minors nearest a drawn major first, then the shorter, then by position: a number between every pair of majors
+  where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its neighbour, a label wider than
+  its own position too; decided at layout, never on a hover, so no jitter, and the hit card names the rest (the author,
+  2026-11-20, replacing "within its own position's width", which left the comb of ticks unnumbered at a mid zoom). A
+  ruler track is unlabelled unless its spec names it; with more than one ruler over a view (two chains' numberings, an
+  against view) the spec names each (its chain, its scheme) and the name stays drawn: it is the only sign whose numbers
+  are which (intended, never a label the viewer adds). It labels the positions where they are: a reversed axis counts
+  down, a collapsed one labels its pieces. Where a text section prints a group's end number (`group_labels` not `none`)
+  the ruler draws the tick without its label: a position carries one label, the group's (only where the ruler's
+  numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on a built-in numbering,
+  the labels are looked up by number (a tick a step), not a position at a time. **Units** (`units`): `none` labels the
+  number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by the step
+  (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb from 10
+  kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
   chromosome view says so, never inferred from the alphabet. **Where the numbering does not reach** (`unnumbered`;
   decided, the author, 2026-11-19, the Antibody's light chain: Kabat and IMGT number only the variable domain): a
   position past the numbering's labelled extent (before its first label or after its last, found once a numbering, of
@@ -3610,7 +3612,12 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   inside, a section past `canvas.maxHeight` scrolling the canvas as now), else its content's up to `section.maxPx` (600
   px; a host sizing its canvas to the content reads the box). Past it the placement is `clip`: its content scrolls
   inside, `top` px scrolled, clipped to the box. Why one cap: a reader's page should not grow by a section's data; a
-  host decides the room, per view or per section.
+  host decides the room, per view or per section. **A host's room** (`FrameInput.fillHeight`, the viewer's
+  `setFillHeight`): a text with no `height` is its content up to that page height below its top instead, its lines
+  scrolling inside past it (a band filling its pane as it is resized). **A host's density**
+  (`FrameInput.textDensity: compact`, the viewer's `setTextDensity`): a text's bands at 70 % of their height (never
+  under a letter's cell), 1 px between them, 4 px between lines; its breaking unchanged. Both are the host's, never the
+  spec's, and part of the frame's key.
 - **Tracks**: its leading ruler tracks (`headOf`: tracks of ruler layers alone) are a fixed head; the tracks below
   scroll under it by the viewport's `top` (`TracksNav` clamps it to `[0, content − box]`), clipped to the scrolled area
   (`scrollY` to `scrollEnd`, else the box's foot): wells, data, labels, tints, the rails of its bands. A band, a header
@@ -3864,36 +3871,38 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   at every size, a 1 px ring in `msui-bg`, growing about its centre while used; none on a pan-only rail, whose segment
   has round caps; over a cyclic origin two pieces, a knob at each true end, the axis's ends body), collapsed breaks a
   notch; the segment in a mid ink (`msui-text` at 55%, `navigator.rail.tint: accent` the accent's), full ink while used;
-  at the fit the segment is the hairline's weight and colour with small knobs (the loudest case quiet, still grabbable);
-  a rail's hover is its own: no hover card, no data hover, no track's header actions; its grab zone the ruler's height,
-  up from the rail row's foot (on an alignment's columns its lower `grabShare`: above it a drag selects columns), the
-  slim row whole; grown (`grownPx`) while hovered or dragged (`Emphasis.drag`); idle (not active) a quiet hairline with
-  no knobs and no target (at the fit it reads as the line); in a figure (an export) a plain segment, no knobs, no idle
-  state. Its hit is the `window` target with `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit
-  `railUnitAt`; a window over the whole axis (the fit) has no body to drag, so its body is a place as outside a window
-  (part `outside`; the author, 2026-11-21: the rail stays interactive at the fit): its hover marks the position (a 1.5
-  px tick, `Rail.markAt`) and names it, never the rail grown or lit; a sweep zooms to the region; its grips keep their
-  own hover. Over a run of small blocks the rail's place carries the run's `count` and `state`. On a section of blocks
-  its hit names the block under the unit, its system and its position (`block`), never the section's units. Rails are
-  part of a section's key by identity (a slim row takes room); which can move is not: the renderer sets it on the rails
-  each frame, an emphasis redraw too (an idle flip redraws the window pass alone). `railSections(view, hosted, mode)`:
-  every tracks section (`always`, the default: a declared navigator is the picture, the rail the precise control, both
-  drawn against one window); `unlessNavigator`: those no shown navigator binds along its positions (a declared navigator
-  and a host's replace its rail, a hidden one brings it back); `none`: no section (the viewer's
-  `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value for a section is its row, or a list of rows
-  (`railRows(view, sections, hosted, place)`, the viewer's `navigator.railPlace`, one place or a list: a rail each,
-  `SectionLayout.rails`, `rail` the first; all on the one window, so a drag on any moves the others in the same frame;
-  the fallbacks first, then duplicates dropped: `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one
-  rail): `ruler` (below the ruler's border; a section with no ruler shown takes `bottom`), `bottom` (the slim row under
-  the last track), `top` (a slim row above the section's first track, below its header: what `navigator` gives a section
-  a declared `top` navigator binds along its positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview
-  is no horizontal navigator), `pinned` (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`),
-  outside the scrolled rows; the frame's foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a
-  content-sized canvas grows by it; sections with one stack up from the foot, the first lowest), drawn on its own
-  ground, and its press and hit are the section's wherever the page point is); in a figure the border whatever the row,
-  and no pinned row. Why `top`: the navigator is a part the host places, outside the canvas; the canvas's first row is
-  the one directly under a top navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view
-  keeps its horizontal control in reach at any scroll, as the ruler is kept at the top.
+  at the fit the segment is the hairline's weight and colour with small knobs (the loudest case quiet, still grabbable;
+  `navigator.rail.atFit: shown` draws it there as at any zoom and grows it on a hover, no place marked: a host whose
+  rail is its only zoom control, always in view); a rail's hover is its own: no hover card, no data hover, no track's
+  header actions; its grab zone the ruler's height, up from the rail row's foot (on an alignment's columns its lower
+  `grabShare`: above it a drag selects columns), the slim row whole; grown (`grownPx`) while hovered or dragged
+  (`Emphasis.drag`); idle (not active) a quiet hairline with no knobs and no target (at the fit it reads as the line);
+  in a figure (an export) a plain segment, no knobs, no idle state. Its hit is the `window` target with
+  `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit `railUnitAt`; a window over the whole axis
+  (the fit) has no body to drag, so its body is a place as outside a window (part `outside`; the author, 2026-11-21: the
+  rail stays interactive at the fit): its hover marks the position (a 1.5 px tick, `Rail.markAt`) and names it, never
+  the rail grown or lit; a sweep zooms to the region; its grips keep their own hover. Over a run of small blocks the
+  rail's place carries the run's `count` and `state`. On a section of blocks its hit names the block under the unit, its
+  system and its position (`block`), never the section's units. Rails are part of a section's key by identity (a slim
+  row takes room); which can move is not: the renderer sets it on the rails each frame, an emphasis redraw too (an idle
+  flip redraws the window pass alone). `railSections(view, hosted, mode)`: every tracks section (`always`, the default:
+  a declared navigator is the picture, the rail the precise control, both drawn against one window); `unlessNavigator`:
+  those no shown navigator binds along its positions (a declared navigator and a host's replace its rail, a hidden one
+  brings it back); `none`: no section (the viewer's `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value
+  for a section is its row, or a list of rows (`railRows(view, sections, hosted, place)`, the viewer's
+  `navigator.railPlace`, one place or a list: a rail each, `SectionLayout.rails`, `rail` the first; all on the one
+  window, so a drag on any moves the others in the same frame; the fallbacks first, then duplicates dropped:
+  `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one rail): `ruler` (below the ruler's border; a section
+  with no ruler shown takes `bottom`), `bottom` (the slim row under the last track), `top` (a slim row above the
+  section's first track, below its header: what `navigator` gives a section a declared `top` navigator binds along its
+  positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview is no horizontal navigator), `pinned`
+  (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`), outside the scrolled rows; the frame's
+  foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a content-sized canvas grows by it;
+  sections with one stack up from the foot, the first lowest), drawn on its own ground, and its press and hit are the
+  section's wherever the page point is); in a figure the border whatever the row, and no pinned row. Why `top`: the
+  navigator is a part the host places, outside the canvas; the canvas's first row is the one directly under a top
+  navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view keeps its horizontal control
+  in reach at any scroll, as the ruler is kept at the top.
 - **The rows rail** (`placeRowsRail`, `SectionLayout.rowsRails`; `FrameInput.rails` by the rows track's address): the
   same `Rail` upright (`vertical`: along the page's y, its line and grab zone across on x; one geometry, drawn and hit
   by the same code, the coordinates turned at the rect and at the hit), `SlimRailPx` wide at the right edge (right of
@@ -4001,8 +4010,17 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 - **Tracks** (`layout/blocks.ts`, `BlockPlacement`): `arrange: 'row'` (the default) lays the blocks end to end along one
   viewport with a gap between two (at most 12 px, the gaps inside the window sharing at most a quarter of the width,
   however many: EC-102); `stack` a block a row of the section's tracks, aligned at their first position, one zoom
-  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width. Lays are kept by the block
-  and its first unit, so a pan keeps them (by the block too: a stack's blocks all start at 0).
+  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with
+  `blocks.labels: ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at
+  its block's start clear of the ruler well's rounded corner (`rulerInset`: the squircle rule over the well's height, at
+  least 2 px; as a letter sits in its cell, never on the well's edge), on the numbers' baseline in their size, bold
+  (`RulerNameFont`, `bold 10px sans`: one line of names and numbers, the name the stronger; the label font's larger caps
+  stood above the numbers), in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into
+  the ruler's fit; a chip's label, in its pill, is not), each fitted to the room it is drawn in, the stride's rule
+  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
+  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
+  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
+  start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it
@@ -5203,14 +5221,14 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
   "reference line at 7.3 (genome-wide)" a drawn line, Layer types, `values`).
 - **PNG** (`renderPng`, `export-png.ts`): the SVG export rasterized, so a PNG is the SVG's picture (the same options,
   the same figure); the rasterizer is a port (`Rasterizer`: the SVG string and its size and `scale` × `dpr` to PNG
-  bytes) so the core carries no native code, and the application composes one (the render CLI's, `cli/seqx-render`, over
+  bytes) so the core carries no native code, and the application composes one (the render CLI's, `cli/seq-render`, over
   resvg). The SVG paints its own background, so the pixels are opaque. A rasterizer loads no system fonts: the text is
   drawn with fonts bundled for the metrics the layouts measure with (Liberation Sans and Mono for the bundled table's
   Arial and 600-advance mono), so the same SVG draws the same on every machine. Why rasterize the SVG and not draw the
   lists again: one picture, one set of tests; a second renderer would drift. Held by the render CLI's probe pixels per
-  track in both themes (`cli/seqx-render/src/_test/png.test.ts`).
-- **The render CLI** (`seqx-render`, `cli/seqx-render`): a spec file (JSON, S-expression or MessagePack, by content) to
-  an SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
+  track in both themes (`cli/seq-render/src/_test/png.test.ts`).
+- **The render CLI** (`seq-render`, `cli/seq-render`): a spec file (JSON, S-expression or MessagePack, by content) to an
+  SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
   `--allow-host`; a spec's `uri` is untrusted), its issues printed one a line to stderr, exit codes 0 done, 1 spec, 2
   usage, 3 unsettled, 4 file, 5 internal. Cold start, process start to a written file for p53's tracks, under 1 s (about
   0.12 s), held in the heavy lane.
@@ -5315,7 +5333,7 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
 
 ## Stories
 
-`@molstar/seqx-core/story`: a story's states, a transition planned from the diff of two states, sampled at any time.
+`@molstar/seq-core/story`: a story's states, a transition planned from the diff of two states, sampled at any time.
 DOM-free; Seq* runs no clock (the viewer's animation port is the application's).
 
 - **A step's state** (`stateOf(spec, id, { cache, apply, config })`): a full state is its own tree; a patch applies over
@@ -5361,7 +5379,7 @@ DOM-free; Seq* runs no clock (the viewer's animation port is the application's).
 
 ## Search matchers
 
-`@molstar/seqx-core/search`: matchers over a system's stored letters, bounded, giving hits; the viewer's search model
+`@molstar/seq-core/search`: matchers over a system's stored letters, bounded, giving hits; the viewer's search model
 runs them (its _spec, Search). The library ships exact, IUPAC and regex matchers and a registry entry; approximate
 search, a server's BLAST and translated search are an application's matchers. The matchers are a lazy chunk: the
 registry's built-in entries load it on first use.
@@ -5485,8 +5503,8 @@ viewer's `search.*` items set them), each with its code (`SearchIssues`):
 
 ## Context
 
-`@molstar/seqx-core/context`: the headless composition. One place lists what a render needs; the viewer composes the
-same pieces. Nothing registers on import and there is no global registry.
+`@molstar/seq-core/context`: the headless composition. One place lists what a render needs; the viewer composes the same
+pieces. Nothing registers on import and there is no global registry.
 
 - `composeSeqContext({ registry?, config?, ports? })`: the registry's runtimes, layer types and layouts as listed, the
   configuration and the ports, and through them `check`, `resolve`, `view` (the resolve passes) and `renderSvg`
@@ -5517,40 +5535,40 @@ same pieces. Nothing registers on import and there is no global registry.
   the SVG export draw the same registry's layer types: a layer of a type not listed is said (`seq.render.layer.type`)
   and not drawn, a section of a layout not listed is said (`seq.render.layout`) and laid out as tracks. Run-time, atomic
   and undoable registration is the viewer's (`SeqViewer.extend`).
-- **Extensions** (`SeqExtension`, `@molstar/seqx-core/context`; `SeqContextSpec.extensions`): a descriptor (`id`, its
+- **Extensions** (`SeqExtension`, `@molstar/seq-core/context`; `SeqContextSpec.extensions`): a descriptor (`id`, its
   namespace; `version`; `requires`, the language versions it targets, 0.x: the minor is the major; `registry`; `params`
-  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension`
-  (`@molstar/seqx-core/extension`), which refuses an entry or setting outside its namespace or the id `seq`
-  (`seq.context.extension.namespace`, every offender in one error) and a `requires` that does not cover the language
-  (`seq.context.extension.version`), and writes `defined.compose` (its layer kinds and version reading, its schemes) and
-  `check` (from `params`). Why there: a composition with no extension bundles none of it. A composition takes defined
-  descriptors only, a descriptor given twice once, another under one id refused; then its entries' conflicts across them
-  all, one error, nothing registered. An extension may ship layer types (with a `shape`, one of the six: Render, Layer
-  types), layouts, sizings, navigator pictures (their plain params checked on a navigator naming them, as a layer type's
-  on its layer), schemes (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these),
-  format runtimes and query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message
-  naming it; the context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps
-  them whole and moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an
-  extension imports is one entry**, `@molstar/seqx-core/extension` (the descriptor, `defineExtension`, `LayerType` and
-  what it is given, `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the
-  window's `floorExtent`, `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`,
-  `FormatRuntime`, `SchemeEntry`, `Legend` and `channelLegends` (a layer's legend from its compiled channels), the
-  resolved layer and section; the pairs reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`,
-  the bins' types, `pairsLevels`, `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an
-  extension's helper writes with); the rest may change in a 0.x minor. Why a descriptor: the namespace check, the
-  version check and the undo need the extension as one thing. **Settings** (`settingOf`, the entry's): the composition's
-  `config` pairs under a composed extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in
-  `config` or not) are kept as `RenderConfig.settings`, by key, so its layer types read them from the render config they
-  are given (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config
-  composed again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every
-  layout, section, picture and export already, and a layer type reads nothing of its context.
+  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension` (`@molstar/seq-core/extension`),
+  which refuses an entry or setting outside its namespace or the id `seq` (`seq.context.extension.namespace`, every
+  offender in one error) and a `requires` that does not cover the language (`seq.context.extension.version`), and writes
+  `defined.compose` (its layer kinds and version reading, its schemes) and `check` (from `params`). Why there: a
+  composition with no extension bundles none of it. A composition takes defined descriptors only, a descriptor given
+  twice once, another under one id refused; then its entries' conflicts across them all, one error, nothing registered.
+  An extension may ship layer types (with a `shape`, one of the six: Render, Layer types), layouts, sizings, navigator
+  pictures (their plain params checked on a navigator naming them, as a layer type's on its layer), schemes
+  (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these), format runtimes and
+  query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message naming it; the
+  context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps them whole and
+  moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an extension imports is
+  one entry**, `@molstar/seq-core/extension` (the descriptor, `defineExtension`, `LayerType` and what it is given,
+  `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the window's `floorExtent`,
+  `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`, `FormatRuntime`, `SchemeEntry`,
+  `Legend` and `channelLegends` (a layer's legend from its compiled channels), the resolved layer and section; the pairs
+  reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`, the bins' types, `pairsLevels`,
+  `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an extension's helper writes with); the
+  rest may change in a 0.x minor. Why a descriptor: the namespace check, the version check and the undo need the
+  extension as one thing. **Settings** (`settingOf`, the entry's): the composition's `config` pairs under a composed
+  extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in `config` or not) are kept as
+  `RenderConfig.settings`, by key, so its layer types read them from the render config they are given
+  (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config composed
+  again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every layout,
+  section, picture and export already, and a layer type reads nothing of its context.
 - **The tracks layout is the one fixed fallback**: a section whose layout is not listed (or every section, with no
   layouts given) is laid out as tracks, and the viewer's navigation reads tracks likewise; tracks needs no entry. Why:
   the tracks layout is the frame's own (the label column, the rails, the bands), a section must be placed somehow, and
   the issue says it was not the one asked for.
 - **No built-in table a renderer falls back to**: `Renderer` and `NavigatorRenderer` take `types` and `layouts`
   (`NavigatorRenderer` its `pictures` too: one it lacks is the axis, the fixed fallback); `layoutView` and `exportSvg`
-  given none draw none. `BuiltInLayerTypes`, `BuiltInLayouts` (`@molstar/seqx-core/render/built-ins`; the pictures'
+  given none draw none. `BuiltInLayerTypes`, `BuiltInLayouts` (`@molstar/seq-core/render/built-ins`; the pictures'
   `BuiltInNavigatorPictures` in `render/navigator-picture`), and `BuiltInRender` to spread into a renderer's options)
   are the default compositions' lists, imported by them alone: `createSeqContext`, `renderSvg` and the viewer's default
   spec.
@@ -5567,32 +5585,11 @@ same pieces. Nothing registers on import and there is no global registry.
   - **track sizing** (`TrackSizingPort.heights(section, tracks, named)`): the host's last word on each section's tracks'
     heights (Render, Track heights); the context's `trackSizing`, which its renderer and `renderSvg` read. Why a port:
     an application fitting the viewer into its own panel decides heights from what only it knows.
-- **The asset policy** (`AssetPolicy`): a decision on the location, made on the URL it resolves to, never on the string
-  it came in as (the parser drops spaces, tabs and newlines, and reads `//host`, `\\host` and `/\host` as another host).
-  A location with a scheme is absolute: its scheme must be allowed (none by default) and, when hosts are listed, its
-  host. One without is relative: it must resolve to the base's own scheme and host and, with `confine`, stay under the
-  base's folder (`..`, `%2e%2e` and a rooted path resolve out of it; an encoded separator is refused). `maxBytes` counts
-  bytes (a text's UTF-8 length) and `timeoutMs` bounds the read. `BrowserAssetPolicy` is `https:`, relative under the
-  page, 256 MB, 30 s; `HeadlessAssetPolicy` reads nothing. A refusal rejects with `AssetRefused`, which a source's
-  opening turns into an issue on the source (`seq.source.unreadable`). Why: a spec's `uri` is untrusted input.
-  - **What a read passes to the manager** (`AssetManager.ResolveOptions`, core's `util/_spec/assets.md` §8; a manager
-    honors each or refuses the read): `credentials` (`'omit'` unless the policy's `credentials` says otherwise: a
-    composition that needs a login says so), `redirect: 'error'` (the location checked is the location read; the
-    policy's `redirect` says `'follow'` for a server that redirects. A browser does not say why `fetch` failed, so a
-    refused redirect there is the generic download failure; Node.js says, and the read is `AssetRefused`), a signal (the
-    caller's and the timeout's: `timeoutMs` cancels the download), and `maxBytes` counted while the body streams (a body
-    over it is a refused read, `AssetRefused`). The policy also checks the size once the body is read and abandons a
-    read the manager did not end in time, for a manager that falls short; core's `checkAssetManager` is the suite an
-    app's manager passes. Why: the policy's claims hold for any manager the application composes.
-- **The headless policy** (`headlessAssetPolicy({ root, hosts })`): files under `root` (an absolute path, a Windows
-  drive path or a `file:` URL; relative locations resolve against it and stay under it) and `https:` locations of the
-  listed `hosts`, nothing else: no network when no host is listed, no `file:` location without a root, with a host, with
-  an encoded separator, userinfo or outside it (`..` and `%2e%2e` are resolved by the URL parser first). Credentials are
-  never sent, redirects are refused, and the size and time bounds are the browser's. `AssetPolicy.root` is the same rule
-  for any policy; the root is a decision on the location, a link in the folder that leads out of it is the reader's to
-  refuse. Listed hosts are normalized as the URL parser reads them (case, default port); a root that is no location
-  leaves the policy with no file access and no throw. Why: a headless render or a server reads whatever `uri` a spec
-  names (server-side request forgery).
+- **The asset policy** is core's (`@molstar/core/util/assets-policy`: `AssetPolicy`, `BrowserAssetPolicy`,
+  `HeadlessAssetPolicy`, `headlessAssetPolicy`, `checkLocation`, `AssetRefused`, `policyAssets`, `AssetReader`; core's
+  `util/_spec/assets.md` §11). Seq\* imports it and has none of its own. A refusal (`AssetRefused`) a source's opening
+  turns into an issue on the source (`seq.source.unreadable`). Why: a spec's `uri` is untrusted input, and one policy
+  serves every module that reads a location.
 - **Bounds**: `SeqCoreConfig.bounds` (`Partial<SpecBounds>` over `DefaultSpecBounds`, Language, Bounds) is the context's
   `bounds`, which its `check` and its `renderSvg` hold (`RenderSvgOptions.bounds`).
 - A port factory that throws leaves nothing made: the ports already made are disposed, last first. There is no structure

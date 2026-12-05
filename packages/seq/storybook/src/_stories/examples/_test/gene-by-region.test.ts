@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { colorHex, type Frame, type RangesLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { colorHex, type Frame, type RangesLay, recordDrawLists } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openOnRegion } from '../p53/opening.js';
 

@@ -6,8 +6,8 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { binPairs, type PairsList, type SeqData, type SeqPair } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+import { binPairs, type PairsList, type SeqData, type SeqPair } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import type { Chromosome, Segment, ToyGenome } from './genomes.js';
 
 // A liftover (Features/Across sections; EC-212): a toy assembly and its next version (`Rose v1`, `Rose v2`, their

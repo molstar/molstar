@@ -14,11 +14,51 @@
   --msui-params-level: 0;
 
   display: grid;
+  container-type: inline-size;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   column-gap: var(--msui-space-3);
   padding-inline: var(--msui-inner);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+}
+
+/* Forms of one section on one pair of columns (`FormGroup`): the form's own columns, sized by every form's labels; each
+   form a subgrid of them (its padding the inset as before), anything else across both. The group is the forms' size
+   container (their labels' `cqi`, the narrow form's queries): a form that is one stays out of its parent's grid, so its
+   own containment is dropped here, or its subgrid would be laid out alone and stack every label over its value. */
+.group {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  column-gap: var(--msui-space-3);
+  row-gap: var(--msui-space-1);
+  min-width: 0;
+
+  & > * {
+    grid-column: 1 / -1;
+  }
+
+  & > .form,
+  & > .part > .form {
+    container-type: normal;
+    grid-template-columns: subgrid;
+  }
+
+  /* A part of the group (`FormGroupSection`: a named section, its own rows and forms): on the group's columns too. */
+  & > .part {
+    display: grid;
+    grid-template-columns: subgrid;
+    row-gap: var(--msui-space-1);
+    min-width: 0;
+
+    &[hidden] {
+      display: none;
+    }
+
+    & > * {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 /* The blocks between the form and its rows (a field with what opens under it, a nested level, a fold, an object list's
@@ -64,7 +104,13 @@
 .label {
   display: flex;
   align-items: center;
-  min-width: var(--msui-label);
+  /* At most 40% of a narrow form (a container query unit: the form is its labels' container), so a docked group at its
+     least keeps room for the values; the text fades past it (styles §5). */
+  min-width: min(var(--msui-label), 40cqi);
+  /* A form a level in on its section's columns (a fold's, a row's options: --msui-params-label-cap set) keeps its labels
+     to the least width, the level's indent included, so its values stay on the section's column; a longer text fades
+     (styles §5). */
+  max-width: var(--msui-params-label-cap, none);
   padding-block: var(--msui-space-1);
   padding-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
   color: var(--msui-text-muted);
@@ -138,18 +184,57 @@
 .textarea {
   display: block;
   height: auto;
-  min-height: calc(3 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
+  min-height: calc(6 * var(--msui-leading-sm) + 2 * var(--msui-space-1));
   padding-block: var(--msui-space-1);
   resize: vertical;
 }
 
-/* A slider: the track from the control inset (where a field's text starts), the number in a box at the end. */
+/* A slider: the track from the control inset (where a field's text starts), the number in a box at the end, its unit
+   after it. A container: narrower than 100 px the track goes and the number stays, the whole width. A last resort
+   (styles §5, the narrow form): beside its label the value column is at least 120 (the label's cap, the stacked form)
+   and stacked a docked group's least leaves it 150, so only a slider squeezed by something else of its own drops it. */
 .slider {
   display: grid;
+  container-type: inline-size;
   grid-template-columns: minmax(0, 1fr) 48px;
   align-items: center;
   gap: var(--msui-space-2);
   width: 100%;
+
+  &[data-unit] {
+    grid-template-columns: minmax(0, 1fr) 48px auto;
+    column-gap: var(--msui-space-1);
+  }
+}
+
+@container (width < 100px) {
+  .slider > .range {
+    display: none;
+  }
+
+  .slider > .number {
+    grid-column: 1 / 3;
+  }
+
+  .slider > .unit {
+    grid-column: 3;
+  }
+}
+
+/* A number's unit (%, ×, Å): muted, after its number, a column of its own (styles §5, numbers by place). */
+.unit {
+  flex: none;
+  min-width: var(--msui-space-3);
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+}
+
+.numberWithUnit {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  width: 100%;
+  min-width: 0;
 }
 
 /* A quiet track (not the accent: a setting is not the action): its filled part a soft muted tone, a small knob. */
@@ -281,11 +366,6 @@
 
 .channels {
   font-variant-numeric: tabular-nums;
-}
-
-.unsupported {
-  padding-inline-start: var(--msui-control-inset);
-  color: var(--msui-text-subtle);
 }
 
 /* A fold's header (Advanced, a category, a group): a row on the form's columns; the title on the label column (one
@@ -462,7 +542,164 @@
   }
 }
 
+/* Long text (a multiline field: a description, a script) is a block at any width: its label over it and the field the
+   whole row, six lines tall by default and taller by hand (styles §5). Why: Markdown or a script beside a label is a
+   few words a line, and its value column is not where a paragraph reads. */
+.row:has(> .control > .textarea) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--msui-space-1);
+  padding-block: var(--msui-space-1);
+
+  & > .label,
+  & > .control {
+    grid-column: 1;
+  }
+}
+
+/* A label's cap in a form under 280 px: 40% of it, not the grid's half, so the value column beside it keeps 120 px down
+   to the stacked form's 220 (0.6 × 220 - the 12 gap) and a slider keeps its track (styles §5, the narrow form). A
+   max-width clamps the label's contribution to the `fit-content` column; its text fades past it. */
+@container (width < 280px) {
+  .label {
+    max-width: 40cqi;
+  }
+}
+
+/* The narrow form (styles §5): where the value column would be under 120 px beside the labels (a form under 220 px
+   inside its padding: a docked group near its least), each label goes over its value, the row a single column (not the
+   form's subgrid, so the label column takes no width); a switch stays beside its label (a short row). */
+@container (width < 220px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > .label,
+    & > .control {
+      grid-column: 1;
+    }
+
+    & > .label {
+      min-width: 0;
+      max-width: none;
+    }
+
+    /* the value under its label, at the label's level (a fold's, a row's options': the shared rule, styles §5) */
+    & > .control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+
+    &:has(> .control > .switch) {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      & > .control {
+        grid-column: 2;
+        margin-inline-start: 0;
+      }
+    }
+  }
+}
+
 /* A row with several lines (a textarea): its label on the first line, level with the field's first line. */
 .row:has(> .control > .textarea) {
   align-items: start;
+}
+
+/* A field's error (visual-language B9): one line under its row on the value column, at a control's text inset, in the
+   danger color; its control ringed in it. */
+.field > .fieldError {
+  grid-column: 2;
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-danger);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.field [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--msui-danger);
+}
+
+/* A changed row's mark (Use default): a small dot after its label, in the accent; pressed, it puts the row back. */
+.changedMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--msui-space-3);
+  height: var(--msui-space-3);
+  margin: 0 0 0 var(--msui-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    width: var(--msui-space-1);
+    height: var(--msui-space-1);
+    border-radius: 50%;
+    background: var(--msui-accent);
+  }
+
+  &:hover::before {
+    background: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+  }
+}
+
+/* Why a row is disabled: one line under it, muted, at the value column. */
+.field > .fieldNote {
+  grid-column: 2;
+  margin-block: 0 var(--msui-space-1);
+  padding-inline: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Why the whole form is disabled: a line at its top. */
+.formNote {
+  grid-column: 1 / -1;
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A disabled row's controls are quiet; the label stays readable. */
+.field[data-disabled] .control {
+  opacity: 0.5;
+}
+
+/* A group opened as a page: its way back, its title, then its rows from the first level. */
+.page {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.page > * {
+  grid-column: 1 / -1;
+}
+
+.pageTitle {
+  padding-block: var(--msui-space-1);
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
 }

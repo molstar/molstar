@@ -31,7 +31,12 @@ defineStyles('components/logo/glass-mark.module.css', `@layer msui.components {
 }
 
 .msui-logo-glass-mark-probe {
-  display: none;
+  visibility: hidden;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+  position: absolute;
+  overflow: hidden;
 
   &[data-n="1"] {
     color: var(--msui-logo-1);

@@ -16,7 +16,7 @@ import {
   valuePalettePropsFromSpec,
 } from '@molstar/core/util/color/value-palette';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
-import { DarkTokens, LightTokens, RowDatum } from '@molstar/seqx-core/render';
+import { DarkTokens, LightTokens, RowDatum } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import {
   builtInSchemes,

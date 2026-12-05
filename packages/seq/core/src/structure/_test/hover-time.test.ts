@@ -9,8 +9,8 @@
 // the parts and the units reached, one search a part and molecule; medium unbounded, a quick representative on 4,096), and a hover on an assembly of `maxUnits` units
 // gated to whole units (EC-167, heavy: the scale).
 
-import { positionCount, rangesLocation } from '@molstar/seqx-core/query';
-import { DefaultResolveConfig, resolveSpec } from '@molstar/seqx-core/resolve';
+import { positionCount, rangesLocation } from '@molstar/seq-core/query';
+import { DefaultResolveConfig, resolveSpec } from '@molstar/seq-core/resolve';
 import { itWithin, type Within } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { DefaultSyncLimits, toUnits } from '../units.js';

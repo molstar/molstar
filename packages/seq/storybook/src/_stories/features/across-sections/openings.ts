@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GrapeSection, PeachSection, ZoomedGrapeLocus, ZoomedLocus } from '@molstar/seqx-examples/across/views';
-import { goToLocus } from '@molstar/seqx-viewer/locus';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GrapeSection, PeachSection, ZoomedGrapeLocus, ZoomedLocus } from '@molstar/seq-examples/across/views';
+import { goToLocus } from '@molstar/seq-viewer/locus';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // Where the across-sections stories open, run once the view is placed (`exampleStory`'s `opening`).
 

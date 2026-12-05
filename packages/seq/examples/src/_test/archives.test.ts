@@ -5,9 +5,9 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { AssetsPort } from '@molstar/seqx-core/context';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { archiveReader, readArchive, SeqRuntime, writeArchive } from '@molstar/seqx-core/data';
+import type { AssetsPort } from '@molstar/seq-core/context';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { archiveReader, readArchive, SeqRuntime, writeArchive } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { ClinvarFile, ClinvarIndexFile, RecordedFiles } from '../genomes/files.js';
 import { recordedAssets } from '../recorded-pages.js';

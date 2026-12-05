@@ -5,12 +5,12 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { withAdapter } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { nodeAddress } from '@molstar/seqx-core/resolve';
-import { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';
-import { readChainTable } from '@molstar/seqx-examples/p53/structure-record';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { withAdapter } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { nodeAddress } from '@molstar/seq-core/resolve';
+import { MmcifRuntime } from '@molstar/seq-core/runtimes/mmcif';
+import { readChainTable } from '@molstar/seq-examples/p53/structure-record';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { ChainTable } from '../../support/fake-structure/chain-table.js';
 import type { FakeStructureViewer } from '../../support/fake-structure/fake-viewer.js';
 import { fakeStructureAdapter } from '../../support/fake-structure-adapter.js';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -19,7 +19,7 @@ export interface ExtensibilityStory {
 }
 
 class ExtensibilityRoot extends UiElement<ExtensibilityStory> {
-  static readonly tag = 'seqx-extensibility-root';
+  static readonly tag = 'seq-extensibility-root';
 
   protected render(story: ExtensibilityStory): HTMLElement {
     const root = document.createElement('div');

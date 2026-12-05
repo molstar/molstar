@@ -1,4 +1,4 @@
-## Seq* (next): track header lines
+## Seq*: track header lines
 
 - [Breaking] Track and section header lines in the label column: slots, state chips and a section's "n hidden" line,
   laid out in fixed columns, drawn, and hit as `header-slot`, `header-state`, `header-label` or `section-header`. The

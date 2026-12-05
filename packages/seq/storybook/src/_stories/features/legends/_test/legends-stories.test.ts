@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { legendTitle } from '@molstar/seqx-core/theme';
+import { legendTitle } from '@molstar/seq-core/theme';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { placementsOf, trackOf } from '../legends-compose.js';

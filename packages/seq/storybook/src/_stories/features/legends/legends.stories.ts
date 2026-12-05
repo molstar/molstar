@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { type ExampleView, FeatureViews } from '@molstar/seqx-examples';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { type ExampleView, FeatureViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { LegendPlacementsRoot } from './legends-root.js';
 

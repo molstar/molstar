@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location, LocationPart } from '@molstar/seqx-core/query';
+import type { Location, LocationPart } from '@molstar/seq-core/query';
 import type { AxisTransform } from './axis.js';
 import { grown, NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import { walkStripes } from './highlight-stripes.js';

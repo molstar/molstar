@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -193,15 +193,20 @@ export class StateObjectSelector<S extends StateObject = StateObject, T extends 
     if (!cell) {
       throw new Error(`Not created at all. Did you await/then the corresponding state update?`);
     }
-    if (cell.status === 'ok') return true;
+    // `ok` with no object: cleared below a Null object (reconcile.md §5): nothing to use
+    if (cell.status === 'ok') {
+      if (!cell.obj) throw new Error('No object: it is below a Null object.');
+      return true;
+    }
     if (cell.status === 'error') throw new Error(cell.errorText);
     if (cell.obj === StateObject.Null) throw new Error('The object is Null.');
     throw new Error(`Unresolved. Did you await/then the corresponding state update?`);
   }
 
+  /** Evaluated with an object: `ok` and an object that is not Null (a cell cleared below a Null object has none). */
   get isOk() {
     const cell = this.cell;
-    return cell && cell.status === 'ok' && cell.obj !== StateObject.Null;
+    return !!cell && cell.status === 'ok' && !!cell.obj && cell.obj !== StateObject.Null;
   }
 
   constructor(

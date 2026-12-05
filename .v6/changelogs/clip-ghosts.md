@@ -7,6 +7,3 @@
   points and lines whole by their centers. Over the illuminated image too.
 - `clipGhost` geometry param (on by default): an object opted out has no ghost (a membrane whose ghost would cover the
   view, solvent).
-- Prism: Ghost in the clipping section's Settings (`clipping.settings` `ghost`), what the cuts remove drawn as a faint
-  ghost; its color, opacity, edges and resolution below it while on (`ghostColor`, `ghostOpacity`, `ghostEdgeOpacity`,
-  `ghostResolution`).

@@ -13,7 +13,7 @@ import {
   type SeqTokenName,
   SeqTokenNames,
   type SeqTokens,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 
 // The browser's token table (core _spec "Render", Tokens; viewer _spec "Canvas2D backend", Tokens): the custom
 // properties `--msui-*` (`@molstar/ui`'s theme) and `--seq-*` (a host's data colors) of a root's computed style, as

@@ -9,11 +9,11 @@
 // standard components waits.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { evaluateQuery, rangesLocation } from '@molstar/seqx-core/query';
-import { projectRanges, resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveView } from '@molstar/seqx-core/view';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { evaluateQuery, rangesLocation } from '@molstar/seq-core/query';
+import { projectRanges, resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveView } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { layerSource } from '../layer-data.js';
 

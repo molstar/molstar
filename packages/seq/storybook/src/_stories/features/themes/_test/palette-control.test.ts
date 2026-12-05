@@ -7,14 +7,14 @@
 // The palette control ("Color ▸" in a track's menu): only where the layer reads a palette, one place (the menu), and a
 // palette change is a patch on the layer's own color: choosing the original entry again draws what was drawn, an undo too.
 
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { FeatureViews, P53Views } from '@molstar/seqx-examples';
-import { type HeadersBehavior, HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { FeatureViews, P53Views } from '@molstar/seq-examples';
+import { type HeadersBehavior, HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { openView } from '../../structure-link/_test/open.js';
-import type { UiHistory } from '@molstar/seqx-viewer/ui-history';
+import type { UiHistory } from '@molstar/seq-viewer/ui-history';
 
 let viewer: SeqViewer | undefined;
 afterEach(() => {

@@ -5,7 +5,7 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 
 // The view's folded track groups (_spec/README.md "ViewModel", Groups): each section's folded groups by id, session
 // state as a band's clade folds are (the clade folds' model, one model of folding), the groups' `collapsed` the opening

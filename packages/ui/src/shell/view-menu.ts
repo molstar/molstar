@@ -174,8 +174,8 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMe
   if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref) });
   for (const h of shell.layout.value.hidden) {
     const def = shell.view(h);
-    // An instance shows as itself (its key kept).
-    if (def) {
+    // An instance shows as itself (its key kept); an on-demand view is hidden until asked for, not by the person.
+    if (def && !def.onDemand) {
       items.push({
         id: `show:${h}`,
         label: t.showView(def.title),

@@ -12,8 +12,8 @@
 // ellipsis, the last numbers in a right gutter); the text figure only in text; one rows layer a section; a lazy
 // alignment's pins said, its sub-pixel band a neutral fill.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it, vi } from 'vitest';
 import { type Frame, type FrameInput, hitView, Renderer, recordDrawLists } from '../index.js';
 import type { RowsLay } from '../rows.js';

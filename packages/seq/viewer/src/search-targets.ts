@@ -9,12 +9,12 @@
 // their ranges the windows; a system no section shows only then). Letters through the store: a region asked by a want
 // of the search's own and waited for, never read as empty while pending (EC-169); a failed read is the target's issue.
 
-import type { Location } from '@molstar/seqx-core/query';
-import type { DataEntry, DataStore, LettersTable, Want } from '@molstar/seqx-core/data';
-import { LettersType } from '@molstar/seqx-core/render';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { LetterReader, SearchTarget } from '@molstar/seqx-core/search';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
+import type { Location } from '@molstar/seq-core/query';
+import type { DataEntry, DataStore, LettersTable, Want } from '@molstar/seq-core/data';
+import { LettersType } from '@molstar/seq-core/render';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { LetterReader, SearchTarget } from '@molstar/seq-core/search';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 
 /** A target and where its letters are read from. */
 export interface SearchTargetEntry extends SearchTarget {

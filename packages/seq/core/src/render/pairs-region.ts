@@ -7,8 +7,8 @@
 import { issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
 import type { CategoryColumn } from '@molstar/core/repr/tree';
-import type { PairsList, Want } from '@molstar/seqx-core/data';
-import type { AccessPlan, PairsData } from '@molstar/seqx-core/resolve';
+import type { PairsList, Want } from '@molstar/seq-core/data';
+import type { AccessPlan, PairsData } from '@molstar/seq-core/resolve';
 import {
   dataRegions,
   fittedLevel,
@@ -19,8 +19,8 @@ import {
   type TileRead,
 } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';
-import { withGenome } from '@molstar/seqx-core/resolve';
-import { sidedName } from '@molstar/seqx-core/data';
+import { withGenome } from '@molstar/seq-core/resolve';
+import { sidedName } from '@molstar/seq-core/data';
 import { PairDatum, type PairsPrep } from './pairs-lay.js';
 import type { PairsReadOptions } from './pairs-reader.js';
 

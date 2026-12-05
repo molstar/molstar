@@ -9,7 +9,7 @@
 // takes the whole band; the styles `tint`, `band` and `outline`; tracks, text lines and rings, canvas lists and SVG,
 // both themes.
 
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { type EmphasisHighlight, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

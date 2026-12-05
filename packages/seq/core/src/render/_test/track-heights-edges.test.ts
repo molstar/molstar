@@ -11,7 +11,7 @@
 // navigator's pictures, a leader from its item's lane.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   type Frame,
@@ -23,7 +23,7 @@ import {
   recordDrawLists,
 } from '../index.js';
 import { describeItems } from '../items.js';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import { settle } from './helpers.js';
 
 type Rows = { start: number[]; end: number[]; id: string[]; label?: string[] };

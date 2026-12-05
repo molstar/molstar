@@ -9,11 +9,11 @@
 // the card of an item with two images lists them ("2 places").
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { binPairs, type PairsList, type SeqData, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { type Location, location } from '@molstar/seqx-core/query';
-import { type Hit, hitView } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { binPairs, type PairsList, type SeqData, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { type Location, location } from '@molstar/seq-core/query';
+import { type Hit, hitView } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { describerFor } from '../describe.js';

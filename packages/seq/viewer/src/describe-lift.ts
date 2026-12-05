@@ -8,9 +8,9 @@
 // (the core's `regionProjector`), and a lifted item's strand as carried (turned by an inverted run), read from the
 // layer's rows: its far table's strand is the old assembly's.
 
-import type { LayerLayout, RangesLay } from '@molstar/seqx-core/render';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { RegionProjector, ResolvedView } from '@molstar/seqx-core/view';
+import type { LayerLayout, RangesLay } from '@molstar/seq-core/render';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { RegionProjector, ResolvedView } from '@molstar/seq-core/view';
 
 /** An item's places through a map read by region, when several. */
 export function liftPlaces(

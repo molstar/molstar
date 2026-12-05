@@ -11,8 +11,8 @@
 // label) is drawn in the layer's own band where the region really starts. A strip with none of its regions leaves its
 // band unused (text collapses it there). Its outline and title hit as the region's item.
 
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import { Cut } from './axis.js';
 import { Anchor, NoColor, type PassName, type PassWriter } from './draw-lists.js';
 import { beginItems, type ItemsBase, type ItemsPrep, itemHit, newItemsBase, readItems } from './items.js';

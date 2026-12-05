@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { WindowPart } from '@molstar/seqx-core/render';
+import type { WindowPart } from '@molstar/seq-core/render';
 
 // The cursor over a window's part (_spec/README.md "Composition", Navigators): the canvas's rails and the navigators
 // read it, so it is here, not with the navigators (a viewer that lists none draws rails).

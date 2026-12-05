@@ -9,7 +9,7 @@
 // density row, every lane inside the band (the lanes were centred by the one lane of the first frame, before any tile
 // arrived, and ran past the band's bottom).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import type { RangesLay } from '../index.js';

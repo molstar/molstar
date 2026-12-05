@@ -116,7 +116,7 @@ defineStyles('components/logo/wordmark.module.css', `@layer msui.components {
 
   .msui-logo-wordmark-wordmark:hover > & {
     opacity: 1;
-    transition-duration: .2s;
+    transition-duration: var(--msui-motion-base);
   }
 }
 

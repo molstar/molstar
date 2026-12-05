@@ -8,8 +8,8 @@
 // `cursor-moves.ts` (internal); the provider gives them the last frame's layout, which its rows and a grid's y read.
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import type { AddressModel, SelectionModel, SpecModel, ViewModel } from '@molstar/seqx-viewer/models';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import type { AddressModel, SelectionModel, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
 import { createCursor } from './cursor-moves.js';
 
 /** The section a key acts on when there is no cursor yet (the one under the pointer, else the first). */

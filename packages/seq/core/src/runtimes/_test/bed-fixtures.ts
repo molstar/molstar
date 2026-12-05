@@ -13,7 +13,8 @@ import {
   memoryRanges,
   tabixIndex,
 } from '@molstar/test-harness/genome/bgzf-writer';
-import type { AssetReader, RegionAnswer } from '../../data/protocol.js';
+import type { AssetReader } from '@molstar/core/util/assets-policy';
+import type { RegionAnswer } from '../../data/protocol.js';
 
 // The BED family's generated files (seeded, on core's PCG) and what the tests share over them: BED with BED12 blocks,
 // names that repeat, strands and scores; bedGraph; BEDPE; each bgzipped and tabix-indexed by the shared test-only

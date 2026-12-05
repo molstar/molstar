@@ -8,6 +8,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { until } from '@molstar/test-harness/wait';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandDefinition } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
@@ -20,7 +21,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function setup(extra = 0) {
+function setup(extra = 0, passThrough = false) {
   const ran: string[] = [];
   const command = (id: string, title: string, category: string): CommandDefinition<object> => ({
     id,
@@ -40,7 +41,7 @@ function setup(extra = 0) {
   const opener = document.createElement('button');
   document.body.append(opener);
   opener.focus();
-  const t = mount({ manager: m, onClose: () => t.dispose() });
+  const t = mount({ manager: m, passThrough, onClose: () => t.dispose() });
   return { m, ran, opener, t };
 }
 
@@ -83,11 +84,9 @@ describe('the command menu’s accessibility', () => {
     const status = t.container.querySelector('[role=status]')!;
     expect(status.getAttribute('aria-live')).toBe('polite');
     t.type('cartoon');
-    await new Promise((r) => setTimeout(r, 450));
-    expect(status.textContent).toBe('1 result');
+    await until(() => expect(status.textContent).toBe('1 result'));
     t.type('zzzz');
-    await new Promise((r) => setTimeout(r, 450));
-    expect(status.textContent).toBe('Nothing matches.');
+    await until(() => expect(status.textContent).toBe('Nothing matches.'));
     expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
   });
 
@@ -101,6 +100,20 @@ describe('the command menu’s accessibility', () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
     t.key('Escape', {}, document.activeElement!);
     expect(t.closed()).toBe(1);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('under `passThrough` is not modal: no aria-modal, Tab leaves it, and closing from the body gives the focus back', async () => {
+    const { t, opener } = setup(0, true);
+    await tick();
+    const dialog = t.container.querySelector('[role=dialog]')!;
+    expect(dialog.hasAttribute('aria-modal')).toBe(false);
+    expect(document.activeElement).toBe(t.input());
+    expect(t.key('Tab').defaultPrevented).toBe(false);
+    // a press on what is behind (the canvas) leaves the focus on the page's body
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    t.dispose();
     expect(document.activeElement).toBe(opener);
   });
 

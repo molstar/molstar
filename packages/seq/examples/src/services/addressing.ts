@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { printLink } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { printLink } from '@molstar/seq-core/query';
 import { compose, type ComposedOptions, Entry, structureSection, unitAddress } from './composed.js';
 
 // Addressing, with a structure beside the view: a short text whose links act on

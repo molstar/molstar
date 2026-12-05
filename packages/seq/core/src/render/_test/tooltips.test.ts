@@ -10,9 +10,9 @@
 // yet come (EC-257); values escaped, the parse cleaned, Seq*'s own links alone (EC-256); MVS's schemas as `elements`
 // forms, a row's other columns ignored (EC-252); addresses located by the caller.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { openModel } from '../export.js';
 import { renderSvg } from '../render-svg.js';

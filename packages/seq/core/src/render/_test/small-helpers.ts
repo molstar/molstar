@@ -8,9 +8,9 @@
 // point of a track.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore, type FormatRuntime } from '@molstar/seqx-core/data';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { DataStore, type FormatRuntime } from '@molstar/seq-core/data';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import {
   attachSources,
   bundledTextMetrics,

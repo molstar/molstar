@@ -13,6 +13,7 @@ export const classes = {
   'caption': 'msui-legend-caption',
   'dot': 'msui-legend-dot',
   'ends': 'msui-legend-ends',
+  'fold': 'msui-legend-fold',
   'item': 'msui-legend-item',
   'label': 'msui-legend-label',
   'legend': 'msui-legend-legend',
@@ -23,6 +24,7 @@ export const classes = {
   'slot': 'msui-legend-slot',
   'swatch': 'msui-legend-swatch',
   'title': 'msui-legend-title',
+  'titleText': 'msui-legend-titleText',
 } as const;
 
 defineStyles('components/legend/legend.module.css', `@layer msui.components {
@@ -37,7 +39,38 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 
 .msui-legend-title {
   color: var(--msui-text-muted);
+  font: inherit;
   font-weight: var(--msui-weight-strong);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+  align-self: start;
+  align-items: center;
+  gap: var(--msui-space-1);
+  background: none;
+  border: 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  display: inline-flex;
+}
+
+.msui-legend-titleText {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.msui-legend-fold {
+  --msui-icon-size: var(--msui-icon-sm);
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+  flex: none;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
 }
 
 .msui-legend-item {

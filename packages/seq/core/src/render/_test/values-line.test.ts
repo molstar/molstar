@@ -9,7 +9,7 @@
 // two positions, the area under it; the same over a tile edge, at the device-column step, and on a reversed, collapsed
 // axis.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DrawLists, LightTokens, type ValuesLay, ValuesType } from '../index.js';
 import { BigRuntime, conservation, GENE_EXONS, GENE_LENGTH, geneLetters, P53, seeded } from './fixtures.js';

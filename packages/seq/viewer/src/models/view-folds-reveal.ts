@@ -7,7 +7,7 @@
 // What a reveal reads of the folded groups (_spec/README.md "ViewModel", Groups): loaded through `groups-door.ts` the
 // first time a spec holds a section with a group, so a viewer that never shows one holds none of it.
 
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import { groupIdOf } from './view-folds.js';
 
 /**

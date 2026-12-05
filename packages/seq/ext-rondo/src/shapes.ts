@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type LayoutContext, TakenLabels } from '@molstar/seqx-core/extension';
+import { type LayoutContext, TakenLabels } from '@molstar/seq-core/extension';
 import { ColorMode } from './colour.js';
 import type { RondoConfig } from './config.js';
 import { addArc, addCubic, grow, type RibbonFrame, ribbonCorners } from './geometry.js';

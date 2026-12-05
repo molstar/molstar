@@ -6,8 +6,8 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { Node } from '@molstar/core/repr/tree';
-import { cellsSource, type FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { cellsSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // A synthetic alignment of any number of rows (300 columns), its rows made by index, and a spec of its rows layer: the
 // rows' time and allocation cases share it.

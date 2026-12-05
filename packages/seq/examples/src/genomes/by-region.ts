@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { HlaName } from './generate/assemblies.js';
 import { type Files, fileSource, GenomesFiles, LettersA, LettersFormat } from './toys.js';
 

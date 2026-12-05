@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-viewer/models: the DOM-free models (_spec/README.md).
+// @molstar/seq-viewer/models: the DOM-free models (_spec/README.md).
 
 export * from './address.js';
 export * from './axis.js';
@@ -13,4 +13,5 @@ export * from './projection.js';
 export * from './selection.js';
 export * from './spec.js';
 export * from './store.js';
+export * from './unobserved.js';
 export * from './view.js';

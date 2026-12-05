@@ -7,9 +7,10 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { observeResize, setStyle, uniqueId } from '../../dom/index.js';
+import { setStyle, uniqueId } from '../../dom/index.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { classes } from './_generated/choices.module.css.js';
+import { evenColumns } from './even-columns.js';
 import { radioGroup } from './radio-group.js';
 
 export interface Choice {
@@ -20,6 +21,17 @@ export interface Choice {
   title?: string;
   /** Not available now: greyed, not picked, skipped by the arrows; a string says why (its tooltip). */
   disabled?: boolean | string;
+}
+
+/** A fixed count of columns, or steps by the row's width (`[fromPx, columns]`, ascending). */
+export type ChoiceColumns = number | readonly (readonly [fromPx: number, columns: number])[];
+
+/** The columns for a row this wide: a count as it is; steps, the last one the width reaches (else the first). */
+export function columnsAt(columns: ChoiceColumns, width: number): number {
+  if (typeof columns === 'number') return columns;
+  let n = columns[0]?.[1] ?? 1;
+  for (const [from, c] of columns) if (width >= from) n = c;
+  return n;
 }
 
 export interface ChoicesProps {
@@ -36,9 +48,10 @@ export interface ChoicesProps {
   iconOnly?: boolean;
   /**
    * This many equal columns, wrapping into more rows; by default as many as fit, each at least as wide as the widest
-   * choice (labels are never cut: the row wraps instead).
+   * choice (labels are never cut: the row wraps instead). By width: `[fromPx, columns]` steps, the last whose `fromPx`
+   * the row's width reaches (`[[0, 2], [360, 4]]`: two columns when narrow, four from 360 px).
    */
-  columns?: number;
+  columns?: ChoiceColumns;
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
   class?: string;
@@ -89,27 +102,21 @@ export function Choices(props: ChoicesProps) {
 
   const row = (
     <div
-      ref={(el: HTMLElement) => {
-        // Equal columns at least as wide as the widest choice's content (a UI label is never cut, styles §2): the row's
-        // minimum column, measured from the contents (their intrinsic width: the row's own width does not change it),
-        // when it is first laid out and on each resize after (a font that loads late).
-        observeResize(el, () => {
-          let widest = 0;
-          for (const b of buttons) {
-            const content = b.firstElementChild as HTMLElement;
-            const pad = Number.parseFloat(getComputedStyle(b).paddingInlineStart) * 2;
-            widest = Math.max(widest, Math.ceil(content.getBoundingClientRect().width + pad));
-          }
-          if (widest > 0) setStyle(el, '--msui-choices-min', `${widest}px`);
-        });
-      }}
+      ref={(el: HTMLElement) =>
+        // Equal columns at least as wide as the widest choice's content (a UI label is never cut, styles §2), and with
+        // steps, the columns by the row's own width at each resize.
+        evenColumns(el, buttons, '--msui-choices-min', () => {
+          if (props.columns !== undefined && typeof props.columns !== 'number')
+            setStyle(el, '--msui-choices-columns', String(columnsAt(props.columns, el.clientWidth)));
+        })
+      }
       class={classes.row}
       role={single ? 'radiogroup' : 'group'}
       aria-labelledby={labelId}
       aria-label={labelId ? undefined : props['aria-label']}
       data-icons={iconOnly ? '' : undefined}
       data-columns={props.columns ? '' : undefined}
-      style={props.columns ? { '--msui-choices-columns': String(props.columns) } : undefined}
+      style={props.columns ? { '--msui-choices-columns': String(columnsAt(props.columns, 0)) } : undefined}
       onKeyDown={single ? (e: KeyboardEvent) => onKey?.(e) : undefined}
     >
       {choices.map(choice)}

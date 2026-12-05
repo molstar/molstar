@@ -10,6 +10,9 @@
   /* A view's padding at its sides (styles §8.2): its blocks (sections' wells, a form, rows) sit this far from its edges,
      and pad the rest of their own inset inside. */
   --msui-view-pad: 6px; /* off-grid: between a surface pad (4, cramped against the edges) and two units (8, loose) */
+  /* A list that fills the view (`ScrollArea`'s and `Tree`'s `edge`) reaches through the view's padding, not a surface
+     pad's: its scroll viewport ends on the frame's edge and its bar sits in the side padding (shell §3.1). */
+  --msui-scroll-edge: var(--msui-view-pad);
 
   display: flex;
   /* It fills its place, whatever lays that out (a window, a card, a page, a modal: flex rows). */
@@ -27,6 +30,8 @@
    ends where a section's chevron and a field's chevron do). 32 high, or a rail button tall beside the rail
    (`data-head="rail"`), so the content starts where the rail's first button ends. */
 .header {
+  /* A container: a narrow header lets its kind word go before the title fades (styles §8.3). */
+  container: msui-view-header / inline-size;
   display: flex;
   flex: none;
   align-items: center;
@@ -36,9 +41,32 @@
   padding-inline: calc(var(--msui-view-pad) + var(--msui-inner));
   min-width: 0;
 
+  /* Beside the rail (shell §3.1): the rail's padding above, then a row as tall as a rail item, so the title, the
+     actions and ✕ are centred on the rail's first item (`--msui-shell-head-inset`, `--msui-shell-head-row`). */
   &[data-head="rail"] {
+    box-sizing: border-box;
     height: var(--msui-shell-head, var(--msui-header));
+    padding-top: var(--msui-shell-head-inset, 0px);
   }
+}
+
+/* A header that stays while its body scrolls (`PinnedHeader`, shell §3.1): the header outside the scrolling element. */
+.pinned {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pinnedHeader {
+  flex: none;
+  min-width: 0;
+}
+
+.pinnedBody {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .title {
@@ -64,6 +92,17 @@
   overflow: visible;
   mask-image: none;
   animation: none;
+}
+
+/* What kind of thing the view shows (`kind`): muted, regular, whole, a unit before the actions (the header's gap) and a
+   unit more after the title; in a narrow header it goes before the title fades. */
+.kind {
+  flex: none;
+  padding-inline: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  white-space: nowrap;
 }
 
 .actions {
@@ -107,6 +146,18 @@
   }
 }
 
+/* A stacked part (`ViewPart`, styles §8.4): its content's height, shrinking to scroll; `fill` all the room. */
+.part {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  &[data-view-part="fill"] {
+    flex: 1 1 0;
+  }
+}
+
 .bodyContent {
   display: flex;
   flex-direction: column;
@@ -127,18 +178,30 @@
   min-width: 0;
 }
 
-/* A view that fills the body and scrolls its own parts (a virtual list, a plot). */
+/* A view that fills the body and scrolls its own parts (a virtual list, a plot), padded as a scrolling body is
+   (`.bodyContent`): its rows sit on the same column as every other view's (styles §8.3). */
 .fill {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+  padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
+
+  /* A fill view that holds frames (a tree over an inspector) leaves its box to them: each pads its own sides once, so
+     its content is on the view's column and its trailing column, and its scroll area reaches the view's edge with the
+     scrollbar in the side padding, never over the rows (styles §8.3). */
+  &:has(.frame) {
+    padding: 0;
+  }
 }
 
+/* Its parts (a toolbar, the list that scrolls) two units apart, as a stack's blocks: a hovered or picked row never
+   touches the control above it (styles §8.3). */
 .fillHost {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: var(--msui-space-2);
   min-height: 0;
 }
 
@@ -158,6 +221,25 @@
   &[data-gap="sections"] {
     gap: var(--msui-space-1);
   }
+
+  /* A stack inside a stack takes its content's height: only the outermost fills the body. Two growing siblings would
+     split the free space, so a section header below one would sit lower while its fold is closed and jump up when it
+     opens (styles §8.3). */
+  & .stack {
+    flex-grow: 0;
+  }
+
+  /* A strip (a `Segmented`, a `Swatches`: `data-strip`) is a block too: at the inset, as the forms and rows around it,
+     so a section's strips, forms and footer share one left edge (styles §8.3). */
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
+  /* A bare field (a `TextInput`, a name to type) is a block as well: its box on the inset, as a strip's well is (styles
+     §8.2); a field that pads its own text against the edge is a `ViewToolbar`'s (a search). */
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
 }
 
 /* Tools for the whole view: a row high, its text at the inset (the surface pad is the body's). */
@@ -170,12 +252,39 @@
 
   /* A field at an end (a search) pads its own text: its box sits at the block edge, lined up with the sections'
      wells, and its text lands on the text column (styles §8.2). */
-  &:has(> input:first-child) {
+  &:has(> :is(input, textarea):first-child) {
     padding-inline-start: 0;
   }
 
-  &:has(> input:last-child) {
+  /* So does a labelled button at its start (Preset): its box at the edge, its icon on the text column, over the rows'
+     icons. An icon-only button keeps the inset: its box is the icon's, as the header's buttons. */
+  &:has(> button:first-child:not([data-icon-only])) {
+    padding-inline-start: 0;
+  }
+
+  /* A labelled button's icon in a row's icon slot (`--msui-icon-slot`), the icon centred in it: the toolbar's first
+     icon and the tree's chevrons under it share a centre line, and its label starts on the rows' text column (styles §5,
+     icon slots). Why: a 12px icon at the slot's start sat left of the rows' 16px slots (the author: "the chevron on the
+     left and the button icon over it should also line up"). */
+  & > button:not([data-icon-only]) > :global(.msui-button-icon) {
+    justify-content: center;
+    inline-size: var(--msui-icon-slot);
+  }
+
+  &:has(> :is(input, textarea):last-child) {
     padding-inline-end: 0;
+  }
+
+  /* A field takes the room the tools leave, as given: no wrapper (a wrapper would hide it from the rules above). */
+  & > :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* A field of several lines (a console's composer) grows the toolbar; its tools stay at its last line, where the
+     caret usually is, on the trailing column (styles §8.2). */
+  &:has(> textarea) {
+    align-items: end;
   }
 }
 
@@ -205,6 +314,17 @@
   min-height: var(--msui-row);
   padding-inline: var(--msui-inner);
   color: var(--msui-danger);
+
+  /* The message takes the room the action leaves and wraps, a long word (a URL) too: the action stays in the view. */
+  & > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & > :not(span, svg) {
+    flex: none;
+  }
 }
 
 .footer {
@@ -246,10 +366,142 @@
   color: var(--msui-text-muted);
 }
 
+/* An expanded row (`size: 'lg'`, styles §8.5): two rows high, a media slot (64 × 44: a picture at its aspect, the
+   small radius, kept when empty so every name starts on one column) in place of the icon slot, the label over the
+   description, each one line and fading where it is cut off; what trails stays centred on the trailing column. */
+/* A row whose plain-ness is a state (`ViewRow`'s `plain`): plain, as `.msui-row-plain` (no slot, its text at the inset). */
+.row[data-plain] {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  & > .msui-slot {
+    display: none;
+  }
+}
+
+.row[data-size="lg"] {
+  --msui-row-media-width: calc(16 * var(--msui-unit)); /* 64 */
+  --msui-row-media-height: calc(11 * var(--msui-unit)); /* 44: the picture's aspect (10 : 7) */
+
+  grid-template-columns: var(--msui-row-media-width) minmax(0, 1fr) auto;
+  height: calc(2 * var(--msui-row));
+
+  &.msui-row-plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  & > .msui-slot {
+    width: var(--msui-row-media-width);
+    height: var(--msui-row-media-height);
+    overflow: hidden;
+    border-radius: var(--msui-radius-sm);
+
+    /* A picture fills it (an icon keeps its size, centred); a drawn one (an SVG) sizes itself to 100%. */
+    & > :is(img, canvas, video) {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* No picture: a tile in its place (`data-media-placeholder`), what it stands for centred (a number, an icon), so
+       a list of rows without pictures reads as one with them, not as an empty column. */
+    & > [data-media-placeholder] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      background: var(--msui-surface-sunken);
+      color: var(--msui-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  & .rowText {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  & .rowLabel,
+  & .rowDescription {
+    flex: none;
+  }
+}
+
+/* A row's own content (`content`): it fills the text column and shrinks with it; what is in it keeps the row's height
+   and leaves the sides to the row (a playback bar drops its own). */
+.rowContent {
+  /* A container, so what is in it can drop its least needed parts where the column is narrow (a playback bar). */
+  container: msui-row-content / inline-size;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+
+  & > * {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding-inline: 0;
+  }
+}
+
 .rowTrailing {
   display: flex;
   align-items: center;
   gap: var(--msui-space-1);
+}
+
+/* A list's rows (Cuts, Measurements, Snapshots, layers) show their actions always; a dense tree's rows (a `Tree`'s
+   `treeitem`: Scene, the state tree) show them on the row's hover or keyboard focus (styles §8.5): idle, a tree reads as
+   its things. They keep their place (opacity only), so nothing moves when they show. A control that says a state of the
+   row (an eye showing it is hidden) carries `data-row-state` and always shows, as does one whose menu is open, and the
+   picked row's; the hover reveal is a fine pointer's only: without hover or with a coarse pointer (touch) all show.
+   What a popover or a menu opened from the row holds is not the row's action: it is drawn in the row's slot but always
+   shows (a color picker's swatches went blank once the pointer left the row or the row was drawn again after a pick). */
+.row[role="treeitem"]
+  .rowTrailing
+  :is(button, [role="button"]):not([data-row-state], .rowTrailing :is([role="dialog"], [role="menu"]) *) {
+  opacity: 0;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  .row:is(:hover, :focus-within, [aria-selected="true"]) &,
+  &[aria-expanded="true"],
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    opacity: 1;
+  }
+}
+
+/* A row that is an item to pick or press (a listbox's option, a check, a row with its own focus) hovers and is picked as
+   a tree row is (the tree's `.item`), so a list and a tree look the same (styles §8.5); picked is the selected fill only,
+   no accent edge and no box. A row of facts (no role, no focus) does neither: it is not an item. */
+.row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex]) {
+  cursor: default;
+
+  &:hover:not([aria-disabled="true"]) {
+    background: var(--msui-control-hover);
+  }
+}
+
+/* A row that is a press it cannot be now (Measure's kind needing more points): greyed as a menu's row is, no hover; its
+   description says why (styles §8.5). */
+.row[aria-disabled="true"] {
+  color: var(--msui-text-subtle);
+
+  .rowDescription {
+    color: var(--msui-text-subtle);
+  }
+}
+
+.row[aria-selected="true"],
+.row[aria-selected="true"]:hover {
+  background: var(--msui-control-active);
 }
 
 .heading {
@@ -259,4 +511,81 @@
   font-size: var(--msui-text-xs);
   font-weight: var(--msui-weight-strong);
   line-height: var(--msui-leading-xs);
+}
+
+@container msui-view-header (width < 240px) {
+  .kind {
+    display: none;
+  }
+}
+
+/* A row's options under it (`RowOptions`, styles §8.5): a well a form level in from the row's start, a unit under the
+   row and two over the next; on the panel the sunken surface, in a section's well the panel's surface. A form in it
+   keeps the section's value column: its box back at the section's edge, its labels a level in. */
+.rowOptions {
+  display: grid;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  margin-block: var(--msui-space-1) var(--msui-space-2);
+  margin-inline: var(--msui-form-indent) var(--msui-inner);
+  padding-block: var(--msui-space-1);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-surface-sunken);
+
+  :where([data-variant="well"][data-open]) & {
+    background: var(--msui-surface);
+  }
+
+  & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
+  & > :where(div:not([class])) > .msui-params-params-form-form {
+    --msui-params-level: 1;
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+    margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+
+  & > :where(.msui-params-params-form-group) > * {
+    --msui-params-level: 1;
+  }
+  /* A concise fold in it (a cut's Position and size): its form two levels in, still on the section's column. */
+  &
+    [data-variant="concise"][data-open]
+    > [role="region"]
+    > :where(.msui-params-params-form-form, .msui-params-params-form-group),
+  & [data-variant="concise"][data-open] > [role="region"] > :where(div:not([class])) > .msui-params-params-form-form {
+    --msui-params-level: 2;
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(4 * var(--msui-form-indent)));
+    margin-inline: calc(-2 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+}
+
+/* A narrow form in a row's options (its labels over their values, each value at its label's level: params-form):
+   the values' end inside the well. */
+@container (width < 220px) {
+  .rowOptions :where(.msui-params-params-form-control) {
+    margin-inline-end: var(--msui-inner);
+  }
+}
+
+/* A row's "…" (`RowMore`, styles §10): its slot kept when the row has no menu, so the eye before it keeps its column. */
+.more {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+}
+
+/* A search or filter field leading a view's scrolling body (Settings' search; any view's toolbar that starts with a
+   field): it stays at the top while the content scrolls under it (styles §10), on the view's surface. */
+.bodyContent .toolbar:first-child:has(> input) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--msui-surface);
+}
+
+/* Such a body fades its bottom edge only: the field sits at the top, where the fade would dim it. */
+/* (`:has` does not nest: the field as the toolbar's first child) */
+.body:has(.bodyContent .toolbar:first-child > input:first-child) > * {
+  animation-name: msui-fade-scroll-bottom;
+  animation-range: calc(100% - 24px) 100%;
 }
