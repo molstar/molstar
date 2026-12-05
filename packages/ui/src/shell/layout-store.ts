@@ -8,9 +8,11 @@ import { batch, type State } from '@molstar/core/reactive';
 import {
   allGroups,
   defaultLayout,
+  findView,
   type Refusal,
   type MoveRules,
   removeView,
+  setHidden,
   setRail,
   type ShellLayout,
   unfoldStranded,
@@ -42,6 +44,9 @@ export interface LayoutStoreHost {
 export function defaultLayoutOf(layouts: readonly NamedLayout[] | undefined): ShellLayout {
   return validateLayout(layouts?.[0]?.layout) ?? defaultLayout();
 }
+
+/** A default layout as a reset starts from it: its windows closed, nothing hidden (their views go home). */
+const resetBase = (l: ShellLayout): ShellLayout => ({ ...l, windows: [], hidden: [] });
 
 /** Whether a write changed what a layout keeps (`save`'s value; the ids of nodes aside). */
 const kept = (host: LayoutStoreHost) => JSON.stringify(host.sizing.persisted(host.layout.value));
@@ -105,14 +110,26 @@ export class LayoutStore {
     return { refused: 'unchanged' };
   }
 
-  /** The default layout: every view at its home, nothing hidden, windows closed, the rail shown. */
-  reset(): void {
+  /**
+   * The default layout written (`layouts[0]`, else the shell's): every registered view at its place in it (the ones it
+   * lacks, late ones included, at their homes), nothing hidden but the on-demand views, no window, the rail shown. The
+   * person's is refused while locked, a reset of a layout already so is `unchanged`.
+   */
+  reset(rules: MoveRules): Refusal | undefined {
+    if (rules.locked) return { refused: 'layoutLocked' };
     const h = this.#host;
+    const before = h.layout.value;
+    const was = kept(h);
     batch(() => {
       h.forgetSession();
       h.sizing.reset();
-      const l = placeMissing(h.placement, this.#default, h.views());
+      const views = h.views();
+      let l = placeMissing(h.placement, resetBase(this.#default), views);
+      for (const d of views) if (d.onDemand && findView(l, d.id)) l = setHidden(l, d.id, true);
       h.setLayout(h.embedded() ? setRail(l, false) : l);
     });
+    if (kept(h) !== was) return undefined;
+    h.setLayout(before);
+    return { refused: 'unchanged' };
   }
 }

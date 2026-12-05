@@ -576,8 +576,54 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
     s.registerViews(defs());
     return s;
   };
+  // a layout with a window and a hidden view, to start from
+  const floating = arrangement((s) => {
+    s.float('notes');
+    s.close('layers');
+  });
   const kept = (s: ShellModel) => JSON.stringify(s.save());
   const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!.group.id;
+
+  describe('resetLayout', () => {
+    it('writes the default layout (the first named one), keeping late views at their homes; the person’s is one undo step', () => {
+      const s = withLayouts({ layouts: [layouts[1], layouts[0]] });
+      s.registerViews([view('late', { order: 9 })]);
+      s.applyLayout('default');
+      s.close('notes', { by: 'person' });
+      s.float('home', undefined, { by: 'person' });
+      const arranged = kept(s);
+      expect(s.resetLayout({ by: 'person' })).toBeUndefined();
+      expect(groupOf(s, 'layers')).not.toBe(RightGroup);
+      expect(groupOf(s, 'late')).toBe(RightGroup);
+      expect(s.layout.value.hidden).toEqual([]);
+      expect(s.layout.value.windows).toEqual([]);
+      expect(s.undoLayout()).toBe(true);
+      expect(kept(s)).toBe(arranged);
+    });
+
+    it('closes the windows and shows what was hidden, as the shell’s own default does', () => {
+      const s = withLayouts({ layouts: [{ id: 'floating', label: 'Floating', layout: floating }] });
+      expect(s.layout.value.windows.length).toBe(1);
+      s.resetLayout();
+      expect(s.layout.value.windows).toEqual([]);
+      expect(s.layout.value.hidden).toEqual([]);
+      expect(groupOf(s, 'notes')).toBe(RightGroup);
+    });
+
+    it('never clears the person’s steps, is refused while locked for the person and as it already is', () => {
+      const s = withLayouts();
+      expect(s.resetLayout({ by: 'person' })).toEqual({ refused: 'unchanged' });
+      expect(s.canUndoLayout.value).toBe(false);
+      s.move('notes', { kind: 'float', rect: { x: 0, y: 0, width: 300, height: 200 } }, { by: 'person' });
+      s.locked.set(true);
+      const l = s.layout.value;
+      expect(s.resetLayout({ by: 'person' })).toEqual({ refused: 'layoutLocked' });
+      expect(s.layout.value).toBe(l);
+      expect(s.resetLayout()).toBeUndefined();
+      s.locked.set(false);
+      expect(s.canUndoLayout.value).toBe(true);
+    });
+  });
 
   describe('applyLayout', () => {
     it('lists the layouts, the first the default the shell starts from', () => {

@@ -372,8 +372,8 @@ export class ShellModel {
   }
 
   /** Back to the default layout (shell §2, Reset; the person's: not while locked). */
-  resetLayout(options?: ActOptions): void {
-    this.#act(options, () => this.#store.reset(), true);
+  resetLayout(options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#store.reset(rules));
   }
 
   // ---------------------------------------------------------------------------------------------------------------
