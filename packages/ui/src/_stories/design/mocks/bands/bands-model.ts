@@ -49,7 +49,11 @@ export interface BandData {
   readonly where: 'band' | 'off';
   /** What its content measures across its edge (px: the fitter's answer, `setFitter`). */
   readonly content: number;
+  /** `over`: on the content, insetting the free rectangle; `push`: a pane at that edge, the canvas's box shrinking. */
+  readonly mode: Mode;
 }
+
+export type Mode = 'over' | 'push';
 
 /** Where one band lies, in the main area's px. */
 export interface BandBox {
@@ -67,7 +71,8 @@ export interface BandsLayout {
   readonly bands: Readonly<Record<string, BandBox>>;
 }
 
-export type BandDef = Omit<BandData, 'where' | 'edges' | 'refuse'> & {
+export type BandDef = Omit<BandData, 'where' | 'edges' | 'refuse' | 'mode'> & {
+  readonly mode?: Mode;
   readonly edges?: readonly Edge[];
   readonly refuse?: string;
   readonly where?: 'band' | 'off';
@@ -88,7 +93,7 @@ export class BandsModel {
 
   constructor(defs: readonly BandDef[]) {
     this.#bands = new State<readonly BandData[]>(
-      defs.map((d) => ({ edges: ['top', 'bottom'], refuse: '', where: 'band', ...d }) as BandData),
+      defs.map((d) => ({ edges: ['top', 'bottom'], refuse: '', where: 'band', mode: 'over', ...d }) as BandData),
     );
     this.bands = this.#bands;
     this.area = this.#area;
@@ -143,6 +148,11 @@ export class BandsModel {
     }
   }
 
+  /** Over the content or pushing it (the band's menu, its switch). */
+  setMode(id: string, mode: Mode): void {
+    this.#write(id, { mode });
+  }
+
   /** Removed: off the content; Put back lays it at its edge again. */
   remove(id: string): void {
     this.#write(id, { where: 'off' });
@@ -162,40 +172,59 @@ export class BandsModel {
   }
 
   #layout(bands: readonly BandData[], area: { width: number; height: number }): BandsLayout {
-    const box: Rect = { x: 0, y: 0, width: area.width, height: area.height };
     const out: Record<string, BandBox> = {};
-    // Over the content: each edge's stack from the box's edge inward; across bands take the box's width, upright ones
-    // the height between the across stacks (the choice the mock makes for the corners).
-    const inset = { top: 0, right: 0, bottom: 0, left: 0 };
     const placed = bands.filter((b) => b.where === 'band');
-    for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
-      for (const b of placed.filter((x) => x.edge === edge)) {
+    // Pushing: panes from the main area's edges, the canvas's box ending where they begin; then over the content: from
+    // the box's edges inward, insetting the free rectangle (the pushing ones are nearest the edge: the mock's choice).
+    const whole: Rect = { x: 0, y: 0, width: area.width, height: area.height };
+    const box = this.#stack(
+      placed.filter((b) => b.mode === 'push'),
+      whole,
+      area,
+      out,
+    );
+    const free = this.#stack(
+      placed.filter((b) => b.mode === 'over'),
+      box,
+      area,
+      out,
+    );
+    return { area, box, free, bands: out };
+  }
+
+  /** Lays `bands` from `within`'s edges inward, each edge's stack in order; returns what is left of `within`. */
+  #stack(
+    bands: readonly BandData[],
+    within: Rect,
+    area: { width: number; height: number },
+    out: Record<string, BandBox>,
+  ): Rect {
+    // Across bands take the whole width; upright ones the height between the across stacks (the mock's corners).
+    const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const edge of Edges) {
+      for (const b of bands.filter((x) => x.edge === edge)) {
         const size = this.sizeOf(b, area);
         const at = inset[edge];
+        const { x, y, width, height } = within;
+        const mid = height - inset.top - inset.bottom;
         const rect: Rect =
           edge === 'top'
-            ? { x: box.x, y: box.y + at, width: box.width, height: size }
+            ? { x, y: y + at, width, height: size }
             : edge === 'bottom'
-              ? { x: box.x, y: box.y + box.height - at - size, width: box.width, height: size }
+              ? { x, y: y + height - at - size, width, height: size }
               : edge === 'left'
-                ? { x: box.x + at, y: box.y + inset.top, width: size, height: box.height - inset.top - inset.bottom }
-                : {
-                    x: box.x + box.width - at - size,
-                    y: box.y + inset.top,
-                    width: size,
-                    height: box.height - inset.top - inset.bottom,
-                  };
+                ? { x: x + at, y: y + inset.top, width: size, height: mid }
+                : { x: x + width - at - size, y: y + inset.top, width: size, height: mid };
         out[b.id] = { rect, size };
         inset[edge] += size;
       }
     }
-    const free: Rect = {
-      x: box.x + inset.left,
-      y: box.y + inset.top,
-      width: Math.max(0, box.width - inset.left - inset.right),
-      height: Math.max(0, box.height - inset.top - inset.bottom),
+    return {
+      x: within.x + inset.left,
+      y: within.y + inset.top,
+      width: Math.max(0, within.width - inset.left - inset.right),
+      height: Math.max(0, within.height - inset.top - inset.bottom),
     };
-    return { area, box, free, bands: out };
   }
 }
 

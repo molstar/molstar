@@ -13,11 +13,11 @@ import {
   openMenuBelow,
 } from '../../../../components/context-menu/context-menu.js';
 import { Segmented } from '../../../../components/segmented/segmented.js';
-import { type Child, For, observeResize } from '../../../../dom/index.js';
+import { type Child, For, Show, bind, observeResize } from '../../../../dom/index.js';
 import { Stage } from '../../../../stage/stage.js';
 import { StageModel } from '../../../../stage/stage-model.js';
 import { ColourBarContent, ScaleContent, TrackContent } from './band-content.js';
-import { type BandsModel, Edges, type Rect, across } from './bands-model.js';
+import { type BandsModel, type Edge, Edges, type Mode, type Rect } from './bands-model.js';
 import { ShapesCanvas } from './canvas.js';
 
 // The demo: a fake shell (a side panel of views not placed, the main area) around a `Stage` of shapes, and the bands
@@ -57,6 +57,18 @@ export function BandsDemo(props: BandsDemoProps) {
   const off = derive(model.bands, (bs) => bs.filter((b) => b.where === 'off').map((b) => b.id), sameIds);
   const ctx: Ctx = { model, stage, rows, menuRoot: () => main };
 
+  const stageEl = (<Stage model={stage} canvas={<ShapesCanvas stage={stage} />} />) as HTMLElement;
+  // The stage's chrome keeps to the free rectangle (shell draft D6's four-edge insets, not built: the mock insets the
+  // stage's chrome layer, its last child, by hand).
+  bind(model.layout, (l) => {
+    const ink = stageEl.lastElementChild as HTMLElement | null;
+    if (!ink) return;
+    const t = l.free.y - l.box.y;
+    const left = l.free.x - l.box.x;
+    const r = l.box.width - l.free.width - left;
+    const b = l.box.height - l.free.height - t;
+    ink.style.inset = `${t}px ${r}px ${b}px ${left}px`;
+  });
   const main = (
     <div
       data-main=""
@@ -64,8 +76,26 @@ export function BandsDemo(props: BandsDemoProps) {
       style="position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: var(--msui-stage-color);"
     >
       <div data-stage-box="" style={derive(model.layout, (l) => `position: absolute; ${rectStyle(l.box)}`)}>
-        <Stage model={stage} canvas={<ShapesCanvas stage={stage} />} />
+        {stageEl}
       </div>
+      <div
+        data-free=""
+        aria-hidden="true"
+        style={derive(
+          model.layout,
+          (l) =>
+            `position: absolute; ${rectStyle(l.free)} box-sizing: border-box; pointer-events: none; outline: 1px dashed var(--msui-accent); outline-offset: -4px;`,
+        )}
+      />
+      <div
+        data-centre=""
+        aria-hidden="true"
+        style={derive(
+          model.layout,
+          (l) =>
+            `position: absolute; left: ${l.free.x + l.free.width / 2 - 9}px; top: ${l.free.y + l.free.height / 2 - 9}px; width: 18px; height: 18px; pointer-events: none; transition: left 200ms ease, top 200ms ease; background: linear-gradient(var(--msui-accent), var(--msui-accent)) center / 2px 100% no-repeat, linear-gradient(var(--msui-accent), var(--msui-accent)) center / 100% 2px no-repeat;`,
+        )}
+      />
       <For each={ids} by={(id) => id}>
         {(id) => <BandView ctx={ctx} id={id} />}
       </For>
@@ -89,6 +119,19 @@ export function BandsDemo(props: BandsDemoProps) {
           value={canvas}
           onChange={(v) => stage.setBackground(Canvases[v as 'light' | 'dark'])}
         />
+        <For each={ids} by={(id) => id}>
+          {(id) => (
+            <Segmented
+              label={model.band(id).title}
+              options={[
+                { value: 'over', label: 'Over' },
+                { value: 'push', label: 'Push' },
+              ]}
+              value={derive(model.bands, (bs) => bs.find((b) => b.id === id)?.mode ?? 'over')}
+              onChange={(v) => model.setMode(id, v as Mode)}
+            />
+          )}
+        </For>
         {props.controls}
       </div>
       <div
@@ -142,9 +185,20 @@ export function bandMenu(ctx: Ctx, id: string): ContextMenuItem[] {
   const { model } = ctx;
   const b = model.band(id);
   const stack = model.at(b.edge);
+  const modes: [Mode, string][] = [
+    ['over', 'Over the content'],
+    ['push', 'Pushing it'],
+  ];
   const items: ContextMenuItem[] = [
+    ...modes.map(([m, label], i) => ({
+      id: m,
+      label,
+      checked: b.mode === m,
+      run: () => model.setMode(id, m),
+    })),
     {
       id: 'move',
+      separated: true,
       label: 'Move to',
       run() {},
       items: Edges.map((e) => ({
@@ -161,6 +215,15 @@ export function bandMenu(ctx: Ctx, id: string): ContextMenuItem[] {
   items.push({ id: 'remove', label: 'Remove', separated: true, run: () => model.remove(id) });
   return items;
 }
+
+const Fade = 24;
+const hairline: Record<Edge, string> = { top: '0 -1px 0', bottom: '0 1px 0', left: '-1px 0 0', right: '1px 0 0' };
+const fadeStyle: Record<Edge, string> = {
+  top: `left: 0; right: 0; top: 100%; height: ${Fade}px; background: linear-gradient(to bottom, var(--msui-stage-color), transparent);`,
+  bottom: `left: 0; right: 0; bottom: 100%; height: ${Fade}px; background: linear-gradient(to top, var(--msui-stage-color), transparent);`,
+  left: `top: 0; bottom: 0; left: 100%; width: ${Fade}px; background: linear-gradient(to right, var(--msui-stage-color), transparent);`,
+  right: `top: 0; bottom: 0; right: 100%; width: ${Fade}px; background: linear-gradient(to left, var(--msui-stage-color), transparent);`,
+};
 
 /** One band: its content on the canvas's colour, in the canvas's ink, and its end (title and menu). */
 function BandView(props: { ctx: Ctx; id: string }) {
@@ -206,23 +269,30 @@ function BandView(props: { ctx: Ctx; id: string }) {
     >
       <div
         data-band-body=""
-        style={derive(edge, (e) =>
+        style={derive(data, (d) =>
           [
-            'position: absolute; inset: 0; background: var(--msui-stage-color); color: var(--msui-text);',
-            across(e) ? 'overflow: auto hidden;' : 'overflow: hidden auto;',
+            'position: absolute; inset: 0; overflow: auto; background: var(--msui-stage-color); color: var(--msui-text);',
+            // pushing: a pane, its hairline on its inner edge
+            d.mode === 'push' ? `box-shadow: inset ${hairline[d.edge]} var(--msui-line-strong, var(--msui-line));` : '',
           ].join(' '),
         )}
       >
         {content}
       </div>
+      <Show when={derive(data, (d) => (d.mode === 'over' ? d.edge : undefined))}>
+        {(e) => (
+          // Over: the backdrop fades out past the content over 24 px; the faded part lets the pointer through.
+          <div data-fade="" aria-hidden="true" style={`position: absolute; pointer-events: none; ${fadeStyle[e]}`} />
+        )}
+      </Show>
       <div
         data-band-end=""
         style={derive(edge, (e) =>
           [
-            'position: absolute; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 6px; height: 20px;',
+            'position: absolute; z-index: 1; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 6px; height: 20px;',
             'border-radius: var(--msui-radius-sm); background: var(--msui-surface-raised); color: var(--msui-text);',
             'font-size: var(--msui-text-xs); white-space: nowrap; box-shadow: 0 0 0 1px var(--msui-line);',
-            across(e) ? 'right: 4px; top: 2px;' : 'right: 2px; bottom: 4px;',
+            e === 'top' || e === 'bottom' ? 'right: 4px; top: 2px;' : 'right: 2px; bottom: 4px;',
           ].join(' '),
         )}
       >

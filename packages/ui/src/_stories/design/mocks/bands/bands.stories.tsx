@@ -51,3 +51,20 @@ export const Stacked: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Over or push (D10). A switch per band (above the demo, and in its menu): Over lays it on the content, the canvas
+ * keeping its size, the free rectangle (the dashed outline) inset by the band and the centre marker sliding into it;
+ * its backdrop fades out over 24 px past the content, and a shape under the fade still takes the pointer (its name in
+ * the hover label). Push makes it a pane at that edge with its hairline: the canvas's box shrinks (the shapes are cut
+ * at its new edge).
+ */
+export const OverOrPush: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Over keeps the canvas's size and insets the free rectangle; Push shrinks the canvas's box.</Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+      </div>
+    )),
+};

@@ -84,3 +84,40 @@ describe('edges', () => {
     expect(band(c, 'scale')).not.toBeNull();
   });
 });
+
+describe('over or push', () => {
+  const box = (c: Element) => c.querySelector<HTMLElement>('[data-stage-box]')!;
+  const free = (c: Element) => c.querySelector<HTMLElement>('[data-free]')!;
+
+  it('over keeps the canvas size and insets the free rectangle, its backdrop fading and letting the pointer through', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    const { track, scale, colourBar } = model.layout.value.bands;
+    expect(px(box(c), 'width')).toBe(DefaultArea.width);
+    expect(px(box(c), 'height')).toBe(DefaultArea.height);
+    expect(px(free(c), 'top')).toBe(track.size);
+    expect(px(free(c), 'height')).toBe(DefaultArea.height - track.size - scale.size);
+    expect(px(free(c), 'width')).toBe(DefaultArea.width - colourBar.size);
+    const fade = band(c, 'track').querySelector<HTMLElement>('[data-fade]')!;
+    expect(fade.style.height).toBe('24px');
+    expect(fade.style.pointerEvents).toBe('none');
+    // the stage's chrome keeps to the free rectangle
+    const ink = box(c).querySelector<HTMLElement>('[data-msui-stage]')!.lastElementChild as HTMLElement;
+    expect(ink.style.inset).toBe(`${track.size}px ${colourBar.size}px ${scale.size}px 0px`);
+  });
+
+  it('push makes a pane at the edge with its hairline, the canvas box shrinking', () => {
+    const model = new BandsModel(standInBands());
+    const c = mount(model);
+    rightClick(band(c, 'track'));
+    click(row('Pushing it'));
+    expect(model.band('track').mode).toBe('push');
+    const t = model.layout.value.bands.track.size;
+    expect(px(box(c), 'top')).toBe(t);
+    expect(px(box(c), 'height')).toBe(DefaultArea.height - t);
+    expect(band(c, 'track').querySelector('[data-fade]')).toBeNull();
+    expect(band(c, 'track').querySelector<HTMLElement>('[data-band-body]')!.style.boxShadow).toContain('inset');
+    // the free rectangle starts where the box does
+    expect(px(free(c), 'top')).toBe(t);
+  });
+});
