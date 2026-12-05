@@ -1,15 +1,15 @@
 # State: slice-1   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold`   Head: the gate 0b close
+Branch: `ui/scaffold`   Head: `23f20db28`
 
 ## Where it stands
 
-Planned: [plan.md](plan.md) and [checklist.md](checklist.md), from the designs agreed at `foundations`' gate 0b. Nothing
-built. The plan waits at its **Gate 0**: six questions, each with a recommendation.
+Planned: [plan.md](plan.md) and [checklist.md](checklist.md), from the designs agreed at `foundations`' gate 0b. Gate 0
+agreed as recommended. SPLIT runs (`briefs/split.md`).
 
 ## In progress
 
-Nothing.
+- 2026-12-05: SPLIT, fast (Sonnet), worktree `.claude/worktrees/ui-split`, branch `ui/split`.
 
 ## Owners
 
@@ -17,9 +17,8 @@ None yet.
 
 ## Next
 
-1. Gate 0: the authors answer the plan's six questions.
-2. Write `briefs/split.md`; make the worktree; SPLIT alone (fast, a strong review).
-3. BUGS, then LAYOUT, each with its brief written after the one before merges.
+1. SPLIT's report; a strong review; the checks on the lane; merge.
+2. `briefs/bugs.md`; BUGS alone. Then LAYOUT.
 
 ## Blockers and open questions
 
