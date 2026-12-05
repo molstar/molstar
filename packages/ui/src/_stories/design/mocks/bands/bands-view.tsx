@@ -174,7 +174,7 @@ export function BandsDemo(props: BandsDemoProps) {
       <div
         style={{
           display: 'flex',
-          width: `${props.width ?? 680}px`,
+          width: `${props.width ?? 640}px`,
           maxWidth: '100%',
           height: `${props.height ?? 400}px`,
           border: '1px solid var(--msui-line)',
