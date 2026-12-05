@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, type SeqSpecBuilder, type ViewBuilder } from '@molstar/seqx-core/lang';
-import { nodeAddress } from '@molstar/seqx-core/resolve';
+import { createSeqSpec, type SeqSpecBuilder, type ViewBuilder } from '@molstar/seq-core/lang';
+import { nodeAddress } from '@molstar/seq-core/resolve';
 import { plddtColor, Unobserved } from '../complex/confidence.js';
 import { Observed } from '../p53/structure.js';
 import { afdbConfidence } from '../complex/data.js';

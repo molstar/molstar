@@ -5,11 +5,11 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { GridLay, RowsLay, SectionLayout, ViewLayout } from '@molstar/seqx-core/render';
+import type { GridLay, RowsLay, SectionLayout, ViewLayout } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom/host';
-import { DefaultAnnouncerOptions } from '@molstar/seqx-viewer/announcer';
-import { describerFor, type Place } from '@molstar/seqx-viewer/describe';
-import type { Cursor } from '@molstar/seqx-viewer/models';
+import { DefaultAnnouncerOptions } from '@molstar/seq-viewer/announcer';
+import { describerFor, type Place } from '@molstar/seq-viewer/describe';
+import type { Cursor } from '@molstar/seq-viewer/models';
 import { twoAxesLayer } from './two-axes.js';
 import {
   type CardBox,
@@ -22,9 +22,9 @@ import {
   type HoverCardPortFactory,
   type HoverCardShowOptions,
   placeCard,
-} from '@molstar/seqx-viewer/hover-card';
-import type { BehaviorContext, BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-viewer/hover-card';
+import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The hover card (_spec/README.md "Behaviors", hoverCard; "Ports", Hover card): what the pointer rests on, in words,
 // after the hover rests (the announcer's rest), one card. Its content is the announcer's description (`describe.ts`)

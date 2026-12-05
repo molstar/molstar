@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { LayoutContext, ResolvedSection } from '@molstar/seqx-core/extension';
+import type { LayoutContext, ResolvedSection } from '@molstar/seq-core/extension';
 import type { RondoLay, RondoPrep } from './lay.js';
 
 // What an empty hole says (_spec/README.md, Hits, emphasis, words: The hole's words).

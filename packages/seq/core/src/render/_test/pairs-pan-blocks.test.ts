@@ -13,7 +13,7 @@
 // is hit, hovered and selected as drawn (the emphasis passes draw its curve). (4) An export at the panned window draws
 // what the canvas path draws.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type DrawLists, type Frame, hitView, type PairsLay, PlacePoint, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

@@ -2,7 +2,7 @@
 
 - **Implementations:** [TypeScript](typescript.md)
 
-Rules §no-accidental-quadratics to §zero-alloc-hot-loops: no allocations in steady-state render and hot loops; minimize them elsewhere, with scratch arenas for temporary memory; no accidental quadratics; structures chosen for the access pattern. Models may allocate when state *changes*; the loop only reads preallocated storage.
+Rules §no-accidental-quadratics to §zero-alloc-hot-loops: no allocations in steady-state render and hot loops; minimize them elsewhere, with scratch arenas for temporary memory; no accidental quadratics; structures chosen for the access pattern. Models may allocate when state *changes*; the loop only reads preallocated storage. "Zero" means nothing avoidable: a small constant per event with a stated cause passes, and its guard budgets that constant.
 
 ## Problem
 

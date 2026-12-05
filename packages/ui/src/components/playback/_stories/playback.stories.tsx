@@ -12,7 +12,8 @@ import { Heading, Note, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import type { PlaybackLabels } from '../labels.js';
-import { MuteButton, PlaybackDeck, StepCard as StepCardView, StepperRow, TimelineRow } from '../playback.js';
+import { MuteButton, PlaybackDeck, StepCard as StepCardView, StepperRow } from '../playback.js';
+import { TimelineRow } from '../timeline-row.js';
 import { type Step, Stepper as StepperRef } from '../stepper-model.js';
 import { DefaultSpeeds, Durationless as DurationlessRef, Timeline as TimelineRef } from '../timeline-model.js';
 

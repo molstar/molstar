@@ -13,10 +13,10 @@
 import { applyPatch, diff } from '@molstar/core/repr/patch';
 import { parseSexpr, printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import { composeSeqContext } from '@molstar/seqx-core/context';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seqx-core/lang';
-import { RangesType } from '@molstar/seqx-core/render';
+import { composeSeqContext } from '@molstar/seq-core/context';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
+import { RangesType } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import {
   defineExtension,
@@ -24,7 +24,7 @@ import {
   type LayerType,
   requiresCovers,
   type SeqExtension,
-} from '@molstar/seqx-core/extension';
+} from '@molstar/seq-core/extension';
 
 /** A dot at each range's middle (inline ranges only): the smallest layer type an extension can ship. */
 interface DotsPrep {

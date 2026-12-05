@@ -493,6 +493,9 @@ export const GlobalUniformSchema = {
   uPickingAlphaThreshold: GlobalUniformSpec('f'),
 
   uHighlightColor: GlobalUniformSpec('v3'),
+  /** a mark's two tones (a marker's bits 8 and 4) */
+  uMarkPrimaryColor: GlobalUniformSpec('v3'),
+  uMarkSecondaryColor: GlobalUniformSpec('v3'),
   uSelectColor: GlobalUniformSpec('v3'),
   uDimColor: GlobalUniformSpec('v3'),
   uHighlightStrength: GlobalUniformSpec('f'),
@@ -523,6 +526,8 @@ export const GlobalUniformSchema = {
 
   uTime: GlobalUniformSpec('f'),
   uEnableAnimation: GlobalUniformSpec('b'),
+  /** the marking mask draws marked fragments of opacity 0 (their edge where they are), else discards them (`MarkingParams.markInvisible`) */
+  uMarkInvisible: GlobalUniformSpec('b'),
 } as const;
 export type GlobalUniformSchema = typeof GlobalUniformSchema;
 export type GlobalUniformValues = Values<GlobalUniformSchema>;

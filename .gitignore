@@ -45,3 +45,10 @@ mise.local.toml
 # Large models for the benchmarks, not checked in (tests/src/benchmark)
 .benchmark/
 .scaffolds/seq/tmp/
+.scaffolds/struct/tmp/
+
+# Large fixtures for the heavy lane, fetched by scripts/fetch-large-fixtures.mjs (not committed)
+data/large/
+# development screenshots: never committed (the author, 2026-12-01)
+.scaffolds/**/shots/
+.scaffolds/struct/execution/foundations/references/

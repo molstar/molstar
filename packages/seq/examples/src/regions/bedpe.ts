@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { OpenContext, OpenedSource, SourceEntry } from '@molstar/seqx-core/data';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import type { OpenContext, OpenedSource, SourceEntry } from '@molstar/seq-core/data';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { type LinkSystem, linksBedpe } from './links.js';
 
 // The generated links as a BEDPE file's text, opened by the `bed` runtime as it opens any BEDPE: read whole, indexed by

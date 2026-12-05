@@ -11,7 +11,7 @@
 // whatever the floor; no hysteresis (the strip is the span's); the mark kept
 // while the bound section is pending; the tokens kept over a picture made again; a reversed section.
 
-import { createSeqSpec, stripNavigator } from '@molstar/seqx-core/lang';
+import { createSeqSpec, stripNavigator } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, DefaultRenderConfig, NavWindowFlags, type ViewLayout } from '../index.js';
 import { type NavigatorRendererOptions, windowText } from '../navigator.js';

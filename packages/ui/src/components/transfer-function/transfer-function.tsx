@@ -21,6 +21,7 @@ import {
   keySteps,
   PlotHeader,
   plotGesture,
+  statsState,
   UnitSwitch,
   unitState,
   type ValueAxis,
@@ -63,7 +64,8 @@ export interface TransferFunctionProps {
   title?: string;
   /**
    * The values' statistics: the axis spans [min, max]; σ is counted from the mean. A state or a stream when they change
-   * (another map): the control is drawn again for them.
+   * (another map): the control is drawn again for them, and only for other numbers (`statsState`: a copy of the same
+   * ones, a map read again mid-drag, keeps the control and its drag).
    */
   stats: MaybeReactive<ValueStats>;
   /** Counts of the values; none (yet): an empty well. */
@@ -182,7 +184,7 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
  * Model-free: the points come in as data (a state the caller sets from `onChange`), the end of a gesture `onCommit`.
  */
 export function TransferFunction(props: TransferFunctionProps) {
-  const stats = held<ValueStats | undefined>(props.stats, undefined);
+  const stats = statsState(props.stats);
   return <Show when={stats}>{(s) => <TransferCurve {...props} stats={s} />}</Show>;
 }
 

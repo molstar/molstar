@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { LightTokens } from '@molstar/seqx-core/render';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { AcrossViews } from '@molstar/seqx-examples/across/views';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { LightTokens } from '@molstar/seq-core/render';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { AcrossViews } from '@molstar/seq-examples/across/views';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { openZoomed, openZoomedGrape } from '../openings.js';
@@ -23,7 +23,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

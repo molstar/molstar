@@ -10,9 +10,9 @@
 // what is carried equals the walk over every system (the oracle below, the rule as written).
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { EmptyLocation, type Location, type LocationPart, location } from '@molstar/seqx-core/query';
-import { loadGenome, projectRanges, resolveSpec, type StaticModel } from '@molstar/seqx-core/resolve';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { EmptyLocation, type Location, type LocationPart, location } from '@molstar/seq-core/query';
+import { loadGenome, projectRanges, resolveSpec, type StaticModel } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { toyGenome } from '../../render/_test/genome-fixtures.js';
 import {

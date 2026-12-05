@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type LayoutContext, type PairsRead, type PairsSource, theme } from '@molstar/seqx-core/extension';
+import { type LayoutContext, type PairsRead, type PairsSource, theme } from '@molstar/seq-core/extension';
 import { grow } from './geometry.js';
 import type { RondoLay, RondoPrep } from './lay.js';
 

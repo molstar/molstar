@@ -10,7 +10,7 @@
 // canvas's and the SVG's.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type DrawLists, hitView, type RangesLay, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

@@ -5,8 +5,8 @@
  */
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import { type DynamicNode, encodeSeq, type SeqData, SeqNodeKeyField, seqToValue } from '@molstar/seqx-core/data';
-import { itemAddress, nodeAddress } from '@molstar/seqx-core/resolve';
+import { type DynamicNode, encodeSeq, type SeqData, SeqNodeKeyField, seqToValue } from '@molstar/seq-core/data';
+import { itemAddress, nodeAddress } from '@molstar/seq-core/resolve';
 import { Domains, GeneExons, GeneLength, geneLetters, seeded } from './data.js';
 
 // The p53 gene's region read by region: a toy stretch of a chromosome with the toy TP53 gene in it (its letters at

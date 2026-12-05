@@ -12,7 +12,7 @@
 // rest is counted, a density bin answers over its stretch (EC-259); values escaped and links Seq*'s own alone (EC-256);
 // a failed table's issue (EC-174); the live region's words.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';

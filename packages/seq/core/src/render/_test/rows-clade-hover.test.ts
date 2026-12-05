@@ -7,7 +7,7 @@
 // A hovered clade (_spec/README.md "Render", The rows layer, Hover): a tree node's or a summary row's hit lights the
 // clade's branches in the hover ink and one band over its rows; another clade's branches and rows stay dark.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type Frame, type FrameInput, recordDrawLists } from '../index.js';
 import type { RowsLay } from '../rows.js';

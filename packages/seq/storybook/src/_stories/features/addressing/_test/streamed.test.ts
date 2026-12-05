@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews } from '@molstar/seqx-examples';
-import { regionData, regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { openSeq } from '@molstar/seqx-core/data';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import { HistoryParticipants, hostHistory } from '@molstar/seqx-viewer/ui-history';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { FeatureViews } from '@molstar/seq-examples';
+import { regionData, regionSeqText } from '@molstar/seq-examples/p53/region';
+import { openSeq } from '@molstar/seq-core/data';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import { HistoryParticipants, hostHistory } from '@molstar/seq-viewer/ui-history';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { HistoryModel } from '@molstar/ui/history/history-model';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ let stack: HistoryModel<Readonly<Record<string, unknown>>> | undefined;
 // the viewer's node seeking and the source's key index are lazy chunks, loaded on first use: loaded here, off the fake
 // clock (a chunk's load is no timer the clock can run)
 beforeAll(async () => {
-  await import('@molstar/seqx-viewer/models/node-seek');
+  await import('@molstar/seq-viewer/models/node-seek');
   await openSeq(regionData('seq')).findNames?.('T1', {}, new AbortController().signal);
 });
 

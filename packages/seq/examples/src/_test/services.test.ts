@@ -5,7 +5,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { Unobserved } from '../complex/confidence.js';
 import { PackageFolder } from '../node-assets.js';

@@ -9,7 +9,7 @@
 // an atom by its name and element with its residue; and the molecule a place is on, with its identifiers (what a
 // host's card draws a structure from). Read from the static model's molecule entries; nothing is held.
 
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 
 /** A row of a card and the words the announcer says for it. */
 export interface ChemistryRow {

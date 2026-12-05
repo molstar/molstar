@@ -6,7 +6,7 @@
 
 import type { GenomesFiles } from './index.js';
 
-// The Genomes dataset's generated files as `sources.json` describes them (licence `LicenseRef-seqx-generated`): what each
+// The Genomes dataset's generated files as `sources.json` describes them (licence `LicenseRef-seq-generated`): what each
 // is and how it is derived. The record script's `genomes` case writes a row a file from these; the two files folded in
 // from the formats' generators (`generated-genes.bed`, `generated-genotypes.vcf`) keep their own treatment (compared
 // with their generators, no row).

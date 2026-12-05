@@ -5,7 +5,7 @@
  */
 
 import { AlignmentOp, globalAlign } from '@molstar/core/algorithms/sequence/needleman-wunsch';
-import { readStockholm } from '@molstar/seqx-core/data/alignment-readers';
+import { readStockholm } from '@molstar/seq-core/data/alignment-readers';
 
 // What the tRNA dataset computes from its committed fixtures: 1EHZ's place in the family (a pairwise
 // alignment of its parent letters to the seed row of highest identity: `globalAlign`), the covariation between its

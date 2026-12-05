@@ -23,7 +23,7 @@ export function mountToolbar(
   const doc = target.ownerDocument;
   const host = doc.createElement('div');
   host.style.position = 'relative';
-  host.className = 'seqx-toolbar';
+  host.className = 'seq-toolbar';
   // before the canvas the viewer mounted into the target
   target.prepend(host);
   const items: ToolbarItem[] = toolbarButtons(viewer, commands).map((b) => ({

@@ -6,9 +6,9 @@
 
 import type { Dialect } from './language/ir.js';
 
-// Scripts as people write them (_spec §9, Import): each imported into the console with the structures it loads, then
-// replayed. The stories show them (apps/prism-viewer, "PyMOL and VMD commands"); a headless test runs every one and
-// fails on any error (src/prism-viewer/_test/examples.test.ts).
+// Scripts as people write them (_spec §11.2, Import): each imported into the console with the structures it loads, then
+// replayed. A headless test runs every one through the console's model and fails on any error
+// (src/_test/struct-plugin.test.ts).
 
 /** A structure a script loads, by the name it uses and the example file it is (`data/examples`). */
 export interface ExampleStructure {

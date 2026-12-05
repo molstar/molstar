@@ -16,7 +16,7 @@ import type { Unsupported } from '../language/table.js';
 import { VmdCommands } from '../language/vmd/commands.js';
 import { VmdColorMethodNames, VmdStyleNames } from '../language/vmd/styles.js';
 import { VmdUnsupported } from '../language/vmd/unsupported.js';
-import { MolstarReps } from '../prism-viewer/reps.js';
+import { MolstarReps } from '../struct/reps.js';
 
 // The scope tables (_spec/pymol.md, _spec/vmd.md) are written from the command tables, so they say what the code
 // does. This test fails when a file is not what the code says; `UPDATE_SPEC=1 pnpm test:unit

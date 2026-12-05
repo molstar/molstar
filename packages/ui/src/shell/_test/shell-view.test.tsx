@@ -65,6 +65,19 @@ describe('ShellView: the rail', () => {
     m.dispose();
   });
 
+  it('a view replacing another in the group shows at once, never fading in (shell §3.8: a load holds the frames)', () => {
+    const m = mountShell(views());
+    m.railButton('Layers')!.click();
+    flush();
+    m.railButton('Inspect')!.click();
+    flush();
+    // a fade from transparent stays part-way while a load's first draw holds the frames: the panel reads as dimmed
+    expect(m.frame('inspect')).not.toBeNull();
+    expect(m.frame('inspect')!.hasAttribute('data-reveal')).toBe(false);
+    expect(m.qa('[data-group] [data-reveal="fade"]')).toEqual([]);
+    m.dispose();
+  });
+
   it('Shift+F10 and the context menu open the rail menu: Hide, Show, Reset layout', () => {
     const m = mountShell(views());
     key(m.railButton('Layers')!, 'F10', { shiftKey: true });
@@ -267,7 +280,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('home');
     flush();
-    m.q<HTMLButtonElement>('nav button[aria-label="Hide the views"]')!.click();
+    m.q<HTMLButtonElement>('nav button[aria-label="Hide controls"]')!.click();
     flush();
     expect(m.shell.railShown.value).toBe(false);
     expect(m.rail()).toBeNull();
@@ -279,7 +292,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
 
   it('without `railToggle` the rail has no Hide', () => {
     const m = mountShell(views(), {}, { railToggle: false });
-    expect(m.q('nav button[aria-label="Hide the views"]')).toBeNull();
+    expect(m.q('nav button[aria-label="Hide controls"]')).toBeNull();
     m.dispose();
   });
 });
@@ -396,5 +409,47 @@ describe('ShellView: tooltips', () => {
     const m = mountShell([probeView('home')], {}, { tooltips: false });
     expect(m.q('[role="tooltip"]')).toBeNull();
     m.dispose();
+  });
+});
+
+describe('ShellView: a resize bar’s double-click fits its pane (shell §3.3)', () => {
+  it('the side panel takes the size its content needs; a view that fits itself (a band) does its own', () => {
+    const m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })]);
+    m.railButton('Home')?.click();
+    flush();
+    const group = railGroup(m.shell.layout.value)!;
+    const node = m.groupNode(group.id)!;
+    const bar = node.querySelector<HTMLElement>(':scope > [role="separator"]')!;
+    expect(bar).toBeTruthy();
+    // a label cut by 260 px at the pane's least width (jsdom lays nothing out: the boxes stubbed)
+    const label = document.createElement('span');
+    m.frame('home')!.append(label);
+    Object.defineProperty(label, 'scrollWidth', { get: () => 360 });
+    Object.defineProperty(label, 'clientWidth', { get: () => 100 });
+    const rect = vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 600 } as DOMRect);
+    try {
+      bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(railGroup(m.shell.layout.value)!.size).toBe(180 + 260);
+      // never narrower than a column's default: a label cut by less gives the default (340)
+
+      // its size put back for the read, then the layout's
+      expect(node.style.getPropertyValue('--msui-shell-size')).toBe('440px');
+      // a view that fits itself (a band following its content): its own fit, not the measure
+      const fitted: string[] = [];
+      const off = m.shell.setFitter('home', () => {
+        fitted.push('home');
+        m.shell.resize(group.id, 222);
+        return true;
+      });
+      bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(fitted).toEqual(['home']);
+      expect(railGroup(m.shell.layout.value)!.size).toBe(222);
+      off();
+    } finally {
+      rect.mockRestore();
+      m.dispose();
+    }
   });
 });

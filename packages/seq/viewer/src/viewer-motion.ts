@@ -6,7 +6,7 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import { resolveColor, type Viewport as RenderViewport } from '@molstar/seqx-core/render';
+import { resolveColor, type Viewport as RenderViewport } from '@molstar/seq-core/render';
 import type {
   Frame as StoryFrame,
   PlanOptions,
@@ -14,9 +14,9 @@ import type {
   StoryState,
   TransitionPlan,
   ViewState,
-} from '@molstar/seqx-core/story';
-import { axisTotal, nearestOffsetOf, type SpecModel, type ViewModel } from '@molstar/seqx-viewer/models';
-import type { AnimationRequest, SeqAnimation, SeqAnimationParticipant } from '@molstar/seqx-viewer/ports';
+} from '@molstar/seq-core/story';
+import { axisTotal, nearestOffsetOf, type SpecModel, type ViewModel } from '@molstar/seq-viewer/models';
+import type { AnimationRequest, SeqAnimation, SeqAnimationParticipant } from '@molstar/seq-viewer/ports';
 import type { SeqStoryPart } from './story.js';
 import type { SeqViewer } from './viewer.js';
 import type { FrameClock } from './viewer-clock.js';

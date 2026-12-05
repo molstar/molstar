@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rowsSystemOf } from '@molstar/seqx-core/resolve';
+import type { createSeqSpec } from '@molstar/seq-core/lang';
+import { rowsSystemOf } from '@molstar/seq-core/resolve';
 import { ColumnsFile, ReferenceRow, SeedFile } from './data.js';
 import { SeedAttribution, UniprotAttribution } from './recording.js';
 

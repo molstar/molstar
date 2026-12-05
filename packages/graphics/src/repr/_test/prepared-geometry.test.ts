@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -46,8 +47,7 @@ describe('Visual.withPreparedGeometry', () => {
     const result = Visual.withPreparedGeometry(Promise.resolve(geometry), utils, vertexColors, undefined, () =>
       order.push('update'),
     );
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(order).toEqual(['prepare true']);
     resolvePrepare();
     await result;

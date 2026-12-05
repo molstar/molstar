@@ -1,4 +1,4 @@
-## Seq* (next): tooltips, and the hover card composed by providers
+## Seq*: tooltips, and the hover card composed by providers
 
 - A `tooltip` node adds rows to the hover card on drawn marks: by data (an item's own fields) or by range from a table (inline rows or a source's ranges, read by region), as f-string templates with inline Markdown and in-view `!seq-` links (language 0.9.0).
 - The hover card is composed by card providers registered in the viewer spec (the viewer's own rows are built-in providers; a host adds or replaces one).

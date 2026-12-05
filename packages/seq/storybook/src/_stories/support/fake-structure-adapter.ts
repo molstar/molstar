@@ -14,8 +14,8 @@ import {
   type RegionAnswer,
   type SourceEntry,
   SourceIssues,
-} from '@molstar/seqx-core/data';
-import { type StructureDescription, structureNodes } from '@molstar/seqx-core/io/structure';
+} from '@molstar/seq-core/data';
+import { type StructureDescription, structureNodes } from '@molstar/seq-core/io/structure';
 import type { ChainTable } from './fake-structure/chain-table.js';
 import type { FakeStructureViewer } from './fake-structure/fake-viewer.js';
 

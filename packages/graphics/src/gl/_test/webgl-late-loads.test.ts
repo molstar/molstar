@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // @vitest-environment jsdom
@@ -62,8 +63,7 @@ describe('WebGL textures, a load after destroy', () => {
     };
     const texture = createCubeTexture(gl, faces, false, onload);
     fail(new Error('404'));
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     // two faces failed: reported once, as an error
     expect(onload).toHaveBeenCalledTimes(1);
     expect(onload).toHaveBeenCalledWith(true);

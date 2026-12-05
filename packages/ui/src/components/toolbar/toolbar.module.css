@@ -171,7 +171,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A button with a menu: a small corner mark in place of a tooltip. */
+/* A button with a menu: a small corner mark in place of a tooltip. A press on it opens the menu (a button with its
+   own action runs on a press elsewhere): its hit area is the button's corner quarter, a unit's mark drawn in it. */
 .mark {
   position: absolute;
   right: var(--msui-space-1);
@@ -179,7 +180,30 @@
   border-top: var(--msui-space-1) solid transparent;
   border-right: var(--msui-space-1) solid currentColor;
   opacity: 0.5;
-  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    right: calc(-1 * var(--msui-space-1));
+    bottom: calc(-1 * var(--msui-space-1));
+    width: var(--msui-space-3);
+    height: var(--msui-space-3);
+  }
+}
+
+/* A badge: a 12px icon on the button's corner (styles §4.1: a mark on a control), in the button's color, a hairline
+   clear of its main icon; on a button with a menu it takes the mark's place, and a press on it opens the menu. */
+.badge {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  position: absolute;
+  right: 2px; /* off-grid: the 12px icon in the corner a hairline in, clear of the 16px icon's box */
+  bottom: 2px;
+  display: inline-flex;
+
+  &:empty {
+    display: none;
+  }
 }
 
 /* The open menu and its submenus (their floating parts are in the top layer). */

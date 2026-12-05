@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Coverage, DataStore, DefaultStoreSettings, type OpenedSource, type Want } from '@molstar/seqx-core/data';
+import { type Coverage, DataStore, DefaultStoreSettings, type OpenedSource, type Want } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { DefaultRenderConfig } from '../config.js';
 import { gridLevel, itemsGate, type LayerSource, pairsLevels, readGridTiles } from '../layer-data.js';

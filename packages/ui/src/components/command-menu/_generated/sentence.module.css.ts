@@ -12,14 +12,18 @@ export const classes = {
   'before': 'msui-command-menu-sentence-before',
   'below': 'msui-command-menu-sentence-below',
   'command': 'msui-command-menu-sentence-command',
+  'control': 'msui-command-menu-sentence-control',
+  'controlLabel': 'msui-command-menu-sentence-controlLabel',
   'edit': 'msui-command-menu-sentence-edit',
   'end': 'msui-command-menu-sentence-end',
+  'explanation': 'msui-command-menu-sentence-explanation',
   'field': 'msui-command-menu-sentence-field',
   'fieldView': 'msui-command-menu-sentence-fieldView',
   'form': 'msui-command-menu-sentence-form',
   'input': 'msui-command-menu-sentence-input',
   'line': 'msui-command-menu-sentence-line',
   'lineHint': 'msui-command-menu-sentence-lineHint',
+  'name': 'msui-command-menu-sentence-name',
   'proposed': 'msui-command-menu-sentence-proposed',
   'range': 'msui-command-menu-sentence-range',
   'rangeEnd': 'msui-command-menu-sentence-rangeEnd',
@@ -100,6 +104,17 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
   &[data-error] {
     box-shadow: inset 0 0 0 1px var(--msui-danger);
   }
+}
+
+.msui-command-menu-sentence-name {
+  color: var(--msui-text-subtle);
+  white-space: nowrap;
+  cursor: default;
+  padding-inline-start: var(--msui-control-inset);
+}
+
+.msui-command-menu-sentence-token[data-named] > .msui-command-menu-sentence-value, .msui-command-menu-sentence-token[data-named] > .msui-command-menu-sentence-slot > .msui-command-menu-sentence-edit {
+  padding-inline-start: var(--msui-space-1);
 }
 
 .msui-command-menu-sentence-value {
@@ -192,6 +207,33 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
   &[data-tone="error"] {
     color: var(--msui-danger);
   }
+
+  &[data-tone="warning"] {
+    color: var(--msui-warning);
+  }
+}
+
+.msui-command-menu-sentence-control {
+  align-items: center;
+  gap: var(--msui-space-2);
+  padding: var(--msui-space-1) var(--msui-inset) 0
+    calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  flex: none;
+  display: flex;
+}
+
+.msui-command-menu-sentence-controlLabel {
+  color: var(--msui-text-muted);
+}
+
+.msui-command-menu-sentence-explanation {
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  white-space: pre-line;
+  flex: none;
+  margin: 0;
+  padding-inline-start: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 
 .msui-command-menu-sentence-lineHint {
@@ -247,6 +289,7 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
 
 .msui-command-menu-sentence-form {
   border-top: 1px solid var(--msui-line);
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
 .msui-command-menu-sentence-proposed {

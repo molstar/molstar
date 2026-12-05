@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultOpenLimits, type ValuesBins, type ValuesPositions } from '@molstar/seqx-core/data';
-import { BigWigRuntime } from '@molstar/seqx-core/runtimes/bigwig';
+import { DefaultOpenLimits, type ValuesBins, type ValuesPositions } from '@molstar/seq-core/data';
+import { BigWigRuntime } from '@molstar/seq-core/runtimes/bigwig';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets } from '../node-assets.js';
 import { GeneLength } from '../p53/data.js';

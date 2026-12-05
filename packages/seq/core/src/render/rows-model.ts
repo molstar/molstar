@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { TreeRead } from '@molstar/seqx-core/data/alignment-readers';
-import type { MeasureEntry, ThemeDatum } from '@molstar/seqx-core/theme/index';
+import type { TreeRead } from '@molstar/seq-core/data/alignment-readers';
+import type { MeasureEntry, ThemeDatum } from '@molstar/seq-core/theme/index';
 
 // The rows' model (_spec/README.md "Render", The rows layer): what the rows layer and its readers (the viewer's
 // commands, a navigator) compute from an alignment without drawing: its clades (a tree's nodes over its rows), the

@@ -1,101 +1,97 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Developed in collaboration with Anyfold <https://anyfold.ai/>
- *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Wall-clock bounds, for every package. The quick lane (the one every push runs) reads no clock: a bound flakes on a
-// loaded machine, and CI's is. A test with a bound (a hostile input refused at once, a million rows in a blink) runs
-// twice: in the quick lane with its checks and no bound, and in the heavy lane (`test:heavy`, the `heavy` tag) with
-// both. A test whose point is the time (a ratio of two sizes, a storm) is tagged heavy instead.
+// Wall-clock bounds over the lanes (AGENTS.md, Tests; _spec §6): a bounded test is registered once per lane. The quick
+// lane runs its checks with no clock read; the heavy lane checks its bounds too and passes when one of a few runs
+// holds them, a run slowed by a busy machine running again, setup and all.
 
 import { expect, it } from 'vitest';
 
-/** Runs `f` (sync, or a promise awaited) and checks it took under `ms` milliseconds; returns what `f` returned. */
+/** Runs `f` (awaiting a promise it returns) and checks it took under `ms`; returns what `f` returned. */
 export type Within = <T>(ms: number, f: () => T) => T;
 
-/** No clock: `f`'s result. */
-const unbounded: Within = (_, f) => f();
+/** The quick lane's: the clock is never read. */
+const free: Within = (_ms, f) => f();
 
-/** Whether `within` checks its bounds (the heavy lane's) or reads no clock (the quick lane's): a test scales by it. */
-export const isBounded = (within: Within): boolean => within !== unbounded;
-
-/** `f` under `ms` milliseconds, its result kept. */
-const bounded: Within = (ms, f) => {
+/** The heavy lane's: the time from the call to `f`'s result (a promise's settling) under `ms`. */
+const checked: Within = <T>(ms: number, f: () => T): T => {
   const t0 = performance.now();
-  const r = f();
-  const check = () => expect(performance.now() - t0, `under ${ms} ms`).toBeLessThan(ms);
-  if (r instanceof Promise)
-    return r.then((v) => {
-      check();
-      return v;
-    }) as typeof r;
-  check();
-  return r;
+  const assertBound = () => expect(performance.now() - t0, `took longer than its ${ms} ms bound`).toBeLessThan(ms);
+  const value = f();
+  if (!(value instanceof Promise)) {
+    assertBound();
+    return value;
+  }
+  return value.then((v) => (assertBound(), v)) as T;
 };
 
-/**
- * Runs of a bounded test: a bound held in any of them holds. One sample of a few milliseconds in a parallel heavy run
- * can meet a collection or another worker's burst; the whole test runs again (its setup too, so a body that changes
- * state is as repeatable as one that does not). A test whose point is one run's time passes `tries: 1`.
- */
+/** Whether `within` checks its bounds (the heavy lane's run). */
+export const isBounded = (within: Within): boolean => within !== free;
+
+/** Runs of a bounded test in the heavy lane: it passes if one of them holds its bounds. */
 export const BoundedTries = 3;
 
 /**
- * `it(name, body)` twice: in the quick lane with `within` running its function unbounded, and in the heavy lane with
- * the bounds checked (named `name` and its bounds), the best of `tries` runs (`BoundedTries`). The body bounds only what
- * it times: `within(1000, () => read(b))`.
+ * Registers `body` for both lanes: as `name` with a free `within`, and as `<name>: within its time bounds` in the heavy
+ * lane with a checking one, run up to `tries` times.
  */
 export function itWithin(
   name: string,
   body: (within: Within) => unknown,
   timeout?: number,
   options: { readonly tries?: number } = {},
-) {
-  it(name, { timeout }, () => body(unbounded));
+): void {
   const retry = Math.max(0, (options.tries ?? BoundedTries) - 1);
-  it(`${name}: within its time bounds`, { tags: ['heavy'], timeout, retry }, () => body(bounded));
+  const lanes = [
+    { title: name, settings: { timeout }, within: free },
+    { title: `${name}: within its time bounds`, settings: { tags: ['heavy'], timeout, retry }, within: checked },
+  ];
+  for (const lane of lanes) it(lane.title, lane.settings, () => body(lane.within));
+}
+
+/** Milliseconds one call of `f` takes. */
+function timeOf(f: () => unknown): number {
+  const t0 = performance.now();
+  f();
+  return performance.now() - t0;
 }
 
 /**
- * A ratio of two repeatable timings: `b` at most `ratio` × `a`, each the best of `rounds` runs taken in turn (a, b, a,
- * b…), so a burst or a clock change meets both alike. Why in turn: two timings taken one after the other compare two
- * moments of the machine, not the two functions. Unbounded (the quick lane), each runs once.
+ * Checks `b` runs in under `ratio` times what `a` takes, each timed at its best over `rounds` turns that alternate
+ * them; a free `within` runs each once, untimed.
  */
 export function ratioWithin(within: Within, ratio: number, a: () => unknown, b: () => unknown, rounds = 5): void {
-  if (within === unbounded) {
+  if (!isBounded(within)) {
     a();
     b();
     return;
   }
-  let bestA = Number.POSITIVE_INFINITY;
-  let bestB = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < rounds; i++) {
-    let t0 = performance.now();
-    a();
-    bestA = Math.min(bestA, performance.now() - t0);
-    t0 = performance.now();
-    b();
-    bestB = Math.min(bestB, performance.now() - t0);
+  const best = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+  const pair = [a, b];
+  for (let round = 0; round < rounds; round++) {
+    pair.forEach((f, k) => {
+      best[k] = Math.min(best[k], timeOf(f));
+    });
   }
-  expect(bestB, `best ${bestB.toFixed(3)} ms against ${ratio}× ${bestA.toFixed(3)} ms`).toBeLessThan(ratio * bestA);
+  const [bestA, bestB] = best;
+  const what = `${bestB.toFixed(3)} ms is not under ${ratio}× ${bestA.toFixed(3)} ms (each the best of ${rounds})`;
+  expect(bestB, what).toBeLessThan(ratio * bestA);
 }
 
-/**
- * A bound on a repeatable `f`, held when any of `tries` runs is under `ms`: one sample of a few milliseconds in a
- * parallel heavy run can meet a collection or another worker's burst. Unbounded (the quick lane), `f` runs once.
- */
+/** `within(ms, f)` held by one of `tries` attempts, else the last attempt's failure; a free `within` calls `f` once. */
 export function bestOf<T>(within: Within, ms: number, f: () => T, tries = 3): T {
-  if (within === unbounded) return f();
-  let last: unknown;
-  for (let i = 0; i < tries; i++) {
+  if (!isBounded(within)) return f();
+  const attempt = (left: number): T => {
     try {
       return within(ms, f);
     } catch (e) {
-      last = e;
+      if (left <= 1) throw e;
+      return attempt(left - 1);
     }
-  }
-  throw last;
+  };
+  if (tries < 1) throw new Error('bestOf needs at least one try');
+  return attempt(tries);
 }

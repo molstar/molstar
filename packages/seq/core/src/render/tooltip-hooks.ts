@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { withTooltips } from '@molstar/seqx-core/resolve';
+import { withTooltips } from '@molstar/seq-core/resolve';
 import type * as Chunk from './tooltip-chunk.js';
 
 // Render's tooltips behind the door (_spec/README.md "Render", Tooltips, Loaded when used): the lookup, the tables'

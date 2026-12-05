@@ -5,33 +5,22 @@
  * @author Paul Pillot <paul.pillot@tandemai.com>
  */
 
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { BallAndStickPresetEntry } from '@molstar/plugin/state/builder/structure/representation-presets/ball-and-stick';
-import { DefaultPrismViewerSpec } from '@molstar/prism-viewer/default-spec';
-import type { PrismViewerSpec } from '@molstar/prism-viewer/spec';
-import { NaiveDistanceBondProvider, NaiveOrdersBondProvider, RandomBondProvider } from './providers.js';
-import { BondOrders } from '@molstar/bond-orders-extension';
-
-/** The example's own bond providers, registered as any registry entry is. */
-export const NaiveBonds: PluginRegistryEntry = {
-  structure: { bondProviders: [NaiveDistanceBondProvider, NaiveOrdersBondProvider, RandomBondProvider] },
-};
+import type { StructPluginSpec } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { DefaultStructViewerSpec, type StructViewerSpec } from '@molstar/struct-viewer';
+import { bondProviders, type CameraLink } from './extension.js';
 
 /**
- * The default Prism viewer with the example's providers and the bond-orders extension's entry (`BondOrders`: bond-order
- * perception) beside the default registry's (`DefaultBonds`: 'none' and 'per-unit'). The Structure panel's inspector
- * shows a structure's Bonds field; no sequence viewer, no assistant.
+ * The default Struct* plugin with the example's extension (`bondProviders`, its cameras in `cameras`: its providers, the bond-orders extension's
+ * perception, the ball-and-stick preset and the loads) beside the default registry's bonds (`DefaultBonds`: 'none' and
+ * 'per-unit').
  */
-export function BondProvidersViewerSpec(): PrismViewerSpec {
-  const spec = DefaultPrismViewerSpec();
-  return {
-    ...spec,
-    // the ball-and-stick preset (not in the default registry), to see every bond, the polymers' included
-    plugin: {
-      ...spec.plugin,
-      registry: [...(spec.plugin?.registry ?? []), BallAndStickPresetEntry, NaiveBonds, BondOrders],
-    },
-    sequence: false,
-    agent: false,
-  };
+export function BondProvidersPluginSpec(cameras?: CameraLink): StructPluginSpec {
+  const spec = DefaultStructPluginSpec();
+  return { ...spec, extensions: [...(spec.extensions ?? []), bondProviders(cameras)] };
+}
+
+/** The default Struct* viewer. */
+export function BondProvidersViewerSpec(): StructViewerSpec {
+  return DefaultStructViewerSpec();
 }

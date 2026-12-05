@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ungzip } from '@molstar/core/util/zip/zip';
-import type { GridDense, GridSparse } from '@molstar/seqx-core/data';
+import type { GridDense, GridSparse } from '@molstar/seq-core/data';
 import { describe, expect, it, vi } from 'vitest';
 import { HlaName, NGap } from '../genomes/generate/assemblies.js';
 import { Inversion, TranslocationLength, toB } from '../genomes/generate/alignment.js';

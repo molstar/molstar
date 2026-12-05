@@ -10,8 +10,8 @@
 // against the data at the fit, across tile edges, at TP53 and at its letters, every drawn gene hit, and shows its
 // window on the ideogram. The frame at 83 Mb against the gene view's (the Performance page's flat frame time) is heavy.
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { BuiltInNavigatorPictures } from '@molstar/seqx-core/render/navigator-picture';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { BuiltInNavigatorPictures } from '@molstar/seq-core/render/navigator-picture';
 import { readFileSync } from 'node:fs';
 import {
   DataStore,
@@ -22,7 +22,7 @@ import {
   type SeqData,
   SeqRuntime,
   seqToValue,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 import {
   bundledTextMetrics,
   DefaultRenderConfig,
@@ -36,9 +36,9 @@ import {
   Renderer,
   recordDrawLists,
   type ViewLayout,
-} from '@molstar/seqx-core/render';
-import { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
-import { OverlayBuilder } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/render';
+import { NavigatorRenderer } from '@molstar/seq-core/render/navigator';
+import { OverlayBuilder } from '@molstar/seq-core/resolve';
 import { itWithin, ratioWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';

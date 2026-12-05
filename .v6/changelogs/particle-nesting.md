@@ -29,5 +29,5 @@
   none): the copies drawn a level coarser while a frame needs more, finer again where it fits; begun coarse, so no leaf
   page is read before the view's need is known.
 - `Canvas3D.representationFailed`: a representation the canvas updated itself for a new graphics context (a backend
-  switch, a restore) that failed; the plugin logs it with the cell's name (Prism: an error notification), so the
+  switch, a restore) that failed; the plugin logs it with the cell's name, so the
   user sees it, not only the console.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PairsData } from '@molstar/seqx-core/resolve';
+import type { PairsData } from '@molstar/seq-core/resolve';
 
 // The pairs layer's `split` (_spec/README.md "Render", The pairs layer): the largest nested set of pairs on `side`, the
 // rest on the other side; exact to `SplitExact` pairs, greedy past it.

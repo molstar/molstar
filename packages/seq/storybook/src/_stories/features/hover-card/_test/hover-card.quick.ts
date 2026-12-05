@@ -10,10 +10,10 @@
 // (`selection/_test/emphasis.quick.ts`), measured here on a viewer without the card and taken off. By hand, never in CI:
 // `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import { P53Views } from '@molstar/seqx-examples';
-import { HoverCardProvider } from '@molstar/seqx-viewer/behaviors';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import { HoverCardProvider } from '@molstar/seq-viewer/behaviors';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep, quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { cellPoint } from '../../selection/compose.js';

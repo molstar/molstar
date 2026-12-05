@@ -1,4 +1,4 @@
-## Seq* (next): hit boxes and zooming out
+## Seq*: hit boxes and zooming out
 
 - Every drawn range mark has a hit box and a hover outline, runs merged from several items at the fit view included.
 - Zooming out: the view keeps a history of jumps (focus, fit, reveal, bookmarks, links) with Back (Alt+Left,

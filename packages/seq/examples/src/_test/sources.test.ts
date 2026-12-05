@@ -90,7 +90,7 @@ describe.each(Datasets)('fixtures/%s/sources.json', (dataset) => {
     for (const r of rows) {
       const text = readFileSync(join(Fixtures, r.file));
       // a generated file (the package's own, no download) says so: no URL, nothing downloaded
-      const generated = r.licence.includes('LicenseRef-seqx-generated');
+      const generated = r.licence.includes('LicenseRef-seq-generated');
       expect(r.entry, r.file).not.toBe('');
       if (generated) {
         expect([r.url, r.bytesDownloaded, r.sha256Download], r.file).toEqual(['none', 0, '']);

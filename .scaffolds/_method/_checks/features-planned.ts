@@ -11,9 +11,11 @@
 // a check never names a work folder (§execution-unreferenced).
 // The same file holds the brief check (`--brief`, "items landed, not reported", loop.md Each step 5): a lane's brief
 // numbers its items (`1. **<name>**: ...`), and the lane's row in `findings.md` (by the brief's lane id, `# Lane <ID>:`)
-// answers each in its Items cell, `1 ✓ <proof>; 2 ✗ not landed: <where it went>`. An item neither ticked with a proof
-// nor marked "not landed", or a lane with no row, fails; each is named. It reads only the method's brief and findings
-// shapes. A correction is a new row (findings are append-only), so the lane's last row counts.
+// answers each in its Items cell, `1 ✓ <proof>; 2 ✗ not landed: <where it went>`, or in its Notes cell where the Items
+// cell holds only a count; a range answers each item in it (`1–5 ✓ <proof>`). Lane ids may be hyphenated (`SEQ-BAND-2`),
+// and a row's first cell may name several (`PROGRESS-2, -3`). An item neither ticked with a proof nor marked "not
+// landed", or a lane with no row, fails; each is named. It reads only the method's brief and findings shapes. A
+// correction is a new row (findings are append-only), so the lane's last row counts.
 // Usage: features-planned.ts [root] --instance .scaffolds/<name> --plan <plan.md, from the root>
 //        [--features <table, from the root; default <instance>/design/features.md>]
 //        | --brief <brief.md> --findings <findings.md> (from the root) | [--self-check]
@@ -29,7 +31,8 @@ const {
   flags,
 } = methodArgs({ values: ["--plan", "--features", "--brief", "--findings"], flags: ["--self-check"] });
 
-const LaneId = /\b[A-Z][A-Z0-9]+\b/g;
+const Id = "[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*";
+const LaneId = new RegExp(`\\b${Id}\\b`, "g");
 
 /** The planned rows whose designs' lanes are all merged: by the plan's table, and the ticks of the checklist beside
  * it, else (a folder written before checklists) the plan's own. */
@@ -43,7 +46,7 @@ function judge(planText: string, checklistText: string | undefined, features: st
   }
   const merged = new Set<string>();
   for (const line of `${planText}\n${checklistText ?? ""}`.split("\n")) {
-    const m = /^\s*- \[x\]\s+\**((?:[A-Z][A-Z0-9]*)(?:\s*[,;]\s*[A-Z][A-Z0-9]*)*)/.exec(line);
+    const m = new RegExp(`^\\s*- \\[x\\]\\s+\\**(${Id}(?:\\s*[,;]\\s*${Id})*)`).exec(line);
     if (m) for (const id of (m[1] as string).match(LaneId) ?? []) merged.add(id);
   }
   const problems: string[] = [];
@@ -82,15 +85,41 @@ function briefItems(brief: string): Map<number, string> {
   return items;
 }
 
+/** The lane ids a row's first cell names: `FIX (stage A)` is FIX, `PROGRESS-2, -3` is PROGRESS-2 and PROGRESS-3. */
+function rowLanes(cell: string): string[] {
+  const first = new RegExp(`^${Id}`).exec(cell)?.[0];
+  if (!first) return [];
+  const ids = [first];
+  const base = first.replace(/-[A-Z0-9]+$/, "");
+  for (const m of cell.slice(first.length).matchAll(new RegExp(`^\\s*,\\s*(-[A-Z0-9]+|${Id})`, "g")))
+    ids.push((m[1] as string).startsWith("-") ? `${base}${m[1]}` : (m[1] as string));
+  return ids;
+}
+
+/** A cell's answers by item: `<n> ✓|✗ <text>`, or `<a>–<b> ✓|✗ <text>` for each item of a range. Answers split where
+ * the next one starts (`; <n> ✓|✗`), so a proof may hold a semicolon of its own; a cell copied from the template may
+ * be wrapped in backticks. */
+function cellAnswers(cell: string): Map<number, { mark: string; text: string }> {
+  const answers = new Map<number, { mark: string; text: string }>();
+  for (const part of cell.replace(/^`+|`+$/g, "").split(/;\s*(?=\d+(?:\s*[–-]\s*\d+)?\s*[✓✗])/)) {
+    const m = /^(\d+)(?:\s*[–-]\s*(\d+))?\s*([✓✗])\s*(.*)$/s.exec(part.trim());
+    if (!m) continue;
+    const [from, to] = [Number(m[1]), Number(m[2] ?? m[1])];
+    for (let n = from; n <= to; n++) answers.set(n, { mark: m[3] as string, text: (m[4] as string).trim() });
+  }
+  return answers;
+}
+
 /** The items of a brief that a lane's findings row leaves unanswered: each needs `<n> ✓ <proof>` (a proof, not just a
  * tick) or `<n> ✗ not landed...` in the Items cell of the lane's last row. A missing row or no items is a problem. */
 function judgeBrief(brief: string, findings: string): string[] {
-  const lane = /^# Lane\s+([A-Z][A-Z0-9]*)\b/m.exec(brief)?.[1];
+  const lane = new RegExp(`^# Lane\\s+(${Id})(?![\\w-])`, "m").exec(brief)?.[1];
   if (!lane) return ["the brief has no `# Lane <ID>` heading"];
   const items = briefItems(brief);
   if (!items.size) return [`${lane}: the brief has no numbered items (\`1. **<name>**\`) under **Items**`];
   let header: string[] = [];
   let itemsCell: string | undefined;
+  let notesCell = "";
   for (const line of findings.split("\n")) {
     if (!line.startsWith("|") || line.startsWith("|---")) continue;
     const cells = line.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim());
@@ -98,17 +127,15 @@ function judgeBrief(brief: string, findings: string): string[] {
       header = cells;
       continue;
     }
-    if (cells[0] === lane) itemsCell = cells[header.indexOf("Items")] ?? "";
+    if (rowLanes(cells[0] ?? "").includes(lane)) {
+      itemsCell = cells[header.indexOf("Items")] ?? "";
+      notesCell = cells[header.indexOf("Notes")] ?? "";
+    }
   }
   if (itemsCell === undefined) return [`${lane}: no row in findings.md (its first cell is the lane id)`];
-  const answers = new Map<number, { mark: string; text: string }>();
-  // answers split where the next one starts (`; <n> ✓|✗`), so a proof may hold a semicolon of its own
-  // a cell copied from the template may be wrapped in backticks
-  itemsCell = itemsCell.replace(/^`+|`+$/g, "");
-  for (const part of itemsCell.split(/;\s*(?=\d+\s*[✓✗])/)) {
-    const m = /^(\d+)\s*([✓✗])\s*(.*)$/s.exec(part.trim());
-    if (m) answers.set(Number(m[1]), { mark: m[2] as string, text: (m[3] as string).trim() });
-  }
+  // the Items cell first; the Notes cell answers what it leaves (rows that keep a count in Items, proofs in Notes)
+  const answers = cellAnswers(itemsCell);
+  for (const [n, a] of cellAnswers(notesCell)) if (!answers.has(n)) answers.set(n, a);
   const problems: string[] = [];
   for (const [n, name] of items) {
     const a = answers.get(n);
@@ -129,6 +156,8 @@ if (flags.has("--self-check")) {
     ["an older folder: the plan's own ticks", `${plan}\n- [x] **AB, CD** (abc)\n`, undefined, table("to come"), 1],
     ["an older folder: one lane unticked", `${plan}\n- [x] **AB**\n- [ ] **CD**\n`, undefined, table("planned"), 0],
     ["the row moved with the merge", plan, "- [x] **AB**\n- [x] **CD**\n", table("built"), 0],
+    ["hyphenated lanes all ticked", plan.replace("CD", "CD-2"), "- [x] **AB**\n- [x] **CD-2** (abc)\n", table("planned"), 1],
+    ["a hyphenated lane unticked", plan.replace("CD", "CD-2"), "- [x] **AB**\n- [x] **CD**\n", table("planned"), 0],
   ];
   const wrong = cases
     .map(([name, p, c, f, want]) => [name, judge(p, c, f, "plan.md").length, want] as const)
@@ -138,6 +167,8 @@ if (flags.has("--self-check")) {
     "# Lane AB: x\n\n**Items**, a commit at each:\n\n1. **first**: a.\n2. **second**: b.\n\n**How**:\n1. **not an item**\n";
   const row = (cell: string) =>
     `| Lane or gate | Merged | Model | Items | Bug |\n|---|---|---|---|---|\n| AB | d | m | ${cell} | 0 |\n`;
+  const notes = (items: string, cell: string) =>
+    `| Lane or gate | Merged | Model | Items | Notes |\n|---|---|---|---|---|\n| AB | d | m | ${items} | ${cell} |\n`;
   const briefCases: [string, string, string, string][] = [
     ["a row ticking every item with a proof", brief, row("1 ✓ test a; 2 ✓ output b"), ""],
     ["an item marked not landed", brief, row("1 ✓ test a; 2 ✗ not landed: followups"), ""],
@@ -149,6 +180,12 @@ if (flags.has("--self-check")) {
     ["an item crossed without not landed", brief, row("1 ✓ test a; 2 ✗ later"), "item 2"],
     ["the row missing", brief, row("1 ✓ a; 2 ✓ b").replace("| AB |", "| CD |"), "no row"],
     ["a brief with no items", "# Lane AB: x\n", row("1 ✓ a"), "no numbered items"],
+    ["a hyphenated lane id", brief.replace("AB", "AB-2"), row("1 ✓ a; 2 ✓ b").replace("| AB |", "| AB-2 |"), ""],
+    ["a hyphenated lane's row missing", brief.replace("AB", "AB-2"), row("1 ✓ a; 2 ✓ b"), "no row"],
+    ["a row naming two lanes", brief.replace("AB", "AB-3"), row("1 ✓ a; 2 ✓ b").replace("| AB |", "| AB-2, -3 |"), ""],
+    ["proofs in the Notes cell", brief, notes("2", "1 ✓ test a; 2 ✓ test b. Left: none"), ""],
+    ["a range in the Notes cell", brief, notes("2", "1–2 ✓ the tests"), ""],
+    ["an item missing from both cells", brief, notes("2", "1 ✓ test a"), "item 2"],
   ];
   for (const [name, b, f, want] of briefCases) {
     const got = judgeBrief(b, f);

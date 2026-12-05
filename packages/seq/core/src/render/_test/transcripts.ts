@@ -5,9 +5,9 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type DynamicNode, type SeqData, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { itemAddress, nodeAddress } from '@molstar/seqx-core/resolve';
+import { type DynamicNode, type SeqData, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { itemAddress, nodeAddress } from '@molstar/seq-core/resolve';
 
 // A gene read by region whose answers bring transcripts as dynamic nodes: each a coding ranges node (its exons, minus
 // strand) and a nested source of its domains, which lists a ranges node on the transcript's residues up front and

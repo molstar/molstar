@@ -17,16 +17,13 @@ import { dragToReorder, reorderRows } from '../drag-to-reorder.js';
 const meta: Meta = { title: 'Components/Drag to reorder' };
 export default meta;
 
-// The marks the gesture sets, styled by the list: rows on the alignment primitives (styles §5), the grip in the icon
-// slot, the row being moved faded, a 2px line where it lands.
+// The marks the gesture sets are styled by the foundations (`.msui-reorder`, added by `reorderRows`): the row being
+// moved faded, a 2px line where it lands, and a grip (`data-grip`) shown on its row's hover or focus (styles §8.5). The
+// story styles only its own rows' width, hover and grip.
 const css = `
 .story-reorder-list { width: 280px; }
 .story-reorder-list > [data-id] { position: relative; }
 .story-reorder-list > [data-id]:hover { background: var(--msui-control-hover); }
-.story-reorder-list > [data-dragging] { opacity: 0.5; }
-.story-reorder-list > [data-drop]::after { content: ""; position: absolute; inset-inline: var(--msui-inner); height: 2px; border-radius: 1px; background: var(--msui-accent); }
-.story-reorder-list > [data-drop="before"]::after { top: -1px; }
-.story-reorder-list > [data-drop="after"]::after { bottom: -1px; }
 .story-reorder-grip { cursor: grab; touch-action: none; color: var(--msui-text-subtle); }
 `;
 
@@ -46,8 +43,7 @@ function Rows(props: { rows: State<readonly string[]>; gesture: 'attached' | 'pr
       class="msui-surface story-reorder-list"
       ref={(el: HTMLElement) => {
         list = el;
-        if (props.gesture === 'attached')
-          reorderRows(el, '.story-reorder-grip', (id, i) => rows.set(moved(rows.value, id, i)));
+        if (props.gesture === 'attached') reorderRows(el, '[data-grip]', (id, i) => rows.set(moved(rows.value, id, i)));
       }}
     >
       <For each={rows.asReadonly} by={(r) => r}>
@@ -55,6 +51,7 @@ function Rows(props: { rows: State<readonly string[]>; gesture: 'attached' | 'pr
           <div class="msui-row" data-id={label}>
             <span
               class="msui-slot story-reorder-grip"
+              data-grip=""
               aria-hidden="true"
               onPointerDown={
                 props.gesture === 'press'
@@ -72,7 +69,10 @@ function Rows(props: { rows: State<readonly string[]>; gesture: 'attached' | 'pr
   );
 }
 
-/** Rows moved by their grip (`reorderRows`, attached once with the list): the row fades, a line shows where it lands. */
+/**
+ * Rows moved by their grip (`reorderRows`, attached once with the list): the row fades, a line shows where it lands; a
+ * grip shows on its row's hover.
+ */
 export const List: StoryObj = {
   render: () =>
     story(() => {

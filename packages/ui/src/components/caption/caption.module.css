@@ -1,0 +1,39 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A caption over a strip (styles §5, captions): sm text on one line of its own, the name muted, the value strong a gap
+   after it. It never wraps (a second line would push the strip down as the value changes): the name keeps its width,
+   the value fades where it is cut (styles §2), whole in its tooltip. */
+.caption {
+  display: flex;
+  column-gap: var(--msui-space-2);
+  min-width: 0;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
+.label {
+  flex: none;
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+}
+
+.value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--msui-text);
+  font-weight: var(--msui-weight-strong);
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+
+  &:empty {
+    display: none;
+  }
+}

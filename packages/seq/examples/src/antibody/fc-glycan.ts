@@ -6,7 +6,7 @@
 
 import type { Patch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, identifiers } from '@molstar/seqx-core/lang';
+import { createSeqSpec, identifiers } from '@molstar/seq-core/lang';
 
 // The Antibody's Fc glycan: PDB 3AVE, a fucosylated human IgG1 Fc (IGHG1_HUMAN
 // P01857 108–330, author numbers 225–447), its two chains each with the N-glycan on Asn297: the branched molecule of

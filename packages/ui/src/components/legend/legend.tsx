@@ -6,7 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive, State } from '@molstar/core/reactive';
 import { For, type MaybeReactive, Show } from '../../dom/index.js';
+import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/legend.module.css.js';
 
 /** One entry of a legend: what a color means. */
@@ -33,6 +35,12 @@ export interface LegendProps {
   title?: MaybeReactive<string | undefined>;
   items?: MaybeReactive<readonly LegendItem[]>;
   ramps?: MaybeReactive<readonly LegendRamp[]>;
+  /**
+   * Folded to its title (the title is a button that folds and unfolds it, `aria-expanded`). A host that keeps the fold
+   * (per theme, across a rebuild) passes its own state; else the legend keeps one. Only a titled legend folds; its
+   * title's chevron says which (right folded, down open), so a folded legend never reads as an empty one.
+   */
+  folded?: State<boolean>;
   class?: string;
 }
 
@@ -51,42 +59,70 @@ function gradient(ramp: LegendRamp): string {
  * are 12/16, and the marks and gaps on the 4px grid.
  */
 export function Legend(props: LegendProps) {
+  const folded = props.folded ?? new State(false);
+  const open = derive(folded, (f) => !f);
   const items = props.items ?? [];
   const ramps = props.ramps ?? [];
   return (
-    <div class={props.class ? `${classes.legend} ${props.class}` : classes.legend} role="group" aria-label="Legend">
-      <Show when={props.title}>{(title) => <span class={classes.title}>{title}</span>}</Show>
-      <For each={items}>
-        {(item) => (
-          <div class={classes.item}>
-            <span class={classes.slot} aria-hidden="true">
-              <span
-                class={`${classes.mark} ${classes[item.glyph ?? 'swatch']}`}
-                classList={{ [classes.none]: item.color === null }}
-                style={{ '--msui-legend-color': item.color ?? undefined }}
-              />
+    <div
+      class={props.class ? `${classes.legend} ${props.class}` : classes.legend}
+      role="group"
+      aria-label="Legend"
+      data-folded={derive(folded, (f) => (f ? '' : undefined))}
+    >
+      <Show when={props.title}>
+        {(title) => (
+          <button
+            type="button"
+            class={classes.title}
+            aria-expanded={derive(open, (o) => String(o))}
+            onClick={() => folded.set(!folded.value)}
+          >
+            <span class={classes.titleText} data-tip-overflow="">
+              {title}
             </span>
-            <span class={classes.label}>{item.label}</span>
-          </div>
+            {/* the fold's mark: a folded legend reads as one, not as an empty card */}
+            <Icon name="chevron-right" class={classes.fold} />
+          </button>
         )}
-      </For>
-      <For each={ramps}>
-        {(ramp) => (
-          <div class={classes.ramp}>
-            {ramp.caption ? <span class={classes.caption}>{ramp.caption}</span> : null}
-            <span
-              class={classes.bar}
-              style={{ background: gradient(ramp) }}
-              role="img"
-              aria-label={`${ramp.lo} to ${ramp.hi}`}
-            />
-            <span class={classes.ends}>
-              <span>{ramp.lo}</span>
-              <span>{ramp.hi}</span>
-            </span>
-          </div>
+      </Show>
+      <Show when={open}>
+        {() => (
+          <>
+            <For each={items}>
+              {(item) => (
+                <div class={classes.item}>
+                  <span class={classes.slot} aria-hidden="true">
+                    <span
+                      class={`${classes.mark} ${classes[item.glyph ?? 'swatch']}`}
+                      classList={{ [classes.none]: item.color === null }}
+                      style={{ '--msui-legend-color': item.color ?? undefined }}
+                    />
+                  </span>
+                  <span class={classes.label}>{item.label}</span>
+                </div>
+              )}
+            </For>
+            <For each={ramps}>
+              {(ramp) => (
+                <div class={classes.ramp}>
+                  {ramp.caption ? <span class={classes.caption}>{ramp.caption}</span> : null}
+                  <span
+                    class={classes.bar}
+                    style={{ background: gradient(ramp) }}
+                    role="img"
+                    aria-label={`${ramp.lo} to ${ramp.hi}`}
+                  />
+                  <span class={classes.ends}>
+                    <span>{ramp.lo}</span>
+                    <span>{ramp.hi}</span>
+                  </span>
+                </div>
+              )}
+            </For>
+          </>
         )}
-      </For>
+      </Show>
     </div>
   );
 }

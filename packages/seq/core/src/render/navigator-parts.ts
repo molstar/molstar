@@ -5,7 +5,7 @@
  */
 
 import { type Node, type Value } from '@molstar/core/repr/tree';
-import { type StaticModel } from '@molstar/seqx-core/resolve';
+import { type StaticModel } from '@molstar/seq-core/resolve';
 import {
   blockSpan,
   type LayerKinds,
@@ -15,7 +15,7 @@ import {
   type ResolvedSection,
   type ResolvedView,
   resolveViewNode,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { type RenderConfig, renderConfig } from './config.js';
 import { type PassWriter } from './draw-lists.js';

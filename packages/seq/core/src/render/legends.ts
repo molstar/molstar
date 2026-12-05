@@ -14,13 +14,13 @@ import {
   mergeLegends,
   qualifyLegends,
   unionLegends,
-} from '@molstar/seqx-core/theme/index';
+} from '@molstar/seq-core/theme/index';
 import { Anchor, type PassWriter } from './draw-lists.js';
 import { RenderIssues } from './issues.js';
 import type { Box } from './layer-type.js';
 import type { TextMetrics } from './text.js';
 import type { SeqTokens } from './tokens.js';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 import { layerName } from './headers.js';
 import { layerKey } from './tracks-columns.js';
 import type { LayerLayout, ViewLayout } from './tracks.js';

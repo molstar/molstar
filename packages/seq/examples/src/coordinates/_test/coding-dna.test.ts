@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DataStore } from '@molstar/seqx-core/data';
+import { DataStore } from '@molstar/seq-core/data';
 import {
   attachSources,
   bundledTextMetrics,
@@ -13,10 +13,10 @@ import {
   LightTokens,
   Renderer,
   renderConfig,
-} from '@molstar/seqx-core/render';
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { projectOntoView, resolveViews } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { projectOntoView, resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { build, Cds, Domain, Exons, Gene, protein } from '../coding-dna.js';
 

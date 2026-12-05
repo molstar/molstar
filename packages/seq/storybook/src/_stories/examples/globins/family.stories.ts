@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { GlobinsViews } from '@molstar/seqx-examples';
-import { viewerItem } from '@molstar/seqx-viewer/config';
+import { GlobinsViews } from '@molstar/seq-examples';
+import { viewerItem } from '@molstar/seq-viewer/config';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../example-root.js';
 

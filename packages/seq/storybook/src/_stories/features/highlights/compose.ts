@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { HighlightStyle } from '@molstar/seqx-core/render';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { HighlightStyle } from '@molstar/seq-core/render';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The highlights story's composition, DOM-free: the story's buttons and its headless twin call these, so the twin acts
 // on the viewer as the buttons do (through the viewer's commands, never around them).

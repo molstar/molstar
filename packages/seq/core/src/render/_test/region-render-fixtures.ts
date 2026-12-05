@@ -9,9 +9,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { GridDense, MatrixSummary, MatrixItems, PairsList, SeqData } from '@molstar/seqx-core/data';
-import { binPairs, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { GridDense, MatrixSummary, MatrixItems, PairsList, SeqData } from '@molstar/seq-core/data';
+import { binPairs, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 /** A contact map's chromosome length. */
 export const HicLength = 2048;

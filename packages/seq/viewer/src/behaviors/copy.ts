@@ -12,13 +12,13 @@
 // onto with letters. Letters not held yet are loaded first; the text is written through the behavior's `write` (the
 // platform's clipboard by default), the command's message says how many letters ("Copied 393 letters").
 
-import { type Axis, type ResolvedLayer, type ResolvedSection, projectOntoView } from '@molstar/seqx-core/view';
-import type { Want } from '@molstar/seqx-core/data';
-import { LettersType, shownLetters } from '@molstar/seqx-core/render';
+import { type Axis, type ResolvedLayer, type ResolvedSection, projectOntoView } from '@molstar/seq-core/view';
+import type { Want } from '@molstar/seq-core/data';
+import { LettersType, shownLetters } from '@molstar/seq-core/render';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { SelectContext } from './select.js';
-import { parseChord } from '@molstar/seqx-viewer/bindings';
-import type { ViewerConfig } from '@molstar/seqx-viewer/config';
+import { parseChord } from '@molstar/seq-viewer/bindings';
+import type { ViewerConfig } from '@molstar/seq-viewer/config';
 import {
   axisTotal,
   elementAt,
@@ -27,7 +27,7 @@ import {
   type SpecModel,
   type StoreModel,
   type ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 
 /** Writes copied text where the platform keeps it (the clipboard): what `selection.copyLetters` hands its letters to. */
 export type CopyWrite = (text: string) => void | Promise<void>;

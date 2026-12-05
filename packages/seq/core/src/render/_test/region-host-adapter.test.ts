@@ -17,8 +17,8 @@ import {
   type RegionRequest,
   type SourceEntry,
   withSummaries,
-} from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { checkAdapter, checkRegionReads } from '../../data/_test/conformance.js';
 import type { GridLay } from '../grid.js';

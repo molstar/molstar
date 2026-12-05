@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { openModel } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { openModel } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
 import { describe, expect, it } from 'vitest';
 import {
   type RangeRow,

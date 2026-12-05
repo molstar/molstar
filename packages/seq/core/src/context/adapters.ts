@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { FormatRuntime } from '@molstar/seqx-core/data';
+import type { FormatRuntime } from '@molstar/seq-core/data';
 import type { SeqRegistryEntry } from './context.js';
 
 type FormatRuntimeEntry = Extract<SeqRegistryEntry, { readonly kind: 'format-runtime' }>;

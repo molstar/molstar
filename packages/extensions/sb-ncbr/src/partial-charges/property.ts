@@ -205,3 +205,14 @@ export const SbNcbrPartialChargesPropertyProvider: CustomModelProperty.Provider<
   isApplicable: (model: Model) => hasPartialChargesCategories(model),
   obtain: (_ctx: CustomProperty.Context, model: Model) => Promise.resolve(getData(model)),
 });
+
+/**
+ * The charge set a model reads: its props' set, or, when that is not one of the file's (the provider's placeholder
+ * default 0, a property never set or set back to its defaults), the file's default: set 1, else its first.
+ */
+export function readTypeId(model: Model): TypeId {
+  const typeId = SbNcbrPartialChargesPropertyProvider.props(model).typeId;
+  const ids = SbNcbrPartialChargesPropertyProvider.get(model).value?.typeIdToMethod;
+  if (!ids || ids.has(typeId)) return typeId;
+  return ids.has(1) ? 1 : (ids.keys().next().value ?? typeId);
+}

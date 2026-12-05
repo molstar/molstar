@@ -68,12 +68,15 @@ Anything else that mutates a transform breaks invariant 4 (README) and the versi
 to `currentTree` directly counts too; it is not reset by `asImmutable()`. The reconciler reads it (reconcile.md §2).
 
 `apply` adds a node (a decorator transformer is inserted instead: between the node and its children, which move to it);
-`apply` on a decorated node applies to the end of its decorator chain. `update`, `updateState`, `tag`, `dependsOn`,
-`delete`, `insert`.
+`apply` on a decorated node applies to the end of its decorator chain. `update`, `updateState`, `tag`, `untag`,
+`dependsOn`, `delete`, `insert`. `tag` adds tags and `untag` removes them (tags the node lacks are ignored; none left is
+no tags): with `update` in one builder, a node's params and tags are replaced in one edit. Why `untag`: a tag that
+carries a value (a component's target) is replaced, not only added to.
 
 `getTree()`: when the state's tree is no longer `sourceTree` (another update ran since the builder was made), the
-builder's actions (adds, inserts, deletes, and the params, tags, `dependsOn` and flags each edit set) are applied again
-to the current tree, and `sourceTree` becomes the builder's own tree (so the commit takes the whole-tree diff).
+builder's actions (adds, inserts, deletes, and the params, tags added and removed, `dependsOn` and flags each edit set)
+are applied again to the current tree, and `sourceTree` becomes the builder's own tree (so the commit takes the
+whole-tree diff).
 
 State flags: a builder's tree is a snapshot, and flag writes (`updateCellState`) keep `state.tree`'s identity, so they
 do not rebase it. The `State` logs its flag writes (`flagLog`: ref → flag → write number and value); a builder commit
@@ -86,7 +89,11 @@ an abandoned builder) loses the flag from the tree, the session and undo. A plai
 ## Decisions
 
 - **State flags without versions.** Hiding or collapsing a node must not evaluate it; `withState` keeps the version, and
-  the flags reach cells by `updateCellState` or, without a builder, `syncNewStates`.
+  the flags reach cells by `updateCellState` or, without a builder, `syncNewStates`. `hiddenParts` (the parts of a
+  node's object an app hides in its subtree: a structure's entities hidden by an eye) is one too, compared and saved by
+  its items (`sameStateValue`; the others by truthiness): a tag instead is a version, and a version on a structure marks
+  its whole subtree `pending`. **Amendment** (a public API, approved by the author, 2026-11-30):
+  `StateTransform.State.hiddenParts`, saved as an array.
 - **Immutable's shared entries are worked around, not patched.** The bug is in immutable 4.3.9, 5.1.9 and 6.0.0-beta.1
   (the versions checked), and a patch of the dependency would not reach the packages' consumers. The cost: the first
   write after deletes copies the paths it takes. Revisit once Immutable is fixed (immutable-js#2279, open; TODO; the

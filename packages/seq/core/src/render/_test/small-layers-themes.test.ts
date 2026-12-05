@@ -10,7 +10,7 @@
 // with a legend of the values drawn; the ruler in `seq-ruler`.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { LightTokens, recordDrawLists, type SecondaryLay, type VariantsLay, viewLegends } from '../index.js';
 import { P53 } from './fixtures.js';

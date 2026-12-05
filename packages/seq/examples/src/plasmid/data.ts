@@ -6,7 +6,7 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { printAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { deriveFeatures, findSites, PlasmidFiles, PlasmidName, rotatedAnnotations } from './derive.js';
 import { PublishedLetters } from './record.js';
 

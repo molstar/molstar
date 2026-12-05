@@ -1,4 +1,4 @@
-## Seq* (next): the hover card and the keys panel
+## Seq*: the hover card and the keys panel
 
 - The hover card: what the pointer rests on, in the screen reader's words (the position in every numbering, `–` where
   a numbering has no label, the letter, the item, a value in its unit, a pair's ends, a row, a grid cell's residues

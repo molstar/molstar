@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesLay } from '@molstar/seqx-core/render';
-import { type ExampleView, P53Views } from '@molstar/seqx-examples';
-import { nodeFixtureAssets } from '@molstar/seqx-examples/node-assets';
-import { GeneFile } from '@molstar/seqx-examples/p53/data';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { RangesLay } from '@molstar/seq-core/render';
+import { type ExampleView, P53Views } from '@molstar/seq-examples';
+import { nodeFixtureAssets } from '@molstar/seq-examples/node-assets';
+import { GeneFile } from '@molstar/seq-examples/p53/data';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkMarks, openExample } from './draw-checks.js';
 

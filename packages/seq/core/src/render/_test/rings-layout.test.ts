@@ -27,10 +27,10 @@ import {
   openGroupOf,
 } from '../index.js';
 import { renderSvg } from '../render-svg.js';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { FakeClock } from '../../data/_test/synthetic.js';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { settle } from './helpers.js';
 import { plasmidRingSpec, RingFeatures, RingLength, ringLetters, ringSpec } from './rings-fixtures.js';
 import { BigRuntime, bigValue } from './fixtures.js';

@@ -10,11 +10,13 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Color } from '@molstar/core/util/color/color';
 import { render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { fieldNamed } from './named.js';
 import { state } from '../../../state.js';
 import { ParamsForm, searchParams } from '../params-form.js';
+import type { ParamHelp } from '../help.js';
 import { presetIndex } from '../presets.js';
 import { classes as helpClasses } from '../_generated/help.module.css.js';
 
@@ -97,7 +99,7 @@ describe('ParamsForm', () => {
 
     const files = [new File(['a'], '1tqn.cif'), new File(['b'], 'emd_2984.map')];
     const drop = new Event('drop', { bubbles: true, cancelable: true });
-    Object.defineProperty(drop, 'dataTransfer', { value: { files } });
+    Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } });
     pick.dispatchEvent(drop);
     await flush();
     expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['1tqn.cif', 'emd_2984.map']);
@@ -177,23 +179,23 @@ describe('ParamsForm', () => {
 
     filter.set('zoom');
     await flush();
-    expect(shown()).toEqual(['Zoom Speed']);
+    expect(shown()).toEqual(['Zoom speed']);
 
     filter.set('trackball');
     await flush();
-    expect(shown()).toEqual(['Rotate Speed', 'Zoom Speed']);
+    expect(shown()).toEqual(['Rotate speed', 'Zoom speed']);
 
     // Words across levels: the group's name takes one, a row's the other.
     filter.set('track  ZOOM');
     await flush();
-    expect(shown()).toEqual(['Zoom Speed']);
+    expect(shown()).toEqual(['Zoom speed']);
     filter.set('track pick');
     await flush();
     expect(shown()).toEqual([]);
 
     filter.set('');
     await flush();
-    expect(shown()).toEqual(['Pick Padding', 'Tooltips']);
+    expect(shown()).toEqual(['Pick padding', 'Tooltips']);
 
     expect(!!searchParams(params, 'zoom')?.any).toBe(true);
     expect(!!searchParams(params, 'nothing')?.any).toBe(false);
@@ -316,7 +318,7 @@ describe('ParamsForm', () => {
     expect(plain.hasAttribute('data-help')).toBe(false);
     // The ? is the text's sibling (after its last word).
     const toggle = helped.nextElementSibling as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-label')).toBe('About Background Occlusion Radius Scale');
+    expect(toggle.getAttribute('aria-label')).toBe('About Background occlusion radius scale');
     const help = () => container.textContent?.includes('How far occlusion samples.');
     expect(help()).toBe(false);
     helped.click();
@@ -326,5 +328,76 @@ describe('ParamsForm', () => {
     toggle.click();
     await flush();
     expect(help()).toBe(false);
+  });
+
+  it("the host's help over a param's own: for its value, a description, a legend and the host's controls", async () => {
+    const theme = PD.Select('chain', [
+      ['chain', 'Chain'],
+      ['uniform', 'Uniform'],
+    ]);
+    const form = new ParamsFormModel({ theme, plain: PD.Boolean(true) });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const asked: string[] = [];
+    const more = () => <button type="button">Show on canvas</button>;
+    render(
+      () => (
+        <ParamsForm
+          form={form}
+          help={(path) => {
+            asked.push(path);
+            return path === 'theme'
+              ? (value: ReadonlyState<string>) =>
+                  derive(value, (v): ParamHelp | undefined =>
+                    v === 'chain'
+                      ? {
+                          description: 'Each chain its color.',
+                          legend: { kind: 'table-legend' as const, table: [['A', Color(0xff0000)] as [string, Color]] },
+                          more,
+                        }
+                      : undefined,
+                  )
+              : undefined;
+          }}
+        />
+      ),
+      container,
+    );
+    await flush();
+    expect(asked).toEqual(['theme', 'plain']);
+    const [helped, plain] = [...container.querySelectorAll<HTMLElement>(`.${helpClasses.text}`)];
+    expect(helped.hasAttribute('data-help')).toBe(true);
+    expect(plain.hasAttribute('data-help')).toBe(false);
+    helped.click();
+    await flush();
+    expect(container.textContent).toContain('Each chain its color.');
+    expect(container.textContent).toContain('A');
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Show on canvas')).toBe(true);
+    // a value the host has no help for: none (the ? goes)
+    form.set('theme', 'uniform');
+    await flush();
+    expect(helped.hasAttribute('data-help')).toBe(false);
+    expect(container.textContent).not.toContain('Each chain its color.');
+    container.remove();
+  });
+
+  it("writes a number's unit after it and reads it with a slider's value", async () => {
+    const form = new ParamsFormModel({
+      opacity: PD.Numeric(40, { min: 0, max: 100, step: 1 }),
+      width: PD.Numeric(1920),
+      size: PD.Numeric(1, { min: 0, max: 3, step: 0.01 }),
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <ParamsForm form={form} units={{ opacity: '%', width: 'px' }} />, container);
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-field]')];
+    expect(rows[0].textContent).toContain('%');
+    expect(rows[0].querySelector('input[type=range]')!.getAttribute('aria-valuetext')).toBe('40 %');
+    expect(rows[1].textContent).toContain('px');
+    // No unit given: none written, the slider's value read as is.
+    expect(rows[2].querySelector('input[type=range]')!.hasAttribute('aria-valuetext')).toBe(false);
+    form.set('opacity', 75);
+    await flush();
+    expect(rows[0].querySelector('input[type=range]')!.getAttribute('aria-valuetext')).toBe('75 %');
   });
 });

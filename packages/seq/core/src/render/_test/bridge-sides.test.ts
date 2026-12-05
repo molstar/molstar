@@ -8,10 +8,10 @@
 // level (a sided source on the end it shows, `chr1` on both genomes), each pair drawn exactly once by ownership over
 // the sides' systems, the near side's `R` read at its own level (EC-209).
 
-import { SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { Chr1, sidedPairsSource } from '../../data/_test/region-fixtures.js';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBridges } from '../bridge-load.js';
 import { regionPairs, regionState } from '../pairs-region.js';

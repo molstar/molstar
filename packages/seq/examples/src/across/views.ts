@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import {
   delayedSource,
   type FormatRuntime,
@@ -15,8 +15,8 @@ import {
   type SeqData,
   SourceOpenError,
   type StoreClock,
-} from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome, type ViewBuilder } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome, type ViewBuilder } from '@molstar/seq-core/lang';
 import type { ExampleView } from '../views.js';
 import { BinsPitch, Grape, grapePlum, Peach, peachGrape, peachSelf, Plum, type ToyGenome } from './genomes.js';
 import { dotPlot, kinship, twoChromosomes } from './grids.js';

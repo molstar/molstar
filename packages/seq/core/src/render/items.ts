@@ -6,10 +6,10 @@
 
 import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
-import type { DataEntry, RangesDensity, RangesList } from '@molstar/seqx-core/data';
-import { type QueryItem, rangesLocation } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { axisBreaks, breakHolding, type ResolvedLayer } from '@molstar/seqx-core/view';
+import type { DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
+import { type QueryItem, rangesLocation } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { axisBreaks, breakHolding, type ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { type DensityStep, densityStep, type RenderConfig } from './config.js';
 import { NoColor, type PassWriter } from './draw-lists.js';

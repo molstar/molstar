@@ -19,5 +19,5 @@
 - Performance: a component of whole units shares the parent's inter-unit bond lists. 7776 units, 95k edges: 25 →
   14 ms, 76 → 43 MB allocated
 - Performance: model building buckets atoms reading each key once (sortAtomSite). 1.1M atoms: 45–49 → 32–33 ms
-- Performance: clipping and wiggle layers skip the visuals a change does not reach (Prism cuts). 1344 visuals: one
+- Performance: clipping and wiggle layers skip the visuals a change does not reach (a cut). 1344 visuals: one
   texture update per reached visual instead of 1344 per change

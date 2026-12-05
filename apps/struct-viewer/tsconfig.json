@@ -1,0 +1,74 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "tsBuildInfoFile": "lib/tsconfig.tsbuildinfo",
+    "jsxImportSource": "@molstar/ui/dom",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/_test/**"],
+  "references": [
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/struct/plugin"
+    },
+    {
+      "path": "../../packages/struct/viewer"
+    },
+    {
+      "path": "../../packages/ui"
+    },
+    {
+      "path": "../../packages/extensions/geo-export"
+    },
+    {
+      "path": "../../packages/extensions/assembly-symmetry"
+    },
+    {
+      "path": "../../packages/extensions/command-language"
+    },
+    {
+      "path": "../../packages/extensions/model-archive"
+    },
+    {
+      "path": "../../packages/extensions/video-export"
+    },
+    {
+      "path": "../../packages/extensions/debug-helpers"
+    },
+    {
+      "path": "../../packages/extensions/backgrounds"
+    },
+    {
+      "path": "../../packages/extensions/g3d"
+    },
+    {
+      "path": "../../packages/extensions/pdbe"
+    },
+    {
+      "path": "../../packages/extensions/rcsb"
+    },
+    {
+      "path": "../../packages/extensions/wwpdb"
+    },
+    {
+      "path": "../../packages/extensions/zenodo"
+    },
+    {
+      "path": "../../packages/extensions/anvil"
+    },
+    {
+      "path": "../../packages/extensions/dnatco"
+    },
+    {
+      "path": "../../packages/extensions/kinemage"
+    },
+    {
+      "path": "../../packages/extensions/sb-ncbr"
+    }
+  ]
+}

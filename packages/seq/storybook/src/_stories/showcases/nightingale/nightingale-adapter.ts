@@ -5,14 +5,14 @@
  */
 
 import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { DataStore, RangesField, Tables, Want } from '@molstar/seqx-core/data';
-import type { Location } from '@molstar/seqx-core/query';
-import { DarkTokens, LightTokens, layerSource } from '@molstar/seqx-core/render';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { builtInSchemes, colorHex, compileChannel, type ThemeBody, type ThemeDatum } from '@molstar/seqx-core/theme';
-import type { ResolvedLayer, ResolvedView } from '@molstar/seqx-core/view';
+import type { DataStore, RangesField, Tables, Want } from '@molstar/seq-core/data';
+import type { Location } from '@molstar/seq-core/query';
+import { DarkTokens, LightTokens, layerSource } from '@molstar/seq-core/render';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { builtInSchemes, colorHex, compileChannel, type ThemeBody, type ThemeDatum } from '@molstar/seq-core/theme';
+import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 
-// Nightingale reads the resolved view (seqx-core _spec "Resolved view", A second consumer): the first section's
+// Nightingale reads the resolved view (seq-core _spec "Resolved view", A second consumer): the first section's
 // letters, ranges and values come from the resolved view and the store through public entries only (`readSection`),
 // then plain functions turn them into the shapes Nightingale's elements take (`toFeatures`, `toLineData`, the sequence
 // string, `toHighlight`). Nothing here imports Nightingale: the shapes are declared as the elements read them, so the

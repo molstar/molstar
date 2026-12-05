@@ -1,4 +1,4 @@
-## Seq* (next): rings and blocks
+## Seq*: rings and blocks
 
 - A section can be laid out as rings (`layout: 'rings'`, `rotation`, `labels`): its tracks as concentric rings round its
   whole axis, labels outside with leaders, the name and length in the hole, a linear detail's window drawn as a sector

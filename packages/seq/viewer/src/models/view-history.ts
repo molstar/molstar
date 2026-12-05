@@ -7,15 +7,15 @@
 import { hash2, hashString } from '@molstar/core/data/util/hash-functions';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import type { Location } from '@molstar/seqx-core/query';
-import type { BandViewport } from '@molstar/seqx-core/render';
+import type { Location } from '@molstar/seq-core/query';
+import type { BandViewport } from '@molstar/seq-core/render';
 import {
   placeOfUnit,
   type ResolvedBlock,
   type ResolvedSection,
   type SystemPosition,
   unitOfPlace,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { axisKey, axisTotal, positionAt } from './axis.js';
 import type { ViewBands } from './view-bands.js';
 import { foldsEqual, type GroupFolds, type ViewGroupFolds } from './view-folds.js';

@@ -1,0 +1,90 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A caption, then the strip; the strip's own unit above it is the gap. */
+.swatches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* Tiles two units apart in both directions, on columns a tile wide (32), narrowed to square (24) before a line wraps;
+   the count of columns the strip's (`--msui-swatches-columns`, `swatchColumns`: one line, else even lines), so a row
+   never wraps one tile alone. A unit above and below, so the strip is a header high (32) and a picked tile's ring (a
+   unit out) stays inside it. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(var(--msui-swatches-columns, auto-fill), minmax(var(--msui-row), var(--msui-header)));
+  justify-content: start;
+  gap: var(--msui-space-2);
+  padding-block: var(--msui-space-1);
+}
+
+/* A tile: 32 × 24 in the controls' shape (styles §6: `--msui-radius-md`, the root's corner shape); a faint edge, so a
+   tile of nearly the surface's color still shows (its paint is data: it keeps its colors in every theme). */
+.tile {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--msui-row);
+  padding: 0;
+  border: 0;
+  border-radius: var(--msui-radius-md);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
+  cursor: pointer;
+  transition: outline-color var(--msui-motion-fast) var(--msui-ease);
+
+  /* Picked, or focused from the keyboard: the concentric ring (styles §6, picked). */
+  &[aria-checked="true"],
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: var(--msui-picked-offset);
+  }
+
+  &[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+/* The dot option's picker (`color`): the picker a block on the popover's text column, as a level's is. */
+.picker {
+  display: grid;
+}
+
+/* One color on its own (`ColorTile`): a small icon's tile (12) with the inline marks' radius and the tiles' edge, in a
+   box the size an icon takes where it sits (styles §4.1: a row's slot sets 16), else a control's square (20, as an xs
+   icon button's): in a slot it fills the slot, trailing a row its tile ends on the trailing column (styles §8.2). As a
+   button: no fill of its own, the focus ring around it. */
+.colorTile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--msui-icon-size, var(--msui-control-height));
+  height: var(--msui-icon-size, var(--msui-control-height));
+  padding: 0;
+  border: 0;
+  border-radius: var(--msui-radius-sm);
+  background: none;
+
+  &::before {
+    content: "";
+    width: var(--msui-icon-sm);
+    height: var(--msui-icon-sm);
+    border-radius: var(--msui-radius-sm);
+    background: var(--msui-tile-paint, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
+  }
+
+  &:is(button) {
+    cursor: pointer;
+  }
+
+  &:focus-visible {
+    outline: var(--msui-picked-ring);
+    outline-offset: 0;
+  }
+}

@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, genome, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, genome, theme } from '@molstar/seq-core/lang';
 import { assemblyA, assemblyA2, assemblyB, type Files, fileSource, GenomesFiles, inlineA, inlineB } from './toys.js';
 
 // The Genomes dataset's views of two genomes: toy A over toy B with their alignment

@@ -10,7 +10,7 @@
 // frame that moves the end allocates the new selection value and what derives from it, bounded. The wall-clock bounds
 // are `drag-time.test.ts`'s (heavy lane). By hand, never in CI: `pnpm -s -C packages/seq/storybook test:perf`.
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { quickCase } from '@molstar/test-harness/quick';
 import { afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { DragKinds, openDragView } from './drag-kinds.js';

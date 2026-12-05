@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import type { GridLay, MatrixLay, RangesLay, ValuesLay } from '@molstar/seqx-core/render';
+import type { GridLay, MatrixLay, RangesLay, ValuesLay } from '@molstar/seq-core/render';
 import {
   DarkTokens,
   gridCellHover,
@@ -13,28 +13,28 @@ import {
   matrixCellHover,
   recordDrawLists,
   spanText,
-} from '@molstar/seqx-core/render';
-import { loadBridges } from '@molstar/seqx-core/render/bridge-load';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { GenomesViews } from '@molstar/seqx-examples';
-import { AliasedMarks } from '@molstar/seqx-examples/genomes/by-region';
-import { ASection, BSection, SyntenyBridge } from '@molstar/seqx-examples/genomes/compare';
-import { DotLevels, Inversion } from '@molstar/seqx-examples/genomes/generate/alignment';
-import { NGap } from '@molstar/seqx-examples/genomes/generate/assemblies';
-import { Hotspot } from '@molstar/seqx-examples/genomes/generate/contacts';
-import { Duplicated } from '@molstar/seqx-examples/genomes/generate/liftover';
-import { GenomeWide, ManhattanPeak, Suggestive } from '@molstar/seqx-examples/genomes/manhattan';
-import { MethylationSamples } from '@molstar/seqx-examples/genomes/generate/methylation';
-import { DeletionCarriers, DeletionExtent, SampleCount } from '@molstar/seqx-examples/genomes/generate/variants';
-import { findGene, GenomeSection, geneRange, OpenedGene, SignalFloor } from '@molstar/seqx-examples/genomes/tracks';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { Describer } from '@molstar/seqx-viewer/describe';
-import { legendRows } from '@molstar/seqx-viewer/legends';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+} from '@molstar/seq-core/render';
+import { loadBridges } from '@molstar/seq-core/render/bridge-load';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { GenomesViews } from '@molstar/seq-examples';
+import { AliasedMarks } from '@molstar/seq-examples/genomes/by-region';
+import { ASection, BSection, SyntenyBridge } from '@molstar/seq-examples/genomes/compare';
+import { DotLevels, Inversion } from '@molstar/seq-examples/genomes/generate/alignment';
+import { NGap } from '@molstar/seq-examples/genomes/generate/assemblies';
+import { Hotspot } from '@molstar/seq-examples/genomes/generate/contacts';
+import { Duplicated } from '@molstar/seq-examples/genomes/generate/liftover';
+import { GenomeWide, ManhattanPeak, Suggestive } from '@molstar/seq-examples/genomes/manhattan';
+import { MethylationSamples } from '@molstar/seq-examples/genomes/generate/methylation';
+import { DeletionCarriers, DeletionExtent, SampleCount } from '@molstar/seq-examples/genomes/generate/variants';
+import { findGene, GenomeSection, geneRange, OpenedGene, SignalFloor } from '@molstar/seq-examples/genomes/tracks';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { Describer } from '@molstar/seq-viewer/describe';
+import { legendRows } from '@molstar/seq-viewer/legends';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seqx-core/data';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../view-registry.js';
 import { checkMarks } from './draw-checks.js';
@@ -49,7 +49,7 @@ let viewer: SeqViewer | undefined;
 beforeAll(async () => {
   await loadGenome();
   await loadBridges();
-  await import('@molstar/seqx-viewer/bridge-view');
+  await import('@molstar/seq-viewer/bridge-view');
 });
 
 afterEach(() => {

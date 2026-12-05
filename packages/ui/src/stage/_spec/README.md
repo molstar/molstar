@@ -42,19 +42,38 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 ## 2. The stage
 
 - **Layers**: the app's canvas box (`data-msui-stage-canvas`, `data-quiet` while quiet), then one chrome layer in the
-  canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the bottom bar
-  (`status` | `chips` | `corner`), `overlays`. The stage's background is the canvas's color.
+  canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the top-right
+  column (`topRight`), the bottom bar (`status` | `chips` | `corner`), `overlays`. The stage's background is the
+  canvas's color.
+- **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
+  right edge: the hover label first while it is at the top right, then the app's (legends), each its own width. Stacked,
+  never overlapping: what is under the label moves down while it shows, and up once it has faded (it leaves the flow
+  after the fade). Why: two things in one corner, each placed on its own, would cover each other.
+- **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
+  bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
+  order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
+  the newest is nearest the tools that act on it.
 - **Ink** (`inkForColor`): the chrome's theme is the canvas's, by its color's WCAG luminance at 0.179 (where black and
   white text contrast equally): `dark` chrome on a dark canvas. Why: the UI theme says nothing about what the app draws;
-  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`); the model parses
-  hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS names and `transparent`. What it cannot read
-  (`oklch()`, `var()`) or a color not opaque (alpha below 1) is `resolved: false` (light, headless); the view then asks
-  the CSS engine: the stage's computed background (drawn on a 1 px `OffscreenCanvas` where it is in another syntax)
-  composited over each background behind it up to the first opaque one (source over in sRGB, as CSS blends; past the
-  last, white). Why: never a white stage for a color the app meant, and a nearly transparent black is the page's color,
-  not black. It resolves once per color, and again only on a theme switch around the stage (`onThemeChange`:
-  `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own ink's), while the color is unresolved: a
-  `var()` follows the theme, and a few style reads at a switch cost nothing between them.
+  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`), and shared with the
+  shell's main area the stage sits in, which paints it: what shows past the stage (a closed panel's room before the
+  canvas follows, the panes beside it, a sequence band's) is the canvas, never the shell's gray (the author: "the main
+  part of the shell should have the same background as the canvas"); written once placed and at each measure (a move),
+  taken back when the stage goes; the model parses hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS
+  names and `transparent`. What it cannot read (`oklch()`, `var()`) or a color not opaque (alpha below 1) is
+  `resolved: false` (light, headless); the view then asks the CSS engine: the stage's computed background (drawn on a 1
+  px `OffscreenCanvas` where it is in another syntax) composited over each background behind it up to the first opaque
+  one (source over in sRGB, as CSS blends; past the last, white). Why: never a white stage for a color the app meant,
+  and a nearly transparent black is the page's color, not black. It resolves once per color, and again only on a theme
+  switch around the stage (`onThemeChange`: `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own
+  ink's), while the color is unresolved: a `var()` follows the theme, and a few style reads at a switch cost nothing
+  between them.
+- **The canvas's keys** (`canvasLabel`, `canvasScope`, `canvasKeys`, `canvasRole`): an app whose canvas takes keys names
+  it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "3D view" by default, its name the
+  label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its keys (so a key pressed with the
+  focus on it runs the canvas's commands, as with the pointer over it) and `aria-keyshortcuts` those keys; its focus
+  ring is inside the stage, from the keyboard only. Unlabelled, the box takes no focus (an app whose canvas names
+  itself). Why: without it a keyboard never reached the canvas's keys (they ran only with the pointer over it).
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
   `pointer-events`, the hover label's, the status line's, wins whatever the order the styles load in): the canvas under
   it stays the app's everywhere the chrome draws nothing.
@@ -65,12 +84,16 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   `ResizeObserver` into `topInset` (the app frames its scene below it). Hidden (`showBand(false)`): paused and inert
   (`activity`), `topInset` 0.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
-  unit pair apart; compact (`StageModel.compact`, `data-compact`) the status takes a row of its own above the chips and
-  the corner.
+  unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
+  bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text
+  and its Undo went under the bar.
 - **Pointer**: a pinch (ctrl + wheel) is held (non-passive, `preventDefault`) only over the canvas box and the bottom
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
+  `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
+  what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.
 - **`insets`** (a value or a state: px from the bottom-left and bottom-right corners): what of the stage's bottom edge
   something over it covers (a shell's shared chrome over this pane: its port's insets, shell §2.1); the bottom bar keeps
   clear. The stage does not know what covers it.
@@ -93,14 +116,27 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   (`shortHeight`) one: a small pane or a window, where a corner label would cover the middle of the canvas or be
   squeezed. The corner while the size is unknown (headless). **Corner**: the stage's bottom right, above the corner's
   toolbar (`--msui-hover-label-*` on the corner), its own width (the cell is as narrow as a folded toolbar); it does not
-  move. **Cursor**: beside the pointer, flipped near the edges: one read (the layer's box, the label's size) and one
-  write (two offsets as custom properties, from cached `px` strings) a frame, on `frames`; the layer and its box are
-  cached, read again after the stage resizes (`observeResize`), anything scrolls (a capture listener on the document) or
-  the pointer comes in; 0 B a move and its frame (`_test/hover-label.quick.ts`).
+  move. **Top right** (`top-right`): the first of the top-right column (§2), below the band (`--msui-stage-top-inset`)
+  and the edge, its own width; it does not move. **Cursor**: beside the pointer (`besidePointer`: right of and below it,
+  on its other side on an axis that would cross the stage's edge, then kept inside the stage; never under it while it
+  fits), one read (the layer's box, the label's size) and one write (two offsets as custom properties, from cached `px`
+  strings) a frame, on `frames`; the layer and its box are cached, read again after the stage resizes (`observeResize`),
+  anything scrolls (a capture listener on the document) or the pointer comes in; 0 B a move and its frame
+  (`_test/hover-label.quick.ts`).
 - It appears at once; an emptied label stays one frame (a fast move from one item to the next swaps its text in place,
   no blink), then fades out with its last text; a held button (a drag, a rotation) hides it at once; out of the
   accessibility tree while hidden. It shows only over the canvas and `data-msui-hover-source` (the band). Its listeners
   are attached once, scoped.
+
+### 3.3 The active tool's chip
+
+`ToolChip` (`stage.tsx`), in a stage's `overlays`, one for every tool (measure, clip, move): while a tool is on, its
+modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to click ("Click two atoms for a
+distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key cap and Done (the tool's end,
+what it made kept), as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps,
+never cut); its words alone a polite live region (never the strip nor Done: controls are not read out on a change). Why
+over the canvas: the chip is about the clicks there, and the bottom row's slots are what the person works on. Why one
+chip: a tool's state is one pattern, so every tool says it the same way.
 
 ### 3.2 The toolbar
 

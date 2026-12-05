@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -175,28 +176,31 @@ describe('uniform-buffer', () => {
       ['uAmbientColor', 1472],
       ['uPickingAlphaThreshold', 1484],
       ['uHighlightColor', 1488],
-      ['uSelectColor', 1504],
-      ['uDimColor', 1520],
-      ['uHighlightStrength', 1532],
-      ['uSelectStrength', 1536],
-      ['uDimStrength', 1540],
-      ['uMarkerPriority', 1544],
-      ['uMarkerAverage', 1548],
-      ['uXrayEdgeFalloff', 1552],
-      ['uOccluderNear', 1556],
-      ['uOccluderFar', 1560],
-      ['uCelSteps', 1564],
-      ['uExposure', 1568],
-      ['uRenderMask', 1572],
-      ['uMarkingDepthTest', 1576],
-      ['uDepthBack', 1580],
-      ['uClipGhost', 1584],
-      ['uMarkingType', 1588],
-      ['uPickType', 1592],
-      ['uTime', 1596],
-      ['uEnableAnimation', 1600],
+      ['uMarkPrimaryColor', 1504],
+      ['uMarkSecondaryColor', 1520],
+      ['uSelectColor', 1536],
+      ['uDimColor', 1552],
+      ['uHighlightStrength', 1564],
+      ['uSelectStrength', 1568],
+      ['uDimStrength', 1572],
+      ['uMarkerPriority', 1576],
+      ['uMarkerAverage', 1580],
+      ['uXrayEdgeFalloff', 1584],
+      ['uOccluderNear', 1588],
+      ['uOccluderFar', 1592],
+      ['uCelSteps', 1596],
+      ['uExposure', 1600],
+      ['uRenderMask', 1604],
+      ['uMarkingDepthTest', 1608],
+      ['uDepthBack', 1612],
+      ['uClipGhost', 1616],
+      ['uMarkingType', 1620],
+      ['uPickType', 1624],
+      ['uTime', 1628],
+      ['uEnableAnimation', 1632],
+      ['uMarkInvisible', 1636],
     ]);
-    expect(layout.size).toBe(1616);
+    expect(layout.size).toBe(1648);
 
     // any schema that includes global uniforms gets the full global layout
     const schema = { ...GlobalUniformSchema, x: UniformSpec('f', undefined, 'object') };

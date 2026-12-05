@@ -1,0 +1,164 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Live from './live.stories';
+import { DocsCss } from './docs-style';
+
+<Meta title="Viewer/Docs/Embedding" />
+
+<style>{DocsCss}</style>
+
+# Embedding
+
+A page embeds Struct\* in one of three ways: **one call**, **the custom element**, or **the app's URL**. All three read
+into one contract (`@molstar/struct-viewer/host`), so an option or a load does the same from each, and each speaks v5's
+names: a page that embedded Mol\* v5 finds its options, its loading calls and its URL parameters here.
+
+## One call: `createStructViewerHost`
+
+v5's `Viewer.create(elementOrId, options)`. It makes the plugin (the default spec, or `pluginSpec`), the viewer (the
+default viewer spec, or `viewerSpec`) and the canvas in the element, applies the options, then runs the loads in order
+as the host's:
+
+```ts
+import { createStructViewerHost } from '@molstar/struct-viewer/host';
+
+const host = await createStructViewerHost('viewer', {
+  options: { embedded: true, theme: 'dark', pixelScale: 1, illumination: true },
+  loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }],
+});
+await host.loaded; // the loads' results, in order
+
+host.plugin.api.focus.set({ target: 'ligand' }); // the plugin's API, as any host's
+await host.load({ kind: 'url', url: 'https://example.org/model.bcif', format: 'mmcif', binary: true });
+await host.dispose();
+```
+
+It returns `{ plugin, viewer, options, loaded, load, loadAs, dispose }`. `load` runs as the host (`host`);
+`loadAs('url', …)` runs as what the page's markup or a link names, so the read policy judges it as a URL parameter. A
+creation that fails disposes what it made before it rejects.
+
+The app composes the same call over its own composition, with its extensions: `createViewer(element, init)` in
+`apps/struct-viewer`.
+
+Here it is with `embedded: true` (the rail starts hidden; the star in the corner brings it back) and 1CBS as one of its
+loads:
+
+<Canvas of={Live.Embedded} />
+
+The same option on the viewer story: [Viewer › Embedded](?path=/story/struct-viewer-viewer--embedded).
+
+### Options
+
+`StructHostOptions` are v5's `ViewerOptions`, by what they do here:
+
+<div className="docs-scroll">
+
+| Group                   | Options                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| layout                  | `embedded`, `panel` (`hidden`, `collapsed`), `controls`, `expanded`, `theme`, `splash`            |
+| data                    | `pdbProvider`, `emdbProvider`, `volumeStreamingServer`, `stateServer`                             |
+| device (for this visit) | `pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference` |
+| canvas                  | `allowMajorPerformanceCaveat`, `illumination`, `backgroundColor`                                  |
+| diagnostics             | `debug`, `timing`                                                                                 |
+
+</div>
+
+**Host settings are overrides, never preferences.** The device options are the host's values for this run: they win over
+what the person kept, the person's own change in the run wins over them, and they are never written into the person's
+preferences. A host that wants the plugin's configuration itself passes a `pluginSpec` with `config` (a patch over the
+defaults), and a host that wants a different UI passes a `viewerSpec`.
+
+### Loads
+
+`StructHostLoad` is v5's loading calls as data, each one a command run in order (a failure is the status line's, and the
+next load still runs):
+
+<div className="docs-scroll">
+
+| Load                               | v5                                                             | Runs                          |
+| ---------------------------------- | -------------------------------------------------------------- | ----------------------------- |
+| `{ kind: 'entry', source, ids }`   | `loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive` | `data.load-entry`             |
+| `{ kind: 'url', url, format? }`    | `loadStructureFromUrl`                                         | `data.load-url`               |
+| `{ kind: 'snapshot', url }`        | `loadSnapshotFromUrl`                                          | `session.open`                |
+| `{ kind: 'snapshot-id', id }`      | `setRemoteSnapshot`                                            | `session.open` (state server) |
+| `{ kind: 'mvs', url }`, `mvs-data` | `loadMvsFromUrl`, `loadMvsData`                                | `data.load-mvs`               |
+| `{ kind: 'emdb', id }`             | `loadEmdb`                                                     | `data.load-volume`            |
+
+</div>
+
+v5's other calls are the plugin's API as it is: `loadStructureFromData` and `loadFiles` are `plugin.api.data.loadData`
+and `loadFiles`; `structureInteractivity` is `selection.set`, `highlight.*` and `focus.set`; `subscribe` is
+`plugin.events` and the models; `handleResize` is not needed (the canvas follows its element).
+
+Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`.
+
+## The custom element: `<struct-viewer>`
+
+```html
+<script type="module">
+  import { defineStructViewerElement } from '@molstar/struct-viewer/element';
+  defineStructViewerElement();
+</script>
+<struct-viewer pdb="1cbs" theme="dark" hide-controls style="height: 480px"></struct-viewer>
+```
+
+- **The attributes are the URL parameters**, by the same names and the same reader. Loads named by attributes run as
+  origin `url`, the way a link's parameters do. Changing a load's attribute (`pdb`, `afdb`, `url`, …) loads what is new;
+  `theme`, `hide-controls` and `collapse-left-panel` follow their changes; the rest are read when the viewer is made.
+- **No shadow root**: the viewer mounts straight into the element. Its default look (a block, 320 px high) is written so
+  that it never outranks the page: any rule the page writes for `struct-viewer` takes over.
+- **`spec`** (a property: `{ plugin?, viewer? }`) changes the composition and makes the viewer again; **`viewer`** is
+  the host while made; **`ready`** is a promise and an event, **`error`** an event.
+- **Moved** within the page it keeps its viewer; **removed**, it disposes it a microtask later.
+
+The app defines it over its own composition (`defineElement()`); its `embedded.html` puts two viewers and an element on
+one page.
+
+Specs: `packages/struct/viewer/_spec/README.md › Hosts › The custom element`.
+
+## The app's URL
+
+The app reads v5's viewer URL parameters by name, so a v5 link opens in Struct\*. The loads run after the viewer is up,
+in v5's order (the snapshot, a structure URL, MolViewSpec, the database ids, any URL), as origin `url`. A name the
+reader does not know, or a value it cannot read, is one warning in the log, never dropped silently.
+
+<div className="docs-scroll">
+
+| Parameter                                          | Does                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------ |
+| `pdb`, `pdb-ihm`, `afdb`, `model-archive`          | load entries by id (comma or space separated)                |
+| `structure-url`, `url` (`-format`, `-is-binary`)   | load a URL (`url` detects the format)                        |
+| `snapshot-url`, `snapshot-id`                      | open a session                                               |
+| `mvs-url`, `mvs-data`                              | open a MolViewSpec file                                      |
+| `emdb`                                             | a density map                                                |
+| `hide-controls`, `collapse-left-panel`, `embedded` | the layout                                                   |
+| `pixel-scale`, `transparency`, `graphics-backend`  | the device, for this visit                                   |
+| `theme`, `illumination`, `debug-mode`              | the UI theme for this visit, the look, the log's debug lines |
+
+</div>
+
+The full table, with each parameter's v5 name and what it runs, is the spec's.
+
+Specs: `packages/struct/viewer/_spec/README.md › Hosts › Parameters`,
+`packages/struct/viewer/_spec/README.md › The app`.
+
+## Sizing, several viewers, and disposal
+
+- **Sized by its element.** The viewer fills the element it is given, and the canvas follows its container. Give the
+  element a size and the viewer takes it; it never resizes anything outside it.
+- **Several on a page.** Each has its own plugin, viewer, keys (only the focused viewer reacts) and history. An
+  embedding keeps nothing by default: no layout or preference is written unless the host gives a persist key, one per
+  viewer.
+- **Disposal** (`dispose()`, twice is once) removes the viewer's listeners on the window and the document, its root, its
+  canvas and loop, then disposes the plugin: runs are refused after it. Disposing one viewer leaves the others working.
+
+Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`,
+`packages/struct/plugin/_spec/README.md › Persistence › Stores`.
+
+## Your own UI
+
+A host may skip the viewer: make the plugin with `createStructPlugin`, attach a canvas (`plugin.attachCanvas`), and draw
+its own UI over `plugin.models` and `plugin.commands`; the command menu's model is the plugin's (`createStructMenu`,
+`@molstar/struct-plugin/commands/menu`), for any UI to draw. Or keep the viewer and change its composition: the order
+lists, the overrides and the places ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
+
+Specs: `packages/struct/viewer/_spec/README.md › Composition`.

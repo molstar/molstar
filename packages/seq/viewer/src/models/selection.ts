@@ -26,9 +26,9 @@ import {
   rangesLocation,
   subtractLocations,
   unionLocations,
-} from '@molstar/seqx-core/query';
-import type { HighlightStyle } from '@molstar/seqx-core/render';
-import type { Axis } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/query';
+import type { HighlightStyle } from '@molstar/seq-core/render';
+import type { Axis } from '@molstar/seq-core/view';
 import { axisTotal, cellOffset, positionAt } from './axis.js';
 import { isUnder, withoutGone } from './dropped.js';
 import type { Hit } from './hover.js';
@@ -43,6 +43,13 @@ export interface Emphasized {
   readonly address?: string;
   /** A highlight channel's look (`tint` by default); a channel keeps it onto the sections it is carried to. */
   readonly style?: HighlightStyle;
+  /**
+   * A highlight channel's own color over `config.highlight.colors` (a host's that changes as it runs), spelled as the
+   * config's colors are: a hex literal, `token:<name>`, `light-dark(…)`.
+   */
+  readonly color?: string;
+  /** A highlight channel's display name (the Legend part's row; its channel name when unset). */
+  readonly label?: string;
 }
 
 export const Nothing: Emphasized = Object.freeze({
@@ -55,6 +62,8 @@ const same = (a: Emphasized, b: Emphasized) =>
   a === b ||
   (a.address === b.address &&
     (a.style ?? 'tint') === (b.style ?? 'tint') &&
+    a.color === b.color &&
+    a.label === b.label &&
     keysEqual(a.elements, b.elements) &&
     locationsEqual(a.location, b.location) &&
     locationsEqual(a.shown, b.shown));
@@ -251,6 +260,24 @@ export type DragMode = 'replace' | 'add' | 'subtract' | 'extend';
  */
 export type ExtendScope = 'range' | 'selection';
 
+/** The modifiers a click was made with (Cmd on macOS, Ctrl elsewhere is `mod`). */
+export interface PickModifiers {
+  readonly shift: boolean;
+  readonly mod: boolean;
+  readonly alt: boolean;
+}
+
+/**
+ * A click a host decides (the `select` behavior's `clicks: 'pick'`): what it picks, as drawn (an item's extent, a cell's
+ * position), and the modifiers held; the selection unchanged.
+ */
+export interface SelectionPick {
+  readonly shown: Location;
+  readonly modifiers: PickModifiers;
+  /** 2: a double-click's second click (the host's double-click decides it); else 1. */
+  readonly count: 1 | 2;
+}
+
 /** A unit a position snaps to: its span and the holes inside it. */
 export interface Snap {
   readonly start: number;
@@ -270,6 +297,8 @@ export interface SelectionOptions {
    * system with no codon map). Called on every move: it allocates nothing once warm.
    */
   readonly snap?: (system: string, position: number) => Snap | undefined;
+  /** Positions a drag never selects on a system (`[start, end, …]`: a unit's unobserved ones), or undefined. */
+  readonly inert?: (system: string) => readonly number[] | undefined;
 }
 
 /** What an extend keeps: the selection less the range the anchor is in, set when the anchor is. */
@@ -283,6 +312,7 @@ const NoRest: Rest = Object.freeze({ elements: EmptyKeys, location: EmptyLocatio
 export class SelectionModel extends ReactiveModel {
   private readonly _value = new State<Emphasized>(Nothing, same);
   private readonly _cursor = new State<Cursor | undefined>(undefined, sameCursor);
+  private readonly _picked = new State<SelectionPick | undefined>(undefined);
   /** The extents of elements selected by a hit, by key: what is drawn of them without resolving them again. */
   private readonly _extents = new Map<string, Location>();
   private _anchor: Anchor | undefined;
@@ -319,10 +349,13 @@ export class SelectionModel extends ReactiveModel {
   private readonly _scope: ExtendScope;
   private readonly _across: 'shown' | 'span';
   private readonly _snap: SelectionOptions['snap'];
+  private readonly _inert: SelectionOptions['inert'];
   /** The selection: an equal value tells nothing. */
   readonly value: ReadonlyState<Emphasized> = this._value.asReadonly;
   /** The keyboard cursor; an equal one tells nothing. */
   readonly cursor: ReadonlyState<Cursor | undefined> = this._cursor.asReadonly;
+  /** The last click a host decides (`pick`): each click a new value, the selection never changed by it. */
+  readonly picked: ReadonlyState<SelectionPick | undefined> = this._picked.asReadonly;
 
   /**
    * `extentOf`: an element's extent when no hit gave it (one selected by an address, then toggled): the viewer's
@@ -336,6 +369,7 @@ export class SelectionModel extends ReactiveModel {
     this._scope = options.extendScope ?? 'range';
     this._across = options.acrossBreaks ?? 'shown';
     this._snap = options.snap;
+    this._inert = options.inert;
   }
 
   /** Where an extend starts: the last element or cell set, toggled or begun from (none after a clear). */
@@ -363,6 +397,36 @@ export class SelectionModel extends ReactiveModel {
   }
 
   // ---- the grammar's gestures, by the hit (the interaction grammar) ----
+
+  /**
+   * What a click on `hit` picks, as drawn, the selection unchanged: a group's label its members' (all of them, as
+   * `select` takes them); an item its extent, else its positions; a cell its position. Undefined when it picks nothing
+   * (a hit with no position or extent).
+   */
+  pickOf(hit: Hit, axis?: Axis): Location | undefined {
+    if (hit.members?.length) {
+      let out: Location | undefined;
+      for (const m of hit.members) {
+        const l = this.pickOf(m, axis);
+        if (l) out = out ? unionLocations(out, l) : l;
+      }
+      return out;
+    }
+    if (hit.element) {
+      const e = this._extentOfHit(hit);
+      if (e && !isEmptyLocation(e)) return e;
+    }
+    const range = hitRange(hit, axis);
+    return range ? spanLocation(range, axis) : undefined;
+  }
+
+  /**
+   * A click a host decides: told on `picked` with what it picks, the modifiers and the click's count (2: a
+   * double-click's second), the selection unchanged.
+   */
+  pick(shown: Location, modifiers: PickModifiers, count: 1 | 2 = 1): void {
+    this._picked.set({ shown, modifiers: { shift: modifiers.shift, mod: modifiers.mod, alt: modifiers.alt }, count });
+  }
 
   /**
    * A click: the selection becomes what was hit (an item: its key; a cell: its position); clicking the only selected
@@ -548,6 +612,9 @@ export class SelectionModel extends ReactiveModel {
     let loc = between(a.system, a, cur, axis, this._across, arc);
     // a split codon's intron is no part of it: out of what the drag selects (allocates only on a split codon)
     if (this._holes || this._anchorHoles) loc = this._withoutHoles(loc, a.system, this._anchorHoles, this._holes);
+    // positions the host keeps inert (a unit's unobserved ones): never painted by a drag
+    const inert = this._inert?.(a.system);
+    if (inert?.length) loc = subtractLocations(loc, rangesLocation(a.system, inert));
     switch (d.mode) {
       case 'replace':
         this._anchor = a;

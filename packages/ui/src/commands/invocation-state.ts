@@ -15,6 +15,7 @@ import type {
   CommandFormats,
   CommandOutcome,
   CommandResult,
+  CommandRunOptions,
   CommandValues,
   PreviewSink,
 } from './types.js';
@@ -26,6 +27,8 @@ export interface InvocationError {
   field?: string;
   message: string;
   hint?: string;
+  /** `not-found`: the text reads but names nothing there is (a format's `notFound`); else it is invalid or failed. */
+  kind?: 'not-found';
 }
 
 export interface InvocationState {
@@ -42,6 +45,8 @@ export interface InvocationState {
   values: CommandValues;
   /** The options set (form-only and hidden params): what a run gets over their defaults. */
   optionValues: Readonly<Record<string, unknown>>;
+  /** The formats' second controls picked, by field (commands §2.2). */
+  controls: Readonly<Record<string, string>>;
   /** The field being typed into. */
   field?: string;
   /** What is typed into it (not yet a value). */
@@ -76,8 +81,13 @@ export interface InvocationInit<Ctx> {
   preset?: CommandValues;
   /** What in the context the preview reads; compared item by item. */
   previewDeps?: (ctx: Ctx) => readonly unknown[];
-  /** The run started (its effect may land from now on). */
-  onRun?: () => void;
+  /**
+   * The run started (its effect may land from now on). A promise returned is its turn in the lane (commands §4.7): the
+   * command runs once it resolves; it rejects when `signal` aborts first.
+   */
+  onRun?: (signal: AbortSignal) => void | Promise<void>;
+  /** What its `run` gets as its options (commands §4.6): the manager's `onProgress`. */
+  runOptions?: CommandRunOptions;
   /** How it ended: once per started run, and for an answer from the assistant. */
   onSettled?: (outcome: CommandOutcome<Ctx>) => void;
 }

@@ -1,4 +1,4 @@
-## Seq* (next): the track headers' stories
+## Seq*: the track headers' stories
 
 - Seq* storybook gains Features/Track headers: built-in header actions drawn and as DOM parts, a host's entry and a
   left-out built-in, the hidden-tracks chip, short tracks, a ring through its menu, a host widget placed from

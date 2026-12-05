@@ -9,20 +9,27 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'action': 'msui-status-status-line-action',
   'announce': 'msui-status-status-line-announce',
   'button': 'msui-status-status-line-button',
   'chip': 'msui-status-status-line-chip',
   'chipMain': 'msui-status-status-line-chipMain',
   'chips': 'msui-status-status-line-chips',
-  'countdown': 'msui-status-status-line-countdown',
+  'detail': 'msui-status-status-line-detail',
+  'drain': 'msui-status-status-line-drain',
   'fill': 'msui-status-status-line-fill',
   'main': 'msui-status-status-line-main',
+  'part': 'msui-status-status-line-part',
+  'parts': 'msui-status-status-line-parts',
   'pill': 'msui-status-status-line-pill',
   'pill-in': 'msui-status-status-line-pill-in',
   'progress': 'msui-status-status-line-progress',
+  'ring': 'msui-status-status-line-ring',
   'spin': 'msui-status-status-line-spin',
   'status': 'msui-status-status-line-status',
   'text': 'msui-status-status-line-text',
+  'timed': 'msui-status-status-line-timed',
+  'words': 'msui-status-status-line-words',
 } as const;
 
 defineStyles('status/status-line.module.css', `@layer msui.components {
@@ -63,6 +70,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
     0 0 6px var(--msui-status-halo, var(--msui-bg));
   animation: msui-status-status-line-pill-in var(--msui-enter);
   display: inline-flex;
+  position: relative;
 
   &[data-kind="error"] {
     color: var(--msui-danger);
@@ -118,12 +126,62 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-text {
-  min-width: 0;
+  min-width: min(8ch, 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+}
+
+.msui-status-status-line-detail {
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  margin-inline-start: var(--msui-space-1);
+}
+
+.msui-status-status-line-words {
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+  flex: none;
+}
+
+.msui-status-status-line-parts {
+  gap: var(--msui-space-2);
+  min-width: 0;
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+  flex: 0 auto;
+  display: flex;
+  overflow: hidden;
+}
+
+.msui-status-status-line-part {
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.msui-status-status-line-action {
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-2);
+  border-radius: var(--msui-radius-md);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  flex: none;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
 }
 
 .msui-status-status-line-button {
@@ -157,33 +215,42 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   }
 }
 
-.msui-status-status-line-countdown {
-  width: var(--msui-icon-lg);
-  height: var(--msui-icon-lg);
-  pointer-events: none;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-90deg);
+.msui-status-status-line-timed {
+  flex: none;
+  display: inline-flex;
+  position: relative;
+}
 
-  & circle {
+.msui-status-status-line-ring {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+
+  & rect {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5px;
     stroke-dasharray: 100;
-    stroke-dashoffset: 0;
-    opacity: .6;
-    animation: msui-status-status-line-countdown var(--msui-countdown, 8s) linear forwards;
+    stroke-linecap: round;
+    opacity: .45;
+    width: calc(100% - 1.5px);
+    height: calc(100% - 1.5px);
+    animation: msui-status-status-line-drain var(--msui-countdown, 3s) linear forwards;
   }
 
-  .msui-status-status-line-pill:hover &, .msui-status-status-line-pill:focus-within & {
-    & circle {
-      animation-play-state: paused;
-    }
+  .msui-status-status-line-pill[data-held] & rect {
+    animation-play-state: paused;
   }
 }
 
-@keyframes msui-status-status-line-countdown {
+@keyframes msui-status-status-line-drain {
+  from {
+    stroke-dashoffset: 0;
+  }
+
   to {
     stroke-dashoffset: 100px;
   }
@@ -220,11 +287,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .msui-status-status-line-countdown {
-    display: none;
-  }
-
-  .msui-status-status-line-spin {
+  .msui-status-status-line-ring rect, .msui-status-status-line-spin {
     animation: none;
   }
 }

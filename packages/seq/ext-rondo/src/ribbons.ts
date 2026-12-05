@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Emphasis, LayerType, Location, PassName, PassWriter } from '@molstar/seqx-core/extension';
-import { PairsReader } from '@molstar/seqx-core/extension';
+import type { Emphasis, LayerType, Location, PassName, PassWriter } from '@molstar/seq-core/extension';
+import { PairsReader } from '@molstar/seq-core/extension';
 import { DefaultRondoConfig, type RondoConfig } from './config.js';
 import { Kind, layoutRondo, RondoLay, type RondoPrep, stemAt } from './lay.js';
 import { hueOf, polygonAt } from './shapes.js';

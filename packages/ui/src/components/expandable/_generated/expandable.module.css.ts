@@ -50,9 +50,9 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   padding-inline: var(--msui-inner) calc(var(--msui-inner) + var(--msui-space-1));
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
-  font-size: var(--msui-text-md);
+  font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-strong);
-  line-height: var(--msui-leading-md);
+  line-height: var(--msui-leading-sm);
   text-align: start;
   transition: background-color var(--msui-motion-fast) var(--msui-ease);
   display: flex;
@@ -71,25 +71,52 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   white-space: nowrap;
   min-width: 0;
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  flex: 1;
+  flex: auto;
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 
+.msui-expandable-expandable[data-dragging] {
+  outline: 1px dashed var(--msui-line-strong);
+  outline-offset: -1px;
+}
+
+[data-title-fixed] .msui-expandable-title {
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  animation: none;
+  mask-image: none;
+}
+
+[data-title-fixed] .msui-expandable-trailing {
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 0;
+  margin-inline-start: var(--msui-space-2);
+  overflow: hidden;
+}
+
 .msui-expandable-trailing {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-regular);
   line-height: var(--msui-leading-sm);
-  flex: none;
+  flex: 0 1000 auto;
+  overflow: hidden;
 }
 
 .msui-expandable-chevron {
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
   flex: none;
+  margin-inline-start: auto;
 
   [aria-expanded="false"] > & {
     transform: rotate(-90deg);
@@ -107,6 +134,22 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   &[hidden] {
     display: none;
   }
+
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
+
+  &[data-footer] {
+    padding-block-end: var(--msui-space-1);
+
+    & > :last-child {
+      margin-block-start: var(--msui-space-2);
+    }
+  }
 }
 
 .msui-expandable-expandable[data-variant="flat"] {
@@ -123,6 +166,49 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 
   & .msui-expandable-body {
     padding-block: 0 var(--msui-space-2);
+  }
+}
+
+.msui-expandable-expandable[data-variant="concise"] {
+  & .msui-expandable-header {
+    gap: var(--msui-space-1);
+    height: var(--msui-row);
+    color: var(--msui-text-muted);
+    font-weight: var(--msui-weight-regular);
+
+    &:hover {
+      color: var(--msui-text);
+      background: none;
+    }
+  }
+
+  & .msui-expandable-title {
+    flex: 0 auto;
+  }
+
+  & .msui-expandable-chevron {
+    order: 1;
+    margin-inline-start: 0;
+  }
+
+  & .msui-expandable-trailing {
+    color: var(--msui-text-subtle);
+    order: 2;
+  }
+
+  & .msui-expandable-body {
+    padding-block: 0 var(--msui-space-1);
+    padding-inline-start: var(--msui-form-indent);
+
+    & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
+      --msui-params-level: 1;
+      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+      margin-inline-start: calc(-1 * var(--msui-form-indent));
+    }
+
+    & > :where(.msui-params-params-form-group) > * {
+      --msui-params-level: 1;
+    }
   }
 }
 }

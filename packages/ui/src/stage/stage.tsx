@@ -6,19 +6,24 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import {
   activity,
   bind,
   type Child,
   type MaybeReactive,
   observeResize,
+  onCleanup,
   on,
+  For,
   Show,
   setAttr,
   setStyle,
 } from '../dom/index.js';
+import { Button } from '../components/button/button.js';
+import { Segmented } from '../components/segmented/segmented.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
+import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
@@ -29,6 +34,18 @@ export interface StageProps {
   model: StageModel;
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
   canvas: Child;
+  /**
+   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: 1CBS"), given, the canvas's
+   * box is a focusable group in the tab order, with `canvasScope` (the keymap's scope of its keys) and `canvasKeys`
+   * (`aria-keyshortcuts`). None: the box is not focusable (an app whose canvas takes no keys, or names itself).
+   */
+  canvasLabel?: MaybeReactive<string>;
+  /** The keymap's scope of the canvas's keys (`data-msui-scope`): what its keys run when the focus is on it. */
+  canvasScope?: string;
+  /** The canvas's keys as `aria-keyshortcuts` ("R F B Control+A"). */
+  canvasKeys?: MaybeReactive<string>;
+  /** What the canvas is called as a kind (`aria-roledescription`; default "3D view"). */
+  canvasRole?: string;
   /** A band over the canvas's top (the sequences): its backdrop the canvas's color, fading out below it. */
   top?: Child;
   /** The top left, below the band (a playback deck). */
@@ -37,6 +54,11 @@ export interface StageProps {
   status?: Child;
   /** The bottom centre (what the person works on: chips). */
   chips?: Child;
+  /**
+   * The bottom row's slots by id (stage §2): each shows while `StageModel.row` lists it, side by side before the
+   * corner's toolbar, in the row's order (the newest nearest the toolbar). Made when it shows, disposed when it goes.
+   */
+  row?: Readonly<Record<string, () => Child>>;
   /** The bottom right (a `StageToolbar`). */
   corner?: Child;
   /**
@@ -50,6 +72,16 @@ export interface StageProps {
    * pane under a shell's shared chrome: its pane's insets, shell §2.1). The stage does not know what covers it.
    */
   insets?: MaybeReactive<{ readonly bottomLeft: number; readonly bottomRight: number }>;
+  /**
+   * The width of the bottom centre kept clear (px, stage §2; default none): the status and the corner share the rest, so
+   * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while compact.
+   */
+  reserve?: MaybeReactive<number>;
+  /**
+   * The top right (stage §2), below the band: one column, the hover label first while it is at the top right
+   * (`top-right`), then this, stacked (never overlapping: what shows there moves down while the label shows).
+   */
+  topRight?: Child;
   /** Anything else over the canvas (full size; only its content takes the pointer). */
   overlays?: Child;
   /**
@@ -140,6 +172,13 @@ export function Stage(props: StageProps) {
         <Show when={derive(model.hoverAt, (p) => p === 'corner')}>
           {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
         </Show>
+        {props.row === undefined ? null : (
+          <div class={classes.row} data-msui-stage-row="">
+            <For each={model.row} by={(id) => id}>
+              {(id) => props.row?.[id]?.() ?? null}
+            </For>
+          </div>
+        )}
         {props.corner === undefined ? null : <div class={classes.tools}>{props.corner}</div>}
       </div>
     </div>
@@ -162,6 +201,19 @@ export function Stage(props: StageProps) {
           <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement="cursor" />
         )}
       </Show>
+      <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
+        <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
+          {() => (
+            <HoverLabel
+              model={model.hover}
+              area={() => root}
+              over={props.hoverOver ?? overCanvas}
+              placement="top-right"
+            />
+          )}
+        </Show>
+        {props.topRight}
+      </div>
       {bottom}
       {props.overlays === undefined ? null : <div class={`${classes.slot} ${classes.overlays}`}>{props.overlays}</div>}
     </div>
@@ -184,8 +236,26 @@ export function Stage(props: StageProps) {
     if (theme) setAttr(ink, 'data-msui-theme', theme);
     else unresolved = !root.isConnected;
   };
+  // The canvas's color shared with the shell's main area it sits in (stage §2): the area paints it, so what shows past
+  // the stage (a closed panel's room before the canvas follows, the panes beside it, the sequence band's) is the canvas,
+  // not the shell's gray (the author: "the main part of the shell should have the same background as the canvas").
+  // Written where the stage is now (it moves between the desktop and compact layouts), taken back when it goes.
+  let color = '';
+  let shared: HTMLElement | undefined;
+  const share = () => {
+    const main = root.closest<HTMLElement>('[data-msui-shell-main]') ?? undefined;
+    if (shared && shared !== main) shared.style.removeProperty('--msui-stage-color');
+    shared = main;
+    if (main && main.style.getPropertyValue('--msui-stage-color') !== color)
+      main.style.setProperty('--msui-stage-color', color);
+  };
+  onCleanup(() => shared?.style.removeProperty('--msui-stage-color'));
+  // once placed (its parents, not the page: `closest` needs no layout), and again at each measure (a move)
+  queueMicrotask(share);
   bind(model.ink, (v) => {
     setStyle(root, '--msui-stage-color', v.color);
+    color = v.color;
+    share();
     setAttr(ink, 'data-msui-theme', v.theme);
     resolving = !v.resolved;
     if (resolving) resolve();
@@ -195,11 +265,22 @@ export function Stage(props: StageProps) {
     if (resolving) resolve();
   });
   bind(model.quiet, (q) => setAttr(canvasBox, 'data-quiet', q));
+  // the canvas's keyboard path (stage §2): a named, focusable group in the tab order, its keys in its scope
+  if (props.canvasLabel !== undefined) {
+    canvasBox.tabIndex = 0;
+    canvasBox.setAttribute('role', 'group');
+    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? '3D view');
+    if (props.canvasScope) canvasBox.setAttribute(ScopeAttribute, props.canvasScope);
+    bind(props.canvasLabel, (l) => setAttr(canvasBox, 'aria-label', l));
+    if (props.canvasKeys !== undefined)
+      bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
+  }
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
   bind(props.insets ?? { bottomLeft: 0, bottomRight: 0 }, (i) => {
     setStyle(root, '--msui-stage-inset-left', `${i.bottomLeft}px`);
     setStyle(root, '--msui-stage-inset-right', `${i.bottomRight}px`);
   });
+  bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
@@ -210,6 +291,7 @@ export function Stage(props: StageProps) {
   observeResize(root, (entries) => {
     const r = entries[entries.length - 1]?.contentRect;
     if (r) model.setSize(r.width, r.height);
+    share();
     if (unresolved) resolve();
   });
   if (band) {
@@ -227,4 +309,72 @@ export function Stage(props: StageProps) {
   on(root, 'gesturechange', holdGesture);
   on(root, 'gestureend', holdGesture);
   return root;
+}
+
+/** The tool on, as its chip says it (the plugin's active tool). */
+export interface StageTool {
+  /** Its name ("Measure", "Clip"). */
+  readonly title: string;
+  /** What to click ("Click two atoms for a distance"). */
+  readonly hint: string;
+  /** What it has so far ("1 of 2 picked"), live; none: nothing to tell. */
+  readonly status?: ReadonlyState<string | undefined>;
+  /** Its modes (the measure tool's kinds), the one on `value`: chosen on the chip (`onMode`). */
+  readonly modes?: {
+    readonly options: readonly { readonly value: string; readonly label: string }[];
+    readonly value: string;
+  };
+}
+
+export interface ToolChipProps {
+  /** The tool on; none: nothing shows. */
+  readonly tool: ReadonlyState<StageTool | undefined>;
+  /** Done: the tool ends, what it made kept (its `tool.clear`); Escape on the canvas does the same. */
+  onDone(): void;
+  /** Another of its modes chosen (the tool again in that mode). */
+  onMode?(value: string): void;
+}
+
+/**
+ * The active tool's chip over the canvas (stage §3.3), for a stage's `overlays`, one for every tool (measure, clip,
+ * move): a raised pill at the top centre, its modes (a strip: the measure tool's kinds), its name, what to click and what it has so far (the text whole: it wraps),
+ * the Escape key named, and Done; a polite live region, so a reader hears it change. Only while a tool is on.
+ */
+export function ToolChip(props: ToolChipProps) {
+  return (
+    <Show when={props.tool}>
+      {(tool) => {
+        return (
+          <div class={classes.hint} data-stage-hint="" data-tool-chip="">
+            {tool.modes ? (
+              <Segmented
+                options={tool.modes.options}
+                value={tool.modes.value}
+                onChange={(v) => props.onMode?.(v)}
+                aria-label={`${tool.title} mode`}
+              />
+            ) : null}
+            {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
+            <span class={classes.hintText} role="status" aria-live="polite">
+              <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
+              {tool.status ? (
+                <Show when={tool.status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>
+              ) : null}
+            </span>
+            <kbd class={classes.hintKey} title="Escape ends it">
+              Esc
+            </kbd>
+            <Button
+              variant="ghost"
+              size="xs"
+              title={`End ${tool.title.toLowerCase()} (Escape)`}
+              onClick={() => props.onDone()}
+            >
+              Done
+            </Button>
+          </div>
+        );
+      }}
+    </Show>
+  );
 }

@@ -5,8 +5,8 @@
  */
 
 // p53's conservation signal over the gene's region (`RegionSystem`, `RegionLength`): a bigWig read by region and zoom
-// level through the `bigwig` runtime (`@molstar/seqx-core/runtimes/bigwig`, opt in). Generated from a seed by
-// `seqx-core`'s test-only bigWig writer, which compares the committed file with what it writes; never recorded.
+// level through the `bigwig` runtime (`@molstar/seq-core/runtimes/bigwig`, opt in). Generated from a seed by
+// `seq-core`'s test-only bigWig writer, which compares the committed file with what it writes; never recorded.
 
 /** The committed bigWig, as a spec names it. */
 export const ConservationFile = 'fixtures/p53/gene-region-conservation.bw';

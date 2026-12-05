@@ -6,8 +6,9 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
-import { KeyPlatform } from '../keys.js';
+import { chordId, KeyPlatform } from '../keys.js';
 import { KeysModel } from '../keys-model.js';
+import type { KeyConflict } from '../keymap.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, KeyBindings } from '../types.js';
 
@@ -118,5 +119,117 @@ describe('the keys model', () => {
     expect(keys.said.value).toBe('Next step : aucune touche.');
     keys.resetAll();
     expect(keys.said.value).toBe('Tout est rétabli.');
+  });
+
+  it('lists by area and scope, and the search takes titles, aliases, areas and keys as shown', () => {
+    const { manager, keys } = setup();
+    manager.register([
+      {
+        id: 'frame',
+        title: 'Frame',
+        category: 'Camera',
+        scope: 'canvas',
+        alias: ['zoom to fit'],
+        shortcut: { key: 'f' },
+        run: () => ({}),
+      },
+      { id: 'undo', title: 'Undo', category: 'History', shortcut: { key: 'z', mod: true }, run: () => ({}) },
+    ]);
+    const areas = () => keys.areas.value.map((a) => `${a.title}/${a.scope}: ${a.commands.map((c) => c.id).join()}`);
+    expect(areas()).toEqual(['Test/global: next,reset', 'Camera/canvas: frame', 'History/global: undo']);
+    for (const [q, want] of [
+      ['undo', ['History/global: undo']],
+      ['fit zoom', ['Camera/canvas: frame']],
+      ['camera', ['Test/global: reset', 'Camera/canvas: frame']],
+      ['⌘Z', ['History/global: undo']],
+      ['ctrl+z', ['History/global: undo']],
+      ['xyz', []],
+    ] as const) {
+      keys.query.set(q);
+      expect(areas(), q).toEqual(want);
+    }
+    expect(keys.matches('Undo your changes')).toBe(false);
+    keys.query.set('undo');
+    expect(keys.matches('Undo your changes')).toBe(true);
+  });
+
+  it('adds a key beside a command’s keys (several keys per command)', () => {
+    const { manager, keys, saved } = setup();
+    keys.record('reset', 'add');
+    expect(keys.recordMode.value).toBe('add');
+    keys.recorded({ key: 'y', alt: true });
+    expect(manager.shortcuts(manager.get('reset')!)).toEqual([
+      { key: 'r', alt: true },
+      { key: 'y', alt: true },
+    ]);
+    expect(saved.at(-1)).toEqual({
+      reset: [
+        { key: 'r', alt: true },
+        { key: 'y', alt: true },
+      ],
+    });
+    expect(keys.said.value).toBe('Reset camera: ⌥R, ⌥Y.');
+  });
+
+  it('changes keys through an app’s edits (async), says it once they hold, and lists the app’s conflicts', async () => {
+    const { manager } = setup();
+    const remapped = new State<ReadonlySet<string>>(new Set());
+    const calls: string[] = [];
+    const conflicts = new State<readonly KeyConflict<object>[]>([]);
+    const keys = new KeysModel(manager, {
+      edits: {
+        remapped,
+        conflicts,
+        remap: async (id, k) => {
+          calls.push(`${id}=${k === null ? 'null' : k.map(chordId).join(',')}`);
+          manager.keymap.setApp({ [id]: k });
+          remapped.set(new Set([...remapped.value, id]));
+        },
+        reset: async (id) => {
+          calls.push(`reset ${id}`);
+          manager.keymap.setApp({});
+          remapped.set(new Set());
+        },
+        resetAll: async () => void calls.push('reset all'),
+      },
+    });
+    keys.record('next');
+    const done = keys.recorded({ key: 'n' });
+    expect(keys.said.value).toBe('');
+    await done;
+    expect(calls).toEqual(['next=n']);
+    expect(keys.said.value).toBe('Next step: N.');
+    expect(keys.remapped.value.has('next')).toBe(true);
+    await keys.reset('next');
+    expect(keys.said.value).toBe('Next step: → again.');
+    await keys.resetAll();
+    expect(calls.at(-1)).toBe('reset all');
+    const c = { chord: { key: 'n' }, scope: 'global', commands: [manager.get('reset')!, manager.get('next')!] };
+    conflicts.set([c]);
+    expect(keys.conflicts.value).toEqual([c]);
+  });
+
+  it('refuses a chord the browser keeps, says why, and keeps recording', () => {
+    const { manager, keys, saved } = setup();
+    keys.record('reset');
+    keys.recorded({ key: 'w', mod: true });
+    expect(keys.said.value).toBe('⌘W is the browser’s: pick another key.');
+    expect(keys.recording.value).toBe('reset');
+    expect(saved).toEqual([]);
+    expect(manager.shortcut(manager.get('reset')!)).toEqual({ key: 'r', alt: true });
+    keys.recorded({ key: 'j', mod: true });
+    expect(manager.shortcut(manager.get('reset')!)).toEqual({ key: 'j', mod: true });
+  });
+
+  it('says a command stays reachable when its key is cleared or given away', () => {
+    const { manager } = setup();
+    const keys = new KeysModel(manager, { reachable: { next: 'Next still runs from the menu.' } });
+    keys.record('reset');
+    keys.recorded({ key: 'ArrowRight' });
+    expect(keys.said.value).toBe('Reset camera: →, also used by Next step. Next still runs from the menu.');
+    keys.clear('next');
+    expect(keys.said.value).toBe('Next step: no key. Next still runs from the menu.');
+    keys.clear('reset');
+    expect(keys.said.value).toBe('Reset camera: no key.');
   });
 });

@@ -10,7 +10,7 @@
 // x, clamped one data box past the side's edge; a part in a hidden stretch at its break's hairline). Part of the bridge
 // chunk: loaded when a view has a bridge.
 
-import { blockUnitOf, type ResolvedSection } from '@molstar/seqx-core/view';
+import { blockUnitOf, type ResolvedSection } from '@molstar/seq-core/view';
 import type { AxisTransform } from '../axis.js';
 import type { Box } from '../layer-type.js';
 import type { SectionLayout } from '../tracks-types.js';

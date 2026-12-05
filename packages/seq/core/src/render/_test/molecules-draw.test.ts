@@ -22,7 +22,7 @@ import {
   type RangesLay,
   recordDrawLists,
 } from '../index.js';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { settle } from './helpers.js';
 import { moleculesSpec } from './molecules-fixtures.js';
 

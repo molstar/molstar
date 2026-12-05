@@ -6,8 +6,8 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { DomHost } from '@molstar/ui/dom/host';
-import { locationText } from '@molstar/seqx-core/render';
-import { type Describer, describerFor } from '@molstar/seqx-viewer/describe';
+import { locationText } from '@molstar/seq-core/render';
+import { type Describer, describerFor } from '@molstar/seq-viewer/describe';
 import type { SeqViewer } from './viewer.js';
 
 // What the viewer says to a reader who does not see the canvas (_spec/README.md "Input", Announcements): one polite

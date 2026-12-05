@@ -6,7 +6,7 @@
  */
 
 import { uiHistory } from '../ui-history.js';
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
 import { cssColorToHex, readCssTokens, themeOf } from '../canvas/css-tokens.js';
@@ -81,8 +81,10 @@ async function mount(items: [any, unknown][] = []) {
   viewer = v;
   await v.load(proteinOnGene());
   await v.settle();
-  // the header entries' icons are a lazy chunk: the headers are laid out again once it lands
-  await tick();
+  // the header entries' icons are a lazy chunk asked at the first layout (in `settle`'s draw): a second settle waits
+  // for it (`loaded`), not a turn of the loop. Files share the module registry (`isolate: false`): whether another
+  // file had loaded the chunk decided whether one turn was enough, and a late landing drew a frame inside a test.
+  await v.settle();
   frames.flush();
   return v;
 }

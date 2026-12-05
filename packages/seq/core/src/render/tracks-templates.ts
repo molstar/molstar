@@ -5,9 +5,9 @@
  */
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { type Coverage, nodeKey, type Want } from '@molstar/seqx-core/data';
-import { isSystemInfo, projectRanges } from '@molstar/seqx-core/resolve';
-import type { ResolvedSection, ResolvedTrack, TrackTemplate } from '@molstar/seqx-core/view';
+import { type Coverage, nodeKey, type Want } from '@molstar/seq-core/data';
+import { isSystemInfo, projectRanges } from '@molstar/seq-core/resolve';
+import type { ResolvedSection, ResolvedTrack, TrackTemplate } from '@molstar/seq-core/view';
 import { AxisTransform } from './axis.js';
 import type { Overlay, StoreReader } from './layer-type.js';
 import { boundedLevel } from './layer-data.js';

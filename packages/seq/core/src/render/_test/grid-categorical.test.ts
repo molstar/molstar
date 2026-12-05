@@ -5,9 +5,9 @@
  */
 
 import type { Value } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it, vi } from 'vitest';
 import { colorOf } from '../grid.js';

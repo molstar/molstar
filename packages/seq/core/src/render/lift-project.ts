@@ -9,7 +9,7 @@
 // so a model holding one waits for it; before it lands nothing is carried). Its answers are kept for the store's
 // version, so a warm hover across the map reads them (nothing allocated).
 
-import type { RegionProjector } from '@molstar/seqx-core/view';
+import type { RegionProjector } from '@molstar/seq-core/view';
 import { Lift } from './layer-data.js';
 import type { LiftCache, RegionReader } from './lift.js';
 

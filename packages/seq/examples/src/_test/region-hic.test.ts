@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type GridDense, openSeq, type SeqData } from '@molstar/seqx-core/data';
+import { type GridDense, openSeq, type SeqData } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { HicBin, HicChromosomes, HicCoarseBin, hicOneLevel, hicSource } from '../regions/hic.js';
 

@@ -106,6 +106,12 @@
     justify-content: center;
   }
 
+  /* A list that fills a panel (`edge`: a tree, an inspector) keeps its bar while it overflows: there is more below,
+     seen without a hover (a hover widens the thumb). Why: the author (2026-12-02), "scene tree is missing slider". */
+  .root[data-edge] > & {
+    opacity: 1;
+  }
+
   /* Shown while the area is hovered, scrolling, has the keyboard focus inside (as hover is for a pointer), or the thumb
      is dragged; never when nothing overflows. Only opacity changes: the bar keeps its place. */
   .root:hover > &,
@@ -130,7 +136,7 @@
 .thumb {
   flex: none;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--msui-text), transparent 72%);
+  background: color-mix(in oklab, var(--msui-text), transparent 64%);
   /* Wider under the pointer by `scale` (composited); its length follows the content at once (styling.md §5). */
   transition: scale var(--msui-motion-fast) var(--msui-ease);
 

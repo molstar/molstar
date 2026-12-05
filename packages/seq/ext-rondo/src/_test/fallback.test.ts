@@ -10,10 +10,10 @@
 // double-click scoped to the ribbons opens their chromosomes (`rondo:open`, one patch), `rondo:partner` walks the
 // cursor along the links by count.
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import { afterEach, describe, expect, it } from 'vitest';
 import { rondo } from '../index.js';
 import type { RondoLay } from '../lay.js';

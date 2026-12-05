@@ -15,6 +15,19 @@ import { insertedRun } from './window.js';
 
 export { DefaultRowHeight, type VirtualListHandle } from './list-window.js';
 
+/** The rows a list in a part's body always has room for (`listHeight`). */
+export const ListLeastRows = 7;
+
+/**
+ * The height (a CSS length) of a virtual list in a body that scrolls (styles §8.4, one scroll): as tall as its `count`
+ * rows (`--msui-row` each), at most half its part (a `ViewSplit` part, a size container: the list grows with the
+ * inspector), never under `ListLeastRows` rows; past that the list scrolls itself (its window needs a bound).
+ */
+export function listHeight(count: number): string {
+  const rows = `calc(${Math.max(1, count)} * var(--msui-row))`;
+  return `min(${rows}, max(calc(${ListLeastRows} * var(--msui-row)), 50cqh))`;
+}
+
 /**
  * A long list that renders only what is on screen (and a screenful around it, at least `overscan` rows): rows of
  * one height (a row, `--msui-row`, by default), in a `ScrollArea`. A tree is a list here too: its shown nodes,

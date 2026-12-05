@@ -13,9 +13,9 @@
 // The one rail (_spec/README.md "Input", The one rail): the same gesture drives a lanes band's rail, pan only (a
 // section's is the viewer's own, `section-scroll.ts`); a press beside the window is a scroll, never a history step.
 
-import { type BandViewport, LanesRail, MaxRowScale, MinRowScale, type WindowPart } from '@molstar/seqx-core/render';
-import { DefaultViewerConfig, type ViewerConfig, validRowsZoom } from '@molstar/seqx-viewer/config';
-import type { ViewModel, ViewSnapshot } from '@molstar/seqx-viewer/models';
+import { type BandViewport, LanesRail, MaxRowScale, MinRowScale, type WindowPart } from '@molstar/seq-core/render';
+import { DefaultViewerConfig, type ViewerConfig, validRowsZoom } from '@molstar/seq-viewer/config';
+import type { ViewModel, ViewSnapshot } from '@molstar/seq-viewer/models';
 
 /** The rows' zoom bounds (px a row over the band's base): core's, one source (the rows rail's idle rule reads them). */
 export { MaxRowScale, MinRowScale };

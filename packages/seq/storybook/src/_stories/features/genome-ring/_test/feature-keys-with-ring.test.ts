@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { rondo, rondoRing } from '@molstar/seqx-ext-rondo';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { rondo, rondoRing } from '@molstar/seq-ext-rondo';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ribbonsOf, strongestStem } from '../views.js';
 

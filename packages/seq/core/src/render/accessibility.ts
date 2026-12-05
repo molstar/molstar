@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Location } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { Location } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ItemDescription } from './layer-type.js';
 import type { SvgAccessible } from './svg.js';
 import type { EmphasisHighlight } from './layer-type.js';

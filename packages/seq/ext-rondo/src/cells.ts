@@ -11,7 +11,7 @@ import {
   PairsReader,
   type PairsSource,
   type SquareLattice,
-} from '@molstar/seqx-core/extension';
+} from '@molstar/seq-core/extension';
 import { HoleIssue } from './hole.js';
 
 // The square's picture (_spec/README.md, The square navigator): `rondo:square` names one `rondo:cells` track over the

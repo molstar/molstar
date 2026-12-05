@@ -7,7 +7,7 @@
 // Letters on a ring (_spec/README.md "Render", Section layouts: the polar warp): each letter's center on its cell's
 // middle angle and its band's middle radius, upright or along the ring, in the canvas's lists and so in the SVG's.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { fontSize, type Frame, type RingPlacement } from '../index.js';
 import { settle } from './helpers.js';

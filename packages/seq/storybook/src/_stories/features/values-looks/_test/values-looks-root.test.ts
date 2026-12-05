@@ -6,7 +6,7 @@
  */
 
 import { DomHost } from '@molstar/ui/dom';
-import { loadLegendEyes } from '@molstar/seqx-viewer/mount-legend';
+import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AllCells } from '../compose.js';
 import { Looks } from '../values-looks.stories.js';

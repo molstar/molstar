@@ -19,6 +19,7 @@ import {
   For,
   flushFrame,
   frameState,
+  observeResize,
   on,
   onCleanup,
   restartable,
@@ -51,6 +52,13 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   };
   const group = state<string | undefined>(props.group);
   const highlight = state(0);
+  // Whether the person moved through the list (an arrow key, the pointer) since it was last made: only then is the
+  // highlighted row previewed and counted (commands §5.1), never as a list opens (a group's first preset).
+  const moved = state(false);
+  const move = (i: number) => {
+    highlight.set(i);
+    moved.set(true);
+  };
   const message = state<string | undefined>(undefined);
   const listId = uniqueId('msui-command-list');
   const optionId = (i: number) => `${listId}-${i}`;
@@ -62,8 +70,10 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   const keepSame = keepRows<Row>((r) => `${group.value ?? ''}|${query.value.trim() ? 's' : 'b'}|${rowKey(r)}`, sameRow);
   // Made again when the context changes too: a row's reason it cannot run (`when`) follows it while the menu is open.
   // The same rows (kept objects) are the same list: nothing downstream is told.
+  // and when a prefix says its rows changed (a part loaded)
+  const changed = prefixes.flatMap((p) => (p.changed ? [p.changed] : []));
   const rows = derive(
-    [query, group, manager.commands, manager.groups, manager.context],
+    [query, group, manager.commands, manager.groups, manager.context, ...changed],
     (t, g) => keepSame(listRows(manager, prefixOf, t, g)),
     (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
   );
@@ -100,7 +110,8 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   const highlighted = new KeyedSelector(highlight.asReadonly);
   // The highlighted command is previewed and counted (commands §4.5); none once the menu closes.
   effect(
-    derive([highlight, rows], (h, r) => {
+    derive([highlight, rows, moved], (h, r, m) => {
+      if (!m) return undefined;
       const row = r.find((x) => x.kind === 'match' && x.index === h);
       return row?.kind === 'match' && !row.match.preset && !row.tail && !row.match.blocked
         ? row.match.command.id
@@ -109,6 +120,36 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     (id) => manager.browse(id),
   );
   onCleanup(() => manager.browse(undefined));
+  // The highlighted row's description whole, in the menu's own line under the list (commands §5.1), while its row does
+  // not show it whole (a count, a reason or a path in its place, or cut): never a tooltip over what the menu sits on,
+  // where a preview draws.
+  const detail = state<string | undefined>(undefined);
+  const detailId = `${listId}-detail`;
+  const measureDetail = () => {
+    const row = rows.value.find((x) => x.kind === 'match' && x.index === highlight.value);
+    if (row?.kind !== 'match') return detail.set(undefined);
+    const c = row.match.command;
+    const description = (row.match.preset ? (row.match.preset.description ?? c.description) : c.description) || '';
+    const b = manager.browsing.value;
+    const replaced =
+      !!row.match.blocked ||
+      relativePath(manager, c.group, group.value).length > 0 ||
+      (b?.id === c.id && b.count !== undefined && !row.match.preset);
+    const meta = document.getElementById(optionId(row.index))?.querySelector<HTMLElement>(`.${classes.rowMeta}`);
+    const cut = !!meta && meta.scrollWidth - meta.clientWidth > 1;
+    detail.set(description && (replaced || cut) ? description : undefined);
+  };
+  // Measured now, and again after the frame (the rows' DOM and its layout updated: a row just rendered, a count
+  // written) and when the list's width changes (a cut depends on it).
+  let measuring = 0;
+  const raf = typeof requestAnimationFrame === 'function';
+  watch([highlight, rows, manager.browsing, group], () => {
+    measureDetail();
+    if (!raf) return;
+    cancelAnimationFrame(measuring);
+    measuring = requestAnimationFrame(() => measureDetail());
+  });
+  onCleanup(() => raf && cancelAnimationFrame(measuring));
   const shared = derive([group, manager.groups], (g) => [...manager.groupPath(g)].reverse().find((x) => x.shared));
   const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
 
@@ -131,6 +172,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     settle();
     input.value = t;
     highlight.set(0);
+    moved.set(false);
     message.set(undefined);
   };
   const enter = (id: string | undefined) => {
@@ -174,9 +216,11 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     if (r.kind === 'blocked') message.set(r.reason);
     else if (r.kind === 'ran') props.onClose();
   };
+  // Anchored to a group's button, the menu stays in that group (commands §5.1).
+  const floor = props.placement === 'anchored' ? props.group : undefined;
   const up = () => {
     const path = manager.groupPath(group.value);
-    if (!path.length) return false;
+    if (!path.length || (floor !== undefined && group.value === floor)) return false;
     enter(path[path.length - 2]?.id);
     return true;
   };
@@ -194,6 +238,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
       aria-expanded="true"
       aria-controls={listId}
       aria-autocomplete="list"
+      aria-describedby={derive(detail, (d) => (d ? detailId : undefined))}
       aria-label="Command"
       autocomplete="off"
       spellcheck={false}
@@ -201,15 +246,18 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
         text.set(e.currentTarget.value);
         query.offer(e.currentTarget.value);
         highlight.set(0);
+        moved.set(false);
         message.set(undefined);
       }}
       onKeyDown={(e) => {
+        // an IME's keys compose the text: none is the list's
+        if (e.isComposing || e.key === 'Process') return;
         settle();
         const n = picks().length;
         const empty = !e.currentTarget.value;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          if (n) highlight.set((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+          if (n) move((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
         } else if (e.key === 'Enter') {
           e.preventDefault();
           const row = picks()[highlight.value];
@@ -278,6 +326,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
         role="listbox"
         aria-label="Commands"
         viewportRef={(el) => {
+          observeResize(el, () => measureDetail());
           // Reads only (a scroll event): the rows down to two screens below the top.
           on(el, 'scroll', () => grow(Math.ceil((el.scrollTop + 2 * el.clientHeight) / RowPx)), { passive: true });
         }}
@@ -303,7 +352,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
               id: optionId(i),
               selected: highlighted.key(i),
               onPick: () => pick(row),
-              onHover: () => highlight.set(i),
+              onHover: () => move(i),
             };
             if (row.kind === 'group') return <GroupRow {...option} manager={manager} group={row.group} />;
             if (row.kind === 'item') return <ItemRow {...option} item={row.item} />;
@@ -327,6 +376,13 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
           }}
         </Show>
       </ScrollArea>
+      <Show when={detail}>
+        {(d) => (
+          <p id={detailId} class={classes.detail} data-menu-detail="">
+            {d}
+          </p>
+        )}
+      </Show>
       {props.assistant ? (
         <AskRow
           assistant={props.assistant}
@@ -371,10 +427,17 @@ function listRows(
     return out;
   }
   if (!t.trim()) {
-    // Browsing: a group's subgroups and commands; at the top, recent ones first, then the groups, then the ungrouped
-    // commands by category.
+    // Browsing: a group's subgroups and commands; at the top, the suggested ones first (a priority above 0 now:
+    // loading while nothing is loaded, commands §4.3), the recent ones, then the groups, then the ungrouped commands
+    // by category.
     const { groups, commands } = manager.children(g);
-    const recent = g === undefined ? manager.query('').recent : [];
+    const top = g === undefined ? manager.query('') : undefined;
+    const suggested = top?.suggested ?? [];
+    const recent = top?.recent ?? [];
+    if (suggested.length) {
+      add({ kind: 'caption', label: 'Suggested' });
+      for (const m of suggested) add({ kind: 'match', match: m, index: 0 });
+    }
     if (recent.length) {
       add({ kind: 'caption', label: 'Recent' });
       for (const m of recent) add({ kind: 'match', match: m, index: 0 });
@@ -394,7 +457,7 @@ function listRows(
       }
       return out;
     }
-    const seen = new Set(recent.map((m) => m.command));
+    const seen = new Set([...suggested, ...recent].map((m) => m.command));
     const byCategory = new Map<string, CommandMatch<any>[]>();
     for (const m of commands) {
       if (seen.has(m.command)) continue;
@@ -533,12 +596,12 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
         : [];
       const keys: CommandMenuItem[] = [];
       for (const c of props.manager.commands.value) {
-        const chord = props.manager.shortcut(c);
-        if (!chord) continue;
+        const chords = props.manager.shortcuts(c);
+        if (!chords.length) continue;
         keys.push({
           id: `keys:${c.id}`,
           label: c.title,
-          detail: formatChord(chord),
+          detail: chords.map((k) => formatChord(k)).join(' or '),
           icon: c.icon ?? 'keyboard',
           run: () => {
             const r = props.manager.open(c.id);

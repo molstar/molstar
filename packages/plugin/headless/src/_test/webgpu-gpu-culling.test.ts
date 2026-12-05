@@ -2,8 +2,10 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { until } from '@molstar/test-harness/wait';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -772,7 +774,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       });
       a.canvas3d!.commit(true);
       // ready without a frame drawn here
-      await vi.waitFor(() => expect(compute.hasKernels(MergedCullKernels)).toBe(true), { timeout: 20_000 });
+      await until(() => expect(compute.hasKernels(MergedCullKernels)).toBe(true), { timeout: 20_000 });
 
       a.canvas3d!.requestDraw();
       a.canvas3d!.tick(now(), { isSynchronous: true });

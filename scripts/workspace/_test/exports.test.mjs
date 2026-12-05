@@ -5,7 +5,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'vitest';
 import { pathToFileURL } from 'node:url';
-import { compactExports, expandExports, resolveExport, tsxBehindTsWildcard, tsxExportMessage } from '../exports.mjs';
+import {
+  compactExports,
+  expandExports,
+  resolveExport,
+  exportFiles,
+  sourceOutputs,
+  tsxBehindTsWildcard,
+  tsxExportMessage,
+} from '../exports.mjs';
 
 const moduleEntry = (name, ext = 'ts') => ({
   'molstar-src': `./src/${name}.${ext}`,
@@ -104,6 +112,37 @@ test('wildcard resolution matches Node for exact overrides, nested patterns and 
 test('expansion rejects empty patterns and targets outside the package', () => {
   assert.throws(() => expandExports({ './*': { import: './lib/*.js' } }, ['src/a.ts']), /no matching files/);
   assert.throws(() => expandExports({ './*': '../*.js' }, ['src/a.ts']), /package-local/);
+});
+
+test('an unbuilt lib is read from its sources: a css pattern expands over the scss, and fails with no source', () => {
+  const exports = { './*.css': './lib/*.css' };
+  const sources = ['src/skin/light.scss', 'src/skin/_vars.scss', 'src/index.ts'];
+  const files = [...sources, ...sourceOutputs(sources)];
+  assert.deepEqual(Object.keys(expandExports(exports, files)), ['./skin/light.css']);
+  assert.deepEqual(sourceOutputs(['src/index.ts', 'src/view.tsx', 'src/a.d.ts']), [
+    'lib/index.js',
+    'lib/index.d.ts',
+    'lib/view.js',
+    'lib/view.d.ts',
+  ]);
+  // a pattern no source makes still fails, as before
+  assert.throws(
+    () => expandExports(exports, ['src/index.ts', ...sourceOutputs(['src/index.ts'])]),
+    /no matching files/,
+  );
+});
+
+test('the export files: unbuilt reads sources; built misses a non-style output (fails) or a Sass output (passes)', () => {
+  const src = ['src/a.ts', 'src/skin/light.scss'];
+  const exports = { '.': { import: './lib/a.js' }, './*.css': './lib/*.css' };
+  const keys = (files) => Object.keys(expandExports(exports, files));
+  assert.deepEqual(keys(exportFiles(src, undefined)), ['.', './skin/light.css']);
+  // built, the Sass output missing: read from its source
+  assert.ok(exportFiles(src, ['lib/a.js', 'lib/a.d.ts']).includes('lib/skin/light.css'));
+  // built, a script output missing: not made up
+  const built = exportFiles(src, ['lib/skin/light.css']);
+  assert.ok(!built.includes('lib/a.js'));
+  assert.ok(exportFiles(src, ['lib/a.js'], true).includes('lib/a.d.ts'));
 });
 
 test('a .tsx under a ./* export to .ts sources is found, with the entry it needs; explicit, private and paired ones are not', () => {

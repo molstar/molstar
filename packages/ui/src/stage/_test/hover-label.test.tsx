@@ -7,11 +7,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, DomHost, render } from '../../dom/index.js';
 import { classes } from '../_generated/hover-label.module.css.js';
-import { type FollowedLabel, type FollowedLayer, HoverFollower, HoverLabel } from '../hover-label.js';
+import { besidePointer, type FollowedLabel, type FollowedLayer, HoverFollower, HoverLabel } from '../hover-label.js';
 import type { HoverLine } from '../stage-model.js';
 
 // The hover label (stage §3.1): in the corner by default, beside the pointer when asked; text only; it appears at once
@@ -34,18 +36,23 @@ beforeEach(() => {
     return 0;
   };
 });
+// Every mounted label's disposer: its scroll listener is on the document, so one left behind counts in a later test.
+let disposers: (() => void)[] = [];
 afterEach(() => {
+  for (const d of disposers) d();
+  disposers = [];
   document.body.innerHTML = '';
   for (let i = 0; i < 4 && queue.length; i++) frame();
   DomHost.requestAnimationFrame = host;
   queue = [];
 });
 
-async function mount(placement: 'corner' | 'cursor', initial: readonly HoverLine[] = ['ALA 12']) {
+async function mount(placement: 'corner' | 'top-right' | 'cursor', initial: readonly HoverLine[] = ['ALA 12']) {
   const area = document.createElement('div');
   document.body.append(area);
   const lines = new State<readonly HoverLine[]>(initial);
   const dispose = render(() => <HoverLabel model={{ lines }} area={() => area} placement={placement} />, area);
+  disposers.push(dispose);
   // The pointer's listeners attach once the label is in the page (a microtask).
   await Promise.resolve();
   const label = area.querySelector<HTMLElement>('[data-placement]')!;
@@ -116,6 +123,47 @@ describe('hover label placement', () => {
     expect(shown()).toBe(true);
     frame();
     expect(label.style.getPropertyValue('--msui-hover-x')).toBe('');
+  });
+
+  it('at the top right, shows at once and never moves there', async () => {
+    const { label, move, shown } = await mount('top-right');
+    expect(label.classList.contains(classes.top)).toBe(true);
+    expect(label.getAttribute('data-placement')).toBe('top-right');
+    move();
+    expect(shown()).toBe(true);
+    frame();
+    expect(label.style.getPropertyValue('--msui-hover-x')).toBe('');
+  });
+
+  it('beside the pointer: right of and below it, flipped at an edge, kept inside the stage, never under it', () => {
+    const at = { left: -1, top: -1 };
+    const place = (x: number, y: number, w = 100, h = 40) => {
+      besidePointer(at, x, y, w, h, 400, 300);
+      return [at.left, at.top];
+    };
+    // the middle: 12 px right of and below the pointer
+    expect(place(100, 100)).toEqual([112, 112]);
+    // near the right and bottom edges: left of and above it
+    expect(place(350, 280)).toEqual([238, 228]);
+    // the pointer outside the label's box on both flips
+    for (const [x, y] of [
+      [100, 100],
+      [350, 280],
+      [5, 290],
+      [395, 5],
+    ]) {
+      place(x, y);
+      const under = x >= at.left && x <= at.left + 100 && y >= at.top && y <= at.top + 40;
+      expect(under).toBe(false);
+      expect(at.left).toBeGreaterThanOrEqual(0);
+      expect(at.top).toBeGreaterThanOrEqual(0);
+      expect(at.left + 100).toBeLessThanOrEqual(400);
+      expect(at.top + 40).toBeLessThanOrEqual(300);
+    }
+    // wider than the room on either side: kept inside, from the left edge
+    expect(place(200, 100, 380)).toEqual([0, 112]);
+    // wider than the stage: at its left edge
+    expect(place(200, 100, 500)[0]).toBe(0);
   });
 
   it('beside the pointer, shows in the frame that places it', async () => {
@@ -235,5 +283,23 @@ describe('hover label frames', () => {
     expect(queue.length).toBe(0);
     expect(shown()).toBe(false);
     expect(label.isConnected).toBe(false);
+  });
+});
+
+describe('a long label', () => {
+  // jsdom lays nothing out: what cuts, fades and ignores the pointer is the stylesheet's, read as text
+  const css = readFileSync(resolve(import.meta.dirname, '../hover-label.module.css'), 'utf8');
+  const rule = (selector: string) =>
+    new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+  it('is cut at a width with a fade over its last lines, and takes no pointer (EC-80)', () => {
+    expect(rule('.label')).toMatch(/max-width:\s*calc\(70 \* var\(--msui-unit\)\)/);
+    expect(rule('.label')).toMatch(/pointer-events:\s*none/);
+    const body = /\{[^}]*mask-image:[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(body).toMatch(/overflow:\s*hidden/);
+    expect(body).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(body).toMatch(
+      /mask-image:\s*linear-gradient\(to bottom, #000 calc\(var\(--cap\) - 2\.5em\), transparent var\(--cap\)\)/,
+    );
   });
 });

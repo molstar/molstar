@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { P53Views } from '@molstar/seqx-examples';
-import { Domains } from '@molstar/seqx-examples/p53/data';
-import { Hotspot, Section, steps } from '@molstar/seqx-examples/p53/story';
-import type { RangesLay } from '@molstar/seqx-core/render';
-import { frameView, sample, stateOf, stripStory } from '@molstar/seqx-core/story';
+import { P53Views } from '@molstar/seq-examples';
+import { Domains } from '@molstar/seq-examples/p53/data';
+import { Hotspot, Section, steps } from '@molstar/seq-examples/p53/story';
+import type { RangesLay } from '@molstar/seq-core/render';
+import { frameView, sample, stateOf, stripStory } from '@molstar/seq-core/story';
 import { hashNode, resolveAddress } from '@molstar/core/repr/tree';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkMarks } from '../../../examples/_test/draw-checks.js';

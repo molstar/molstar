@@ -8,8 +8,8 @@
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { clamp } from '@molstar/core/math/interpolate';
-import { type Child, drag, effect, frameState, setAttr, watch } from '../../dom/index.js';
-import { state } from '../../state.js';
+import { type Child, drag, effect, frameState, type MaybeReactive, setAttr, watch } from '../../dom/index.js';
+import { held, state } from '../../state.js';
 import { classes } from './_generated/histogram.module.css.js';
 
 // What the controls over a map's values share (the iso level, the transfer function): the values' statistics and
@@ -23,6 +23,22 @@ export interface ValueStats {
   readonly mean: number;
   /** The standard deviation (0: σ is not defined, steps fall back to a part of the range). */
   readonly sigma: number;
+}
+
+/** The same statistics: each number alike (a copy is the same). */
+export function sameStats(a: ValueStats | undefined, b: ValueStats | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.min === b.min && a.max === b.max && a.mean === b.mean && a.sigma === b.sigma;
+}
+
+/**
+ * The statistics a control is drawn for, moving only when they differ (`sameStats`): a caller that hands a copy of the
+ * same ones (a map read again after each step of a drag) never redraws the control under the pointer, so the drag goes
+ * on. Within the current scope (a stream is held with it).
+ */
+export function statsState(stats: MaybeReactive<ValueStats | undefined>): ReadonlyState<ValueStats | undefined> {
+  return derive(held<ValueStats | undefined>(stats, undefined), (s) => s, sameStats);
 }
 
 /** Counts per bin over [min, max], equal bins. Its range need not be the axis': the bins are placed by value. */
@@ -235,13 +251,19 @@ export interface PlotPoint {
 /**
  * A drag on a plot (the volume controls' shared gesture): `start` picks what a press drags (its key; undefined: none),
  * `move` takes each place, once a frame (the moves a frame state, dom §3) and where it is let go (and the press's own,
- * with `snap`: the dragged thing jumps to the pointer), `end` the end of the
- * gesture however it ends (a step: `onCommit`). The plot's box is read at each step, not once at the press: a panel that
+ * with `snap`: the dragged thing jumps to the pointer), `end` its release (a step: `onCommit`), `cancel` a pointercancel
+ * (nothing kept; `end` when not given; a scope paused or gone ends with `end`). The plot's box is read at each step, not once at the press: a panel that
  * scrolls under a drag does not shift the values (one read a frame).
  */
 export function plotGesture<K>(
   plot: HTMLElement,
-  handlers: { start(e: PointerEvent, at: PlotPoint): K | undefined; move(key: K, at: PlotPoint): void; end(): void },
+  handlers: {
+    start(e: PointerEvent, at: PlotPoint): K | undefined;
+    move(key: K, at: PlotPoint): void;
+    end(): void;
+    /** A gesture the system ended (a pointercancel): nothing kept; without it, `end`. */
+    cancel?(): void;
+  },
   options: { snap?: boolean } = {},
 ): void {
   let px = 0;
@@ -282,7 +304,9 @@ export function plotGesture<K>(
         handlers.move(k, at());
       }
       key = undefined;
-      handlers.end();
+      // a pointercancel (the system took the pointer): nothing kept; any other end closes the step
+      if (how === 'cancel' && e?.type === 'pointercancel' && handlers.cancel) handlers.cancel();
+      else handlers.end();
     },
   });
 }

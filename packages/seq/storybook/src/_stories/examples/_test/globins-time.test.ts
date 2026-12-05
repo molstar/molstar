@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import { readFileSync } from 'node:fs';
-import { DataStore } from '@molstar/seqx-core/data';
+import { DataStore } from '@molstar/seq-core/data';
 import {
   attachSources,
   bundledTextMetrics,
@@ -14,12 +14,12 @@ import {
   LightTokens,
   Renderer,
   type RowsLay,
-} from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
-import { generatedRuntime } from '@molstar/seqx-examples/globins/data';
-import { scale } from '@molstar/seqx-examples/globins/family';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
+} from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
+import { generatedRuntime } from '@molstar/seq-examples/globins/data';
+import { scale } from '@molstar/seq-examples/globins/family';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 

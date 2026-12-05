@@ -9,8 +9,8 @@
 // the protein, lit on its gene through the codon map; the plasmid's site across the origin, one hit in two runs, on the
 // plus strand and, reversed, on the minus.
 
-import { P53Views, PlasmidViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views, PlasmidViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchCount } from '../../support/search-box.js';

@@ -1,0 +1,224 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A view with no GPU for tests (the plugin's and a host's, the viewer's): a canvas host whose canvas keeps its props and
+// camera as Canvas3D would, and the engine's image pass as the export path drives it, its pixels a function of their
+// position. The native GL tests draw for real.
+
+import { BehaviorSubject, State, Subject } from '@molstar/core/reactive';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { InputObserver } from '@molstar/core/util/input/input-observer';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import {
+  type Canvas3D,
+  type Canvas3DContext,
+  Canvas3DParams,
+  type Canvas3DProps,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
+import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
+import type { CanvasHost } from './engine/canvas-host.js';
+import { applyProps } from './features/canvas/view-props.js';
+
+/**
+ * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera
+ * write to an attached view is read back from it (the native GL tests draw for real). A camera reset applies at once;
+ * with `deferredReset`, as Canvas3D's does: requested (the canvas woken), resolved at the next tick's commit (`commited`
+ * fires), then the camera's transition ticked at the frame's time (`isIdle` until it ends).
+ */
+export function standInCanvasHost(
+  size: readonly [number, number] = [640, 480],
+  options: { readonly deferredReset?: boolean } = {},
+) {
+  const sizeState = new State<readonly [number, number]>(size);
+  const subject = () => new Subject<never>();
+  const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
+  let props: Canvas3DProps = PD.getDefaultValues(Canvas3DParams);
+  const home = () => ({ position: Vec3.create(0, 0, 100), target: Vec3.create(0, 0, 0), radius: 50 });
+  const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...home() });
+  const contextProps: Record<string, unknown> = {};
+  const moves: { durationMs?: number; easing?: unknown }[] = [];
+  type Provider = (scene: unknown, camera: Camera) => Partial<Camera.Snapshot>;
+  type Reset = { snapshot?: Partial<Camera.Snapshot> | Provider; durationMs?: number; easing?: unknown };
+  // a snapshot provider resolved as Canvas3D's: given the scene (its visible sphere) and the camera when it resolves
+  const snapshotOf = (o: Reset) =>
+    typeof o.snapshot === 'function'
+      ? o.snapshot(
+          { boundingSphereVisible: (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible },
+          camera,
+        )
+      : o.snapshot;
+  const resetTo = (o: Reset, durationMs = 0) =>
+    camera.setState({ ...camera.getSnapshot(), ...(snapshotOf(o) ?? home()) }, durationMs, {
+      easing: o.easing as never,
+    });
+  // deferred, as Canvas3D's: the visible scene's focus under the request's snapshot; an empty scene, nothing
+  const visible = Sphere3D.create(Vec3.create(0, 0, 0), 50);
+  const resolveReset = (o: Reset) => {
+    const sphere = (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible;
+    if (sphere.radius <= 0) return;
+    const focus = camera.getFocus(sphere.center, sphere.radius);
+    camera.setState({ ...focus, ...snapshotOf(o) }, o.durationMs ?? 0, { easing: o.easing as never });
+  };
+  let pendingReset: Reset | undefined;
+  const wake = new Subject<void>();
+  const commited = new BehaviorSubject(0);
+  let idle = true;
+  const canvas3d = {
+    interaction: { click: subject(), drag: subject(), hover: subject() },
+    input: { resize, keyDown: subject(), keyUp: subject() },
+    xr: { isPresenting: new BehaviorSubject(false), requestFailed: subject() },
+    contextChanged: subject(),
+    outOfMemory: subject(),
+    representationFailed: subject(),
+    wake,
+    didDraw: new BehaviorSubject(0),
+    // Canvas3D's: a test resizes the drawing buffer by `next`
+    resized: new BehaviorSubject(0),
+    commited,
+    // a plain property: a test may give it the scene's own sphere
+    boundingSphereVisible: visible,
+    get isIdle() {
+      return idle;
+    },
+    camera,
+    get props() {
+      return props;
+    },
+    setProps(p: Partial<Canvas3DProps>) {
+      props = applyProps(props, p);
+      if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
+    },
+    requestCameraReset(o: Reset = {}) {
+      moves.push({ durationMs: o.durationMs, easing: o.easing });
+      if (!options.deferredReset) {
+        resetTo(o);
+        return;
+      }
+      pendingReset = { ...pendingReset, ...o };
+      if (idle) {
+        idle = false;
+        wake.next();
+      }
+    },
+    add: () => {},
+    remove: () => {},
+    update: () => {},
+    commit: () => {},
+    tick(t: number) {
+      if (pendingReset) {
+        const o = pendingReset;
+        pendingReset = undefined;
+        resolveReset(o);
+      }
+      commited.next(t);
+      camera.transition.tick(t);
+      idle = !pendingReset && !camera.transition.inTransition;
+    },
+    syncVisibility: () => {},
+    // what the engine's marking and a MolViewSpec load's precompile call
+    mark: () => {},
+    precompile: () => {},
+    requestDraw: () => {},
+    cancelAnimationFrame: () => {},
+    dispose: () => commited.complete(),
+  } as unknown as Canvas3D;
+  // the context's input: no element, its settings only (the click slop the bridge gives it)
+  const input = InputObserver.create();
+  const context = {
+    input,
+    // the context's loss and restore, as Canvas3DContext reports them: a test sends them
+    contextLost: new Subject<number>(),
+    contextRestored: new Subject<number>(),
+    setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
+    dispose: () => {},
+  } as unknown as Canvas3DContext;
+  const host: CanvasHost = {
+    kind: 'headless',
+    size: sizeState.asReadonly,
+    async create() {
+      return { canvas3d, context, dispose: () => {} };
+    },
+  };
+  return {
+    host,
+    /** The canvas's size: a test resizes the view by setting it. */
+    size: sizeState,
+    canvas3d,
+    context,
+    get props() {
+      return props;
+    },
+    contextProps,
+    moves,
+    input,
+    /** The visible scene's bounds a deferred reset frames (a radius of 0: an empty scene). */
+    visible,
+  };
+}
+
+/** A frame pixel's color: a function of its position, so a region or a stitched frame is checkable. */
+export const pixelAt = (x: number, y: number) => [(x * 7) & 255, (y * 13) & 255, (x ^ y) & 255, 255] as const;
+
+/**
+ * The engine's image pass as the export path drives it, with no GPU: the tile grid is the engine's own
+ * (`ImageTiles`), each tile reported before it "renders"; pixels by `pixelAt`, a disc of "content" in the middle.
+ */
+export function fakeImagePass(
+  options: { maxRenderbufferSize?: number; untileable?: string[]; hold?: Promise<void> } = {},
+) {
+  const calls: { width: number; height: number; options?: ImagePixelsOptions; tiles: number }[] = [];
+  const props: Record<string, unknown>[] = [];
+  // the canvas's renderer's background, as the engine's pass draws with it (`withImagePass` gives it); else the props'
+  const drawnOn: { background?: () => number } = {};
+  const pass = {
+    setProps: (p: Record<string, unknown>) => props.push(p),
+    untileableEffects: () => options.untileable ?? [],
+    updateBackground: async () => {},
+    async getPixels(_runtime: unknown, width: number, height: number, o?: ImagePixelsOptions) {
+      if (options.hold) await options.hold;
+      const region = o?.region ?? { x: 0, y: 0, width, height };
+      const grid = ImageTiles.grid(width, height, o?.maxTargetSize ?? Number.POSITIVE_INFINITY, o?.overlap ?? 0);
+      const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
+      for (let i = 0; i < tiles.length; ++i) await o?.onTile?.(i, tiles.length);
+      calls.push({ width, height, ...(o ? { options: o } : {}), tiles: tiles.length });
+      const data = new Uint8Array(region.width * region.height * 4);
+      const bg =
+        drawnOn.background?.() ??
+        (((props.at(-1)?.renderer as { backgroundColor?: number } | undefined)?.backgroundColor ?? 0) as number);
+      const cx = width / 2;
+      const cy = height / 2;
+      const r = Math.min(width, height) / 4;
+      for (let j = 0; j < region.height; ++j)
+        for (let i = 0; i < region.width; ++i) {
+          const x = region.x + i;
+          const y = region.y + j;
+          const inside = (x - cx) ** 2 + (y - cy) ** 2 < r * r;
+          // the background the props give; the content its position's color
+          const c = inside ? pixelAt(x, y) : [(bg >> 16) & 255, (bg >> 8) & 255, bg & 255, 255];
+          data.set(c, (j * region.width + i) * 4);
+        }
+      return { data, width: region.width, height: region.height, grid };
+    },
+  };
+  return { pass, calls, props, drawnOn };
+}
+
+/** The stand-in canvas given the fake image pass and the device's limits. */
+export function withImagePass(
+  standIn: ReturnType<typeof standInCanvasHost>,
+  fake: ReturnType<typeof fakeImagePass>,
+  maxTarget = 8192,
+) {
+  Object.assign(standIn.canvas3d, {
+    getImagePass: () => fake.pass,
+    graphics: { resources: { limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget } } },
+  });
+  fake.drawnOn.background = () => standIn.canvas3d.props.renderer.backgroundColor as number;
+  return standIn;
+}

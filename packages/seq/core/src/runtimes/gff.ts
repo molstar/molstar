@@ -33,7 +33,7 @@ import {
 import { failure, refuse } from './internal/answers.js';
 import { decodeText, textBytes } from './internal/text.js';
 
-// GFF3 and GTF (_spec/README.md "Data", GFF3 and GTF), the opt-in runtime `@molstar/seqx-core/runtimes/gff`: a file read
+// GFF3 and GTF (_spec/README.md "Data", GFF3 and GTF), the opt-in runtime `@molstar/seq-core/runtimes/gff`: a file read
 // whole within `limits` (plain, gzip or BGZF by its magic), its lines assembled into transcripts by their type
 // (`assembleTranscripts`), served as `ranges` by the source's `features` (`transcripts`, `genes` or `rows`), each item's
 // pieces with its whole extent; `##sequence-region` lengths (EC-188); a name index over GFF3's `Name`, `ID`, `Alias` or

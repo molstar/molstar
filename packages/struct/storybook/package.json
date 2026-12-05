@@ -1,0 +1,50 @@
+{
+  "name": "@molstar/struct-storybook",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "Struct* in Storybook: the design mocks (Struct*/Viewer/Design/Mocks), collected by the repository's Storybook (storybook/packages.ts) under `Struct*`.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    "./_stories/*": null,
+    "./_test/*": null
+  },
+  "files": [],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@molstar/anvil-extension": "workspace:*",
+    "@molstar/assembly-symmetry-extension": "workspace:*",
+    "@molstar/backgrounds-extension": "workspace:*",
+    "@molstar/command-language-extension": "workspace:*",
+    "@molstar/core": "workspace:*",
+    "@molstar/debug-helpers-extension": "workspace:*",
+    "@molstar/dnatco-extension": "workspace:*",
+    "@molstar/g3d-extension": "workspace:*",
+    "@molstar/geo-export-extension": "workspace:*",
+    "@molstar/graphics": "workspace:*",
+    "@molstar/kinemage-extension": "workspace:*",
+    "@molstar/model-archive-extension": "workspace:*",
+    "@molstar/mvs-stories-example": "workspace:*",
+    "@molstar/pdbe-extension": "workspace:*",
+    "@molstar/rcsb-extension": "workspace:*",
+    "@molstar/sb-ncbr-extension": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*",
+    "@molstar/video-export-extension": "workspace:*",
+    "@molstar/wwpdb-extension": "workspace:*",
+    "@molstar/zenodo-extension": "workspace:*"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "catalog:",
+    "@storybook/web-components-vite": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

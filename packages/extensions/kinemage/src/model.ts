@@ -9,7 +9,7 @@
 /** Based on the ../anvil extension. */
 
 // The kinemage data model and its plugin state (transforms, shapes, the .kin format), without UI: the v5 behavior
-// (behavior.ts, which adds the right-panel controls) and the Prism extension (prism-viewer.ts) both stand on it.
+// (behavior.ts, which adds the right-panel controls) and the Struct* part (struct/) both stand on it.
 
 import { StringLike } from '@molstar/core/util/string-like';
 import { Vec3, Mat3 } from '@molstar/core/math/linear-algebra';
@@ -604,7 +604,7 @@ export const KINFormatProvider = DataFormatProvider({
   },
 });
 
-// What the right-panel controls (ui.tsx) and the Prism operations (operations.ts) both do to the loaded kinemages.
+// What the right-panel controls (ui.tsx) and the Struct* part do to the loaded kinemages.
 
 export type KinemageVisibilityTarget = { type: 'group' | 'subgroup' | 'master'; key: string };
 

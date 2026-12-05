@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
   type Child,
@@ -24,10 +25,10 @@ import {
   watch,
 } from '../dom/index.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
-import { LogKindIcons } from '../log/log-view.js';
-import { state } from '../state.js';
+import { LogKindIcons } from '../log/log-icons.js';
+import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
-import type { StatusKind, StatusModel, StatusTask } from './status-model.js';
+import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
 
 /** The status views' own text (English by default, `DefaultStatusLabels`); parametrized ones are functions. */
 export interface StatusLabels {
@@ -43,6 +44,8 @@ export interface StatusLabels {
   clear: (chip: string) => string;
   /** A chip's ✕: its tooltip. */
   clearTip: string;
+  /** A task's progress as a share done (0..100), and while it is indeterminate. */
+  progress: (percent: number) => string;
 }
 
 export const DefaultStatusLabels: StatusLabels = {
@@ -52,6 +55,7 @@ export const DefaultStatusLabels: StatusLabels = {
   cancel: (task) => `Cancel ${task}`,
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
+  progress: (p) => `${p} %`,
 };
 
 export interface StatusLineProps {
@@ -111,6 +115,12 @@ export function StatusLine(props: StatusLineProps) {
             kind={m.kind}
             icon={<Icon name={LogKindIcons[m.kind]} />}
             text={m.text}
+            detail={m.detail}
+            actions={m.actions}
+            // a message that fades (not an error) shows its time as the ring around its first action, held with the
+            // model's timer
+            countdown={m.ms}
+            onHold={(on) => status.hold(m.id, on)}
             tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
             onClick={openLog ? () => openLog(m.kind) : undefined}
             // An error stays until its ✕ (the others fade, the model's timer).
@@ -128,8 +138,12 @@ export function StatusLine(props: StatusLineProps) {
 export interface StatusPillProps {
   icon: Child;
   text: MaybeReactive<string>;
+  /** Said after the text, muted (what to do; how long it took). */
+  detail?: string;
   /** What follows the text (a state, a progress bar). */
   after?: Child;
+  /** What the message offers (Retry, Show): quiet buttons after the body, before the ✕ (status §2). */
+  actions?: readonly StatusAction[];
   /** The message's kind (its color). */
   kind?: StatusKind;
   /** The clickable body's tooltip ("Show the log"). */
@@ -141,15 +155,24 @@ export interface StatusPillProps {
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
   /**
-   * Dismissed on its own after this many ms (a finished turn), a ring around the ✕ drawing the time left; the pointer
+   * Dismissed on its own after this many ms (a finished turn), the ring around its first action draining the time left; the pointer
    * over the line or the focus in it holds the time. Undefined: it stays.
    */
   autoDismiss?: MaybeReactive<number | undefined>;
+  /**
+   * The time a message has before it goes (ms), when its owner keeps the timer (a status model's fade, a bar's Restore):
+   * a subtle ring around its first action (Undo, Restore) runs out over it (none without an action: the time still
+   * runs); `onHold` tells when the pointer or the focus holds it.
+   */
+  countdown?: MaybeReactive<number | undefined>;
+  /** The pointer is over the line or the focus in it (true), or gone (false): its owner holds the timer meanwhile. */
+  onHold?(on: boolean): void;
 }
 
 /**
- * One line of the status column (status §2): an icon, its text, what follows, and a ✕; the body is a button when
- * `onClick` is given. With `autoDismiss`, it goes on its own (its countdown ring), held while hovered or focused.
+ * One line of the status column (status §2): an icon, its text, its detail (muted), what follows, its actions, and a
+ * ✕; the body is a button when `onClick` is given. With `autoDismiss` or `countdown`, its time runs out as a ring around its first action
+ * (status §2), held while hovered or focused.
  */
 export function StatusPill(props: StatusPillProps) {
   const dismiss = props.labels?.dismiss ?? DefaultStatusLabels.dismiss;
@@ -172,9 +195,13 @@ export function StatusPill(props: StatusPillProps) {
     running = true;
     timer.start(left);
   };
+  let pill: HTMLElement | undefined;
   const hold = (on: boolean) => {
     if (on === held) return;
     held = on;
+    // the ring's pause from the same state as the timer (a touch's sticky :hover would hold the band, not the time)
+    if (pill) setAttr(pill, 'data-held', on ? '' : false);
+    props.onHold?.(on);
     if (on) {
       if (running) left -= DomHost.now() - since;
       timer.cancel();
@@ -189,10 +216,17 @@ export function StatusPill(props: StatusPillProps) {
     });
     onCleanup(() => timer.cancel());
   }
+  // the time left, drawn as a ring around the first action (none without one: the time still runs)
+  const countdown = derive([ring, held2(props.countdown, undefined)], (r, b) => r ?? b);
   const body = (
     <>
       {props.icon}
-      <span class={classes.text}>{props.text}</span>
+      <span class={classes.text}>
+        {props.text}
+        {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
+        {props.detail ? ' ' : null}
+        {props.detail ? <span class={classes.detail}>{props.detail}</span> : null}
+      </span>
       {props.after ?? null}
     </>
   );
@@ -200,6 +234,7 @@ export function StatusPill(props: StatusPillProps) {
     <span
       class={classes.pill}
       data-kind={props.kind}
+      ref={(el: HTMLElement) => (pill = el)}
       onPointerEnter={() => hold(true)}
       onPointerLeave={() => hold(false)}
       onFocusIn={() => hold(true)}
@@ -220,6 +255,27 @@ export function StatusPill(props: StatusPillProps) {
       ) : (
         <span class={classes.main}>{body}</span>
       )}
+      {props.actions?.map((a, i) =>
+        i === 0 ? (
+          // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
+          <span class={classes.timed}>
+            <Button size="sm" icon={a.icon} onClick={() => a.run()}>
+              {a.label}
+            </Button>
+            <Show when={countdown}>
+              {(ms) => (
+                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
+                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
+                </svg>
+              )}
+            </Show>
+          </span>
+        ) : (
+          <Button size="sm" icon={a.icon} onClick={() => a.run()}>
+            {a.label}
+          </Button>
+        ),
+      ) ?? null}
       {props.onDismiss ? (
         <button
           type="button"
@@ -229,19 +285,6 @@ export function StatusPill(props: StatusPillProps) {
           onClick={() => props.onDismiss?.()}
         >
           <Icon name="x" />
-          <Show when={ring}>
-            {(ms) => (
-              // The time left, drawn down around the ✕ (held as the timer is, by the line's hover and focus).
-              <svg
-                class={classes.countdown}
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-                style={{ '--msui-countdown': `${ms}ms` }}
-              >
-                <circle cx="10" cy="10" r="9" pathLength="100" />
-              </svg>
-            )}
-          </Show>
         </button>
       ) : null}
     </span>
@@ -254,17 +297,50 @@ export function StatusPill(props: StatusPillProps) {
  */
 export function TaskPills(props: { status: StatusModel; labels?: Partial<StatusLabels> }) {
   const { status } = props;
-  return <For each={status.taskIds}>{(id) => <TaskPill task={status.task(id)} labels={props.labels} />}</For>;
+  return (
+    <For each={status.taskIds}>
+      {(id) => (
+        <TaskPill task={status.task(id)} parts={status.parts(id)} part={(p) => status.task(p)} labels={props.labels} />
+      )}
+    </For>
+  );
 }
 
 /**
  * One task: made once; one render writes its label, its progress and whether it can be cancelled (its Cancel named
- * after it: `StatusLabels.cancel`).
+ * after it: `StatusLabels.cancel`); its parts (status §2: a load's download, parse) after its label, each its label and
+ * progress, one made per id.
  */
-export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; labels?: Partial<StatusLabels> }) {
+export function TaskPill(props: {
+  task: ReadonlyState<StatusTask | undefined>;
+  /** Its parts' ids, and a part's record by id (the model's `parts`, `task`). */
+  parts?: ReadonlyState<readonly string[] | undefined>;
+  part?: (id: string) => ReadonlyState<StatusTask | undefined>;
+  labels?: Partial<StatusLabels>;
+}) {
   const { task } = props;
+  const progressText = props.labels?.progress ?? DefaultStatusLabels.progress;
+  const parts =
+    props.parts && props.part
+      ? (() => {
+          const ids = derive(props.parts, (p) => p ?? NoParts);
+          const part = props.part;
+          return (
+            <Show when={derive(ids, (p) => p.length > 0)}>
+              {() => (
+                <span class={classes.parts}>
+                  <For each={ids}>{(id) => <TaskPart task={part(id)} progress={progressText} />}</For>
+                </span>
+              )}
+            </Show>
+          );
+        })()
+      : null;
   const cancelLabel = props.labels?.cancel ?? DefaultStatusLabels.cancel;
   const label = document.createTextNode('');
+  // the task's progress in words beside its label: its `detail`, else the share done; none while indeterminate and silent
+  const words = document.createTextNode('');
+  const wordsEl = (<span class={classes.words}>{words}</span>) as HTMLElement;
   const fill = (<span class={classes.fill} />) as HTMLElement;
   const bar = (
     <span class={classes.progress} role="progressbar" aria-valuemin="0" aria-valuemax="100">
@@ -283,6 +359,8 @@ export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; l
       <span class={classes.main}>
         <Icon name="loader-circle" class={classes.spin} />
         <span class={classes.text}>{label}</span>
+        {wordsEl}
+        {parts}
         {bar}
       </span>
       {cancel}
@@ -294,6 +372,9 @@ export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; l
     if (!t) return;
     const percent = Math.round((t.progress ?? 0) * 100);
     setText(label, t.label);
+    const said = t.detail ?? (t.progress === undefined ? '' : progressText(percent));
+    setText(words, said);
+    setShown(wordsEl, said !== '');
     setShown(bar, t.progress !== undefined);
     setStyle(fill, 'width', `${percent}%`);
     setAttr(bar, 'aria-valuenow', t.progress === undefined ? undefined : String(percent));
@@ -304,6 +385,20 @@ export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; l
     setAttr(cancel, 'data-tip', name);
   });
   return root;
+}
+
+const NoParts: readonly string[] = [];
+
+/** A task's part in its pill: its label and, when known, its progress; made once, its text following its record. */
+function TaskPart(props: { task: ReadonlyState<StatusTask | undefined>; progress: (percent: number) => string }) {
+  const text = document.createTextNode('');
+  const el = (<span class={classes.part}>{text}</span>) as HTMLElement;
+  watch([props.task], () => {
+    const t = props.task.value;
+    if (!t) return;
+    setText(text, t.progress === undefined ? t.label : `${t.label} ${props.progress(Math.round(t.progress * 100))}`);
+  });
+  return el;
 }
 
 /** What the person works on now (a selection, a focus) as chips (status §2): a click activates one, its ✕ clears it. */

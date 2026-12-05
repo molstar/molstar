@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { createStoryCache, frameRoot, frameView, plan, sample, stateOf, stepPatchOf } from '@molstar/seqx-core/story';
+import { createStoryCache, frameRoot, frameView, plan, sample, stateOf, stepPatchOf } from '@molstar/seq-core/story';
 
 // The viewer's story part (_spec/README.md "Composition", Stories and Motion): the core's story steps and transition
 // plans, listed by the spec (`story`), so a viewer that lists none bundles none of them: its jumps are cuts and it

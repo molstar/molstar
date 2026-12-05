@@ -117,9 +117,10 @@ at the top of `src/perception/perceive.ts` and in each step's module.
 
 ```ts
 import { BondOrders } from '@molstar/bond-orders-extension';
-const spec = DefaultPrismViewerSpec();
-// then a structure's Bonds field offers "Bond order perception"
-const withBondOrders = { ...spec, plugin: { ...spec.plugin, registry: [...(spec.plugin?.registry ?? []), BondOrders] } };
+const BondOrdersPart: StructExtension = { id: 'bond-orders', title: 'Bond orders', engine: { registry: [BondOrders] } };
+const spec = DefaultStructPluginSpec();
+// then a structure's `bonds` param offers "Bond order perception" (`structure.set-bonds`)
+const withBondOrders = { ...spec, extensions: [...(spec.extensions ?? []), BondOrdersPart] };
 ```
 
 Or in a state tree: a `StructureFromModel` with `bonds: { name: 'bond-order-perception', params: { mode: 'auto' } }`. A

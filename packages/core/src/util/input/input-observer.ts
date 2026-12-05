@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -15,6 +15,9 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { EPSILON } from '@molstar/core/math/linear-algebra/3d/common';
 import { BitFlags } from '../bit-flags.js';
 import { noop } from '../index.js';
+import { type ClickSlop, DefaultClickSlop, isClickMove } from './click-slop.js';
+
+export { type ClickSlop, type ClickMoveKind, DefaultClickSlop, isClickMove } from './click-slop.js';
 
 export function getButtons(event: MouseEvent | Touch) {
   if (typeof event === 'object') {
@@ -69,6 +72,8 @@ export const DefaultInputObserverProps = {
   mask: (x: number, y: number) => true,
 
   pixelScale: 1,
+  /** How far a press may move and still be a click (`ClickSlop`, `isClickMove`); `DefaultClickSlop` for what is not given */
+  clickSlop: undefined as Partial<ClickSlop> | undefined,
 };
 export type InputObserverProps = Partial<typeof DefaultInputObserverProps>;
 
@@ -285,6 +290,8 @@ type GestureEvent = {
 interface InputObserver {
   noScroll: boolean;
   noContextMenu: boolean;
+  /** Its click slop (`DefaultClickSlop` unless given in its props or set) */
+  clickSlop: ClickSlop;
 
   readonly width: number;
   readonly height: number;
@@ -344,10 +351,11 @@ const AllowedNonPrintableKeys = ['Backspace', 'Delete'];
 
 namespace InputObserver {
   export function create(props: InputObserverProps = {}): InputObserver {
-    const { noScroll, noContextMenu } = { ...DefaultInputObserverProps, ...props };
+    const { noScroll, noContextMenu, clickSlop } = { ...DefaultInputObserverProps, ...props };
     return {
       noScroll,
       noContextMenu,
+      clickSlop: { ...DefaultClickSlop, ...clickSlop },
       pointerLock: false,
 
       width: 0,
@@ -370,6 +378,7 @@ namespace InputObserver {
     let element = _element;
     let { noScroll, noMiddleClickScroll, noContextMenu, noPinchZoom, noTextSelect, mask, pixelScale, preventGestures } =
       { ...DefaultInputObserverProps, ...props };
+    let clickSlop: ClickSlop = { ...DefaultClickSlop, ...props.clickSlop };
 
     let width = element.clientWidth * pixelRatio();
     let height = element.clientHeight * pixelRatio();
@@ -701,7 +710,7 @@ namespace InputObserver {
 
       if (prevPressed && !pressed) {
         Vec2.set(state.end, x, y);
-        if (Vec2.distance(state.end, state.down) < 20) {
+        if (isClickMove('xr', Vec2.distance(state.end, state.down), clickSlop)) {
           click.next({
             x,
             y,
@@ -986,7 +995,7 @@ namespace InputObserver {
     function onTouchEnd(ev: TouchEvent) {
       endDrag();
 
-      if (lastSingleTouch && singleTouchDistance <= 4) {
+      if (lastSingleTouch && isClickMove('touch', singleTouchDistance, clickSlop)) {
         const t = lastSingleTouch;
         if (!mask(t.clientX, t.clientY)) return;
 
@@ -1095,7 +1104,7 @@ namespace InputObserver {
       if (!mask(ev.clientX, ev.clientY)) return;
 
       eventOffset(pointerEnd, ev);
-      if (!hasMoved && Vec2.distance(pointerEnd, pointerDown) < 4) {
+      if (!hasMoved && isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
         const { pageX, pageY } = getPagePosition(ev);
         const [x, y] = pointerEnd;
 
@@ -1149,7 +1158,7 @@ namespace InputObserver {
       const isStart = dragging === DraggingState.Started;
       if (isStart && !mask(ev.clientX, ev.clientY)) return;
 
-      if (Vec2.distance(pointerEnd, pointerDown) >= 4) {
+      if (!isClickMove('pointer', Vec2.distance(pointerEnd, pointerDown), clickSlop)) {
         hasMoved = true;
       }
 
@@ -1334,6 +1343,12 @@ namespace InputObserver {
       },
       set noContextMenu(value: boolean) {
         noContextMenu = value;
+      },
+      get clickSlop() {
+        return clickSlop;
+      },
+      set clickSlop(value: ClickSlop) {
+        clickSlop = { ...value };
       },
 
       get width() {

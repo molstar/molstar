@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { VirtualList } from '../virtual-list.js';
+import { ListLeastRows, listHeight, VirtualList } from '../virtual-list.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -85,5 +85,15 @@ describe('VirtualList', () => {
     expect(content.style.height).toBe(`${500 * 30}px`);
     dispose();
     vi.unstubAllGlobals();
+  });
+});
+
+// a list in an inspector's body (styles §8.4, one scroll): its rows' height, capped by its part's, never a fixed number
+describe('listHeight', () => {
+  it('as tall as its rows, at most half the part (a size container), never under the least rows', () => {
+    expect(listHeight(4)).toBe(`min(calc(4 * var(--msui-row)), max(calc(${ListLeastRows} * var(--msui-row)), 50cqh))`);
+    // none: one row's room (an empty list keeps its line)
+    expect(listHeight(0)).toContain('calc(1 * var(--msui-row))');
+    expect(listHeight(1000)).toContain('calc(1000 * var(--msui-row))');
   });
 });

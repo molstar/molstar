@@ -8,9 +8,9 @@
 // `seq.resolve.length.unknown` of a ring read from a file is held back by the viewer while the file opens
 // (viewer/src/_test/model-issues.test.ts), and gone once it opened.
 
-import { PlasmidViews } from '@molstar/seqx-examples';
+import { PlasmidViews } from '@molstar/seq-examples';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { statusIssues } from '../status-issues.js';
 import { openExample } from './draw-checks.js';
 

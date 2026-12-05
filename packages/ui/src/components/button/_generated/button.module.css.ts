@@ -15,9 +15,15 @@ export const classes = {
   'ghost': 'msui-button-ghost',
   'icon': 'msui-button-icon',
   'iconOnly': 'msui-button-iconOnly',
+  'iconPart': 'msui-button-iconPart',
+  'overlay': 'msui-button-overlay',
   'primary': 'msui-button-primary',
   'small': 'msui-button-small',
+  'spin': 'msui-button-spin',
   'tiny': 'msui-button-tiny',
+  'toolChevron': 'msui-button-toolChevron',
+  'toolLabel': 'msui-button-toolLabel',
+  'toolbar': 'msui-button-toolbar',
 } as const;
 
 defineStyles('components/button/button.module.css', `@layer msui.components {
@@ -39,16 +45,16 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     color var(--msui-motion-fast) var(--msui-ease);
   display: inline-flex;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
-  &:disabled {
+  &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
 }
@@ -58,11 +64,11 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
@@ -81,7 +87,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   background: none;
 }
 
-.msui-button-danger:hover:not(:disabled) {
+.msui-button-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--msui-danger);
   color: var(--msui-on-accent);
 }
@@ -102,12 +108,121 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 
 .msui-button-iconOnly {
   width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
+  flex: none;
   padding: 0;
 }
 
 .msui-button-icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+}
+
+.msui-button-iconPart {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-button-spin {
+  animation: .9s linear infinite msui-button-spin;
+}
+
+@keyframes msui-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msui-button-spin {
+    animation-duration: 2.7s;
+  }
+}
+
+.msui-button-overlay {
+  z-index: 1;
+  --msui-icon-size: var(--msui-icon-sm);
+  color: #fff;
+  cursor: pointer;
+  background: #141418d1;
+  border-radius: 50%;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-grid;
+  position: absolute;
+  box-shadow: 0 0 0 1px #ffffffb3;
+
+  &:hover {
+    background: #141418f5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 1px;
+  }
+}
+
+.msui-button-toolbar {
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex-wrap: wrap;
+  min-width: 0;
+  display: flex;
+  container-type: inline-size;
+}
+
+.msui-button-toolChevron {
+  display: inline-flex;
+}
+
+@container (width >= 300px) {
+  .msui-button-toolbar > [data-group-start]:not(:first-child) {
+    margin-inline-start: var(--msui-space-2);
+  }
+}
+
+@container (width < 400px) {
+  .msui-button-toolLabel[data-hideable] {
+    display: none;
+  }
+
+  .msui-button-toolbar > [data-icon-tool] {
+    width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+    padding: 0;
+  }
+}
+
+.msui-button-toolbar[data-strip] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--msui-strip-height), 1fr);
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-sunken);
+  box-shadow: var(--msui-surface-edge);
+  gap: 0;
+  display: grid;
+
+  & > button {
+    --msui-button-height: var(--msui-strip-height);
+    --msui-button-icon: var(--msui-strip-icon);
+    border-radius: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
+    width: auto;
+    color: var(--msui-text-muted);
+    background: none;
+    padding: 0;
+
+    &:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--msui-text);
+    }
+  }
+
+  & .msui-button-toolLabel {
+    display: none;
+  }
 }
 }
 `);

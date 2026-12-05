@@ -1,4 +1,4 @@
-## Seq* (next): track headers in the viewer
+## Seq*: track headers in the viewer
 
 - Track headers show action slots on hover (hide, color), count chips that show hidden tracks and layers again, and a
   menu on a secondary click, the menu key or a long press; the cursor reaches headers. A host adds its own

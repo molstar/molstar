@@ -5,12 +5,12 @@
  */
 
 import { type Issue, parseAddress, printAddress } from '@molstar/core/repr/tree';
-import type { SeqPorts } from '@molstar/seqx-core/context';
-import { positionCount, type QueryResultType } from '@molstar/seqx-core/query';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqPorts } from '@molstar/seq-core/context';
+import { positionCount, type QueryResultType } from '@molstar/seq-core/query';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The query stories' composition, DOM-free: the story and its headless twin call these. A typed address is parsed,
 // checked and resolved by the library's own paths (`parseAddress`, `printAddress`, the viewer's `AddressModel`), and

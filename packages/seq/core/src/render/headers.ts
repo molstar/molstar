@@ -5,15 +5,15 @@
  */
 
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import { idRunOf } from '@molstar/seqx-core/lang/check';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import { idRunOf } from '@molstar/seq-core/lang/check';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import {
   type ResolvedLayer,
   type ResolvedSection,
   type ResolvedTrack,
   type ResolvedTrackGroup,
   tracksOf,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { fontSize, type RenderConfig } from './config.js';
 import { groupCount } from './groups-hooks.js';
 import type { Box, Hit } from './layer-type.js';

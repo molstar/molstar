@@ -6,6 +6,10 @@
 
 // Bounds since the third slice's close (the author, 2026-11-20: "reduce render first, then move the size targets",
 // "give the bounds a little wiggle room"): its measured sizes after the render reduction, with about 10 % room.
+// Raised since: the default viewer's 1,592.0 to 1,600.0 kB (struct slice-1 SIZES, 2026-11-25): Struct*'s slice-0
+// CORE-POLICY moved the asset policy (`util/assets-policy.ts`, 4.0 kB) from Seq* into `@molstar/core`, whose `utf8.ts`
+// (2.4 kB, `utf8ByteCount` for the byte count) the viewer now bundles whole; measured 1,592.8 kB. No trim found: the
+// policy is on the viewer's first load path (every source opens through it).
 // The size targets (the Storybook's Design › Performance, Size): the entries of this folder bundled for the browser, minified, ESM, split
 // (what loads before any dynamic import is measured: the entry chunk and its static imports),
 // from the sources (the `molstar-src` condition), and the table of their sizes, minified and gzipped, against the
@@ -81,7 +85,7 @@ const Runtimes = [/seq\/core\/src\/runtimes\//, /seq\/core\/src\/structure\//];
 const AllCases = [
   { name: 'reading a spec', entry: 'spec-read.ts', target: 268_000 },
   { name: 'headless rendering', entry: 'headless.ts', target: 1_000_000 },
-  { name: 'the viewer, default', entry: 'viewer.ts', target: 1_592_000, unlisted: Runtimes },
+  { name: 'the viewer, default', entry: 'viewer.ts', target: 1_600_000, unlisted: Runtimes },
   { name: 'viewer, minimal', entry: 'viewer-minimal.ts', target: 1_124_000, unlisted: Unlisted },
   { name: 'bigWig runtime', entry: 'bigwig.ts', target: 30_000, own: /seq\/core\/src\/runtimes\// },
   // the genome ring extension (ext-rondo _spec): its own code only, on the viewer's extension entry

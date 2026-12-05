@@ -10,8 +10,9 @@
 // style the rows) and never on `document.body`; both menus end with a separator, "Show all" and "Hide all", each one
 // patch, one undo step, disabled with its reason when it would change nothing.
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { until } from '@molstar/test-harness/wait';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type HeaderMenuItem, headerMenu } from '../header-entries.js';
 import { contextMenuPort } from '../header-menu-dom.js';
@@ -100,7 +101,7 @@ async function headerLayers(v: SeqViewer, container: HTMLElement) {
 
 async function legendMenu(el: HTMLElement) {
   el.querySelector<HTMLButtonElement>('[data-legend-eye] button')!.click();
-  return vi.waitFor(() => {
+  return until(() => {
     const m = document.querySelector<HTMLElement>('[role="menu"]');
     if (!m) throw new Error('no menu yet');
     return m;

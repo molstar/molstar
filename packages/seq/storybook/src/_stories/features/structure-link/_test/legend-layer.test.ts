@@ -6,8 +6,8 @@
 
 // @module-tag medium
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { legendRows } from '@molstar/seqx-viewer/legends';
+import { ComplexViews } from '@molstar/seq-examples';
+import { legendRows } from '@molstar/seq-viewer/legends';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openView } from './open.js';
 

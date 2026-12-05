@@ -1,4 +1,4 @@
-## Seq* (next): accessibility
+## Seq*: accessibility
 
 - The exported SVG is a `role="figure"` with a title and a description (sections, systems, track counts), a named group a
   track and a named item a range, variant, secondary element, row or pair (capped at 200 a track and 2,000 a figure,

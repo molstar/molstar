@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { RotatedOrigin } from '@molstar/seqx-examples/plasmid/derive';
-import { PublishedLetters } from '@molstar/seqx-examples/plasmid/record';
+import { RotatedOrigin } from '@molstar/seq-examples/plasmid/derive';
+import { PublishedLetters } from '@molstar/seq-examples/plasmid/record';
 
 // The Plasmid's search story's patterns (its story and its headless twin): letters across the rotated origin.
 

@@ -5,10 +5,10 @@
  */
 
 // What a place on data read by region is, in words (_spec/README.md "Hover card", By region): a pairs bin, a region
-// grid's cell, a matrix cell, each by the core's hover texts (`@molstar/seqx-core/render`: `pairsBinHover`,
+// grid's cell, a matrix cell, each by the core's hover texts (`@molstar/seq-core/render`: `pairsBinHover`,
 // `gridCellHover`, `matrixCellHover`); the card lays them out as its rows, the announcer says their sentence.
 
-import type { Key } from '@molstar/seqx-core/query';
+import type { Key } from '@molstar/seq-core/query';
 import {
   type GridLay,
   gridCellHover,
@@ -19,7 +19,7 @@ import {
   pairsBinHover,
   type RegionHover,
   type SystemName,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 
 /**
  * The words of a place on a layer read by region: its element (a pairs bin's key) or its cell (`i` on x, `j` on its y

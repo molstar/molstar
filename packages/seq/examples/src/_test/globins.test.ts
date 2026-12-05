@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore, decodeSeq, type FormatRuntime } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime, readNewick, readStockholm } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { DataStore, decodeSeq, type FormatRuntime } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime, readNewick, readStockholm } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   attachSources,
   bundledTextMetrics,
@@ -19,9 +19,9 @@ import {
   LightTokens,
   Renderer,
   type RowsLay,
-} from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import {
   ColumnsFile,

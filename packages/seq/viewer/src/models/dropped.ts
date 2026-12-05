@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { keySet, type Location, location } from '@molstar/seqx-core/query';
+import { keySet, type Location, location } from '@molstar/seq-core/query';
 import type { Emphasized } from './selection.js';
 
 // What a host's update removed, taken out of session state (_spec/README.md "StoreModel", Host updates): the parts of
@@ -33,5 +33,7 @@ export function withoutGone(value: Emphasized, gone: readonly string[]): Emphasi
     location: loc,
     shown,
     ...(value.style !== undefined ? { style: value.style } : {}),
+    ...(value.color !== undefined ? { color: value.color } : {}),
+    ...(value.label !== undefined ? { label: value.label } : {}),
   };
 }

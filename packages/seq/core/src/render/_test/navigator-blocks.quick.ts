@@ -11,7 +11,7 @@
 // By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
 import { quickCase } from '@molstar/test-harness/quick';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 import type { ViewLayout } from '../index.js';
 import type { NavigatorFrameInput } from '../navigator.js';

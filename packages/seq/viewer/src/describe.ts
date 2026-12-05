@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RangesList } from '@molstar/seqx-core/data';
-import type { Key, Location } from '@molstar/seqx-core/query';
-import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seqx-core/query';
-import { extentText } from '@molstar/seqx-core/render/accessibility';
+import type { RangesList } from '@molstar/seq-core/data';
+import type { Key, Location } from '@molstar/seq-core/query';
+import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seq-core/query';
+import { extentText } from '@molstar/seq-core/render/accessibility';
 import {
   type GridLay,
   layerSource,
@@ -21,10 +21,10 @@ import {
   type ItemTitle,
   type ValuesLay,
   type ViewLayout,
-} from '@molstar/seqx-core/render';
-import type { AddressModel, Cursor, SpecModel, StoreModel, ViewModel } from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-core/render';
+import type { AddressModel, Cursor, SpecModel, StoreModel, ViewModel } from '@molstar/seq-viewer/models';
 import { issueOf, type Issue } from '@molstar/core/repr/tree';
-import { BridgeView } from '@molstar/seqx-viewer/models/bridge-hooks';
+import { BridgeView } from '@molstar/seq-viewer/models/bridge-hooks';
 import {
   type CardAt,
   type CardParts,

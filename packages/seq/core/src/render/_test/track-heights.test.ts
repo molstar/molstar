@@ -11,8 +11,8 @@
 // an item across a cyclic origin said as its two runs. The canvas's lists and the SVG alike.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DefaultRenderConfig, hitView, itemText, type RangesLay, recordDrawLists, type TrackSizing } from '../index.js';
 import { describeItems } from '../items.js';
@@ -138,7 +138,7 @@ describe('a track’s height fits its content, in steps', () => {
   });
 
   it('the language checks the param: the three names and `ext:` ones', async () => {
-    const { checkSeqSpec } = await import('@molstar/seqx-core/lang');
+    const { checkSeqSpec } = await import('@molstar/seq-core/lang');
     expect(checkSeqSpec(spec([{ rows: stacked(1) }], 'ext:mine'))).toEqual([]);
     expect(checkSeqSpec(spec([{ rows: stacked(1) }], 'tall')).length).toBeGreaterThan(0);
   });

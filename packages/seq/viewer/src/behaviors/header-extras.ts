@@ -20,16 +20,16 @@ import {
   type Hit as RenderHit,
   type SectionLayout,
   type ViewLayout,
-} from '@molstar/seqx-core/render';
-import { hiddenTracksOf, layerName } from '@molstar/seqx-core/render/headers';
-import { actionsShown } from '@molstar/seqx-core/render/headers-draw';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { hiddenTracksOf, layerName } from '@molstar/seq-core/render/headers';
+import { actionsShown } from '@molstar/seq-core/render/headers-draw';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
 import { formatChord, isMac } from '@molstar/ui/commands/keys';
 import type { CommandResult } from '@molstar/ui/commands/types';
 import { DomHost } from '@molstar/ui/dom/host';
-import { parseChord } from '@molstar/seqx-viewer/bindings';
-import type { Place } from '@molstar/seqx-viewer/describe';
+import { parseChord } from '@molstar/seq-viewer/bindings';
+import type { Place } from '@molstar/seq-viewer/describe';
 import type {
   HeaderEntry,
   HeaderFacts,
@@ -42,7 +42,7 @@ import type {
   HeaderPartsState,
   HeaderSubEntry,
   HeaderTarget,
-} from '@molstar/seqx-viewer/header-entries';
+} from '@molstar/seq-viewer/header-entries';
 import { headerCursor } from './header-cursor.js';
 import type { HeaderShared } from './headers.js';
 import type { HoverCardBehavior } from './hover-card.js';
@@ -295,7 +295,7 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
     const all = applying(f, input.track ? 'track' : 'section');
     if (!iconsAsked && inner.entries().some((e) => e.icon !== undefined || e.iconMarkup !== undefined)) {
       iconsAsked = true;
-      inner.lazy(import('@molstar/seqx-viewer/header-icons'), (m) => {
+      inner.lazy(import('@molstar/seq-viewer/header-icons'), (m) => {
         iconOf = m.headerIcon;
         inner.relayout();
       });

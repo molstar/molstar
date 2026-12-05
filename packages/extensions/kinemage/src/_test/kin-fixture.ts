@@ -1,36 +1,31 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
- * Developed in collaboration with Anyfold <https://anyfold.ai/>
- *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A small kinemage for the Prism tests: two masters, a group of dots, an animate group with two subgroups (dominant),
-// a second animate group and one view.
+// A small kinemage with one list of each kind the extension draws: dots, vectors and balls (one shape each: Dots,
+// Lines, Spheres). A caption names it; no @pdbfile.
 
 export const Kin = `@kinemage 1
-@caption Test kinemage for the Prism extension
-@viewid {Overview}
-@1viewid {Overview}
-@1span 20
-@1center 10 20 30
-@master {bad overlap}
-@master {clashes}
-@group {Contacts}
-@dotlist {Dots} color=yellow master={clashes}
-{HN ALA 2}yellow 10.5,20.5,30.5
-{HN ALA 3}yellow 11.5,21.5,31.5
-@group {Structure} animate dominant
-@subgroup {Backbone}
-@vectorlist {CA trace} color=blue master={bad overlap}
-{CA ALA 1}blue P 10.0,20.0,30.0 {CA ALA 2}blue 11.0,21.0,31.0
-{"}blue 12.0,22.0,32.0 {CA ALA 3}blue 13.0,23.0,33.0
-@subgroup {Sidechains}
-@balllist {CB atoms} color=green radius=0.5
-{CB ARG 1}green r=0.5 9.0,19.0,29.0
-{CB ARG 2}green r=0.6 10.0,20.0,30.0
-@group {Alternate} animate
-@balllist {Waters} color=cyan radius=1.0
-{HOH 101}cyan r=1.0 15.0,25.0,35.0
+@caption A probe contact sketch for the extension's tests
+@viewid {Front}
+@zoom 1.2
+@center 4 5 6
+@master {contacts}
+@master {main chain}
+@group {Probe} dominant
+@subgroup {small overlap}
+@dotlist {contact dots} color=sky master={contacts}
+{O GLY 7} sky 4.25,5.25,6.25
+{N SER 8} sky 4.75,5.5,6.5
+{N SER 8} pink 5.25,5.75,6.75
+@group {Model}
+@subgroup {trace}
+@vectorlist {main chain} color=white width=2 master={main chain}
+{CA GLY 7} P 3.0,4.0,5.0 {CA SER 8} 6.8,4.0,5.0
+{CA THR 9} 8.1,7.4,5.5
+@balllist {ions} color=lime radius=0.8
+{ZN 101} r=0.8 5.0,5.0,8.0
+{ZN 102} lime r=0.7 9.0,6.0,8.0
 `;

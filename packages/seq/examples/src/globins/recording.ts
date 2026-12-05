@@ -6,7 +6,7 @@
 
 import { AlignmentOp, globalAlign } from '@molstar/core/algorithms/sequence/needleman-wunsch';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { SeqData } from '@molstar/seqx-core/data';
+import type { SeqData } from '@molstar/seq-core/data';
 import { type Cif, cifLoop } from '../files/cif.js';
 
 // What the record script does with the Globins entries (`scripts/record.ts globins`): the Pfam seed cut to the rows

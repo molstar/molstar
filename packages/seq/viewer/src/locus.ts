@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { findNames, type SourceNameHit } from '@molstar/seqx-core/data';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { findNames, type SourceNameHit } from '@molstar/seq-core/data';
+import { rangesLocation } from '@molstar/seq-core/query';
 import type { SeqViewer } from './viewer.js';
 
 // The locus box's reading (_spec/README.md "Commands", A locus): a host's box calls `goToLocus` with what the reader

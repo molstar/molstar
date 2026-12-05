@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { LightTokens } from '@molstar/seqx-core/render';
-import type { SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { CellsType } from '@molstar/seqx-ext-rondo';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import type { NavigatorModel } from '@molstar/seqx-viewer/navigator';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { LightTokens } from '@molstar/seq-core/render';
+import type { SquareNavigator } from '@molstar/seq-core/render/navigator-square';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import type { ExampleView } from '@molstar/seq-examples';
+import { CellsType } from '@molstar/seq-ext-rondo';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import type { NavigatorModel } from '@molstar/seq-viewer/navigator';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { ringStoryView } from '../views.js';

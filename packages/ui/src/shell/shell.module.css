@@ -10,8 +10,11 @@
   --msui-shell-rail: calc(10 * var(--msui-unit)); /* 40: the rail's width */
   --msui-shell-button: calc(8 * var(--msui-unit)); /* 32: a rail button, at the normal step */
   --msui-shell-caption: calc(3 * var(--msui-unit)); /* 12: a caption under a rail button's icon */
-  /* A docked view's header beside the rail: as tall as the rail's padding and its first button (styles §8). */
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  /* A docked view's header beside the rail (styles §8, shell §3.1): the rail's padding above (`-inset`), then a row as
+     tall as a rail item (`-row`), so the header's title and buttons are centred on the rail's first item. */
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit)); /* 8: the splitter's hit area, over the hairline */
   /* The shell's hairlines: half a line (styles §8.1). Its parts are told apart by their surfaces first; a line only
      where two of one surface meet (the column and the rail, the rail's sections). */
@@ -56,7 +59,9 @@
 /* The docked layout: the tree of splits, the main area in it. */
 .dock {
   /* Declared here, where the steps set the button (a custom property's var() resolves where it is declared). */
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
 
   display: flex;
   flex: 1 1 auto;
@@ -117,6 +122,9 @@
   min-height: 0;
   overflow: hidden;
   container: shell-main / size;
+  /* The canvas's color where a stage shares it (stage §2): what shows past the stage is the canvas, never the shell's
+     gray (a closed panel's room, the panes beside it). */
+  background: var(--msui-stage-color, transparent);
 }
 
 /* A docked tree's box (shell §3): the shell's, beside the rail; the main area's region, filling the main area. */
@@ -388,10 +396,12 @@
 }
 
 /* The windows' layer over the main area: it lets the pointer through, its windows do not. */
+/* The windows: over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a
+   window), under a card, a maximized pane and a page (shell §3.4). */
 .windows {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -404,7 +414,7 @@
 .maximizedPane {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   background: var(--msui-surface);
 }
@@ -527,7 +537,7 @@
   top: 0;
   bottom: 0;
   right: 0;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   width: var(--msui-shell-card, 340px);
   max-width: 100%;
@@ -565,14 +575,26 @@
   overflow: hidden;
 }
 
-/* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. */
+/* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. Its own compositing
+   layer (`will-change: transform`): a GPU canvas under it (the stage's WebGPU or WebGL one, drawing each frame of a
+   video) is composited as a layer of its own, and a scrim and card painted with the page went under it, the structure
+   drawn over the card. */
 .busy {
   position: absolute;
   inset: 0;
   z-index: var(--msui-z-dialog);
+  will-change: transform;
   display: grid;
   place-items: center;
   background: var(--msui-scrim);
+}
+
+/* The card's place: the main area's box (the canvas), measured by the script; the whole overlay until then. */
+.busyPlace {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 
 .busyCard {
@@ -591,6 +613,9 @@
   gap: var(--msui-space-2);
 }
 
+/* The busy card's bar: the fill never leaves its track, either direction (a box past the track, clipped or not, is
+   past the card). Determinate: its inline size a share of the track's, from the line's start (logical: the right in
+   RTL). Indeterminate: the fill spans the track, its band moving in its background. */
 .progress {
   height: var(--msui-space-1);
   border-radius: var(--msui-radius-sm);
@@ -599,24 +624,35 @@
 
   & > span {
     display: block;
-    height: 100%;
+    max-inline-size: 100%;
+    block-size: 100%;
+    margin-inline-end: auto;
     background: var(--msui-accent);
     transition: width var(--msui-motion-fast) var(--msui-ease);
   }
 
   &[data-indeterminate] > span {
-    width: 30% !important;
+    inline-size: 100% !important;
+    background:
+      linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
+      no-repeat;
+    transition: none;
     animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
+  }
+
+  &[data-indeterminate]:dir(rtl) > span {
+    animation-direction: reverse;
   }
 }
 
+/* The band from the line's start to its end (reversed right to left): only the background moves, never the box. */
 @keyframes msui-shell-indeterminate {
   from {
-    translate: -100% 0;
+    background-position-x: 100%;
   }
 
   to {
-    translate: 340% 0;
+    background-position-x: 0%;
   }
 }
 

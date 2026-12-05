@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -135,6 +136,82 @@ describe('marked instances', () => {
     ValueCell.update(values.markedInstanceCount, 0);
     Visual.mark(ro, range(50, 51), MarkerAction.Highlight, lociApply);
     expect(values.markedInstanceCount.ref.value).toBe(2);
+    expectCounted(ro, GroupCount);
+  });
+});
+
+describe("a mark's tones through Visual.mark", () => {
+  it('both tones and a highlight over them on a whole object: the status their bits (8, 12, 13), then back', () => {
+    const ro = renderObject('groupInstance');
+    const v = ro.values as unknown as { uMarker: ValueCell<number> };
+    Visual.mark(ro, EveryLoci, MarkerAction.MarkPrimary, lociApply);
+    expect(v.uMarker.ref.value).toBe(8);
+    Visual.mark(ro, EveryLoci, MarkerAction.MarkSecondary, lociApply);
+    expect(v.uMarker.ref.value).toBe(12);
+    Visual.mark(ro, EveryLoci, MarkerAction.Highlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(13);
+    Visual.mark(ro, EveryLoci, MarkerAction.RemoveHighlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(12);
+    Visual.mark(ro, EveryLoci, MarkerAction.UnmarkPrimary, lociApply);
+    expect(v.uMarker.ref.value).toBe(4);
+  });
+});
+
+describe("a mark's secondary tone through Visual.mark", () => {
+  it('a whole object: its status the bits (4, 5 with the highlight), the uniform standing for it; Clear ends it', () => {
+    const ro = renderObject('groupInstance');
+    const v = ro.values as unknown as { uMarker: ValueCell<number>; markerStatus: ValueCell<number> };
+    Visual.mark(ro, EveryLoci, MarkerAction.MarkSecondary, lociApply);
+    expect(v.markerStatus.ref.value).toBe(4);
+    expect(v.uMarker.ref.value).toBe(4);
+    Visual.mark(ro, EveryLoci, MarkerAction.Highlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(5);
+    Visual.mark(ro, EveryLoci, MarkerAction.RemoveHighlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(4);
+    Visual.mark(ro, EveryLoci, MarkerAction.Clear, lociApply);
+    expect(v.uMarker.ref.value).toBe(0);
+    expect(
+      valuesOf(ro)
+        .tMarker.ref.value.array.subarray(0, GroupCount * InstanceCount)
+        .every((x) => x === 0),
+    ).toBe(true);
+  });
+
+  it('a range: marked, counted, and taken back by its removal alone', () => {
+    const ro = renderObject('groupInstance');
+    const { tMarker, markedInstanceCount } = valuesOf(ro);
+    Visual.mark(ro, range(32, 36), MarkerAction.MarkSecondary, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(4);
+    expect(markedInstanceCount.ref.value).toBe(1);
+    Visual.mark(ro, range(30, 40), MarkerAction.RemoveHighlight, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(4);
+    Visual.mark(ro, range(30, 40), MarkerAction.UnmarkSecondary, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(0);
+    expect(markedInstanceCount.ref.value).toBe(0);
+    expectCounted(ro, GroupCount);
+  });
+
+  it("the marker bytes through a box's marks, a hover over and off them, a select, and the unmarks", () => {
+    const ro = renderObject('groupInstance');
+    const { tMarker } = valuesOf(ro);
+    const bytes = (start: number, end: number) => Array.from(tMarker.ref.value.array.subarray(start, end));
+    // primary 10-19 (bit 8), secondary 15-24 (bit 4): 12 where both
+    Visual.mark(ro, range(10, 20), MarkerAction.MarkPrimary, lociApply);
+    Visual.mark(ro, range(15, 25), MarkerAction.MarkSecondary, lociApply);
+    const marked = [8, 8, 8, 8, 8, 12, 12, 12, 12, 12, 4, 4, 4, 4, 4];
+    expect(bytes(10, 25)).toEqual(marked);
+    // a hover over 12-17 (bit 1) and off: the marks' bits untouched
+    Visual.mark(ro, range(12, 18), MarkerAction.Highlight, lociApply);
+    expect(bytes(10, 25)).toEqual([8, 8, 9, 9, 9, 13, 13, 13, 12, 12, 4, 4, 4, 4, 4]);
+    Visual.mark(ro, range(12, 18), MarkerAction.RemoveHighlight, lociApply);
+    expect(bytes(10, 25)).toEqual(marked);
+    // a select over 18-21 (bit 2), then the primary unmarked: the secondary and the select stay
+    Visual.mark(ro, range(18, 22), MarkerAction.Select, lociApply);
+    Visual.mark(ro, range(10, 20), MarkerAction.UnmarkPrimary, lociApply);
+    expect(bytes(10, 25)).toEqual([0, 0, 0, 0, 0, 4, 4, 4, 6, 6, 6, 6, 4, 4, 4]);
+    Visual.mark(ro, range(15, 25), MarkerAction.UnmarkSecondary, lociApply);
+    expect(bytes(10, 25)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0]);
+    expect(bytes(0, 10).every((x) => x === 0)).toBe(true);
     expectCounted(ro, GroupCount);
   });
 });

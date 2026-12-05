@@ -9,7 +9,7 @@ import { storyId } from '../../story-id.js';
 // Where each Plasmid view's story is (examples-and-stories): the dataset's figures are Examples; the index lists them
 // and the Features that show the same data.
 
-/** A story: its title (under `Seq* (next)`) and its export. */
+/** A story: its title (under `Seq*`) and its export. */
 export interface Where {
   readonly title: string;
   readonly export: string;

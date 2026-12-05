@@ -5,7 +5,7 @@
  */
 
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { binPairs, type GridSparse, type PairsList, type SeqData, type SeqPair } from '@molstar/seqx-core/data';
+import { binPairs, type GridSparse, type PairsList, type SeqData, type SeqPair } from '@molstar/seq-core/data';
 import { NGap, type ToyAssembly } from './assemblies.js';
 import { between, Concern, stream } from './streams.js';
 

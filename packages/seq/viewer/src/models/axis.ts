@@ -21,4 +21,4 @@ export {
   nearestOffsetOf,
   offsetOf,
   positionAt,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';

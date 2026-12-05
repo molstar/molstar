@@ -12,9 +12,6 @@
 - `DefaultRegistry` gets a `DefaultBonds` entry: `'none'` (only the bonds the file states: bond tables, CONECT,
   struct_conn, the component dictionary; none from distances) and `'per-unit'` (other providers chosen per unit by
   entity type, chain or entity). `BondComputationProps.noDistance` is the flag behind `'none'` (#2016)
-- Prism: the `structure.bonds` operation and a Bonds field in a structure's inspector (hidden when the built-in bonds
-  are the only choice). MolViewSpec: a structure node's `custom.molstar_bond_provider` (#2016)
-- `examples/bond-providers`: a Prism viewer with three naive providers of its own (distance, bond orders, random) (#2016)
 - For providers that perceive bond orders: `ctx.modelStructure()` in `intra` (the unit's model as a structure with the
   built-in bonds, once per model, for a unit's links to other units), `BondType.Flag.OrderUnknown` on covalent
   struct_conn bonds whose order the file does not state, and `computeRings(unit, bonds)` / `UnitRings.create(unit,

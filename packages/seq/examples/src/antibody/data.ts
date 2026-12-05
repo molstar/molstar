@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { FastaRuntime } from '@molstar/seqx-core/data';
-import type { SeqSpecBuilder } from '@molstar/seqx-core/lang';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { FastaRuntime } from '@molstar/seq-core/data';
+import type { SeqSpecBuilder } from '@molstar/seq-core/lang';
 import type { Derived } from './derived.js';
 import { DerivedData } from './derived-data.js';
 import { type Design, design } from './design.js';

@@ -1,0 +1,24 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* An amount's slider in a row: a short quiet track (the params form's), the row's text keeping the rest. */
+.amount {
+  display: inline-flex;
+  align-items: center;
+  width: calc(24 * var(--msui-unit));
+  min-width: 0;
+}
+
+.amount > input {
+  width: 100%;
+  margin: 0;
+}
+
+/* The material's popover: a row per part, its slider on the trailing column. */
+.material {
+  display: grid;
+  padding-inline: var(--msui-inner);
+}

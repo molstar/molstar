@@ -12,7 +12,7 @@ import { aOf, bOf, DotMin, pairColor, pairHit, type PairsLay, type PairsPrep, se
 import { type Hit, type LayoutContext } from './layer-type.js';
 import { withAlpha } from './tokens.js';
 import { keeps, StripKeep, stripKeep, type Triangle } from './triangle.js';
-import type { PairsData } from '@molstar/seqx-core/resolve';
+import type { PairsData } from '@molstar/seq-core/resolve';
 
 // The pairs layer in a grid's strip (_spec/README.md "Render", The pairs layer): a dot a pair of single positions, a
 // diagonal for a stretch, at (a, b) and with `mirror` at (b, a) too; kinds at one cell side by side.

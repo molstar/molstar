@@ -53,6 +53,8 @@
     /* How far muted and subtle text go toward the background, keeping 4.5:1 on a surface. */
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
+    /* How far a well on content's own color goes toward the text (a band's tracks over a canvas). */
+    --msui-well-mix: 8%;
   }
 
   [data-msui-theme="dark"] {
@@ -72,6 +74,7 @@
     --msui-step-4: 19%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="blue"] {
@@ -92,6 +95,7 @@
     /* A mid-tone base leaves less room: muted text stays nearer the text. */
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
+    --msui-well-mix: 14%;
   }
 
   [data-msui-theme="contrast"] {
@@ -111,6 +115,7 @@
     --msui-step-4: 32%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
+    --msui-well-mix: 20%;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -131,6 +136,7 @@
       --msui-step-4: 19%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
+      --msui-well-mix: 14%;
     }
   }
 
@@ -142,6 +148,9 @@
     --msui-surface-sunken: var(--msui-bg);
     --msui-surface: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-1));
     --msui-surface-raised: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-2));
+    /* A well on content's own color (a band of tracks over a canvas: `--msui-bg` set to that color): the base under the
+       text at the theme's well mix, so it reads on any color; a dark base takes more, as its steps do. */
+    --msui-surface-well: color-mix(in srgb, var(--msui-text) var(--msui-well-mix), var(--msui-bg));
     /* Controls take the raised step; hover and active a step each above. */
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
@@ -163,6 +172,10 @@
     /* The accent pressed or hovered on an accent fill. */
     --msui-accent-strong: color-mix(in oklab, var(--msui-accent), var(--msui-shade) 12%);
     --msui-focus: var(--msui-accent);
+    /* A picked tile or swatch (styles §6, picked): a thin ring of the focus color a little outside it, concentric (an
+       outline follows its radius and corner shape); 2 px out and 2 px wide, a unit in all. */
+    --msui-picked-ring: 2px solid var(--msui-focus);
+    --msui-picked-offset: 2px;
     /* Behind what covers the page (a dialog). */
     --msui-scrim: rgb(0 0 0 / 0.35);
     /* A field's edge and a selected control's: none where the fill marks them, a line where contrast matters. */
@@ -203,6 +216,10 @@
     --msui-icon-sm: calc(3 * var(--msui-unit)); /* 12: with small text (xs), in a tiny control */
     --msui-icon: calc(4 * var(--msui-unit)); /* 16: in rows, controls, buttons, headers */
     --msui-icon-lg: calc(5 * var(--msui-unit)); /* 20: with large text, empty states */
+    /* An icon strip (styles §10): a row of icon-only choices or actions (a representation's type, Clipping's Cut,
+       Measure's kinds), every one this size: cells a header high, large icons. */
+    --msui-strip-height: var(--msui-header); /* 32 */
+    --msui-strip-icon: var(--msui-icon-lg); /* 20 */
 
     /* §5 Alignment: the columns everything lines up on (see the primitives below). */
     /* Where text starts from a surface's edge: a header's, a row's and a form's text share this column. */
@@ -219,6 +236,8 @@
     /* One level of a form (a group, a choice's settings): its labels have no icon to align under, so a level is a
        step of the scale, not a slot. */
     --msui-form-indent: var(--msui-space-3);
+    /* A tree's level (styles §5): a step of the scale, as a form level, not a slot. */
+    --msui-tree-indent: var(--msui-space-3);
     /* Where a control's text starts inside it; a plain value (text in a form) starts there too. */
     --msui-control-inset: var(--msui-space-2);
     /* A form's label column: one width for every form, so values line up across forms and sections. */
@@ -335,9 +354,55 @@
     column-gap: var(--msui-icon-gap);
     align-items: center;
     height: var(--msui-row);
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) + var(--msui-level, 0) * var(--msui-tree-indent));
     padding-inline-end: var(--msui-inner);
     border-radius: var(--msui-radius-md);
+  }
+
+  /* A list `reorderRows` drives (components/reorder): the row being moved dimmed, a 2px line in the accent on the text
+     column where it would land, nothing else moving until it is dropped (styles §7). */
+  .msui-reorder > [data-dragging] {
+    opacity: 0.5;
+  }
+
+  .msui-reorder > [data-drop] {
+    position: relative;
+  }
+
+  .msui-reorder > [data-drop]::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--msui-inner);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--msui-accent);
+    pointer-events: none;
+  }
+
+  .msui-reorder > [data-drop="before"]::after {
+    top: -1px;
+  }
+
+  .msui-reorder > [data-drop="after"]::after {
+    bottom: -1px;
+  }
+
+  /* A row's grip (`data-grip`, the handle in its slot) is an action: it shows on the row's hover or keyboard focus and
+     while the row is dragged, its slot kept (opacity only, nothing moves); without hover (touch) always (styles §8.5). */
+  .msui-reorder > * [data-grip] {
+    opacity: 0;
+    transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  }
+
+  .msui-reorder > :is(:hover, :focus-within, [data-dragging]) [data-grip],
+  .msui-reorder [data-grip]:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .msui-reorder > * [data-grip] {
+      opacity: 1;
+    }
   }
 
   /* A row in a list without icons: its text at the inset. */
@@ -353,6 +418,12 @@
     width: var(--msui-icon-slot);
     height: var(--msui-icon);
     color: var(--msui-text-muted);
+  }
+
+  /* A block with no label of its own in a view's body or a section's well (a strip under its caption, a caption, a
+     plot, a preview): on the text column, as a form or a row is (styles §8.3). */
+  .msui-block {
+    padding-inline: var(--msui-inner);
   }
 
   /* A form: the label column, then the values; every row a list row's height (a control sits in it). */

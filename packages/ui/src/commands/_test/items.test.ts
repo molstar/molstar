@@ -13,8 +13,11 @@ import { CommandManager } from '../manager.js';
 
 // Menu entries by command id and chord display (commands §6.5, §7).
 
+// The platform is detected from the host (a Mac runs the tests as well as Linux): a test that shows a chord sets it, and
+// the file restores what it found.
+const detected = KeyPlatform.mac;
 afterEach(() => {
-  KeyPlatform.mac = false;
+  KeyPlatform.mac = detected;
 });
 
 function setup() {
@@ -73,6 +76,7 @@ describe('commandItem', () => {
 
 describe('chord display', () => {
   it('follows the platform the host set', () => {
+    KeyPlatform.mac = false;
     expect(formatChord({ key: 'k', mod: true })).toBe('Ctrl+K');
     KeyPlatform.mac = true;
     expect(formatChord({ key: 'k', mod: true })).toBe('⌘K');

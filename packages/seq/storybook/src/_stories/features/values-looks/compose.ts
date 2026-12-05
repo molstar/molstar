@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { P53Views } from '@molstar/seqx-examples';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { GeneLength } from '@molstar/seqx-examples/p53/data';
-import { valuesColors } from '@molstar/seqx-examples/p53/layers';
-import { GeneOffset } from '@molstar/seqx-examples/p53/region';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { P53Views } from '@molstar/seq-examples';
+import type { ExampleView } from '@molstar/seq-examples';
+import { GeneLength } from '@molstar/seq-examples/p53/data';
+import { valuesColors } from '@molstar/seq-examples/p53/layers';
+import { GeneOffset } from '@molstar/seq-examples/p53/region';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The values look story's composition, DOM-free: the story and its headless twin call these. Each cell is the values
 // layer of one of p53's views, zoomed out (a profile) or in (bars); the color cells show one confidence as a uniform

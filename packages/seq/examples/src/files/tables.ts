@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { P53 } from '../p53/data.js';
 import { Cdk2, type DomainFile, DomainFiles, FilesFolder, ManySequencesFile, ManySystems } from './data.js';
 

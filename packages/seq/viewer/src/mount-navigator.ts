@@ -5,10 +5,10 @@
  */
 
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
-import { modifiersOf } from '@molstar/seqx-viewer/bindings';
-import { CanvasBackend, type CanvasLike, FontCache } from '@molstar/seqx-viewer/canvas';
+import { modifiersOf } from '@molstar/seq-viewer/bindings';
+import { CanvasBackend, type CanvasLike, FontCache } from '@molstar/seq-viewer/canvas';
 import { createDragSession } from './drag-session.js';
-import { isSquareNavigator } from '@molstar/seqx-core/render/navigator-square-kind';
+import { isSquareNavigator } from '@molstar/seq-core/render/navigator-square-kind';
 import { type NavigatorModel, ReadoutLinePx } from './navigator.js';
 import type { SeqViewer } from './viewer.js';
 
@@ -69,12 +69,12 @@ function mountModel(
   for (const c of [overlay, labels])
     Object.assign(c.style, { position: 'absolute', left: '0', top: `${ReadoutLinePx}px`, pointerEvents: 'none' });
   // the readout is the part's first line, one place: its top right corner, never moving with the window or the pointer
-  // (seqx-core _spec "Render", Navigators). One line; the number is the information: the system's name shrinks to an
+  // (seq-core _spec "Render", Navigators). One line; the number is the information: the system's name shrinks to an
   // ellipsis, then to nothing, the value and what follows never do; a value wider than the part runs left (flex-end)
   const nav = model.navigator;
   const side = nav?.place === 'left' || nav?.place === 'right' || nav?.axes === 'rows';
   const readout = doc.createElement('div');
-  readout.className = 'seqx-navigator-readout';
+  readout.className = 'seq-navigator-readout';
   readout.setAttribute('aria-live', 'off');
   Object.assign(readout.style, {
     position: 'absolute',
@@ -102,7 +102,7 @@ function mountModel(
   // a square's hint: a muted line under it (wrapped to the square's width), no event of its own; made when the view
   // resolves a square (its blocks may land after the part is mounted), said by what the square does
   const hint = doc.createElement('div');
-  hint.className = 'seqx-navigator-hint';
+  hint.className = 'seq-navigator-hint';
   Object.assign(hint.style, {
     font: `var(--msui-text-xs, 11px) / ${ReadoutLinePx}px var(--msui-font-sans, sans-serif)`,
     color: 'var(--msui-text-muted, gray)',

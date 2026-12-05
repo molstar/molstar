@@ -8,10 +8,10 @@ import { validRowsZoom } from './config.js';
 import { clampSectionTops } from './section-scroll.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
-import { type Frame, type FrameInput, type Placement, Renderer } from '@molstar/seqx-core/render';
-import type { SeqTokens } from '@molstar/seqx-core/render';
-import type { HoverCardBehavior, RowsBehavior } from '@molstar/seqx-viewer/behaviors';
-import type { CanvasBackend } from '@molstar/seqx-viewer/canvas';
+import { type Frame, type FrameInput, type Placement, Renderer } from '@molstar/seq-core/render';
+import type { SeqTokens } from '@molstar/seq-core/render';
+import type { HoverCardBehavior, RowsBehavior } from '@molstar/seq-viewer/behaviors';
+import type { CanvasBackend } from '@molstar/seq-viewer/canvas';
 import type { SeqViewer } from './viewer.js';
 import type { FrameClock } from './viewer-clock.js';
 import type { ViewerEmphasis } from './viewer-emphasis.js';
@@ -163,6 +163,11 @@ export class ViewerFrame {
     input.settled = this.clock.quiet && store.store.settled.value;
     input.emphasis = this.emphasis.emphasis;
     input.cvdSafe = viewer.legends.cvdSafe.value;
+    // the host's text options (`setFillHeight`, `setTextDensity`)
+    if (viewer.fillHeight === undefined) delete input.fillHeight;
+    else input.fillHeight = viewer.fillHeight;
+    if (viewer.textDensity === 'compact') input.textDensity = 'compact';
+    else delete input.textDensity;
     // the header entries' parts (the `headers` behavior's, by name: a viewer without it bundles none of it)
     const headers = viewer.behaviors.get('headers')?.partsOf;
     if (headers) input.headers = headers;

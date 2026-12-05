@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { BindingTable } from '@molstar/seqx-viewer/bindings';
+import type { BindingTable } from '@molstar/seq-viewer/bindings';
 import type { HeaderEntry } from './header-entries.js';
 import type { SeqViewer, ViewerCommand } from './viewer.js';
 import type { createBehaviors } from './viewer-behaviors.js';

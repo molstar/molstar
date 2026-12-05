@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import {
   delayedSource,
   FastaRuntime,
@@ -14,11 +14,11 @@ import {
   type SeqData,
   SourceOpenError,
   type StoreClock,
-} from '@molstar/seqx-core/data';
-import { assembly, type createSeqSpec } from '@molstar/seqx-core/lang';
-import { BedFormats, BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { GffFormats, GffRuntime } from '@molstar/seqx-core/runtimes/gff';
-import { VcfFormats, VcfRuntime } from '@molstar/seqx-core/runtimes/vcf';
+} from '@molstar/seq-core/data';
+import { assembly, type createSeqSpec } from '@molstar/seq-core/lang';
+import { BedFormats, BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { GffFormats, GffRuntime } from '@molstar/seq-core/runtimes/gff';
+import { VcfFormats, VcfRuntime } from '@molstar/seq-core/runtimes/vcf';
 import { alignToyB } from './generate/alignment.js';
 import { toyA, toyALetters } from './generate/assemblies.js';
 import { GenomesFiles } from './generate/index.js';

@@ -8,7 +8,8 @@
   across receding surfaces) where a level started or stopped. The defaults (`baseRadius` 2, `spacing` 3) hold the old
   default radii; a saved `levels` list and saved thresholds are dropped. The levels no longer depend on
   `resolutionScale` or the pixel ratio (down to 0.5 SSAO texels per CSS pixel, the default at a pixel ratio of 1), and
-  reach as far relative to any viewport
+  reach as far relative to any viewport. A tiled image counts multi-scale occlusion's reach as unbounded (its levels
+  reach frame heights on screen): it takes the widest overlap, and Struct\*'s export turns it off for a tiled image
 - Multi-scale SSAO's blur follows the levels' size on screen: its taps reach 10 CSS pixels (not 0.8 Å), its depth bias
   grows on sloped surfaces, so far away the occlusion is smooth rather than grainy; its samples pick the half and
   quarter depth copies by their offset in SSAO texels (32, 64), not by a fraction of the screen (no rings where the copy

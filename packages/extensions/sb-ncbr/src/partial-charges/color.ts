@@ -4,7 +4,7 @@ import type { ThemeDataContext } from '@molstar/graphics/theme/theme';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Location } from '@molstar/model/model/location';
-import { SbNcbrPartialChargesPropertyProvider } from './property.js';
+import { readTypeId, SbNcbrPartialChargesPropertyProvider } from './property.js';
 import { CustomProperty } from '@molstar/model/props/common/custom-property';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 
@@ -68,7 +68,7 @@ export function PartialChargesColorTheme(
 
   const { absolute, chargeType } = props;
   const { typeIdToAtomIdToCharge, typeIdToResidueToCharge, maxAbsoluteAtomCharges, maxAbsoluteResidueCharges } = data;
-  const typeId = SbNcbrPartialChargesPropertyProvider.props(model).typeId;
+  const typeId = readTypeId(model);
   const atomToCharge = typeIdToAtomIdToCharge.get(typeId);
   const residueToCharge = typeIdToResidueToCharge.get(typeId);
 

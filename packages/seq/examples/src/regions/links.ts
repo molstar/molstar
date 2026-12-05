@@ -6,8 +6,8 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { Coverage, PairsList, SeqData, SeqPair } from '@molstar/seqx-core/data';
-import { binPairs } from '@molstar/seqx-core/data';
+import type { Coverage, PairsList, SeqData, SeqPair } from '@molstar/seq-core/data';
+import { binPairs } from '@molstar/seq-core/data';
 import { HicChromosomes } from './hic.js';
 
 // 12,000 generated links (Features/Region reads): the same links as a table held

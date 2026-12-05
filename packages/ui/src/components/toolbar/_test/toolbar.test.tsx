@@ -7,14 +7,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { setImmediate } from 'node:timers/promises';
 import { derive } from '@molstar/core/reactive';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { showPopovers } from '../../../testing/popovers.js';
+import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
+import { installMenuPress } from '../../context-menu/context-menu.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
 import { countListeners, stubPointerCapture } from '../../../testing/gestures.js';
 import {
   MenuCloseDelayMs,
+  MenuHoldMs,
   Toolbar,
   type ToolbarFace,
   type ToolbarGroup,
@@ -22,12 +26,12 @@ import {
   type ToolbarProps,
 } from '../toolbar.js';
 
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
 beforeAll(() => {
   stubPointerCapture();
-  // jsdom has no popover API: a manual popover (`Floating`) stays `display: none`, and nothing in it takes the focus.
-  const style = document.createElement('style');
-  style.textContent = '[popover] { display: block !important; }';
-  document.head.append(style);
+  removePopoverStyle = showPopovers();
 });
 
 afterEach(() => {
@@ -56,7 +60,7 @@ const out = (el: Element, to: Element | null = null) =>
   el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: to }));
 /** The microtasks: a floating menu shows, then the focus goes into it. */
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await Promise.resolve();
+  await setImmediate(); // node's: fake timers never hold it
   flush();
 };
 
@@ -154,7 +158,47 @@ describe('Toolbar: the toolbar pattern', () => {
   });
 });
 
+describe('Toolbar: a caption that changes', () => {
+  it('a state caption is followed in place: the same button, its focus kept', () => {
+    const count = state('8 residues');
+    const t = mount({
+      groups: [{ id: 'g', items: [{ id: 's', icon: 'box', title: 'The selection', caption: count }] }],
+    });
+    const b = t.button('The selection');
+    b.focus();
+    expect(b.textContent).toContain('8 residues');
+    count.set('1 atom');
+    flush();
+    expect(t.button('The selection')).toBe(b);
+    expect(b.textContent).toContain('1 atom');
+    expect(document.activeElement).toBe(b);
+  });
+});
+
 describe('Toolbar: the menu button pattern', () => {
+  // the key hint's consumers: this menu (the viewer's view menu: Measure's M, Export's mod+E) and the shared menu
+  it('a row\'s key hint written with "mod" shows as this platform says it, never "mod"', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'spin', label: 'Spin', group: 'view', run: vi.fn() },
+      { id: 'export', label: 'Export image', group: 'look', keys: 'mod+E', run: vi.fn() },
+      { id: 'del', label: 'Remove', group: 'look', hint: 'Delete', run: vi.fn() },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    const hints = t.rows().map((r) => r.querySelector('[class*="hint"]')?.textContent);
+    expect(hints[0]).toBe('');
+    expect(['⌘E', 'Ctrl+E']).toContain(hints[1]);
+    // a value hint shown as it is (only `keys` is a key)
+    expect(hints[2]).toBe('Delete');
+    // one divider: between the two groups only
+    expect(t.menu()!.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    key(document.activeElement!, 'Escape');
+    flush();
+  });
+
   it('↓ opens the menu at its first item; Esc closes it and the focus goes back to the button', async () => {
     const t = mount({ groups: groups() });
     const select = t.button('Select');
@@ -261,6 +305,113 @@ describe('Toolbar: the menu button pattern', () => {
     select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(t.menu()).toBeNull();
+  });
+
+  it('a press on the corner mark opens the menu of a button with its own action, which does not run', async () => {
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const mark = t.button('Select').querySelector('[data-toolbar-mark]')!;
+    mark.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(t.rows().map((r) => r.textContent)).toEqual(['Atom', 'Residue']);
+    t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press held opens the menu, and the click that ends it does not run', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const select = t.button('Select');
+    select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    vi.advanceTimersByTime(MenuHoldMs);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    select.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+    select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(t.menu()).not.toBeNull();
+    // A short press runs.
+    t.button('Rotate').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    vi.advanceTimersByTime(MenuHoldMs / 2);
+    select.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    select.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    vi.advanceTimersByTime(MenuHoldMs);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its own press where menus open on the press (the shell’s): a split button holds, a menu-only one waits', async () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const off = createRoot((dispose) => {
+      installMenuPress(t.container);
+      return dispose;
+    });
+    try {
+      const mouse = (el: Element, type: string) =>
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+      const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      // a split button (run and menu): the press runs nothing; held, its menu; the click that ends it runs nothing
+      const select = t.button('Select');
+      mouse(select, 'pointerdown');
+      expect(run, 'the press is the toolbar’s, not a click').not.toHaveBeenCalled();
+      vi.advanceTimersByTime(MenuHoldMs);
+      await settle();
+      expect(t.menu()).not.toBeNull();
+      mouse(select, 'pointerup');
+      click(select);
+      vi.advanceTimersByTime(1);
+      expect(run).not.toHaveBeenCalled();
+      // the next quick press runs once
+      mouse(select, 'pointerdown');
+      mouse(select, 'pointerup');
+      click(select);
+      vi.advanceTimersByTime(MenuHoldMs);
+      expect(run).toHaveBeenCalledTimes(1);
+      // a menu-only button: its press opens nothing by a synthetic click (no focus taken into a menu)
+      const only = mount({ groups: groups() });
+      const off2 = createRoot((dispose) => {
+        installMenuPress(only.container);
+        return dispose;
+      });
+      mouse(only.button('Select'), 'pointerdown');
+      await settle();
+      expect(only.menu()?.contains(document.activeElement) ?? false).toBe(false);
+      off2();
+    } finally {
+      off();
+    }
+  });
+
+  it("a badge on the corner follows its state and takes the mark's place; a mouse click on it runs the button, a tap opens the menu", async () => {
+    const level = state<'pick-atom' | 'pick-residue' | undefined>('pick-residue');
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run, badge: level } }) });
+    const select = t.button('Select');
+    const badge = select.querySelector<HTMLElement>('[data-toolbar-mark]')!;
+    expect(select.querySelectorAll('[data-toolbar-mark]').length).toBe(1);
+    expect(badge.querySelector('svg')).not.toBeNull();
+    expect(select.hasAttribute('data-badged')).toBe(true);
+    level.set(undefined);
+    flush();
+    expect(badge.querySelector('svg')).toBeNull();
+    expect(select.hasAttribute('data-badged')).toBe(false);
+    level.set('pick-atom');
+    flush();
+    // a mouse click on the badge is a click on the button: the mode runs
+    badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).toHaveBeenCalledTimes(1);
+    // a tap on it opens the menu, the mode not run
+    badge.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(t.menu()).not.toBeNull();
   });
 
   it('closes on a press outside it and its button', async () => {

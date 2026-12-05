@@ -12,12 +12,12 @@
 // commands pan it a step and grow or shrink it about its middle (the focused window's arrows and Shift+arrows), and its
 // `aria-valuetext` is said when its viewport settles (a drag's end, a step), never a frame.
 
-import type { WindowPart } from '@molstar/seqx-core/render';
+import type { WindowPart } from '@molstar/seq-core/render';
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import { pieceOffsets } from '@molstar/seqx-core/view';
-import { axisTotal, positionAt, type ViewModel } from '@molstar/seqx-viewer/models';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import { pieceOffsets } from '@molstar/seq-core/view';
+import { axisTotal, positionAt, type ViewModel } from '@molstar/seq-viewer/models';
 
 /** The section a window command moves. */
 export interface WindowContext {

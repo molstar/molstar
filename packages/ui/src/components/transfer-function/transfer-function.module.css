@@ -97,32 +97,43 @@
   will-change: transform;
 }
 
-/* A tab in its point's color, centered under it, from the bar's middle down; a click opens its color. */
+/* A tab in its point's color, centered under it, from the bar's middle down; a click opens its color. The button is a
+   press target of the minimum size (the bar's height square, styles §4.1), the tab drawn inside it. */
 .handle {
   position: absolute;
-  top: var(--msui-space-1);
-  left: calc(-1 * var(--msui-space-2) / 2);
-  width: var(--msui-space-2);
-  height: var(--msui-space-3);
+  top: 0;
+  left: calc(-1 * var(--msui-space-4) / 2);
+  width: var(--msui-space-4);
+  height: var(--msui-space-4);
   padding: 0;
   border: 0;
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-stop, var(--msui-text-muted));
-  box-shadow:
-    0 0 0 1px var(--msui-surface),
-    0 0 0 2px color-mix(in oklab, var(--msui-text), transparent 60%);
+  background: none;
   pointer-events: auto;
   cursor: pointer;
   outline: none;
 
-  &:hover {
+  &::before {
+    content: "";
+    position: absolute;
+    top: var(--msui-space-1);
+    left: calc(50% - var(--msui-space-2) / 2);
+    width: var(--msui-space-2);
+    height: var(--msui-space-3);
+    border-radius: var(--msui-radius-sm);
+    background: var(--msui-stop, var(--msui-text-muted));
+    box-shadow:
+      0 0 0 1px var(--msui-surface),
+      0 0 0 2px color-mix(in oklab, var(--msui-text), transparent 60%);
+  }
+
+  &:hover::before {
     box-shadow:
       0 0 0 1px var(--msui-surface),
       0 0 0 2px var(--msui-text);
   }
 
-  &:focus-visible,
-  &[aria-expanded="true"] {
+  &:focus-visible::before,
+  &[aria-expanded="true"]::before {
     box-shadow:
       0 0 0 1px var(--msui-surface),
       0 0 0 2px var(--msui-focus);

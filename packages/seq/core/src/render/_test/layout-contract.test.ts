@@ -9,7 +9,7 @@
 // placement, over the page; a layout's label sink reaches a layer; a band's own scroll and row zoom reach its layers
 // and the key compares them by value.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   bundledTextMetrics,

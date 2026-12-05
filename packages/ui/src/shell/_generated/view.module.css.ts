@@ -27,9 +27,17 @@ export const classes = {
   'headerButton': 'msui-shell-view-headerButton',
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
+  'kind': 'msui-shell-view-kind',
+  'more': 'msui-shell-view-more',
+  'part': 'msui-shell-view-part',
+  'pinned': 'msui-shell-view-pinned',
+  'pinnedBody': 'msui-shell-view-pinnedBody',
+  'pinnedHeader': 'msui-shell-view-pinnedHeader',
   'row': 'msui-shell-view-row',
+  'rowContent': 'msui-shell-view-rowContent',
   'rowDescription': 'msui-shell-view-rowDescription',
   'rowLabel': 'msui-shell-view-rowLabel',
+  'rowOptions': 'msui-shell-view-rowOptions',
   'rowText': 'msui-shell-view-rowText',
   'rowTrailing': 'msui-shell-view-rowTrailing',
   'stack': 'msui-shell-view-stack',
@@ -40,6 +48,7 @@ export const classes = {
 defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-frame {
   --msui-view-pad: 6px;
+  --msui-scroll-edge: var(--msui-view-pad);
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -59,10 +68,31 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   flex: none;
   min-width: 0;
   display: flex;
+  container: msui-view-header / inline-size;
 
   &[data-head="rail"] {
+    box-sizing: border-box;
     height: var(--msui-shell-head, var(--msui-header));
+    padding-top: var(--msui-shell-head-inset, 0px);
   }
+}
+
+.msui-shell-view-pinned {
+  flex-direction: column;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.msui-shell-view-pinnedHeader {
+  flex: none;
+  min-width: 0;
+}
+
+.msui-shell-view-pinnedBody {
+  flex: auto;
+  min-height: 0;
 }
 
 .msui-shell-view-title {
@@ -86,6 +116,15 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
   overflow: visible;
   mask-image: none;
+}
+
+.msui-shell-view-kind {
+  padding-inline: var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  white-space: nowrap;
+  flex: none;
 }
 
 .msui-shell-view-actions {
@@ -123,6 +162,17 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   }
 }
 
+.msui-shell-view-part {
+  flex-direction: column;
+  flex: 0 auto;
+  min-height: 0;
+  display: flex;
+
+  &[data-view-part="fill"] {
+    flex: 1 1 0;
+  }
+}
+
 .msui-shell-view-bodyContent {
   min-height: 100%;
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
@@ -142,7 +192,20 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
-.msui-shell-view-fill, .msui-shell-view-fillHost {
+.msui-shell-view-fill {
+  min-height: 0;
+  padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
+  flex-direction: column;
+  flex: auto;
+  display: flex;
+
+  &:has(.msui-shell-view-frame) {
+    padding: 0;
+  }
+}
+
+.msui-shell-view-fillHost {
+  gap: var(--msui-space-2);
   flex-direction: column;
   flex: auto;
   min-height: 0;
@@ -163,6 +226,18 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   &[data-gap="sections"] {
     gap: var(--msui-space-1);
   }
+
+  & .msui-shell-view-stack {
+    flex-grow: 0;
+  }
+
+  & > [data-strip] {
+    padding-inline: var(--msui-inner);
+  }
+
+  & > :is(input, textarea) {
+    margin-inline: var(--msui-inner);
+  }
 }
 
 .msui-shell-view-toolbar {
@@ -172,12 +247,26 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding-inline: var(--msui-inner);
   display: flex;
 
-  &:has( > input:first-child) {
+  &:has( > :is(input, textarea):first-child), &:has( > button:first-child:not([data-icon-only])) {
     padding-inline-start: 0;
   }
 
-  &:has( > input:last-child) {
+  & > button:not([data-icon-only]) > .msui-button-icon {
+    inline-size: var(--msui-icon-slot);
+    justify-content: center;
+  }
+
+  &:has( > :is(input, textarea):last-child) {
     padding-inline-end: 0;
+  }
+
+  & > :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &:has( > textarea) {
+    align-items: end;
   }
 }
 
@@ -206,6 +295,16 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding-inline: var(--msui-inner);
   color: var(--msui-danger);
   display: flex;
+
+  & > span {
+    overflow-wrap: anywhere;
+    flex: 1;
+    min-width: 0;
+  }
+
+  & > :not(span, svg) {
+    flex: none;
+  }
 }
 
 .msui-shell-view-footer, .msui-shell-view-row {
@@ -239,10 +338,113 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   flex: 1 1 0;
 }
 
+.msui-shell-view-row[data-plain] {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  & > .msui-slot {
+    display: none;
+  }
+}
+
+.msui-shell-view-row[data-size="lg"] {
+  --msui-row-media-width: calc(16 * var(--msui-unit));
+  --msui-row-media-height: calc(11 * var(--msui-unit));
+  grid-template-columns: var(--msui-row-media-width) minmax(0, 1fr) auto;
+  height: calc(2 * var(--msui-row));
+
+  &.msui-row-plain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  & > .msui-slot {
+    width: var(--msui-row-media-width);
+    height: var(--msui-row-media-height);
+    border-radius: var(--msui-radius-sm);
+    overflow: hidden;
+
+    & > :is(img, canvas, video) {
+      object-fit: cover;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    & > [data-media-placeholder] {
+      background: var(--msui-surface-sunken);
+      width: 100%;
+      height: 100%;
+      color: var(--msui-text-muted);
+      font-variant-numeric: tabular-nums;
+      justify-content: center;
+      align-items: center;
+      display: flex;
+    }
+  }
+
+  & .msui-shell-view-rowText {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  & .msui-shell-view-rowLabel, & .msui-shell-view-rowDescription {
+    flex: none;
+  }
+}
+
+.msui-shell-view-rowContent {
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  container: msui-row-content / inline-size;
+
+  & > * {
+    flex: auto;
+    min-width: 0;
+    height: 100%;
+    padding-inline: 0;
+  }
+}
+
 .msui-shell-view-rowTrailing {
   align-items: center;
   gap: var(--msui-space-1);
   display: flex;
+}
+
+.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state], .msui-shell-view-rowTrailing :is([role="dialog"], [role="menu"]) *) {
+  opacity: 0;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  .msui-shell-view-row:is(:hover, :focus-within, [aria-selected="true"]) &, &[aria-expanded="true"], &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    opacity: 1;
+  }
+}
+
+.msui-shell-view-row:is([role="option"], [role="checkbox"], [role="menuitemcheckbox"], [role="button"], [tabindex]) {
+  cursor: default;
+
+  &:hover:not([aria-disabled="true"]) {
+    background: var(--msui-control-hover);
+  }
+}
+
+.msui-shell-view-row[aria-disabled="true"] {
+  color: var(--msui-text-subtle);
+
+  & .msui-shell-view-rowDescription {
+    color: var(--msui-text-subtle);
+  }
+}
+
+.msui-shell-view-row[aria-selected="true"], .msui-shell-view-row[aria-selected="true"]:hover {
+  background: var(--msui-control-active);
 }
 
 .msui-shell-view-heading {
@@ -252,6 +454,68 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   font-weight: var(--msui-weight-strong);
   line-height: var(--msui-leading-xs);
   margin: 0;
+}
+
+@container msui-view-header (width < 240px) {
+  .msui-shell-view-kind {
+    display: none;
+  }
+}
+
+.msui-shell-view-rowOptions {
+  gap: var(--msui-space-1);
+  min-width: 0;
+  margin-block: var(--msui-space-1) var(--msui-space-2);
+  margin-inline: var(--msui-form-indent) var(--msui-inner);
+  padding-block: var(--msui-space-1);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-surface-sunken);
+  display: grid;
+
+  :where([data-variant="well"][data-open]) & {
+    background: var(--msui-surface);
+  }
+
+  & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
+    --msui-params-level: 1;
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+    margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+
+  & > :where(.msui-params-params-form-group) > * {
+    --msui-params-level: 1;
+  }
+
+  & [data-variant="concise"][data-open] > [role="region"] > :where(.msui-params-params-form-form, .msui-params-params-form-group), & [data-variant="concise"][data-open] > [role="region"] > :where(div:not([class])) > .msui-params-params-form-form {
+    --msui-params-level: 2;
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(4 * var(--msui-form-indent)));
+    margin-inline: calc(-2 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+}
+
+@container (width < 220px) {
+  .msui-shell-view-rowOptions :where(.msui-params-params-form-control) {
+    margin-inline-end: var(--msui-inner);
+  }
+}
+
+.msui-shell-view-more {
+  min-width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+  flex: none;
+  justify-content: center;
+  display: inline-flex;
+}
+
+.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child:has( > input) {
+  z-index: 1;
+  background: var(--msui-surface);
+  position: sticky;
+  top: 0;
+}
+
+.msui-shell-view-body:has(.msui-shell-view-bodyContent .msui-shell-view-toolbar:first-child > input:first-child) > * {
+  animation-name: msui-fade-scroll-bottom;
+  animation-range: calc(100% - 24px) 100%;
 }
 }
 `);

@@ -9,7 +9,7 @@ import { storyId } from '../../story-id.js';
 // Where each p53 view's story is (examples-and-stories): the dataset's figures are Examples; a story whose point is how
 // something works is a Feature, shown on whichever dataset suits it. The dataset's index lists both.
 
-/** A story: its title (under `Seq* (next)`) and its export. */
+/** A story: its title (under `Seq*`) and its export. */
 export interface Where {
   readonly title: string;
   readonly export: string;

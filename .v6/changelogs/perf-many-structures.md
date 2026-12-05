@@ -1,7 +1,7 @@
 ## Performance: many structures in one scene
 
 Measured with up to 500 separate entries of 1.2k–11.5k atoms in one plugin (`tests/src/pipeline/many.ts`, loads in one
-data transaction as `OpenFiles` and Prism do), before merging #2008 (whose StructureInfo and measurement changes
+data transaction as `OpenFiles` does), before merging #2008 (whose StructureInfo and measurement changes
 overlap two of these). Loading 500 to a full scene: 74 s → 16 s; the representation presets alone 60 s → 10 s,
 allocating 72 → 4.2 GB.
 

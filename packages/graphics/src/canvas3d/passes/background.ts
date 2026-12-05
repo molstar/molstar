@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -24,6 +25,7 @@ import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Camera, type ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Color } from '@molstar/core/util/color';
@@ -159,11 +161,20 @@ export class BackgroundPass {
     height: number,
   ) {
     this.renderable = getBackgroundRenderable(graphics, width, height);
+    Vec2.set(this.targetSize, width, height);
   }
 
-  setSize(width: number, height: number) {
-    const [w, h] = this.renderable.values.uTexSize.ref.value;
+  /** the target's size; the frame's is the texture size where the camera is a tile of a larger frame (`update`) */
+  private readonly targetSize = Vec2();
+  private readonly frame = Viewport();
 
+  setSize(width: number, height: number) {
+    Vec2.set(this.targetSize, width, height);
+    this.setTexSize(width, height);
+  }
+
+  private setTexSize(width: number, height: number) {
+    const [w, h] = this.renderable.values.uTexSize.ref.value;
     if (width !== w || height !== h) {
       ValueCell.update(
         this.renderable.values.uTexSize,
@@ -369,11 +380,20 @@ export class BackgroundPass {
       onload?.(false);
     }
 
-    const { x, y, width, height } = camera.viewport;
+    // a tile of a larger frame (`Camera.Crop`, the image pass's tiles): gradients and images span the frame, so they
+    // read the frame's rectangle in the tile's coordinates and its size, as if the frame were the viewport
+    const cropped = !!camera.crop?.enabled;
+    const { x, y, width, height } = cropped ? Camera.getFrame(this.frame, camera) : camera.viewport;
     ValueCell.update(
       this.renderable.values.uViewport,
       Vec4.set(this.renderable.values.uViewport.ref.value, x, y, width, height),
     );
+    if (cropped) {
+      this.setTexSize(width, height);
+      ValueCell.updateIfChanged(this.renderable.values.uViewportAdjusted, true);
+    } else {
+      this.setTexSize(this.targetSize[0], this.targetSize[1]);
+    }
   }
 
   private _isEnabled(props: BackgroundProps) {

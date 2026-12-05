@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SquareGripAxis, SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
+import type { SquareGripAxis, SquareNavigator } from '@molstar/seq-core/render/navigator-square';
 
 // The square over a set (_spec/README.md "Composition", Navigators, The square over a set): one section on both axes
 // with `navigator.switch: include` (a ring's square), its window the blocks the section shows. The run's box is dragged

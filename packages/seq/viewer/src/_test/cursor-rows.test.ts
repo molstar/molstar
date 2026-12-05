@@ -14,10 +14,10 @@
 // y, shown by the least move.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { cellsSource, type FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { partOf } from '@molstar/seqx-core/query';
-import { type RowsLay, recordDrawLists } from '@molstar/seqx-core/render';
+import { cellsSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { partOf } from '@molstar/seq-core/query';
+import { type RowsLay, recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
 import { HoverCardProvider } from '../behaviors/hover-card.js';

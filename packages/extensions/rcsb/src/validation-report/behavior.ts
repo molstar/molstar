@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -11,10 +11,9 @@ import { ValidationReport, ValidationReportProvider } from './prop.js';
 import { RandomCoilIndexColorThemeProvider } from './color/random-coil-index.js';
 import { GeometryQualityColorThemeProvider } from './color/geometry-quality.js';
 import { Loci } from '@molstar/model/model/loci';
-import { OrderedSet } from '@molstar/core/data/int';
 import { ClashesRepresentationProvider } from './representation.js';
+import { densityFitLabel, geometryQualityLabel, randomCoilIndexLabel } from './labels.js';
 import { DensityFitColorThemeProvider } from './color/density-fit.js';
-import { cantorPairing } from '@molstar/core/data/util';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { StructureSelectionQuery, StructureSelectionCategory } from '@molstar/plugin/state/queries/structure/query';
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
@@ -40,7 +39,7 @@ export const RCSBValidationReport = PluginBehavior.create<{ autoAttach: boolean;
         if (!this.params.showTooltip) return;
         return [geometryQualityLabel(loci), densityFitLabel(loci), randomCoilIndexLabel(loci)]
           .filter((l) => !!l)
-          .join('</br>');
+          .join('<br>');
       },
     };
 
@@ -96,184 +95,6 @@ export const RCSBValidationReport = PluginBehavior.create<{ autoAttach: boolean;
 });
 
 //
-
-function geometryQualityLabel(loci: Loci): string | undefined {
-  if (loci.kind === 'element-loci') {
-    if (loci.elements.length === 0) return;
-
-    if (loci.elements.length === 1 && OrderedSet.size(loci.elements[0].indices) === 1) {
-      const { unit, indices } = loci.elements[0];
-
-      const validationReport = ValidationReportProvider.get(unit.model).value;
-      if (!validationReport) return;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) return;
-
-      const { bondOutliers, angleOutliers } = validationReport;
-      const eI = unit.elements[OrderedSet.start(indices)];
-      const issues = new Set<string>();
-
-      const bonds = bondOutliers.index.get(eI);
-      if (bonds) bonds.forEach((b) => issues.add(bondOutliers.data[b].tag));
-
-      const angles = angleOutliers.index.get(eI);
-      if (angles) angles.forEach((a) => issues.add(angleOutliers.data[a].tag));
-
-      if (issues.size === 0) {
-        return `Geometry Quality <small>(1 Atom)</small>: no issues`;
-      }
-
-      const summary: string[] = [];
-      issues.forEach((name) => summary.push(name));
-      return `Geometry Quality <small>(1 Atom)</small>: ${summary.join(', ')}`;
-    }
-
-    let hasValidationReport = false;
-    const seen = new Set<number>();
-    const cummulativeIssues = new Map<string, number>();
-
-    for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
-      if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
-      hasValidationReport = true;
-
-      const { geometryIssues } = validationReport;
-      const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
-      const { elements } = unit;
-
-      OrderedSet.forEach(indices, (idx) => {
-        const eI = elements[idx];
-
-        const rI = residueIndex[eI];
-        const residueKey = cantorPairing(rI, unit.id);
-        if (!seen.has(residueKey)) {
-          const issues = geometryIssues.get(rI);
-          if (issues) {
-            issues.forEach((name) => {
-              const count = cummulativeIssues.get(name) || 0;
-              cummulativeIssues.set(name, count + 1);
-            });
-          }
-          seen.add(residueKey);
-        }
-      });
-    }
-
-    if (!hasValidationReport) return;
-
-    const residueCount = `<small>(${seen.size} ${seen.size > 1 ? 'Residues' : 'Residue'})</small>`;
-
-    if (cummulativeIssues.size === 0) {
-      return `Geometry Quality ${residueCount}: no issues`;
-    }
-
-    const summary: string[] = [];
-    cummulativeIssues.forEach((count, name) => {
-      summary.push(`${name}${count > 1 ? ` \u00D7 ${count}` : ''}`);
-    });
-    return `Geometry Quality ${residueCount}: ${summary.join(', ')}`;
-  }
-}
-
-function densityFitLabel(loci: Loci): string | undefined {
-  if (loci.kind === 'element-loci') {
-    if (loci.elements.length === 0) return;
-
-    const seen = new Set<number>();
-    const rsrzSeen = new Set<number>();
-    const rsccSeen = new Set<number>();
-    let rsrzSum = 0;
-    let rsccSum = 0;
-
-    for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
-      if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
-
-      const { rsrz, rscc } = validationReport;
-      const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
-      const { elements } = unit;
-
-      OrderedSet.forEach(indices, (idx) => {
-        const eI = elements[idx];
-        const rI = residueIndex[eI];
-
-        const residueKey = cantorPairing(rI, unit.id);
-        if (!seen.has(residueKey)) {
-          const rsrzValue = rsrz.get(rI);
-          const rsccValue = rscc.get(rI);
-          if (rsrzValue !== undefined) {
-            rsrzSum += rsrzValue;
-            rsrzSeen.add(residueKey);
-          } else if (rsccValue !== undefined) {
-            rsccSum += rsccValue;
-            rsccSeen.add(residueKey);
-          }
-          seen.add(residueKey);
-        }
-      });
-    }
-
-    if (seen.size === 0) return;
-
-    const summary: string[] = [];
-
-    if (rsrzSeen.size) {
-      const rsrzCount = `<small>(${rsrzSeen.size} ${rsrzSeen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
-      const rsrzAvg = rsrzSum / rsrzSeen.size;
-      summary.push(`Real-Space R Z-score ${rsrzCount}: ${rsrzAvg.toFixed(2)}`);
-    }
-    if (rsccSeen.size) {
-      const rsccCount = `<small>(${rsccSeen.size} ${rsccSeen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
-      const rsccAvg = rsccSum / rsccSeen.size;
-      summary.push(`Real-Space Correlation Coefficient ${rsccCount}: ${rsccAvg.toFixed(2)}`);
-    }
-
-    if (summary.length) {
-      return summary.join('</br>');
-    }
-  }
-}
-
-function randomCoilIndexLabel(loci: Loci): string | undefined {
-  if (loci.kind === 'element-loci') {
-    if (loci.elements.length === 0) return;
-
-    const seen = new Set<number>();
-    let sum = 0;
-
-    for (const { indices, unit } of loci.elements) {
-      const validationReport = ValidationReportProvider.get(unit.model).value;
-      if (!validationReport) continue;
-      if (!unit.model.customProperties.hasReference(ValidationReportProvider.descriptor)) continue;
-
-      const { rci } = validationReport;
-      const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
-      const { elements } = unit;
-
-      OrderedSet.forEach(indices, (idx) => {
-        const eI = elements[idx];
-        const rI = residueIndex[eI];
-
-        const residueKey = cantorPairing(rI, unit.id);
-        if (!seen.has(residueKey)) {
-          const rciValue = rci.get(rI);
-          if (rciValue !== undefined) {
-            sum += rciValue;
-            seen.add(residueKey);
-          }
-        }
-      });
-    }
-
-    if (seen.size === 0) return;
-
-    const residueCount = `<small>(${seen.size} ${seen.size > 1 ? 'Residues avg.' : 'Residue'})</small>`;
-    const rciAvg = sum / seen.size;
-
-    return `Random Coil Index ${residueCount}: ${rciAvg.toFixed(2)}`;
-  }
-}
 
 //
 

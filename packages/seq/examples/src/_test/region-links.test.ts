@@ -11,9 +11,9 @@ import {
   type SourceEntry,
   binPairs,
   openSeq,
-} from '@molstar/seqx-core/data';
-import { DefaultRenderConfig } from '@molstar/seqx-core/render';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+} from '@molstar/seq-core/data';
+import { DefaultRenderConfig } from '@molstar/seq-core/render';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { describe, expect, it } from 'vitest';
 import {
   LinkCount,

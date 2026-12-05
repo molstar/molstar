@@ -5,12 +5,64 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { deepEqual, isPlainRecord } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Transaction } from '../commands/transactions.js';
+import type { FieldGesture } from '../components/params/field-binding.js';
+import { type Changes, changesOf, paramAt, parsePath, valueAt, withValueAt } from './params-paths.js';
+
+/** What disables a row: the path that was disabled (the row's own, an ancestor's, '' the whole form's) and why. */
+export interface DisabledBy {
+  readonly path: string;
+  readonly reason: string;
+}
 
 export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
+  /**
+   * The edits as transactions (params §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
+   * `edit`, which makes its key, its send and whether it is live). The form opens one per path at a press (`begin`) or
+   * one-shot for a set without one, and `load` leaves a path with an open one alone.
+   */
+  transactions?: { begin(path: string): Transaction<unknown> };
 }
+
+/**
+ * `next` with every part equal to `prev`'s kept as `prev`'s (structural sharing; params §4): an owner loads a read-back
+ * made anew, and a control is told by its value's identity, so only the rows whose values changed render again.
+ */
+export function keepSame<T>(prev: unknown, next: T): T {
+  if (Object.is(prev, next)) return prev as T;
+  if (isPlainRecord(prev) && isPlainRecord(next)) {
+    const keys = Object.keys(next);
+    let same = keys.length === Object.keys(prev).length;
+    const out: Record<string, unknown> = {};
+    for (const k of keys) {
+      out[k] = keepSame(prev[k], next[k]);
+      if (out[k] !== prev[k]) same = false;
+    }
+    return (same ? prev : out) as T;
+  }
+  return (deepEqual(prev, next) ? prev : next) as T;
+}
+
+/** A path held from a press to its release: its transaction, when the form has them. */
+interface Hold {
+  readonly path: string;
+  readonly tx?: Transaction<unknown>;
+  /** The values this press set at its path (as JSON): a load of one of them is the press's own echo. */
+  readonly own?: Set<string>;
+  /** The last value `load` brought for the path while held that was a write from elsewhere (params §4). */
+  missed?: { value: unknown };
+}
+
+/** A hold still keeps `load` off its path: no transaction (released at `commit`), or one not ended. */
+const holding = (h: Hold) => !h.tx || h.tx.phase === 'open' || h.tx.phase === 'committing';
+
+/** Whether `path` is `at` or under it (`group/name`, a case's `mapped:case`). */
+const under = (path: string, at: string) =>
+  path === at || path.startsWith(`${at}/`) || path.startsWith(`${at}:`) || at === '';
 
 /** Shown always: a field without a `hideIf`. */
 const Always: ReadonlyState<boolean> = new State(true);
@@ -26,6 +78,18 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fields = new Map<string, ReadonlyState<unknown>>();
   readonly #visible = new Map<string, ReadonlyState<boolean>>();
   readonly #folds = new Map<string, State<boolean>>();
+  readonly #errors = new State<Readonly<Record<string, string>>>({});
+  readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
+  readonly #disabled = new State<Readonly<Record<string, string>>>({});
+  readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
+  readonly #choicesDisabled = new State<ReadonlyMap<string, ReadonlyMap<unknown, string>>>(new Map());
+  readonly #choicesDisabledAt = new Map<string, ReadonlyState<ReadonlyMap<unknown, string> | undefined>>();
+  readonly #pages = new State<readonly string[]>([]);
+  #changes?: ReadonlyState<Changes>;
+  readonly #changed = new Map<string, ReadonlyState<boolean>>();
+  readonly #changedCount = new Map<string, ReadonlyState<number>>();
+  readonly #holds = new Map<string, Hold>();
+  readonly #gestures = new Map<string, FieldGesture>();
 
   constructor(
     readonly params: P,
@@ -64,15 +128,140 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
 
   set<K extends keyof P & string>(name: K, value: PD.Values<P>[K]): void {
     const current = this.#values.value;
-    if (Object.is(current[name], value)) return;
+    if (Object.is(current[name], value) || this.#spent(name)) return;
     const next = { ...current, [name]: value } as PD.Values<P>;
     this.#values.set(next);
+    this.#edited(name, next);
     this.options.onChange?.(next, name);
   }
 
-  /** Replaces all values (e.g. the authoritative ones after an update elsewhere), without reporting a change. */
+  /**
+   * Replaces the values (e.g. the authoritative ones after an update elsewhere), without reporting a change (params §4):
+   * a path held by a press keeps the value being edited, and the parts equal to the current ones stay theirs
+   * (`keepSame`), so a row is told only when its own value changed.
+   */
   load(values: PD.Values<P>): void {
-    this.#values.set({ ...this.#defaults, ...values });
+    const current = this.#values.value;
+    let next = { ...this.#defaults, ...values } as PD.Values<P>;
+    for (const h of this.#holds.values()) {
+      if (!holding(h)) continue;
+      const steps = parsePath(h.path);
+      // the owner's value at a held path: neither the press's base nor one of its own sends is a write from elsewhere
+      const owned = valueAt(next, steps);
+      const key = JSON.stringify(owned);
+      if (h.tx && !h.own?.has(key) && key !== JSON.stringify(h.tx.base)) h.missed = { value: owned };
+      next = steps.length ? withValueAt(next, steps, valueAt(current, steps)) : current;
+    }
+    this.#values.set(keepSame(current, next));
+  }
+
+  // --- The edit's phase (params §4) ------------------------------------------------------------------
+
+  /**
+   * A press on the row at `path` (a slider's pointerdown, a checklist's open): its edit is one transaction (with
+   * `transactions`) until `commit` or `cancel`, and `load` leaves the path alone meanwhile. Again while held: nothing.
+   */
+  begin(path: string): void {
+    const held = this.#holds.get(path);
+    if (held && holding(held) && held.tx?.phase !== 'committing') return;
+    const tx = this.options.transactions?.begin(path);
+    const hold: Hold = { path, ...(tx ? { tx, own: new Set<string>() } : {}) };
+    this.#holds.set(path, hold);
+    if (!tx) return;
+    this.setError(path, undefined);
+    // however it ends (a release, Escape, a send refused mid-drag, Undo): a rollback shown at once
+    void tx.outcome.then((o) => this.#ended(path, tx, o, hold));
+  }
+
+  /** The release: the edit's transaction commits (validated, sent, one step); a refusal is the field's error. */
+  commit(path: string): void {
+    this.#release(path, (tx) => tx.commit());
+  }
+
+  /** Escape, a `pointercancel`, the row gone: the edit's transaction is cancelled (what it sent put back). */
+  cancel(path: string): void {
+    this.#release(path, (tx) => tx.cancel());
+  }
+
+  /** The phase of the row at `path` as a binding's gesture (params §2). Cached per path. */
+  gesture(path: string): FieldGesture {
+    let g = this.#gestures.get(path);
+    if (!g) {
+      g = { begin: () => this.begin(path), commit: () => this.commit(path), cancel: () => this.cancel(path) };
+      this.#gestures.set(path, g);
+    }
+    return g;
+  }
+
+  /** Whether the row at `path` is held by a press now (its edit's transaction open or committing). */
+  held(path: string): boolean {
+    for (const h of this.#holds.values()) if (holding(h) && under(path, h.path)) return true;
+    return false;
+  }
+
+  #release(path: string, end: (tx: Transaction<unknown>) => Promise<{ ok: boolean; reason?: string }>): void {
+    const h = this.#holds.get(path);
+    if (!h) return;
+    if (!h.tx) {
+      this.#holds.delete(path);
+      return;
+    }
+    void end(h.tx).then(() => {
+      if (this.#holds.get(path) === h) this.#holds.delete(path);
+    });
+  }
+
+  /**
+   * A transaction ended (params §4): a rollback (failed, cancelled) shows the authoritative value (`committed`), a
+   * failure the field's error. A settle keeps what was sent: the read-back is the owner's next `load`, which may land
+   * late (an async read); only a write from elsewhere that the owner loaded while the row was held (`missed`: not the
+   * press's base nor one of its sends) is shown now, since the owner loads nothing new for it.
+   */
+  #ended(path: string, tx: Transaction<unknown>, o: { ok: boolean; reason?: string }, hold?: Hold): void {
+    if (this.held(path)) return;
+    if (!o.ok && tx.phase === 'failed') this.setError(path, o.reason);
+    const steps = parsePath(path);
+    const current = this.#values.value;
+    let shown = tx.committed;
+    if (o.ok) {
+      // only while the row still shows this transaction's value (a newer edit of the row is its own)
+      if (!hold?.missed || !sameJson(valueAt(current, steps), tx.value)) return;
+      shown = hold.missed.value;
+    }
+    const next = withValueAt(current, steps, keepSame(valueAt(current, steps), shown));
+    if (next !== current) this.#values.set(next);
+  }
+
+  /** The press held over `path` (its transaction, open or ended: released only by the release). */
+  #holdOver(path: string): Hold | undefined {
+    let hold: Hold | undefined;
+    for (const h of this.#holds.values()) if (under(path, h.path)) hold = h;
+    return hold;
+  }
+
+  /**
+   * A set under a press whose transaction ended before the release (a send refused, Undo): ignored until the release
+   * (params §4), so a drag's later frames never become edits of their own.
+   */
+  #spent(path: string): boolean {
+    const tx = this.#holdOver(path)?.tx;
+    return !!tx && tx.phase !== 'open';
+  }
+
+  /** An edit at `path`: the held transaction over it takes the value at its own path, else a one-shot one. */
+  #edited(path: string, next: PD.Values<P>): void {
+    const hold = this.#holdOver(path);
+    if (hold?.tx) {
+      const value = valueAt(next, parsePath(hold.path));
+      hold.own?.add(JSON.stringify(value));
+      hold.tx.update(value);
+      return;
+    }
+    const tx = this.options.transactions?.begin(path);
+    if (!tx) return;
+    this.setError(path, undefined);
+    tx.update(valueAt(next, parsePath(path)));
+    void tx.commit().then((o) => this.#ended(path, tx, o));
   }
 
   /** Back to the params' defaults (reported as a change of every field that differed). */
@@ -85,6 +274,179 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
         this.options.onChange?.(next, name as keyof P & string);
       }
     }
+  }
+
+  /**
+   * What differs from the params' defaults (computed once a form reads it, again by each edit): the paths of the params
+   * (`group/name`, a mapped case's `mapped:case/name`) and of every row that holds one.
+   */
+  get changes(): ReadonlyState<Changes> {
+    return (this.#changes ??= derive(this.#values, (v) => changesOf(this.params, v, this.#defaults)));
+  }
+
+  /** Whether the row at a path holds a value that differs from the default, told when that flips. Cached per path. */
+  isChanged(path: string): ReadonlyState<boolean> {
+    let changed = this.#changed.get(path);
+    if (!changed) {
+      changed = derive(this.changes, (c) => c.rows.has(path));
+      this.#changed.set(path, changed);
+    }
+    return changed;
+  }
+
+  /** How many params differ from the default under a path ('' for the whole form), told when it changes. Cached. */
+  changedCount(path = ''): ReadonlyState<number> {
+    let count = this.#changedCount.get(path);
+    if (!count) {
+      const prefix = path ? `${path}/` : '';
+      count = derive(this.changes, (c) => {
+        let n = 0;
+        for (const l of c.leaves) if (l === path || l.startsWith(prefix) || l.startsWith(`${path}:`)) n++;
+        return path ? n : c.leaves.length;
+      });
+      this.#changedCount.set(path, count);
+    }
+    return count;
+  }
+
+  /** The param at a path of the form (a row's `group/name`), undefined when it leads nowhere. */
+  param(path: string): PD.Any | undefined {
+    return paramAt(this.params, parsePath(path));
+  }
+
+  /** The value at a path, told when it changes (by identity). */
+  valueOf(path: string): ReadonlyState<unknown> {
+    const steps = parsePath(path);
+    return derive(this.#values, (v) => valueAt(v, steps));
+  }
+
+  /** Sets the value at a path (a group's: all of it), as an edit (`onChange`, with the top-level field). */
+  setAt(path: string, value: unknown): void {
+    const steps = parsePath(path);
+    if (!steps.length || this.#spent(path)) return;
+    const current = this.#values.value;
+    const param = paramAt(this.params, steps);
+    if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;
+    const next = withValueAt(current, steps, value);
+    // A path into a case that is not the current one leads nowhere: nothing is written, nothing reported.
+    if (next === current) return;
+    this.#values.set(next);
+    this.#edited(path, next);
+    this.options.onChange?.(next, steps[0].name as keyof P & string);
+  }
+
+  /** Puts the value at a path back to its default (a group's: all of it), as an edit (`onChange`). */
+  useDefault(path: string): void {
+    this.setAt(path, valueAt(this.#defaults, parsePath(path)));
+  }
+
+  /**
+   * The groups open as pages, outermost first (EC-251): past two levels of nesting a group is not folded in place but
+   * opens as a page of the form with a way back. Empty while the form shows its own rows.
+   */
+  get pages(): ReadonlyState<readonly string[]> {
+    return this.#pages.asReadonly;
+  }
+
+  /** Opens the group at a path as a page (on top of the open ones). */
+  openPage(path: string): void {
+    if (this.#pages.value.at(-1) !== path) this.#pages.set([...this.#pages.value, path]);
+  }
+
+  /** Back one page (to the form's rows from the first). */
+  back(): void {
+    if (this.#pages.value.length) this.#pages.set(this.#pages.value.slice(0, -1));
+  }
+
+  /**
+   * Disables the form ('' as the path) or a field or group (its path) for a reason, or enables it again (`undefined`
+   * or empty): the form draws its controls disabled and says the reason, readable by assistive tech. Rows under a
+   * disabled group are disabled with it.
+   */
+  disable(path: string, reason: string | undefined): void {
+    const current = this.#disabled.value;
+    if ((current[path] ?? '') === (reason ?? '')) return;
+    const next = { ...current };
+    if (reason) next[path] = reason;
+    else delete next[path];
+    this.#disabled.set(next);
+  }
+
+  /** What disables the row at a path (its own reason, else the nearest ancestor's, else the form's), told when it changes. */
+  disabledBy(path: string): ReadonlyState<DisabledBy | undefined> {
+    let by = this.#disabledBy.get(path);
+    if (!by) {
+      by = derive(
+        this.#disabled,
+        (d): DisabledBy | undefined => {
+          for (let p = path; ; p = p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf(':')))) {
+            if (d[p]) return { path: p, reason: d[p] };
+            if (!p) return undefined;
+          }
+        },
+        (a, b) => a?.path === b?.path && a?.reason === b?.reason,
+      );
+      this.#disabledBy.set(path, by);
+    }
+    return by;
+  }
+
+  /**
+   * Marks the choices of the select (or choice) at `path` that cannot be picked now, each with why, by value; none or an
+   * empty map: every one can. Its list shows them greyed with their reason, as they change while it is open, and the
+   * keyboard skips them (a choice that cannot apply here at all is the host's `choiceWhen`, left out). The form's only:
+   * `set` and `load` (an API, a session) still take such a value.
+   */
+  disableChoices(path: string, reasons: ReadonlyMap<unknown, string> | undefined): void {
+    const all = this.#choicesDisabled.value;
+    if (!reasons?.size && !all.has(path)) return;
+    const next = new Map(all);
+    if (reasons?.size) next.set(path, reasons);
+    else next.delete(path);
+    this.#choicesDisabled.set(next);
+  }
+
+  /** The unavailable choices of the select at `path` (`disableChoices`), told when they change. Cached per path. */
+  choicesDisabled(path: string): ReadonlyState<ReadonlyMap<unknown, string> | undefined> {
+    let at = this.#choicesDisabledAt.get(path);
+    if (!at) {
+      at = derive(this.#choicesDisabled, (all) => all.get(path));
+      this.#choicesDisabledAt.set(path, at);
+    }
+    return at;
+  }
+
+  /** Why the choice `value` of the select at `path` cannot be picked now (`disableChoices`), if it cannot. */
+  choiceDisabled(path: string, value: unknown): string | undefined {
+    return this.#choicesDisabled.value.get(path)?.get(value);
+  }
+
+  /**
+   * The fields' errors by path (`name`; a group's `group/name`): a check on what is being typed, before anything runs
+   * (visual-language B9). The form marks the field's control `aria-invalid` and writes the message on one line under it.
+   */
+  get errors(): ReadonlyState<Readonly<Record<string, string>>> {
+    return this.#errors.asReadonly;
+  }
+
+  /** A field's error, told when it changes. Cached per path. */
+  error(path: string): ReadonlyState<string | undefined> {
+    let error = this.#fieldErrors.get(path);
+    if (!error) {
+      error = derive(this.#errors, (e) => e[path]);
+      this.#fieldErrors.set(path, error);
+    }
+    return error;
+  }
+
+  /** Sets a field's error (a message), or clears it (`undefined` or empty). */
+  setError(path: string, message: string | undefined): void {
+    const current = this.#errors.value;
+    if ((current[path] ?? '') === (message ?? '')) return;
+    const next = { ...current };
+    if (message) next[path] = message;
+    else delete next[path];
+    this.#errors.set(next);
   }
 
   /**
@@ -134,4 +496,9 @@ export function paramSections(params: PD.Params): { essentials: ParamSection[]; 
     return plain.names.length ? [plain, ...categories] : categories;
   };
   return { essentials: split(true), advanced: split(false) };
+}
+
+/** Equal as data (a row's value: numbers, strings, vectors, records). */
+function sameJson(a: unknown, b: unknown): boolean {
+  return Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 }

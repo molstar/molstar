@@ -8,22 +8,30 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type ContextMenuItem, openContextMenu, openMenuBeside } from '../components/context-menu/context-menu.js';
+import {
+  type ContextMenuItem,
+  installMenuPress,
+  openContextMenu,
+  openMenuBeside,
+} from '../components/context-menu/context-menu.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
+import { fitSize } from './fit.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
+import { bindCardWidth, columnWidth } from './card-width.js';
 import {
   activity,
   type Child,
   deepActiveElement,
   drag,
   effect,
-  eventTarget,
   focusables,
   focusedByKeyboard,
   For,
   frameState,
+  markReveal,
   Motion,
+  dragHasFiles,
   observeResize,
   on,
   onActive,
@@ -41,10 +49,10 @@ import {
 import { classes } from './_generated/shell.module.css.js';
 import {
   TopGroup,
-  DefaultColumnSize,
   DefaultGroupSize,
   DefaultWindowSize,
   findGroup,
+  DefaultColumnSize,
   MinGroupSize,
   MinPaneSize,
   findView,
@@ -58,7 +66,6 @@ import {
   nodeOf,
   type Rect,
   railGroup,
-  rightColumn,
   type ShellLayout,
   type SplitNode,
   stacked,
@@ -74,7 +81,7 @@ import {
   type ViewPlacement,
   viewIdOf,
 } from './shell-model.js';
-import { viewBody, viewContext, ViewFrame } from './view-frame.js';
+import { viewBody, viewContext, ViewFrame, type ViewFrameProps } from './view-frame.js';
 import { paneMenu, railMenu, viewMenu, type WindowAdjust } from './view-menu.js';
 
 /**
@@ -210,6 +217,8 @@ export function ShellView(props: ShellViewProps) {
   ) as HTMLElement;
   observeResize(root, () => shell.setWidth(root.clientWidth));
   if (props.tooltips !== false) onCleanup(installTooltips(root));
+  // menus open on the press, a release on a row runs it (context-menu §3)
+  installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
@@ -267,7 +276,7 @@ export function ShellView(props: ShellViewProps) {
       <>
         {layout}
         <ModalHost shell={shell} bodies={bodies} />
-        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} /> : null}
+        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} over={mainArea} /> : null}
         {props.onDropFiles ? (
           <FileDrop onDrop={props.onDropFiles} label={t.dropFiles} formats={props.dropFormats} />
         ) : null}
@@ -458,19 +467,6 @@ function focusInitial(layer: HTMLElement, content: boolean): void {
   layer.focus({ preventScroll: true });
 }
 
-/**
- * Marks what a region shows anew (not its first render) to fade in (styles §7.1: a swap crossfades in place): a view
- * replacing another in a group, a window, the sheet.
- */
-function entering(): <T>(node: T) => T {
-  let first = true;
-  return (node) => {
-    if (!first && node instanceof Element) node.setAttribute('data-reveal', 'fade');
-    first = false;
-    return node;
-  };
-}
-
 /** A frame showing `ref`'s kept body (the body taken while it renders, given back when it goes). */
 function KeptFrame(props: {
   shell: ShellModel;
@@ -481,6 +477,7 @@ function KeptFrame(props: {
   tabs?: Child;
   menu?: () => ReturnType<typeof viewMenu>;
   onClose?: () => void;
+  back?: ViewFrameProps['back'];
   headerRef?: (el: HTMLElement) => void;
   /** While false, the body is hidden and paused, the header stays (a folded tab group). */
   open?: ReadonlyState<boolean>;
@@ -508,6 +505,7 @@ function KeptFrame(props: {
       tabs={props.tabs}
       menu={props.menu}
       onClose={props.onClose}
+      back={props.back}
       menuButton={props.bodies.ui.menuButton}
       headerRef={props.headerRef}
       body={body}
@@ -554,18 +552,13 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   });
   dock.append(tree, cardSlot);
   // The card: over the right column (the rail beside it), or at the main area's right edge.
-  const cardWidth = derive(shell.layout, (l) => {
-    const col = rightColumn(l);
-    return col && l.rail && (col.kind === 'group' || col.kind === 'split')
-      ? (col.size ?? DefaultColumnSize)
-      : DefaultColumnSize;
-  });
+  const cardWidth = columnWidth(shell);
   watch([cardWidth], () => dock.style.setProperty('--msui-shell-card', `${cardWidth.value}px`));
   dock.style.position = 'relative';
   return (
     <>
       {dock}
-      <CardHost shell={shell} bodies={bodies} into={cardSlot} />
+      <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
       <Show
         when={derive(
           [shell.layout, shell.absent, shell.views, shell.expanded],
@@ -706,9 +699,7 @@ function DockTree(o: DockTreeOptions): HTMLElement {
       return setAttr(el, 'data-shown', shows ? false : 'false');
     if (shows) {
       setAttr(el, 'data-shown', false);
-      el.removeAttribute('data-reveal');
-      void el.offsetWidth;
-      el.setAttribute('data-reveal', 'side');
+      markReveal(el, 'side');
       return;
     }
     const anim = Motion.close?.(el, 'side');
@@ -999,6 +990,16 @@ function Splitter(props: { shell: ShellModel; id: string; dir: 'row' | 'column';
   watch([next], () => {
     if (next.value > 0) shell.resize(id, next.value);
   });
+  // a double-click fits the node to its content (shell §3.3): its view's own fit, else the size it measures (the node
+  // put at its least for one read, then back as it was)
+  on(el, 'dblclick', () => {
+    const was = props.wrap.style.getPropertyValue('--msui-shell-size');
+    const measured = fitSize(props.wrap, dir === 'row' ? 'width' : 'height', props.min, (px) =>
+      props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
+    );
+    // across: never narrower than a column's default (a form there reflows rather than cuts: its least would squeeze it)
+    shell.fit(id, measured === undefined || dir !== 'row' ? measured : Math.max(measured, DefaultColumnSize));
+  });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {
     const n = nodeOf(l, id);
@@ -1072,7 +1073,6 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
   const open = derive(node, (g) => !g?.collapsed);
-  const enter = entering();
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
@@ -1086,7 +1086,7 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
               <Tabs shell={shell} views={s.views} active={ref} menu={(r) => viewMenu(shell, r)} />
             ) : undefined;
           let header!: HTMLElement;
-          return enter(
+          return (
             <KeptFrame
               shell={shell}
               bodies={bodies}
@@ -1096,15 +1096,17 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
               tabs={tabs}
               open={open}
               headerRef={(el) => (header = el)}
-              // ✕: the rail's group folds (its rail stays to reopen it); a group under it closes the split, its views
-              // back into the rail's group (none folded out of reach).
+              // ✕: an on-demand view hides (its group back to the view it was shown over, shell §2); the rail's group
+              // folds (its rail stays to reopen it); a group under it closes the split, its views back into the rail's
+              // group (none folded out of reach).
               onClose={() => {
+                if (shell.view(ref)?.onDemand) return shell.close(ref);
                 const rail = railGroup(shell.layout.value);
                 if (!rail || rail.id === id) shell.collapse(id);
                 else shell.closeGroup(id);
               }}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
-            />,
+            />
           );
         }}
       </Show>
@@ -1124,7 +1126,6 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
     groupNode(shell, (l) => findGroup(l, id)?.group),
   );
   const key = derive(state, (s) => `${s.active}|${s.views.join(',')}`);
-  const enter = entering();
   return (
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
       <Show when={key}>
@@ -1138,7 +1139,7 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
               <Tabs shell={shell} views={s.views} active={ref} menu={(r) => paneMenu(shell, r)} />
             ) : undefined;
           let header!: HTMLElement;
-          return enter(
+          return (
             <KeptFrame
               shell={shell}
               bodies={bodies}
@@ -1151,7 +1152,7 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
                 for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
               }}
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
-            />,
+            />
           );
         }}
       </Show>
@@ -1481,10 +1482,14 @@ function Rail(props: { shell: ShellModel; hideable: boolean }) {
   return rail;
 }
 
-/** The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again. */
+/**
+ * The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again (compact:
+ * the sheet's bar).
+ */
 function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon: IconName }) {
   const { shell } = props;
-  const shown = derive([shell.railShown, props.compact, shell.expanded], (r, c, e) => !c && !r && !e);
+  // compact too: the bar hidden with the rail (v5's hidden controls), this is how they come back
+  const shown = derive([shell.railShown, shell.expanded], (r, e) => !r && !e);
   return (
     <Show when={shown}>
       {() => (
@@ -1573,7 +1578,6 @@ function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: string; 
     (e, m, l) => !e && !(m && findView(l, m)?.window),
   );
   const adjusting = new State<WindowAdjust | undefined>(undefined);
-  const enterView = entering();
   const rect = frameState<Rect | undefined>(undefined);
   watch([rect], () => {
     if (rect.value) shell.setWindowRect(id, rect.value);
@@ -1746,7 +1750,7 @@ function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: string; 
               },
             });
             // Away while expanded (shell §3.9): hidden and paused; a window whose view is out (expanded) has dropped it.
-            return enterView(activity(notExpanded, () => frame) as Node);
+            return activity(notExpanded, () => frame) as Node;
           }}
         </Show>
         {grip('right')}
@@ -1809,7 +1813,7 @@ function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) {
  * The card (shell §3.6): one at a time, in the right column's place (over its groups, the rail beside it), full height; it
  * closes on its ✕, Escape, or a press outside it, the main area included (not a persistent card).
  */
-function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElement }) {
+function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElement; column: ReadonlyState<number> }) {
   const { shell } = props;
   const card = shell.card;
   props.into.append(
@@ -1824,10 +1828,13 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
             anchor: open.anchor,
             close: () => shell.close(open.ref),
             outside: !open.def.persistent,
-            // Escape anywhere is the card's, but not with the focus in a window or a dialog: that one's (shell §3.6).
-            ownsKey: (e) => !(eventTarget(e) as Element | null)?.closest?.('[data-window], [role="dialog"]'),
-            refocus: () => open.anchor as HTMLElement | undefined,
+            // Escape anywhere is the card's, not in a text field, a window or a dialog: that one's (the shared rule,
+            // shell §4 Escape); the focus back on its anchor.
           });
+          // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
+          // Its target follows the registrations: none left, Back hides.
+          const target = derive(shell.views, () => shell.backTarget(open)?.ref);
+          const back = open.back && { target, go: () => shell.back() };
           el = (
             <div class={classes.card} data-card={open.ref} data-tip-edge="" data-msui-region="">
               <KeptFrame
@@ -1836,9 +1843,11 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
                 ref={open.ref}
                 placement="card"
                 onClose={() => shell.close(open.ref)}
+                back={back}
               />
             </div>
           ) as HTMLElement;
+          bindCardWidth(el, shell, open.def, props.column);
           // Into the card when it was opened from the keyboard (its first control); else the card itself.
           const byKeyboard = focusedByKeyboard(open.anchor);
           queueMicrotask(() => {
@@ -1925,8 +1934,10 @@ function ModalHost(props: { shell: ShellModel; bodies: ViewBodies }) {
  * What holds the app (shell §3.6, busy): a scrim and one card, the rest inert (the shell's layout wrapper). A dialog:
  * the focus goes to it (its Cancel, else the card) and stays in it, and goes back when it ends. It follows the current
  * task: its label, its progress, and its Cancel (shown while the current one has `cancel`, and cancelling that one).
+ * The card is centred on `over` (the main area: the canvas a render draws), placed again as either resizes, so a
+ * panel beside it (the form that started the task) stays in sight; the scrim covers the shell.
  */
-function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel: string }) {
+function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel: string; over: HTMLElement }) {
   // A new task replacing one (another label) keeps the overlay: shown while there is one.
   const some = derive(props.busy, (b) => !!b);
   const cancellable = derive(props.busy, (b) => !!b?.cancel);
@@ -1951,16 +1962,16 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
         watch([props.busy], () => {
           const p = props.busy.value?.progress;
           bar.style.width = p === undefined ? '' : `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
-          setAttr(progress, 'aria-valuenow', p === undefined ? false : String(Math.round(p * 100)));
+          setAttr(
+            progress,
+            'aria-valuenow',
+            p === undefined ? false : String(Math.round(Math.max(0, Math.min(1, p)) * 100)),
+          );
         });
-        return (
-          <div
-            class={classes.busy}
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={derive(props.busy, (x) => x?.label ?? '')}
-            onKeyDown={(e: KeyboardEvent) => trapTab(e, card)}
-          >
+        // The card's place: the main area's box in the overlay's (the shell's), read after layout, never from a box
+        // with no size (none laid out yet: the whole overlay, centred as before).
+        const place = (
+          <div class={classes.busyPlace} data-busy-place="">
             <div class={classes.busyCard} tabIndex={-1} ref={(el: HTMLElement) => (card = el)}>
               <div class={classes.busyRow}>
                 <span style="flex: 1">{derive(props.busy, (x) => x?.label ?? '')}</span>
@@ -1975,7 +1986,34 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
               {progress}
             </div>
           </div>
-        );
+        ) as HTMLElement;
+        // Placed by its four edges from the overlay's (physical, as the boxes are measured: never over-constrained, so
+        // right to left places it the same); a main area with no size: back on the whole overlay, never a stale box.
+        const measure = () => {
+          const shellBox = place.parentElement?.getBoundingClientRect();
+          const main = props.over.getBoundingClientRect();
+          if (!shellBox || main.width <= 0 || main.height <= 0) {
+            place.style.inset = '';
+            return;
+          }
+          const top = main.top - shellBox.top;
+          const left = main.left - shellBox.left;
+          place.style.inset = `${top}px ${shellBox.width - left - main.width}px ${shellBox.height - top - main.height}px ${left}px`;
+        };
+        const overlay = (
+          <div
+            class={classes.busy}
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={derive(props.busy, (x) => x?.label ?? '')}
+            onKeyDown={(e: KeyboardEvent) => trapTab(e, card)}
+          >
+            {place}
+          </div>
+        ) as HTMLElement;
+        queueMicrotask(() => place.isConnected && measure());
+        observeResize(props.over, measure)?.observe(overlay);
+        return overlay;
       }}
     </Show>
   );
@@ -1985,7 +2023,7 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
 function FileDrop(props: { onDrop: (files: File[]) => void; label: string; formats?: string }) {
   const over = new State(false);
   let depth = 0;
-  const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const hasFiles = dragHasFiles;
   const target = () => (anchor.parentElement ?? anchor) as HTMLElement;
   const anchor = (<span hidden />) as HTMLElement;
   queueMicrotask(() => {
@@ -2095,7 +2133,6 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
     return { ref, kind: place.window ? ('window' as const) : ('docked' as const) };
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
-  const enterSheet = entering();
   let moreButton!: HTMLElement;
   const bar = derive(all, (refs) => ({
     buttons: refs.filter((r) => shell.view(r)?.compactBar),
@@ -2104,12 +2141,18 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   return (
     <div class={classes.compact}>
       {props.main}
-      <div class={classes.sheet} data-open={derive(key, (k) => String(!!k))} data-tip-edge="">
+      {/* the controls hidden (the rail, shell §3.7): the sheet and its bar too, the rail's toggle brings them back */}
+      <div
+        class={classes.sheet}
+        data-open={derive(key, (k) => String(!!k))}
+        data-tip-edge=""
+        hidden={derive(shell.railShown, (r) => !r)}
+      >
         <div class={classes.sheetContent} hidden={derive(key, (k) => !k)}>
           <Show when={key}>
             {() => {
               const s = shown.value!;
-              return enterSheet(
+              return (
                 <KeptFrame
                   shell={shell}
                   bodies={props.bodies}
@@ -2125,7 +2168,7 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
                           }
                         : () => picked.set(undefined)
                   }
-                />,
+                />
               );
             }}
           </Show>

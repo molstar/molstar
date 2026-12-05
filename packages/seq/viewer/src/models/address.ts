@@ -15,7 +15,7 @@ import { type Issue, issueOf, parseAddress, printAddress, type Segment } from '@
 import { hiddenTracksOf, onlyOnHiddenTracks } from './hidden-tracks.js';
 import { GroupsView } from './groups-door.js';
 import { groupIdOf } from './view-folds.js';
-import { addRefPatch, RefsId, type RefInput, refAddresses } from '@molstar/seqx-core/lang';
+import { addRefPatch, RefsId, type RefInput, refAddresses } from '@molstar/seq-core/lang';
 import {
   type AddressResolution,
   AddressIssues,
@@ -37,18 +37,18 @@ import {
   resolveAddressIn,
   unionLocations,
   type WaitedNode,
-} from '@molstar/seqx-core/query';
-import type { Want, Wanter } from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/query';
+import type { Want, Wanter } from '@molstar/seq-core/data';
 import {
   DefaultRenderConfig,
   type HighlightStyle,
   HighlightStyles,
   withSourceNumberings,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import { ViewerIssues } from '../issues.js';
-import { overlayQueryModel, type RowsSource } from '@molstar/seqx-core/resolve';
-import type { Axis } from '@molstar/seqx-core/view';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
+import { overlayQueryModel, type RowsSource } from '@molstar/seq-core/resolve';
+import type { Axis } from '@molstar/seq-core/view';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
 import { breakHolding, nearestOffsetOf, positionAt } from './axis.js';
 import type { HoverModel } from './hover.js';
 import type { NodeSeek } from './node-seek.js';

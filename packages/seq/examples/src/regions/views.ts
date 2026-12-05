@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import {
   delayedSource,
   type FormatRuntime,
@@ -15,9 +15,9 @@ import {
   type SeqData,
   SourceOpenError,
   type StoreClock,
-} from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome, theme } from '@molstar/seqx-core/lang';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+} from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome, theme } from '@molstar/seq-core/lang';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import type { ExampleView } from '../views.js';
 import { HicAssemblyName, HicChromosomes, hicOneLevel, hicSource } from './hic.js';
 import { openBedpeByRegion } from './bedpe.js';

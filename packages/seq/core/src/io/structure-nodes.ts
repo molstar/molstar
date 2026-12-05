@@ -6,7 +6,7 @@
 
 import { categoryColumn, type Issue, issueOf, type Node, parseAddress, printAddress } from '@molstar/core/repr/tree';
 import { type SequenceAlphabet, standardComponent, standardLetter } from '@molstar/core/util/sequence-constants';
-import type { DynamicNode, SystemInfo } from '@molstar/seqx-core/data';
+import type { DynamicNode, SystemInfo } from '@molstar/seq-core/data';
 import { StructureIssues } from './issues.js';
 import type { StructureDescription } from './structure-description.js';
 import {

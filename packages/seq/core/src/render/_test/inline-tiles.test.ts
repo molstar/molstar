@@ -8,8 +8,8 @@
 // served at the level whose one tile covers its system too, so a frame at the fit of 83 Mb reads a tile of it, not
 // 81,307 at level 1; a reader past the store's bound on a want's tiles builds no key a tile and is pending, never empty.
 
-import { inlineSeq, openSeq, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { inlineSeq, openSeq, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it, vi } from 'vitest';
 import type { RangesLay } from '../index.js';
 import { settle } from './helpers.js';

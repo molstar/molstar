@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInSchemes } from '@molstar/seqx-core/theme/index';
-import { FeatureViews, P53Views } from '@molstar/seqx-examples';
+import { BuiltInSchemes } from '@molstar/seq-core/theme/index';
+import { FeatureViews, P53Views } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../../examples/example-root.js';
 import { SchemesGalleryRoot, ThemesEditingRoot } from './themes-roots.js';

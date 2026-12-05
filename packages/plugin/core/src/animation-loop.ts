@@ -161,10 +161,18 @@ export class PluginAnimationLoop {
     }
   }
 
-  dispose() {
-    this.stop();
+  /**
+   * Stops following the canvas's `wake` (its canvas detached, `PluginContext.detachCanvas3d`): the next `start` follows
+   * the canvas attached then.
+   */
+  unfollowWake() {
     if (this.wakeSubs) for (const s of this.wakeSubs) s.unsubscribe();
     this.wakeSubs = undefined;
+  }
+
+  dispose() {
+    this.stop();
+    this.unfollowWake();
   }
 
   constructor(private plugin: PluginContext) {}

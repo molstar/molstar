@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/io/structure: Seq io (_spec/README.md "Seq io"): a structure's host-neutral description and the
+// @molstar/seq-core/io/structure: Seq io (_spec/README.md "Seq io"): a structure's host-neutral description and the
 // one converter from it to the nodes molecules are read as, shared by every adapter of a structure (a file's runtime,
 // a host's model). `@molstar/core` only. Named re-exports only.
 

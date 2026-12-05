@@ -11,10 +11,10 @@
 // as `waiting`, a unit's molecule's source numbering found through its parent.
 
 import { categoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { Coverage, DataEntry, Want } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { findNumbering, type QueryModel, type QuerySystem, resolveAddressIn } from '@molstar/seqx-core/query';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import type { Coverage, DataEntry, Want } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { findNumbering, type QueryModel, type QuerySystem, resolveAddressIn } from '@molstar/seq-core/query';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import type { StoreReader } from '../layer-type.js';
 import { readSourceNumbering, withSourceNumberings } from '../numberings.js';

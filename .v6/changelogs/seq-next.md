@@ -1,6 +1,6 @@
-## Seq\* (next): a new implementation of SeqViewSpec and its viewer
+## Seq\*: a new implementation of SeqViewSpec and its viewer
 
-- `@molstar/seqx-core`, `@molstar/seqx-viewer` and `@molstar/seqx-examples` (`packages/seq`, temporary names until
+- `@molstar/seq-core`, `@molstar/seq-viewer` and `@molstar/seq-examples` (`packages/seq`, temporary names until
   they replace the current Seq\* packages): SeqViewSpec, a language for sequence views as a tree (JSON, printed as
   S-expressions), over one coordinate model where data on one system shows on every system it maps to.
 - The core: the language and its builder; queries (ranges, items, nodes, labels in `index` and `ordinal` numberings);
@@ -13,4 +13,4 @@
 - Performance, headless on the 3-million-position fixtures: pan and zoom frames under 2.3 ms; drawing, hover, selection
   and cursor redraws allocate nothing once warm; bundles 133 kB (reading a spec), 229 kB (headless SVG), 318 kB (the
   viewer), minified.
-- Storybook: `Seq* (next)`, with the p53 examples (Tracks, Protein on its gene, Gene by region).
+- Storybook: `Seq*`, with the p53 examples (Tracks, Protein on its gene, Gene by region).

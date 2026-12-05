@@ -1,4 +1,4 @@
-## Seq* (next): extensions
+## Seq*: extensions
 
 - Seq*: extensions. A descriptor (`defineExtension`, `defineViewerExtension`) whose id is the namespace of everything it
   ships; a layer type named `<id>:<name>` with a fallback, its own params and keys on built-in nodes; schemes; a reader

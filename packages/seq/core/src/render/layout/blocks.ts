@@ -12,12 +12,13 @@
 // and its first unit, so a pan keeps them. A one-position block is a chip: a fixed slot its label's width, never a
 // position's share (zoom does not scale it), where it stands in a row, in a stack on one row the chips share.
 
-import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seqx-core/view';
+import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, grown, NoColor, type PassName, type PassWriter } from '../draw-lists.js';
 import type { LettersLay } from '../letters.js';
 import { cutLabel, longestCut } from '../range-labels.js';
+import { rulerBaseline } from '../ruler.js';
 import { elide, type TextMetrics } from '../text.js';
 import { wellCorners } from '../wells.js';
 import type { SectionLayout } from '../tracks.js';
@@ -140,9 +141,9 @@ export function fitBlockLabel(
   block: ResolvedBlock,
   w: number,
   prefix = '',
+  font = config.labelFont,
 ): string {
   const l = labelParts(block, config.axis.directionMark !== 'none');
-  const font = config.labelFont;
   if (text.measure(font, l.whole) <= w) return l.whole;
   if (l.word && text.measure(font, l.word) <= w) return l.word;
   const short = shortBlockLabel(block, config, prefix);
@@ -164,13 +165,14 @@ function thinLabels(
   text: TextMetrics,
   config: RenderConfig,
   prefix: string,
+  inset = 0,
+  font = config.labelFont,
 ): void {
   const strips = p.strips;
   const n = strips.n;
   let hidden = 0;
   for (let i = 0; i < n; i++) if (p.strideable[i] && !p.shown[i]) hidden++;
   if (!hidden) return;
-  const font = config.labelFont;
   const end = p.row.x0 + p.row.width;
   const want = (i: number) => {
     const b = blocks[strips.block[i]];
@@ -192,7 +194,8 @@ function thinLabels(
       for (let j = i + k; j <= e; j += k) if (j !== last) return strips.axes[j].x0;
       return limit;
     };
-    const room = (i: number, k: number) => nextAt(i, k) - strips.axes[i].x0;
+    // a label on the ruler's line starts `inset` into its block
+    const room = (i: number, k: number) => nextAt(i, k) - strips.axes[i].x0 - inset;
     for (let k = 1; k <= 2 * (e - a + 1); k *= 2) {
       last = a + Math.floor((e - a) / k) * k;
       if (text.measure(font, want(last)) + StrideGap <= room(last, k)) last = -1;
@@ -552,6 +555,18 @@ export class BlockPlacement extends StripPlacement {
   stacked = false;
   /** The label row above each block's tracks: its height and the labels' baseline in it. */
   labelRow = 0;
+  /**
+   * The labels on the first track's ruler line instead (`blocks.labels: ruler`, a row whose first track is a ruler):
+   * that band's top, NaN otherwise; each label's x span (`[start, end, …]`), what the ruler's numbers clear.
+   */
+  rulerLabelY = Number.NaN;
+  rulerLabelH = 0;
+  /** The px a name on the ruler's line keeps from its block's start: clear of the ruler well's corner (`rulerInset`). */
+  rulerInset = 0;
+  /** The label font's size as the layout read it (a draw parses no font). */
+  labelSize = 0;
+  rulerLabels = new Float64Array(8);
+  rulerLabelN = 0;
   /** Each strip's block's label (and the block's first unit: `strips.first`). */
   labels: string[] = [];
   /** Each strip's label as drawn: elided to its strip's width ('' when nothing fits: dropped); a chip's in its slot. */
@@ -723,6 +738,50 @@ export function rowZoom(row: BlockRow, c: NavContext, v: Viewport, factor: numbe
   return { ...v, start, end: start + w };
 }
 
+/** Whether a track's layers draw a ruler (a shown one). */
+function drawsRuler(layers: ResolvedSection['tracks'][number]['layers']): boolean {
+  for (const l of layers) if (l.type === 'ruler' && l.placed && l.params.hidden !== true) return true;
+  return false;
+}
+
+/** The least px a label on the ruler's line keeps from its block's start (a square well). */
+const RulerLabelInset = 2;
+
+/**
+ * The px a name on the ruler's line keeps from its block's start: clear of the ruler well's rounded corner (the squircle
+ * rule over the well's height), as a letter sits inside its cell; at least `RulerLabelInset`. One value from the well's
+ * shape, so the name never sits on the well's edge (the author, 2026-12-01: "why is the A so close to the edge").
+ */
+export function rulerInset(config: RenderConfig, wellHeight: number): number {
+  if (config.trackShape !== 'squircle' || wellHeight < config.squircleMin) return RulerLabelInset;
+  return Math.max(RulerLabelInset, Math.min(wellHeight * config.squircleRatio, config.squircleMax, wellHeight / 2));
+}
+/**
+ * A block's name on the ruler's line: the ruler's figures' size, bold (the author, 2026-12-01: "smaller and bold"), so
+ * the name and the numbers read as one line, the name the stronger.
+ */
+export const RulerNameFont = 'bold 10px sans';
+
+/**
+ * The labels on the first track's ruler line (`blocks.labels: ruler`): that band's top and each shown label's x span,
+ * which the ruler's numbers clear (layer `ruler`, `fit`).
+ */
+function rulerLabelSpans(p: BlockPlacement, text: TextMetrics): void {
+  const strips = p.strips;
+  if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
+  let n = 0;
+  for (let i = 0; i < strips.n; i++) {
+    const label = p.shown[i];
+    // a chip's label is in its pill, never on the line
+    if (!label || strips.chip[i]) continue;
+    const x = strips.axes[i].x0 + p.rulerInset;
+    p.rulerLabels[2 * n] = x;
+    p.rulerLabels[2 * n + 1] = x + text.measure(RulerNameFont, label);
+    n++;
+  }
+  p.rulerLabelN = n;
+}
+
 /** Places a section's blocks in a row or a stack over the section's window (`ctx.axis`'s). */
 export function placeBlocks(
   section: ResolvedSection,
@@ -739,9 +798,20 @@ export function placeBlocks(
   p.labels.length = 0;
   p.shown.length = 0;
   p.stacked = section.params.arrange === 'stack';
-  // `labels: none` (a navigator's zoom strip, whose context names its blocks): no label row
-  p.labelRow = section.params.labels === 'none' ? 0 : fontSize(config.labelFont) + 4;
+  // `labels: none` (a navigator's zoom strip, whose context names its blocks): no label row; on the ruler's line (a
+  // row whose first track draws a ruler, `blocks.labels: ruler`): none either, the labels drawn on that line
+  const named = section.params.labels !== 'none';
+  const onRuler = named && !p.stacked && config.blocks.labels === 'ruler' && nb > 0 && drawsRuler(ctx.bands[0].layers);
+  p.labelSize = fontSize(config.labelFont);
+  p.labelRow = named && !onRuler ? p.labelSize + 4 : 0;
+  p.rulerLabelN = 0;
   const top = ctx.box.y;
+  // the ruler band's top and height (its row's first band, below no label row): where the labels and the runs' are
+  p.rulerLabelY = onRuler ? top + (ctx.pads ? ctx.pads[0] : 0) : Number.NaN;
+  p.rulerLabelH = onRuler ? ctx.heights[0] : 0;
+  p.rulerInset = onRuler
+    ? rulerInset(config, ctx.heights[0] + (ctx.pads ? ctx.pads[0] + ctx.pads[1] : 0))
+    : RulerLabelInset;
   const u0 = axis.u0;
   const u1 = axis.u1;
   const x0 = axis.x0;
@@ -873,7 +943,9 @@ export function placeBlocks(
         ? fitLabel(ctx.text, config, label, Math.min(a.width, slots[b]))
         : inRun
           ? ''
-          : fitBlockLabel(ctx.text, config, block, a.width, prefix);
+          : onRuler
+            ? fitBlockLabel(ctx.text, config, block, a.width - p.rulerInset, prefix, RulerNameFont)
+            : fitBlockLabel(ctx.text, config, block, a.width, prefix);
       p.labelRoom[i] = a.width;
       p.strideable[i] = chip || inRun || p.stacked ? 0 : 1;
       strips.top[i] = rowTop;
@@ -897,7 +969,17 @@ export function placeBlocks(
         by += pt + ctx.heights[j] + pb;
       }
     }
-  if (!p.stacked && p.labelRow) thinLabels(p, blocks, ctx.text, config, prefix);
+  if (!p.stacked && (p.labelRow || onRuler))
+    thinLabels(
+      p,
+      blocks,
+      ctx.text,
+      config,
+      prefix,
+      onRuler ? p.rulerInset : 0,
+      onRuler ? RulerNameFont : config.labelFont,
+    );
+  if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
   // past its cap its tracks scroll (_spec/README.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
@@ -1027,23 +1109,31 @@ export function blockChrome(
     drawRuns(s, p, out);
     return;
   }
-  if (pass !== 'labels' || !p.labelRow) return;
+  if (pass !== 'labels') return;
+  const onRuler = !Number.isNaN(p.rulerLabelY);
   const g = out.args;
   // the label font's size as the layout read it (its row less 4 px): a draw parses no font (a regex's match allocates)
   const size = p.labelRow - 4;
-  if (strip < 0) drawRunLabels(s, p, out, size);
+  // `labels: none`: nothing of the labels (a navigator's zoom strip)
+  if (!p.labelRow && !onRuler) return;
+  // the runs' labels in the label row, or on the ruler's line; the foot's brackets and closing run either way
+  if (strip < 0)
+    drawRunLabels(s, p, out, onRuler ? rulerBaseline(p.rulerLabelY, p.rulerLabelH) : p.tracksTop - p.labelRow + size);
   for (let i = 0; i < strips.n; i++) {
     // a chip's label is in its letters' pill where the pill is drawn
     if (strips.chip[i] && hasPill(s, i)) continue;
     const label = p.shown[i];
     if (!label) continue;
     const a = strips.axes[i];
-    g[0] = a.x0;
-    g[1] = strips.top[i] + size;
+    // on the ruler's line: at the numbers' baseline, in the text's ink (a name, the numbers muted beside it)
+    g[0] = onRuler ? a.x0 + p.rulerInset : a.x0;
+    g[1] = onRuler
+      ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
+      : strips.top[i] + size;
     g[2] = 0;
-    g[3] = Math.max(0, p.labelRoom[i]);
-    g[4] = s.tokens.colors['msui-text-muted'];
-    out.textArgs(label, AnchorStart, s.config.labelFont);
+    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? p.rulerInset : 0));
+    g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
+    out.textArgs(label, AnchorStart, onRuler && !strips.chip[i] ? RulerNameFont : s.config.labelFont);
   }
 }
 
@@ -1081,15 +1171,16 @@ function drawRuns(s: SectionLayout, p: BlockPlacement, out: PassWriter): void {
  * The runs' labels in the label row, the groups' brackets with their assemblies' names and the closing run's label in
  * the row under the tracks (the labels pass, once a section).
  */
-function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, size: number): void {
+function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, labelY: number): void {
   const g = out.args;
   const muted = s.tokens.colors['msui-text-muted'];
   const font = s.config.labelFont;
+  const size = p.labelSize;
   for (let r = 0; r < p.runN; r++) {
     const text = p.runText[r];
     if (!text) continue;
     g[0] = p.runX[r] + 4;
-    g[1] = p.tracksTop - p.labelRow + size;
+    g[1] = labelY;
     g[2] = 0;
     g[3] = Math.max(0, p.runW[r] - 8);
     g[4] = muted;

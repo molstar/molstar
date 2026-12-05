@@ -9,8 +9,8 @@
 // by name.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changeKindOf } from '../commands.js';

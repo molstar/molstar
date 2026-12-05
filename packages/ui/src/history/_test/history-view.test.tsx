@@ -116,15 +116,15 @@ describe('createHistoryRows', () => {
     ]);
   });
 
-  it('lists a group’s latest runs, a row for the earlier ones, all of them kept when expanded', () => {
+  it('a group’s runs collapsed: the first shown, "+N more" for the rest (those no longer kept too), all when opened', () => {
     const runs = Array.from({ length: 30 }, (_, i) => `run ${i}`);
     const folded = createHistoryRows({ runs: 3 })([step(1, runs, 5)], []);
-    expect(folded.map((x) => x.key)).toEqual(['start', 's1', 'm1', 'r1:32', 'r1:33', 'r1:34']);
-    expect(folded[2]).toMatchObject({ kind: 'more', earlier: 32, expandable: true, expanded: false });
+    expect(folded.map((x) => x.key)).toEqual(['start', 's1', 'r1:0', 'r1:1', 'r1:2', 'm1']);
+    expect(folded[2]).toMatchObject({ label: 'run 0' });
+    expect(folded[5]).toMatchObject({ kind: 'more', earlier: 32, expandable: true, expanded: false });
     const open = createHistoryRows({ runs: 3 })([step(1, runs, 5)], [], new Set([1]));
-    expect(open).toHaveLength(3 + 30);
-    expect(open[2]).toMatchObject({ kind: 'more', earlier: 5, expanded: true });
-    expect(open[3]).toMatchObject({ key: 'r1:5', label: 'run 0' });
+    expect(open).toHaveLength(2 + 30 + 1);
+    expect(open.at(-1)).toMatchObject({ kind: 'more', earlier: 5, expanded: true });
     // Few runs: no row of more.
     expect(createHistoryRows({ runs: 3 })([step(2, ['a', 'b'])], []).map((x) => x.kind)).toEqual([
       'start',
@@ -132,6 +132,42 @@ describe('createHistoryRows', () => {
       'run',
       'run',
     ]);
+  });
+
+  it('repeats in a row merged ("Remove component ×3"); a first run saying the step’s title left out', () => {
+    const s = { ...step(1, ['s1', 'Remove component', 'Remove component', 'Remove component', 'Hide']) };
+    const r = createHistoryRows({ runs: 3 })([s], []);
+    expect(r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label)).toEqual([
+      'Remove component ×3',
+      'Hide',
+    ]);
+    expect(r.some((x) => x.kind === 'more')).toBe(false);
+  });
+
+  it('the collapse’s edges: ×N counts past the folded scan; a step all its own title shows nothing; dropped runs keep the first', () => {
+    const labelsOf = (r: ReturnType<ReturnType<typeof createHistoryRows>>) =>
+      r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label);
+    const more = (r: ReturnType<ReturnType<typeof createHistoryRows>>) =>
+      r.find((x) => x.kind === 'more') as { earlier: number } | undefined;
+    // a run of 100 repeats: its count whole, not the scan's 64
+    const long = step(1, [...Array(100).fill('Move'), 'Hide']);
+    expect(labelsOf(createHistoryRows({ runs: 3 })([long], []))).toEqual(['Move ×100', 'Hide']);
+    // every run its title: nothing under it, folded or open
+    const same = { ...step(2, Array(100).fill('Change a cut')), label: 'Change a cut' };
+    const folded = createHistoryRows({ runs: 3 })([same], []);
+    expect(labelsOf(folded)).toEqual([]);
+    expect(more(folded)).toBeUndefined();
+    // runs dropped (past maxRuns): the first kept is not the step's first, so it stays; the rest say they are not kept
+    const dropped = { ...step(3, ['s3', 'Hide'], 5) };
+    const rows = createHistoryRows({ runs: 3 })([dropped], []);
+    expect(labelsOf(rows)).toEqual(['s3', 'Hide']);
+    expect(more(rows)?.earlier).toBe(5);
+  });
+
+  it('a first run repeating the step’s title left out whole, its repeats too ("Change a cut" twice under itself)', () => {
+    const s = { ...step(1, ['Change a cut', 'Change a cut', 'Change a cut', 'Hide']), label: 'Change a cut' };
+    const r = createHistoryRows({ runs: 3 })([s], []);
+    expect(r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label)).toEqual(['Hide']);
   });
 });
 
@@ -276,14 +312,14 @@ describe('HistoryView', () => {
     document.body.append(el);
     dispose = render(() => <HistoryView history={history} runs={4} />, el);
     flush();
-    expect(labels(el)).toEqual(['Start', 'Turn', '11 earlier runs', 'call 11', 'call 12', 'call 13', 'call 14']);
+    expect(labels(el)).toEqual(['Start', 'Turn', 'call 0', 'call 1', 'call 2', 'call 3', '+11 more']);
     const more = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Show all')!;
     expect(more.getAttribute('aria-pressed')).toBe('false');
     expect(more.getAttribute('aria-label')).toBe('Show all runs of Turn');
     more.click();
     flush();
-    expect(labels(el)).toHaveLength(2 + 1 + 15);
-    expect(labels(el)[2]).toBe('All 15 runs');
+    expect(labels(el)).toHaveLength(2 + 15 + 1);
+    expect(labels(el).at(-1)).toBe('All 15 runs');
     const pressed = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Show all');
     expect(pressed?.getAttribute('aria-pressed')).toBe('true');
   });
@@ -313,6 +349,60 @@ describe('HistoryView', () => {
     expect(el.textContent).toContain('Nothing has happened yet.');
     expect(button(el, 'Undo').disabled).toBe(true);
     expect(button(el, 'Redo').disabled).toBe(true);
+  });
+
+  it('runs the app’s actions (its commands) for Undo, Redo and the go-to, not the model’s methods (history §4)', async () => {
+    const actions = { undo: vi.fn(async () => {}), redo: vi.fn(async () => {}), moveTo: vi.fn(async () => {}) };
+    const { el, s, history } = await mount(3, vi.fn(), { actions });
+    button(el, 'Undo').click();
+    (rows(el)[1].querySelector('button[data-tip="Undo to Set a to 1"]') as HTMLButtonElement).click();
+    (rows(el)[0].querySelector('button[data-tip="Undo every step"]') as HTMLButtonElement).click();
+    await settle();
+    expect(actions.undo).toHaveBeenCalledTimes(1);
+    expect(actions.moveTo.mock.calls).toEqual([[1], [undefined]]);
+    // nothing moved by itself: the app's command does it
+    expect(s.get()).toBe(3);
+    await history.undo();
+    flush();
+    button(el, 'Redo').click();
+    expect(actions.redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a step’s target beside its origin, and opens the log from its toolbar', async () => {
+    const s = store();
+    const history = new HistoryModel(s.port);
+    await history.run('Color', person, async () => void s.set(1), { target: 'Chain A' });
+    await history.run('Hide', person, async () => 'water', { target: (v) => v });
+    const onOpenLog = vi.fn();
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
+    flush();
+    expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Chain A']);
+    expect(rows(el)[1].textContent).toContain('Chain A · You · ');
+    expect(rows(el)[2].textContent).toContain('water · You · ');
+    button(el, 'Log').click();
+    expect(onOpenLog).toHaveBeenCalledTimes(1);
+  });
+
+  it('says once that undo now stops at the marked steps when checkpoints are off (a large scene, history §3)', async () => {
+    const s = store();
+    const history = new HistoryModel(
+      { ...s.port, size: () => 10 },
+      { budget: { ms: Number.POSITIVE_INFINITY, bytes: 5 } },
+    );
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} />, el);
+    flush();
+    expect(el.querySelector('[data-large-scene]')).toBeNull();
+    await history.run('Big', person, async () => void s.set(1));
+    await history.run('Bigger', person, async () => void s.set(2));
+    flush();
+    expect(history.checkpointsOff.value).toBeDefined();
+    expect(el.querySelectorAll('[data-large-scene]')).toHaveLength(1);
+    expect(el.querySelector('[data-large-scene]')?.textContent).toContain('History marks where undo now stops');
+    expect(rows(el)[2].hasAttribute('data-unsafe')).toBe(true);
   });
 
   it('is accessible (axe): steps done and undone', async () => {

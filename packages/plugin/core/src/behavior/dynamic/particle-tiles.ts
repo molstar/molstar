@@ -2,10 +2,12 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { asyncScheduler, Subject } from 'rxjs';
-import { debounceTime, throttleTime } from 'rxjs/operators';
+import { asyncScheduler, EMPTY, merge, type Observable, Subject } from 'rxjs';
+import { debounceTime, filter, share, switchMap, throttleTime } from 'rxjs/operators';
+import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { ParticleTileLoader } from '@molstar/model/model/particles/particle-tile-loader';
 import {
   type State,
@@ -132,28 +134,11 @@ export const ParticleTilesFollowCamera = PluginBehavior.create<{ intervalMs: num
         if (action === 'recreate' || (SO.Particle.TileSet.is(obj) && oldData !== obj.data)) this.wake(state, ref, obj);
       });
       this.subscribeObservable(events.created, ({ state, ref, obj }) => this.wake(state, ref, obj));
-      this.subscribeObservable(this.ctx.behaviors.canvas3d.initialized, () => {
-        const camera = this.ctx.canvas3d?.camera;
-        if (!camera) return;
-        // when it last moved (its picks the quicker ones while it moves), a pass at most every `intervalMs`, and one
-        // in full once it settled (`ParticleTileDrawings.SettleMs` after its last move); its depth range's changes not
-        // a move (`createParticleTilesCameraMoved`)
-        // one subscription reading the camera (the check keeps the last matrices: a subscriber each would see a move once)
-        const isMoved = createParticleTilesCameraMoved();
-        const moved = new Subject<void>();
-        this.subscribeObservable(camera.changed, () => {
-          if (!isMoved(camera)) return;
-          setParticleTilesCameraChanged(camera);
-          moved.next();
-        });
-        const changed = moved.pipe(
-          throttleTime(this.params.intervalMs, asyncScheduler, { leading: true, trailing: true }),
-        );
-        this.subscribeObservable(changed, () => this.schedule(true));
-        this.subscribeObservable(moved.pipe(debounceTime(ParticleTileDrawings.SettleMs + 10)), () =>
-          this.schedule(true),
-        );
-      });
+      // each canvas attached (again after a detach): its camera's moves followed until the next one, or none
+      const moves = this.ctx.behaviors.canvas3d.attached.pipe(
+        switchMap((canvas3d) => (canvas3d ? this.cameraMoves(canvas3d.camera) : EMPTY)),
+      );
+      this.subscribeObservable(moves, () => this.schedule(true));
       // what draws the sets changing (a cut dragged): a pass at most every `intervalMs`, `DrawingsIntervalMs` at least
       // (a pick a pass on the main thread: a drag's frames kept), its picks the quicker ones, and once it settled
       // (`ParticleTileDrawings.SettleMs`: picked again in full)
@@ -162,6 +147,28 @@ export const ParticleTilesFollowCamera = PluginBehavior.create<{ intervalMs: num
       this.subscribeObservable(this.drawingsChanged.pipe(throttle), () => this.schedule(true));
       this.subscribeObservable(this.drawingsChanged.pipe(debounceTime(ParticleTileDrawings.SettleMs + 10)), () =>
         this.schedule(true),
+      );
+    }
+
+    /**
+     * The camera's moves, each a pass: when it last moved (its picks the quicker ones while it moves), a pass at most
+     * every `intervalMs`, and one in full once it settled (`ParticleTileDrawings.SettleMs` after its last move); its
+     * depth range's changes not a move (`createParticleTilesCameraMoved`)
+     */
+    private cameraMoves(camera: Camera): Observable<unknown> {
+      // one subscription reading the camera (the check keeps the last matrices: a subscriber each would see a move once)
+      const isMoved = createParticleTilesCameraMoved();
+      const moved = camera.changed.pipe(
+        filter(() => {
+          if (!isMoved(camera)) return false;
+          setParticleTilesCameraChanged(camera);
+          return true;
+        }),
+        share(),
+      );
+      return merge(
+        moved.pipe(throttleTime(this.params.intervalMs, asyncScheduler, { leading: true, trailing: true })),
+        moved.pipe(debounceTime(ParticleTileDrawings.SettleMs + 10)),
       );
     }
 
