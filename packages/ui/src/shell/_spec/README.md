@@ -802,10 +802,10 @@ person's.
   (`aria-haspopup="menu"`).
 - **Move to ›** (docking L5; the drag's keyboard way): in every view menu (⋯, a tab's or a rail button's context menu or
   Shift+F10, a lone view's header) and `view.move`. Its rows, from the drag's zones read when the menu opens, in the
-  drag's words: the shell's edges ("New group at the left"), the rail ("Into the rail, at the end"), each group (Join
+  drag's words: the shell's edges ("New group in the left column" when the column is there, "New column at the left" when not; "Join the bottom group" onto its one group, "New group in the bottom" beside several, "New group at the bottom" when none), the rail ("Into the rail, at the end"), each group (Join
   Notes; Beside Notes › its splits; Out of its group › for the view's own group when it holds others), Beside the
   content › its sides, Window. A place a rule forbids is greyed with its reason (`cannotMove`, `standsAlone`, a group
-  too small), one that changes nothing is not listed; none for a view the person may not move (a fixed one, `locked`).
+  too small; every refused zone has one, in the row and the drag's pill), one that changes nothing is not listed; none for a view the person may not move (a fixed one, `locked`).
   The arrows move between rows, → or Enter opens a submenu, ← or Escape closes it; the row the pointer or the keys rest
   on shows the drag's preview and label (the menu's `onActive`, which returns what ends the preview: the next row, the
   menu closing); a click or Enter moves the view (the person's, one undo step; the status says where, the view focused),
@@ -852,7 +852,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
   `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`; a dragged group `dockGroup` ("Files and 2
-  more"); `dockTooSmall`; and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
+  more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`, `standsAlone`,
+  `layoutLocked`: every refused zone carries one); and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 

@@ -70,8 +70,8 @@ export interface DockBoxes {
 }
 
 /**
- * Why a zone is refused: a `Refusal`'s key (`layoutLocked`, `cannotMove`, `standsAlone` have words; `unchanged`,
- * `nowhere` none), or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no split).
+ * Why a zone is refused: a `Refusal`'s key, or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no
+ * split). Each comes with its `reason`, in the shell's words.
  */
 export type DockRefusal =
   | 'layoutLocked'
@@ -98,7 +98,7 @@ export interface DockZone {
   readonly label: string;
   /** Offered but refused: greyed, `no-drop`, no preview. */
   readonly refused?: DockRefusal;
-  /** The refusal's words, when it has any ("Plot stands alone"). */
+  /** The refusal's words, always with a refusal ("Plot stands alone"). */
   readonly reason?: string;
   /** The hit order (`DockRank`). */
   readonly rank: number;
@@ -209,7 +209,8 @@ export function dockTargets(
         ? moveTarget(layout, dragged.ref, target, rules)
         : moveGroup(layout, dragged.id, target, rules);
     if (!isRefusal(r)) return undefined;
-    const who = r.ref ? title(r.ref) : '';
+    const who = r.ref ? title(r.ref) : dragged.kind === 'view' ? title(dragged.ref) : name(dragged.id);
+    // every refusal has words (a drag's pill, Move to's greyed row): a place with no rule behind it says why too
     const reason =
       r.refused === 'layoutLocked'
         ? t.layoutLocked
@@ -217,7 +218,13 @@ export function dockTargets(
           ? t.cannotMove(who)
           : r.refused === 'standsAlone'
             ? t.standsAlone(who)
-            : undefined;
+            : r.refused === 'cannotRemove'
+              ? t.cannotRemove(who)
+              : r.refused === 'unchanged'
+                ? t.dockUnchanged(who)
+                : target.kind === 'split'
+                  ? t.dockNoSplit
+                  : t.dockNowhere;
     return { refused: r.refused, reason };
   };
   // A refused guide takes no area (a drop there falls to what is under it), but an edge band keeps its own: within it, a

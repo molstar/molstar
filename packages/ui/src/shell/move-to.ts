@@ -40,7 +40,8 @@ export function registerMoveTo(shell: ShellModel, host: MoveToHost): () => void 
 }
 
 /** A place Move to lists: a zone that moves, or is refused with words (a lock, a join, a group too small). */
-const listed = (z: DockZone) => (!!z.guide || !!z.unboxed) && (!z.refused || !!z.reason);
+const listed = (z: DockZone) =>
+  (!!z.guide || !!z.unboxed) && (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere'));
 
 /** The rail's group joins by its slot (the rail's own row), never by a second Join of the same place. */
 const railJoin = (zones: readonly DockZone[]) => {

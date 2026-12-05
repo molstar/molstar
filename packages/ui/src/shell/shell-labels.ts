@@ -170,6 +170,9 @@ export interface ShellLabels {
   readonly moveCancelled: string;
   /** A drop on a place that is gone (the layout changed under it). */
   readonly dockNowhere: string;
+  /** Why a place is refused with no rule behind it: the view is there already; a split that would leave the edge. */
+  readonly dockUnchanged: (title: string) => string;
+  readonly dockNoSplit: string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -295,4 +298,6 @@ export const DefaultShellLabels: ShellLabels = {
   windowMoved: (title) => `Moved the ${title} window`,
   moveCancelled: 'Move cancelled',
   dockNowhere: 'Not moved: that place is gone',
+  dockUnchanged: (title) => `${title} is already there`,
+  dockNoSplit: 'A split on that side would take the edge’s place',
 };

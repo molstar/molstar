@@ -281,3 +281,27 @@ describe('dockTargets: windows over windows', () => {
     expect(u.kind === 'tab' ? u.group : u.kind).toBe(lower);
   });
 });
+
+describe('dockTargets: every refused zone says why', () => {
+  const moves: Record<string, ViewMoves>[] = [
+    {},
+    { files: { join: false } },
+    { notes: { join: false }, files: { homes: ['left'] } },
+    { files: { float: false, docked: false } as ViewMoves },
+    { outline: { region: false, float: false } as ViewMoves },
+  ];
+  const draggeds: DockDragged[] = [
+    { kind: 'view', ref: 'files' },
+    { kind: 'view', ref: 'properties' },
+    { kind: 'view', ref: 'notes' },
+    { kind: 'view', ref: 'outline' },
+  ];
+  it('a refused zone has a non-empty reason (an unchanged place is no zone)', () => {
+    const bad: string[] = [];
+    for (const m of moves)
+      for (const d of draggeds)
+        for (const z of zonesOf(d, m).zones)
+          if (z.refused && !z.reason) bad.push(`${JSON.stringify(m)} ${JSON.stringify(d)} ${z.label} (${z.refused})`);
+    expect(bad).toEqual([]);
+  });
+});
