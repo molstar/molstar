@@ -528,6 +528,14 @@ export const GlobalUniformSchema = {
   uEnableAnimation: GlobalUniformSpec('b'),
   /** the marking mask draws marked fragments of opacity 0 (their edge where they are), else discards them (`MarkingParams.markInvisible`) */
   uMarkInvisible: GlobalUniformSpec('b'),
+  /**
+   * the frame the drawn target is part of, in the target's pixels (a pass at a reduced scale counts the frame at that
+   * scale): xy what a fragment's coordinates from the target's bottom-left
+   * add to be the frame's (0 but in a tile), zw the frame's size; a tile of an image (`Camera.Crop`) is a part, any
+   * other target its own frame. What is sized or patterned on screen counts in it, so that a tiled image draws as the
+   * whole frame
+   */
+  uFrameRect: GlobalUniformSpec('v4'),
 } as const;
 export type GlobalUniformSchema = typeof GlobalUniformSchema;
 export type GlobalUniformValues = Values<GlobalUniformSchema>;

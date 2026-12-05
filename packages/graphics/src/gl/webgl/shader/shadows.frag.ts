@@ -47,8 +47,9 @@ float getDepth(const in vec2 coords) {
     #endif
 }
 
+// faded at the frame's edges (uFrameBounds: a tile of an image fades as the whole frame)
 float screenFade(const in vec2 coords) {
-    vec2 c = (coords - uBounds.xy) / (uBounds.zw - uBounds.xy);
+    vec2 c = (coords - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
     vec2 fade = max(12.0 * abs(c - 0.5) - 5.0, vec2(0.0));
     return saturate(1.0 - dot(fade, fade));
 }

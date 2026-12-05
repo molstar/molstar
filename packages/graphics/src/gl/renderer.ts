@@ -592,6 +592,7 @@ namespace Renderer {
 
       uXrayEdgeFalloff: ValueCell.create(p.xrayEdgeFalloff),
       uCssHeight: ValueCell.create(1),
+      uFrameRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
       uOccluderNear: ValueCell.create(1),
       uOccluderFar: ValueCell.create(10000),
       uCelSteps: ValueCell.create(p.celSteps),
@@ -1031,6 +1032,20 @@ namespace Renderer {
       if (cullView) Frustum3D.copy(frustum, cullView.frustum);
       else Frustum3D.fromProjectionMatrix(frustum, camera.projectionView);
       ValueCell.updateIfChanged(globalUniforms.uCssHeight, camera.viewport.height / ctx.pixelRatio);
+      // the frame a tile is part of (`RenderCamera.crop`), else the viewport its own: the tile's offset from the frame's
+      // bottom-left (the crop's is from its top-left), as fragment coordinates count; in the target's pixels, scaled as
+      // the renderer's viewport is to the camera's (a pass at a reduced scale: picking, volumes, the clip ghost)
+      const { crop } = camera;
+      const frameRect = globalUniforms.uFrameRect.ref.value;
+      const cropped = !!crop?.enabled;
+      const s = camera.viewport.height > 0 ? viewport.height / camera.viewport.height : 1;
+      const fx = cropped ? Math.round(crop.offsetX * s) : 0;
+      const fy = cropped ? Math.round((crop.fullHeight - crop.offsetY - camera.viewport.height) * s) : 0;
+      const fw = cropped ? crop.fullWidth * s : viewport.width;
+      const fh = cropped ? crop.fullHeight * s : viewport.height;
+      if (frameRect[0] !== fx || frameRect[1] !== fy || frameRect[2] !== fw || frameRect[3] !== fh) {
+        ValueCell.update(globalUniforms.uFrameRect, Vec4.set(frameRect, fx, fy, fw, fh));
+      }
       // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target)
       LodView.set(
         lodView,

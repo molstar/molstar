@@ -313,9 +313,10 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         return read_tColor(fragCoords);
     }
 
-    // initialize a random number state based on the pixel and uFrameNo, the pixel with a bottom-left origin as the
-    // GLSL program's \`gl_FragCoord\` (the same random sequences)
-    let glFragCoord = vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y);
+    // initialize a random number state based on the frame's pixel (uFrameOffset: a tile of an image's offset in it)
+    // and uFrameNo, the pixel with a bottom-left origin as the GLSL program's \`gl_FragCoord\` (the same random
+    // sequences)
+    let glFragCoord = vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y) + uObject.uFrameOffset;
     var rngState = (u32(glFragCoord.x) * 1973u + u32(glFragCoord.y) * 9277u + u32(uObject.uFrameNo) * 26699u) | 1u;
 
     let cameraPos = vec3<f32>(0.0);

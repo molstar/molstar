@@ -403,6 +403,14 @@ export class SsaoPass {
     ValueCell.update(this.blurFirstPassRenderable.values.uBounds, b.ref.value);
     ValueCell.update(this.blurSecondPassRenderable.values.uBounds, b.ref.value);
 
+    // a tile's offset in its frame from the frame's bottom-left (the crop's is from its top-left), in SSAO texels:
+    // whole where the tile's origin is a multiple of the texel (rounded otherwise)
+    const crop = camera.crop;
+    const fo = this.renderable.values.uFrameOffset.ref.value;
+    const fx = crop?.enabled ? Math.round(crop.offsetX * s) : 0;
+    const fy = crop?.enabled ? Math.round((crop.fullHeight - crop.offsetY - v.height) * s) : 0;
+    if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
+
     ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.blurSecondPassRenderable.values.uNear, camera.near);
 
@@ -681,6 +689,11 @@ export const SsaoSchema = {
   uFar: UniformSpec('f'),
 
   uTexSize: UniformSpec('v2'),
+  /**
+   * what a texel's coordinates from the target's bottom-left add to be the frame's, in SSAO texels (0 but in a tile of
+   * an image, `Camera.Crop`): the kernel's rotation is the frame's, a tile rotates as the whole frame
+   */
+  uFrameOffset: UniformSpec('v2'),
 
   uRadius: UniformSpec('f'),
   uBias: UniformSpec('f'),
@@ -730,6 +743,7 @@ function getSsaoRenderable(
     uBounds: ValueCell.create(Vec4()),
 
     uTexSize: ValueCell.create(Vec2.create(drawingBufferSize.width, drawingBufferSize.height)),
+    uFrameOffset: ValueCell.create(Vec2()),
 
     uRadius: ValueCell.create(Math.pow(2, 5)),
     uBias: ValueCell.create(0.8),

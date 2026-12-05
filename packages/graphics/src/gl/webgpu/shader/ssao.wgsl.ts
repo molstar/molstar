@@ -214,8 +214,9 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // point keeps a constant view z precision, unlike the window depth
     let selfPackedDepth = packUnitIntervalToRG(clamp((uObject.uFar + selfViewPos.z) / (uObject.uFar - uObject.uNear), 0.0, 1.0));
 
-    // the pattern of the GLSL program, from pixels with a bottom-left origin
-    let randomVec = vec3<f32>(getKernelRotation(vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y)), 0.0);
+    // the pattern of the GLSL program, from pixels with a bottom-left origin, the frame's (uFrameOffset: a tile of an
+    // image's offset in it)
+    let randomVec = vec3<f32>(getKernelRotation(vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y) + uObject.uFrameOffset), 0.0);
     let tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
     let bitangent = cross(selfViewNormal, tangent);
     let TBN = mat3x3<f32>(tangent, bitangent, selfViewNormal);

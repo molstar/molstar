@@ -25,7 +25,8 @@ import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphi
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
 import { getTransformedLightDirection, type Light } from '@molstar/graphics/gl/renderer';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
@@ -84,6 +85,16 @@ export class ShadowPass {
 
     Vec4.set(this.renderable.values.uBounds.ref.value, v.x / w, v.y / h, (v.x + v.width) / w, (v.y + v.height) / h);
     ValueCell.update(this.renderable.values.uBounds, this.renderable.values.uBounds.ref.value);
+    // the frame the viewport is a tile of (`Camera.getFrame`; the viewport where it is none): the fade at its edges
+    const f = Camera.getFrame(tmpFrame, camera);
+    Vec4.set(
+      this.renderable.values.uFrameBounds.ref.value,
+      f.x / w,
+      f.y / h,
+      (f.x + f.width) / w,
+      (f.y + f.height) / h,
+    );
+    ValueCell.update(this.renderable.values.uFrameBounds, this.renderable.values.uFrameBounds.ref.value);
 
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
@@ -126,6 +137,8 @@ export class ShadowPass {
   }
 }
 
+const tmpFrame = Viewport.zero();
+
 export const ShadowsSchema = {
   ...QuadSchema,
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -134,6 +147,8 @@ export const ShadowsSchema = {
   uProjection: { ...UniformSpec('m4'), depthRange: 'projection' as const },
   uInvProjection: { ...UniformSpec('m4'), depthRange: 'inverse' as const },
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the frame the viewport is part of (a tile's whole frame, else `uBounds`), in uv of the target: the screen fade's */
+  uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
 
   dOrthographic: DefineSpec('number'),
   uNear: UniformSpec('f'),
@@ -163,6 +178,7 @@ function getShadowsRenderable(ctx: GraphicsContext, depthTexture: Texture): Shad
     uProjection: ValueCell.create(Mat4.identity()),
     uInvProjection: ValueCell.create(Mat4.identity()),
     uBounds: ValueCell.create(Vec4()),
+    uFrameBounds: ValueCell.create(Vec4()),
 
     dOrthographic: ValueCell.create(0),
     uNear: ValueCell.create(1),

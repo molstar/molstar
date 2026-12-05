@@ -397,6 +397,11 @@ export class TracingPass {
     b.begin(this.accumulateTarget, { label: 'trace' });
     let needsUpdateTrace = false;
     ValueCell.update(this.traceRenderable.values.uFrameNo, iteration);
+    const { crop } = camera;
+    const fo = this.traceRenderable.values.uFrameOffset.ref.value;
+    const fx = crop?.enabled ? crop.offsetX : 0;
+    const fy = crop?.enabled ? crop.fullHeight - crop.offsetY - v.height : 0;
+    if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.traceRenderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     // the adapted quality (see `getAdjustedProps`) is loop bound uniforms, so adapting it compiles nothing (but on
     // WebGL1, where they are defines: `update` takes them, see `needsUpdateTrace`)
     if (this.traceRenderable.values.uRendersPerFrame.ref.value !== rendersPerFrame) {
@@ -509,6 +514,11 @@ export const TraceSchema = {
   uExposure: UniformSpec('f'),
 
   uFrameNo: UniformSpec('i'),
+  /**
+   * the offset of the target's bottom-left in the frame's pixels (0 but in a tile of an image, `Camera.Crop`): the
+   * random numbers are the frame's, a tile draws the whole frame's noise
+   */
+  uFrameOffset: UniformSpec('v2'),
   /** loop bounds: uniforms where loops take them, defines on WebGL1 */
   uRendersPerFrame: { ...UniformSpec('i'), loopBound: true },
 
@@ -564,6 +574,7 @@ function getTraceRenderable(
     uExposure: ValueCell.create(1),
 
     uFrameNo: ValueCell.create(0),
+    uFrameOffset: ValueCell.create(Vec2()),
     uRendersPerFrame: ValueCell.create(1),
 
     dBounces: ValueCell.create(4),

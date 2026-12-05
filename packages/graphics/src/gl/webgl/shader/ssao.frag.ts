@@ -180,7 +180,8 @@ void main(void) {
     // point keeps a constant view z precision, unlike the window depth
     vec2 selfPackedDepth = packUnitIntervalToRG(clamp((uFar + selfViewPos.z) / (uFar - uNear), 0.0, 1.0));
 
-    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy), 0.0);
+    // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
+    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);
     vec3 tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
     vec3 bitangent = cross(selfViewNormal, tangent);
     mat3 TBN = mat3(tangent, bitangent, selfViewNormal);

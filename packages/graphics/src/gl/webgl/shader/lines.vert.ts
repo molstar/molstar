@@ -144,7 +144,7 @@ void main(){
     // calculate linewidth
     float linewidth;
     #ifdef dLineSizeAttenuation
-        linewidth = size * uPixelRatio * ((uViewport.w / 2.0) / -start.z) * 5.0;
+        linewidth = size * uPixelRatio * ((uFrameRect.w / 2.0) / -start.z) * 5.0;
     #else
         linewidth = size * uPixelRatio;
     #endif

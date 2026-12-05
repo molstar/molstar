@@ -17,8 +17,9 @@ if (uLod.w == 0.0 && (uLod.x != 0.0 || uLod.y != 0.0)) {
     #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
         float at = 0.0;
 
-        // shift by view-offset during multi-sample rendering to allow for blending
-        vec2 coord = gl_FragCoord.xy + uViewOffset * 0.25;
+        // shift by view-offset during multi-sample rendering to allow for blending; in the frame's pixels (uFrameRect):
+        // a tile of an image dithers as the whole frame
+        vec2 coord = gl_FragCoord.xy + uFrameRect.xy + uViewOffset * 0.25;
 
         const mat4 thresholdMatrix = mat4(
             1.0 / 17.0,  9.0 / 17.0,  3.0 / 17.0, 11.0 / 17.0,
