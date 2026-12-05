@@ -114,14 +114,17 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **Folds** (`folds.ts`, pure; the model's methods write them): what a fold folds is read from where the group is
   (`foldPlace`), so a moved group folds as its new place does: the **head** of an edge container (its first group toward
   the shell's edge; the right one the rail's group) folds the container whole, its other groups folded with it
-  (`isFolded`); any other docked group folds to its header; the region's groups and windows do not fold. Every docked
-  group folds (it always leaves its edge, the rail, its header or its button: §3.3). `fold(group)`, the person's, from
-  open only; `unfold(group, ref?)`, whoever folded it, its column too when it is under a folded head, `ref` then shown
-  in it; `toggleFold(group)`; `rest(group)`, the part's (an open group folds `by: 'part'`); `wake(group)` unfolds only
-  what its part folded; `reveal(ref)`, an action needs the view: it is `show` (back if hidden, its group and column
-  unfolded whoever folded them, active, a window raised). Each takes `ActOptions` (a fold is a step of the person's
-  undo, not refused while locked: visibility). Why rest and wake apart from fold: a part that unfolds itself under the
-  person's hand moves the layout without a gesture of theirs.
+  (`isFolded`); a lower group in a side column folds to its header. **Only a group with a fold place folds**
+  (`fold-place.ts`): a group outside the edge containers (a custom home beside the main area), a bottom group beside the
+  bottom's head, the region's groups and windows do not; `fold` and `setFold` leave them as they are and `normalize`
+  takes a fold off them (a stored layout too). Why: such a fold left a sliver nothing named. A group that folds always
+  leaves its edge, the rail, its header or its button (§3.3). `fold(group)`, the person's, from open only;
+  `unfold(group, ref?)`, whoever folded it, its column too when it is under a folded head, `ref` then shown in it;
+  `toggleFold(group)`; `rest(group)`, the part's (an open group folds `by: 'part'`); `wake(group)` unfolds only what its
+  part folded; `reveal(ref)`, an action needs the view: it is `show` (back if hidden, its group and column unfolded
+  whoever folded them, active, a window raised). Each takes `ActOptions` (a fold is a step of the person's undo, not
+  refused while locked: visibility). Why rest and wake apart from fold: a part that unfolds itself under the person's
+  hand moves the layout without a gesture of theirs.
 - **Badges** (`ShellViewDef.badge?: ReadonlyState<number | string | undefined>`): a count or a short mark on the view's
   tab, its rail button and its edge button (§3.2, §3.3), summed on the folded bottom group's button (a mark counts 1);
   undefined, empty or 0 shows none; a number is read with the title in the button's name (`labels.badged`: "Issues, 3").

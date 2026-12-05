@@ -169,6 +169,37 @@ describe('ShellModel', () => {
     expect((edgeOf(s.layout.value, 'left') as { fold?: unknown }).fold).toEqual({ by: 'part' });
   });
 
+  it('only a group with a fold place folds: one outside the edge containers, or beside the bottom’s head, never', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 700);
+    s.registerViews([
+      view('home', { order: 0 }),
+      view('tools', { home: 'mytools' }),
+      view('output', { home: 'bottom', order: 0 }),
+      view('notes', { home: 'bottom', order: 1 }),
+    ]);
+    // a custom home: made beside the main area, outside the edge containers; no part fold, and the person's refused
+    const tools = findView(s.layout.value, 'tools')!.group;
+    expect(tools.fold).toBeUndefined();
+    s.fold(tools.id);
+    expect(findView(s.layout.value, 'tools')!.group.fold).toBeUndefined();
+    // a bottom group beside the bottom's head does not fold
+    s.move('notes', { kind: 'split', node: 'bottom', side: 'right' });
+    const side = findView(s.layout.value, 'notes')!.group.id;
+    expect(side).not.toBe('bottom');
+    s.fold(side);
+    expect(findView(s.layout.value, 'notes')!.group.fold).toBeUndefined();
+    // a stored layout holding such a fold comes back without it
+    const stored = JSON.parse(JSON.stringify(s.save()));
+    const mark = (n: { kind: string; id: string; children?: unknown[]; fold?: unknown }): void => {
+      if (n.kind === 'group' && n.id === tools.id) n.fold = { by: 'person' };
+      for (const c of (n.children ?? []) as (typeof n)[]) mark(c);
+    };
+    mark(stored.root);
+    expect(s.restore(stored)).toBe(true);
+    expect(findView(s.layout.value, 'tools')!.group.fold).toBeUndefined();
+  });
+
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
     const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([
