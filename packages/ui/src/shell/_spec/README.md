@@ -710,8 +710,9 @@ person's.
   when the target changes, the guides, the preview and the pill (0 B warm, `dock-drag.quick.ts`).
 - **Drop**: the target's move, the person's (one undo step); the view active and focused in its group (its tab, its rail
   button, its frame's first control); the status says where (`labels.moved(title, where)`, polite). Outside every
-  target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`). A refused drop moves nothing
-  and says why.
+  target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`), a zone as any other: refused
+  where the content's Window is (a view that may not float, a group with one), greyed with its reason, no preview. A
+  refused drop moves nothing and says why.
 - **Cancel**: Escape, a press of another button or finger, `pointercancel`, the window's blur, the pointer leaving the
   window; nothing moved (`labels.moveCancelled`).
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge

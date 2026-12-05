@@ -88,6 +88,8 @@ export class DockOverlay {
   /** Each zone's guide element, by the zone's index. */
   #guides: (HTMLElement | undefined)[] = [];
   #current = -1;
+  /** The window-at-the-pointer zone (its refusal is a drop outside every zone's), or -1. */
+  #outside = -1;
   /** The guide lit (its zone's index), or -1. */
   #lit = -1;
   /** The compass shown (`null`: none yet, so the first frame writes it). */
@@ -213,6 +215,7 @@ export class DockOverlay {
       return el;
     });
     marks.replaceChildren(...els);
+    this.#outside = o.zones.findIndex((z) => z.atPointer === true);
     ghost.hidden = !!o.guidesOnly;
     this.#current = -1;
     this.#lit = -1;
@@ -229,8 +232,13 @@ export class DockOverlay {
     // A window's drag: the content's Window is no target (the window itself is at the pointer).
     if (o.guidesOnly && i >= 0 && zones[i].atPointer) i = -1;
     const owner = compassAt(zones, x, y);
-    const floating = !o.guidesOnly && (i >= 0 ? zones[i].atPointer === true : o.floatOutside === true);
-    const current = floating ? zones.length : i;
+    // Outside every zone a window there (`floatOutside`), a zone as any other: refused where the window would be.
+    const out = this.#outside;
+    const refusedOutside =
+      i < 0 && !o.guidesOnly && o.floatOutside === true && out >= 0 && zones[out].refused !== undefined;
+    const floating =
+      !o.guidesOnly && !refusedOutside && (i >= 0 ? zones[i].atPointer === true : o.floatOutside === true);
+    const current = floating ? zones.length : refusedOutside ? out : i;
     if (owner !== this.#owner) {
       this.#owner = owner;
       for (let k = 0; k < zones.length; k++) {

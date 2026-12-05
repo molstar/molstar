@@ -329,6 +329,22 @@ describe('dock-drag: a tab', () => {
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline', 'properties']);
   });
 
+  it('outside every target, a view that may not float: refused (no preview, its reason), nothing moves', () => {
+    const m = mount({ moves: 'all' }, { files: { moves: { float: false } } });
+    const before = m.shell.layout.value;
+    drag(m, tab(m, 'Files'), [40, 16], [1010, 300], false);
+    const o = overlay(m);
+    expect(o.getAttribute('data-zone')).toBe('refused');
+    expect(o.hasAttribute('data-refused')).toBe(true);
+    expect(o.querySelector<HTMLElement>('[class*="preview"]')!.hidden).toBe(true);
+    const pill = o.querySelector<HTMLElement>('[class*="pill"]')!;
+    expect(pill.hidden).toBe(false);
+    expect(pill.hasAttribute('data-refused')).toBe(true);
+    up(m, tab(m, 'Files'), [1010, 300]);
+    expect(m.shell.layout.value).toBe(before);
+    expect(status(m)).toBe(pill.textContent?.split(': ').slice(1).join(': '));
+  });
+
   it('the moved view has the focus: its tab', () => {
     const m = mount();
     drag(m, tab(m, 'Properties'), [130, 16], [790, 200]);
