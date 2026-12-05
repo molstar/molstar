@@ -63,10 +63,10 @@ export function KeptFrame(props: {
   const def = props.shell.view(props.ref);
   if (!def) return null;
   const token = {};
-  const body = props.bodies.take(props.ref, token, props.placement);
   // The body pauses with the frame (the column hidden with the rail) and while folded, not only when it leaves.
   let frameActive = true;
   const sync = () => props.bodies.setActive(props.ref, token, frameActive && (props.open?.value ?? true));
+  const body = props.bodies.take(props.ref, token, props.placement, sync);
   onActive((active) => {
     frameActive = active;
     sync();

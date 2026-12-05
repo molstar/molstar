@@ -391,6 +391,38 @@ describe('ShellView: a group with nowhere to fold to', () => {
   });
 });
 
+describe('ShellView: a view moved into a folded group after a restore', () => {
+  it('shows its body: a frame left in the paused group does not lose it to the pane that took it meanwhile', () => {
+    const m = mountShell([
+      probeView('notes', { order: 0 }),
+      probeView('outline', { order: 1 }),
+      probeView('files', { order: 2 }),
+    ]);
+    const { shell } = m;
+    shell.show('notes');
+    flush();
+    const base = shell.save();
+    // `notes` beside the content, the rail's group folded: one write, so the group's frame for `notes` is paused
+    shell.split('notes', 'right', 'content', 180);
+    shell.collapse(railGroup(shell.layout.value)!.id);
+    const side = shell.save();
+    shell.restore(base);
+    flush();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    shell.restore(side);
+    flush();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    expect(railGroup(shell.layout.value)!.collapsed).toBe(true);
+    shell.move('notes', { kind: 'group', id: railGroup(shell.layout.value)!.id, index: 0 });
+    flush();
+    expect(railGroup(shell.layout.value)!.collapsed).toBeUndefined();
+    expect(m.frame('notes')).not.toBeNull();
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+    expect(m.probes.notes.scope!.active).toBe(true);
+    m.dispose();
+  });
+});
+
 describe('ShellView: a view’s footer', () => {
   it('moves under the body’s scroll, wherever the view writes it', async () => {
     const { ViewFooter, ViewStack } = await import('../view-frame.js');
