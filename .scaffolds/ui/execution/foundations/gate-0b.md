@@ -87,6 +87,16 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
 19. The title row's widen and narrow buttons were injected; `openContextMenu` gains a title-row slot. **Recommended**:
     yes (M1).
 
+### Selection, round 2
+
+26. Find's active row (the combobox's active option) takes the selected fill (`aria-selected` follows it); it is lit,
+    not picked. **Recommended**: the hover step.
+27. Tab into a list rings its first row when there is no cursor. **Recommended**: the last selected row, else the first.
+28. After a pointer press the ring hides and the cursor stays on the pressed row, so the arrows move from it.
+    **Recommended**: as the mock.
+29. The package's context menu rings its first row when opened by the pointer. **Recommended**: no ring on a pointer
+    open (the menu takes the focus without `:focus-visible`), the first row ringed from the keyboard only.
+
 ### Keys
 
 20. With two contexts active, the last entered wins. **Recommended**: yes (as the draft).
