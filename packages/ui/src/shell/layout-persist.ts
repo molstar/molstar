@@ -37,7 +37,7 @@ export function validateLayout(value: unknown): ShellLayout | undefined {
 /** A stored node, or undefined when it or anything in it is not of its shape. */
 function validNode(v: unknown, depth: number): LayoutNode | undefined {
   if (!isObject(v) || depth > 16) return undefined;
-  // The least size is the level's (`normalize`: a pane's is `MinPaneSize`, a docked group's `MinGroupSize`).
+  // The least size is the level's (`normalize`: a pane's and a height's `MinPaneSize`, a docked width's `MinGroupSize`).
   const size = v.size;
   if (size !== undefined && !isNumber(size)) return undefined;
   if (v.kind === 'main') {

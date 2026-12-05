@@ -105,7 +105,8 @@ export function normalize(layout: ShellLayout): ShellLayout {
     // child has a size, at least the level's least (a group made without one gets the default).
     const flex = list.findIndex((c) => containsLeaf(c, leaf));
     const at = flex >= 0 ? flex : 0;
-    const min = leaf === 'content' ? MinPaneSize : MinGroupSize;
+    // A height's least is a pane's (a column's children, the bottom group); a docked width's a group's.
+    const min = leaf === 'content' || n.dir === 'column' ? MinPaneSize : MinGroupSize;
     let sized: LayoutNode[] | undefined;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];

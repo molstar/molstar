@@ -11,6 +11,7 @@ import {
   edgeOf,
   findView,
   MinGroupSize,
+  MinPaneSize,
   MinMainSize,
   RailWidth,
   RightGroup,
@@ -115,6 +116,20 @@ describe('ShellModel', () => {
     // what gave way comes back as it widens
     s.setWidth(2000);
     expect((edgeOf(s.layout.value, 'right') as { size: number }).size).toBe(500);
+  });
+
+  it('a bottom group’s height is any px down to a pane’s least (a height, not a column’s least width)', () => {
+    const s = new ShellModel({ sizes: { bottom: 100 } });
+    s.registerViews([view('home', { order: 0 }), view('output', { home: 'bottom' })]);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ size: 100 });
+    s.resize('bottom', 20);
+    expect(edgeOf(s.layout.value, 'bottom')).toMatchObject({ size: MinPaneSize });
+    // a group in a side column: a height too
+    s.move('output', { kind: 'split', node: RightGroup, side: 'bottom', size: 90 });
+    expect(findView(s.layout.value, 'output')!.group.size).toBe(90);
+    // a column's width keeps its least
+    s.resize(edgeOf(s.layout.value, 'right')!.id, 20);
+    expect((edgeOf(s.layout.value, 'right') as { size: number }).size).toBe(MinGroupSize);
   });
 
   it('cards, pages and modals open in their layers; a page closes a card, a docked view leaves a card', () => {

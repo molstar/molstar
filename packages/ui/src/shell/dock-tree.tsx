@@ -364,7 +364,13 @@ export function buildNode(
   // the rest), written in place.
   if (parentDir)
     wrap.append(
-      <Splitter shell={shell} id={n.id} dir={parentDir} wrap={wrap} min={ctx.region ? MinPaneSize : MinGroupSize} />,
+      <Splitter
+        shell={shell}
+        id={n.id}
+        dir={parentDir}
+        wrap={wrap}
+        min={ctx.region || parentDir === 'column' ? MinPaneSize : MinGroupSize}
+      />,
     );
   return wrap;
 }

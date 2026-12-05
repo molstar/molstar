@@ -125,14 +125,15 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   outermost (`hoistEdges`: a root column whose row around the main area has outer parts becomes a root row of those
   parts around it, so a group split off under the whole row lands between the columns; an empty container goes); no
   split with fewer than two children (the only child takes its place and its size); no split directly in a split of its
-  direction (its children join the parent); every child but the one taking the rest has a size of at least
-  `MinGroupSize` (180; default `DefaultGroupSize`, 280); a group's `active` one of its views that is not hidden; each
-  view in one place; window rectangles at least `MinWindow` (240 × 160), windows renumbered by stacking order; ids
-  unique. Why: the view renders any tree it is given; every rule it relies on is checked once, here. A stored size is
-  clamped here too, by its level (`validateLayout` reads it as stored): a pane's least is not a docked group's. A node
-  that needs no change is kept (the same object), and so is every node above it whose children are kept; operations
-  (`mapTree`) rebuild only the path to what they change. Why: a drag writes a layout a frame; readers compare nodes by
-  identity (a window's move leaves the trees, the region's panes and their status untouched).
+  direction (its children join the parent); every child but the one taking the rest has a size of at least its level's
+  least (default `DefaultGroupSize`, 280): a docked width `MinGroupSize` (180), a height (a column's children, the
+  bottom group) and a pane of the region `MinPaneSize` (64: a header and a row); a group's `active` one of its views
+  that is not hidden; each view in one place; window rectangles at least `MinWindow` (240 × 160), windows renumbered by
+  stacking order; ids unique. Why: the view renders any tree it is given; every rule it relies on is checked once, here.
+  A stored size is clamped here too, by its level (`validateLayout` reads it as stored): a pane's least is not a docked
+  group's. A node that needs no change is kept (the same object), and so is every node above it whose children are kept;
+  operations (`mapTree`) rebuild only the path to what they change. Why: a drag writes a layout a frame; readers compare
+  nodes by identity (a window's move leaves the trees, the region's panes and their status untouched).
 - **The index** (`layoutIndex`): what readers ask of a layout value (a node, its parent, a view's or a group's place,
   the rail group, the right column, the region, a group's column), built at the first ask and kept with the value
   (immutable). `findView`, `findGroup`, `inRegion`, `railGroup`, `columnOf`, `gridPeers`, `viewOpen` (on screen: placed,
@@ -145,11 +146,11 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **Homes** (`home`): a group id (default `right`): placed there at registration by `order` (unless the layout has it: a
   stored layout keeps where the person put it); a group that is not there is made: `left`, `right` and `bottom` at their
   side of the shell (an edge container, a new group in it when it is there; the bottom one joined), at
-  `ShellOptions.sizes` (left and right `DefaultColumnSize` 340, bottom `DefaultBottomSize` 180; clamped as any docked
-  size, so the main area keeps `MinMainSize`), any other beside the main area, on its right. `float`: a window, at
-  `show`. `stage`, `top`: the main area's region, at `show` (§2.1). `card`, `page`, `modal`: a layer (§3), not in the
-  layout. `show`'s `target` places it elsewhere for this once. Placing is not opening: a group keeps showing what it
-  showed, folded or not.
+  `ShellOptions.sizes` (left and right `DefaultColumnSize` 340, bottom `DefaultBottomSize` 180, any px down to
+  `MinPaneSize`; clamped as any docked size, so the main area keeps `MinMainSize`), any other beside the main area, on
+  its right. `float`: a window, at `show`. `stage`, `top`: the main area's region, at `show` (§2.1). `card`, `page`,
+  `modal`: a layer (§3), not in the layout. `show`'s `target` places it elsewhere for this once. Placing is not opening:
+  a group keeps showing what it showed, folded or not.
 - **Operations** (`ShellModel`, named for what a person does):
   `show(id, { key, subject, section, anchor, anchorRect, target })` (a layer opens; a placed view becomes its group's
   active one, the group opens, a window raises, a hidden view comes back, a rail group's view shows the rail; an
@@ -442,10 +443,11 @@ keeps its state (a canvas is not rebuilt).
   layout. Its layout rows show only where the person may move the view there (`mayMove` and the view's `moves`: a target
   never offered rather than refused), Reset layout not while locked; every row is the person's (`by: 'person'`).
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
-  (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least `MinGroupSize` and at most what
-  leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same, and
-  what gave way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then
-  on. Why: a moment's narrow width (a page still laying out) left a panel at its least size for good.
+  (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
+  across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
+  narrower shell, or a stored size, gives way the same, and what gave way comes back as the shell widens (and is what
+  `save` writes); the person's resize is the size from then on. Why: a moment's narrow width (a page still laying out)
+  left a panel at its least size for good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: the viewer's sequence band, back to what its content wants) does it; else the node takes the size the
   view measures (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by

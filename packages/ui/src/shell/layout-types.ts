@@ -101,7 +101,7 @@ export const RightGroup = 'right';
 /** The id of the group overlaid on the top of the main area's content (shell §2.1). */
 export const TopGroup = 'top';
 
-/** Smallest size a docked group takes (px). */
+/** Smallest width a docked group or column takes (px); a height's least is `MinPaneSize`. */
 export const MinGroupSize = 180;
 
 /**

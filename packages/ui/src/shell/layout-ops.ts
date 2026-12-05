@@ -259,9 +259,14 @@ export function setFold(layout: ShellLayout, groupId: string, fold: GroupFold | 
   return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, fold } : g)));
 }
 
-/** A docked node's size (px, at least `MinGroupSize`; the node that takes the rest has none). */
+/**
+ * A docked node's size (px, the node that takes the rest has none): at least `MinGroupSize` across (a docked width), a
+ * pane's `MinPaneSize` in the main area's region and down a column (a height: a column's groups, the bottom group).
+ */
 export function resizeNode(layout: ShellLayout, id: string, size: number): ShellLayout {
-  const s = Math.max(regionHas(layout, id) ? MinPaneSize : MinGroupSize, Math.round(size));
+  const parent = layoutIndex(layout).parents.get(id);
+  const height = parent?.kind === 'split' && parent.dir === 'column';
+  const s = Math.max(height || regionHas(layout, id) ? MinPaneSize : MinGroupSize, Math.round(size));
   // In a grid's line: the cell at the same place in every line resizes with it (the line across moves as one).
   const peers = gridPeers(layout, id);
   const root = mapTree(layout.root, (n) =>
