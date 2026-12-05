@@ -244,6 +244,8 @@ function openMenu(
   /** Closes the flyouts of levels `from` and deeper, the innermost first. */
   const closeFlyouts = (from: number, tell = true) => {
     const was = flyouts.length;
+    // the preview of a row in a level that closes ends with it
+    if (activeDepth > from) endActive();
     while (flyouts.length > from) {
       const f = flyouts.pop()!;
       f.row.setAttribute('aria-expanded', 'false');
@@ -256,17 +258,24 @@ function openMenu(
   options.anchor?.setAttribute('aria-expanded', 'true');
   // The preview of the row now active (`onActive`'s end), over every level.
   let activeEnd: (() => void) | undefined;
-  const activate = (item: ContextMenuItem) => {
+  let activeDepth = -1;
+  const endActive = () => {
     const end = activeEnd;
     activeEnd = undefined;
+    activeDepth = -1;
     end?.();
-    if (!item.disabled) activeEnd = item.onActive?.() || undefined;
+  };
+  const activate = (item: ContextMenuItem, depth: number) => {
+    endActive();
+    if (!item.disabled) {
+      activeEnd = item.onActive?.() || undefined;
+      activeDepth = depth;
+    }
   };
   const close = () => {
     if (closed) return;
     closed = true;
-    activeEnd?.();
-    activeEnd = undefined;
+    endActive();
     if (options.anchor && openByAnchor.get(options.anchor) === close) openByAnchor.delete(options.anchor);
     options.anchor?.setAttribute('aria-expanded', 'false');
     stopTimer();
@@ -375,9 +384,9 @@ function openMenu(
               aria-description={item.disabled || undefined}
               data-tip={item.disabled}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
-              onFocus={() => activate(item)}
+              onFocus={() => activate(item, depth)}
               onPointerOver={(e: PointerEvent) => {
-                activate(item);
+                activate(item, depth);
                 rest(e);
               }}
               // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start

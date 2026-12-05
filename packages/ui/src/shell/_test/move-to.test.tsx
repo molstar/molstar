@@ -39,6 +39,13 @@ const find = (items: readonly ContextMenuItem[] | undefined, label: string): Con
   (items ?? []).flatMap((i) => [i, ...(i.items ?? [])]).find((i) => i.label === label)!;
 const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
 const status = (m: Mounted) => m.q('[role="status"][aria-live="polite"]')?.textContent;
+/** Escape (an open flyout takes it first and closes alone). */
+const escape = () => {
+  document
+    .querySelector('[role="menu"]')
+    ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  flush();
+};
 const groupOf = (m: Mounted, ref: string) => findView(m.shell.layout.value, ref)!.group;
 
 describe('Move to: the rows', () => {
@@ -168,13 +175,11 @@ describe('Move to: the preview and the move', () => {
     expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Below Notes');
     row('Window').focus();
     expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Window');
-    // an open submenu has the first Escape (it closes alone), the menu the next
-    for (let k = 0; k < 2; k++) {
-      document
-        .querySelector('[role="menu"]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-      flush();
-    }
+    // an open submenu has the first Escape (it closes alone, the focus back on its row: no preview), the menu the next
+    escape();
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(1);
+    expect(overlay(m).hidden).toBe(true);
+    escape();
     expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(overlay(m).hidden).toBe(true);
     expect(m.shell.layout.value).toBe(before);
@@ -191,6 +196,27 @@ describe('Move to: the preview and the move', () => {
     expect(status(m)).toBe('Moved Files: Above Notes');
     m.shell.undoLayout();
     expect(m.shell.layout.value).toBe(before);
+  });
+});
+
+describe('Move to: the pointer alone', () => {
+  it('a submenu closed by Escape takes its row’s preview away; the main menu stays open', () => {
+    const m = mount();
+    m.qa('[role="tab"]')
+      .find((t) => t.textContent?.includes('Files'))!
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 16 }));
+    flush();
+    const row = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent?.includes(label))!;
+    row('Move to').click();
+    row('Beside Notes').click();
+    flush();
+    // the pointer only: no focus moves
+    row('Below Notes').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(overlay(m).hidden).toBe(false);
+    escape();
+    expect(overlay(m).hidden).toBe(true);
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(1);
   });
 });
 
