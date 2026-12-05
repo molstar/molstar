@@ -3373,6 +3373,9 @@ importers:
       '@molstar/graphics':
         specifier: workspace:*
         version: link:../../graphics
+      '@molstar/io':
+        specifier: workspace:*
+        version: link:../../io
       '@molstar/model':
         specifier: workspace:*
         version: link:../../model

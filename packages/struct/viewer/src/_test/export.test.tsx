@@ -5,6 +5,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -178,18 +179,30 @@ describe('the image’s options (viewer › Export › Image)', () => {
     expect(m.crop.value!.width).toBeCloseTo(32 / 1024, 10);
   });
 
-  it('WebP offered only where the page encodes it; JPEG and PNG everywhere', () => {
+  it('WebP offered only where the page encodes it; JPEG, JPEG HDR and PNG everywhere', () => {
     const page = (webp: boolean) =>
       ({
         createElement: () => ({
           toDataURL: (t: string) => (webp && t === 'image/webp' ? 'data:image/webp;x' : 'data:,'),
         }),
       }) as unknown as Document;
-    expect(imageFormats(page(true))).toEqual(['png', 'jpeg', 'webp']);
-    expect(imageFormats(page(false))).toEqual(['png', 'jpeg']);
+    expect(imageFormats(page(true))).toEqual(['png', 'jpeg', 'jpeg-hdr', 'webp']);
+    expect(imageFormats(page(false))).toEqual(['png', 'jpeg', 'jpeg-hdr']);
     const m = new ExportImageModel(plugin, ports, { formats: imageFormats(page(false)) });
     const options = (m.form.params.format as { options: [string, string][] }).options.map(([f]) => f);
-    expect(options).toEqual(['png', 'jpeg']);
+    expect(options).toEqual(['png', 'jpeg', 'jpeg-hdr']);
+  });
+
+  it('JPEG HDR: its headroom asked, no transparency, a .jpg of type image/jpeg', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('transparent', true);
+    m.form.set('format', 'jpeg-hdr');
+    m.form.set('headroom', 8);
+    expect(m.request.value).toMatchObject({ format: 'jpeg-hdr', quality: 0.9, headroom: 8 });
+    expect(m.request.value.transparent).toBeUndefined();
+    expect(m.fileName()).toBe('molstar-image.jpg');
+    m.form.set('format', 'png');
+    expect(m.request.value.headroom).toBeUndefined();
   });
 
   it('Copy with no view: refused with the reason (the image path’s); nothing shown to copy by hand', async () => {

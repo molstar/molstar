@@ -15,7 +15,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DrawPass } from './draw.js';
 import { getHdrColorType } from './hdr.js';
 import { PostprocessingParams } from './postprocessing.js';
-import { BloomPass } from './bloom.js';
+import { isBloomActive, isBloomEnabled } from '../effects/params.js';
 import type { MultiSamplePass, MultiSampleHelper } from './multi-sample.js';
 import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './params.js';
 import type { PassRegistry } from './pass-set.js';
@@ -511,7 +511,7 @@ export class ImagePass {
   ): ('bloom' | 'dof' | 'illumination')[] {
     const out: ('bloom' | 'dof' | 'illumination')[] = [];
     const pp = props.postprocessing;
-    const bloom = scene ? BloomPass.isActive(scene as Scene, pp) : BloomPass.isEnabled(pp);
+    const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
     if (bloom) out.push('bloom');
     if (pp.enabled && pp.dof.name === 'on') out.push('dof');
     if (props.illumination.enabled) out.push('illumination');

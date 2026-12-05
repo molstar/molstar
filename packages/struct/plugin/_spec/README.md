@@ -1199,6 +1199,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                       | `export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`                                                |
 | `struct.export.busy`                     | blocked   | An image is being exported                                                            | `export.image` while one runs and `config.export.queue`: `refuse`                                                                                               |
 | `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                                   | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                                                             |
+| `struct.export.no-hdr`                   | issue     | Saved as a standard JPEG: {reason}                                                    | `export.image` as JPEG HDR with nothing brighter than white, or on a device without half-float images                                                           |
 | `struct.export.format-unsupported`       | failed    | No {format} encoder here: use png or rgba                                             | `export.image` as JPEG or WebP where the platform has no encoder (Node)                                                                                         |
 | `struct.export.skipped`                  | issue     | Left out {label}: {reason}                                                            | `export.models` with a multi-model or coarse structure (left out, as v5 did)                                                                                    |
 | `struct.export.nothing`                  | failed    | Nothing could be exported: {reasons}                                                  | `export.models` with every structure left out                                                                                                                   |
@@ -2544,10 +2545,15 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   frame) with a margin of `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame
   (`withMargin`), at least `minPx` a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at
   the picture's border). PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by
-  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the
+  frame rendered again in the extended range (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it,
+  the legend's pixels its standard ones), its gain map against the standard image up to `headroom` (default 4, two
+  stops), both encoded as JPEG and written as one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and
+  `struct.export.no-hdr` where nothing is brighter than white or the device has no half-float images. Why: an HDR screen
+  shows the emitters, bloom and glow light brighter than white, as the canvas does.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
-  crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
-  a TODO.
+  crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames); for JPEG HDR the frame again as
+  floats (with its tile and crop), the gain map and its gains. Streaming the crop and the rows is a TODO.
 - **The frame renderer** (`models.export.frames(request)`, `render.ts`'s `frameRenderer`): for a run that holds the
   export lane (a video), which cannot run `export.image` per frame (it would wait behind itself) and should not resolve
   and prepare per frame. The request resolved once (refused with the plan's code, `struct.view.none` with no view), the

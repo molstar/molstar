@@ -1,7 +1,7 @@
 ## Graphics: shader backgrounds
 
 - A background drawn by a shader: the `@molstar/shader-backgrounds-extension` (`ShaderBackground`, in the Viewer and
-  the Prism viewer's Canvas card, Background section; off until turned on), a choice of presets: `sky` and `stars`,
+  Struct*'s canvas settings, Background section; off until turned on), a choice of presets: `sky` and `stars`,
   turning with the view; `clouds` and `waves`, animated; `spotlight`, following the pointer; and three of
   biology, in layers around the scene that move against each other as the camera orbits: inside a cell (membranes,
   mitochondria, drifting vesicles), a tissue of cells, and a blood stream (red cells, platelets and white cells after

@@ -1435,13 +1435,14 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
   the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
   128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
-  shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality,
-  v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra
-  iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
-  `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with `export.image`'s refusal
-  or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write
-  only there); without a clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192)
-  until Done. What an action did goes to the status line.
+  shown (back and forth keeps the pixels); Format (JPEG HDR, a JPEG with its gain map, everywhere; WebP only where the
+  page encodes it: `imageFormats`) and quality, v5's 0.9, JPEG HDR's headroom (v5's 4); Transparent not for JPEG nor
+  JPEG HDR; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
+  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
+  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
+  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
+  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
+  the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

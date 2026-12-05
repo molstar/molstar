@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The one image path (plugin › Canvas › Image, steps 2–5), loaded with the first image: render offscreen with the
@@ -9,13 +10,20 @@
 // crop, encode. The canvas, its props, the scene and the camera are untouched: the image pass is the export's own.
 
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { computeGainMap, writeGainMapJpeg } from '@molstar/io/writer/gain-map-jpeg';
 import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import { ImagePass, type ImageProps } from '@molstar/graphics/canvas3d/passes/image';
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
-import { DefaultImageQuality, type ExportPlan, type ImageRequest, type ImageResult } from './plan.js';
+import {
+  DefaultHdrHeadroom,
+  DefaultImageQuality,
+  type ExportPlan,
+  type ImageRequest,
+  type ImageResult,
+} from './plan.js';
 import { gridOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
@@ -30,6 +38,8 @@ export interface RenderEnv extends PlanEnv {
   onTile?(done: number, of: number): void;
   /** An effect turned off for a tiled render: one warning. */
   warn?(off: readonly string[]): void;
+  /** A JPEG HDR saved as a plain JPEG: why (no half-float images, nothing brighter than white). */
+  noHdr?(reason: string): void;
   /** The legends of the themes in use (the canvas corner's): drawn in when the request asks for its Legend. */
   readonly legends?: readonly ImageLegend[];
 }
@@ -124,8 +134,8 @@ export function withMargin(r: ImageRect, w: number, h: number, margin: number): 
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-function cropPixels(px: Uint8Array, w: number, r: ImageRect): Uint8Array {
-  const out = new Uint8Array(r.width * r.height * 4);
+function cropPixels<T extends Uint8Array | Float32Array>(px: T, w: number, r: ImageRect): T {
+  const out = new (px.constructor as new (n: number) => T)(r.width * r.height * 4);
   for (let j = 0; j < r.height; ++j) {
     const src = ((r.y + j) * w + r.x) * 4;
     out.set(px.subarray(src, src + r.width * 4), j * r.width * 4);
@@ -158,21 +168,62 @@ function atLeast(r: ImageRect, w: number, h: number, minPx: number): ImageRect {
   return { x, y, width, height };
 }
 
-async function encode(px: Uint8Array, w: number, h: number, req: ImageRequest): Promise<ImageResult> {
-  const format = req.format ?? 'png';
-  if (format === 'rgba') return px;
-  if (format === 'png') return (await import('./png.js')).encodePng(px, w, h);
-  // JPEG and WebP: the browser's encoder
+/** The browser's encoding of `px` (`w` × `h`) as `type`: JPEG and WebP. */
+function browserEncode(px: Uint8Array, w: number, h: number, type: string, quality: number, format: string) {
   const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
   if (!Offscreen)
     throw codedError('struct.export.format-unsupported', `No ${format.toUpperCase()} encoder here: use png or rgba`);
   const canvas = new Offscreen(w, h);
   const c2d = canvas.getContext('2d')!;
   c2d.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
-  return canvas.convertToBlob({
-    type: `image/${format}`,
-    quality: req.quality ?? DefaultImageQuality,
-  });
+  return canvas.convertToBlob({ type, quality });
+}
+
+/**
+ * `px` as `req`'s format; JPEG HDR with `hdr` (the same pixels in the extended range: `ImagePass.getHdrImagePixels`):
+ * the standard JPEG with its gain map, a plain JPEG where there is none (`noHdr` says why)
+ */
+async function encode(
+  px: Uint8Array,
+  w: number,
+  h: number,
+  req: ImageRequest,
+  hdr?: Float32Array,
+  noHdr?: (reason: string) => void,
+): Promise<ImageResult> {
+  const format = req.format ?? 'png';
+  if (format === 'rgba') return px;
+  if (format === 'png') return (await import('./png.js')).encodePng(px, w, h);
+  const quality = req.quality ?? DefaultImageQuality;
+  if (format !== 'jpeg-hdr') return browserEncode(px, w, h, `image/${format}`, quality, format);
+  const base = await browserEncode(px, w, h, 'image/jpeg', quality, format);
+  if (!hdr) {
+    noHdr?.('this device has no half-float images');
+    return base;
+  }
+  const gainMap = computeGainMap(px, hdr, w, h, { maxBoost: req.headroom ?? DefaultHdrHeadroom });
+  if (!gainMap) {
+    noHdr?.('nothing in the image is brighter than white');
+    return base;
+  }
+  const map = await browserEncode(gainMap.data, gainMap.width, gainMap.height, 'image/jpeg', quality, format);
+  const bytes = writeGainMapJpeg(
+    new Uint8Array(await base.arrayBuffer()),
+    new Uint8Array(await map.arrayBuffer()),
+    gainMap.metadata,
+  );
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' });
+}
+
+/** Where a drawn overlay changed the standard pixels (`before` to `after`): the HDR pixels its, so it gains nothing. */
+function overlayInto(hdr: Float32Array, before: Uint8Array, after: Uint8Array) {
+  for (let i = 0; i < after.length; i += 4) {
+    if (before[i] === after[i] && before[i + 1] === after[i + 1] && before[i + 2] === after[i + 2]) continue;
+    hdr[i] = after[i] / 255;
+    hdr[i + 1] = after[i + 1] / 255;
+    hdr[i + 2] = after[i + 2] / 255;
+    hdr[i + 3] = after[i + 3] / 255;
+  }
 }
 
 /** The pass made ready for `plan` (props once: what cannot tile turned off with one warning, or refused). */
@@ -215,6 +266,19 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
       env.onTile?.(done, of);
     },
   });
+  // JPEG HDR: the same frame in the extended range (rendered again; undefined without half-float images)
+  let hdr =
+    req.format === 'jpeg-hdr'
+      ? (
+          await pass.getHdrImagePixels(SyncRuntimeContext, w, h, region, {
+            maxTargetSize: grid.maxSide,
+            overlap: grid.overlap,
+            onTile: () => {
+              if (signal.aborted) throw new Error('Aborted');
+            },
+          })
+        )?.array
+      : undefined;
   let { data, width, height } = pixels;
   if (req.crop === 'auto') {
     const transparent = req.transparent ?? env.look.background.transparent;
@@ -230,12 +294,19 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
       env.config.export.crop.minPx,
     );
     data = cropPixels(data, width, r);
+    if (hdr) hdr = cropPixels(hdr, width, r);
     width = r.width;
     height = r.height;
   }
   // the Legend over the picture as framed (inside a crop)
-  if (req.overlays?.legend && env.legends?.length) data = drawLegends(data, width, height, env.legends);
-  return { image: await encode(data, width, height, req), width, height, tiles: pixels.grid.tiles.length, off };
+  if (req.overlays?.legend && env.legends?.length) {
+    // the legends drawn in place: the pixels before them kept where the HDR image takes them over
+    const before = hdr ? data.slice() : data;
+    data = drawLegends(data, width, height, env.legends);
+    if (hdr) overlayInto(hdr, before, data);
+  }
+  const image = await encode(data, width, height, req, hdr, env.noHdr);
+  return { image, width, height, tiles: pixels.grid.tiles.length, off };
 }
 
 /**

@@ -77,14 +77,15 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
     }
   },
   format: () => {
-    // v5's JPEG HDR (a gain map over the standard image) is not an export format here yet
     expect(v5Screenshot().formats.sort()).toEqual(['jpeg', 'jpeg-hdr', 'png', 'webp']);
-    for (const f of ['png', 'jpeg', 'webp'] as const) {
+    for (const f of ['png', 'jpeg', 'jpeg-hdr', 'webp'] as const) {
       const m = image();
       m.form.set('format', f);
       expect(m.request.value.format).toBe(f);
       // v5's quality, its default 0.9, for JPEG and WebP
       if (f !== 'png') expect(m.request.value.quality).toBe(0.9);
+      // v5's JPEG HDR headroom, its default 4
+      if (f === 'jpeg-hdr') expect(m.request.value.headroom).toBe(4);
     }
   },
   transparent: () => {

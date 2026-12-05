@@ -46,11 +46,11 @@
   `depthRangeConversion`, `beginFrame` and `endFrame` (and optionally `createCanvasOutput`).
 - Video export: an "Antialiasing samples" setting (the multi-sample level of each frame) and `encodeVideoAnimation`'s
   `sampleLevel`; by default level 2 (4 samples a frame, `DefaultVideoSampleLevel`), below a screenshot's 16: smooth
-  edges on a frame seen for a moment, the render about half the cost. Prism's export uses it too. An "Encoding mode"
+  edges on a frame seen for a moment, the render about half the cost. An "Encoding mode"
   setting (quality, as before, or realtime). Hardware acceleration "Automatic" (the default) now uses a hardware
   encoder where the device has one for the codec, else lets the encoder choose: about 3 ms a 1080p frame faster
   where measured, the same file; the former automatic is "No preference". While a video exports, the progress says
-  about how long is left. Prism's export (`video.export` and its form) takes a codec: automatic (the format's first
+  about how long is left. The export takes a codec: automatic (the format's first
   the browser can encode, as before) or H.264, VP8, VP9, H.265 or AV1, refused when the format cannot hold it or the
   browser cannot encode it at the size and frame rate.
 - Video export on WebGPU without a readback: each frame drawn into a canvas on the GPU device and handed to the encoder
@@ -115,7 +115,6 @@
   leaves the other's code out; a value naming a mode not listed draws the listed one. `AntialiasingEffect` lists both.
 - The Viewer lists the screen-effects extension's effects (chromatic aberration, camera motion blur) in its canvas
   settings, off until turned on.
-- The Prism viewer app ships them too: the Canvas card's Effects section, off until turned on.
 - The effects' order: groups (optics, color, look, antialias, final) and classes (`after`, `before`) on the effect
   descriptors; the user's priority (`postprocessing.priority`, the settings' "Effect Order") orders what they leave
   open.

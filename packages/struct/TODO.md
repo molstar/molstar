@@ -140,5 +140,3 @@
   effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
   MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
   lists.
-- **JPEG HDR export**: v5's screenshot has a `jpeg-hdr` format (a gain map over the standard image, from
-  `ImagePass.getHdrImagePixels`); the Export tab's Image does not offer it yet.

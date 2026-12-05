@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The code catalog's rows, a part of it (plugin › Codes): Selection, behaviors and the canvas. Loaded lazily with the first report that needs a text
@@ -179,6 +180,11 @@ export const CanvasCodes = {
     class: 'issue',
     message: 'Turned off for a tiled image: {off}',
     when: 'a tiled `export.image`',
+  },
+  'struct.export.no-hdr': {
+    class: 'issue',
+    message: 'Saved as a standard JPEG: {reason}',
+    when: '`export.image`: JPEG HDR',
   },
   'struct.export.format-unsupported': {
     class: 'failed',
