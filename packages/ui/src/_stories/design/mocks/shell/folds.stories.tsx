@@ -15,7 +15,7 @@ export default meta;
 
 /**
  * Folding in place (shell draft D2): the left column to its 28 px edge, the right column into the rail, a lower group
- * and the bottom group to their header.
+ * to its header, the bottom group to one button (where: the `bottomFold` switch, `rail` or `handle`).
  *
  * Try: fold the left column (its « button), the Outline group and the Notes group (their ⌄ buttons); press an edge's
  * icon, a folded header's tab or its empty part. Press "Content gone", then "Content back". Fold Outline yourself, then
@@ -23,7 +23,9 @@ export default meta;
  * from the rail's ⋮ menu.
  *
  * What should happen: a folded column is a strip of its views' icons, each with its badge and its title as the tip; a
- * folded group keeps its header and tabs. "Content gone" rests Outline (folded by the part), "Content back" wakes it;
+ * folded lower group keeps its header and tabs. The folded bottom group leaves no band: one button with Notes' badge
+ * (1) and its title as the tip, in the rail's foot or as a tab at the main area's bottom edge; a press unfolds it on the
+ * view shown last. "Content gone" rests Outline (folded by the part), "Content back" wakes it;
  * a fold by your hand stays folded at wake. Reveal unfolds the view's group whoever folded it. Remove from layout hides
  * the view, its place kept; Put back brings it there.
  */

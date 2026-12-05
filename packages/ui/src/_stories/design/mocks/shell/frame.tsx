@@ -20,6 +20,8 @@ import { type Child, For, Show } from '../../../../dom/index.js';
 export type Home = 'left' | 'right' | 'bottom';
 export type Docking = 'beside' | 'over';
 export type FoldBy = 'person' | 'part';
+/** Where the folded bottom group's one button is (`ShellOptions.bottomFold`): the rail's foot, or a handle. */
+export type BottomFold = 'rail' | 'handle';
 
 export interface Rect {
   readonly x: number;
@@ -65,6 +67,8 @@ export const Header = 32;
 export const Rail = 36;
 export const ColumnSize = 340;
 export const BottomSize = 180;
+/** The folded bottom group's button (D2, Defaults). */
+export const FoldButton = 24;
 
 export function shownViews(layout: LayoutValue, g: GroupValue): readonly string[] {
   return g.views.filter((v) => !layout.hidden.includes(v));
@@ -87,14 +91,15 @@ export function foldKind(g: GroupValue): 'edge' | 'header' {
 
 /**
  * What a home takes from the shell's box across its side: 0 when it is not there. Folded (D2, "What a folded group
- * draws"): the right column into the rail (0, the rail is its edge already), the left to its edge.
+ * draws"): the right column into the rail (0, the rail is its edge already), the bottom group to one button (0, the
+ * main area at full height), the left to its edge.
  */
 export function extent(layout: LayoutValue, home: Home, rail = false): number {
   const groups = layout.groups.filter((g) => g.home === home && shownViews(layout, g).length > 0);
   if (!groups.length) return 0;
   const head = headOf(layout, home);
   const folded = head ? !!head.fold && shownViews(layout, head).length > 0 : false;
-  if (folded) return home === 'bottom' ? Header : home === 'right' && rail ? 0 : Edge;
+  if (folded) return home === 'bottom' || (home === 'right' && rail) ? 0 : Edge;
   return head && shownViews(layout, head).length ? head.size : groups[0].size;
 }
 
@@ -113,6 +118,7 @@ export interface MockShellOptions {
   readonly views: readonly MockViewDef[];
   readonly groups: readonly Omit<GroupValue, 'size'>[];
   readonly sizes?: Partial<Record<Home, number>>;
+  readonly bottomFold?: BottomFold;
 }
 
 /** The mock's shell model: one layout value, the draft's operations over it, the free rectangle derived. */
@@ -122,6 +128,8 @@ export class MockShell {
   readonly rail: boolean;
   readonly views = new Map<string, MockViewDef>();
   readonly sizes: Record<Home, number>;
+  /** Where the folded bottom group's button is; a shell without a rail always shows the handle. */
+  readonly bottomFold: State<BottomFold>;
   readonly free: ReadonlyState<Rect>;
   /** Where the content sits: the whole box in `over`, the free rectangle in `beside`. */
   readonly canvasBox: ReadonlyState<Rect>;
@@ -131,6 +139,7 @@ export class MockShell {
   constructor(options: MockShellOptions) {
     this.rail = options.rail ?? true;
     this.sizes = { left: ColumnSize, right: ColumnSize, bottom: BottomSize, ...options.sizes };
+    this.bottomFold = new State<BottomFold>(options.bottomFold ?? 'rail');
     for (const v of options.views) this.views.set(v.id, v);
     this.layout = new State<LayoutValue>({
       docking: options.docking ?? 'beside',
@@ -470,8 +479,9 @@ function HomePart(props: { shell: MockShell; home: Home }) {
             if (!gs.length) return null;
             const l = shell.layout.value;
             const head = gs[0];
-            // The right column folds into the rail: nothing drawn here (D2).
+            // The right column folds into the rail, the bottom group to one button: nothing drawn here (D2).
             if (head.home === 'right' && shell.rail && head.fold) return null;
+            if (head.home === 'bottom' && head.fold) return null;
             if (foldKind(head) === 'edge' && head.fold) return <EdgeStrip shell={shell} groups={gs} />;
             return gs.map((g, i) => {
               const folded = isFolded(l, g);
@@ -490,6 +500,83 @@ function HomePart(props: { shell: MockShell; home: Home }) {
         </Show>
       </div>
     </div>
+  );
+}
+
+/** The bottom group when it is folded and has views to show (else undefined). */
+function foldedBottom(shell: MockShell): ReadonlyState<GroupValue | undefined> {
+  return derive(shell.layout, (l) => {
+    const g = headOf(l, 'bottom');
+    return g?.fold && shownViews(l, g).length ? g : undefined;
+  });
+}
+
+/** Where the folded bottom group's button is now: the rail's foot needs a rail. */
+function bottomFoldAt(shell: MockShell): ReadonlyState<BottomFold> {
+  return derive(shell.bottomFold, (b) => (shell.rail ? b : 'handle'));
+}
+
+/**
+ * The folded bottom group's one button (D2): the group's icon, the sum of its views' badges, their titles in the tip;
+ * a press unfolds it on the view shown last.
+ */
+function BottomFoldButton(props: { shell: MockShell; group: GroupValue }) {
+  const { shell } = props;
+  const g = props.group;
+  const views = shownViews(shell.layout.value, g);
+  const titles = views.map((v) => title(shell, v)).join(' · ');
+  const badges = views.flatMap((v) => {
+    const b = shell.views.get(v)?.badge;
+    return b ? [b] : [];
+  });
+  const sum = derive(badges, (...values) =>
+    values.reduce<number>((n, b) => n + (typeof b === 'number' ? b : b === undefined || b === '' ? 0 : 1), 0),
+  );
+  return (
+    <span class="mock-edge-button" data-bottom-fold="" style="display: inline-flex;">
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="panel-bottom"
+        title={titles}
+        aria-label={derive(sum, (n) => (n ? `${titles}, ${n}` : titles))}
+        onClick={() => shell.unfold(g.id)}
+      />
+      <Badge badge={sum} />
+    </span>
+  );
+}
+
+/** The folded bottom group's handle (`bottomFold: 'handle'`): a small tab at the main area's bottom edge, at the group's start. */
+function BottomHandle(props: { shell: MockShell }) {
+  const { shell } = props;
+  const at = bottomFoldAt(shell);
+  const group = derive([foldedBottom(shell), at], (g, a) => (a === 'handle' ? g : undefined));
+  const left = derive(shell.layout, (l) => px(extent(l, 'left') + 8));
+  return (
+    <Show when={group}>
+      {(g) => (
+        <div
+          class="mock-part"
+          data-bottom-handle=""
+          style={{
+            position: 'absolute',
+            left,
+            bottom: '0',
+            height: px(FoldButton + 4),
+            padding: '2px 4px 0',
+            zIndex: '2',
+            display: 'flex',
+            alignItems: 'center',
+            borderRadius: '8px 8px 0 0',
+            background: 'var(--msui-surface-raised)',
+            boxShadow: 'inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float)',
+          }}
+        >
+          <BottomFoldButton shell={shell} group={g} />
+        </div>
+      )}
+    </Show>
   );
 }
 
@@ -528,6 +615,16 @@ function RailStrip(props: { shell: MockShell }) {
         )}
       </For>
       <span style="flex: 1" />
+      <Show when={derive([foldedBottom(shell), bottomFoldAt(shell)], (g, a) => (a === 'rail' ? g : undefined))}>
+        {(g) => (
+          <div
+            data-rail-foot=""
+            style="display: flex; flex-direction: column; align-items: center; align-self: stretch; padding-top: 4px; border-top: 1px solid var(--msui-line);"
+          >
+            <BottomFoldButton shell={shell} group={g} />
+          </div>
+        )}
+      </Show>
       <Button
         size="sm"
         variant="ghost"
@@ -600,6 +697,7 @@ export function ShellFrame(props: ShellFrameProps) {
       <HomePart shell={shell} home="bottom" />
       <HomePart shell={shell} home="right" />
       {shell.rail ? <RailStrip shell={shell} /> : null}
+      <BottomHandle shell={shell} />
     </div>
   );
 }

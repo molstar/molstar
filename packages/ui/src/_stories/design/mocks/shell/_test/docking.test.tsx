@@ -53,7 +53,8 @@ describe('Docking mock', () => {
     press(button(root, 'Fold bottom'));
     flush();
     expect(size(canvasBox(root))).not.toBe(before);
-    expect(canvasBox(root).style.height).toBe(`${420 - 32}px`);
+    // The bottom group folds to one button: the main area at full height.
+    expect(canvasBox(root).style.height).toBe('420px');
   });
 
   it('right fold adds no strip', () => {

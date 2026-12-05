@@ -43,7 +43,7 @@ describe('Homes mock', () => {
     expect(button(group(root, 'left'), 'Files').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a late view at the folded bottom joins folded, its tab with a badge', () => {
+  it('a late view at the folded bottom joins folded, its badge on the fold button', () => {
     const shell = standInShell();
     const root = mount(() => <HomesMock shell={shell} />);
     press(button(root, 'Fold bottom'));
@@ -52,11 +52,10 @@ describe('Homes mock', () => {
     flush();
     expect(shell.group('bottom').fold).toBe('person');
     expect(shell.group('bottom').active).toBe('notes');
-    const header = group(root, 'bottom').querySelector<HTMLElement>('[data-folded]')!;
-    expect(header).not.toBeNull();
-    expect(button(header, 'Output')).toBeTruthy();
-    expect(header.querySelector('[data-badge="4"]')).not.toBeNull();
-    expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.height).toBe('32px');
+    const fold = root.querySelector<HTMLElement>('[data-rail-foot] [data-bottom-fold]')!;
+    expect(button(fold, 'Notes · Output')).toBeTruthy();
+    expect(fold.querySelector('[data-badge="4"]')).not.toBeNull();
+    expect(root.querySelector<HTMLElement>('[data-home="bottom"]')!.style.display).toBe('none');
   });
 
   it('a home that is not there is made at its side', () => {
