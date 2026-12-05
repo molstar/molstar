@@ -5,7 +5,7 @@
 
 <!-- Stage 1: the model -->
 - [ ] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story
-- [ ] **KEEPER** (`briefs/keeper.md`, fast) `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and `overridden`, `ShellSection.count`
+- [x] **KEEPER** (`briefs/keeper.md`, fast) `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and `overridden`, `ShellSection.count` (`f18006f32`)
 - [ ] GATE 1: the model's API read against D1 and D9
 
 <!-- Stage 2: what is drawn -->

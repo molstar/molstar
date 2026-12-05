@@ -43,3 +43,7 @@
 - The shell's drag loads on its first use (a press on a tab or header, Move to, or when the browser is idle), keeping
   about 26 kB out of the shell's first load; a command's palette presets can say they changed
   (`CommandDefinition.presetsChanged`).
+- `keepLayout` restores a stored layout once and writes it after a debounce; a window's last place is kept with the
+  layout (a free corner otherwise); a group whose open view goes away shows the one before; `lazyView` loads a view on
+  its first show with a Retry line; `ordered` and `overridden` order contributed parts; a section list says when it is
+  empty (`ShellSection.count`).
