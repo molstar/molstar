@@ -1,17 +1,17 @@
 # State: foundations   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: uncommitted
+Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: `bb344154c`
 
 ## Where it stands
 
 Gate 0a agreed (2026-12-05): the scaffold, the sources and the five drafts' text; questions 1–6 as recommended, 7
 settled (no API change of `@molstar/ui`, Struct\* or Seq\* is a break). The four mock briefs are written
-(`briefs/`, shared rules in `briefs/README.md`). Nothing is committed yet: the lanes branch from a commit of the
-scaffold on `ui/scaffold`, so they start once the authors ask for that commit.
+(`briefs/`, shared rules in `briefs/README.md`). The scaffold is committed (`bb344154c`); the four mock lanes run.
 
 ## In progress
 
-None.
+- 2026-12-05: MOCKS-DOCKING (strong), MOCKS-SHELL (strong), MOCKS-SELECTION (fast), MOCKS-KEYS (fast), each in a
+  worktree of its own branched from `ui/scaffold`.
 
 ## Owners
 
@@ -19,7 +19,7 @@ None.
 
 ## Next
 
-Commit the scaffold (on the authors' word); then MOCKS-DOCKING and MOCKS-SHELL (strong) beside MOCKS-SELECTION and
+MOCKS-DOCKING and MOCKS-SHELL (strong) beside MOCKS-SELECTION and
 MOCKS-KEYS (fast), each in its own worktree; merge each after its look; gate 0b plays them.
 
 ## API changes the drafts make (none a break: `@molstar/ui`, Struct\* and Seq\* were never released; agreed with the designs)
