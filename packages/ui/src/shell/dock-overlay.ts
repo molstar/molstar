@@ -37,6 +37,11 @@ export interface DockOverlayOptions {
   readonly windowSize: { readonly width: number; readonly height: number };
   /** The words for a window at the pointer. */
   readonly windowLabel: string;
+  /**
+   * The canvas under the main area (stage §2): its box (client px), its ink (`data-msui-theme`), and what covers it (the
+   * windows). A guide over it takes its ink (docking Defaults); undefined: no stage, the surface's ink everywhere.
+   */
+  readonly canvas?: { readonly box: Rect; readonly theme: string; readonly covers: readonly Rect[] };
   /** A window's header drag (docking L4): guides only, no ghost, nothing floats. */
   readonly guidesOnly?: boolean;
   /** A drop outside every zone floats a window there (`ShellOptions.dropOutside: 'float'`). */
@@ -56,6 +61,17 @@ function px(v: number): string {
 
 /** Half a pill's room (px): a box's centre closer than this to the overlay's edge aligns its pill with that edge. */
 const PillRoomPx = 120;
+/** A pill's height, and the room a char takes, where it is not laid out (px: the `xs` line and its 2 px padding). */
+const PillHeightPx = 20;
+const PillCharPx = 7;
+/** A pill's gap to a guide it moves clear of (px). */
+const PillGapPx = 4;
+
+const centreIn = (g: Rect, r: Rect) => {
+  const x = g.x + g.width / 2;
+  const y = g.y + g.height / 2;
+  return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+};
 
 function setFlag(el: Element, attr: string, on: boolean): void {
   if (on) el.setAttribute(attr, '');
@@ -80,7 +96,7 @@ export class DockOverlay {
    * The pill over a box (client px): centred on it, or near the overlay's edge aligned with the box's own edge, so it is
    * never cut (the rail's slot at the shell's right edge).
    */
-  #pillX(x: number, width: number): void {
+  #pillX(x: number, width: number): number {
     const o = this.#o!;
     const pill = this.#parts.pill;
     const left = x - o.origin.x;
@@ -88,7 +104,53 @@ export class DockOverlay {
     const end = o.width !== undefined && centre > o.width - PillRoomPx;
     const start = !end && centre < PillRoomPx;
     pill.setAttribute('data-anchor', end ? 'end' : start ? 'start' : 'centre');
-    pill.style.left = px(end ? Math.min(left + width, o.width! - 4) : start ? Math.max(left, 4) : centre);
+    const at = end ? Math.min(left + width, o.width! - 4) : start ? Math.max(left, 4) : centre;
+    pill.style.left = px(at);
+    // Its left edge (client px), for `#pillTop`.
+    const w = this.#pillWidth;
+    return o.origin.x + (end ? at - w : start ? at : at - w / 2);
+  }
+
+  /** The pill's width now (laid out: read once per target; else from its text's length). */
+  #pillWidth = 0;
+  #pillHeight = PillHeightPx;
+  #measurePill(): void {
+    const pill = this.#parts.pill;
+    this.#pillWidth = pill.offsetWidth || 16 + PillCharPx * (pill.textContent?.length ?? 0);
+    this.#pillHeight = pill.offsetHeight || PillHeightPx;
+  }
+
+  /**
+   * The pill's top (client px) from `top`, moved clear of every guide that shows (docking L4: the label never covers a
+   * guide): past each guide in its way, `dir` first (1 down, -1 up), within `min`–`max`; the other way when that runs
+   * out. Allocation-free: a loop over the guides.
+   */
+  #pillTop(left: number, top: number, dir: 1 | -1, min: number, max: number): number {
+    for (let pass = 0; pass < 2; pass++) {
+      const d = pass === 0 ? dir : -dir;
+      let y = top;
+      for (let n = 0; n <= this.#guides.length; n++) {
+        const g = this.#blocking(left, y);
+        if (!g) return y;
+        y = d > 0 ? g.y + g.height + PillGapPx : g.y - this.#pillHeight - PillGapPx;
+        if (y < min || y > max) break;
+      }
+    }
+    return top;
+  }
+
+  /** The first guide that shows under a pill at (left, top), or undefined. */
+  #blocking(left: number, top: number): Rect | undefined {
+    const zones = this.#o!.zones;
+    const w = this.#pillWidth;
+    const h = this.#pillHeight;
+    for (let k = 0; k < zones.length; k++) {
+      const el = this.#guides[k];
+      const g = zones[k].guide;
+      if (!el || el.hidden || !g) continue;
+      if (left < g.x + g.width && left + w > g.x && top < g.y + g.height && top + h > g.y) return g;
+    }
+    return undefined;
   }
 
   /** A window at the pointer: its rectangle (client px), written in place. */
@@ -139,6 +201,10 @@ export class DockOverlay {
       el.setAttribute('data-pictogram', z.pictogram ?? '');
       el.title = z.reason ? `${z.label}: ${z.reason}` : z.label;
       setFlag(el, 'data-refused', !!z.refused);
+      // Over the canvas (not a window on it), the canvas's ink: the guide reads on what the app draws.
+      const c = o.canvas;
+      if (c && centreIn(z.guide, c.box) && !c.covers.some((r) => centreIn(z.guide!, r)))
+        el.setAttribute('data-msui-theme', c.theme);
       // A compass's guides show over their group only.
       el.hidden = z.owner !== undefined;
       els.push(el);
@@ -215,18 +281,25 @@ export class DockOverlay {
       setFlag(preview, 'data-caret', caret);
       this.#place(preview, r.x, r.y, r.width, r.height);
       pill.textContent = z.label;
-      this.#pillX(r.x, r.width);
-      pill.style.top = px((caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6) - o.origin.y);
+      this.#measurePill();
+      const left = this.#pillX(r.x, r.width);
+      // At the preview's top (a caret's: above it), clear of the guides: down inside the preview, else up.
+      const top = caret ? Math.max(o.origin.y, r.y - 26) : r.y + 6;
+      const bottom = caret ? r.y + r.height + 6 : r.y + r.height - this.#pillHeight - 6;
+      pill.style.top = px(this.#pillTop(left, top, 1, Math.max(o.origin.y, r.y - 26), bottom) - o.origin.y);
     } else if (floating) {
       setFlag(preview, 'data-caret', false);
       pill.textContent = o.windowLabel;
+      this.#measurePill();
     } else if (z && why) {
       // Above its guide (a compass's: above the compass), clear of the other guides and the ghost.
       const at = z.guide ?? z.preview;
       const lift = z.owner !== undefined ? GuidePx + GuideGapPx : 0;
       pill.textContent = `${z.label}: ${z.reason}`;
-      this.#pillX(at.x, at.width);
-      pill.style.top = px(Math.max(o.origin.y, at.y - lift - 26) - o.origin.y);
+      this.#measurePill();
+      const left = this.#pillX(at.x, at.width);
+      const top = Math.max(o.origin.y, at.y - lift - 26);
+      pill.style.top = px(this.#pillTop(left, top, -1, o.origin.y, at.y + at.height + lift + 6) - o.origin.y);
     }
     if (appearing) {
       // One read, so the place is taken without the motion; then the motion back.
@@ -247,9 +320,12 @@ export class DockOverlay {
     f.y = Math.max(m.y, Math.min(m.y + m.height - f.height, y - 12));
     this.#place(this.#parts.preview, f.x, f.y, f.width, f.height);
     const pill = this.#parts.pill.style;
-    pill.left = px(f.x + f.width / 2 - o.origin.x);
+    const cx = f.x + f.width / 2;
+    pill.left = px(cx - o.origin.x);
     this.#parts.pill.setAttribute('data-anchor', 'centre');
-    pill.top = px(f.y + 6 - o.origin.y);
+    // At the window's top, clear of the guides (the one at the pointer among them): down inside it, else up.
+    const top = this.#pillTop(cx - this.#pillWidth / 2, f.y + 6, 1, o.origin.y, f.y + f.height - this.#pillHeight - 6);
+    pill.top = px(top - o.origin.y);
   }
 
   #place(el: HTMLElement, x: number, y: number, width: number, height: number): void {

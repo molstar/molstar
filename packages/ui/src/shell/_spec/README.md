@@ -665,7 +665,11 @@ person's.
   once), never HTML5 drag and drop (a file drop, §3.6, is never confused with it). One listener on the document
   (capture), mounted with the desktop layout (`DockDrag`; compact has no drag). A press moves `DragSlopPx` (4) before a
   drag starts, so a click stays a click; on touch a long press (`DragLongPressMs`, 500, a move past 10 px before it a
-  scroll). The click after a drop is the drag's.
+  scroll). The click after a drop, or after a drag cancelled while still down, is the drag's. While a long press can
+  start a drag (`data-msui-drags` on the shell: desktop, not locked) a rail button, an edge button and a header take no
+  pan (`touch-action: none`); a tab takes `pan-x`, so a scrolling strip scrolls under a swipe before the long press, and
+  a drag once started takes the touch's moves (`touchmove` prevented). Why: a tab strip must scroll on touch, and
+  `touch-action` is read at the touch's start, before the long press decides.
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
@@ -684,11 +688,13 @@ person's.
   px dashed edge, the ink at 40 %), the edge guides and the rail's slot; over a group or the content its compass (32 px
   guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 16 %, a 2 px
   edge, a group's radius; a caret for a tab's place) and its label in a pill, moving in `--msui-motion-fast` (none under
-  reduced motion); a ghost of the tab at the pointer. A refused target: its guide greyed, `no-drop`, its reason in a
-  quiet pill, no preview. The overlay takes the pointer for the drag (nothing under it hovers). Nothing in the layout
-  moves before the drop: the main area is never resized mid-drag. The overlay's parts are made once, the guides once a
-  drag; a frame writes the ghost's transform and, when the target changes, the guides, the preview and the pill (0 B
-  warm, `dock-drag.quick.ts`).
+  reduced motion); a ghost of the tab at the pointer. The pill never covers a guide that shows: at its preview's top,
+  else moved past the guides in its way (down inside the preview, else up). Over the main area holding the stage, a
+  guide takes the canvas's ink (the stage's chrome `data-msui-theme`, stage §2), not over a view in it (a pane, a
+  window). A refused target: its guide greyed, `no-drop`, its reason in a quiet pill, no preview. The overlay takes the
+  pointer for the drag (nothing under it hovers). Nothing in the layout moves before the drop: the main area is never
+  resized mid-drag. The overlay's parts are made once, the guides once a drag; a frame writes the ghost's transform and,
+  when the target changes, the guides, the preview and the pill (0 B warm, `dock-drag.quick.ts`).
 - **Drop**: the target's move, the person's (one undo step); the view active and focused in its group (its tab, its rail
   button, its frame's first control); the status says where (`labels.moved(title, where)`, polite). Outside every
   target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`). A refused drop moves nothing

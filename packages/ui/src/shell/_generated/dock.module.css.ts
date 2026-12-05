@@ -151,6 +151,14 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
   }
 }
 
+[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
+  touch-action: none;
+}
+
+[data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
+  touch-action: pan-x;
+}
+
 .msui-shell-dock-live {
   clip-path: inset(50%);
   white-space: nowrap;

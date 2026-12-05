@@ -165,6 +165,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (boxes.content) outlines.push(boxes.content);
     if (boxes.rail) outlines.push(boxes.rail.box);
     overlay.begin({
+      canvas: canvasInk(boxes),
       zones: d.zones,
       origin: { x: o.x, y: o.y },
       width: o.width,
@@ -175,6 +176,22 @@ export function DockDrag(props: { shell: ShellModel }) {
       floatOutside: shell.dropOutside === 'float',
       guidesOnly: !!d.window,
     });
+  };
+
+  /**
+   * The canvas's ink over the main area (docking Defaults, stage §2): the stage's chrome theme, when the main area holds
+   * the shell's stage; the views in the main area (the region's panes, the windows) keep the surface's.
+   */
+  const canvasInk = (boxes: DockBoxes) => {
+    const main = shellRoot()?.querySelector('[data-msui-shell-main]');
+    const ink = main?.querySelector('[data-msui-stage] [data-msui-theme]');
+    const theme = ink?.closest('[data-msui-shell]') === shellRoot() ? ink?.getAttribute('data-msui-theme') : undefined;
+    if (!theme) return undefined;
+    const m = boxes.main;
+    const covers = boxes.groups
+      .map((g) => g.box)
+      .filter((b) => b.x >= m.x && b.y >= m.y && b.x + b.width <= m.x + m.width && b.y + b.height <= m.y + m.height);
+    return { box: m, theme, covers };
   };
 
   /** A folded part unfolded (or folded back) under the drag: its boxes and targets read again, once. */
@@ -428,6 +445,16 @@ export function DockDrag(props: { shell: ShellModel }) {
       cancel(true);
     },
     { capture: true },
+  );
+  // A touch's moves are the drag's once it started (shell §3.10): the browser pans nothing then. A tab takes `pan-x`
+  // (its strip scrolls under a swipe before the long press), so the drag claims the moves here.
+  on<TouchEvent>(
+    view,
+    'touchmove',
+    (e) => {
+      if (drag && e.cancelable) e.preventDefault();
+    },
+    { capture: true, passive: false },
   );
   if (win) on(win, 'blur', () => cancel(!!drag));
   on<MouseEvent>(doc.documentElement, 'mouseleave', (e) => {

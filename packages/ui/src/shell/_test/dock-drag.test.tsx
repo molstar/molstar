@@ -186,6 +186,56 @@ describe('dock-drag: a tab', () => {
     expect(o.hidden).toBe(true);
   });
 
+  it('the pill never covers a guide: "Below Notes" sits under the compass', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [720, 560], false);
+    const o = overlay(m);
+    const pill = o.querySelector<HTMLElement>('[class*="pill"]')!;
+    expect(pill.textContent).toBe('Below Notes');
+    const top = parseFloat(pill.style.top);
+    const x = parseFloat(pill.style.left);
+    const guides = [...o.querySelectorAll<HTMLElement>('[data-pictogram]')].filter((g) => !g.hidden);
+    const over = guides.filter((g) => {
+      const l = parseFloat(g.style.left);
+      return x >= l - 40 && x <= l + parseFloat(g.style.width) + 40;
+    });
+    // The rail group's compass is under the pill's middle; the pill (20 px at most) is clear of each of its guides.
+    expect(over.length).toBeGreaterThanOrEqual(3);
+    for (const g of over) {
+      const gt = parseFloat(g.style.top);
+      const gb = gt + parseFloat(g.style.height);
+      expect(top >= gb || top + 20 <= gt).toBe(true);
+    }
+    // Still in its preview (the rail group's lower half, 300–600).
+    expect(top).toBeGreaterThanOrEqual(300);
+    expect(top).toBeLessThan(580);
+  });
+
+  it('over the main area the guides take the canvas’s ink; elsewhere the surface’s', () => {
+    const m = mount();
+    const stage = document.createElement('div');
+    stage.setAttribute('data-msui-stage', '');
+    const ink = document.createElement('div');
+    ink.setAttribute('data-msui-theme', 'dark');
+    stage.append(ink);
+    m.main().append(stage);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const guides = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram]')];
+    const inMain = (g: HTMLElement) => {
+      const cx = parseFloat(g.style.left) + parseFloat(g.style.width) / 2;
+      return cx >= Main.x && cx < Main.x + Main.width;
+    };
+    const content = guides.filter((g) => !g.hidden && inMain(g));
+    expect(content.length).toBeGreaterThanOrEqual(5);
+    for (const g of content) expect(g.getAttribute('data-msui-theme')).toBe('dark');
+    for (const g of guides.filter((g) => !inMain(g))) expect(g.hasAttribute('data-msui-theme')).toBe(false);
+    // No stage (the app's own content): the surface's ink.
+    m.dispose();
+    const n = mount();
+    drag(n, tab(n, 'Files'), [40, 16], [430, 300], false);
+    expect(overlay(n).querySelector('[data-msui-theme]')).toBeNull();
+  });
+
   it('onto each edge: the left, the right below the rail’s buttons, the bottom', () => {
     const m = mount();
     drag(m, railButton(m, 'Outline'), [980, 50], [10, 300]);
@@ -597,5 +647,32 @@ describe('dock-drag: touch', () => {
     t.dispatchEvent(pointer('pointerup', 790, 200, 'touch'));
     flush();
     expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+  });
+
+  it('a drag source takes no pan while a drag can start (`data-msui-drags`); a drag takes the touch’s moves', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    const root = m.q('[data-msui-shell]')!;
+    expect(root.hasAttribute('data-msui-drags')).toBe(true);
+    m.shell.locked.set(true);
+    flush();
+    expect(root.hasAttribute('data-msui-drags')).toBe(false);
+    m.shell.locked.set(false);
+    flush();
+    const t = tab(m, 'Files');
+    const touchmove = () => {
+      const e = new Event('touchmove', { bubbles: true, cancelable: true });
+      t.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // Before the long press a move is the strip's scroll; once the drag started, the drag's.
+    t.dispatchEvent(pointer('pointerdown', 40, 16, 'touch'));
+    expect(touchmove()).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(overlay(m).hidden).toBe(false);
+    expect(touchmove()).toBe(true);
+    t.dispatchEvent(pointer('pointerup', 40, 16, 'touch'));
+    flush();
+    expect(touchmove()).toBe(false);
   });
 });
