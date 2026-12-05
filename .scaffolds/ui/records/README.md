@@ -16,3 +16,4 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | Work | Record |
 |---|---|
 | `foundations` | [2026-12-05, the designs agreed](foundations/2026-12-05-designs-agreed.md) |
+| `slice-1` | [2026-12-06, the layout](slice-1/2026-12-06-the-layout.md) |

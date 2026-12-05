@@ -1,0 +1,25 @@
+# Checklist: slice-2
+
+<!-- Stage 0: the plan -->
+- [ ] GATE 0: the plan agreed, its six questions answered
+
+<!-- Stage 1: the model -->
+- [ ] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story
+- [ ] **KEEPER** (`briefs/keeper.md`, fast) `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and `overridden`, `ShellSection.count`
+- [ ] GATE 1: the model's API read against D1 and D9
+
+<!-- Stage 2: what is drawn -->
+- [ ] **PLACEMENTS** (`briefs/placements.md`, strong) `place` and its refusals, `view.place`, `over` and Escape, motion, `PaneLinks`, `placementItem`, `paneToggle`; the `stage-*` rows into Move to
+- [ ] **CHROME** (`briefs/chrome.md`, strong) `ToolbarLine` and its fits, idle hide, the slots by line on four insets, `CornerStack`, `relayHover`
+- [ ] **BANDS** (`briefs/bands.md`, strong) the `band` placement, over and push, stacking, the fit, its chrome, folded into the corner stack, the band's target; `top` and `TopMode` removed; the bands mock deleted
+
+<!-- Stage 3: the apps -->
+- [ ] **STRUCT** (`briefs/struct.md`, strong) Struct\*'s viewer on `keepLayout`, the shared bands, `ordered`; its own copies deleted
+- [ ] **CARRIED** (`briefs/carried.md`, fast) slice-1's carried items (`fixes.md`); the shell mock deleted after its twins are ported
+
+<!-- Last stage: use, measure, finalize -->
+- [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the default docking
+- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+- [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
+- [ ] **The measurements**: the shell view loaded first (bound set at the first drawing lane's merge), a drag's frame and the free rectangle 0 B warm
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-3's plan

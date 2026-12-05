@@ -37,3 +37,9 @@
   active row; the view menu gains Reset location and Layouts ›; a docked group's hairline is drawn toward the main area.
 - A view the person cannot remove (`ShellViewDef.removable: false`): no ✕, no Remove from layout; it still folds. In
   Struct\*, the viewer's own views are not removable; the panels an extension contributes are.
+- Clearer words for refused places (every one says why), an edge's group named by where it lands ("New group in the
+  left column"), a removed view announced with its way back, a locked layout said in its menus; the rail's Hide has
+  its own icon.
+- The shell's drag loads on its first use (a press on a tab or header, Move to, or when the browser is idle), keeping
+  about 26 kB out of the shell's first load; a command's palette presets can say they changed
+  (`CommandDefinition.presetsChanged`).

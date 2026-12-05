@@ -23,6 +23,6 @@
 - [x] **FIXES** (`briefs/fixes.md`, fast) `fixes.md`'s open items after GATE 2
 - [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (2026-12-05: 16 findings, placed in `fixes.md`)
 - [x] **FIXES-2** (`briefs/fixes-2.md`, fast) the novice pass's items in `fixes.md`, each reproduced first (`40eea0dbb`, its perf fix `cded8fa53`)
-- [ ] **LAZY-DRAG** (`briefs/lazy-drag.md`, fast) the drag loaded on its first use; a shell-view size case and its budget (the authors: "Lazy-load the drag")
-- [ ] **The measurements**: the shell bundle (+8 kB, measured +60 kB: re-set by LAZY-DRAG), a drag's frame (0 B warm: met, −0.02 B/step)
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-2's plan
+- [x] **LAZY-DRAG** (`briefs/lazy-drag.md`, fast) the drag loaded on its first use; a shell-view size case and its budget (the authors: "Lazy-load the drag")
+- [x] **The measurements**: the shell bundle (+8 kB, measured +60 kB: re-set by LAZY-DRAG to the shell view loaded first, 229.9 kB min under a 252 kB bound; the drag chunk 25.9 kB), a drag's frame (0 B warm: met, −0.02 B/step)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-2's plan
