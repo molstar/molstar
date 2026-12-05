@@ -54,6 +54,17 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
     yes.
 32. The content's compass gives each edge a band guide outside its split guide. **Recommended**: yes.
 
+### Shell, round 2
+
+33. The bottom's handle 8 px in from the group's start (the line's inset). **Recommended**: as the mock.
+34. The handle drawn as the toolbar line's raised pill. **Recommended**: yes, in the stage's ink.
+35. A badge sum counts a text badge as 1; the name reads "Notes · Output, 5". **Recommended**: yes.
+36. ⋯'s menu without "Dock …" (Move… covers it). **Recommended**: keep Dock right as a short way, as the shell has it.
+37. Reset layout keeps the docking option and the late views at their homes. **Recommended**: yes (late views at their
+    homes, D7).
+38. A rail button's press on an open column: reveal (no fold). **Recommended**: fold, as the rail does now (shell › 3.2):
+    the open view's button folds its column.
+
 ### Docking
 
 1. Over the content's centre is the `over` zone, so a window comes only from a drop outside the shell. Keep, or keep
