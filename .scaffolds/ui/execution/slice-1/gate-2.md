@@ -9,7 +9,11 @@ Play the built shell in `packages/ui`'s Storybook (`pnpm -C storybook storybook`
 (`pnpm dev:apps -- struct-viewer`), at 1440 and 800, light and dark, with a real pointer, and on touch if you can
 (a tablet, or the browser's device toolbar). Then answer the questions; each has a recommendation.
 
-## Answered so far
+## Answered
+
+The authors: "Yes, as recommended" for 1, 2, 4, 5, 6 (2026-12-05); 3 below. Into `fixes.md`: the one header end
+(`fold-last`, both buttons, `headerEnd` removed), Put back's rail button only when needed; 4's `stage-*` rows carried to
+slice-2; 5, a followup (a device).
 
 - 3 (Struct\*'s look): not as built (the authors: "actually this doesn't make much sense and i don't like it. for
   example, it's possible to remove the "home tab" with it ... i think we need an option to make a tab

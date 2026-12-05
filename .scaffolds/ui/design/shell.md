@@ -102,11 +102,12 @@ it. An app keeps its content, its tools, its views, its words and where it store
   remove, `removable: false`): it hides that view where it is, its
   place kept, in every group, the rail's too (✕ never folds); a group whose views
   are all hidden draws nothing. Folding is the group's: the fold button, ⋯'s Fold, a press on the open view's rail
-  button (the rail as now, shell › 3.2), its key. **Put back** rows for the hidden views are in the rail's button
-  menu and ⋯'s list, and a command each (`view.show` with the ref). Why: closing a view by its header lost it for good
-  in one place and folded it in another (gate 0b, the authors). **Provisional**: which of ✕ and the fold button
-  is last at the header's end, and whether a group of one view shows both, is settled at slice-1's look with the
-  authors (they asked for "collapse" last; ✕ was last in every frame when played).
+  button (the rail as now, shell › 3.2), its key. **Put back** rows for the hidden views are in a "Put back ›"
+  submenu of every ⋯ and the rail's button menu, and a command each (`view.show` with the ref); while a hidden view
+  has no frame showing whose ⋯ could put it back, a Put back button shows in the rail's foot (the main area's top
+  right without a rail), so a hidden view is always one press from coming back. Why: closing a view by its header lost it for good
+  in one place and folded it in another (gate 0b, the authors). The end is ⋯, ✕, then the fold button last (the authors at gate 0b: "collapse" last; agreed at slice-1's look), both on a
+  group of one view.
 - **Saved**: the fold's `by` is part of the layout (`ShellLayout`'s version moves: a stored layout of the earlier
   version is refused and the default taken, as shell › 2 Persistence says).
 
