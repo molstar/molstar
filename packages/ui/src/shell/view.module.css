@@ -209,6 +209,15 @@
   min-width: 0;
 }
 
+/* A lazy view that could not load: one line and its Retry (`lazyView`). */
+.loadFailed {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  color: var(--msui-text-muted);
+}
+
 /* A run of content: blocks two units apart, sections one (an `ExpandableList`'s rhythm). A column that fills the body,
    so a `ViewFooter` in it still goes to the bottom. */
 .stack {

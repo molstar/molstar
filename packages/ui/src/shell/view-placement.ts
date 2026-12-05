@@ -25,6 +25,7 @@ import {
   stacked,
   type ViewRef,
   placeWindow,
+  freeCorner,
 } from './layout.js';
 import {
   isLayerHome,
@@ -34,6 +35,7 @@ import {
   type ShellViewDef,
   type TopMode,
   UnmeasuredArea,
+  type WindowCorners,
 } from './shell-types.js';
 
 /** What placing a view reads of the model: the view registry, the edge containers' sizes and the `top` option. */
@@ -42,6 +44,8 @@ export interface PlacementHost {
   /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
   readonly sizes: Readonly<Record<Home, number>>;
   readonly top: TopMode;
+  /** Where a window with no kept place opens (`ShellOptions.windowCorners`). */
+  readonly corners?: WindowCorners;
 }
 
 /** What placing reads of the model, from its options (`sizes`, `top`) and its view registry. */
@@ -55,6 +59,7 @@ export function placementOf(view: PlacementHost['view'], options: ShellOptions):
       bottom: sizes?.bottom ?? DefaultBottomSize,
     },
     top: options.top ?? 'split',
+    corners: options.windowCorners,
   };
 }
 
@@ -139,9 +144,15 @@ function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, de
  * A new window's rectangle (shell §2, window geometry): its last this session, else beside `anchorRect`, else
  * cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
  */
-export function newWindowRect(host: WindowHost, ref: ViewRef, def: ShellViewDef, anchorRect?: Rect): Rect {
+export function newWindowRect(
+  host: WindowHost,
+  ref: ViewRef,
+  def: ShellViewDef,
+  anchorRect?: Rect,
+  corners?: WindowCorners,
+): Rect {
   const area = host.area.width ? host.area : UnmeasuredArea;
-  const last = def.remember === false ? undefined : host.lastRects.get(ref);
+  const last = def.remember === false ? undefined : (host.lastRects.get(ref) ?? host.layout.places?.[ref]);
   if (last) return clampRect(last, area);
   const size = def.size ?? DefaultWindowSize;
   const k = host.mode === 'embedded' ? 0.8 : 1;
@@ -150,10 +161,10 @@ export function newWindowRect(host: WindowHost, ref: ViewRef, def: ShellViewDef,
     width: Math.max(Math.round(size.width * k), min?.width ?? 0),
     height: Math.max(Math.round(size.height * k), min?.height ?? 0),
   };
-  return placeWindow(
-    scaled,
-    area,
-    stacked(host.layout).map((w) => w.rect),
-    anchorRect,
-  );
+  const existing = stacked(host.layout).map((w) => w.rect);
+  if (corners && !anchorRect) {
+    const free = freeCorner(area, scaled, [...corners.occupied(), ...existing], corners);
+    if (free) return free;
+  }
+  return placeWindow(scaled, area, existing, anchorRect);
 }

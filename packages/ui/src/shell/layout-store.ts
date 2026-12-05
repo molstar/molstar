@@ -20,6 +20,7 @@ import {
   removeView,
   setHidden,
   setRail,
+  type Rect,
   type ShellLayout,
   validateLayout,
 } from './layout.js';
@@ -43,6 +44,8 @@ export interface LayoutStoreHost {
   dock(ref: ViewRef, rules: MoveRules): void;
   /** The person's undo steps forgotten (a layout from outside: they were on another one). */
   clearSteps(): void;
+  /** Each view's last window rectangle this session (`save` keeps them with the layout: `ShellLayout.places`). */
+  readonly lastRects: ReadonlyMap<ViewRef, Rect>;
   /** What the session kept of the layout it leaves (window rectangles, an on-demand view's over, a maximize). */
   forgetSession(): void;
   /** Embedded keeps its rail hidden (the host page drives it). */
@@ -75,7 +78,10 @@ export class LayoutStore {
     this.#default = defaultLayoutOf(layouts);
   }
 
-  /** The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out. */
+  /**
+   * The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out; the window
+   * rectangles of the views that remember (`places`: the open windows' and the session's last ones).
+   */
   save(): ShellLayout {
     const h = this.#host;
     let l = h.sizing.persisted(h.layout.value);
@@ -84,7 +90,11 @@ export class LayoutStore {
       const def = h.view(ref);
       if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
     }
-    return l;
+    const places: Record<ViewRef, Rect> = { ...l.places };
+    for (const [ref, rect] of h.lastRects) if (h.view(ref)?.remember !== false) places[ref] = rect;
+    for (const w of l.windows) for (const ref of w.group.views) places[ref] = w.rect;
+    for (const ref of Object.keys(places)) if (h.view(ref)?.remember === false) delete places[ref];
+    return Object.keys(places).length ? { ...l, places } : l;
   }
 
   /** A stored layout back (validated); false when refused. The person's steps were on another layout: forgotten. */

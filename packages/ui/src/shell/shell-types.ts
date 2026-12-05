@@ -204,6 +204,11 @@ export interface ShellSection {
   readonly whenChanged?: ReadonlyState<unknown>;
   /** Open until folded, in a list whose sections start folded. */
   readonly open?: boolean;
+  /**
+   * How many rows it draws now. A `SectionList` with an `empty` line shows it when every section that shows says 0; a
+   * section without `count` counts as drawing (shell §2, Sections that count).
+   */
+  readonly count?: ReadonlyState<number>;
   readonly render: ViewRenderer<ShellViewContext>;
 }
 
@@ -253,6 +258,16 @@ export interface NamedLayout {
   readonly layout: ShellLayout;
 }
 
+/** What the app says of the corners new windows take (`ShellOptions.windowCorners`). */
+export interface WindowCorners {
+  /** The parts that lie over the main area now (relative to it). */
+  readonly occupied: () => readonly Rect[];
+  /** Px a window keeps from the area's edges (default 16). */
+  readonly inset?: number;
+  /** Px of the area's top that a band takes: the top corners lie under it. */
+  readonly top?: number;
+}
+
 export interface ShellOptions {
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
   readonly mode?: 'auto' | ShellMode;
@@ -264,6 +279,12 @@ export interface ShellOptions {
    * what the shell starts from without `layout`, and what a reset returns to. Without them, the shell's own default.
    */
   readonly layouts?: readonly NamedLayout[];
+  /**
+   * Where a new window with no kept place opens (shell §2, Window geometry): at the first free corner of the main area
+   * (`freeCorner`: top right, top left, bottom left, bottom right), what `occupied` returns (rectangles relative to the
+   * main area) taking a corner. Without it, the cascade.
+   */
+  readonly windowCorners?: WindowCorners;
   /**
    * An edge container's size when it is made (px; shell §2, homes): the left and the right column's width (default
    * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).

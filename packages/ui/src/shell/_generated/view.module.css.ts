@@ -28,6 +28,7 @@ export const classes = {
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
+  'loadFailed': 'msui-shell-view-loadFailed',
   'more': 'msui-shell-view-more',
   'part': 'msui-shell-view-part',
   'pinned': 'msui-shell-view-pinned',
@@ -214,6 +215,14 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
 .msui-shell-view-host {
   min-width: 0;
+}
+
+.msui-shell-view-loadFailed {
+  align-items: center;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  color: var(--msui-text-muted);
+  display: flex;
 }
 
 .msui-shell-view-stack {

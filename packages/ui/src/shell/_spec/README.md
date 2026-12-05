@@ -18,7 +18,10 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                     |
 | `folds.ts`                            | `foldPlace`, `isFolded`, `foldGroup`, `unfoldGroup`, `restGroup`, `wakeGroup`: what a fold folds, the fold operations (§2)      |
 | `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                     |
-| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `placeWindow`: window geometry (§2)                                                                  |
+| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `freeCorner`, `placeWindow`: window geometry (§2)                                                    |
+| `keep.ts`                             | `keepLayout`: the keeper, a debounced save to the app's store (§2, Persistence)                                                 |
+| `give-way.ts`                         | `giveWay`: a group whose active view went absent shows the one before it (§2, Visible flags)                                    |
+| `contributions.ts`                    | `ordered`, `overridden`: an id list with a rest marker, overrides by id (§2, Contributions)                                     |
 | `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                       |
 | `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                        |
 | `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)              |
@@ -35,7 +38,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                             |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                            |
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                        |
-| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                             |
+| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                 |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                          |
 | `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                 |
 | `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                       |
@@ -98,12 +101,27 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   registered again) and leaves any layer it was open in. A view registered again under its id replaces the one before
   (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
   extension reloads.
-- **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `render`): what
-  extensions add to another view's slot instead of a view of their own (`registerSections`). A section shows while its
-  `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched for the
-  subject). `SectionList` shows a slot's sections as `Expandable`s by order, each open as the person left it this
-  session (`sectionOpen`), else open, or folded under `collapsed` unless its own `open`. `show(id, { section })` opens
-  that section and scrolls it into view (`ctx.focus`, a new value at each such `show`).
+- **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `count?`,
+  `render`): what extensions add to another view's slot instead of a view of their own (`registerSections`). A section
+  shows while its `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched
+  for the subject). `SectionList` shows a slot's sections as `Expandable`s by order, each open as the person left it
+  this session (`sectionOpen`), else open, or folded under `collapsed` unless its own `open`. `show(id, { section })`
+  opens that section and scrolls it into view (`ctx.focus`, a new value at each such `show`). **Sections that count**:
+  `count` is how many rows a section draws now; `SectionList`'s `empty` (the app's words) shows as one line, the
+  sections kept mounted but out of sight (a section may need its view to count its rows), when every section that shows
+  says 0 (one without `count` counts as drawing; no section shown at all is every one saying 0). Why: one view
+  collecting other owners' rows needs one empty line, not one per owner.
+- **Lazy views** (`lazyView(load, { what, labels? })`, `view-frame.tsx`): a `ViewRenderer` whose `load` is asked at its
+  first mount (the first show), once: what it gave is kept, so a second mount does not load. A failed load draws one
+  line in the view, `ShellLabels.loadFailed(what)`, with a button (`retry`) that asks again, and nothing else breaks;
+  disposed before the load ends, nothing is mounted. Why: every app wrote its own lazy view.
+- **Contributions** (`ordered`, `overridden`, `contributions.ts`): what an app does to parts others contribute (views,
+  rail items, sections, toolbar items; anything with an `id`). `ordered(entries, order, { rest })` puts the listed ids
+  first in the list's order, the marker (`...`) standing for the others in their own order (the others last when the
+  list has no marker); an unknown id, an id listed twice or a second marker is refused with a reason (`{ refused }`,
+  else `{ entries }`). `overridden(entries, overrides)`: `null` removes an entry, an object patches it, its id kept; an
+  id that is no entry is ignored, not refused (the entry may register later). `@molstar/core` has no id-list ordering
+  with a rest marker (`data/util/` checked).
 - **Rail items** (`RailItem`: `run?(anchor)`, `menu?()`, `group?`, `order?`, `priority?`, `caption?`, `pressed?`,
   `visible?`): app-wide tools on the rail that are no view (the theme, the command menu); `registerRailItems` returns
   its undo. An item with a `menu` and no `run` opens it on a press, beside the button (`openMenuBeside`: its top at the
@@ -265,7 +283,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
   focus): a port an app still holds keeps working, a new one is made on demand.
 - **Visible flags** (`visible`): while false the view is `absent`: it leaves its strip and the rail, keeps its place,
-  and comes back there. `shows(ref)` is registered, not absent, not hidden.
+  and comes back there. `shows(ref)` is registered, not absent, not hidden. **A conditional view gives way**
+  (`giveWay`): when the active view of a group is absent, the group shows the view it showed before it that is still
+  there (not absent, not hidden: a short history per group, 8 views, kept for the session), else its first such view; a
+  folded group stays folded, a group with none left is as it is. Followed on every layout write and every flag change.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a placed view closed: out of view by the person's choice, without
   unregistering; its place kept; part of the layout, so a stored one keeps it hidden. `show` brings it back: asked for
   by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a story, a plot, a form opened from
@@ -283,7 +304,16 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   measured (headless), windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable
   however the shell shrinks. `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px
   in (a plot floated at the stage's top right), clamped the same; the app keeps a person's box per pane if it wants it
-  (§5).
+  (§5). **A place kept** (`ShellLayout.places`: ref → `Rect`, relative to the main area): `save()` writes each view's
+  last rectangle (the open windows', the session's last ones) unless its `remember` is false; a stored layout's places
+  are read back like the session's last rectangles (`newWindowRect`: this session's, else the layout's, else below), and
+  a reset forgets them. A layout holds `places` only once a window was placed. A stored entry that is no rectangle is
+  dropped (the layout and the other entries are kept). **A free corner**
+  (`freeCorner(area, size, occupied, { inset, top })`): the first corner of the main area, top right, top left, bottom
+  left, bottom right, that no rectangle of `occupied` overlaps, the top corners under `top` px (a band) and `inset` px
+  in (default `WindowMargin`); undefined when all four are taken. `ShellOptions.windowCorners` (`occupied()`, `inset`,
+  `top`) makes a new window with no kept place and no anchor use it, else it cascades. Why: an app with parts over its
+  content opened windows under them.
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is
@@ -291,7 +321,12 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   there is no other shape to migrate: `LayoutVersion` 2 holds the fold's `by`, a version-1 value is refused), windows
   fitted, registered views it lacks placed at their homes, unknown refs kept (a view registering later lands where it
   was left). `ShellOptions.layout` starts from a stored one. Why: whether a session remembers the layout is the app's
-  choice.
+  choice. **The keeper** (`keepLayout(shell, store, { debounceMs, onError })`, `keep.ts`): the app's `store` is a port
+  (`read()` synchronous, `write(value)` may return a promise); the keeper restores from it once (a value that is no
+  layout, or a read that throws, leaves the shell's own), then writes `shell.save()` `debounceMs` (150) after the last
+  layout write; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A failed write goes
+  to `onError` and the next layout write tries again. Why: every app wrote the same debounce around `save`; where the
+  value lives stays the app's.
 - **Named layouts** (`ShellOptions.layouts: { id, label, layout }[]`, `ShellModel.layouts`,
   `applyLayout(id, options?)`): the app's own arrangements; the shell knows ids, labels and values only. The first is
   the default (what the shell starts from without `layout`, and what the resets return to; none: the shell's own).
@@ -856,7 +891,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 
 - **Chrome**: `workspace`, `workspaceRole`, `mainArea`, `mainTitle`, `resize`, `rail`, `railViews`, `railTools`, `more`,
   `hideViews`, `showViews`, `window`, `cancel`, `compactBar`, `dropFiles`, `close(title)`, `layoutMenu(title)`,
-  `back(title)`, `fullscreenUnavailable`, `fullscreenNoApi`, `fullscreenNotAllowed`.
+  `back(title)`, `loadFailed(what)`, `retry` (a lazy view that could not load), `fullscreenUnavailable`,
+  `fullscreenNoApi`, `fullscreenNotAllowed`.
 - **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
   `badged(title, count)`.
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,

@@ -171,7 +171,7 @@ export function normalize(layout: ShellLayout): ShellLayout {
     hiddenList === layout.hidden &&
     seq === layout.seq &&
     layout.version === LayoutVersion &&
-    hasOnly(layout, 6)
+    hasOnly(layout, layout.places ? 7 : 6)
       ? layout
       : {
           version: LayoutVersion,
@@ -180,6 +180,7 @@ export function normalize(layout: ShellLayout): ShellLayout {
           hidden: hiddenList,
           rail: layout.rail,
           seq,
+          ...(layout.places && { places: layout.places }),
         };
   // The edge containers outermost (shell §2): a tree that moves is normalized again (once: its root is then a row).
   const hoisted = hoistEdges(out);

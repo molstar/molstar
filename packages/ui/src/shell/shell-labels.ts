@@ -47,6 +47,9 @@ export interface ShellLabels {
   readonly badged: (title: string, count: number) => string;
   /** A frame's ✕ and its ⋯ button. */
   readonly close: (title: string) => string;
+  /** A lazy view that could not load (`lazyView`): one line naming what, with a button to try again. */
+  readonly loadFailed: (what: string) => string;
+  readonly retry: string;
   readonly layoutMenu: (title: string) => string;
   /** A card's Back, named by the card it returns to (shell §3.6). */
   readonly back: (title: string) => string;
@@ -200,6 +203,8 @@ export const DefaultShellLabels: ShellLabels = {
   fold: 'Fold',
   badged: (title, count) => `${title}, ${count}`,
   close: (title) => `Close ${title}`,
+  loadFailed: (what) => `${what} could not load`,
+  retry: 'Retry',
   layoutMenu: (title) => `${title}: layout`,
   back: (title) => `Back to ${title}`,
   backTitle: 'Back to the card it came from',
