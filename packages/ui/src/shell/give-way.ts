@@ -45,6 +45,7 @@ export function giveWay(
     }
     if (next !== l) setLayout(next);
   };
+  run(); // the layout it starts with is what the first group showed
   const stops = [listen(layout, run), listen(absent, run)];
   return () => {
     for (const stop of stops) stop();

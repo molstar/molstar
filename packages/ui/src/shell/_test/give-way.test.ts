@@ -79,4 +79,17 @@ describe('a conditional view gives way', () => {
     cond.set(false);
     expect(findView(s.layout.value, 'c')!.group.active).toBe('c');
   });
+
+  it('remembers the view a stored layout starts with', () => {
+    const c = new State(true);
+    const views = [def('a'), def('b'), def('c', { visible: c })];
+    const first = new ShellModel();
+    first.registerViews(views);
+    first.show('b');
+    const s = new ShellModel({ layout: JSON.parse(JSON.stringify(first.save())) });
+    s.registerViews(views);
+    s.show('c');
+    c.set(false);
+    expect(active(s)).toBe('b');
+  });
 });
