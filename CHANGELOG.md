@@ -10,6 +10,8 @@ here.
 
 ## [Unreleased]
 
+- Fix an image (`ImagePass`) with multi-sampling in mode `temporal` (the default) drawing none of its samples: a blank
+  or stale image; an image renders `temporal` as `on`
 - ModelServer and VolumeServer: add `idNormalization` config prop (`pdb-extended`, `pdb-legacy`) to serve requests by
   legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the same storage (#2085)
 - Fix `SimpleBuffer.fromUint8Array` and `FileHandle.fromBuffer` ignoring the `byteOffset` of a `Uint8Array` view (e.g.,

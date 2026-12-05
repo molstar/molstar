@@ -148,6 +148,29 @@ describe.skipIf(!WebGPU.module)('temporal multi-sampling on WebGPU', () => {
       temporal.dispose();
     }
   });
+
+  // an image is one render: in mode `temporal` (the default) its helper, never updated, had no sample left to draw, so
+  // the image was its target as last drawn (nothing, on the first image); it renders as mode `on`
+  it('renders an image in mode temporal as in mode on', { tags: ['medium'] }, async () => {
+    const plugin = await create('off');
+    try {
+      const image = async (mode: 'on' | 'temporal') => {
+        plugin.renderer.imagePass.setProps({
+          multiSample: { ...plugin.canvas3d!.props.multiSample, mode, sampleLevel: 2 },
+        });
+        return (await plugin.getImageRaw({ width: Size, height: Size })).data;
+      };
+      // temporal first: the pass's first image
+      const temporal = await image('temporal');
+      const on = await image('on');
+      expect(new Set(on).size).toBeGreaterThan(4);
+      let maxDelta = 0;
+      for (let i = 0; i < on.length; ++i) maxDelta = Math.max(maxDelta, Math.abs(temporal[i] - on[i]));
+      expect(maxDelta).toBe(0);
+    } finally {
+      plugin.dispose();
+    }
+  });
 });
 
 /** The image of `plugin`'s canvas after forced frames, each a moving one (the last drawn, the first ones compiling) */

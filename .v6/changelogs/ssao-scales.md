@@ -18,3 +18,5 @@
   changes; closer to full-depth sampling on SSAO targets up to about 640 texels, a little coarser on larger ones). On a
   60-copy spacefill assembly at 2560x1440 (RTX 4070 Ti) the multi-scale SSAO pass costs as before (WebGPU 0.16 ms,
   WebGL2 0.18-0.19 ms), its blur about 0.02 ms more
+- Fix an image (`ImagePass`) with multi-sampling in mode `temporal` (the default) drawing none of its samples: a
+  blank or stale image; an image renders `temporal` as `on`

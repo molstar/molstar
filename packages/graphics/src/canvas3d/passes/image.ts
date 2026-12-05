@@ -284,7 +284,9 @@ export class ImagePass {
     if (this.illuminationPass.supported && this.props.illumination.enabled) {
       this.illuminationPass.plan(b, ctx, this.props, false);
     } else if (MultiSamplePass.isEnabled(this.props.multiSample)) {
-      this.multiSampleHelper.plan(b, ctx, this.props, false);
+      // forced on: an image is one render, `temporal` (the default) has no later frames to add its samples in, and its
+      // helper (no `update` here) would draw none
+      this.multiSampleHelper.plan(b, ctx, this.props, false, true);
     } else {
       this.drawPass.plan(b, ctx, this.props, false);
     }
@@ -346,7 +348,7 @@ export class ImagePass {
     } else {
       if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
       if (MultiSamplePass.isEnabled(this.props.multiSample)) {
-        this.multiSampleHelper.render(ctx, this.props, false);
+        this.multiSampleHelper.render(ctx, this.props, false, true);
         this._colorTarget = this.multiSamplePass.colorTarget;
       } else {
         this.drawPass.render(ctx, this.props, false);
