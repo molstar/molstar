@@ -5,18 +5,43 @@ docks them around the main area, floats them as windows, or shows them in a laye
 and its reasons; how a view's content is laid out is the foundations' (`styles §8`). Code comments cite its sections
 (`shell §2`). The code is the truth for how.
 
-| File                                  | What                                                                                                 |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `layout.ts`                           | `ShellLayout`, its invariants (`normalize`), its index, operations, validation, placement: pure (§2) |
-| `shell-model.ts`                      | `ShellModel`: registrations, the layout, layers, navigation, modes, persistence (§2); labels (§6)    |
-| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                       |
-| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                  |
-| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                             |
-| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)  |
-| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                               |
-| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                      |
-| `shell-view.tsx`                      | `ShellView`: the trees (the shell's, the main area's region), rail, windows, layers, F6 (§2.1, §3)   |
-| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                   |
+| File                                  | What                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `layout.ts`                           | the layout's public names, re-exported from the files below (§2)                                                                |
+| `layout-types.ts`                     | `ShellLayout`, its nodes, `Rect`, the sizes and `defaultLayout` (§2)                                                            |
+| `layout-tree.ts`                      | pure helpers on nodes: `containsLeaf`, `stacked0`, `isGridShape` (§2)                                                           |
+| `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                   |
+| `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                      |
+| `layout-ops.ts`                       | the operations: `moveView`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                              |
+| `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                     |
+| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `placeWindow`: window geometry (§2)                                                                  |
+| `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                       |
+| `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                      |
+| `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                        |
+| `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                              |
+| `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                    |
+| `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3) |
+| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                             |
+| `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                |
+| `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                       |
+| `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                            |
+| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                  |
+| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                             |
+| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                        |
+| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                             |
+| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                          |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                 |
+| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                       |
+| `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                      |
+| `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                         |
+| `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                            |
+| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`: the main area's region (§2.1)                                                          |
+| `rail-view.tsx`                       | `Rail`, `RailToggle` (§3.2)                                                                                                     |
+| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                             |
+| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                         |
+| `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                |
+| `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                            |
+| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                              |
 
 ## 1. Principles
 
@@ -40,8 +65,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 
 ## 2. The model
 
-`ShellModel` (`shell-model.ts`), DOM-free; the layout is a value (`ShellLayout`, `layout.ts`) and every operation is a
-pure function on it ending in `normalize`, so the model only ever holds a valid layout.
+`ShellModel` (`shell-model.ts`), DOM-free; the layout is a value (`ShellLayout`, `layout-types.ts`) and every operation
+is a pure function on it ending in `normalize`, so the model only ever holds a valid layout.
 
 - **A view** (`ShellViewDef`): `id`, `title` (its name: the rail's tooltip, a tab's label, its header), `heading?`
   (shorter text or a view for its header), `kind?` (a muted word after the title, what the view shows now:
@@ -135,14 +160,15 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   its group shows the view it was shown over again while that one shows there (`#over`, kept for the session), else
   folds. The rail's menu offers no Show for it. Why: a panel opened from another (Settings over a plot, a story over
   Snapshots) docked as a card layer could not be resized, hid the panel under it, and closed when another panel opened.
-- **Window geometry** (`layout.ts`): a new window opens at its last rectangle this session (`remember` not false), else
-  beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it), else cascaded from the main
-  area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its `minSize`. Every layout write
-  fits every window (`#fitWindows`): at least its views' `minSize`, then clamped (`clampRect`): no larger than the main
-  area and inside it (the area wins over `minSize`). Before the main area is measured (headless), windows are placed in
-  `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable however the shell shrinks.
-  `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px in (a plot floated at the
-  stage's top right), clamped the same; the app keeps a person's box per pane if it wants it (§5).
+- **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle this session
+  (`remember` not false), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it),
+  else cascaded from the main area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its
+  `minSize`. Every layout write fits every window (`#fitWindows`): at least its views' `minSize`, then clamped
+  (`clampRect`): no larger than the main area and inside it (the area wins over `minSize`). Before the main area is
+  measured (headless), windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable
+  however the shell shrinks. `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px
+  in (a plot floated at the stage's top right), clamped the same; the app keeps a person's box per pane if it wants it
+  (§5).
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is

@@ -1,0 +1,130 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import {
+  clampRect,
+  DefaultTopSize,
+  DefaultWindowSize,
+  findGroup,
+  findView,
+  moveView,
+  RightGroup,
+  type Rect,
+  type ShellLayout,
+  setCollapsed,
+  setGroupState,
+  setHidden,
+  stacked,
+  type ViewRef,
+  placeWindow,
+} from './layout.js';
+import {
+  isLayerHome,
+  isShownHome,
+  type ShellMode,
+  type ShellViewDef,
+  type TopMode,
+  UnmeasuredArea,
+} from './shell-types.js';
+
+/** What placing a view reads of the model: the view registry, the right group's width and the `top` option. */
+export interface PlacementHost {
+  view(id: string): ShellViewDef | undefined;
+  readonly size: number;
+  readonly top: TopMode;
+}
+
+/** What a new window's rectangle reads of the model. */
+export interface WindowHost {
+  readonly area: { readonly width: number; readonly height: number };
+  readonly lastRects: ReadonlyMap<ViewRef, Rect>;
+  readonly mode: ShellMode;
+  readonly layout: ShellLayout;
+}
+
+/** Every single view with a docked home that the layout does not have, placed at its home by its order. */
+export function placeMissing(host: PlacementHost, layout: ShellLayout, defs: readonly ShellViewDef[]): ShellLayout {
+  let l = layout;
+  for (const d of defs) {
+    if ((d.instances ?? 'single') !== 'single' || isLayerHome(d.home) || isShownHome(d.home)) continue;
+    if (findView(l, d.id)) continue;
+    l = placeAtHome(host, l, d.id, d, false);
+    if (d.onDemand) l = setHidden(l, d.id, true);
+  }
+  return l;
+}
+
+/**
+ * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` or `top` home is
+ * the main area's region), at its order; a group that is not there is made beside the main area, on its right.
+ */
+export function placeAtHome(
+  host: PlacementHost,
+  layout: ShellLayout,
+  ref: ViewRef,
+  def: ShellViewDef,
+  activate: boolean,
+  into?: string,
+): ShellLayout {
+  if (into === undefined && (def.home === 'stage' || def.home === 'top')) return placeInStage(host, layout, ref, def);
+  const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup);
+  const place = findGroup(layout, home);
+  let l: ShellLayout;
+  if (place) {
+    const views = place.group.views;
+    const order = def.order ?? Number.POSITIVE_INFINITY;
+    let index = views.length;
+    for (let i = 0; i < views.length; i++) {
+      const o = host.view(views[i])?.order ?? Number.POSITIVE_INFINITY;
+      if (o > order) {
+        index = i;
+        break;
+      }
+    }
+    l = moveView(layout, ref, { kind: 'group', id: home, index });
+    // Placing is not opening: the group keeps showing what it showed, folded or not.
+    if (!activate) l = setGroupState(l, home, place.group.active ?? ref, place.group.collapsed === true);
+  } else {
+    // Made here (the default layout has no right group), at the option's width.
+    l = moveView(layout, ref, { kind: 'edge', of: 'main', side: 'right', id: home, size: host.size });
+    if (!activate) l = setCollapsed(l, home, true);
+  }
+  return l;
+}
+
+/** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or on its top. */
+function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+  const size = def.region?.size;
+  if (def.home === 'top') {
+    return host.top === 'split'
+      ? moveView(layout, ref, { kind: 'edge', of: 'content', side: 'top', size: size ?? DefaultTopSize })
+      : moveView(layout, ref, { kind: 'top' });
+  }
+  return moveView(layout, ref, { kind: 'edge', of: 'content', side: def.region?.side ?? 'right', size });
+}
+
+/**
+ * A new window's rectangle (shell §2, window geometry): its last this session, else beside `anchorRect`, else
+ * cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
+ */
+export function newWindowRect(host: WindowHost, ref: ViewRef, def: ShellViewDef, anchorRect?: Rect): Rect {
+  const area = host.area.width ? host.area : UnmeasuredArea;
+  const last = def.remember === false ? undefined : host.lastRects.get(ref);
+  if (last) return clampRect(last, area);
+  const size = def.size ?? DefaultWindowSize;
+  const k = host.mode === 'embedded' ? 0.8 : 1;
+  const min = def.minSize;
+  const scaled = {
+    width: Math.max(Math.round(size.width * k), min?.width ?? 0),
+    height: Math.max(Math.round(size.height * k), min?.height ?? 0),
+  };
+  return placeWindow(
+    scaled,
+    area,
+    stacked(host.layout).map((w) => w.rect),
+    anchorRect,
+  );
+}

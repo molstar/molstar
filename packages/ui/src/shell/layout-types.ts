@@ -1,0 +1,131 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The shell layout's value and its constants (shell §2): the nodes, the windows, the sizes. Split from `layout.ts`, which re-exports it all.
+
+/** A view in the layout: its id, or `id#key` for one instance of a view that has several (shell §2). */
+export type ViewRef = string;
+
+export const LayoutVersion = 1;
+
+/** A group: views shown one at a time, a strip to switch them. */
+export interface GroupNode {
+  readonly kind: 'group';
+  readonly id: string;
+  readonly views: readonly ViewRef[];
+  /** The view it shows; undefined only when it has none to show. */
+  readonly active?: ViewRef;
+  /** Only its strip shows (a rail's panel closed, a tab row's content folded). */
+  readonly collapsed?: boolean;
+  /** Its size along its parent split, px; undefined: it takes the rest. */
+  readonly size?: number;
+}
+
+/**
+ * The app's main area: exactly one in a layout, in the tree. Its region (shell §2.1): `root`, a tree of groups and
+ * splits around the one `content` leaf (none: the content alone); `top`, the views overlaid on the content's top (the
+ * app places them in its content, e.g. a stage's top slot, shell §2.1).
+ */
+export interface MainNode {
+  readonly kind: 'main';
+  readonly id: 'main';
+  readonly root?: LayoutNode;
+  readonly top?: GroupNode;
+}
+
+/** The app's own main view in its region: exactly one there when the region has a tree; it takes the rest. */
+export interface ContentNode {
+  readonly kind: 'content';
+  readonly id: 'content';
+}
+
+export interface SplitNode {
+  readonly kind: 'split';
+  readonly id: string;
+  /** `row`: children side by side; `column`: stacked. */
+  readonly dir: 'row' | 'column';
+  readonly children: readonly LayoutNode[];
+  readonly size?: number;
+  /**
+   * A grid (shell §2.1): its children are splits of the other direction with as many children each, lined up: resizing
+   * a cell resizes the cells of its row (or column) in every child, so a line across the grid moves as one. Kept only
+   * while the shape holds (a pane split again, one closed: no grid).
+   */
+  readonly grid?: true;
+}
+
+export type LayoutNode = GroupNode | MainNode | SplitNode | ContentNode;
+
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A floating window: a group with its rectangle (relative to the main area) and its place in the stack. */
+export interface WindowNode {
+  readonly group: GroupNode;
+  readonly rect: Rect;
+  /** Higher is on top. */
+  readonly z: number;
+}
+
+export interface ShellLayout {
+  readonly version: typeof LayoutVersion;
+  readonly root: LayoutNode;
+  readonly windows: readonly WindowNode[];
+  /** Views out of view by the person's choice (`hide`); they keep their place. */
+  readonly hidden: readonly ViewRef[];
+  /** Whether the rail (and the docked column with it) shows. */
+  readonly rail: boolean;
+  /** The next id for a split or a group the layout makes. */
+  readonly seq: number;
+}
+
+/** The right group's id: the default home of a view. */
+export const RightGroup = 'right';
+
+/** The id of the group overlaid on the top of the main area's content (shell §2.1). */
+export const TopGroup = 'top';
+
+/** Smallest size a docked group takes (px). */
+export const MinGroupSize = 180;
+
+/**
+ * Smallest size a pane of the main area's region takes (px, shell §2.1): a strip docked above the content is a few rows,
+ * not a panel.
+ */
+export const MinPaneSize = 64;
+
+/** The least width the main area keeps when docked sizes grow (px). */
+export const MinMainSize = 240;
+
+/** The rail's width (px; `--msui-shell-rail`). */
+export const RailWidth = 40;
+
+/** A docked group's size when nothing gave it one (px). */
+export const DefaultGroupSize = 280;
+
+/** The right column's width when it is made (px; `ShellOptions.size`), and the card's without a column. */
+export const DefaultColumnSize = 340;
+
+/** A group split below another (Split below, px). */
+export const DefaultSplitSize = 240;
+
+/** A `top` view's height in a split above the content (px: its header and a few rows; shell §2.1). */
+export const DefaultTopSize = 96;
+
+/** A window's size when its view gives none (px). */
+export const DefaultWindowSize = { width: 360, height: 320 } as const;
+
+/** Smallest size a window takes (px). */
+export const MinWindow = { width: 240, height: 160 } as const;
+
+/** The default layout: the main area alone (the right group is made as the first view is placed in it). */
+export function defaultLayout(): ShellLayout {
+  return { version: LayoutVersion, root: { kind: 'main', id: 'main' }, windows: [], hidden: [], rail: true, seq: 1 };
+}
