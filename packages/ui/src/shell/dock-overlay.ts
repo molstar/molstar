@@ -137,7 +137,9 @@ export class DockOverlay {
     const o = this.#o;
     if (!o) return -1;
     const zones = o.zones;
-    const i = hitZone(zones, x, y, o.guidesOnly);
+    let i = hitZone(zones, x, y, o.guidesOnly);
+    // A window's drag: the content's Window is no target (the window itself is at the pointer).
+    if (o.guidesOnly && i >= 0 && zones[i].atPointer) i = -1;
     const owner = compassAt(zones, x, y);
     const floating = !o.guidesOnly && (i >= 0 ? zones[i].atPointer === true : o.floatOutside === true);
     const current = floating ? zones.length : i;

@@ -266,8 +266,10 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
             );
             drag(header, {
               start: (e) => {
-                // A press on a button or a tab in the header is that control's.
-                if ((e.target as Element).closest('button, [role="tab"], input')) return undefined;
+                // A press on a button or a tab in the header is that control's; one the drag took (a window of
+                // views that move: it docks on a guide, shell §3.10) is the drag's.
+                if (e.defaultPrevented || (e.target as Element).closest('button, [role="tab"], input'))
+                  return undefined;
                 const w = win.value;
                 if (!w) return undefined;
                 // Not a text selection.

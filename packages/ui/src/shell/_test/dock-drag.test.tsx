@@ -253,6 +253,89 @@ describe('dock-drag: a group', () => {
   });
 });
 
+describe('dock-drag: a window’s header', () => {
+  /** Outline in a window at 40, 40 (the main area's px), 360 × 320; its header pressed 40 px in, 10 down. */
+  function floated() {
+    const m = mount();
+    m.shell.float('outline');
+    const id = findView(m.shell.layout.value, 'outline')!.window!.group.id;
+    m.shell.setWindowRect(id, { x: 40, y: 40, width: 360, height: 320 });
+    flush();
+    const head = m.q<HTMLElement>(`[data-window="${id}"] header`)!;
+    const from: [number, number] = [Main.x + 40 + 40, 40 + 10];
+    return { m, id, head, from, start: findView(m.shell.layout.value, 'outline')!.window!.rect };
+  }
+  const press = (el: HTMLElement, from: [number, number], to: readonly [number, number][]) => {
+    el.dispatchEvent(pointer('pointerdown', ...from));
+    el.dispatchEvent(pointer('pointermove', from[0] + 6, from[1] + 2));
+    for (const p of to) {
+      el.dispatchEvent(pointer('pointermove', ...p));
+      flushFrame();
+    }
+    flush();
+  };
+
+  it('follows the pointer across a group and the bottom band, docking nothing; one undo step', () => {
+    const { m, id, head, from, start } = floated();
+    press(head, from, [
+      [700, 150],
+      [430, 590],
+      [430, 200],
+    ]);
+    const during = findView(m.shell.layout.value, 'outline')!.window!;
+    expect(during.group.id).toBe(id);
+    // The press's offset kept (40 in, 10 down), in the main area's px; no target under it.
+    expect(during.rect.x).toBe(430 - 40 - Main.x);
+    expect(during.rect.y).toBe(200 - 10);
+    expect(overlay(m).getAttribute('data-zone')).toBe('none');
+    up(m, head, [430, 200]);
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect.x).toBe(430 - 40 - Main.x);
+    expect(status(m)).toBe('Moved the Outline window');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).toEqual(start);
+    expect(m.shell.canUndoLayout.value).toBe(false);
+    // A window of a fixed view (not chosen) moves by its own drag: no guides.
+    m.dispose();
+    const f = mount({}, {});
+    f.shell.float('outline');
+    flush();
+    const fixed = findView(f.shell.layout.value, 'outline')!.window!.group.id;
+    const fh = f.q<HTMLElement>(`[data-window="${fixed}"] header`)!;
+    fh.dispatchEvent(pointer('pointerdown', 300, 20));
+    fh.dispatchEvent(pointer('pointermove', 330, 40));
+    flushFrame();
+    expect(overlay(f).hidden).toBe(true);
+    fh.dispatchEvent(pointer('pointerup', 330, 40));
+  });
+
+  it('docks on a guide only: its preview while on it; undo puts it back in one step', () => {
+    const { m, head, from, start } = floated();
+    // Over the left group's area, not a guide: the window moves on.
+    press(head, from, [[120, 200]]);
+    expect(findView(m.shell.layout.value, 'outline')!.window).toBeDefined();
+    // The left group's split below (its compass at 120 × 300, 40 px a step).
+    press(head, [120, 200], [[120, 340]]);
+    expect(overlay(m).querySelector('[class*="pill"]')?.textContent).toBe('Below Files');
+    up(m, head, [120, 340]);
+    const place = findView(m.shell.layout.value, 'outline')!;
+    expect(place.window).toBeUndefined();
+    expect(place.group.views).toEqual(['outline']);
+    expect(status(m)).toBe('Moved Outline: Below Files');
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).toEqual(start);
+  });
+
+  it('Escape puts it back, no undo step', () => {
+    const { m, head, from, start } = floated();
+    press(head, from, [[430, 200]]);
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).not.toEqual(start);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).toEqual(start);
+    expect(m.shell.canUndoLayout.value).toBe(false);
+  });
+});
+
 describe('dock-drag: what starts nothing, what moves nothing', () => {
   it('a press that moves under 4 px is a click', () => {
     const m = mount();

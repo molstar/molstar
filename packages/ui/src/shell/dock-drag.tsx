@@ -38,9 +38,26 @@ interface Press {
   timer?: unknown;
 }
 
+/**
+ * A window dragged by its header (docking L4): it follows the pointer, the press's offset kept, and docks only on a
+ * guide; one undo step for the whole gesture.
+ */
+interface WindowDrag {
+  readonly id: string;
+  /** Its rectangle at the start (the main area's px): Escape puts it back. */
+  readonly start: Rect;
+  /** The press's offset in it (px). */
+  readonly dx: number;
+  readonly dy: number;
+  /** The gesture's undo step, committed at its end. */
+  readonly step: () => void;
+  moved: boolean;
+}
+
 /** A drag on. */
 interface Drag {
   readonly source: DockSource;
+  readonly window?: WindowDrag;
   readonly pointer: number;
   readonly zones: readonly DockZone[];
   /** The main area at the start (client px): a window's rectangle is relative to it. */
@@ -101,9 +118,18 @@ export function DockDrag(props: { shell: ShellModel }) {
   // The frame lane: a move offers a tick; the frame runs the hit test and the overlay's writes once.
   const tick = frameState(0);
   let ticks = 0;
-  watch([tick], () => {
-    if (drag) overlay.frame(at.x, at.y);
-  });
+  /** A frame: the hit test and the overlay; a window's drag moves its window where no guide is hit. */
+  const frame = () => {
+    const d = drag;
+    if (!d) return;
+    const current = overlay.frame(at.x, at.y);
+    const w = d.window;
+    if (!w || current >= 0) return;
+    w.moved = true;
+    const m = d.main;
+    shell.setWindowRect(w.id, { ...w.start, x: at.x - w.dx - m.x, y: at.y - w.dy - m.y }, { by: 'person' });
+  };
+  watch([tick], frame);
 
   const endPress = () => {
     if (press?.timer !== undefined) DomHost.clearTimeout(press.timer);
@@ -125,7 +151,19 @@ export function DockDrag(props: { shell: ShellModel }) {
     });
     const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
     const def = lead ? shell.view(lead) : undefined;
-    drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged) };
+    const rect = p.source.window ? findGroup(shell.layout.value, p.source.window)?.window?.rect : undefined;
+    const window: WindowDrag | undefined =
+      p.source.window && rect
+        ? {
+            id: p.source.window,
+            start: rect,
+            dx: p.x - (boxes.main.x + rect.x),
+            dy: p.y - (boxes.main.y + rect.y),
+            step: shell.layoutStep(),
+            moved: false,
+          }
+        : undefined;
+    drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged), window };
     const o = root.getBoundingClientRect();
     const draggedGroup = dragged.kind === 'group' ? dragged.id : undefined;
     const outlines = boxes.groups.filter((g) => g.id !== draggedGroup).map((g) => g.box);
@@ -140,18 +178,26 @@ export function DockDrag(props: { shell: ShellModel }) {
       windowSize: (lead && shell.view(lead)?.size) || DefaultWindowSize,
       windowLabel: t.dockWindow,
       floatOutside: shell.dropOutside === 'float',
+      guidesOnly: !!window,
     });
+    // The first frame in the frame lane, as every one after it.
     at.x = x;
     at.y = y;
-    overlay.frame(x, y);
+    tick.offer(++ticks);
   };
 
   /** Ends a drag or a press with nothing moved. */
   const cancel = (said = false) => {
     endPress();
-    if (!drag) return;
+    const d = drag;
+    if (!d) return;
     drag = undefined;
     overlay.end();
+    // A window moved by the drag: back where it was (no step: the layout is as it was).
+    if (d.window) {
+      if (d.window.moved) shell.setWindowRect(d.window.id, d.window.start, { by: 'person' });
+      d.window.step();
+    }
     if (said) say(t.moveCancelled);
   };
 
@@ -161,12 +207,13 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (!d) return;
     at.x = x;
     at.y = y;
-    overlay.frame(x, y);
+    frame();
     const z = overlay.zone;
     const floating = overlay.floating;
     const f = overlay.float;
     drag = undefined;
     overlay.end();
+    if (d.window) return dropWindow(d, d.window, z);
     let target: DockTarget | undefined;
     let where = '';
     if (floating) {
@@ -193,6 +240,25 @@ export function DockDrag(props: { shell: ShellModel }) {
     say(t.moved(d.title, where));
     const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
     if (lead) focusView(lead);
+  };
+
+  /** A window's drop (docking L4): on a guide it docks there; elsewhere it stays where it was moved. One step. */
+  const dropWindow = (d: Drag, w: WindowDrag, z: DockZone | undefined) => {
+    try {
+      if (z && !z.refused) {
+        const lead = findGroup(shell.layout.value, w.id)?.group.active;
+        const refused = shell.moveGroup(w.id, z.target, { by: 'person' });
+        if (!refused) {
+          say(t.moved(d.title, z.label));
+          if (lead) focusView(lead);
+          return;
+        }
+      }
+      if (z?.reason) say(z.reason);
+      else if (w.moved) say(t.windowMoved(d.title));
+    } finally {
+      w.step();
+    }
   };
 
   /** The moved view has the focus in its group: its tab, its rail button, or its frame's first control. */
@@ -232,9 +298,7 @@ export function DockDrag(props: { shell: ShellModel }) {
       const source = dockSource(shell, host, target);
       // A fixed view (not chosen, docking L1) starts no drag: its press stays a click.
       if (!source || !movable(source.dragged)) return;
-      // A window's header moves its window (its own drag, shell §3.4).
-      if (source.window) return;
-      // A header's text is no selection.
+      // A header's text is no selection; a window's header is the drag's, not the window's own move (shell §3.4).
       if (source.header) e.preventDefault();
       const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
       const p: Press = { source, pointer: e.pointerId, x: e.clientX, y: e.clientY, touch };
