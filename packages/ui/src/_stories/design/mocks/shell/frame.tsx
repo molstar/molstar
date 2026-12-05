@@ -298,6 +298,13 @@ function title(shell: MockShell, ref: string) {
   return shell.views.get(ref)?.title ?? ref;
 }
 
+/** A group's name in its buttons: its active view's title (else its first's). */
+export function groupName(shell: MockShell, g: GroupValue) {
+  const views = shownViews(shell.layout.value, g);
+  const ref = g.active && views.includes(g.active) ? g.active : views[0];
+  return ref ? title(shell, ref) : g.id;
+}
+
 /** A group open: its header (tabs, fold, the view's menu), its active view's body. */
 function OpenGroup(props: { shell: MockShell; group: GroupValue }) {
   const { shell } = props;
@@ -332,7 +339,7 @@ function OpenGroup(props: { shell: MockShell; group: GroupValue }) {
           size="sm"
           variant="ghost"
           icon={foldKind(g) === 'edge' ? (g.home === 'left' ? 'chevrons-left' : 'chevrons-right') : 'chevron-down'}
-          title={`Fold ${g.id}`}
+          title={`Fold ${groupName(shell, g)}`}
           onClick={() => shell.fold(g.id)}
         />
         <Button
@@ -413,7 +420,13 @@ function FoldedHeader(props: { shell: MockShell; group: GroupValue }) {
         </span>
       ))}
       <span style="flex: 1" />
-      <Button size="sm" variant="ghost" icon="chevron-up" title={`Unfold ${g.id}`} onClick={() => shell.unfold(g.id)} />
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="chevron-up"
+        title={`Unfold ${groupName(shell, g)}`}
+        onClick={() => shell.unfold(g.id)}
+      />
     </div>
   );
 }
@@ -449,25 +462,27 @@ function HomePart(props: { shell: MockShell; home: Home }) {
       <div
         style={`${surface} ${side}: 1px solid var(--msui-line); height: 100%; display: flex; flex-direction: column;`}
       >
-        {derive(groups, (gs) => {
-          if (!gs.length) return null;
-          const l = shell.layout.value;
-          const head = gs[0];
-          if (foldKind(head) === 'edge' && head.fold) return <EdgeStrip shell={shell} groups={gs} />;
-          return gs.map((g, i) => {
-            const folded = isFolded(l, g);
-            const flex = folded ? '0 0 32px' : i > 0 ? '0 0 45%' : '1 1 0';
-            return (
-              <div
-                data-group={g.id}
-                data-fold={g.fold ?? ''}
-                style={{ flex, minHeight: '0', borderTop: i > 0 ? '1px solid var(--msui-line)' : '' }}
-              >
-                {folded ? <FoldedHeader shell={shell} group={g} /> : <OpenGroup shell={shell} group={g} />}
-              </div>
-            );
-          });
-        })}
+        <Show when={groups}>
+          {(gs) => {
+            if (!gs.length) return null;
+            const l = shell.layout.value;
+            const head = gs[0];
+            if (foldKind(head) === 'edge' && head.fold) return <EdgeStrip shell={shell} groups={gs} />;
+            return gs.map((g, i) => {
+              const folded = isFolded(l, g);
+              const flex = folded ? '0 0 32px' : i > 0 ? '0 0 45%' : '1 1 0';
+              return (
+                <div
+                  data-group={g.id}
+                  data-fold={g.fold ?? ''}
+                  style={{ flex, minHeight: '0', borderTop: i > 0 ? '1px solid var(--msui-line)' : '' }}
+                >
+                  {folded ? <FoldedHeader shell={shell} group={g} /> : <OpenGroup shell={shell} group={g} />}
+                </div>
+              );
+            });
+          }}
+        </Show>
       </div>
     </div>
   );
