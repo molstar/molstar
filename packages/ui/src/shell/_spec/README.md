@@ -222,17 +222,17 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   too and says where the view may not go: `float`, `region`, `docked` false; `join: false`, it stands alone: never
   shares a group, neither joining one nor taken in, the bottom edge onto a group included; `homes`, the edge containers
   it may be docked in); `ShellOptions.locked`, `ShellModel.locked` (a settable state: the layout fixed for the person).
-  `mayMove(ref, ignoreLock?)`: the person may move it (not locked unless `ignoreLock`, chosen). **Whose moves they govern**: `chosen` and `locked` the
-  person's operations only, and each operation says whose it is: `{ by: 'person' }` from every control (a menu row, a
-  frame's, a pane's or a window's ✕, a view's own `ctx.close`, a rail or tab press, the rail's overflow and its show and
-  hide, a splitter, a window's title and grips, a command the person runs); left out, the app's. No mode: an app's call
-  made while a person's gesture is held or from inside a person's act is the app's. So an app's own command that splits
-  its canvas works on a view the person cannot move; a view's `moves` object holds for every move, the app's too. The
-  lock also refuses the person's resizes (a splitter, a fit), a window's drag, the grid and a reset; showing, closing,
-  folding and the rail stay the person's. A target a view may not take is never offered (the menus run `moveTarget` per
-  row). Why the default: an app's frame is its own design; the few views a person arranges opt in. Why no mode: a mode
-  read from the model leaks into whatever runs while it is set (an app's move refused, or taken into the person's undo
-  step).
+  `mayMove(ref, ignoreLock?)`: the person may move it (not locked unless `ignoreLock`, chosen). **Whose moves they
+  govern**: `chosen` and `locked` the person's operations only, and each operation says whose it is: `{ by: 'person' }`
+  from every control (a menu row, a frame's, a pane's or a window's ✕, a view's own `ctx.close`, a rail or tab press,
+  the rail's overflow and its show and hide, a splitter, a window's title and grips, a command the person runs); left
+  out, the app's. No mode: an app's call made while a person's gesture is held or from inside a person's act is the
+  app's. So an app's own command that splits its canvas works on a view the person cannot move; a view's `moves` object
+  holds for every move, the app's too. The lock also refuses the person's resizes (a splitter, a fit), a window's drag,
+  the grid and a reset; showing, closing, folding and the rail stay the person's. A target a view may not take is never
+  offered (the menus run `moveTarget` per row). Why the default: an app's frame is its own design; the few views a
+  person arranges opt in. Why no mode: a mode read from the model leaks into whatever runs while it is set (an app's
+  move refused, or taken into the person's undo step).
 - **Undo** (`undoLayout()`, `canUndoLayout`, `view.undo-layout`): the last `layoutUndoDepth` (default 20, 0 none) layout
   values the person's acts wrote, each operation `by: 'person'` one step (a move, a close, a fold, a put back, a
   resize), and a gesture over time one step at its end (`layoutStep()`, its commit: a splitter's or a window's drag, a ✕
@@ -448,11 +448,11 @@ keeps its state (a canvas is not rebuilt).
   folding.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
   `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a window's header (its window:
-  §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Under `locked` a
-  chosen view's press, moved past the slop (or held, on touch), starts nothing and says `layoutLocked` once in the
-  polite status; a fixed view (not chosen) says nothing: it is the app's frame. Not a header's
-  buttons or fields. A tab, a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads
-  it. Why: titles repeat (two instances, two views of one name), and a badge changes the name.
+  §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Under `locked`
+  a chosen view's press, moved past the slop (or held, on touch), starts nothing and says `layoutLocked` once in the
+  polite status; a fixed view (not chosen) says nothing: it is the app's frame. Not a header's buttons or fields. A tab,
+  a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads it. Why: titles repeat (two
+  instances, two views of one name), and a badge changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
   over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. A view
@@ -506,11 +506,11 @@ keeps its state (a canvas is not rebuilt).
   edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
   the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
   overlay.
-- **The rail's toggle** (`railToggle` prop, default on): a Hide button (the eye-off icon, never the fold's chevrons: "Hide the rail and the views beside it") ends the rail's foot; with
-  `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
-  top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in compact) shows them again. Why the words: v5's
-  `showControls` (the author, 2026-11-30). The same in embedded, where the rail starts hidden. Showing a view of the
-  rail group shows the rail too.
+- **The rail's toggle** (`railToggle` prop, default on): a Hide button (the eye-off icon, never the fold's chevrons:
+  "Hide the rail and the views beside it") ends the rail's foot; with `layout.rail` false the rail and every group of
+  the right column are gone, and a star button in the main area's top-right corner (`RailToggle` in `MainCorner`, "Show
+  controls", not in compact) shows them again. Why the words: v5's `showControls` (the author, 2026-11-30). The same in
+  embedded, where the rail starts hidden. Showing a view of the rail group shows the rail too.
 
 ### 3.3 Docked groups and splitters
 
@@ -547,8 +547,8 @@ keeps its state (a canvas is not rebuilt).
   last two not while locked), and Put back › (every hidden view; last, from every frame). Its layout rows show only
   where the person may move the view there (`mayMove` and the view's `moves`: a target never offered rather than
   refused); under `locked` a chosen view's menu has one greyed row, "The layout is locked", in their place (a fixed
-  view's menu: silent); every row is the person's (`by: 'person'`, one undo step). A tab's and a rail button's menu (`railMenu`), a
-  lone view's header's and a pane's (`paneMenu`) carry the same rows.
+  view's menu: silent); every row is the person's (`by: 'person'`, one undo step). A tab's and a rail button's menu
+  (`railMenu`), a lone view's header's and a pane's (`paneMenu`) carry the same rows.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
@@ -807,16 +807,17 @@ person's.
   (`aria-haspopup="menu"`).
 - **Move to ›** (docking L5; the drag's keyboard way): in every view menu (⋯, a tab's or a rail button's context menu or
   Shift+F10, a lone view's header) and `view.move`. Its rows, from the drag's zones read when the menu opens, in the
-  drag's words: the shell's edges ("New group in the left column" when the column is there, "New column at the left" when not; "Join the bottom group" onto its one group, "New group in the bottom" beside several, "New group at the bottom" when none), the rail ("Into the rail, at the end"), each group (Join
-  Notes; Beside Notes › its splits; Out of its group › for the view's own group when it holds others), Beside the
-  content › its sides, Window. A place a rule forbids is greyed with its reason (`cannotMove`, `standsAlone`, a group
-  too small; every refused zone has one, in the row and the drag's pill), one that changes nothing is not listed; none for a view the person may not move (a fixed one); while locked, the menu's one greyed `layoutLocked` row
-  stands for them.
-  The arrows move between rows, → or Enter opens a submenu, ← or Escape closes it; the row the pointer or the keys rest
-  on shows the drag's preview and label (the menu's `onActive`, which returns what ends the preview: the next row, the
-  menu closing); a click or Enter moves the view (the person's, one undo step; the status says where, the view focused),
-  Escape closes with nothing moved and no preview left. Why: a drag has no keyboard way, and a list says every place in
-  words (WCAG 2.5.7).
+  drag's words: the shell's edges ("New group in the left column" when the column is there, "New column at the left"
+  when not; "Join the bottom group" onto its one group, "New group in the bottom" beside several, "New group at the
+  bottom" when none), the rail ("Into the rail, at the end"), each group (Join Notes; Beside Notes › its splits; Out of
+  its group › for the view's own group when it holds others), Beside the content › its sides, Window. A place a rule
+  forbids is greyed with its reason (`cannotMove`, `standsAlone`, a group too small; every refused zone has one, in the
+  row and the drag's pill), one that changes nothing is not listed; none for a view the person may not move (a fixed
+  one); while locked, the menu's one greyed `layoutLocked` row stands for them. The arrows move between rows, → or Enter
+  opens a submenu, ← or Escape closes it; the row the pointer or the keys rest on shows the drag's preview and label
+  (the menu's `onActive`, which returns what ends the preview: the next row, the menu closing); a click or Enter moves
+  the view (the person's, one undo step; the status says where, the view focused), Escape closes with nothing moved and
+  no preview left. Why: a drag has no keyboard way, and a list says every place in words (WCAG 2.5.7).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it
   was opened from); closing a window returns it to the main area.
 
@@ -843,10 +844,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `badged(title, count)`.
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,
   `float`, `splitBelow`, `splitRight`, `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`,
-  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `besideMain`, `belowMain`, `aboveMain`,
-  `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`,
-  `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`,
-  `moveBesideContent`.
+  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `besideMain`, `belowMain`,
+  `aboveMain`, `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11):
+  `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"),
+  `moveOutOfGroup`, `moveBesideContent`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
@@ -858,8 +859,9 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `layoutUnchanged`; `undoLayout`, `layoutUndoneMessage`, `nothingToUndo`; `moveViewTitle`, `noSuchPlace`.
 - **The drag's targets** (§3.10; Move to's rows are the same words): `dockSplit`, `dockJoin`, `dockJoinBefore`,
   `dockRail`, `dockRailBefore`, `dockEdge`, `dockContent`, `dockWindow`; a dragged group `dockGroup` ("Files and 2
-  more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`, `standsAlone`,
-  `layoutLocked`: every refused zone carries one); and what a drop says: `moved`, `windowMoved`, `moveCancelled`, `dockNowhere`.
+  more"); `dockTooSmall`, `dockUnchanged(title)`, `dockNoSplit` (a refused zone's reasons beside `cannotMove`,
+  `standsAlone`, `layoutLocked`: every refused zone carries one); and what a drop says: `moved`, `windowMoved`,
+  `moveCancelled`, `dockNowhere`.
 
 ## 7. Configuration
 

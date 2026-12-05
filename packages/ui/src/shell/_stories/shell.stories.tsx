@@ -86,7 +86,7 @@ export const Edges = shellStory({
 
 /**
  * Chosen views (docking L1, the default `moves: 'chosen'`): only Inspect opts in; Layers' menu (right-click its header)
- * has no Float, Dock or Beside the main view; Inspect's has them. Locked: no layout row at all.
+ * has no Float, Dock or Beside the main view; Inspect's has them. Locked: one greyed row, "The layout is locked".
  */
 export const ChosenViews = shellStory({
   moves: 'chosen',
@@ -97,7 +97,7 @@ export const ChosenViews = shellStory({
   },
 });
 
-/** The layout locked (`ShellOptions.locked`): ✕ and the rail's folds still work; no layout row, no reset, no undo. */
+/** The layout locked (`ShellOptions.locked`): ✕ and the rail's folds still work; no layout row, no reset, no undo; a drag says it is locked. */
 export const Locked = shellStory({ locked: true, setup: (s) => s.show('layers') });
 
 /**
@@ -115,7 +115,7 @@ export const ClosedInPlace = shellStory({
 });
 
 /**
- * Undo (docking L2): Inspect floated and Layers docked at the left by the person; the rail's Undo (an app's
+ * Undo (docking L2): Inspect floated and Layers docked at the left by the person; the rail's Undo (or the shell's
  * `view.undo-layout`, ⌥⌘Z) takes each back, one a press.
  */
 export const UndoLayout = shellStory({
