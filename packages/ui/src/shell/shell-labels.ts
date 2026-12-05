@@ -242,7 +242,7 @@ export const DefaultShellLabels: ShellLabels = {
   arrangeGrid: 'Arrange as a grid',
   closePane: 'Close',
   cannotMove: (title) => `${title} cannot go there`,
-  standsAlone: (title) => `${title} stands alone`,
+  standsAlone: (title) => `${title} keeps a group of its own`,
   layoutLocked: 'The layout is locked',
   cannotRemove: (title) => `${title} cannot be removed`,
   commandCategory: 'View',

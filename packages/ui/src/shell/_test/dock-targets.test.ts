@@ -196,7 +196,7 @@ describe('dockTargets', () => {
   it('refuses a join a view that stands alone refuses, both ways', () => {
     const alone = zonesOf(files, { files: { join: false } }).zones;
     expect(alone.find((z) => z.label === 'Into the rail, at the end')?.refused).toBe('standsAlone');
-    expect(alone.find((z) => z.label === 'Into the rail, at the end')?.reason).toBe('Files stands alone');
+    expect(alone.find((z) => z.label === 'Into the rail, at the end')?.reason).toBe('Files keeps a group of its own');
     const taken = zonesOf({ kind: 'view', ref: 'outline' }, { files: { join: false } }).zones;
     expect(taken.find((z) => z.label === 'Join Files')?.refused).toBe('standsAlone');
   });

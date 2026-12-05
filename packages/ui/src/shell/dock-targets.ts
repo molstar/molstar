@@ -98,7 +98,7 @@ export interface DockZone {
   readonly label: string;
   /** Offered but refused: greyed, `no-drop`, no preview. */
   readonly refused?: DockRefusal;
-  /** The refusal's words, always with a refusal ("Plot stands alone"). */
+  /** The refusal's words, always with a refusal ("Plot keeps a group of its own"). */
   readonly reason?: string;
   /** The hit order (`DockRank`). */
   readonly rank: number;
