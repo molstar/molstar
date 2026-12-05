@@ -1,0 +1,172 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, State } from '@molstar/core/reactive';
+import { openContextMenu } from '../components/context-menu/context-menu.js';
+import { Icon } from '../components/icon/icon.js';
+import { effect, For, Show } from '../dom/index.js';
+import { classes } from './_generated/shell.module.css.js';
+import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
+import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
+import { KeptFrame } from './layer-hosts.js';
+import { menuRoot, shownViews, activeOf } from './view-helpers.js';
+import { ViewBodies } from './view-bodies.js';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Compact
+
+/**
+ * Compact (shell §3.7): the main area (its region's panes and top kept where they are) over a bottom sheet; the sheet
+ * shows the card, else the view picked last: a window's (a window is a card here) or one docked beside the main area;
+ * its bar holds those docked views marked `compactBar` and More (the rest).
+ */
+export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLElement }) {
+  const { shell } = props;
+  // The groups docked beside the main area: the region's and its top's views stay in the main area (their bodies are
+  // the panes').
+  const sideGroups = (l: ShellLayout) => {
+    const ix = layoutIndex(l);
+    return ix.docked.filter((g) => !ix.regionGroups.has(g.id));
+  };
+  const all = derive([shell.layout, shell.absent, shell.views], (l) =>
+    sideGroups(l).flatMap((g) => shownViews(shell, g)),
+  );
+  // What the sheet shows (besides a card): the view picked last, from the bar, More, a `show`, a window opened or
+  // raised. Not an order of kinds: with a window open, a docked view picked from the bar still shows.
+  const topWindow = derive(shell.layout, (l) => {
+    const top = stacked(l).at(-1);
+    return top ? activeOf(shell, top.group) : undefined;
+  });
+  const openDocked = derive(shell.layout, (l) =>
+    sideGroups(l)
+      .map((g) => (g.collapsed ? '' : (activeOf(shell, g) ?? '')))
+      .join('|'),
+  );
+  const picked = new State<ViewRef | undefined>(topWindow.value ?? openDocked.value.split('|').find((r) => r));
+  // A window opened or raised, a docked view shown (its group opened, or another of it activated): that is picked.
+  effect(topWindow, (ref) => {
+    if (ref) picked.set(ref);
+  });
+  let lastOpen = openDocked.value.split('|');
+  effect(openDocked, (key) => {
+    const now = key.split('|');
+    const changed = now.find((r, i) => r && r !== lastOpen[i]);
+    lastOpen = now;
+    if (changed) picked.set(changed);
+  });
+  const shown = derive([shell.layout, shell.card, shell.absent, shell.views, picked], (l, card, _a, _v, ref) => {
+    if (card) return { ref: card.ref, kind: 'card' as const };
+    if (!ref || !shell.shows(ref)) return undefined;
+    const place = findView(l, ref);
+    // A pane (in the main area's region or on its top) shows there, not in the sheet.
+    if (!place || (!place.window && inRegion(l, place.group.id))) return undefined;
+    return { ref, kind: place.window ? ('window' as const) : ('docked' as const) };
+  });
+  const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
+  let moreButton!: HTMLElement;
+  const bar = derive(all, (refs) => ({
+    buttons: refs.filter((r) => shell.view(r)?.compactBar),
+    more: refs.filter((r) => !shell.view(r)?.compactBar),
+  }));
+  return (
+    <div class={classes.compact}>
+      {props.main}
+      {/* the controls hidden (the rail, shell §3.7): the sheet and its bar too, the rail's toggle brings them back */}
+      <div
+        class={classes.sheet}
+        data-open={derive(key, (k) => String(!!k))}
+        data-tip-edge=""
+        hidden={derive(shell.railShown, (r) => !r)}
+      >
+        <div class={classes.sheetContent} hidden={derive(key, (k) => !k)}>
+          <Show when={key}>
+            {() => {
+              const s = shown.value!;
+              return (
+                <KeptFrame
+                  shell={shell}
+                  bodies={props.bodies}
+                  ref={s.ref}
+                  placement="sheet"
+                  onClose={
+                    s.kind === 'card'
+                      ? () => shell.close(s.ref)
+                      : s.kind === 'window'
+                        ? () => {
+                            picked.set(undefined);
+                            shell.close(s.ref);
+                          }
+                        : () => picked.set(undefined)
+                  }
+                />
+              );
+            }}
+          </Show>
+        </div>
+        <div class={classes.sheetBar}>
+          <div class={classes.sheetTabs} role="tablist" aria-label={shell.labels.compactBar} data-msui-region="">
+            <For each={derive(bar, (b) => b.buttons)} by={(r) => r}>
+              {(ref) => {
+                const def = shell.view(ref)!;
+                return (
+                  <button
+                    type="button"
+                    role="tab"
+                    class={classes.sheetButton}
+                    aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}
+                    onClick={() => {
+                      // The picked one again: the sheet closes; another: it shows.
+                      if (picked.value === ref && shown.value?.kind !== 'card') return picked.set(undefined);
+                      shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                      picked.set(ref);
+                    }}
+                  >
+                    <Icon name={def.icon} />
+                    <span>{def.title}</span>
+                  </button>
+                );
+              }}
+            </For>
+          </div>
+          <Show when={derive(bar, (b) => b.more.length > 0)}>
+            {() => (
+              <button
+                type="button"
+                class={classes.sheetButton}
+                aria-haspopup="menu"
+                ref={(el: HTMLElement) => (moreButton = el)}
+                onClick={() => {
+                  const r = moreButton.getBoundingClientRect();
+                  openContextMenu(
+                    menuRoot(moreButton),
+                    { x: r.left, y: r.top },
+                    bar.value.more.map((ref) => {
+                      const def = shell.view(ref)!;
+                      return {
+                        id: ref,
+                        label: def.title,
+                        icon: def.icon,
+                        run: () => {
+                          shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                          picked.set(ref);
+                        },
+                      };
+                    }),
+                  );
+                }}
+              >
+                <Icon name="ellipsis" />
+                <span>{shell.labels.more}</span>
+              </button>
+            )}
+          </Show>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,249 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Button } from '../components/button/button.js';
+import { openContextMenu, openMenuBeside } from '../components/context-menu/context-menu.js';
+import { Icon, type IconRef } from '../components/icon/icon.js';
+import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
+import { classes } from './_generated/shell.module.css.js';
+import { railGroup } from './layout.js';
+import { fitRail, type RailEntry, railEntries } from './rail.js';
+import { type RailItem, type ShellModel } from './shell-model.js';
+import { railMenu } from './view-menu.js';
+import { groupNode } from './dock-tree.js';
+import { menuRoot, shownViews, activeOf, sameEntries } from './view-helpers.js';
+
+/**
+ * The rail (shell §3.2): the rail group's views as a vertical tab list (head, strip, foot), the app's rail items by group,
+ * at the shell's right edge, full height. Its buttons step down with the shell's height; what does not fit goes under
+ * More. A press on the open view's button folds the column; a button's context menu (or Shift+F10) hides it, shows a
+ * hidden one, resets the layout.
+ */
+export function Rail(props: { shell: ShellModel; hideable: boolean }) {
+  const { shell } = props;
+  const t = shell.labels;
+  const height = new State(0);
+  const railNode = groupNode(shell, railGroup);
+  // The rail's buttons, a new list only when they change (not at each layout write: a drag's sizes, a window's move).
+  const entries = derive(
+    [railNode, shell.absent, shell.views, shell.railItems, shell.hiddenViews],
+    (g, absent, _, items) => {
+      const views = shownViews(shell, g).map((ref) => ({ ref, def: shell.view(ref)! }));
+      const tools = items.filter((i) => !absent.has(`item:${i.id}`));
+      return railEntries(views, tools);
+    },
+    sameEntries,
+  );
+  // A button is its entry's id and what it shows (a view's def, an item): a view registered anew under its id (another
+  // title or icon) is a new button.
+  const versions = new WeakMap<object, number>();
+  let version = 0;
+  const entryKey = (e: RailEntry) => {
+    const o = e.view?.def ?? e.item!;
+    let v = versions.get(o);
+    if (v === undefined) versions.set(o, (v = ++version));
+    return `${e.id}|${v}`;
+  };
+  const fit = derive(
+    [entries, height],
+    (e, h) => fitRail(e, h),
+    (a, b) => a.step === b.step && a.hidden.size === b.hidden.size && [...a.hidden].every((id) => b.hidden.has(id)),
+  );
+  const active = derive([railNode, shell.absent, shell.views, shell.hiddenViews], (g) =>
+    g && !g.collapsed ? activeOf(shell, g) : undefined,
+  );
+  const rail = (<nav class={classes.rail} aria-label={t.rail} data-msui-region="" />) as HTMLElement;
+  observeResize(rail, () => {
+    const h = Math.round(rail.clientHeight);
+    if (h !== height.value) height.set(h);
+  });
+  rovingFocus(rail, { items: '[data-rail-button]', axis: 'vertical', attributes: ['aria-selected'] });
+  const section = (name: string) => (es: readonly RailEntry[]) => es.filter((e) => e.section === name);
+  // A rail item's press: its `run`, else its menu beside the button (aria-expanded while open).
+  const press = (item: RailItem, anchor: Element) => {
+    if (item.run) return item.run(anchor);
+    if (!item.menu) return;
+    anchor.setAttribute('aria-expanded', 'true');
+    openMenuBeside(menuRoot(rail), anchor, item.menu(), 'left', () => anchor.setAttribute('aria-expanded', 'false'));
+  };
+  const button = (e: RailEntry) => {
+    if (e.view) {
+      const { ref, def } = e.view;
+      const el = (
+        <button
+          type="button"
+          role="tab"
+          class={classes.railButton}
+          data-rail-button=""
+          data-tip-side="left"
+          aria-label={def.title}
+          data-tip={def.title}
+          onClick={() => shell.select(ref)}
+          onContextMenu={(ev: MouseEvent) => {
+            ev.preventDefault();
+            openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref));
+          }}
+          onKeyDown={(ev: KeyboardEvent) => {
+            if ((ev.key === 'F10' && ev.shiftKey) || ev.key === 'ContextMenu') {
+              ev.preventDefault();
+              const r = (ev.currentTarget as Element).getBoundingClientRect();
+              openContextMenu(menuRoot(rail), { x: r.left, y: r.bottom }, railMenu(shell, ref));
+            }
+          }}
+        >
+          <Icon name={def.icon} />
+        </button>
+      ) as HTMLElement;
+      watch([active, fit], () => {
+        setAttr(el, 'aria-selected', String(active.value === ref));
+        setAttr(el, 'hidden', fit.value.hidden.has(e.id));
+      });
+      return el;
+    }
+    const item = e.item!;
+    const el = (
+      <button
+        type="button"
+        class={classes.railButton}
+        data-rail-button=""
+        data-tip-side="left"
+        data-captioned={item.caption ? '' : undefined}
+        aria-label={item.title}
+        data-tip={item.title}
+        aria-haspopup={item.menu && !item.run ? 'menu' : undefined}
+        onClick={(ev: MouseEvent) => press(item, ev.currentTarget as Element)}
+      >
+        <Icon name={item.icon} />
+        {item.caption ? <span class={classes.railCaption}>{item.caption}</span> : null}
+      </button>
+    ) as HTMLElement;
+    watch([fit], () => setAttr(el, 'hidden', fit.value.hidden.has(e.id)));
+    if (item.pressed) watch([item.pressed], () => setAttr(el, 'aria-pressed', String(!!item.pressed!.value)));
+    return el;
+  };
+  const run = (name: string, tablist = false) => {
+    const list = derive(entries, section(name), sameEntries);
+    // A section whose buttons are all under More draws nothing (no hairline of its own).
+    const any = derive([list, fit], (l, f) => l.some((e) => !f.hidden.has(e.id)));
+    return (
+      <Show when={any}>
+        {() => (
+          <div
+            class={classes.railSection}
+            role={tablist ? 'tablist' : 'group'}
+            data-rail-section={name}
+            aria-orientation={tablist ? 'vertical' : undefined}
+            // Named for people (its views, or tools), not by its internal section (`head`, `group:app`).
+            aria-label={tablist ? shell.labels.railViews : shell.labels.railTools}
+          >
+            <For each={list} by={entryKey}>
+              {(e) => button(e)}
+            </For>
+          </div>
+        )}
+      </Show>
+    );
+  };
+  const groupsOf = derive(entries, (es) => [
+    ...new Set(es.filter((e) => e.section.startsWith('group:')).map((e) => e.section)),
+  ]);
+  let moreButton!: HTMLElement;
+  const overflow = derive([entries, fit], (es, f) => es.filter((e) => f.hidden.has(e.id)));
+  rail.append(
+    (
+      <>
+        {run('head', true)}
+        {run('strip', true)}
+        <For each={groupsOf} by={(g) => g}>
+          {(g) => run(g)}
+        </For>
+        <div class={classes.railFoot}>
+          <Show when={derive(overflow, (o) => o.length > 0)}>
+            {() => (
+              <div class={classes.railSection}>
+                <button
+                  type="button"
+                  class={classes.railButton}
+                  data-rail-button=""
+                  data-tip-side="left"
+                  aria-label={t.more}
+                  data-tip={t.more}
+                  aria-haspopup="menu"
+                  ref={(el: HTMLElement) => (moreButton = el)}
+                  onClick={() => {
+                    openMenuBeside(
+                      menuRoot(rail),
+                      moreButton,
+                      overflow.value.map((e) => ({
+                        id: e.id,
+                        label: e.view ? e.view.def.title : e.item!.title,
+                        icon: e.view ? e.view.def.icon : e.item!.icon,
+                        run: () => (e.view ? shell.select(e.view.ref) : press(e.item!, moreButton)),
+                      })),
+                    );
+                  }}
+                >
+                  <Icon name="ellipsis" />
+                </button>
+              </div>
+            )}
+          </Show>
+          {run('foot', true)}
+          {run('tools')}
+          {props.hideable ? (
+            <div class={classes.railSection}>
+              <button
+                type="button"
+                class={classes.railButton}
+                data-rail-button=""
+                data-tip-side="left"
+                aria-label={t.hideViews}
+                data-tip={t.hideViews}
+                onClick={() => shell.toggleRail(false)}
+              >
+                <Icon name="chevrons-right" />
+              </button>
+            </div>
+          ) : null}
+          {run('corner')}
+        </div>
+      </>
+    ) as Node,
+  );
+  return rail;
+}
+
+/**
+ * The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again (compact:
+ * the sheet's bar).
+ */
+export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon?: IconRef }) {
+  const { shell } = props;
+  // The app's Home (its view at the rail's head, shell › 1): the mark that brings its rail back; else the Mol* star.
+  const icon = derive(
+    shell.views,
+    (vs) => props.icon ?? [...vs.values()].find((v) => v.place === 'head')?.icon ?? ('molstar' as IconRef),
+  );
+  // compact too: the bar hidden with the rail (v5's hidden controls), this is how they come back
+  const shown = derive([shell.railShown, shell.expanded], (r, e) => !r && !e);
+  return (
+    <Show when={shown}>
+      {() => (
+        <div class={classes.railToggle}>
+          <Button
+            variant="ghost"
+            icon={derive(icon, (i) => <Icon name={i} />)}
+            title={shell.labels.showViews}
+            onClick={() => shell.toggleRail(true)}
+          />
+        </div>
+      )}
+    </Show>
+  );
+}

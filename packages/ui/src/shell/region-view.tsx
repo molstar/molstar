@@ -1,0 +1,183 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive } from '@molstar/core/reactive';
+import { on, Show, setAttr, watch } from '../dom/index.js';
+import { classes } from './_generated/shell.module.css.js';
+import { TopGroup, findGroup, findView, layoutIndex, mainNode } from './layout.js';
+import { type ShellModel } from './shell-model.js';
+import { paneMenu } from './view-menu.js';
+import { DockTree, groupNode, shownState, Tabs } from './dock-tree.js';
+import { KeptFrame } from './layer-hosts.js';
+import { holds, activeOf } from './view-helpers.js';
+import { ViewBodies } from './view-bodies.js';
+
+/**
+ * The main area's region (shell §2.1): the app's content and the views docked beside it, one tree of the same groups,
+ * splits and splitters as the shell's. Its panes: the pane a person works in is the shell's active pane (a press, the
+ * focus), marked while there are several; a maximized pane shows alone, the rest away and paused, Escape back.
+ */
+export function Region(props: {
+  shell: ShellModel;
+  bodies: ViewBodies;
+  content: HTMLElement;
+  /** Which panes are peers for the active pane's mark; none: no mark. */
+  mark: ((pane: string) => boolean) | undefined;
+}) {
+  const { shell, bodies } = props;
+  // The region's node shown alone: the maximized pane's, when it is the region's (a window's comes out over it
+  // instead).
+  const alone = (): string | undefined => {
+    const m = shell.maximized.value;
+    return m && shell.paneNode(m);
+  };
+  // Several panes shown (the model's: of the panes that show; a maximized one shows alone, no mark of being active).
+  const several = derive(shell.paneStatus('content'), (s) => s.several);
+  const marked = derive([shell.activePane, shell.layout], (p) => shell.paneNode(p));
+  // The shell's own mark of the active pane (several panes); what a pane shows on its status is the pane's (`ctx.pane`).
+  // Written as either changes and after each rebuild (the panes' wrappers are new then).
+  const peer = props.mark;
+  const paneIdOf = (el: Element): string | undefined => {
+    const id = el.getAttribute('data-pane')!;
+    return id === 'content' ? id : activeOf(shell, findGroup(shell.layout.value, id)?.group);
+  };
+  const mark = (host: HTMLElement) => {
+    const els = [...host.querySelectorAll<HTMLElement>('[data-pane]')];
+    // The peers on screen (a node away while one is maximized, or hidden, is not); the mark while two or more show.
+    const peers = peer && several.value ? els.filter((el) => !el.closest('[hidden]') && peer(paneIdOf(el) ?? '')) : [];
+    const on = peers.length >= 2;
+    for (const el of els)
+      setAttr(el, 'data-active', on && peers.includes(el) && el.getAttribute('data-pane') === marked.value);
+  };
+  const tree = DockTree({
+    shell,
+    bodies,
+    leaf: 'content',
+    leafEl: props.content,
+    rootOf: (l) => mainNode(l).root ?? { kind: 'content', id: 'content' },
+    // Maximized (shell §2.1): only that pane and what holds it.
+    away: (l, n) => {
+      const m = alone();
+      return !!m && !!mainNode(l).root && !holds(layoutIndex(l), n, m);
+    },
+    sources: [shell.maximized],
+    motion: false,
+    onBuild: mark,
+  });
+  tree.classList.add(classes.region);
+  watch([several], () => setAttr(tree, 'data-panes', several.value));
+  // The pane under a press or the focus is the active one.
+  const paneOf = (target: EventTarget | null): string | undefined => {
+    // A splitter is the layout's, not the pane's it sits in: pressing, focusing or hovering it changes no pane.
+    if ((target as Element | null)?.closest?.('[role="separator"]')) return undefined;
+    const node = (target as Element | null)?.closest?.('[data-pane]');
+    if (!node || !tree.contains(node)) return undefined;
+    const id = node.getAttribute('data-pane')!;
+    if (id === 'content') return id;
+    return activeOf(shell, findGroup(shell.layout.value, id)?.group);
+  };
+  const activate = (e: Event) => {
+    const pane = paneOf(e.target);
+    if (pane) shell.setActivePane(pane);
+  };
+  on(tree, 'pointerdown', activate, { capture: true });
+  // The pane's status (shell §2.1): the view feeds the model where the pointer and the focus are.
+  on(tree, 'focusin', (e: Event) => {
+    activate(e);
+    shell.setPaneFocused(paneOf(e.target));
+  });
+  on(tree, 'focusout', (e: FocusEvent) => {
+    if (!paneOf(e.relatedTarget)) shell.setPaneFocused(undefined);
+  });
+  on(tree, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
+  on(tree, 'pointerleave', () => shell.setPaneHovered(undefined));
+  watch([marked, several], () => mark(tree));
+  return tree;
+}
+
+/**
+ * The top overlay (shell §2.1): the views the layout puts on the top of the main area's content, for the app to place
+ * (`main`'s `top`: a stage's band slot). The active one's body, no header (its tabs when there are several).
+ */
+export function TopOverlay(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell, bodies } = props;
+  const state = shownState(
+    shell,
+    groupNode(shell, (l) => mainNode(l).top),
+  );
+  const key = derive(state, (s) => `${s.active}|${s.views.join(',')}`);
+  return (
+    <div class={classes.topOverlay} data-group={TopGroup} data-msui-region="">
+      <Show when={key}>
+        {() => {
+          const s = state.value;
+          if (!s.active) return null;
+          const tabs =
+            s.views.length > 1 ? (
+              <Tabs shell={shell} views={s.views} active={s.active} menu={(r) => paneMenu(shell, r)} />
+            ) : undefined;
+          return (
+            <KeptFrame
+              shell={shell}
+              bodies={bodies}
+              ref={s.active}
+              placement="top"
+              head={tabs ? 'header' : 'none'}
+              tabs={tabs}
+              onClose={() => shell.close(s.active!)}
+              menu={() => paneMenu(shell, s.active!)}
+            />
+          );
+        }}
+      </Show>
+    </div>
+  );
+}
+
+/**
+ * A window's pane maximized (shell §2.1): its body out of the window, over the main area (the shell's chrome stays),
+ * its frame without a header for a stage (a panel keeps its header, its ✕ shows every pane again); back in its window
+ * after.
+ */
+export function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell, bodies } = props;
+  const windowed = derive([shell.maximized, shell.layout], (m, l) => (m && findView(l, m)?.window ? m : undefined));
+  return (
+    <Show when={windowed}>
+      {(ref) => (
+        <div
+          class={classes.maximizedPane}
+          data-maximized-pane={ref}
+          ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+        >
+          <KeptFrame
+            shell={shell}
+            bodies={bodies}
+            ref={ref}
+            placement="stage"
+            head={shell.view(ref)?.canvas ? 'none' : 'header'}
+            onClose={() => shell.maximize(undefined)}
+          />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * A pane's hover and focus outside the region (a window's view, a window's pane maximized), fed to the model as the
+ * region's are (shell §2.1): the pointer over `el`, the focus in it.
+ */
+export function paneInputs(shell: ShellModel, el: HTMLElement, pane: () => string | undefined): void {
+  on(el, 'pointerover', () => shell.setPaneHovered(pane()));
+  on(el, 'pointerleave', () => shell.setPaneHovered(undefined));
+  on(el, 'focusin', () => shell.setPaneFocused(pane()));
+  on(el, 'focusout', (e: FocusEvent) => {
+    if (!el.contains(e.relatedTarget as Node | null)) shell.setPaneFocused(undefined);
+  });
+}

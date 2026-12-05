@@ -1,0 +1,218 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { dismissable } from '../components/popover/dismiss.js';
+import { bindCardWidth } from './card-width.js';
+import {
+  type Child,
+  deepActiveElement,
+  focusables,
+  focusedByKeyboard,
+  onActive,
+  onCleanup,
+  rememberFocus,
+  Show,
+  trapTab,
+  watch,
+} from '../dom/index.js';
+import { classes } from './_generated/shell.module.css.js';
+import { type ViewRef } from './layout.js';
+import { type ShellModel, type ViewPlacement } from './shell-model.js';
+import { ViewFrame, type ViewFrameProps } from './view-frame.js';
+import { viewMenu } from './view-menu.js';
+import { ViewBodies } from './view-bodies.js';
+
+/**
+ * Where the focus goes when a layer opens (shell §4, WAI-ARIA dialog): the first control of its content, never its
+ * header's (its ✕ would be pressed by the next Enter; a modal's content puts its least destructive action first). With
+ * `content: false` (a card opened by a press, not from the keyboard) or no control in the content, the layer itself
+ * (no ring: nothing was chosen).
+ */
+export function focusInitial(layer: HTMLElement, content: boolean): void {
+  const body = layer.querySelector('[data-msui-view] > :not(header)');
+  const first = content && body ? focusables(body)[0] : undefined;
+  if (first) {
+    first.focus({ preventScroll: true });
+    return;
+  }
+  if (!layer.hasAttribute('tabindex')) layer.tabIndex = -1;
+  layer.focus({ preventScroll: true });
+}
+
+/** A frame showing `ref`'s kept body (the body taken while it renders, given back when it goes). */
+export function KeptFrame(props: {
+  shell: ShellModel;
+  bodies: ViewBodies;
+  ref: ViewRef;
+  placement: ViewPlacement;
+  head?: 'rail' | 'header' | 'none';
+  tabs?: Child;
+  menu?: () => ReturnType<typeof viewMenu>;
+  onClose?: () => void;
+  back?: ViewFrameProps['back'];
+  headerRef?: (el: HTMLElement) => void;
+  /** While false, the body is hidden and paused, the header stays (a folded tab group). */
+  open?: ReadonlyState<boolean>;
+}) {
+  const def = props.shell.view(props.ref);
+  if (!def) return null;
+  const token = {};
+  const body = props.bodies.take(props.ref, token, props.placement);
+  // The body pauses with the frame (the column hidden with the rail) and while folded, not only when it leaves.
+  let frameActive = true;
+  const sync = () => props.bodies.setActive(props.ref, token, frameActive && (props.open?.value ?? true));
+  onActive((active) => {
+    frameActive = active;
+    sync();
+  });
+  if (props.open) watch([props.open], sync);
+  onCleanup(() => props.bodies.release(props.ref, token));
+  return (
+    <ViewFrame
+      shell={props.shell}
+      ref={props.ref}
+      def={def}
+      placement={props.placement}
+      head={props.head}
+      tabs={props.tabs}
+      menu={props.menu}
+      onClose={props.onClose}
+      back={props.back}
+      menuButton={props.bodies.ui.menuButton}
+      headerRef={props.headerRef}
+      body={body}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Layers: the card, the page, the modal
+
+/**
+ * The card (shell §3.6): one at a time, in the right column's place (over its groups, the rail beside it), full height; it
+ * closes on its ✕, Escape, or a press outside it, the main area included (not a persistent card).
+ */
+export function CardHost(props: {
+  shell: ShellModel;
+  bodies: ViewBodies;
+  into: HTMLElement;
+  column: ReadonlyState<number>;
+}) {
+  const { shell } = props;
+  const card = shell.card;
+  props.into.append(
+    (
+      <Show when={card} reveal="side">
+        {(open) => {
+          let el!: HTMLElement;
+          const restore = rememberFocus(() => open.anchor as HTMLElement | undefined);
+          onCleanup(() => restore(el));
+          dismissable({
+            layer: () => el,
+            anchor: open.anchor,
+            close: () => shell.close(open.ref),
+            outside: !open.def.persistent,
+            // Escape anywhere is the card's, not in a text field, a window or a dialog: that one's (the shared rule,
+            // shell §4 Escape); the focus back on its anchor.
+          });
+          // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
+          // Its target follows the registrations: none left, Back hides.
+          const target = derive(shell.views, () => shell.backTarget(open)?.ref);
+          const back = open.back && { target, go: () => shell.back() };
+          el = (
+            <div class={classes.card} data-card={open.ref} data-tip-edge="" data-msui-region="">
+              <KeptFrame
+                shell={shell}
+                bodies={props.bodies}
+                ref={open.ref}
+                placement="card"
+                onClose={() => shell.close(open.ref)}
+                back={back}
+              />
+            </div>
+          ) as HTMLElement;
+          bindCardWidth(el, shell, open.def, props.column);
+          // Into the card when it was opened from the keyboard (its first control); else the card itself.
+          const byKeyboard = focusedByKeyboard(open.anchor);
+          queueMicrotask(() => {
+            if (el.isConnected && !el.contains(deepActiveElement() ?? null)) focusInitial(el, byKeyboard);
+          });
+          return el;
+        }}
+      </Show>
+    ) as Node,
+  );
+  return null;
+}
+
+/** The page (shell §3.6): opaque over the main area, its own header; Escape or ✕ close it, the focus goes back. */
+export function PageHost(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell } = props;
+  return (
+    <Show when={derive(shell.page, (p) => p)} reveal="fade">
+      {(open) => {
+        let el!: HTMLElement;
+        const restore = rememberFocus(() => open.anchor as HTMLElement | undefined);
+        onCleanup(() => restore(el));
+        dismissable({ layer: () => el, close: () => shell.close(open.ref), outside: false, ownsKey: () => true });
+        el = (
+          <div class={classes.page} role="region" aria-label={open.def.title} tabIndex={-1}>
+            <KeptFrame
+              shell={shell}
+              bodies={props.bodies}
+              ref={open.ref}
+              placement="page"
+              onClose={() => shell.close(open.ref)}
+            />
+          </div>
+        ) as HTMLElement;
+        queueMicrotask(() => el.isConnected && el.focus({ preventScroll: true }));
+        return el;
+      }}
+    </Show>
+  );
+}
+
+/** The modal (shell §3.6): over the whole shell with a scrim; Tab stays in it, the rest is inert; Escape or ✕ close it. */
+export function ModalHost(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell } = props;
+  return (
+    <Show when={shell.modal} reveal="fade">
+      {(open) => {
+        let el!: HTMLElement;
+        const restore = rememberFocus(() => open.anchor as HTMLElement | undefined);
+        onCleanup(() => restore(el));
+        dismissable({ layer: () => el, close: () => shell.close(open.ref), outside: false, ownsKey: () => true });
+        const scrim = (
+          <div class={classes.scrim}>
+            <div
+              class={classes.modal}
+              role="dialog"
+              aria-modal="true"
+              aria-label={open.def.title}
+              ref={(m: HTMLElement) => (el = m)}
+              onKeyDown={(e: KeyboardEvent) => trapTab(e, el)}
+            >
+              <KeptFrame
+                shell={shell}
+                bodies={props.bodies}
+                ref={open.ref}
+                placement="modal"
+                onClose={() => shell.close(open.ref)}
+              />
+            </div>
+          </div>
+        ) as HTMLElement;
+        // The rest of the shell is inert while it is open (the shell's layout wrapper, `ShellView`).
+        queueMicrotask(() => el.isConnected && focusInitial(el, true));
+        return scrim;
+      }}
+    </Show>
+  );
+}
