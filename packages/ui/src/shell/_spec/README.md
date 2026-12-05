@@ -72,10 +72,13 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 - **One docking model.** Every panel is a _view_ in a _group_; a group is docked in a split tree around the main area or
   floats as a _window_. Docks, pinned and floating panels, and dialogs are all cases of it (§2). Why: one set of
   operations (show, move, float, dock, close), one stored value.
-- **Docked is beside the main area.** A docked group takes its width; the main area ends where it begins. Nothing floats
-  over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same model
-  docks views beside the app's content (§2.1). Why: a panel over the main area hides what it is about. A panel floating
-  over the main area, chrome tinted by the main area's content, and a splash are not part of this shell.
+- **Docked is beside the main area, or over its margins** (`ShellOptions.docking`, §2.1 Docking). `beside` (default): a
+  docked group takes its width; the main area ends where it begins. `over`: the main area fills the shell's box and the
+  docked groups are opaque surfaces over its margins; the layout, its operations, save and restore are the same. Nothing
+  floats over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same
+  model docks views beside the app's content (§2.1). Why: a panel floating over the content hides what it is about; a
+  docked part over a scene's margin keeps the scene's size as it opens. A panel floating over the main area, chrome
+  tinted by the main area's content, and a splash are not part of this shell.
 - **The app's Home** (its view at the rail's head, `place: 'head'`) gives the rail's toggle in the main area's corner
   its mark (§3.2): the button that brings the rail back shows the app's own icon; the Mol\* star (`molstar` icon) only
   for an app with no Home. Why: the toggle is how a person gets back to that app's controls, so it shows that app.
@@ -354,6 +357,42 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 The main area is itself docked: a region of the same groups and splits around the app's content. A stage is a view; a
 sequence, a plot, a diagram dock beside or above it. Why: one layout engine (normalize, sizes, save and restore, the
 kept bodies), and a split stage, a strip above the content and a panel beside it are the same operation.
+
+**Docking** (`ShellOptions.docking`: `beside` | `over`; `docking-view.ts`, `free-rect.ts`):
+
+- **Where the main area ends**: `beside` (default; every app until it asks), the tree's leaf, ending where the docked
+  parts begin; `over`, the layout's box: the main area on a ground under the docked tree (its leaf an empty slot,
+  `data-msui-main-slot`), never resized by a part opening or folding. Why: an app whose content is framed (a chart, a
+  document) loses nothing beside its panels; one whose content is a scene (a camera that recentres) keeps its size, so a
+  part opening never resizes the canvas or drops a frame. Compact (§3.7) and Expand (§3.9) dock nothing over it.
+- **The free rectangle** (`ShellModel.free: ReadonlyState<Rect>`, `freeInsets: ReadonlyState<Insets>`, its distance from
+  each edge of the main area; `contentRect`, the content's share, `free` for now): the part of the main area no docked
+  part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it, the unmeasured
+  area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0. `over`: along the
+  path from the root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside
+  the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
+  folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
+  right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
+  Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
+  drag's frame keep the same object; `_test/free.quick.ts`: 0 B a frame). Why a state: what to do with it is the app's
+  (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the content is.
+- **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
+  no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
+  rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
+  inside the whole main area, as their rectangles are relative to it); its region is one (`z-index: 0`), so the
+  content's own layers stay under the parts. The main area's other layers (the `over` chrome, a page, a window's
+  maximized pane, the rail's toggle, the bottom handle) are laid out in the free rectangle, by its insets on the main
+  area (`--msui-shell-free-top|right|bottom|left`, the view's).
+- **The ground**: the main area paints the stage's colour (stage › 2 Ink, `--msui-stage-color`) over the whole box under
+  the parts, so no other colour shows past a part as it slides.
+- **The press focuses the content** (`ShellOptions.focusOnPress`; default on in `over`, off in `beside`): a press in the
+  app's content that nothing inside takes (the canvas, a box with nothing focusable; a control, a link, an editable or a
+  focusable box takes its own) moves the focus to its focusable group (`[role="group"]` in the tab order: the stage's
+  labelled canvas box, stage › 2; the one around the press, else the content's first) without scrolling, unless the
+  focus is in it already. In the browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it
+  the browser's focus), and again if the browser's focus at `mousedown` lands on the main area. A press in a docked
+  view, a window or a region pane beside the content is theirs. Why: keys the app binds to its content (Escape, the
+  arrows) must reach it after a click on it.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):
@@ -929,4 +968,6 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area                      | `handle`                                                   |
 | `ShellViewDef.removable`       | removable (unset)                               | the app says which views are its fixed frame; the person's ✕ never removes them | `false`: no ✕, no Remove row, `close` refused              |
 | `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                            | `cancel`                                                   |
+| `ShellOptions.docking`         | `beside`                                        | no app changes until it asks                                                    | `over`: the main area under the docked parts (§2.1)        |
+| `ShellOptions.focusOnPress`    | on in `over`, off in `beside`                   | keys reach the content after a click on it                                      | on, off                                                    |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |
