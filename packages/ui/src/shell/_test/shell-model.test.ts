@@ -223,6 +223,27 @@ describe('ShellModel', () => {
     expect(railGroup(t.layout.value)!.fold).toEqual({ by: 'part' });
   });
 
+  it('resetLocation into a lower group of a folded column unfolds the column, as show does', () => {
+    const views = [view('home', { order: 0 }), view('layers', { order: 1 }), view('notes', { order: 2 })];
+    const a = new ShellModel({ moves: 'all' });
+    a.registerViews(views);
+    a.show('home');
+    a.splitBelow('notes');
+    a.move('layers', { kind: 'tab', group: findView(a.layout.value, 'notes')!.group.id });
+    const arranged = a.save();
+    const s = new ShellModel({ moves: 'all', layouts: [{ id: 'split', label: 'Split', layout: arranged }] });
+    s.setArea(1000, 700);
+    s.registerViews(views);
+    const lower = findView(s.layout.value, 'notes')!.group.id;
+    expect(lower).not.toBe(RightGroup);
+    s.move('notes', { kind: 'tab', group: RightGroup });
+    s.fold(RightGroup);
+    expect(s.resetLocation('notes')).toBeUndefined();
+    const l = s.layout.value;
+    expect(findView(l, 'notes')!.group.id).not.toBe(RightGroup);
+    expect(railGroup(l)!.fold).toBeUndefined();
+  });
+
   it('homes at the left, the right and the bottom: each made at its side, at its size, clamped by the main area', () => {
     const s = new ShellModel({ sizes: { left: 300, right: 500, bottom: 200 } });
     s.registerViews([

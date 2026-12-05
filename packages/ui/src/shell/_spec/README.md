@@ -288,11 +288,11 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   refused while locked (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid
   asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
 - **Reset location** (`resetLocation(ref, options?)`, `atHome(ref)`): one view back at its place in the default layout,
-  shown (unhidden, its group open and active), the rest kept: into its group there when that group is in the layout,
-  else to its def's `home` (`dock`). `atHome` is true when it is shown in that group (a view with no place, an instance
-  or a layer, always is). One undo step when the person's; refused while locked, `cannotMove` for a view the person may
-  not move (`chosen`), `unchanged` when at home, `nowhere` for an unregistered ref. Why: one view dragged somewhere odd
-  should not cost the rest.
+  shown (unhidden, its group open and active, the column it is under unfolded, as `show`), the rest kept: into its group
+  there when that group is in the layout, else to its def's `home` (`dock`). `atHome` is true when it is shown in that
+  group (a view with no place, an instance or a layer, always is). One undo step when the person's; refused while
+  locked, `cannotMove` for a view the person may not move (`chosen`), `unchanged` when at home, `nowhere` for an
+  unregistered ref. Why: one view dragged somewhere odd should not cost the rest.
 - **Modes** (`mode`): `desktop`; `compact` (`auto`, the default, below `compactWidth`, 720, of the shell's own width,
   `setWidth`); `embedded` (by option only): the rail starts hidden, windows open smaller.
 
