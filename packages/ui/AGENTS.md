@@ -1,0 +1,15 @@
+# @molstar/ui: packages/ui
+
+`@molstar/ui` is Mol\*'s shared UI: a JSX DOM runtime on `@molstar/core`'s reactive states (`dom/`), the shell
+(`shell/`), the stage (`stage/`), the command layer and its menu (`commands/`), the status line (`status/`) and the
+components every app composes (`components/`). Its development scaffold is
+[.scaffolds/ui](../../.scaffolds/ui/AGENTS.md) (agent context, never cited by code: code, stories, tests and specs cite
+the `_spec/` sections).
+
+- **Invariant from the app layer**: the package holds general mechanisms an app composes; no app's concepts, words,
+  defaults or modes, and no API only one app can use. A name must read right in an app with a different domain.
+- **Every area's behaviour is in its `_spec/`** (`src/<area>/_spec/README.md`, `src/components/<part>/_spec/README.md`);
+  a change that moves what a spec says updates it in the same commit.
+- **Every new behaviour has a story** (`_stories/`) **and a jsdom test** (`_test/`).
+- **The apps that compose it stay green**: Struct\*'s and Seq\*'s viewers, their stories and apps
+  (`pnpm test:unit packages/ui packages/struct packages/seq`).

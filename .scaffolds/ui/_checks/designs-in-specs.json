@@ -1,0 +1,25 @@
+{
+  "why": "The package's specs a design's In the specs rows name by key. pending: designs whose spec sections are written by the lanes that build them (only shrinks: a design leaves it when its lane folds its decisions into the specs).",
+  "specs": {
+    "shell": "packages/ui/src/shell/_spec/README.md",
+    "stage": "packages/ui/src/stage/_spec/README.md",
+    "commands": "packages/ui/src/commands/_spec/README.md",
+    "styles": "packages/ui/src/styles/_spec/README.md",
+    "dom": "packages/ui/src/dom/_spec/README.md",
+    "status": "packages/ui/src/status/_spec/README.md",
+    "tree": "packages/ui/src/components/tree/_spec/README.md",
+    "context-menu": "packages/ui/src/components/context-menu/_spec/README.md",
+    "playback": "packages/ui/src/components/playback/_spec/README.md",
+    "params": "packages/ui/src/components/params/_spec/README.md",
+    "legend": "packages/ui/src/components/legend/_spec/README.md",
+    "list": "packages/ui/src/components/list/_spec/README.md",
+    "selection": "packages/ui/src/selection/_spec/README.md"
+  },
+  "pending": [
+    "shell",
+    "docking",
+    "menus-and-selection",
+    "keys",
+    "components"
+  ]
+}
