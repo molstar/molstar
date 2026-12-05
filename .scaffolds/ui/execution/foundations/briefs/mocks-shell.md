@@ -5,7 +5,7 @@ nothing from it), MOCKS-SELECTION, MOCKS-KEYS.
 
 **Why**: gate 0b plays the shell draft before it is agreed.
 
-**Read first**: [../drafts/shell.md](../drafts/shell.md) (D1–D8; D9 has no mock); `packages/ui/src/shell/_spec/README.md`
+**Read first**: [design/shell.md](../../../design/shell.md) (D1–D8; D9 has no mock); `packages/ui/src/shell/_spec/README.md`
 §1–§3; `packages/ui/src/stage/_spec/README.md` §2, §3.2, §3.3; the shell's and the stage's stories. Compose the real
 `ShellModel`, `ShellView`, `Stage` and `StageModel` where they do the job; fake in the mock what the draft adds (the
 `over` layout, `free`, folds' kinds, the line, placements, the left and bottom homes).

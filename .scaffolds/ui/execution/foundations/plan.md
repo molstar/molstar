@@ -13,7 +13,7 @@ shared parts as they land.
 | Work | Milestone | In one line |
 |---|---|---|
 | `foundations` | the designs agreed | the scaffold, the sources, five drafts, their mocks, the slicing |
-| `slice-1` | the layout | docking (one move operation, targets, the drag, the move mode, locks, undo), the shell's file split, folds, homes |
+| `slice-1` | the layout | docking (one move operation, targets, the drag, Move to, locks, undo), the shell's file split, folds, homes |
 | `slice-2` | the main area and the stage | `over` and the free rectangle, the toolbar line, placements, chrome slots, late registration, the keeper; Struct\*'s viewer moved onto the shared parts |
 | `slice-3` | menus, selection, keys | context menus by kind, the selection grammar, the selection bar, find, the pick path, contexts, the ladder |
 | `slice-4` | components | C1–C14 |
@@ -22,11 +22,11 @@ shared parts as they land.
 
 | Design | Lanes |
 |---|---|
-| [docking](drafts/docking.md) | (slice-1) |
-| [shell](drafts/shell.md) | (slice-1, slice-2) |
-| [menus-and-selection](drafts/menus-and-selection.md) | (slice-3) |
-| [keys](drafts/keys.md) | (slice-3) |
-| [components](drafts/components.md) | (slice-4) |
+| [docking](../../design/docking.md) | (slice-1) |
+| [shell](../../design/shell.md) | (slice-1, slice-2) |
+| [menus-and-selection](../../design/menus-and-selection.md) | (slice-3) |
+| [keys](../../design/keys.md) | (slice-3) |
+| [components](../../design/components.md) | (slice-4) |
 
 ## How this work runs
 
@@ -104,3 +104,5 @@ Seq\*'s layout.
 `MOCKS-SHELL`, `MOCKS-DOCKING`, `MOCKS-SELECTION`, `MOCKS-KEYS` after gate 0a; the slices' briefs after gate 0b.
 
 Re-planned 2026-12-05: gate 0a agreed: questions 1–6 as recommended (the authors: "agree the rest as recommended"); 7 settled before it (no API change of `@molstar/ui`, Struct\* or Seq\* is a break: "the ui and struct is new to v6 .. so we are not breaking anything .. it waas never released", and of Seq\*: "that's also new. so there is no backwards compat to maintain for this").
+
+Re-planned 2026-12-05: gate 0b agreed as recommended (the authors: "ok close this and write plan for next slice"); the drafts moved to `design/`; slice-1 planned in `execution/slice-1/`, each later slice planned at the close of the one before (the method's Finalize), so the slicing writes one plan, not four.

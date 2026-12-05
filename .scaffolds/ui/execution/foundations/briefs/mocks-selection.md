@@ -5,7 +5,7 @@ MOCKS-KEYS.
 
 **Why**: gate 0b plays the menus-and-selection draft before it is agreed.
 
-**Read first**: [../drafts/menus-and-selection.md](../drafts/menus-and-selection.md) (M1–M5);
+**Read first**: [design/menus-and-selection.md](../../../design/menus-and-selection.md) (M1–M5);
 `packages/ui/src/components/context-menu/_spec/README.md`; `packages/ui/src/components/tree/_spec/README.md`;
 `packages/ui/src/commands/_spec/README.md` §5 and §7. Use `Tree`, `openContextMenu`, `commandItem`, `CommandMenu`
 where they do the job; the grammar, the routes, the selection bar and find are the mock's.

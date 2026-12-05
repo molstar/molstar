@@ -5,7 +5,7 @@
 A row cut short shows its whole text; a legend acts on what it lists and says what it answers; a timeline's rows read
 whole; a grouped list folds its groups and opens a row in place; every form field has a name; a button carries the
 attributes an app gives it; a choice strip works in a narrow column; a part hidden and shown again is not rebuilt.
-Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (styles §10).
+Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (styles › 10).
 
 ## Precedents
 
@@ -33,13 +33,13 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   its unit); an **empty state** with no clock (`labels.noClock`, one line in the row's place); `ViewRow`'s `content`
   and `PlaybackBar` within their box (the 4 px overflow fixed, a test reading the boxes).
 - **C4. A grouped list** (`GroupedList`, `components/list/`): groups with a head (a label, a count, a fold chevron as
-  `Expandable`'s), folding as the tree folds (tree §3), rows that open in place (`detail(row)`: a body under the row,
+  `Expandable`'s), folding as the tree folds (tree › 3), rows that open in place (`detail(row)`: a body under the row,
   one open at a time by default, `openMany`), the selection grammar (menus-and-selection M2), virtualized on
   `listWindow` with heads and rows of two heights (heads sticky while their group scrolls); keys as the tree's
   (↑ ↓ Home End, → opens a head or a row, ← closes). A list `_spec` is written.
 - **C5. A tree row's focus within a frame**: profiled; the state writes the focus makes (the pane's focus and raise,
   the tooltip's keyboard show, the tree's `aria-activedescendant` and lit row) batched into one frame write
-  (`dom` §3's frame lane); the budget a row's focus to the frame drawn at most a plain button's plus 4 ms, measured in
+  (`dom` › 3's frame lane); the budget a row's focus to the frame drawn at most a plain button's plus 4 ms, measured in
   `test:browser` (`tree-focus.browser.ts`).
 - **C6. Named fields** (`ParamsForm`): each typed field's control is named by its row's label (`aria-labelledby` the
   label's id; a slider and its text field both); a test asks every control of a form for its accessible name.
@@ -68,7 +68,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 
 ## Defaults
 
-- C1: the tooltip's look, after its group's delay (shell §3.5).
+- C1: the tooltip's look, after its group's delay (shell › 3.5).
 - C2: no eye, no select, no menu: today's legend; with them, the eye at the entry's end (`rowState`), the selected
   entry bold in the accent, the ⋯ on hover.
 - C3: the empty line in the muted text, the row's height.
@@ -96,8 +96,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 
 ## Consequences
 
-- **Amends** styles §10 (cut text, the list's keys), tree (the eye's cascade, C5), playback §3 and §4 (C3), params §2
-  (C6), the legend (a new `_spec`), `Segmented`'s rule (styles §5, when a strip fits), dom (C10), shell §3.2 (C13), and
+- **Amends** styles › 10 (cut text, the list's keys), tree (the eye's cascade, C5), playback › 3 and › 4 (C3), params › 2
+  (C6), the legend (a new `_spec`), `Segmented`'s rule (styles › 5, when a strip fits), dom (C10), shell › 3.2 (C13), and
   every spec C14 rewrites.
 - **Struct\*'s viewer**: its legends gain nothing until it passes the new props; its `Choice` select under a pane
   switcher may use C8's fallback; its rows take C1 at once.

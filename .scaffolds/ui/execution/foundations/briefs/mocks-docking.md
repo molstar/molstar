@@ -6,7 +6,7 @@ MOCKS-SELECTION, MOCKS-KEYS (other folders).
 **Why**: gate 0b plays the docking draft before it is agreed (the authors asked for a generic draggable docking,
 2026-12-05).
 
-**Read first**: [../drafts/docking.md](../drafts/docking.md) (all of it; the targets L3, the drag L4, the move mode
+**Read first**: [design/docking.md](../../../design/docking.md) (all of it; the targets L3, the drag L4, the move mode
 L5); `packages/ui/src/shell/_spec/README.md` §2, §2.1, §3.1–3.4; the shell's stories (`shell/_stories/`) for how a
 `ShellModel` and `ShellView` are composed. The mock drives the real `ShellModel`'s `move` where its targets exist
 (`group`, `edge`, `float`) and fakes the rest (`region`, `over`, the edge containers) in the mock's own overlay.

@@ -9,7 +9,7 @@ placed on the stage beside, over or instead of the content; named chrome slots o
 rectangle the parts leave free as a state the app reads. Every app composes the same layout with its own views, words
 and defaults, and nothing in it names an app's domain.
 
-What the layout can express and how a view moves (a drag onto a target, the move mode, one operation) is
+What the layout can express and how a view moves (a drag onto a target, Move to, one operation) is
 [docking](docking.md); this design builds on it: its homes are docking's edge containers, its folds their state, its
 placements named region targets. The parts are the shell's (`shell/`) and the stage's (`stage/`): the layout, the folds, the homes, the placements and
 the free rectangle are the shell's model, headless; the toolbar line and the chrome slots are the stage's views over
@@ -21,7 +21,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
   on what is left; not taken, panels that float freely over the canvas (a docked part has one place).
 - VS Code: taken, folding a side bar to its edge (the activity bar) and the panel to its header, a part folded by the
   person kept folded, a view registered late joining its container without opening it, "Reset view locations"; not
-  taken, a part dragged anywhere (the layout menu moves views; shell §2.1's "not yet").
+  taken, a part dragged anywhere (the layout menu moves views; shell › 2.1's "not yet").
 - Google Maps, Earth: taken, one toolbar over the map that steps down to a menu as the window narrows, and a layer over
   the map (Street View's pane) placed over, beside or instead; not taken, chrome that hides the map's controls.
 - JupyterLab, Linear: taken, contributions ordered by id with a rest marker and overridden by a configuration; a
@@ -52,9 +52,9 @@ it. An app keeps its content, its tools, its views, its words and where it store
   share is `free` minus it (`contentRect`).
 - **The press focuses the main area** (`over`, and `beside` by `focusOnPress`): a press on the main area that no
   element inside takes (the canvas, a box with nothing focusable) moves the focus to the main area's focusable group
-  (the stage's canvas box when it is labelled, stage §2), without scrolling. Why: keys the app binds to its content
+  (the stage's canvas box when it is labelled, stage › 2), without scrolling. Why: keys the app binds to its content
   (Escape, the arrows) must reach it after a click on it.
-- **The ground**: the main area's colour (the stage's background, stage §2 Ink) paints the shell's box under the parts,
+- **The ground**: the main area's colour (the stage's background, stage › 2 Ink) paints the shell's box under the parts,
   so no other colour shows past a part as it slides.
 - **Pointer**: in `over`, the shell's layout box takes no pointer except its parts (groups, splitters, edges, headers,
   windows, the rail); the main area under it takes the rest.
@@ -80,27 +80,34 @@ it. An app keeps its content, its tools, its views, its words and where it store
   - **The right column folds into the rail**: the rail is its edge already; folded, only the rail shows, its buttons
     the column's views. Never a second strip beside the rail. Why: a 28 px strip beside the rail repeated its buttons
     (gate 0b, the authors: "the "fold right" composes very weirdly").
-  - **The left column folds to its edge**: a strip 28 px wide (`--msui-shell-edge`, styles §8.1) at the shell's left: a
-    vertical `toolbar` of its views' icon buttons, each with its `badge` (D5) and its title as the tip.
+  - **The left column folds to its edge**: a strip 28 px wide (`--msui-shell-edge`, styles › 8.1) at the shell's left: a
+    vertical `toolbar` of its views' icon buttons, each with its `badge` (D5) and its title as the tip; its lower
+    groups' views too, a hairline between groups.
   - **The bottom group folds to one button**, never a band across the main area (`ShellOptions.bottomFold`): the
-    group's icon (`panel-bottom`, or its active view's) with the sum of its views' badges and their titles in its tip;
+    group's icon (`panel-bottom`, or its active view's) with the sum of its views' badges (a text badge counts 1) and
+    their titles in its tip ("Notes · Output, 5");
     a press unfolds it on the view shown last. Where (configurable, both played at gate 0b): `rail` (default: a button
     in the rail's foot section; the rail is where every folded thing lives, and nothing lies over the main area) or
-    `handle` (a small tab at the main area's bottom edge, at the group's start, in the stage's ink). Why: the authors:
+    `handle` (a small tab at the main area's bottom edge, 8 px in from the group's start, drawn as the toolbar line's
+    raised pill in the stage's ink). Why: the authors:
     "for the bottom fold .. should this collapse into a single icon instead? basically i would like the "canvas" to be
     the "centerpiece" of the app".
   - **A lower group in a column folds to its 32 px header** (its tabs and a fold button), inside its column.
-  - A press on an edge's empty part or a header's unfolds it. Only in desktop; compact has the sheet (shell §3.7).
+  - A press on an edge's empty part or a header's unfolds it. Only in desktop; compact has the sheet (shell › 3.7).
 - **The header's order**: the title (or tabs), the view's own actions, ⋯ (the view's menu: Fold, Move…, Float, Dock
   …, Remove from layout, Reset location, Layouts ›, Reset layout; D11), then the fold button **last**, at the header's
   outer end, where a ✕ is in every frame and window (shell › 3.1). Why: the authors, at gate 0b: "should the ... menu be to the left and "collapse" is
   the "last" thing?"; one place for the button that puts a part away.
-- **✕ and Remove**: a docked view's header has a fold button where it now has ✕ (shell §3.1, every frame has a ✕: a
-  docked view's already folds its group); **Remove from layout** is a row of the view's menu (`close`: hidden, its
-  place kept), and **Put back** rows for the hidden views stay in the rail's menu (shell §3.2) and become a command
-  each (`view.show` with the ref). Why: closing a part by its header lost it for a person who did not know the menu.
+- **✕ and fold, two acts**: ✕ is the open view's (docking L2's one close rule): it hides that view where it is, its
+  place kept, in every group, the rail's too (✕ never folds); a group whose views
+  are all hidden draws nothing. Folding is the group's: the fold button, ⋯'s Fold, a press on the open view's rail
+  button (the rail as now, shell › 3.2), its key. **Put back** rows for the hidden views are in the rail's button
+  menu and ⋯'s list, and a command each (`view.show` with the ref). Why: closing a view by its header lost it for good
+  in one place and folded it in another (gate 0b, the authors). **Provisional**: which of ✕ and the fold button
+  is last at the header's end, and whether a group of one view shows both, is settled at slice-1's look with the
+  authors (they asked for "collapse" last; ✕ was last in every frame when played).
 - **Saved**: the fold's `by` is part of the layout (`ShellLayout`'s version moves: a stored layout of the earlier
-  version is refused and the default taken, as shell §2 Persistence says).
+  version is refused and the default taken, as shell › 2 Persistence says).
 
 ### D3. The toolbar line
 
@@ -117,7 +124,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
   yields. Measured once a layout write or a resize, not per frame.
 - **Idle hide** (`idleHideMs`, default off): with no pointer move or key over the stage for that long, the segments
   fade and take no pointer; `:focus-within` and any move bring them back. Off under reduced motion's fade (they show).
-- **The corner toolbar stays** (`StageToolbar`, stage §3.2): an app picks the line, the corner, or both. Why: an app
+- **The corner toolbar stays** (`StageToolbar`, stage › 3.2): an app picks the line, the corner, or both. Why: an app
   with a handful of view actions keeps a pill in its corner; one with tools and their options needs the line.
 
 ### D4. Views placed on the stage
@@ -134,9 +141,9 @@ it. An app keeps its content, its tools, its views, its words and where it store
   `place` returns `{ ok: true, changed }` or `{ ok: false, reason }`; the reason is the app's words. A command for it,
   `view.place` (`shellCommands`), greys a refused row with its reason. Why: a view that cannot sit beside the content
   (too wide, a document lacking its data) says so where the person asked.
-- **Motion** (styles §7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
+- **Motion** (styles › 7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
   `beside` and `replace`, a slide; under reduced motion, a fade at most. The panes still show and hide at once where
-  shell §2.1 says (maximize); a placement's motion is the placed view's, never every pane's.
+  shell › 2.1 says (maximize); a placement's motion is the placed view's, never every pane's.
 - **Linked panes** (`PaneLinks`, `shell/pane-map.ts`, app side, DOM-free): sets of pane ids the app keeps in step
   (`link(a, b)`, `unlink(pane)`, `linked(pane)`); the shell draws a link mark on a linked pane's header and offers
   Link and Unlink in the pane menu; what is kept in step (a camera, a selection, a range) is the app's. Why: the shell
@@ -161,25 +168,27 @@ it. An app keeps its content, its tools, its views, its words and where it store
 ### D6. The stage's chrome slots
 
 - **The slots, one line each** (`Stage`): `toolbar` (the line, D3), `top` (under the line, the main area's width: a
-  bar an app shows while something waits on the person), `lead` (top left, under `top`), `topRight` (stage §2's
+  bar an app shows while something waits on the person), `lead` (top left, under `top`), `topRight` (stage › 2's
   column), the bottom row (`status`, the `row` slots, `corner`), `overlays`. Each slot is one line that yields by
   cutting (`overflow: clip`, its text with an ellipsis and whole on hover, components C1), never by overlapping or
-  wrapping, in this order of yielding: `status`, then `lead`, then the `row` slots; `corner`, `toolbar`'s chip and the
-  hover label never yield.
+  wrapping, in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
+  `corner`, `toolbar`'s chip and the hover label never yield, and `topRight` never cuts: it scrolls in its own column
+  (stage › 2). Why per line: slots on different lines never compete for the same width.
 - **Offsets by the free rectangle and what is placed**: every slot keeps to the content's rectangle (`contentRect`,
-  D1, D4) through the stage's `insets` on all four edges (stage §2's bottom insets, widened to `{ top, right, bottom,
+  D1, D4) through the stage's `insets` on all four edges (stage › 2's bottom insets, widened to `{ top, right, bottom,
   left }`). Why: chrome over a docked part or a placed view would be under it.
 - **Corner stacks** (`CornerStack`, `stage/`): a corner's contributed parts stacked after its own chrome, at most
   `max` shown (a state: the app gives 1 while compact), the rest behind "N more" and back with "Fewer"
   (`StageLabels.more(n)`, `fewer`); each part's own `when` decides whether it counts.
 - **The hover relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it)
-  drive the stage's hover label, at most once a frame, as stage §3.1's `data-msui-hover-source` does inside it.
+  drive the stage's hover label, at most once a frame, as stage › 3.1's `data-msui-hover-source` does inside it.
 
 ### D7. Views registered after mount
 
 `registerViews` after the first render places each view at its home by `order` among the views there, and changes
 nothing else: the group's active view stays, a folded group stays folded (its edge or header gains the button), a home
-that is not there is made at its side (D5), never at the right by default. Shown, it opens as any view. Why: a view a
+that is not there is made at its side (D5), never at the right by default. Shown, it opens as any view; it is the
+active view when its home is new (nothing else to show there), never in an existing group. Why: a view a
 part registers when its content first exists must not take the screen from what the person looks at.
 
 ### D8. Sections that say how many rows they draw
@@ -195,7 +204,7 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   `shell.save()` `debounceMs` (default 150) after the last layout write, and has `pending`, `flush()` and `dispose()`.
   Why: every app wrote the same debounce around `save`.
 - **A window's place is kept** (`ShellLayout.places?: Record<ref, Rect>`): a view's last window rectangle, saved with
-  the layout (not only this session, shell §2 Window geometry), unless `remember` is false. **A free corner**
+  the layout (not only this session, shell › 2 Window geometry), unless `remember` is false. **A free corner**
   (`freeCorner(area, size, occupied, { inset, top })`, `layout.ts`): the first corner, top right then top left, bottom
   left, bottom right, that no occupied corner takes, under a top inset (a band). Window placement with no kept place
   uses it when the app gives `occupied`.
@@ -226,10 +235,15 @@ under a chart). It is one concept for every edge and every app, in place of the 
   content's extent, so the content centres beside it. `push` makes it a region pane at that edge (a split, its hairline,
   the content's box ending where it begins). Why both: a scene keeps its size under a track it reads with; a chart
   framed by its axes is pushed.
+- **Stacking** (as played): at one edge, pushing bands lie nearer the edge than bands over the content; top and
+  bottom bands take the full width, left and right ones the height between them; a pushing band keeps the canvas's
+  colour and ink, with a hairline; a moved band goes last (farthest from the edge) in its new edge's stack.
 - **Its size is its content's** (the fit): the band measures what it shows along its axis (`setFitter`, shell › 3.3)
-  and takes it, at most `band.maxShare` of the main area (default 0.4), the rest scrolling inside it; a drag on its
+  and takes it, at most `band.maxShare` of the whole main area (default 0.4, not of what other bands leave), the rest
+  scrolling inside it; a kept size runs from one 24 px line up to that cap; a drag on its
   inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
-- **Little chrome**: no frame header; its title, its menu (Fold, Over or Push, Move to another edge, Remove) and its
+- **Little chrome**: no frame header; its title, its menu (Fold, Over or Push, Move to another edge, Nearer the edge,
+  Hide: hidden in place, Put back returns it, docking L2) and its
   fold on hover or focus at its end, and on a right-click. Why: a band reads as part of the content, not as a panel.
 - **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its
   24 px icon button (the view's `icon`, its title the tip, its menu on a right-click) joins one corner stack
@@ -263,6 +277,7 @@ A layout a person has arranged is work; putting it back is three operations, eac
   shell's own default). Each applied is one undo step; views a layout does not hold go to their homes (`restore`'s
   rule). The shell knows names and values only; which arrangements an app offers is the app's. Why: an app's preset
   layouts were its own command over `restore`; one list makes them every app's.
+- **What a reset keeps**: the app's `docking` option, and views registered late at their homes (D7).
 - **Not here**: layouts a person saves and names ("Save layout as…") need storage and a way to rename and delete
   them; `keepLayout` (D9) already keeps the current one. Added later on the same `layouts` list.
 - **While `locked`**: none of them (no layout rows, docking L1).
@@ -277,8 +292,8 @@ A layout a person has arranged is work; putting it back is three operations, eac
   (`--msui-shell-badge`, 14 px high, the accent), the title as the tip; light and dark as the docked surface.
 - **Toolbar line**: 36 px, 8 px from the free rectangle's edges, the stage's ink; empty segments not drawn; nothing
   drawn while the app gives no items.
-- **Placements**: `beside` the content at its first side, 40 % of the region's width (right, left) or height (top,
-  bottom) unless the view gives `region.size`; `over` inset 8 px, the content dimmed to 60 %.
+- **Placements**: `beside` the content at its first side, 40 % of the free rectangle's width (right, left) or height
+  (top, bottom) unless the view gives `region.size`, sliding when it changes side; `over` inset 8 px, the content dimmed to 60 %.
 - **Bottom group**: 180 px, its tabs in a 32 px header; folded, one 24 px button in the rail's foot (or a 24 px handle at
   the main area's bottom edge), the main area at full height.
 - **Corner stacks**: `max` 2, "N more" a ghost button at the stack's end.
@@ -288,7 +303,7 @@ A layout a person has arranged is work; putting it back is three operations, eac
   folded, a 24 px icon button in the top right corner stack (8 px in from the free rectangle, 4 apart), no room taken;
   the title, menu and fold showing on hover at the band's end.
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
-  main area at least `MinMainSize` (shell §3.3), the toolbar line then at `one-menu`.
+  main area at least `MinMainSize` (shell › 3.3), the toolbar line then at `one-menu`.
 
 **Mock**: `Design/Mocks/Shell` in `packages/ui`'s Storybook, one story a gesture, on the package's public parts with a
 stand-in canvas: `Docking` (the same layout `beside` and `over`, a part folded and unfolded, the free rectangle drawn
@@ -313,7 +328,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `band.mode` | the view's (default `over`) | a band reads with the content | `push` |
 | `band.maxShare` | 0.4 | a band never takes the content | 0..1 |
 | `keepLayout` `debounceMs` | 150 | one write after a drag | ms |
-| placement motion | cut, fade, slide | styles §7.1's vocabulary | reduced: fade |
+| placement motion | cut, fade, slide | styles › 7.1's vocabulary | reduced: fade |
 
 ## Rejected alternatives
 
@@ -328,10 +343,10 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 
 ## Consequences
 
-- **Amends** shell §1 ("Docked is beside the main area" becomes one of two layouts), §2 (homes, folds, `free`,
-  `places`, `placements`, `badge`, late registration, the fold's `by` in the layout's version), §2.1 (placements, the
-  `over` home, `PaneLinks`), §3.1 (the fold button), §3.3 (edges and headers), §3.6 (nothing), §5; stage §2 (the
-  `toolbar` slot, four-edge insets, corner stacks, the hover relay), §3.3 (the chip in the line); styles §8.1 (the
+- **Amends** shell › 1 ("Docked is beside the main area" becomes one of two layouts), › 2 (homes, folds, `free`,
+  `places`, `placements`, `badge`, late registration, the fold's `by` in the layout's version), › 2.1 (placements, the
+  `over` home, `PaneLinks`), › 3.1 (the fold button), › 3.3 (edges and headers), › 3.6 (nothing), › 5; stage › 2 (the
+  `toolbar` slot, four-edge insets, corner stacks, the hover relay), › 3.3 (the chip in the line); styles › 8.1 (the
   edge's and the line's sizes).
 - **Parts added**: bands (the `band` placement, its fit, its fold, its guides), `ToolbarLine`, `CornerStack`, `keepLayout`, `freeCorner`, `lazyView`, `ordered`/`overridden`,
   `placementItem`, `paneToggle`, `relayHover`, `PaneLinks`.

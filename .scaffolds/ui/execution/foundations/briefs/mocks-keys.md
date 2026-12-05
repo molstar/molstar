@@ -4,7 +4,7 @@
 
 **Why**: gate 0b plays the keys draft before it is agreed.
 
-**Read first**: [../drafts/keys.md](../drafts/keys.md) (K1–K3); `packages/ui/src/commands/_spec/README.md` §6;
+**Read first**: [design/keys.md](../../../design/keys.md) (K1–K3); `packages/ui/src/commands/_spec/README.md` §6;
 `packages/ui/src/shell/_spec/README.md` §4 (the dismissal rule). Use `CommandManager`, its keymap and `HelpView`; the
 contexts and the ladder are the mock's (a wrapper resolving keys by the active contexts before the manager's).
 

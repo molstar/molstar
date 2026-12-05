@@ -13,4 +13,6 @@ true now; a record never replaces them.
 Written at the end of a session (and at a compaction or handoff) from the work folder, from the method's
 [template](../../_method/record.md); never edited afterwards. The work folder stays in `execution/` after its close.
 
-None yet: the first work, `foundations`, is at its gate.
+| Work | Record |
+|---|---|
+| `foundations` | [2026-12-05, the designs agreed](foundations/2026-12-05-designs-agreed.md) |

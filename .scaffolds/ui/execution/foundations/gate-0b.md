@@ -6,11 +6,41 @@ answers go into the drafts before they move to `design/`.
 
 | Mock | Stories | Draft |
 |---|---|---|
-| Docking | DragTab, DragGroup, Region, MoveTo, LockedAndUndo, Touch, Close, StandsAlone, ResetAndLayouts, Chosen | [docking](drafts/docking.md) |
-| Shell | Docking, Folds, ToolbarLine, Placements, Homes, Slots | [shell](drafts/shell.md) |
-| Selection | Grammar, SelectionBar, ContextMenu, FindMode, BreadcrumbCut | [menus-and-selection](drafts/menus-and-selection.md) |
-| Keys | Contexts, Help, Ladder | [keys](drafts/keys.md) |
-| Bands | Edges, Stacked, OverOrPush, FitAndSize, ChromeAndFold, Hover, ByDrag | [shell](drafts/shell.md) D10 |
+| Docking | DragTab, DragGroup, Region, MoveTo, LockedAndUndo, Touch, Close, StandsAlone, ResetAndLayouts, Chosen | [docking](../../design/docking.md) |
+| Shell | Docking, Folds, ToolbarLine, Placements, Homes, Slots | [shell](../../design/shell.md) |
+| Selection | Grammar, SelectionBar, ContextMenu, FindMode, BreadcrumbCut | [menus-and-selection](../../design/menus-and-selection.md) |
+| Keys | Contexts, Help, Ladder | [keys](../../design/keys.md) |
+| Bands | Edges, Stacked, OverOrPush, FitAndSize, ChromeAndFold, Hover, ByDrag | [shell](../../design/shell.md) D10 |
+
+## Agreed (2026-12-05)
+
+The authors closed the gate: "ok close this and write plan for next slice". Every question below is taken as
+recommended, the ones answered or decided in play as answered; the answers are in the designs, which moved from
+`drafts/` to `design/` ([docking](../../design/docking.md), [shell](../../design/shell.md),
+[menus-and-selection](../../design/menus-and-selection.md), [keys](../../design/keys.md),
+[components](../../design/components.md)). Where a recommendation differed from the draft's text, the text changed:
+
+- 3: a split above the rail's group makes a lower group under it (docking L3).
+- 4: the spoken targets "Above Notes", "Below Notes", "Files and 2 more" (docking L3).
+- 6: a window floated when its old group vanishes takes its rectangle after the layout write (docking, edge cases).
+- 8: an order of yielding per line; `topRight` scrolls, never cuts (shell D6).
+- 12: `beside`'s 40 % of the free rectangle (shell, Defaults).
+- 13, 14, 33, 35, 37: the folded column lists its lower groups' views; a late view active in a new home only; the
+  handle 8 px in, the raised pill; a text badge counts 1; a reset keeps `docking` and late views at their homes
+  (shell D2, D7, D11).
+- 22: a refused context key: a chord taken, a plain key left (keys K1).
+- 26–29: find's active row lit, not picked; Tab rings the last selected row; a pointer press hides the ring; a
+  pointer-opened menu rings no row (menus-and-selection M2).
+- 17: plurals through `Intl.PluralRules` (menus-and-selection, Defaults).
+- 39, 41: ✕ hides the open view in every group, the rail's too; folding is the group's (shell D2). The mock's rail
+  group still folds on ✕; the built shell follows the design.
+- 45–49, 51, 53: the bands' stacking, colour, sizes and cap; Hide in place in a band's menu (shell D10).
+- 52: the content's compass, beside guides 40 px and band guides 80 px from its centre (docking, Defaults).
+- 63: chosen views move, the default (docking L1, Defaults, Tensions).
+
+Left **Provisional**, settled at slice-1's look with the authors: which of ✕ and the fold button is last at a
+header's end, and whether a group of one view shows both (shell D2: the authors asked for "collapse" last; ✕ was last
+in every frame when played).
 
 ## Bugs the mocks found on `master` (slice-1 fixes them whatever the gate decides)
 
@@ -29,7 +59,7 @@ The docking mock, played: "once docked "over the content", i can no longer move 
 it to the very bottom and closed, it went fully away. so this is not consistent behavior"; "the left panel is missing
 border on the right"; the bottom dock not registering under the cursor; "we need to be better about indicating where
 you can dock … the "gray transparent panels" on the side aren't really all that good". Folded into
-[docking](drafts/docking.md): a drop on the content's centre makes a window, `over` a menu placement only (L2); a
+[docking](../../design/docking.md): a drop on the content's centre makes a window, `over` a menu placement only (L2); a
 moved view's place is its home, ✕ hides it there and Put back returns it, in every place (L2); the docking guides
 (a compass of pictograms over the group or the content, edge guides, outlines from the drag's start, a labelled
 preview) and the hit order (an edge band wins over the group under it) (L3, L4); a hairline on every docked part's
@@ -38,12 +68,12 @@ by it (MOCKS-DOCKING-2, merged `0dddeaf99`).
 
 The selection mock, played: "the UI for the selection isn't really very nice .. e.g. with how the "borders
 compose"": per-row boxes doubled where members met and fought the parent's edge. Folded into
-[menus-and-selection](drafts/menus-and-selection.md) M2 (how a selection is drawn: the picked row's fill only,
+[menus-and-selection](../../design/menus-and-selection.md) M2 (how a selection is drawn: the picked row's fill only,
 contiguous members one block, a lit row the hover step, the focus ring on one row); MOCKS-SELECTION-2 plays it.
 
 The shell mock, played: "the "fold right" composes very weirdly" (a strip beside the rail repeating its buttons);
 "for the bottom fold .. should this collapse into a single icon instead? basically i would like the "canvas" to be the
-"centerpiece" of the app". Folded into [shell](drafts/shell.md) D2 (what a folded group draws: the right column into
+"centerpiece" of the app". Folded into [shell](../../design/shell.md) D2 (what a folded group draws: the right column into
 the rail, the left to its edge, the bottom to one button in the rail's foot or a handle, `bottomFold`); MOCKS-SHELL-2
 plays both places for the bottom's button. And: "should the ... menu be to the left and "collapse" is the "last"
 thing?": yes (D2, the header's order: ⋯ before the fold button, which is last; the menu holds the layout rows).
@@ -205,5 +235,5 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
 
 ## Then
 
-Agreed, the drafts take the answers and move to `design/`; the slicing writes slice-1's plan (docking, the shell's
-split, the three bugs above).
+The slicing wrote slice-1's plan (`execution/slice-1/`: the shell's split, the three bugs above, the layout, folds,
+the drag, Move to and the resets).

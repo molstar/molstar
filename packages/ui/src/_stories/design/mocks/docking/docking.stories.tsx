@@ -10,7 +10,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, story, ThemePair } from '../../../support.js';
 import { DockingShell, type DockingShellProps } from './stand-in.js';
 
-// Mocks of the docking draft (drafts/docking.md: L3 the targets, L4 the drag, L5 Move to), played at gate 0b.
+// Mocks of the docking design (L3 the targets, L4 the drag, L5 Move to), played at gate 0b.
 // Crude on purpose: the built drag in the shell replaces them and deletes this folder.
 
 const meta: Meta = { title: 'Design/Mocks/Docking', parameters: { layout: 'fullscreen' } };

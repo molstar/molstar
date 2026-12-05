@@ -6,7 +6,7 @@ take nothing from it).
 **Why**: the authors played `Design/Mocks/Selection` at gate 0b (2026-12-05): "the UI for the selection isn't really
 very nice .. e.g. with how the "borders compose"". Each selected row drew its own box, so boxes doubled where members
 met and fought the parent's accent edge. The draft now says how a selection is drawn
-([../drafts/menus-and-selection.md](../drafts/menus-and-selection.md) M2, "How a selection is drawn", and Defaults);
+([design/menus-and-selection.md](../../../design/menus-and-selection.md) M2, "How a selection is drawn", and Defaults);
 the package already has the one-row rule (`packages/ui/src/styles/_spec/README.md` §8.5, "A row that is an item").
 
 **Read first**: M2 and Defaults of the draft; styles §8.5 (the picked row); `packages/ui/src/components/tree/tree.module.css`

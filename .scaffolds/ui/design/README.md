@@ -11,5 +11,8 @@ different domain reads right; an app's use of a mechanism stays in the app (mani
 
 | Design | Covers |
 |---|---|
-
-None agreed yet: the first work's drafts are at its gate (`foundations`).
+| [docking](docking.md) | what the layout expresses (the main area, the region, the docked tree, edge containers, groups, windows, hidden), chosen views and locks, one operation for every move, the drag's guides and preview, Move to, undo |
+| [shell](shell.md) | the main area beside or under the parts and the free rectangle, folding in place, the toolbar line, views placed on the stage, homes, the chrome slots, late registration, sections with a count, keeping the layout, bands, resets and named layouts |
+| [menus-and-selection](menus-and-selection.md) | one context menu by kind, one selection grammar in every list and how it is drawn, the selection bar, find in the command menu, a pick along a path |
+| [keys](keys.md) | contexts the app names, the Escape ladder, the chord rules public |
+| [components](components.md) | the smaller parts every app composes (C1–C14) |

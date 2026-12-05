@@ -6,7 +6,7 @@ MOCKS-SELECTION-2 (`mocks/selection/`); take nothing from them.
 **Why**: the authors played `Design/Mocks/Shell` at gate 0b (2026-12-05): "the "fold right" composes very weirdly" (a
 28 px strip beside the rail repeating its buttons), and "for the bottom fold .. should this collapse into a single icon
 instead? basically i would like the "canvas" to be the "centerpiece" of the app". The draft now says what a folded
-group draws ([../drafts/shell.md](../drafts/shell.md) D2, "What a folded group draws", D5, Defaults, Configuration's
+group draws ([design/shell.md](../../../design/shell.md) D2, "What a folded group draws", D5, Defaults, Configuration's
 `bottomFold`).
 
 **Read first**: D2 and D5 of the draft, its Defaults; the first round's code in `mocks/shell/` (change it in place:

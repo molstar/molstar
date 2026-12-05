@@ -5,7 +5,7 @@
 
 **Why**: the authors at gate 0b (2026-12-05): "we need a more generic concept for "over the canvas" thing (even though
 its a separate panel) like for the "sequence" in the viewer". The draft adds bands
-([../drafts/shell.md](../drafts/shell.md) D10, its Defaults and Configuration; [../drafts/docking.md](../drafts/docking.md)
+([design/shell.md](../../../design/shell.md) D10, its Defaults and Configuration; [design/docking.md](../../../design/docking.md)
 L2's `band` target, L3's content compass).
 
 **Read first**: D10; D1 (the free rectangle), D4 (placements), D6 (the hover relay); `packages/ui/src/stage/_spec/README.md`

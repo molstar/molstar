@@ -3,7 +3,7 @@
 **Model**: strong. Shared rules: [README](README.md). Nothing beside you.
 
 **Why**: the authors played `Design/Mocks/Docking` at gate 0b (2026-12-05) and found five things the draft left
-loose; the draft now says each ([../drafts/docking.md](../drafts/docking.md) L2, L3, L4, Defaults;
+loose; the draft now says each ([design/docking.md](../../../design/docking.md) L2, L3, L4, Defaults;
 [../gate-0b.md](../gate-0b.md), "Played by the authors"). This round makes the mock play the corrected draft.
 
 **Read first**: the docking draft (all of it again: L2's two new bullets, L3 and L4 are rewritten); the first round's

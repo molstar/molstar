@@ -1,0 +1,24 @@
+# Checklist: slice-1
+
+<!-- Stage 0: the plan -->
+- [x] GATE 0: the plan agreed, its six questions answered (agreed 2026-12-05 as recommended, the authors: "we can skip foldback for this. and continue")
+
+<!-- Stage 1: the ground -->
+- [ ] **SPLIT** (`briefs/split.md`, fast, strong review) `shell-model.ts` and `shell-view.tsx` under the bound, `layout.ts` said or split; no behaviour change; the baselines removed
+- [ ] **BUGS** (`briefs/bugs.md`, fast) the region's panes clamped on `split` and `move`; a body shown after `restore` then a move into a folded group; a folded group of one view never lost
+
+<!-- Stage 2: the layout -->
+- [ ] **LAYOUT** (`briefs/layout.md`, strong) edge containers, homes, the fold's `by`, `DockTarget`, `moveTarget`, `moveGroup`, chosen views and locks, one close rule, undo, the version; Struct\*'s movable views
+- [ ] GATE 1: the model's API read against the design
+
+<!-- Stage 3: what is drawn -->
+- [ ] **FOLDS** (`briefs/folds.md`, strong) the four folds, the header's order (both ends in a story), Put back, badges, the bottom group, late views, rest, wake, reveal
+- [ ] **DRAG** (`briefs/drag.md`, strong) zones and the hit test, the overlay, the rail's slot, a window's header drag, touch, hover-unfold, `dock-drag.quick.ts`
+- [ ] **MOVE-TO** (`briefs/move-to.md`, fast) Move to with its preview, menu rows by `moves`, Reset location, Reset layout, named layouts, the commands; the mock's twins ported; the docking mock deleted
+
+<!-- Last stage: use, measure, finalize -->
+- [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the header's end decided
+- [ ] **FIXES** (`briefs/fixes.md`, fast) `fixes.md`'s open items after GATE 2
+- [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
+- [ ] **The measurements**: the shell bundle (+8 kB), a drag's frame (0 B warm)
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-2's plan

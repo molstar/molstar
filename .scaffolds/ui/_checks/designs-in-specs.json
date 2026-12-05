@@ -16,10 +16,7 @@
     "selection": "packages/ui/src/selection/_spec/README.md"
   },
   "pending": [
-    "shell",
-    "docking",
     "menus-and-selection",
-    "keys",
     "components"
   ]
 }

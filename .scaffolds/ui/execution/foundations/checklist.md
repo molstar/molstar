@@ -13,6 +13,6 @@
 - [x] **MOCKS-SELECTION-2** (`briefs/mocks-selection-2.md`, fast) the authors' play: a selection drawn as the picked row's fill (`713c6eef1`)
 - [x] **MOCKS-SHELL-2** (`briefs/mocks-shell-2.md`, strong) the authors' play: the right column into the rail, the bottom to one button (`b01b415cb`)
 - [x] **MOCKS-BANDS** (`briefs/mocks-bands.md`, strong) bands along each edge, over or pushing, fit, fold, little chrome, the guides (`0d4ef3662`)
-- [ ] GATE 0b: the mocks played and the drafts agreed into `design/`
-- [ ] The slicing: slice-1 … slice-4 plans and their briefs
-- [ ] FINALIZE: reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan
+- [x] GATE 0b: the mocks played and the drafts agreed into `design/` (agreed 2026-12-05, the authors: "ok close this and write plan for next slice"; as recommended)
+- [x] The slicing: slice-1's plan, checklist, loop and state (`execution/slice-1/`); slice-2 … slice-4 each planned at the close before it, their briefs before each lane (carried)
+- [x] FINALIZE: reconcile; `foldback.md` with the authors' decision (not merged); the record; `state.md`'s closing line; the next plan (slice-1)

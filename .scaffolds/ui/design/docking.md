@@ -43,14 +43,14 @@ operations and the targets headless, the drag's overlay and Move to its views.
 
 ### L1. What the layout expresses
 
-The layout value (`ShellLayout`, shell §2) keeps its parts and gains the edges:
+The layout value (`ShellLayout`, shell › 2) and its parts:
 
-| Part | Is | Holds | New here |
+| Part | Is | Holds | Carries |
 |---|---|---|---|
 | main area | the one leaf the app's content is in; beside or under the parts (shell D1) | the region | `over` |
-| region | the main area's own split tree around the content (shell §2.1) | groups, splits, the `over` view | named targets (shell D4) |
+| region | the main area's own split tree around the content (shell › 2.1) | groups, splits, the `over` view | named targets (shell D4) |
 | docked tree | splits (`row` / `column`) of groups around the main area | groups | — |
-| edge container | a column at the shell's left or right edge, or a group at its bottom; folds to its edge or header | groups (a column holds several, one above another) | **new**: the left and bottom ones, the rail's column becomes the right one |
+| edge container | a column at the shell's left or right edge, or a group at its bottom; folds to its edge or header | groups (a column holds several, one above another) | three at most: left, right (the rail's column), bottom |
 | group | views shown one at a time, tabs or the rail as its strip | views | `fold` (shell D2), `locked` |
 | window | a group floating over the main area | one group | its rect kept (shell D9) |
 | hidden | views out of view by choice, their places kept | refs | — |
@@ -79,7 +79,7 @@ The layout value (`ShellLayout`, shell §2) keeps its parts and gains the edges:
 
 ### L2. One operation for every move
 
-`move(ref, target)` (shell §2) is the one way a view changes place; a drag, a layout menu row, `dock`, `float`,
+`move(ref, target)` (shell › 2) is the one way a view changes place; a drag, a layout menu row, `dock`, `float`,
 `split`, `place` and a command all build a `DockTarget` and call it:
 
 ```ts
@@ -96,7 +96,7 @@ type DockTarget =
   VS Code moves a view container as one.
 - **Pure and checked**: `moveTarget(layout, ref, target): ShellLayout | Refusal`, ending in `normalize`; refused when
   the lock says so or when the move changes nothing (a view onto its own place). The model's `move` writes it through
-  the one layout write (shell §2).
+  the one layout write (shell › 2).
 - **Over the content is not a drag target**: a drop on the content's centre floats a window there (movable,
   resizable, docked back by a drag like any window); `over` (shell D4) is a placement chosen from a view's menu or a
   command, never a drop. Why: a second kind of floating thing beside windows, which could only be closed, was a dead
@@ -105,7 +105,7 @@ type DockTarget =
   place as its home for the session and in the saved layout; ✕ hides it there (its place kept, `hidden`) and Put back
   (shell D2) brings it back there, whatever the place: a group, an edge container, the region, a window. No target
   makes a place that closing destroys: an edge container or a region pane left with only hidden views stays in the
-  layout as a hidden place (normalize keeps a group holding only hidden views, shell §2's invariants). Why: a view
+  layout as a hidden place (normalize keeps a group holding only hidden views, shell › 2's invariants). Why: a view
   dropped at the bottom and closed went away for good, while one dropped elsewhere came back (gate 0b, the authors).
 - **Undo** (`ShellModel.undoLayout()`, `view.undo-layout`): the last `layoutUndoDepth` (default 20) layout values the
   person's moves wrote, kept for the session; a reset, a named layout and a reset location are one step of it
@@ -118,8 +118,8 @@ type DockTarget =
 group, pane, tab strip and the shell (read once when a drag starts), every target the dragged view may drop on, each a
 `DockZone { target, guide?: Rect, hit: Rect, preview: Rect, label: string }`: a **guide** (a button the pointer aims
 at), a **hit** area (where a drop lands without aiming at the guide), the **preview** (what the result takes) and the
-**label** (what the result is, in `ShellLabels`' words: "Split right of Notes", "New column at the left", "Join
-Outline", "Window").
+**label** (what the result is, in `ShellLabels`' words: "Split right of Notes", "Above Notes", "Below Notes", "New
+column at the left", "Join Outline", "Window"; a group named by its first view, "Files and 2 more").
 
 - **The compass** (the group under the pointer): five guides at its centre, each a 32 px button with a pictogram of its
   result (the left half filled: split left; a tab over the whole: join), in a cross 8 px apart; the four splits and
@@ -136,6 +136,7 @@ Outline", "Window").
   view button for the whole drag (a 32 px guide, the rail's pictogram: its buttons and a dashed one), the view at the
   rail's end; between its view buttons, carets as a tab strip (not between the tools' or the foot's). Its labels name
   the rail ("Into the rail, at the end", "Into the rail, before Outline"), not its open view: the column may be folded.
+  A split above the rail's group makes a lower group under it in the column; the rail's group stays the rail's.
   Why: the authors at gate 0b: "it's not very apparent you can dock something to the rail on right"; the carets
   between its buttons showed only once the pointer was on them.
 - **Nowhere** (outside every hit area, still over the shell): a window at the pointer (`ShellOptions.dropOutside`:
@@ -155,8 +156,8 @@ Outline", "Window").
   gate 0b: "when you start dragging it, it will try to dock immediately": a window's way to its place crosses the
   areas a view's drag docks on (Visual Studio docks a floating window only on its guides).
 - A press moves `DragSlopPx` (4) before a drag starts, so a click stays a click; on touch, a long press starts it
-  (`dom/long-press`). Pointer events (`dom` §5's `drag`, in the frame lane), never HTML5 drag and drop: the shell owns
-  the preview, touch works, and a file drop (shell §3.6) is never confused with it.
+  (`dom/long-press`). Pointer events (`dom` › 5's `drag`, in the frame lane), never HTML5 drag and drop: the shell owns
+  the preview, touch works, and a file drop (shell › 3.6) is never confused with it.
 - **What shows** (the indication, played at gate 0b: grey bands said nothing about the result): from the drag's start,
   every group and the content take a faint outline (where a drop can go at all) and the edge guides show; over a
   group or the content, its compass; the target hit lights its guide (the accent) and draws the **preview**: the
@@ -191,22 +192,23 @@ compact (no drag: the sheet), the layers.
 
 ## Defaults
 
-- Drags on, every view movable except where its `moves` says, `locked` off.
-- Guides: 32 px raised buttons (the surface, its edge, styles §7.1's float shadow), their pictograms 20 px in the
-  surface's ink, the one hit in the accent; the compass's cross 8 px apart; the edge guides centred on their edge, 8 px
-  in. Outlines from the drag's start: a 1 px dashed edge in the ink at 40 %. The preview the accent at 16 % with a 2 px
-  accent edge and the radius of a group (styles §6), its label a pill in the accent with the inverse text. The ghost a
+- Only chosen views move (`moves: 'chosen'`: the views that opt in, within their `moves`), `locked` off.
+- Guides: 32 px raised buttons (the surface, its edge, styles › 7.1's float shadow), their pictograms 20 px in the
+  surface's ink, the one hit in the accent; the compass's cross 8 px apart (the content's: its beside guides 40 px
+  from its centre, its band guides 80 px); the edge guides centred on their edge, 8 px in. Outlines from the drag's start: a 1 px dashed edge in the ink at 40 %. The preview the accent at 16 % with a 2 px
+  accent edge and the radius of a group (styles › 6), its label a pill in the accent with the inverse text. The ghost a
   raised tab at the pointer's lower right.
 - Dropped outside: a window at the pointer, its default size.
 - Empty: a shell with one view drags to the edges and to a window only. Crowded: zones under 48 px wide offer the
   centre only; a group under `MinGroupSize` offers no split.
-- Light and dark: the surface's ink; over the main area, the canvas's ink (stage §2).
+- Light and dark: the surface's ink; over the main area, the canvas's ink (stage › 2).
 - Every docked part draws its hairline on its side toward the main area, whichever edge it is at (a left column's on
   its right: missing when played).
 
 **Mock**: `Design/Mocks/Docking` in `packages/ui`'s Storybook, on the shell with stand-in views: `DragTab` (a tab into
 another group, onto an edge, onto the shell's edge, outside), `DragGroup`, `Region` (beside the content, a window from its
-centre, a view that may not enter refused), `Close` (✕ and Put back in every place), `MoveTo` (the places in words), `Locked`, `Undo`. Played with a real pointer and on touch.
+centre, a view that may not enter refused), `StandsAlone` (`join: false`), `Chosen` (the default `moves`), `Close` (✕
+and Put back in every place), `MoveTo` (the places in words), `LockedAndUndo`, `ResetAndLayouts` (shell D11), `Touch`. Played with a real pointer and on touch.
 **Precedent**: Visual Studio's and Qt ADS's docking guides (the compass, the edge guides, pictograms of the result);
 dockview's preview.
 
@@ -234,23 +236,24 @@ dockview's preview.
 
 ## Consequences
 
-- **Amends** shell §2 (`DockTarget`, `moveGroup`, `moveTarget`, locks, undo, the edge nodes and `normalize`'s rule for
-  them, the version), §2.1 (the region's targets), §3.1 (the header and tabs drag), §3.2 (the rail's buttons drag),
-  §3.3 (the edge containers), §3.4 (a window's header docks on a zone), §4 (Move to), and removes §2.1's "Not
+- **Amends** shell › 2 (`DockTarget`, `moveGroup`, `moveTarget`, locks, undo, the edge nodes and `normalize`'s rule for
+  them, the version), › 2.1 (the region's targets), › 3.1 (the header and tabs drag), › 3.2 (the rail's buttons drag),
+  › 3.3 (the edge containers), › 3.4 (a window's header moves it and docks it on a guide), › 4 (Move to), and removes › 2.1's "Not
   yet: dragging a view onto a pane's edge".
 - **Parts added**: `dock-targets.ts` (zones, hit test), the drag's overlay and Move to in the shell's view,
   `ShellLabels` rows (`moved`, `dropHere`, `cannotMove`, `move`, `undoLayout`).
 - **The shell's files split** (§module-size): `shell-model.ts` (about 1.7k lines) and `shell-view.tsx` (about 2.3k)
   past the bound already; this design's parts go into their own modules (`dock-targets.ts`, `dock-drag.tsx`,
-  `move-mode.ts`, `edges.ts`) and the model's folds, homes and placements into theirs; a baseline in
+  `move-to.ts`, `edges.ts`) and the model's folds, homes and placements into theirs; a baseline in
   `file-size-baseline.json` records the two as they stand until the split lane.
 - **Struct\*'s viewer**: under the default `chosen`, its own views stay fixed; the views an extension contributes opt
   in (`moves: true` on the extension's view, where it may go limited as any). Its pop-out and dock buttons become
   `move` calls.
 - **Edge cases**: a drag of the last view of a group out of it removes the group (normalize); a drag onto its own
   group's centre changes nothing; a drag of the content is never offered (the content does not move); a window
-  dragged onto a zone docks and its rectangle is kept for its next float; a drop that would push the main area under
-  `MinMainSize` makes the new group at its least and the others give way (shell §3.3); a view unregistered mid-drag
+  dropped on a guide docks and its rectangle is kept for its next float; a window floated when its old group
+  vanishes takes its rectangle after the layout write (it landed off its preview when played); a drop that would push the main area under
+  `MinMainSize` makes the new group at its least and the others give way (shell › 3.3); a view unregistered mid-drag
   cancels the drag.
 - **Performance representatives**: a drag's frame (hit test and the overlay's one transform write) 0 B warm
   (`_test/dock-drag.quick.ts`); boxes read once at the drag's start; the layout written once, at the drop.
@@ -261,8 +264,8 @@ dockview's preview.
 
 - **Pop-out windows**: wanted for a second screen; a canvas cannot move between documents. Carried: a later design
   for views that can be remade in another document (a table, a log), never a canvas.
-- **Freedom or a fixed layout**: some apps want a fixed layout their docs can describe; `locked` and `moves` give it,
-  per app, never per default.
+- **Freedom or a fixed layout**: some apps want a fixed layout their docs can describe, others a free one; the default
+  is chosen views only, `moves: 'all'` and `locked` the two ends, per app.
 - **Drag and folds**: unfolding a folded part on hover during a drag is the one place a part opens without a press;
   it closes again if nothing drops.
 

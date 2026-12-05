@@ -25,7 +25,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 
 - **`ContextMenus`** (`components/context-menu/routes.ts`, DOM-free model plus its view): the app declares
   `kindOf(target): string`, and routes per kind, each `{ rows(target): readonly MenuRow[]; more?(target) }`; a row is
-  a command row (`commandItem`, commands §7: its title, icon, key and `when` reason) or a choice (a submenu). Several
+  a command row (`commandItem`, commands › 7: its title, icon, key and `when` reason) or a choice (a submenu). Several
   contributors add rows to a kind by name (`after?: rowId`), merged in registration order. The menu shows at most
   `MenuMostRows` (9) rows, the rest under a separated **More…**. Why: a menu is read at a glance; past nine it is
   searched, and the command menu is for that.
@@ -39,7 +39,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   the anchor; a held press (`holdMs` 500, still within `DragSlopPx`) on touch and, with `hold`, on a mouse, its ending
   click swallowed so it picks nothing; a right-drag that moved past the slop opens nothing (it panned). A row's ⋯
   (`RowMore`) opens the same menu under itself.
-- **What a row may do to the UI** (styles §10's rule, here stated once): reveal a part it needs (`shell.reveal`), never
+- **What a row may do to the UI** (styles › 10's rule, here stated once): reveal a part it needs (`shell.reveal`), never
   move the toolbar, the rail, the selection bar or the main area's size.
 
 ### M2. One selection grammar in every list
@@ -61,7 +61,10 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   (`aria-selected`) and nothing else: no box, no accent edge, no border of its own; members next to each other read as
   one block because their fills meet (no gap, no inner line). A row lit from elsewhere (a hover on the canvas, a member
   of a selected parent the app reports, `lit?`) takes the hover step's fill, never an edge. The keyboard's focus is the
-  focus ring on one row only (inset, `:focus-visible`); the anchor has no mark. Why: per-row boxes doubled their edges
+  focus ring on one row only (inset, `:focus-visible`); the anchor has no mark. Tab into a list rings the last
+  selected row, else the first; after a pointer press the ring hides and the cursor stays on the pressed row (the
+  arrows move from it); find's active row (the combobox's active option) is lit (the hover step), not picked; a
+  context menu opened by the pointer rings no row, from the keyboard its first. Why: per-row boxes doubled their edges
   where members met and fought the parent's edge (gate 0b, the authors: "the UI for the selection isn't really very
   nice .. e.g. with how the "borders compose"").
 - **A hovered row the app sets** (`hovered?: State<K | undefined>`): written by the list on pointer over (delegated),
@@ -78,11 +81,11 @@ selection's menu (M1). One line; its words yield by cutting (shell D6). `StatusC
 ### M4. Find in the command menu
 
 A **find source** (`FindSource { id; title; prefix?; search(query, signal): Promise<FindGroup> | FindGroup }`,
-registered with the command menu, commands §5): a find mode opened by its prefix or a command shows the query in a box
+registered with the command menu, commands › 5): a find mode opened by its prefix or a command shows the query in a box
 of its own above the list (the query, its parse error or hint under it, the app's), and the answers under captions,
 one per source or per group a source returns, each with its count and a **Show all** row past `FindMostRows` (8). A
 row picks (`pick(answer)`, the app's: select it, fly to it) or opens its menu (M1). Searching is the app's; the menu
-debounces it on the frame (commands §5.1's filter), cancels the one before through `signal`, and says "Searching…" in
+debounces it on the frame (commands › 5.1's filter), cancels the one before through `signal`, and says "Searching…" in
 the polite status. Why: a thing is found by its name or a query, and the answers of several sources read best grouped.
 
 ### M5. A pick along a path, and a breadcrumb
@@ -98,12 +101,13 @@ the polite status. Why: a thing is found by its name or a query, and the answers
 
 ## Defaults
 
-- Context menu: the title row in the label style (styles §2) with the widen and narrow buttons at its end only when
+- Context menu: the title row in the label style (styles › 2) with the widen and narrow buttons at its end only when
   there is a path; nine rows; More… a submenu with a hairline above it.
 - Selection: members in the selected fill (`--msui-control-active`, as one picked row), contiguous members one block;
   a lit row the hover step; the focus ring on the focused row only; Shift+click with no anchor acts as a click. On a
   canvas, how a member is marked is the app's.
-- Selection bar: hidden with nothing selected; "3 items" by default (`labels.count(n)`), the app's words replacing it.
+- Selection bar: hidden with nothing selected; "3 items" by default (`labels.count(n)`, plurals through
+  `Intl.PluralRules`), the app's words replacing it ("2 files" for one kind, "3 selected: 2 files, 1 folder" mixed).
 - Find: the box at the menu's top, its captions as the command menu's, eight rows a group.
 - Breadcrumb: one line, 24 px buttons, a chevron between steps.
 
@@ -130,8 +134,8 @@ legend entry and the canvas; nine rows and More…; widen and narrow; the select
 
 ## Consequences
 
-- **Amends** context-menu (§4 routes and kinds, §5 the title row's steps), tree §1 (selection, hover), commands §5
-  (find sources), status (the selection bar), styles §10 (the list's keys: Mod+A, Escape).
+- **Amends** context-menu (› 4 routes and kinds, › 5 the title row's steps), tree › 1 (selection, hover), commands › 5
+  (find sources), status (the selection bar), styles › 10 (the list's keys: Mod+A, Escape).
 - **Parts added**: `ContextMenus`, `installMenuRoutes`, `ListSelection`, `PickPath`, `SelectionBar`, `Breadcrumb`,
   find sources; a new `selection/` folder with its `_spec`.
 - **Struct\*'s viewer**: its atom and canvas menus become routes of two kinds; its rows' Shift and Mod picks go through

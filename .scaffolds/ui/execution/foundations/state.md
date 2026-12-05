@@ -1,34 +1,33 @@
 # State: foundations   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: `0d4ef3662`
+Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: the gate 0b close
 
 ## Where it stands
 
-The first four mock lanes are merged (`4e3e6e971` keys, `64ec71c7d` selection, `f174cf8e0` docking, `4a7b6d829`
-shell), and three second rounds that play the authors' remarks (`713c6eef1` selection, `b01b415cb` shell, `0dddeaf99`
-docking), and the bands (`0d4ef3662`); the mocks' twins 116 passed. The work waits at **gate 0b**: the authors play the mocks and answer
-`gate-0b.md`'s questions 1–65.
+Every mock lane is merged and played. **Gate 0b is closed** (the authors: "ok close this and write plan for next
+slice"): the questions taken as recommended, the five designs in `design/`, one detail Provisional (the header's
+end, shell D2, settled at slice-1's look). The slicing wrote slice-1's plan (`../slice-1/`). Closed: the fold-back not merged ("we can skip foldback for this").
 
 ## In progress
 
-Nothing: every mock lane is merged.
+Nothing.
 
 ## Owners
 
-- MOCKS-* lanes: closed; worktrees `.claude/worktrees/ui-mocks-*` (to remove after the gate).
+- MOCKS-* lanes: closed; worktrees `.claude/worktrees/ui-mocks-*` to remove (their branches merged).
 
 ## Next
 
-Gate 0b; then the drafts take the answers into `design/`, and the slicing (slice-1: docking, the shell's split, the two
-bugs on `master` the docking mock found).
+1. Slice-1 (`../slice-1/`).
 
-## API changes the drafts make (none a break: `@molstar/ui`, Struct\* and Seq\* were never released; agreed with the designs)
+## API changes the designs make (none a break: `@molstar/ui`, Struct\* and Seq\* were never released)
 
 - `ShellLayout`'s version moves (edge containers, the fold's `by`, `places`); a layout stored by a development build
   is refused and the default taken.
-- `ShellViewDef` gains `moves`, `placements`, `badge`; `ShellSection` gains `count`; `home` gains `left`, `bottom`.
-- `Stage`'s `insets` from two corners to four edges; a `toolbar` slot.
-- `Tree`'s `selected` replaced by `selection` (one key is a selection of one); `Legend`'s entries gain `id` (required when acting).
+- `ShellOptions` gains `moves`, `locked`, `layouts`, `bottomFold`; `ShellViewDef` gains `moves`, `placements`,
+  `badge`; `ShellSection` gains `count`; `home` gains `left`, `bottom`.
+- `Stage`'s `insets` from two corners to four edges; a `toolbar` slot; `CornerStack`.
+- `Tree`'s `selected` replaced by `selection`; `Legend`'s entries gain `id` (required when acting).
 - Commands gain `context`, `yields`; `parseChord`, `fieldKeepsChord` exported.
 - Struct\*'s `view.*` duplicates replaced by `shellCommands`; Struct\* and Seq\* moved in the same lane as each change.
 
@@ -40,3 +39,5 @@ bugs on `master` the docking mock found).
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-05: records/foundations/2026-12-05-designs-agreed.md

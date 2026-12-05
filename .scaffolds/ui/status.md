@@ -1,9 +1,8 @@
 # @molstar/ui: status
 
 `@molstar/ui` is the shared UI every v6 app composes: the DOM runtime, the shell, the stage, commands, status and
-components, each specified in its `_spec/`. The work in flight is `foundations`: the scaffold, the sources and the
-drafts for the layout's docking, the shell over or beside its main area, menus and selection, keys and components, at
-gate 0a.
+components, each specified in its `_spec/`. The designs for its next steps are agreed (`foundations`' gate 0b,
+2026-12-05); the first slice, the layout, is planned.
 
 ## Built
 
@@ -11,12 +10,16 @@ gate 0a.
 |---|---|---|
 | scaffold | the instance, its manifest, its checks | [principles/README.md](principles/README.md), [AGENTS.md](AGENTS.md) |
 | sources | four sources, 31 needs restated and placed | [sources/README.md](sources/README.md) |
-| the package | as on `master`: the shell, stage, commands, components | `packages/ui/src/*/_spec/README.md` |
+| designs | docking, shell, menus and selection, keys, components; their mocks in `Design/Mocks/` | [design/README.md](design/README.md) |
+| the package | as on `master`, with the shell's type and marks of gate 0b | `packages/ui/src/*/_spec/README.md` |
 
 ## Open
 
-- `foundations` at gate 0a: its plan's seven questions (`execution/foundations/plan.md`).
+- `slice-1` (the layout): its Gate 0 agreed as recommended; SPLIT first (`execution/slice-1/`).
+
+`foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)).
 
 ## Next
 
-The mocks after gate 0a; the slices after gate 0b.
+Slice-1's lanes: the shell's split, the three bugs, the layout, folds and the drag, Move to and the resets. Then
+slice-2 (the main area and the stage), slice-3 (menus, selection, keys), slice-4 (components).
