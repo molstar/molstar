@@ -6,6 +6,8 @@
 
 import {
   clampRect,
+  DefaultBottomSize,
+  DefaultColumnSize,
   DefaultTopSize,
   DefaultWindowSize,
   findGroup,
@@ -28,6 +30,7 @@ import {
   isLayerHome,
   isShownHome,
   type ShellMode,
+  type ShellOptions,
   type ShellViewDef,
   type TopMode,
   UnmeasuredArea,
@@ -39,6 +42,20 @@ export interface PlacementHost {
   /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
   readonly sizes: Readonly<Record<Home, number>>;
   readonly top: TopMode;
+}
+
+/** What placing reads of the model, from its options (`sizes`, `top`) and its view registry. */
+export function placementOf(view: PlacementHost['view'], options: ShellOptions): PlacementHost {
+  const sizes = options.sizes;
+  return {
+    view,
+    sizes: {
+      left: sizes?.left ?? DefaultColumnSize,
+      right: sizes?.right ?? DefaultColumnSize,
+      bottom: sizes?.bottom ?? DefaultBottomSize,
+    },
+    top: options.top ?? 'split',
+  };
 }
 
 const isHome = (home: string): home is Home => home === 'left' || home === 'right' || home === 'bottom';
