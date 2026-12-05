@@ -49,3 +49,17 @@ export const DragGroup = play([
   'Drag the Files and Properties group by its header’s empty part (right of the tabs): every view of it moves, the open one stays open.',
   'Drop it on another group’s centre (its tabs join), an edge (a new group), a shell edge band, beside the content, or outside the shell (a window).',
 ]);
+
+/**
+ * The main area's region (draft L3: `region`, `over`; L1 `moves.region`). Try: drag Files to the content's left, right,
+ * top or bottom edge: a pane beside the content (the region). Drag Notes onto the content's centre: it shows over the
+ * content (faked; ✕ puts it back). Properties is marked as never entering the region: dragged over the content it is
+ * offered no region zone (no cross there), and a drop there floats it instead.
+ */
+export const Region = play(
+  [
+    'Drag Files to any edge of the shapes (the content): it docks beside it, in the main area’s region. Drag Notes onto the content’s centre: it shows over it (faked; ✕ puts it back).',
+    'Properties never enters the region: over the content it gets no cross and no region preview; dropped there, it floats in a window.',
+  ],
+  { outOfRegion: ['properties'] },
+);

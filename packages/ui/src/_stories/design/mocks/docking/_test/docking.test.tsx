@@ -277,6 +277,53 @@ describe('drag-group', () => {
   });
 });
 
+describe('region', () => {
+  // Over the content's left, right, top and bottom edges (the content 240–620 × 0–600).
+  const at: Record<string, [number, number]> = {
+    left: [250, 300],
+    right: [610, 300],
+    top: [430, 10],
+    bottom: [430, 560],
+  };
+  for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+    it(`beside the content, on its ${side}: a pane of the region`, () => {
+      const m = mount();
+      drag(m, tab(m, 'Files'), [40, 16], at[side], false);
+      expect(overlay(m).getAttribute('data-zone')).toBe('region');
+      tab(m, 'Files').dispatchEvent(pointer('pointerup', ...at[side]));
+      flush();
+      const l = m.shell.layout.value;
+      expect(inRegion(l, findView(l, 'files')!.group.id)).toBe(true);
+    });
+  }
+
+  it('a view kept out of the region is offered no region zone: a drop there floats it', () => {
+    const m = mount({ outOfRegion: ['properties'] });
+    drag(m, tab(m, 'Properties'), [130, 16], [250, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    expect(overlay(m).querySelectorAll('[data-dock-mark]').length).toBe(0);
+    tab(m, 'Properties').dispatchEvent(pointer('pointermove', 430, 300));
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    tab(m, 'Properties').dispatchEvent(pointer('pointerup', 430, 300));
+    flush();
+    const place = findView(m.shell.layout.value, 'properties')!;
+    expect(place.window).toBeDefined();
+  });
+
+  it('over the content, then ✕ on it: back where it was', async () => {
+    const m = mount();
+    drag(m, tab(m, 'Properties'), [130, 16], [430, 300]);
+    // The drop's own click is swallowed until the next turn.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.mock.over.value?.ref).toBe('properties');
+    m.root.querySelector<HTMLElement>('[data-mock-over] button')!.click();
+    flush();
+    expect(m.mock.over.value).toBeUndefined();
+    expect(m.shell.layout.value.hidden).not.toContain('properties');
+    expect(findView(m.shell.layout.value, 'properties')!.group.id).toBe(leftId(m.shell));
+  });
+});
+
 describe('touch', () => {
   it('a long press starts the drag; a move before it is a scroll', () => {
     vi.useFakeTimers();
