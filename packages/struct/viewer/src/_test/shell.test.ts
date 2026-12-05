@@ -66,6 +66,34 @@ describe('the shell', () => {
     expect(findView(shell.layout.value, 'ext.card.plot')!.group.id).not.toBe('right');
   });
 
+  it('the viewer’s own views cannot be removed by the person (no ✕, no Remove row); an extension’s card can', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'card', id: 'ext.card.plot', label: 'Plot', icon: 'layout-grid', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    for (const id of ['core.tab.home', 'core.tab.scene']) {
+      expect(shell.view(id)?.removable, id).toBe(false);
+      expect(shell.close(id, { by: 'person' })).toEqual({ refused: 'cannotRemove', ref: id });
+    }
+    expect(shell.view('ext.card.plot')?.removable).toBeUndefined();
+    shell.show('core.tab.home');
+    flush();
+    const buttons = (ref: string) =>
+      [...m.el.querySelectorAll(`[data-msui-view="${ref}"] header button`)].map((b) => b.getAttribute('aria-label'));
+    expect(buttons('core.tab.home')).not.toContain('Close Home');
+    shell.show('ext.card.plot');
+    flush();
+    expect(buttons('ext.card.plot')).toContain('Close Plot');
+    expect(viewMenu(shell, 'core.tab.home').map((i) => i.id)).not.toContain('hide');
+    expect(shell.close('ext.card.plot', { by: 'person' })).toBeUndefined();
+  });
+
   it("F-SHELL-1, F-SHELL-4, Home's session line, the first render: one mount from empty to loaded", async () => {
     // performance: the default spec's first render in one frame, and nothing more on the next
     const before = DomCounts.render;

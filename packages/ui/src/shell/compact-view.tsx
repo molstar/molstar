@@ -14,7 +14,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { KeptFrame } from './layer-hosts.js';
-import { menuRoot, shownViews, activeOf } from './view-helpers.js';
+import { isRemovable, menuRoot, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   onClose={
                     s.kind === 'card'
                       ? () => shell.close(s.ref, { by: 'person' })
-                      : s.kind === 'window'
+                      : s.kind === 'window' && isRemovable(shell, s.ref)
                         ? () => {
                             picked.set(undefined);
                             shell.close(s.ref, { by: 'person' });

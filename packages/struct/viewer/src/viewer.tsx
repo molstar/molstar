@@ -251,7 +251,8 @@ export async function createStructViewer(
       },
     };
 
-    // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out).
+    // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out). The
+    // viewer's own tabs, pages and bands are `removable: false`; the on-demand cards and panes stay removable.
     const panes = new StagePanes({
       shell,
       keeper,
@@ -286,6 +287,7 @@ export async function createStructViewer(
           ...(t.heading ? { heading: () => t.heading!(viewer) } : {}),
           icon: t.icon,
           order: i,
+          removable: false,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
           ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
@@ -296,6 +298,7 @@ export async function createStructViewer(
       // the on-demand panels (`card` parts: Story, an extension's form): docked in the panel as every side panel,
       // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout); the
       // views the person may move (`moves`: the viewer's own stay where it puts them, the shell's default `chosen`)
+      // and remove (the viewer's own do not: `removable: false`)
       ...places.cards.map(
         (c, i): ShellViewDef => ({
           id: c.id,
@@ -319,6 +322,7 @@ export async function createStructViewer(
             title: p.label,
             icon: p.icon,
             home: 'page',
+            removable: false,
             fill: true,
             render: wrap(p.view, viewer),
           }),
@@ -330,6 +334,7 @@ export async function createStructViewer(
           title: t.label,
           icon: t.icon,
           home: 'top',
+          removable: false,
           canvas: true,
           remember: false,
           ...(t.heightPx ? { region: { size: t.heightPx } } : {}),

@@ -211,7 +211,13 @@ export class ShellModel {
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
     const persisted = () => this.#sizing.persisted(this.#layout.value);
     this.#acts = new PersonActs(
-      { layout: this.#layout, moves: (r) => this.view(r)?.moves, persisted, apply: this.#store.apply },
+      {
+        layout: this.#layout,
+        moves: (r) => this.view(r)?.moves,
+        removable: (r) => this.view(r)?.removable !== false,
+        persisted,
+        apply: this.#store.apply,
+      },
       options,
     );
     this.#moves = new ShellMoves({
@@ -481,16 +487,16 @@ export class ShellModel {
   /**
    * Closes a view where it is (shell §2, close; docking L2, one close rule): a card, page or modal leaves its layer; a
    * placed view is hidden in its place, kept wherever it is (`show` puts it back there); an instance leaves the layout.
+   * Refused for the person when the view is `removable: false` (`Refusal`).
    */
-  close(ref: ViewRef, options?: ActOptions): void {
-    batch(() => {
+  close(ref: ViewRef, options?: ActOptions): Refusal | undefined {
+    return batch(() => {
       for (const layer of [this.#card, this.#page, this.#modal]) {
-        if (layer.value?.ref === ref) {
-          layer.set(undefined);
-          return;
-        }
+        if (layer.value?.ref === ref) return void layer.set(undefined);
       }
-      this.#act(options, () => this.#moves.close(ref));
+      const refused = this.#acts.closeRefusal(ref, options?.by);
+      if (!refused) this.#act(options, () => this.#moves.close(ref));
+      return refused;
     });
   }
 

@@ -128,7 +128,7 @@ export function viewMenu(
       run: () => shell.move(ref, { kind: 'tab', group: g.id }, P),
     });
   }
-  if (!place.window && (def.instances ?? 'single') === 'single') {
+  if (!place.window && (def.instances ?? 'single') === 'single' && def.removable !== false) {
     items.push({ id: 'hide', label: t.removeFromLayout, icon: 'eye-off', run: () => shell.close(ref, P) });
   }
   items.push(...layoutRows(shell, ref));
@@ -280,7 +280,8 @@ export function paneMenu(
   if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
-  items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
+  if (def.removable !== false)
+    items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
   items.push(...layoutRows(shell, ref));
   const back = putBackMenu(shell);
   if (back) items.push(back);
@@ -295,7 +296,7 @@ export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): Cont
   const items: ContextMenuItem[] = [];
   for (const h of hidden) {
     const def = shell.view(h);
-    if (!def || def.onDemand) continue;
+    if (!def || def.onDemand || def.removable === false) continue;
     const run = () => shell.show(viewIdOf(h), { key: keyOf(h), ...P });
     items.push({ id: `show:${h}`, label: shell.labels.putBack(def.title), icon: def.icon, run });
   }
@@ -323,7 +324,8 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMe
   const items: ContextMenuItem[] = [];
   const moveTo = ref ? moveToMenu(shell, ref) : undefined;
   if (moveTo) items.push(moveTo);
-  if (ref) items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
+  if (ref && shell.view(ref)?.removable !== false)
+    items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
   items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false, P) });

@@ -155,6 +155,32 @@ export const HeaderEnd: StoryObj = {
 };
 
 /**
+ * A view the person cannot remove (`removable: false`, docking L2): Pinned and Index have no ✕ and no Remove from layout
+ * row (their group's fold button stays); Scratch beside them does. The button is the app's own close of Pinned, which
+ * still works (Put back is the person's, and it has no row for Pinned).
+ */
+export const NonRemovable: StoryObj = {
+  render: () =>
+    story(() => (
+      <FoldsShell
+        setup={(s) => {
+          s.registerViews([
+            sideView('pinned', 'Pinned', 'pin', { home: 'left', order: 2, removable: false }),
+            sideView('index', 'Index', 'list-tree', { home: 'left', order: 3, removable: false }),
+            sideView('scratch', 'Scratch', 'notebook', { home: 'left', order: 4 }),
+          ]);
+          s.show('pinned');
+        }}
+        controls={(s) => (
+          <Button size="sm" onClick={() => s.close('pinned')}>
+            Close Pinned (the app)
+          </Button>
+        )}
+      />
+    )),
+};
+
+/**
  * Badges (shell §2): a count on Files' and Output's buttons, a mark on Notes'; on a tab, the rail's button, the left
  * edge's button and summed on the folded bottom group's (a mark counts 1). A number is read with the title.
  */

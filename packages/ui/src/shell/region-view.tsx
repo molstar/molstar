@@ -14,7 +14,7 @@ import { type ShellModel } from './shell-model.js';
 import { paneMenu } from './view-menu.js';
 import { DockTree, groupNode, shownState, Tabs } from './dock-tree.js';
 import { KeptFrame } from './layer-hosts.js';
-import { holds, activeOf } from './view-helpers.js';
+import { holds, isRemovable, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -129,7 +129,7 @@ export function TopOverlay(props: { shell: ShellModel; bodies: ViewBodies }) {
               placement="top"
               head={tabs ? 'header' : 'none'}
               tabs={tabs}
-              onClose={() => shell.close(s.active!, { by: 'person' })}
+              onClose={isRemovable(shell, s.active) ? () => shell.close(s.active!, { by: 'person' }) : undefined}
               menu={() => paneMenu(shell, s.active!)}
             />
           );

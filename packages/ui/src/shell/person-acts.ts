@@ -5,13 +5,15 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { MoveRules, ShellLayout, ViewMoves, ViewRef } from './layout.js';
+import type { MoveRules, Refusal, ShellLayout, ViewMoves, ViewRef } from './layout.js';
 
 /** What the person's acts read of the model and do to it. */
 export interface PersonActsHost {
   readonly layout: ReadonlyState<ShellLayout>;
   /** A view's `moves`, if any. */
   moves(ref: ViewRef): ViewMoves | undefined;
+  /** Whether a view may be removed by the person (`ShellViewDef.removable` is not false). */
+  removable(ref: ViewRef): boolean;
   /** The layout as an undo step keeps it (the person's sizes, `save`'s). */
   persisted(): ShellLayout;
   /** An undo step's layout written back (not a step itself). */
@@ -61,6 +63,11 @@ export class PersonActs {
   /** Whether the person may move a view: the layout not locked, and the view chosen. */
   mayMove(ref: ViewRef): boolean {
     return !this.locked.value && (this.#movable === 'all' || this.#host.moves(ref) !== undefined);
+  }
+
+  /** Why a close by `by` is refused (docking L2, a view the person cannot remove): only the person's is. */
+  closeRefusal(ref: ViewRef, by: Actor | undefined): Refusal | undefined {
+    return by === 'person' && !this.#host.removable(ref) ? { refused: 'cannotRemove', ref } : undefined;
   }
 
   /** Runs `fn` under `by`'s rules; the person's run is one undo step. */

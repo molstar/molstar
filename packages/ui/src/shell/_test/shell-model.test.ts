@@ -983,6 +983,43 @@ describe('ShellModel: named layouts and resets (shell §2, Persistence)', () => 
   });
 });
 
+describe('ShellModel: a view the person cannot remove (docking L2)', () => {
+  const fixed = () => {
+    const s = new ShellModel();
+    s.setArea(1000, 700);
+    s.registerViews([
+      view('home', { order: 0, place: 'head', removable: false }),
+      view('layers', { order: 1 }),
+      view('stage', { canvas: true, home: 'stage', instances: 'many', removable: false }),
+    ]);
+    return s;
+  };
+
+  it('the person’s close is refused with cannotRemove, the view stays; the app’s close hides it', () => {
+    const s = fixed();
+    s.show('home');
+    expect(s.close('home', { by: 'person' })).toEqual({ refused: 'cannotRemove', ref: 'home' });
+    expect(s.layout.value.hidden).toEqual([]);
+    expect(s.close('layers', { by: 'person' })).toBeUndefined();
+    expect(s.layout.value.hidden).toEqual(['layers']);
+    expect(s.close('home')).toBeUndefined();
+    expect(s.layout.value.hidden).toContain('home');
+  });
+
+  it('view.close-pane run by the person says so; the app’s run closes it', () => {
+    const s = fixed();
+    s.show('stage', { key: 'a' });
+    s.setActivePane('stage#a');
+    const close = shellCommands(s).find((c) => c.id === 'view.close-pane')!;
+    const signal = new AbortController().signal;
+    const r = close.run({}, undefined, signal, { origin: 'person' } as never);
+    expect(r).toMatchObject({ message: s.labels.cannotRemove('stage'), changed: false });
+    expect(findView(s.layout.value, 'stage#a')).toBeDefined();
+    close.run({}, undefined, signal);
+    expect(findView(s.layout.value, 'stage#a')).toBeUndefined();
+  });
+});
+
 describe('the spec’s label list (shell §6)', () => {
   it('names every key of DefaultShellLabels', () => {
     const spec = readFileSync(new URL('../_spec/README.md', import.meta.url), 'utf8');

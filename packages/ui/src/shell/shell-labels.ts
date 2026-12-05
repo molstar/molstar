@@ -101,6 +101,8 @@ export interface ShellLabels {
   readonly cannotMove: (title: string) => string;
   readonly standsAlone: (title: string) => string;
   readonly layoutLocked: string;
+  /** Why the person's close is refused (`ShellViewDef.removable: false`). */
+  readonly cannotRemove: (title: string) => string;
   // The commands (`shellCommands`): titles, then what they say back
   /** Their category (default; `shellCommands`' own argument replaces it). */
   readonly commandCategory: string;
@@ -233,6 +235,7 @@ export const DefaultShellLabels: ShellLabels = {
   cannotMove: (title) => `${title} cannot go there`,
   standsAlone: (title) => `${title} stands alone`,
   layoutLocked: 'The layout is locked',
+  cannotRemove: (title) => `${title} cannot be removed`,
   commandCategory: 'View',
   expandTitle: 'Expand the main area',
   expandedMessage: 'Expanded: Escape to come back',
