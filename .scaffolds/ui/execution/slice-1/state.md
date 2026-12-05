@@ -11,7 +11,6 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 
 - 2026-12-05: FOLDS, strong (Opus), worktree `.claude/worktrees/ui-folds`, branch `ui/folds`.
 - 2026-12-05: DRAG, strong (Opus), worktree `.claude/worktrees/ui-drag`, branch `ui/drag`.
-- 2026-12-05: RESETS, fast (Sonnet), worktree `.claude/worktrees/ui-resets`, branch `ui/resets`.
 
 ## Owners
 
@@ -22,7 +21,7 @@ agreed as recommended. SPLIT merged (`084d8ceb5`): the shell's files under the b
 ## Next
 
 1. FOLDS' and DRAG's reports; a review each; merge (FOLDS first: DRAG may need the frame's attributes and `unfold`).
-2. RESETS' report; merge.
+2. RESETS merged (`69c8a06d7`).
 3. `briefs/move-to.md`; MOVE-TO after FOLDS and DRAG.
 
 ## Blockers and open questions

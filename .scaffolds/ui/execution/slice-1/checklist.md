@@ -14,7 +14,7 @@
 <!-- Stage 3: what is drawn -->
 - [ ] **FOLDS** (`briefs/folds.md`, strong) the four folds, the header's order (both ends in a story), Put back, badges, the bottom group, late views, rest, wake, reveal
 - [ ] **DRAG** (`briefs/drag.md`, strong) zones and the hit test, the overlay, the rail's slot, a window's header drag, touch, hover-unfold, `dock-drag.quick.ts`
-- [ ] **RESETS** (`briefs/resets.md`, fast) Reset layout undoable, Reset location, named layouts, their commands (the model, no menu rows)
+- [x] **RESETS** (`briefs/resets.md`, fast) Reset layout undoable, Reset location, named layouts, their commands (the model, no menu rows) (`69c8a06d7`)
 - [ ] **MOVE-TO** (`briefs/move-to.md`, fast) Move to with its preview; the view menu's rows (Move to, Reset location, Layouts ›, Reset layout); the mock's twins ported; the docking mock deleted
 
 <!-- Last stage: use, measure, finalize -->
