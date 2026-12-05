@@ -36,6 +36,7 @@ import { BusyOverlay, FileDrop } from './shell-overlays.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
+import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 /**
@@ -162,6 +163,8 @@ export function ShellView(props: ShellViewProps) {
     observeResize(corner, measure);
   }
   observeResize(mainArea, () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight));
+  followFree(shell, mainArea);
+  focusOnPress(shell, mainArea, mainContent);
   // Under a page, the app's main view takes no pointer or focus (the page covers it).
   watch([shell.page], () => setAttr(mainContent, 'inert', !!shell.page.value));
 
@@ -175,6 +178,8 @@ export function ShellView(props: ShellViewProps) {
     />
   ) as HTMLElement;
   observeResize(root, () => shell.setWidth(root.clientWidth));
+  // Docking (shell §2.1): in `over`, the main area fills the layout's box, the docked parts over its margins.
+  setAttr(root, 'data-docking', shell.docking === 'over' && 'over');
   if (props.tooltips !== false) onCleanup(installTooltips(root));
   // menus open on the press, a release on a row runs it (context-menu §3)
   installMenuPress(root);
@@ -239,7 +244,14 @@ export function ShellView(props: ShellViewProps) {
       <>
         {layout}
         <ModalHost shell={shell} bodies={bodies} />
-        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} over={mainArea} /> : null}
+        {props.busy ? (
+          <BusyOverlay
+            busy={props.busy}
+            cancel={t.cancel}
+            over={mainArea}
+            free={shell.docking === 'over' ? shell.free : undefined}
+          />
+        ) : null}
         {props.onDropFiles ? (
           <FileDrop onDrop={props.onDropFiles} label={t.dropFiles} formats={props.dropFormats} />
         ) : null}
@@ -281,11 +293,13 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   const dock = (<div class={classes.dock} />) as HTMLElement;
   // The card's place in the dock, kept apart from the tree (which is replaced at each layout change).
   const cardSlot = (<div class={classes.cardSlot} />) as HTMLElement;
+  // `over` (shell §2.1): the tree's leaf an empty slot, the main area on the ground under the parts
+  const over = overMain(shell, props.main);
   const tree = DockTree({
     shell,
     bodies,
     leaf: 'main',
-    leafEl: props.main,
+    leafEl: over?.slot ?? props.main,
     rootOf: (l) => l.root,
     // Covered by the card (it takes the right column's place): paused and inert, as hidden UI is.
     covered: (l, n) => !!shell.card.value && n.kind === 'group' && l.rail && layoutIndex(l).rightGroups.has(n.id),
@@ -300,6 +314,7 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
   dock.style.position = 'relative';
   return (
     <>
+      {over?.ground ?? null}
       <LeftEdge shell={shell} expanded={shell.expanded} />
       {dock}
       <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />

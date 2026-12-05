@@ -310,6 +310,28 @@ export interface ShellOptions {
   readonly bottomFold?: 'rail' | 'handle';
   /** A view dragged and dropped outside every target (shell §3.10): `float` (default), a window there; `cancel`. */
   readonly dropOutside?: 'float' | 'cancel';
+  /**
+   * Where the main area ends (shell §2.1, Docking): `beside` (default), where the docked parts begin; `over`, the
+   * shell's box, the docked parts over its margins (a scene keeps its size as parts open). `ShellModel.free` says
+   * which part of it no part covers.
+   */
+  readonly docking?: Docking;
+  /**
+   * A press on the main area that its content does not take moves the focus to its focusable group (shell §2.1).
+   * Default: on in `over`, off in `beside`.
+   */
+  readonly focusOnPress?: boolean;
+}
+
+/** Where the main area ends (`ShellOptions.docking`, shell §2.1). */
+export type Docking = 'beside' | 'over';
+
+/** A distance from each edge of a rectangle (px): what the docked parts cover of the main area (`ShellModel.freeInsets`). */
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
 }
 
 /**

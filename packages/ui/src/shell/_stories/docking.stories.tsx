@@ -1,0 +1,152 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, State } from '@molstar/core/reactive';
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { Button } from '../../components/button/button.js';
+import { domView } from '../../dom/index.js';
+import { story } from '../../_stories/support.js';
+import type { Rect } from '../layout.js';
+import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
+import { ShellView } from '../shell-view.js';
+
+// Docking (shell §2.1): the same layout `beside` (the main area ends where the parts begin) and `over` (the main area
+// fills the shell's box, the parts over its margins). The free rectangle drawn as a dashed outline, its centre marked:
+// fold a part and watch the content's box keep its size in `over` while the free rectangle slides.
+
+const meta: Meta = { title: 'Shell/Docking', parameters: { layout: 'fullscreen' } };
+export default meta;
+
+/** A stand-in view: a few neutral rows. */
+function sideView(id: string, title: string, icon: ShellViewDef['icon'], extra: Partial<ShellViewDef> = {}) {
+  return {
+    id,
+    title,
+    icon,
+    render: domView(() => (
+      <div style="display: grid; gap: 4px;">
+        {['First', 'Second', 'Third'].map((r) => (
+          <div>
+            {title}: {r}
+          </div>
+        ))}
+      </div>
+    )),
+    ...extra,
+  } satisfies ShellViewDef;
+}
+
+const px = (r: Rect) => `left: ${r.x}px; top: ${r.y}px; width: ${r.width}px; height: ${r.height}px;`;
+
+/**
+ * A stand-in scene: a grid filling its box, the free rectangle outlined over it, its centre marked, the box's size read.
+ * A labelled focusable group that takes keys (a canvas box): a press on it focuses it (`focusOnPress`, on in `over`),
+ * the last key read.
+ */
+function Scene(props: { shell: ShellModel }) {
+  const { shell } = props;
+  const box = derive(shell.area, (a) => `content ${a.width}×${a.height}`);
+  const free = derive(shell.free, (f) => `free ${f.x},${f.y} ${f.width}×${f.height}`);
+  const last = new State('none');
+  const keys = derive(last, (k) => `last key: ${k}`);
+  return (
+    <div
+      data-scene=""
+      role="group"
+      tabIndex={0}
+      aria-label="Scene"
+      onKeyDown={(e: KeyboardEvent) => last.set(e.key)}
+      onPointerDown={(e: PointerEvent) => e.preventDefault()}
+      style="position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #10141c; background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px); background-size: 32px 32px;"
+    >
+      <div
+        data-free-outline=""
+        style={derive(
+          shell.free,
+          (f) =>
+            `position: absolute; ${px(f)} box-sizing: border-box; border: 2px dashed #f3a712; transition: all 160ms; pointer-events: none;`,
+        )}
+      />
+      <div
+        data-centre=""
+        style={derive(
+          shell.free,
+          (f) =>
+            `position: absolute; left: ${f.x + f.width / 2 - 6}px; top: ${f.y + f.height / 2 - 6}px; width: 12px; height: 12px; border-radius: 50%; background: #f3a712; transition: all 160ms; pointer-events: none;`,
+        )}
+      />
+      <div
+        class="msui-num"
+        style={derive(
+          shell.free,
+          (f) =>
+            `position: absolute; left: ${f.x + 8}px; top: ${f.y + 8}px; color: #f3a712; white-space: nowrap; pointer-events: none;`,
+        )}
+      >
+        {box} · {free} · {keys}
+      </div>
+    </div>
+  );
+}
+
+/** One shell of the stand-in layout: Files at the left, Properties and Outline at the right, Notes below. */
+function DockingShell(props: { docking: Docking; folded?: boolean }) {
+  const shell = new ShellModel({ docking: props.docking, moves: 'all', sizes: { left: 200, right: 240, bottom: 120 } });
+  shell.registerViews([
+    sideView('files', 'Files', 'folder-open', { home: 'left' }),
+    sideView('properties', 'Properties', 'sliders-horizontal'),
+    sideView('outline', 'Outline', 'list-tree'),
+    sideView('notes', 'Notes', 'scroll-text', { home: 'bottom' }),
+  ]);
+  shell.show('properties');
+  if (props.folded) for (const g of ['left', 'right', 'bottom']) shell.fold(g);
+  const fold = (group: string, name: string) => (
+    <Button size="sm" onClick={() => shell.toggleFold(group, { by: 'person' })}>
+      {`Fold or unfold the ${name}`}
+    </Button>
+  );
+  return (
+    <div style="display: grid; grid-template-rows: auto 1fr; min-height: 0;">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px;">
+        <strong>{props.docking}</strong>
+        {fold('left', 'left')}
+        {fold('right', 'right')}
+        {fold('bottom', 'bottom')}
+      </div>
+      <div style="position: relative; min-height: 0; border-top: 1px solid var(--msui-line);">
+        <ShellView shell={shell} main={() => <Scene shell={shell} />} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The same layout `beside` (above) and `over` (below): fold and unfold a part in each. `beside`: the content's box
+ * changes with every fold. `over`: the content's box keeps its size; the free rectangle (dashed) and its centre slide.
+ * The scene prevents its press's default (as a canvas does): in `over` a press still focuses it and keys reach it
+ * (`focusOnPress`); in `beside` they do not until it is tabbed to.
+ */
+export const Docking: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; grid-template-rows: 1fr 1fr; gap: 8px; height: 100vh;">
+        <DockingShell docking="beside" />
+        <DockingShell docking="over" />
+      </div>
+    )),
+};
+
+/** `over` with every part folded: the free rectangle is the main area less the left edge and the rail. */
+export const AllFolded: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; height: 100vh;">
+        <DockingShell docking="over" folded />
+      </div>
+    )),
+};

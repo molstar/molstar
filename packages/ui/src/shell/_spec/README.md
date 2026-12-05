@@ -5,64 +5,66 @@ docks them around the main area, floats them as windows, or shows them in a laye
 and its reasons; how a view's content is laid out is the foundations' (`styles §8`). Code comments cite its sections
 (`shell §2`). The code is the truth for how.
 
-| File                                  | What                                                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `layout.ts`                           | the layout's public names, re-exported from the files below (§2)                                                                |
-| `layout-types.ts`                     | `ShellLayout`, its nodes, `Rect`, the sizes and `defaultLayout` (§2)                                                            |
-| `layout-tree.ts`                      | pure helpers on nodes: `containsLeaf`, `stacked0`, `isGridShape` (§2)                                                           |
-| `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                   |
-| `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                      |
-| `layout-ops.ts`                       | the operations: `moveView`, `moveToEdge`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                |
-| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `splitsOutside`, `hoistEdges`, `withEdge` (§2)                            |
-| `layout-move.ts`                      | `moveTarget`, `moveGroup`: one checked operation for every move (§2)                                                            |
-| `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                     |
-| `folds.ts`                            | `foldPlace`, `isFolded`, `foldGroup`, `unfoldGroup`, `restGroup`, `wakeGroup`: what a fold folds, the fold operations (§2)      |
-| `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                     |
-| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `freeCorner`, `placeWindow`: window geometry (§2)                                                    |
-| `keep.ts`                             | `keepLayout`: the keeper, a debounced save to the app's store (§2, Persistence)                                                 |
-| `give-way.ts`                         | `giveWay`: a group whose active view went absent shows the one before it (§2, Visible flags)                                    |
-| `contributions.ts`                    | `ordered`, `overridden`: an id list with a rest marker, overrides by id (§2, Contributions)                                     |
-| `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                       |
-| `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                        |
-| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)              |
-| `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                      |
-| `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                        |
-| `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                              |
-| `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                    |
-| `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3) |
-| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                             |
-| `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                |
-| `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                       |
-| `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                            |
-| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                  |
-| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                             |
-| `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                            |
-| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                        |
-| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                 |
-| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                          |
-| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                 |
-| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                       |
-| `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                      |
-| `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                         |
-| `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                            |
-| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`: the main area's region (§2.1)                                                          |
-| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                       |
-| `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                       |
-| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                      |
-| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                             |
-| `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                 |
-| `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                               |
-| `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                      |
-| `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                           |
-| `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                            |
-| `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                        |
-| `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                       |
-| `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                  |
-| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                         |
-| `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                |
-| `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                            |
-| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                              |
-| `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)     |
+| File                                  | What                                                                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `layout.ts`                           | the layout's public names, re-exported from the files below (§2)                                                                  |
+| `layout-types.ts`                     | `ShellLayout`, its nodes, `Rect`, the sizes and `defaultLayout` (§2)                                                              |
+| `layout-tree.ts`                      | pure helpers on nodes: `containsLeaf`, `stacked0`, `isGridShape` (§2)                                                             |
+| `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                     |
+| `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                        |
+| `layout-ops.ts`                       | the operations: `moveView`, `moveToEdge`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                  |
+| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `splitsOutside`, `hoistEdges`, `withEdge` (§2)                              |
+| `layout-move.ts`                      | `moveTarget`, `moveGroup`: one checked operation for every move (§2)                                                              |
+| `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                       |
+| `folds.ts`                            | `foldPlace`, `isFolded`, `foldGroup`, `unfoldGroup`, `restGroup`, `wakeGroup`: what a fold folds, the fold operations (§2)        |
+| `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                       |
+| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `freeCorner`, `placeWindow`: window geometry (§2)                                                      |
+| `keep.ts`                             | `keepLayout`: the keeper, a debounced save to the app's store (§2, Persistence)                                                   |
+| `give-way.ts`                         | `giveWay`: a group whose active view went absent shows the one before it (§2, Visible flags)                                      |
+| `contributions.ts`                    | `ordered`, `overridden`: an id list with a rest marker, overrides by id (§2, Contributions)                                       |
+| `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                         |
+| `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                          |
+| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)                |
+| `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                        |
+| `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                          |
+| `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                                |
+| `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                      |
+| `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3)   |
+| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                               |
+| `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size and the layout (§2.1, Docking) |
+| `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                  |
+| `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                         |
+| `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                              |
+| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                    |
+| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                               |
+| `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                              |
+| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                          |
+| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                   |
+| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                            |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                   |
+| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                         |
+| `docking-view.ts`                     | `overMain`, `followFree`, `focusOnPress`: the main area under the parts in `over`, its insets, the press's focus (§2.1, Docking)  |
+| `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                        |
+| `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                           |
+| `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                              |
+| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`: the main area's region (§2.1)                                                            |
+| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                         |
+| `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                         |
+| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                        |
+| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                               |
+| `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                   |
+| `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                 |
+| `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                        |
+| `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                             |
+| `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                              |
+| `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                          |
+| `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                         |
+| `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                    |
+| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                           |
+| `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                  |
+| `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                              |
+| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                |
+| `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)       |
 
 ## 1. Principles
 
@@ -72,10 +74,13 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 - **One docking model.** Every panel is a _view_ in a _group_; a group is docked in a split tree around the main area or
   floats as a _window_. Docks, pinned and floating panels, and dialogs are all cases of it (§2). Why: one set of
   operations (show, move, float, dock, close), one stored value.
-- **Docked is beside the main area.** A docked group takes its width; the main area ends where it begins. Nothing floats
-  over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same model
-  docks views beside the app's content (§2.1). Why: a panel over the main area hides what it is about. A panel floating
-  over the main area, chrome tinted by the main area's content, and a splash are not part of this shell.
+- **Docked is beside the main area, or over its margins** (`ShellOptions.docking`, §2.1 Docking). `beside` (default): a
+  docked group takes its width; the main area ends where it begins. `over`: the main area fills the shell's box and the
+  docked groups are opaque surfaces over its margins; the layout, its operations, save and restore are the same. Nothing
+  floats over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same
+  model docks views beside the app's content (§2.1). Why: a panel floating over the content hides what it is about; a
+  docked part over a scene's margin keeps the scene's size as it opens. A panel floating over the main area, chrome
+  tinted by the main area's content, and a splash are not part of this shell.
 - **The app's Home** (its view at the rail's head, `place: 'head'`) gives the rail's toggle in the main area's corner
   its mark (§3.2): the button that brings the rail back shows the app's own icon; the Mol\* star (`molstar` icon) only
   for an app with no Home. Why: the toggle is how a person gets back to that app's controls, so it shows that app.
@@ -354,6 +359,48 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 The main area is itself docked: a region of the same groups and splits around the app's content. A stage is a view; a
 sequence, a plot, a diagram dock beside or above it. Why: one layout engine (normalize, sizes, save and restore, the
 kept bodies), and a split stage, a strip above the content and a panel beside it are the same operation.
+
+**Docking** (`ShellOptions.docking`: `beside` | `over`; `docking-view.ts`, `free-rect.ts`):
+
+- **Where the main area ends**: `beside` (default; every app until it asks), the tree's leaf, ending where the docked
+  parts begin; `over`, the layout's box: the main area on a ground under the docked tree (its leaf an empty slot,
+  `data-msui-main-slot`), never resized by a part opening or folding. Why: an app whose content is framed (a chart, a
+  document) loses nothing beside its panels; one whose content is a scene (a camera that recentres) keeps its size, so a
+  part opening never resizes the canvas or drops a frame. Compact (§3.7) and Expand (§3.9) dock nothing over it.
+- **The free rectangle** (`ShellModel.free: ReadonlyState<Rect>`, `freeInsets: ReadonlyState<Insets>`, its distance from
+  each edge of the main area; `contentRect`, the content's share, `free` for now): the part of the main area no docked
+  part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it, the unmeasured
+  area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0. `over`: along the
+  path from the root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside
+  the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
+  folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
+  right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
+  Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
+  drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
+  only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
+  slides to its middle, a document pads by its insets); the shell does not know what the content is.
+- **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
+  no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
+  rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
+  inside the whole main area, as their rectangles are relative to it); its region is one (`z-index: 0`), so the
+  content's own layers stay under the parts. The main area's other layers (the `over` chrome, a page, a window's
+  maximized pane, the rail's toggle, the bottom handle) are laid out in the free rectangle, by its insets on the main
+  area (`--msui-shell-free-top|right|bottom|left`, the view's). A drag (§3.10) reads the content's box as its part in
+  the free rectangle (`DockBoxes.content`, `free`; from the model, never measured): its edge zones, previews, compass
+  and Window drop lie where no part covers it, a window's rectangle still relative to the whole main area. The busy card
+  centres on the free rectangle.
+- **The ground**: the main area paints the stage's colour (stage › 2 Ink, `--msui-stage-color`) over the whole box under
+  the parts, so no other colour shows past a part as it slides.
+- **The press focuses the content** (`ShellOptions.focusOnPress`; default on in `over`, off in `beside`): a press in the
+  app's content that nothing inside takes (the canvas, a box with nothing focusable; a control, a link, an editable or a
+  focusable box takes its own) moves the focus to its focusable group (`[role="group"]` in the tab order: the stage's
+  labelled canvas box, stage › 2; the one around the press, else the content's first) without scrolling, unless the
+  focus is in it already. In the browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it
+  the browser's focus), and again if the browser's focus at `mousedown` lands on the main area while the press lasts (it
+  ends at its release anywhere or its cancel; a touch's at its click, its compatibility `mousedown` coming after
+  `pointerup`). A focus the content's own `pointerdown` handlers moved (anywhere) is theirs and stays. A press in a
+  docked view, a window or a region pane beside the content is theirs. Why: keys the app binds to its content (Escape,
+  the arrows) must reach it after a click on it.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):
@@ -929,4 +976,6 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.bottomFold`      | `rail` (the handle when no rail shows)          | every folded thing on the rail, nothing over the main area                      | `handle`                                                   |
 | `ShellViewDef.removable`       | removable (unset)                               | the app says which views are its fixed frame; the person's ✕ never removes them | `false`: no ✕, no Remove row, `close` refused              |
 | `ShellOptions.dropOutside`     | `float` (a window at the pointer)               | a drop is never lost                                                            | `cancel`                                                   |
+| `ShellOptions.docking`         | `beside`                                        | no app changes until it asks                                                    | `over`: the main area under the docked parts (§2.1)        |
+| `ShellOptions.focusOnPress`    | on in `over`, off in `beside`                   | keys reach the content after a click on it                                      | on, off                                                    |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |

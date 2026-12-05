@@ -20,6 +20,7 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
+import type { Rect } from './layout.js';
 import type { ShellBusy } from './shell-view.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -32,7 +33,13 @@ import type { ShellBusy } from './shell-view.js';
  * The card is centred on `over` (the main area: the canvas a render draws), placed again as either resizes, so a
  * panel beside it (the form that started the task) stays in sight; the scrim covers the shell.
  */
-export function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel: string; over: HTMLElement }) {
+export function BusyOverlay(props: {
+  busy: ReadonlyState<ShellBusy | undefined>;
+  cancel: string;
+  over: HTMLElement;
+  /** The part of `over` no docked part covers (`ShellModel.free` in `over`, shell §2.1): the card centres on it. */
+  free?: ReadonlyState<Rect>;
+}) {
   // A new task replacing one (another label) keeps the overlay: shown while there is one.
   const some = derive(props.busy, (b) => !!b);
   const cancellable = derive(props.busy, (b) => !!b?.cancel);
@@ -86,11 +93,13 @@ export function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>;
         // right to left places it the same); a main area with no size: back on the whole overlay, never a stale box.
         const measure = () => {
           const shellBox = place.parentElement?.getBoundingClientRect();
-          const main = props.over.getBoundingClientRect();
-          if (!shellBox || main.width <= 0 || main.height <= 0) {
+          const area = props.over.getBoundingClientRect();
+          if (!shellBox || area.width <= 0 || area.height <= 0) {
             place.style.inset = '';
             return;
           }
+          const f = props.free?.value;
+          const main = f ? { top: area.top + f.y, left: area.left + f.x, width: f.width, height: f.height } : area;
           const top = main.top - shellBox.top;
           const left = main.left - shellBox.left;
           place.style.inset = `${top}px ${shellBox.width - left - main.width}px ${shellBox.height - top - main.height}px ${left}px`;
@@ -108,6 +117,7 @@ export function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>;
         ) as HTMLElement;
         queueMicrotask(() => place.isConnected && measure());
         observeResize(props.over, measure)?.observe(overlay);
+        if (props.free) watch([props.free], () => place.isConnected && measure());
         return overlay;
       }}
     </Show>

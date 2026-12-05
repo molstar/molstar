@@ -26,11 +26,13 @@ export const classes = {
   'edgeButton': 'msui-shell-edgeButton',
   'edgeGroup': 'msui-shell-edgeGroup',
   'grip': 'msui-shell-grip',
+  'ground': 'msui-shell-ground',
   'group': 'msui-shell-group',
   'layout': 'msui-shell-layout',
   'live': 'msui-shell-live',
   'main': 'msui-shell-main',
   'mainContent': 'msui-shell-mainContent',
+  'mainSlot': 'msui-shell-mainSlot',
   'maximizedPane': 'msui-shell-maximizedPane',
   'modal': 'msui-shell-modal',
   'node': 'msui-shell-node',
@@ -169,6 +171,63 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   position: relative;
   overflow: hidden;
   container: shell-main / size;
+}
+
+.msui-shell-ground {
+  pointer-events: auto;
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-shell-mainSlot {
+  pointer-events: none;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.msui-shell-shell[data-docking="over"] > .msui-shell-layout {
+  position: relative;
+
+  & > .msui-shell-dock {
+    pointer-events: none;
+
+    & .msui-shell-group, & .msui-shell-splitter, & .msui-shell-card {
+      pointer-events: auto;
+    }
+  }
+
+  & > .msui-shell-edge, & > .msui-shell-rail {
+    position: relative;
+  }
+
+  & > .msui-shell-ground > .msui-shell-main {
+    container-type: normal;
+
+    & > .msui-shell-region {
+      z-index: 0;
+    }
+
+    & > .msui-shell-over {
+      inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
+    }
+
+    & > .msui-shell-page, & > .msui-shell-maximizedPane {
+      inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
+        var(--msui-shell-free-left, 0);
+    }
+
+    & > .msui-shell-railToggle {
+      top: calc(var(--msui-shell-free-top, 0px) + var(--msui-surface-pad));
+      right: calc(var(--msui-shell-free-right, 0px) + var(--msui-surface-pad));
+    }
+
+    & > .msui-shell-bottomHandle {
+      bottom: var(--msui-shell-free-bottom, 0);
+      left: calc(var(--msui-shell-free-left, 0px) + var(--msui-space-2));
+    }
+  }
 }
 
 .msui-shell-tree {

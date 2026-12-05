@@ -129,6 +129,73 @@
   background: var(--msui-stage-color, transparent);
 }
 
+/* Docking `over` (shell §2.1): the main area fills the layout's box on the ground under the docked parts, its place in
+   the docked tree an empty slot (the free rectangle). The parts are opaque surfaces over its margins; the docked tree
+   takes no pointer except its parts (groups, splitters, the card; the edge and the rail are beside it), the main area
+   the rest. The main area is no stacking context here (no size containment): the windows rise over the parts; its
+   region keeps the content's own layers under them. Its other layers sit in the free rectangle (`--msui-shell-free-*`,
+   the view's). */
+.ground {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: auto;
+}
+
+.mainSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.shell[data-docking="over"] > .layout {
+  position: relative;
+
+  & > .dock {
+    pointer-events: none;
+
+    & .group,
+    & .splitter,
+    & .card {
+      pointer-events: auto;
+    }
+  }
+
+  & > .edge,
+  & > .rail {
+    position: relative;
+  }
+
+  & > .ground > .main {
+    container-type: normal;
+
+    & > .region {
+      z-index: 0;
+    }
+
+    & > .over {
+      inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
+    }
+
+    & > .page,
+    & > .maximizedPane {
+      inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
+        var(--msui-shell-free-left, 0);
+    }
+
+    & > .railToggle {
+      top: calc(var(--msui-shell-free-top, 0px) + var(--msui-surface-pad));
+      right: calc(var(--msui-shell-free-right, 0px) + var(--msui-surface-pad));
+    }
+
+    & > .bottomHandle {
+      bottom: var(--msui-shell-free-bottom, 0);
+      left: calc(var(--msui-shell-free-left, 0px) + var(--msui-space-2));
+    }
+  }
+}
+
 /* A docked tree's box (shell §3): the shell's, beside the rail; the main area's region, filling the main area. */
 .tree {
   display: flex;

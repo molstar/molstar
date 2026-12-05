@@ -58,8 +58,10 @@ export interface DockBoxes {
   readonly shell: Rect;
   /** The main area: a window's rectangle is relative to it. */
   readonly main: Rect;
-  /** The app's content in the main area. */
+  /** The app's content in the main area (in `over`, its part in the free rectangle: shell §2.1). */
   readonly content?: Rect;
+  /** The part of the main area no docked part covers (`over`, shell §2.1); unset: the whole main area. */
+  readonly free?: Rect;
   readonly groups: readonly DockGroupBox[];
   /** The rail: its box, and its view buttons (its head's and its strip's: not the tools', not the foot's). */
   readonly rail?: DockStrip;
@@ -384,7 +386,7 @@ export function dockTargets(
     const s = boxes.shell;
     const e = edgeNodes(layout.root);
     const midY = s.y + s.height / 2 - GuidePx / 2;
-    const main = boxes.main;
+    const main = boxes.free ?? boxes.main;
     const lowerHalf = (b: Rect) => rect(b.x, b.y + b.height / 2, b.width, b.height / 2);
     const band = (home: Home, hit: Rect, guide: Rect, preview: Rect) =>
       zone({
