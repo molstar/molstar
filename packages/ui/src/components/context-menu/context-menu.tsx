@@ -259,14 +259,19 @@ function openMenu(
   // The preview of the row now active (`onActive`'s end), over every level.
   let activeEnd: (() => void) | undefined;
   let activeDepth = -1;
+  let activeItem: ContextMenuItem | undefined;
   const endActive = () => {
     const end = activeEnd;
     activeEnd = undefined;
     activeDepth = -1;
+    activeItem = undefined;
     end?.();
   };
   const activate = (item: ContextMenuItem, depth: number) => {
+    // the same row again (a pointer over its inner parts, a focus after the pointer): its preview stays as it is
+    if (item === activeItem) return;
     endActive();
+    activeItem = item;
     if (!item.disabled) {
       activeEnd = item.onActive?.() || undefined;
       activeDepth = depth;

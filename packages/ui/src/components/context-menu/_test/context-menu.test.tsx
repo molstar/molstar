@@ -535,6 +535,18 @@ describe('onActive: a row\u2019s preview', () => {
     expect(log.slice(4)).toEqual(['on a', 'end a', 'closed', 'run a']);
   });
 
+  it('starts once a row: the pointer over its parts, or its focus after, does not restart it', () => {
+    const { log, rows } = open();
+    const inner = rows[0].querySelector('span')!;
+    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    inner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    rows[0].focus();
+    expect(log).toEqual(['on a']);
+    rows[1].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'on a']);
+  });
+
   it('Escape closes it with the preview ended and nothing run', () => {
     const { log, rows } = open();
     rows[1].focus();
