@@ -57,6 +57,13 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   (`aria-multiselectable`, `aria-selected` per row, each member lit); one key is a selection of one, its callers in
   Struct\* moved in the same change. `VirtualList`, the grouped list (components C4) and `OptionList` where it is multi take it
   too.
+- **How a selection is drawn** (styles › 8.5's picked row, for many): every member row takes the selected fill
+  (`aria-selected`) and nothing else: no box, no accent edge, no border of its own; members next to each other read as
+  one block because their fills meet (no gap, no inner line). A row lit from elsewhere (a hover on the canvas, a member
+  of a selected parent the app reports, `lit?`) takes the hover step's fill, never an edge. The keyboard's focus is the
+  focus ring on one row only (inset, `:focus-visible`); the anchor has no mark. Why: per-row boxes doubled their edges
+  where members met and fought the parent's edge (gate 0b, the authors: "the UI for the selection isn't really very
+  nice .. e.g. with how the "borders compose"").
 - **A hovered row the app sets** (`hovered?: State<K | undefined>`): written by the list on pointer over (delegated),
   read back to light the row a hover elsewhere names (the canvas's), written only when it changes.
 
@@ -93,8 +100,9 @@ the polite status. Why: a thing is found by its name or a query, and the answers
 
 - Context menu: the title row in the label style (styles §2) with the widen and narrow buttons at its end only when
   there is a path; nine rows; More… a submenu with a hairline above it.
-- Selection: members lit in the accent at 14 % (`--msui-selected-soft`), the focused row's ring as now; Shift+click with
-  no anchor acts as a click.
+- Selection: members in the selected fill (`--msui-control-active`, as one picked row), contiguous members one block;
+  a lit row the hover step; the focus ring on the focused row only; Shift+click with no anchor acts as a click. On a
+  canvas, how a member is marked is the app's.
 - Selection bar: hidden with nothing selected; "3 items" by default (`labels.count(n)`), the app's words replacing it.
 - Find: the box at the menu's top, its captions as the command menu's, eight rows a group.
 - Breadcrumb: one line, 24 px buttons, a chevron between steps.

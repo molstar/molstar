@@ -13,6 +13,7 @@ The work waits at **gate 0b**: the authors play the mocks and answer `gate-0b.md
 
 - 2026-12-05: MOCKS-DOCKING-2 (strong), worktree `.claude/worktrees/ui-mocks-docking-2`, the authors' first play of
   the docking mock folded into the draft and played again.
+- 2026-12-05: MOCKS-SELECTION-2 (fast), worktree `.claude/worktrees/ui-mocks-selection-2`, the selection's look.
 
 ## Owners
 

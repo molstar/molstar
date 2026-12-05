@@ -31,6 +31,11 @@ preview) and the hit order (an edge band wins over the group under it) (L3, L4);
 main-area side (Defaults). The docking mock's second round (MOCKS-DOCKING-2) plays them. Question 1 below is answered
 by it.
 
+The selection mock, played: "the UI for the selection isn't really very nice .. e.g. with how the "borders
+compose"": per-row boxes doubled where members met and fought the parent's edge. Folded into
+[menus-and-selection](drafts/menus-and-selection.md) M2 (how a selection is drawn: the picked row's fill only,
+contiguous members one block, a lit row the hover step, the focus ring on one row); MOCKS-SELECTION-2 plays it.
+
 ## Questions
 
 ### Docking
