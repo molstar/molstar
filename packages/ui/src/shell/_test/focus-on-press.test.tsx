@@ -153,4 +153,13 @@ describe('focusOnPress', () => {
     m.main().focus();
     expect(active()).toBe(m.main());
   });
+
+  it('a tap (touch: the compatibility mousedown after pointerup) on a blank box ends on the group', () => {
+    const m = mount({ docking: 'over' });
+    press(m.q('[data-blank]')!, false, 'touch');
+    expect(active()).toBe(m.q('[data-box]'));
+    // and the tap's press is over: a later focus of the main area stays there
+    m.main().focus();
+    expect(active()).toBe(m.main());
+  });
 });

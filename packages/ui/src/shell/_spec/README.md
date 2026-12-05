@@ -393,9 +393,11 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   focusable box takes its own) moves the focus to its focusable group (`[role="group"]` in the tab order: the stage's
   labelled canvas box, stage › 2; the one around the press, else the content's first) without scrolling, unless the
   focus is in it already. In the browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it
-  the browser's focus), and again if the browser's focus at `mousedown` lands on the main area. A press in a docked
-  view, a window or a region pane beside the content is theirs. Why: keys the app binds to its content (Escape, the
-  arrows) must reach it after a click on it.
+  the browser's focus), and again if the browser's focus at `mousedown` lands on the main area while the press lasts (it
+  ends at its release anywhere or its cancel; a touch's at its click, its compatibility `mousedown` coming after
+  `pointerup`). A focus the content's own `pointerdown` handlers moved (anywhere) is theirs and stays. A press in a
+  docked view, a window or a region pane beside the content is theirs. Why: keys the app binds to its content (Escape,
+  the arrows) must reach it after a click on it.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):

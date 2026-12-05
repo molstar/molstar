@@ -59,11 +59,14 @@ const Group = '[role="group"][tabindex]:not([tabindex="-1"])';
  * group around the press, else the content's first), without scrolling; a press on a control is the control's. In the
  * browser's order: at `pointerdown` (an app's canvas may prevent its default, and with it the browser's focus), then,
  * if the browser's own focus at `mousedown` lands on the main area (a press outside the group), back to the group. A
- * focus the content's own `pointerdown` handlers moved (anywhere) is theirs: left where they put it.
+ * focus the content's own `pointerdown` handlers moved (anywhere) is theirs: left where they put it. The press ends at
+ * its release anywhere (a touch's at its click: its compatibility `mousedown` comes after `pointerup`) or its cancel.
  */
 export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
   if (!shell.focusOnPress) return;
   let pressed: HTMLElement | undefined;
+  // a touch (or a pen) sends the compatibility mousedown after its pointerup: its press ends at its click
+  let touch = false;
   // the focus as the press began (before the content's own handlers): one they moved is theirs, kept
   let before: Element | null = null;
   const began = () => {
@@ -81,6 +84,7 @@ export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTML
     const group = taker ?? content.querySelector(Group);
     if (!(group instanceof HTMLElement)) return;
     pressed = group;
+    touch = e.pointerType !== 'mouse';
     const active = group.ownerDocument.activeElement;
     if (!active || !group.contains(active)) group.focus({ preventScroll: true });
   });
@@ -92,6 +96,7 @@ export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTML
   };
   // the press ends wherever it is released (outside the main area too): nothing left to redirect a later focus
   const doc = main.ownerDocument;
-  on(doc, 'pointerup', done, { capture: true });
+  on(doc, 'pointerup', () => touch || done(), { capture: true });
   on(doc, 'pointercancel', done, { capture: true });
+  on(doc, 'click', done);
 }
