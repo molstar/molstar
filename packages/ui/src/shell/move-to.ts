@@ -21,10 +21,15 @@ export interface MoveToRead {
   preview(zone: DockZone): () => void;
 }
 
-/** What the frame gives Move to (`DockDrag` registers it with the shell it draws). */
+/** What the frame gives Move to (`DockDrag` registers it with the shell it draws; the places are read by the drag's chunk). */
 export interface MoveToHost {
   /** The places of a view now, under whose rules (the person's by default), or none (no frame, a drag on). */
   read(ref: ViewRef, by?: 'person' | 'app'): MoveToRead | undefined;
+  /**
+   * Where the places are not readable yet (the drag's chunk is still loading): a promise of when they will be, and the
+   * load started; none once they are. A command waits for it, a menu built before it lists no Move to.
+   */
+  pending?(): Promise<void> | undefined;
   /** A move was made: the polite status (none when the caller reports it), and the focus to the moved view. */
   moved(ref: ViewRef, text: string | undefined): void;
 }
@@ -37,6 +42,14 @@ export function registerMoveTo(shell: ShellModel, host: MoveToHost): () => void 
   return () => {
     if (hosts.get(shell) === host) hosts.delete(shell);
   };
+}
+
+/**
+ * Where Move to's places are not readable yet (the drag's chunk loads on first use): a promise of when they will be, the
+ * load started; none when they are (or no frame shows).
+ */
+export function moveToPending(shell: ShellModel): Promise<void> | undefined {
+  return hosts.get(shell)?.pending?.();
 }
 
 /** A place Move to lists: a zone that moves, or is refused with words (a lock, a join, a group too small). */

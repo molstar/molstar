@@ -6,14 +6,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame } from '../../dom/index.js';
+import { dockLoader } from '../dock-load.js';
 import { findGroup, findView, inRegion, railGroup } from '../layout.js';
 import { Main, mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4), driven with the browser's event order
 // (pointerdown, moves past the slop, pointerup, the click) over `dock-geometry.ts`'s fixed geometry.
+
+// The drag's chunk loads on first use (`dock-load.ts`): these tests drive it from the first press, as a person who has
+// already pressed a tab does (the first press's own wait is the "loads on first use" block's).
+beforeAll(() => dockLoader.load());
 
 let mounted: Mounted | undefined;
 afterEach(() => {
@@ -858,5 +863,73 @@ describe('dock-drag: touch', () => {
     flush();
     expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
     expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+describe('dock-drag: the drag’s chunk loads on the first press', () => {
+  // Real timers (the blocks above fake them): the chunk's load is a real import. The chunk is forgotten for these
+  // tests and loaded again after, as the next file's tests find it.
+  beforeEach(() => {
+    vi.useRealTimers();
+  });
+  afterEach(async () => {
+    await dockLoader.load();
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('loads nothing until a press on a drag source, then once however many presses', async () => {
+    dockLoader.reset();
+    const m = mount();
+    expect(dockLoader.started).toBe(false);
+    // a press away from the sources starts nothing
+    m.main().dispatchEvent(pointer('pointerdown', 400, 300));
+    expect(dockLoader.started).toBe(false);
+    tab(m, 'Files').dispatchEvent(pointer('pointerdown', 40, 16));
+    expect(dockLoader.started).toBe(true);
+    tab(m, 'Files').dispatchEvent(pointer('pointerup', 40, 16));
+    tab(m, 'Properties').dispatchEvent(pointer('pointerdown', 130, 16));
+    await settle();
+    expect(dockLoader.loads).toBe(1);
+    expect(dockLoader.module).toBeDefined();
+  });
+
+  it('a drag past the slop before the chunk arrived waits for it, starts at the last place and drops there', async () => {
+    dockLoader.reset();
+    const m = mount();
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16));
+    t.dispatchEvent(pointer('pointermove', 46, 18));
+    // more moves while it waits: the last one counts
+    t.dispatchEvent(pointer('pointermove', 500, 100));
+    t.dispatchEvent(pointer('pointermove', 790, 200));
+    t.dispatchEvent(pointer('pointerup', 790, 200));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    t.dispatchEvent(click);
+    // its release's click is the drag's, not the tab's
+    expect(click.defaultPrevented).toBe(true);
+    await settle();
+    flush();
+    expect(groupOf(m, 'files').views).toEqual(['notes', 'outline', 'files']);
+    expect(status(m)).toBe('Moved Files: Join Notes');
+  });
+
+  it('Escape cancels a drag still waiting for the chunk: nothing moves', async () => {
+    dockLoader.reset();
+    const m = mount();
+    const before = m.shell.layout.value;
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16));
+    t.dispatchEvent(pointer('pointermove', 46, 18));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    t.dispatchEvent(pointer('pointerup', 790, 200));
+    flush();
+    expect(m.shell.layout.value).toBe(before);
+    expect(status(m)).toBe('Move cancelled');
+    expect(overlay(m)?.hidden ?? true).toBe(true);
   });
 });

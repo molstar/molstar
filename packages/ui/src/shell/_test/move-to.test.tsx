@@ -6,9 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ContextMenuItem } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
+import { dockLoader } from '../dock-load.js';
 import { findView, inRegion, railGroup } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
 import { paneMenu, railMenu, viewMenu } from '../view-menu.js';
@@ -17,6 +18,10 @@ import type { Mounted } from './fixture.js';
 
 // Move to (docking L5, shell §4): every place a drag offers, in words, over `dock-geometry.ts`'s geometry (Files and
 // Properties in the left group; Notes and Outline in the rail's group).
+
+// The drag's chunk loads on first use (`dock-load.ts`): these tests drive it from the first press, as a person who has
+// already pressed a tab does (the first press's own wait is the "loads on first use" block's).
+beforeAll(() => dockLoader.load());
 
 let mounted: Mounted | undefined;
 afterEach(() => {

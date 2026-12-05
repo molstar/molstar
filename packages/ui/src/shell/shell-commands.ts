@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
-import { movePlaces, moveToZone } from './move-to.js';
+import { movePlaces, moveToPending, moveToZone } from './move-to.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 
 /**
@@ -222,22 +222,29 @@ export function shellCommands<Ctx = unknown>(
       },
       presets: () => {
         const ref = shell.activePane.value;
+        // the places come from the drag's chunk: its load starts with the first list
+        void moveToPending(shell);
         return movePlaces(shell, ref).map((p) => ({ id: p.id, title: p.label, values: { ref, to: p.label } }));
       },
       run: (args, _ctx, _signal, options) => {
-        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
-        const ref = refOf(args);
-        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
-        const to = String(args.to ?? '').toLowerCase();
-        const place = movePlaces(shell, ref, by(options)).find(
-          (p) => p.id.toLowerCase() === to || p.label.toLowerCase() === to,
-        );
-        if (!place) return { message: t.noSuchPlace, changed: false };
-        // the message is the command's: the manager reports it
-        const refusal = moveToZone(shell, ref, place.zone, by(options), false);
-        return refusal
-          ? { message: refusal, changed: false }
-          : { message: t.moved(titleOf(ref), place.label), undoable: true, changed: true };
+        // the places are read by the drag's chunk (loaded on first use): a command before it arrived waits for it
+        const pending = moveToPending(shell);
+        const go = () => {
+          if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
+          const ref = refOf(args);
+          if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+          const to = String(args.to ?? '').toLowerCase();
+          const place = movePlaces(shell, ref, by(options)).find(
+            (p) => p.id.toLowerCase() === to || p.label.toLowerCase() === to,
+          );
+          if (!place) return { message: t.noSuchPlace, changed: false };
+          // the message is the command's: the manager reports it
+          const refusal = moveToZone(shell, ref, place.zone, by(options), false);
+          return refusal
+            ? { message: refusal, changed: false }
+            : { message: t.moved(titleOf(ref), place.label), undoable: true, changed: true };
+        };
+        return pending ? pending.then(go) : go();
       },
     },
     {

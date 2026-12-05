@@ -153,30 +153,8 @@
   }
 }
 
-/* The drag's sources while a long press can start a drag (`data-msui-drags` on the shell: desktop, not locked): the
-   browser takes no pan or zoom from a rail button, a folded edge's button or a frame's header, so a held touch stays
-   the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
-   the long press; once the drag started, it takes the touch's moves (`touchmove`, not passive). */
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
-  touch-action: none;
-}
-
-[data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
-  touch-action: pan-x;
-}
-
 /* A window dragged by its header: moved by a transform while the drag lasts (its offset from its place); the layout is
    written once, at the drop. */
 [data-msui-dock-moving] {
   translate: var(--msui-dock-wx, 0px) var(--msui-dock-wy, 0px);
-}
-
-/* What a drop said, for assistive tech (polite). */
-.live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
