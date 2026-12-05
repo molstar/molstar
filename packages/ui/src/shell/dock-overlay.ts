@@ -171,6 +171,8 @@ export class DockOverlay {
   #o: DockOverlayOptions | undefined;
   /** Each zone's guide element, by the zone's index. */
   #guides: (HTMLElement | undefined)[] = [];
+  /** A refused zone's pill text, made once with the zones (a frame builds no string). */
+  #pills: (string | undefined)[] = [];
   #current = -1;
   /** The window-at-the-pointer zone (its refusal is a drop outside every zone's), or -1. */
   #outside = -1;
@@ -280,6 +282,7 @@ export class DockOverlay {
       place(el, r);
       els.push(el);
     }
+    this.#pills = o.zones.map((z) => (z.refused && z.reason ? `${z.label}: ${z.reason}` : undefined));
     this.#guides = o.zones.map((z) => {
       if (!z.guide || o.quiet) return undefined;
       const el = doc.createElement('div');
@@ -402,7 +405,7 @@ export class DockOverlay {
       // Above its guide (a compass's: above the compass), clear of the other guides and the ghost.
       const at = z.guide ?? z.preview;
       const lift = z.owner !== undefined ? GuidePx + GuideGapPx : 0;
-      pill.textContent = `${z.label}: ${z.reason}`;
+      pill.textContent = this.#pills[current] ?? z.label;
       this.#measurePill(z.label.length + 2 + (z.reason?.length ?? 0));
       const left = this.#pillX(at.x, at.width);
       const top = Math.round(Math.max(o.origin.y, at.y - lift - 26));
