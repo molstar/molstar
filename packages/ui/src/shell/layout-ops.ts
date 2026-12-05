@@ -1,0 +1,340 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The operations on a layout (shell §2, §2.1): each returns a new layout that keeps the invariants. Split from `layout.ts`, which re-exports it all.
+
+import {
+  DefaultGroupSize,
+  type GroupNode,
+  type LayoutNode,
+  MinGroupSize,
+  MinPaneSize,
+  type Rect,
+  type ShellLayout,
+  type SplitNode,
+  TopGroup,
+  type ViewRef,
+  type WindowNode,
+} from './layout-types.js';
+import { clean, normalize, withoutSize } from './layout-normalize.js';
+import { findGroup, findView, layoutIndex, mainNode, placedViews, regionHas } from './layout-index.js';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Operations
+
+/** Where a view goes. */
+export type LayoutTarget =
+  /** Into a group (at `index` of its views; default the end). */
+  | { readonly kind: 'group'; readonly id: string; readonly index?: number }
+  /**
+   * Beside a node (a group, the main area, the app's content, a split): a new group on that side, `size` px (default
+   * `DefaultGroupSize`; at least the level's least, `normalize`).
+   */
+  | {
+      readonly kind: 'edge';
+      readonly of: string;
+      readonly side: 'left' | 'right' | 'top' | 'bottom';
+      readonly size?: number;
+      readonly id?: string;
+    }
+  /** A new window. */
+  | { readonly kind: 'float'; readonly rect: Rect; readonly id?: string }
+  /** Overlaid on the top of the main area's content (shell §2.1). */
+  | { readonly kind: 'top' };
+
+/**
+ * Maps every node of the tree (bottom up); `fn` returns the node or undefined to remove it. A split whose children all
+ * come back as they were is handed to `fn` as it is (the same object): an operation that changes one node rebuilds only
+ * the path to it.
+ */
+function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): LayoutNode | undefined {
+  if (n.kind === 'split') {
+    let children: LayoutNode[] | undefined;
+    for (let i = 0; i < n.children.length; i++) {
+      const c = n.children[i];
+      const k = mapTree(c, fn);
+      if (k !== c && !children) children = n.children.slice(0, i) as LayoutNode[];
+      if (children && k) children.push(k);
+    }
+    return fn(children ? { ...n, children } : n);
+  }
+  if (n.kind === 'main' && (n.root || n.top)) {
+    // Into the main area's region and top overlay (shell §2.1); its group removed, no overlay.
+    const root = n.root && mapTree(n.root, fn);
+    const t = n.top && fn(n.top);
+    const top = t?.kind === 'group' ? t : undefined;
+    return fn(root === n.root && top === n.top ? n : clean({ ...n, root, top }));
+  }
+  return fn(n);
+}
+
+/** Maps every group, docked and in windows; the layout as it is when `fn` returns every group as it was. */
+function mapGroups(layout: ShellLayout, fn: (g: GroupNode) => GroupNode | undefined): ShellLayout {
+  const root = mapTree(layout.root, (n) => (n.kind === 'group' ? fn(n) : n)) ?? { kind: 'main', id: 'main' };
+  let windows: WindowNode[] | undefined;
+  for (let i = 0; i < layout.windows.length; i++) {
+    const w = layout.windows[i];
+    const g = fn(w.group);
+    if (g !== w.group && !windows) windows = layout.windows.slice(0, i) as WindowNode[];
+    if (windows && g) windows.push(g === w.group ? w : { ...w, group: g });
+  }
+  if (root === layout.root && !windows) return layout;
+  return { ...layout, root, windows: windows ?? layout.windows };
+}
+
+/** The layout without `ref` in any group (a group left empty goes, a split left with one child collapses). */
+export function removeView(layout: ShellLayout, ref: ViewRef): ShellLayout {
+  return normalize(
+    mapGroups(layout, (g) =>
+      g.views.includes(ref)
+        ? { ...g, views: g.views.filter((v) => v !== ref), active: g.active === ref ? undefined : g.active }
+        : g,
+    ),
+  );
+}
+
+/** `ref` placed at `target` (moved, if it is somewhere), and made its group's active view. */
+export function moveView(layout: ShellLayout, ref: ViewRef, target: LayoutTarget): ShellLayout {
+  // Into its own group, at an index: a reorder.
+  const from = findView(layout, ref);
+  let next = from ? withoutViewKeepingGroups(layout, ref) : layout;
+  let seq = next.seq;
+  if (target.kind === 'group') {
+    const place = findGroup(next, target.id);
+    if (!place) return layout;
+    next = mapGroups(next, (g) => {
+      if (g.id !== target.id) return g;
+      const views = [...g.views];
+      const at = target.index === undefined ? views.length : Math.max(0, Math.min(views.length, target.index));
+      views.splice(at, 0, ref);
+      return { ...g, views, active: ref, collapsed: false };
+    });
+  } else if (target.kind === 'top') {
+    const main = mainNode(next);
+    const top: GroupNode = main.top
+      ? { ...main.top, views: [...main.top.views, ref], active: ref, collapsed: false }
+      : { kind: 'group', id: TopGroup, views: [ref], active: ref };
+    next = { ...next, root: mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, top } : n))! };
+  } else if (target.kind === 'float') {
+    const id = target.id ?? `w${seq++}`;
+    const top = layout.windows.reduce((m, w) => Math.max(m, w.z), 0);
+    next = {
+      ...next,
+      seq,
+      windows: [
+        ...next.windows,
+        { group: { kind: 'group', id, views: [ref], active: ref }, rect: target.rect, z: top + 1 },
+      ],
+    };
+  } else {
+    const id = target.id ?? `g${seq++}`;
+    const group: GroupNode = { kind: 'group', id, views: [ref], active: ref, size: target.size };
+    const dir = target.side === 'left' || target.side === 'right' ? 'row' : 'column';
+    const before = target.side === 'left' || target.side === 'top';
+    // Beside the app's content in a region with no tree yet: the tree starts as the content alone.
+    if (target.of === 'content' && !mainNode(next).root) {
+      next = {
+        ...next,
+        root: mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, root: { kind: 'content', id: 'content' } } : n))!,
+      };
+    }
+    let placed = false;
+    const root = mapTree(next.root, (n) => {
+      if (n.id !== target.of || placed) return n;
+      placed = true;
+      const children = before ? [group, withoutSize(n)] : [withoutSize(n), group];
+      const size = n.kind === 'group' || n.kind === 'split' ? n.size : undefined;
+      // The main area's node holds its region: beside it is beside the whole main area (its region goes with it).
+      return { kind: 'split', id: `s${seq++}`, dir, children, size };
+    });
+    if (!placed) return layout;
+    next = { ...next, root: root!, seq };
+  }
+  return normalize({ ...next, seq: Math.max(seq, next.seq), hidden: next.hidden.filter((v) => v !== ref) });
+}
+
+/** `ref` out of its group, the group kept even when empty (a move into it, or next to it, still finds it). */
+function withoutViewKeepingGroups(layout: ShellLayout, ref: ViewRef): ShellLayout {
+  return mapGroups(layout, (g) =>
+    g.views.includes(ref)
+      ? { ...g, views: g.views.filter((v) => v !== ref), active: g.active === ref ? undefined : g.active }
+      : g,
+  );
+}
+
+/**
+ * Whether `ref` is on screen in the layout: placed, not hidden, its group's open view, in a window or docked (in the
+ * right column only while the rail shows it). What the layers and the view's `visible` flag do is the model's.
+ */
+export function viewOpen(layout: ShellLayout, ref: ViewRef): boolean {
+  const place = findView(layout, ref);
+  if (!place || layout.hidden.includes(ref) || place.group.active !== ref || place.group.collapsed) return false;
+  return !!place.window || layout.rail || !inRightColumn(layout, place.group.id);
+}
+
+/** `ref` its group's active view (its group opened, the view shown again if it was hidden). */
+export function selectView(layout: ShellLayout, ref: ViewRef): ShellLayout {
+  if (!findView(layout, ref)) return layout;
+  const hidden = layout.hidden.filter((v) => v !== ref);
+  return normalize({
+    ...mapGroups({ ...layout, hidden }, (g) => (g.views.includes(ref) ? { ...g, active: ref, collapsed: false } : g)),
+    hidden,
+  });
+}
+
+/** A group's active view and fold set as they are given (placing a view is not opening it). */
+export function setGroupState(
+  layout: ShellLayout,
+  groupId: string,
+  active: ViewRef | undefined,
+  collapsed: boolean,
+): ShellLayout {
+  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, active, collapsed } : g)));
+}
+
+export function setCollapsed(layout: ShellLayout, groupId: string, collapsed: boolean): ShellLayout {
+  return normalize(mapGroups(layout, (g) => (g.id === groupId ? { ...g, collapsed } : g)));
+}
+
+/** A docked node's size (px, at least `MinGroupSize`; the node that takes the rest has none). */
+export function resizeNode(layout: ShellLayout, id: string, size: number): ShellLayout {
+  const s = Math.max(regionHas(layout, id) ? MinPaneSize : MinGroupSize, Math.round(size));
+  // In a grid's line: the cell at the same place in every line resizes with it (the line across moves as one).
+  const peers = gridPeers(layout, id);
+  const root = mapTree(layout.root, (n) =>
+    (n.id === id || peers.includes(n.id)) &&
+    (n.kind === 'group' || n.kind === 'split') &&
+    n.size !== undefined &&
+    n.size !== s
+      ? { ...n, size: s }
+      : n,
+  );
+  return root === layout.root ? layout : normalize({ ...layout, root: root! });
+}
+
+/** Several docked nodes' sizes at once (px; a node that takes the rest keeps none; the level's least size kept). */
+export function setSizes(layout: ShellLayout, sizes: ReadonlyMap<string, number>): ShellLayout {
+  const root = mapTree(layout.root, (n) => {
+    const s = sizes.get(n.id);
+    return s !== undefined && (n.kind === 'group' || n.kind === 'split') && n.size !== undefined && n.size !== s
+      ? { ...n, size: s }
+      : n;
+  });
+  return root === layout.root ? layout : normalize({ ...layout, root: root! });
+}
+
+const NoPeers: readonly string[] = [];
+
+/** The ids of the cells at the same place as `id` in the other lines of its grid (none outside a grid; indexed). */
+export function gridPeers(layout: ShellLayout, id: string): readonly string[] {
+  return layoutIndex(layout).gridPeers.get(id) ?? NoPeers;
+}
+
+/**
+ * The main area's region as a grid (shell §2.1): its panes that show (the app's content first, then the docked groups
+ * in order; `shows`, default every group) in `columns` columns (default the square root, rounded up), filled top to
+ * bottom; equal sizes over `area` (px). A full grid is lined up (`grid`); one with a short last column is not (its lines
+ * would not match). A group that does not show (its views flagged off) keeps a place after the grid, taking no room.
+ */
+export function arrangeGrid(
+  layout: ShellLayout,
+  area: { width: number; height: number },
+  columns?: number,
+  shows: (g: GroupNode) => boolean = () => true,
+): ShellLayout {
+  const main = mainNode(layout);
+  if (!main.root) return layout;
+  const panes: LayoutNode[] = [];
+  const rest: LayoutNode[] = [];
+  const walk = (n: LayoutNode) => {
+    if (n.kind === 'split') for (const c of n.children) walk(c);
+    else if (n.kind === 'content') panes.unshift(withoutSize(n));
+    else if (n.kind === 'group') (shows(n) ? panes : rest).push(withoutSize(n));
+  };
+  walk(main.root);
+  const cols = Math.max(1, Math.min(panes.length, Math.round(columns ?? Math.ceil(Math.sqrt(panes.length)))));
+  const rows = Math.ceil(panes.length / cols);
+  const width = Math.round(area.width / cols) || DefaultGroupSize;
+  const height = Math.round(area.height / rows) || DefaultGroupSize;
+  let seq = layout.seq;
+  const lines: LayoutNode[] = [];
+  for (let c = 0; c < cols; c++) {
+    const cells = panes.slice(c * rows, (c + 1) * rows).map((p) => ({ ...p, size: height }) as LayoutNode);
+    if (!cells.length) continue;
+    lines.push(
+      cells.length === 1
+        ? ({ ...cells[0], size: width } as LayoutNode)
+        : { kind: 'split', id: `s${seq++}`, dir: 'column', children: cells, size: width },
+    );
+  }
+  lines.push(...rest);
+  const root: LayoutNode =
+    lines.length === 1 ? lines[0] : { kind: 'split', id: `s${seq++}`, dir: 'row', children: lines, grid: true };
+  const next = mapTree(layout.root, (n) => (n.kind === 'main' ? { ...n, root } : n))!;
+  return normalize({ ...layout, root: next, seq });
+}
+
+export function setWindowRect(layout: ShellLayout, groupId: string, rect: Rect): ShellLayout {
+  return normalize({ ...layout, windows: layout.windows.map((w) => (w.group.id === groupId ? { ...w, rect } : w)) });
+}
+
+/** The window on top of the others. */
+export function raiseWindow(layout: ShellLayout, groupId: string): ShellLayout {
+  const top = layout.windows.reduce((m, w) => Math.max(m, w.z), 0);
+  const w = layout.windows.find((x) => x.group.id === groupId);
+  if (!w || w.z === top) return layout;
+  return normalize({ ...layout, windows: layout.windows.map((x) => (x === w ? { ...x, z: top + 1 } : x)) });
+}
+
+/** A window's views merged into another group (a window docked into the right group, into another window). */
+export function mergeGroup(layout: ShellLayout, fromId: string, intoId: string): ShellLayout {
+  const from = findGroup(layout, fromId);
+  if (!from || fromId === intoId || !findGroup(layout, intoId)) return layout;
+  let next = layout;
+  for (const v of from.group.views) next = moveView(next, v, { kind: 'group', id: intoId });
+  // Views the person hid stay hidden (a move shows a view: not these).
+  next = keepHidden(next, layout.hidden);
+  return from.group.active && !layout.hidden.includes(from.group.active) ? selectView(next, from.group.active) : next;
+}
+
+/** `layout` with the views of `hidden` that it still places hidden again (after moves, which show what they move). */
+export function keepHidden(layout: ShellLayout, hidden: readonly ViewRef[]): ShellLayout {
+  const placed = new Set(placedViews(layout));
+  const again = hidden.filter((v) => placed.has(v) && !layout.hidden.includes(v));
+  return again.length ? normalize({ ...layout, hidden: [...layout.hidden, ...again] }) : layout;
+}
+
+/** Whether a docked group is in the right column (the rail's group and those under it). */
+export function inRightColumn(layout: ShellLayout, groupId: string): boolean {
+  return layoutIndex(layout).rightGroups.has(groupId);
+}
+
+/** Moves a view one place up or down among the docked groups of its column (Move up, Move down). */
+export function moveInColumn(layout: ShellLayout, ref: ViewRef, dir: -1 | 1): ShellLayout {
+  const place = findView(layout, ref);
+  if (!place || place.window) return layout;
+  const column = columnOf(layout, place.group.id);
+  if (!column) return layout;
+  const groups = column.children.filter((c): c is GroupNode => c.kind === 'group');
+  const i = groups.findIndex((g) => g.id === place.group.id);
+  const to = groups[i + dir];
+  if (!to) return layout;
+  return moveView(layout, ref, { kind: 'group', id: to.id });
+}
+
+/** The column split a docked group is in, if it is in one. */
+export function columnOf(layout: ShellLayout, groupId: string): SplitNode | undefined {
+  return layoutIndex(layout).columns.get(groupId);
+}
+
+export function setHidden(layout: ShellLayout, ref: ViewRef, hidden: boolean): ShellLayout {
+  const list = layout.hidden.filter((v) => v !== ref);
+  return normalize({ ...layout, hidden: hidden ? [...list, ref] : list });
+}
+
+export function setRail(layout: ShellLayout, shown: boolean): ShellLayout {
+  return layout.rail === shown ? layout : { ...layout, rail: shown };
+}
