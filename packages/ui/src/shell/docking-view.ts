@@ -90,6 +90,8 @@ export function focusOnPress(shell: ShellModel, main: HTMLElement, content: HTML
   const done = () => {
     pressed = undefined;
   };
-  on(main, 'pointerup', done);
-  on(main, 'pointercancel', done);
+  // the press ends wherever it is released (outside the main area too): nothing left to redirect a later focus
+  const doc = main.ownerDocument;
+  on(doc, 'pointerup', done, { capture: true });
+  on(doc, 'pointercancel', done, { capture: true });
 }

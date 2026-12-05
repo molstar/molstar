@@ -143,4 +143,14 @@ describe('focusOnPress', () => {
     canvas.removeEventListener('pointerdown', focusInput);
     expect(active()).toBe(input);
   });
+
+  it('a press released outside the main area leaves nothing behind: a later focus of the main area stays there', () => {
+    const m = mount({ docking: 'over' });
+    const blank = m.q('[data-blank]')!;
+    blank.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerType: 'mouse' }));
+    document.body.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType: 'mouse' }));
+    flush();
+    m.main().focus();
+    expect(active()).toBe(m.main());
+  });
 });
