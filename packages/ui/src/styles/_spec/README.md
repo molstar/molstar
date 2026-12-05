@@ -29,11 +29,16 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 
 - Four sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24. Why: text of different sizes
   in neighboring columns lands on the same grid.
-- Two weights: regular, and strong (600) for headers and the one action that matters.
-- **Sizes by role**: a view's title 14 strong; a section's header (an `Expandable` well's) 12 strong, the UI's size, so
-  it reads a step under the title; rows, labels and values 12 regular; a heading over a group (`ViewHeading`) and
-  captions 11. Why: a well whose header matches the view's title reads as a second title, and a panel of folded wells as
-  a stack of titles (the author: "the font sizing is off, should use smaller font").
+- Two weights: regular, and strong (500) for headers and the one action that matters. Why 500: the type's first face,
+  Helvetica Neue, has no 600 on macOS, so 600 drew its Bold, and every title and tab read heavy (the authors: "the panel
+  and tab headings much more heavier and bigger font than they should be"); its Medium is the step meant.
+- **Sizes by role**: a view's title 12 strong, as a tab is; a section's header (an `Expandable` well's) 12 strong too,
+  set apart from the title by the header it sits in (§8.1: the frame's top, its height, its hairline), not by size;
+  rows, labels and values 12 regular; a heading over a group (`ViewHeading`) and captions 11. Why the title at 12: a
+  group of one view shows its title and a group of several its tabs (shell › 3.3), so a header changed size when a view
+  joined, and a titled panel beside a tabbed one read as two kinds (the authors: "the size is bigger?"). Why wells at
+  12: a panel of folded wells at a title's old 14 read as a stack of titles (the author: "the font sizing is off, should
+  use smaller font").
 - **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
   in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
   "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
@@ -365,9 +370,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row would otherwise sit on.
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
-- The title is md (14/20), strong, one line, fading when cut (§2); the header's parts are a unit apart. A view's `kind`
-  (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header under 240 px
-  drops it before the title fades (the title is what the view is for).
+- The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
+  view's `kind` (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header
+  under 240 px drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
   picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the

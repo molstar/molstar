@@ -98,9 +98,9 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-title {
   white-space: nowrap;
   min-width: 0;
-  font-size: var(--msui-text-md);
+  font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-strong);
-  line-height: var(--msui-leading-md);
+  line-height: var(--msui-leading-sm);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;
   margin: 0;

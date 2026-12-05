@@ -30,8 +30,9 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
   over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same model
   docks views beside the app's content (§2.1). Why: a panel over the main area hides what it is about. A panel floating
   over the main area, chrome tinted by the main area's content, and a splash are not part of this shell.
-- **The Mol\* star** (`molstar` icon) marks Home (an app's view, by convention `place: 'head'`) and the rail's toggle in
-  the main area's corner (§3.2).
+- **The app's Home** (its view at the rail's head, `place: 'head'`) gives the rail's toggle in the main area's corner
+  its mark (§3.2): the button that brings the rail back shows the app's own icon; the Mol\* star (`molstar` icon) only
+  for an app with no Home. Why: the toggle is how a person gets back to that app's controls, so it shows that app.
 - **Hidden UI does no work**: a view body no frame shows is paused (`dom §1`, activity), and so is a group that does not
   show (a folded rail group, the right column while the rail is hidden, a folded tab group's body); the rest of the
   shell under a modal is `inert`.
@@ -227,15 +228,19 @@ into the other):
   group of several), onto or off the top (by the `top` option), Arrange as a grid, Float, Dock right (any view: into
   `RightGroup`), Close. A view elsewhere adds Beside, Below, Above the main view, Over the main view's top.
 - **What the base leaves to the app** (the shell and the stage are a base an app composes, not an app): the rail
-  toggle's mark (`railToggleIcon`, default the Mol* star), the shell's active-pane mark (`paneMark`, default on), the
-  stage's empty mark (`Stage`'s `emptyMark`, none by default; `GlassEmptyMark` is opt-in), what a pane holds
-  (`PaneMap`), what a message is about (status scopes), and whether one button maximizes a pane and expands the shell
-  (both, called by the app).
+  toggle's mark (`railToggleIcon`, default the app's Home icon, §1), the shell's active-pane mark (`paneMark`, off by
+  default; the app names the panes that are peers), the stage's empty mark (`Stage`'s `emptyMark`, none by default;
+  `GlassEmptyMark` is opt-in), what a pane holds (`PaneMap`), what a message is about (status scopes), and whether one
+  button maximizes a pane and expands the shell (both, called by the app).
 - **Toolbars are the app's to place** (not decided here): each stage keeps its own slots (a toolbar per pane, shown from
   its port's status: `Stage`'s `toolbarShown`; its bottom bar clear of the shared chrome: `Stage`'s `insets`), and
   `ShellView`'s `over` has a status and a corner once over the whole main area (a shared toolbar follows the app's
-  `PaneMap`). The shell's own marks: a hairline between panes, and an accent line along the active pane's top edge while
-  several show (the open tab's mark). Storybook shows per pane, shared, mixed and active only.
+  `PaneMap`). The shell's own marks: a hairline between panes, and, where the app asks (`paneMark`), an accent line
+  along the active pane's top edge while two or more peers show (the open tab's mark): peers are the panes the app names
+  (`true`: every pane), the stages a shared toolbar acts on; a panel beside the content is none, and an active panel
+  marks none. Why: the mark says which pane a command acts on; beside one stage there is no choice, and a line over the
+  content for a notes panel beside it was noise (the authors: "only use it where it actually makes sense"). Storybook
+  shows per pane, shared, mixed and active only.
 - **A grid** (`SplitNode.grid`): a split whose children are splits of the other direction with as many children each,
   lined up: resizing a cell resizes the cell at its place in every line, so a line across the grid moves as one. Kept
   only while the shape holds (normalize drops it when a pane is split or closed). A cell's splitter lights its line's

@@ -168,11 +168,11 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-md);
   color: inherit;
   font: inherit;
+  font-weight: var(--msui-weight-strong);
   cursor: pointer;
   background: none;
   border: 0;
   flex: none;
-  font-weight: 600;
 
   &:hover {
     background: var(--msui-control-hover);

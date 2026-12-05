@@ -158,7 +158,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--msui-weight-strong);
   cursor: pointer;
 
   &:hover {

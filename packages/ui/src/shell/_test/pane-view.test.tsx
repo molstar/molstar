@@ -37,7 +37,7 @@ const closeMenu = () => {
 
 describe('the active pane’s mark', () => {
   it('stays on the active pane after the region is rebuilt (a pane shown beside two)', () => {
-    const m = mountShell(views());
+    const m = mountShell(views(), {}, { paneMark: true });
     m.shell.show('stage', { key: 'b' });
     flush();
     expect(pane(m, 'content')!.hasAttribute('data-active')).toBe(true);

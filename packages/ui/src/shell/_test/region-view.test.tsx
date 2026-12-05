@@ -68,8 +68,37 @@ describe('the main area’s region', () => {
     m.dispose();
   });
 
-  it('the pane pressed or focused is the active one, marked while there are several', () => {
-    const m = mountShell(views());
+  it('the active pane’s mark is off by default; with peers named, only they count, a panel beside the content not', () => {
+    const off = mountShell(views());
+    off.shell.show('stage', { key: 'b' });
+    flush();
+    expect(off.qa('[data-pane][data-active]')).toHaveLength(0);
+    off.dispose();
+    // The stages are peers (the content and a stage instance); the plot is a panel.
+    const stages = (p: string) => p === 'content' || p.startsWith('stage#');
+    const m = mountShell(views(), {}, { paneMark: stages });
+    m.shell.show('plot');
+    flush();
+    // the content and a panel: one peer, no mark
+    expect(m.qa('[data-pane]')).toHaveLength(2);
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(0);
+    m.shell.show('stage', { key: 'b' });
+    flush();
+    expect(content(m).hasAttribute('data-active')).toBe(true);
+    m.q('[data-input="plot"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    // the plot active: not a peer, so nothing is marked
+    expect(m.shell.activePane.value).toBe('plot');
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(0);
+    m.q('[data-input="stage"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(pane(m, 'stage#b')!.hasAttribute('data-active')).toBe(true);
+    expect(m.qa('[data-pane][data-active]')).toHaveLength(1);
+    m.dispose();
+  });
+
+  it('the pane pressed or focused is the active one, marked while there are several (`paneMark` on)', () => {
+    const m = mountShell(views(), {}, { paneMark: true });
     m.shell.show('stage', { key: 'b' });
     flush();
     m.q('[data-input="stage"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));

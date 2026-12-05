@@ -9,6 +9,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Icon } from '../../components/icon/icon.js';
 import { flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { findView } from '../layout.js';
@@ -89,6 +90,30 @@ describe('ShellView: split below', () => {
     expect(a.probe.scope?.active).toBe(true);
     expect(button(m.main(), 'Show controls')).toBeNull();
     m.dispose();
+  });
+});
+
+describe('ShellView: the rail toggle’s mark', () => {
+  const toggleSvg = (m: ReturnType<typeof mountShell>) =>
+    button(m.main(), 'Show controls')!.querySelector('svg')!.innerHTML;
+
+  it('is the app’s Home icon (its view at the rail’s head), the star only without one, `railToggleIcon` over both', () => {
+    const home = probeView('home', { icon: 'house', place: 'head' });
+    const m = mountShell([home, probeView('layers')]);
+    m.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(m)).toBe(Icon({ name: 'house' }).innerHTML);
+    m.dispose();
+    const plain = mountShell([probeView('layers')]);
+    plain.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(plain)).toBe(Icon({ name: 'molstar' }).innerHTML);
+    plain.dispose();
+    const set = mountShell([probeView('home', { icon: 'house', place: 'head' })], {}, { railToggleIcon: 'shapes' });
+    set.shell.toggleRail(false);
+    flush();
+    expect(toggleSvg(set)).toBe(Icon({ name: 'shapes' }).innerHTML);
+    set.dispose();
   });
 });
 

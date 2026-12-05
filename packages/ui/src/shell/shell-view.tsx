@@ -14,7 +14,7 @@ import {
   openContextMenu,
   openMenuBeside,
 } from '../components/context-menu/context-menu.js';
-import { Icon, type IconName } from '../components/icon/icon.js';
+import { Icon, type IconRef } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
@@ -124,15 +124,19 @@ export interface ShellViewProps {
   readonly fill?: 'shell' | 'page';
   /**
    * The rail can be hidden (default on): a Hide button at its foot, and a button in the main area's corner that shows
-   * it again, with `railToggleIcon` (the app's mark; default the Mol* star).
+   * it again, with `railToggleIcon` (default the app's Home: the icon of its view at the rail's head, shell › 1; the
+   * Mol* star when it has none).
    */
   readonly railToggle?: boolean;
-  readonly railToggleIcon?: IconName;
+  readonly railToggleIcon?: IconRef;
   /**
-   * The shell's own mark of the active pane while several show (an accent line along its top edge; default on). Off:
-   * the panes mark themselves from their status (`ctx.pane`), or nothing does.
+   * The shell's own mark of the active pane (an accent line along its top edge), where the active pane is a choice: off
+   * by default. A function names the panes that are peers (`content` or a view's ref: the stages a shared toolbar acts
+   * on), and the mark shows while two or more of them do, on the active one of them; a panel beside the content is not
+   * one. `true`: every pane of the main area. Off: the panes mark themselves from their status (`ctx.pane`), or
+   * nothing does (shell › 2.1).
    */
-  readonly paneMark?: boolean;
+  readonly paneMark?: boolean | ((pane: string) => boolean);
   /**
    * A ⋯ button in each view's header for its layout menu (Float, Dock, Split below, …). Off by default: the same menu
    * is a right-click (or Shift+F10) on a view's header, its tab or its rail button; ✕ closes.
@@ -183,7 +187,8 @@ export function ShellView(props: ShellViewProps) {
     </div>
   ) as HTMLElement;
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
-  mainArea.append(Region({ shell, bodies, content: mainContent, mark: props.paneMark !== false }));
+  const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
+  mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
   if (props.over) {
     const status = (<div class={classes.overStatus}>{props.over.status?.() ?? null}</div>) as HTMLElement;
     const corner = (<div class={classes.overCorner}>{props.over.corner?.() ?? null}</div>) as HTMLElement;
@@ -300,9 +305,7 @@ export function ShellView(props: ShellViewProps) {
         </Show>
         <MaximizedHost shell={shell} bodies={bodies} />
         <PageHost shell={shell} bodies={bodies} />
-        {props.railToggle === false ? null : (
-          <RailToggle shell={shell} compact={compact} icon={props.railToggleIcon ?? 'molstar'} />
-        )}
+        {props.railToggle === false ? null : <RailToggle shell={shell} compact={compact} icon={props.railToggleIcon} />}
       </>
     ) as Node,
   );
@@ -577,7 +580,13 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
  * splits and splitters as the shell's. Its panes: the pane a person works in is the shell's active pane (a press, the
  * focus), marked while there are several; a maximized pane shows alone, the rest away and paused, Escape back.
  */
-function Region(props: { shell: ShellModel; bodies: ViewBodies; content: HTMLElement; mark: boolean }) {
+function Region(props: {
+  shell: ShellModel;
+  bodies: ViewBodies;
+  content: HTMLElement;
+  /** Which panes are peers for the active pane's mark; none: no mark. */
+  mark: ((pane: string) => boolean) | undefined;
+}) {
   const { shell, bodies } = props;
   // The region's node shown alone: the maximized pane's, when it is the region's (a window's comes out over it
   // instead).
@@ -590,10 +599,18 @@ function Region(props: { shell: ShellModel; bodies: ViewBodies; content: HTMLEle
   const marked = derive([shell.activePane, shell.layout], (p) => shell.paneNode(p));
   // The shell's own mark of the active pane (several panes); what a pane shows on its status is the pane's (`ctx.pane`).
   // Written as either changes and after each rebuild (the panes' wrappers are new then).
+  const peer = props.mark;
+  const paneIdOf = (el: Element): string | undefined => {
+    const id = el.getAttribute('data-pane')!;
+    return id === 'content' ? id : activeOf(shell, findGroup(shell.layout.value, id)?.group);
+  };
   const mark = (host: HTMLElement) => {
-    for (const el of host.querySelectorAll('[data-pane]')) {
-      setAttr(el, 'data-active', props.mark && several.value && el.getAttribute('data-pane') === marked.value);
-    }
+    const els = [...host.querySelectorAll<HTMLElement>('[data-pane]')];
+    // The peers on screen (a node away while one is maximized, or hidden, is not); the mark while two or more show.
+    const peers = peer && several.value ? els.filter((el) => !el.closest('[hidden]') && peer(paneIdOf(el) ?? '')) : [];
+    const on = peers.length >= 2;
+    for (const el of els)
+      setAttr(el, 'data-active', on && peers.includes(el) && el.getAttribute('data-pane') === marked.value);
   };
   const tree = DockTree({
     shell,
@@ -1486,8 +1503,13 @@ function Rail(props: { shell: ShellModel; hideable: boolean }) {
  * The rail's toggle (the app's mark): in the main area's corner, it shows the rail and the docked column again (compact:
  * the sheet's bar).
  */
-function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon: IconName }) {
+function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>; icon?: IconRef }) {
   const { shell } = props;
+  // The app's Home (its view at the rail's head, shell › 1): the mark that brings its rail back; else the Mol* star.
+  const icon = derive(
+    shell.views,
+    (vs) => props.icon ?? [...vs.values()].find((v) => v.place === 'head')?.icon ?? ('molstar' as IconRef),
+  );
   // compact too: the bar hidden with the rail (v5's hidden controls), this is how they come back
   const shown = derive([shell.railShown, shell.expanded], (r, e) => !r && !e);
   return (
@@ -1496,7 +1518,7 @@ function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<boolean>;
         <div class={classes.railToggle}>
           <Button
             variant="ghost"
-            icon={<Icon name={props.icon} />}
+            icon={derive(icon, (i) => <Icon name={i} />)}
             title={shell.labels.showViews}
             onClick={() => shell.toggleRail(true)}
           />

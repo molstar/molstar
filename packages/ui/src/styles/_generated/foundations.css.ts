@@ -165,7 +165,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-text-lg: 16px;
     --msui-leading-lg: 24px;
     --msui-weight-regular: 400;
-    --msui-weight-strong: 600;
+    --msui-weight-strong: 500;
     --msui-unit: 4px;
     --msui-space-1: calc(1 * var(--msui-unit));
     --msui-space-2: calc(2 * var(--msui-unit));

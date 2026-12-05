@@ -194,7 +194,7 @@
     --msui-text-lg: 16px;
     --msui-leading-lg: 24px;
     --msui-weight-regular: 400;
-    --msui-weight-strong: 600;
+    --msui-weight-strong: 500;
 
     /* §3 Spacing: one unit, and a scale of its multiples. Every padding, margin, gap and size is on the 4px grid; only
        hairlines (1px) are off it. */
