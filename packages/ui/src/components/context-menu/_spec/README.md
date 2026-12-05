@@ -41,4 +41,6 @@ about checked rows are here; the rest is in the code's comments and the styles s
 - (`ContextMenuItem.onActive`): called each time a row takes the focus or the pointer (a flyout's too; not for a greyed
   row). The function it returns ends the preview: called when another row, a greyed one too, takes the focus or the
   pointer, and when the menu closes (a choice, Escape, a press outside), before a choice's `run`. Why: Move to's active
-  row shows the drag's preview, and nothing is left drawn when the menu goes (docking L5).
+  row shows the drag's preview, and nothing is left drawn when the menu goes (docking L5). A row's preview starts once
+  while the row stays active (a pointer over its parts, a focus after the pointer, do not restart it), and ends with the
+  level that holds the row: a flyout closed alone (Escape, ←) ends its row's.

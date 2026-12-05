@@ -246,3 +246,61 @@ describe('view.move', () => {
     });
   });
 });
+
+describe('Move to: folded groups, repeated titles, the app’s rules', () => {
+  const signal = new AbortController().signal;
+  const person = { origin: 'person' };
+  const move = (m: Mounted) => shellCommands(m.shell).find((c) => c.id === 'view.move')!;
+
+  it('a folded column’s groups are listed (no preview: no box); the move unfolds it', () => {
+    const m = mount();
+    m.shell.fold('left');
+    flush();
+    const rows = words(moveTo(m, 'outline')!.items!);
+    expect(rows).toContain('Join Files');
+    expect(rows).toContain('Beside Files');
+    expect(rows).toContain('  Below Files');
+    const join = find(moveTo(m, 'outline')!.items, 'Join Files');
+    expect(join.onActive).toBeUndefined();
+    join.run();
+    flush();
+    expect(groupOf(m, 'outline').views).toEqual(['files', 'properties', 'outline']);
+    expect(groupOf(m, 'outline').fold).toBeUndefined();
+  });
+
+  it('two groups whose open views share a title: ids from the target, labels made unique, each place reachable', () => {
+    const m = mount({ moves: 'all' }, { outline: { title: 'Notes' } });
+    m.shell.move('outline', { kind: 'split', node: groupOf(m, 'notes').id, side: 'bottom' });
+    flush();
+    const c = move(m);
+    const presets = c.presets!(undefined);
+    expect(new Set(presets.map((p) => p.id)).size).toBe(presets.length);
+    expect(new Set(presets.map((p) => p.title)).size).toBe(presets.length);
+    const titles = presets.map((p) => p.title);
+    expect(titles).toContain('Above Notes');
+    expect(titles).toContain('Above Notes (2)');
+    const second = presets.find((p) => p.title === 'Above Notes (2)')!;
+    expect(c.run({ ref: 'files', to: second.values.to }, undefined, signal, person)).toMatchObject({ changed: true });
+    m.shell.undoLayout();
+    expect(c.run({ ref: 'files', to: second.id }, undefined, signal, person)).toMatchObject({ changed: true });
+    expect(groupOf(m, 'files').views).toEqual(['files']);
+  });
+
+  it('the app’s run is under the app’s rules: a view the person may not move, only its `moves` object', () => {
+    const m = mount({ moves: 'chosen' }, {});
+    const c = move(m);
+    expect(c.run({ ref: 'files', to: 'Window' }, undefined, signal, person)).toEqual({
+      message: m.shell.labels.noSuchPlace,
+      changed: false,
+    });
+    expect(c.run({ ref: 'files', to: 'Window' }, undefined, signal)).toMatchObject({ changed: true });
+    expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
+  });
+
+  it('says its result once: the command returns the message, the frame does not also announce it', () => {
+    const m = mount();
+    const r = move(m).run({ ref: 'files', to: 'Below Notes' }, undefined, signal, person);
+    expect(r).toMatchObject({ message: 'Moved Files: Below Notes' });
+    expect(status(m) ?? '').toBe('');
+  });
+});

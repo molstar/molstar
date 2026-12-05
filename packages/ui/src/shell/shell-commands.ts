@@ -214,16 +214,19 @@ export function shellCommands<Ctx = unknown>(
       },
       presets: () => {
         const ref = shell.activePane.value;
-        return movePlaces(shell, ref).map((p) => ({ id: p.label, title: p.label, values: { ref, to: p.label } }));
+        return movePlaces(shell, ref).map((p) => ({ id: p.id, title: p.label, values: { ref, to: p.label } }));
       },
       run: (args, _ctx, _signal, options) => {
         if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
         const ref = refOf(args);
         if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
         const to = String(args.to ?? '').toLowerCase();
-        const place = movePlaces(shell, ref).find((p) => p.label.toLowerCase() === to);
+        const place = movePlaces(shell, ref, by(options)).find(
+          (p) => p.id.toLowerCase() === to || p.label.toLowerCase() === to,
+        );
         if (!place) return { message: t.noSuchPlace, changed: false };
-        const refusal = moveToZone(shell, ref, place.zone, by(options));
+        // the message is the command's: the manager reports it
+        const refusal = moveToZone(shell, ref, place.zone, by(options), false);
         return refusal
           ? { message: refusal, changed: false }
           : { message: t.moved(titleOf(ref), place.label), undoable: true, changed: true };

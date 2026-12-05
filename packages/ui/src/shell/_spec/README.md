@@ -668,10 +668,12 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   with it and asking does nothing. Headless: unavailable.
 - **Commands** (`shellCommands(shell, category?)`, `shell-commands.ts`): `view.expand`, `view.fullscreen`,
   `view.toggle-rail`, `view.show` (a view by its `ref`: a hidden one put back, a folded one unfolded; an unknown ref
-  refused), `view.move` (params `ref`, default the active pane, and `to`, a place in the words Move to lists, matched
-  without regard to case; presets, so a row in the palette per place of the active pane; the person's `move`, refused
-  while locked, `noSuchPlace` for an unknown one; `undoable: true`; the places are read from the frame, so it needs
-  one), `view.reset-layout`, `view.reset-location` (param `ref`, default the active pane), `view.layouts` (param `id`; a
+  refused), `view.move` (params `ref`, default the active pane, and `to`, a place in the words Move to lists (made
+  unique: "Above Notes (2)") or its id (its target's: group and side), matched without regard to case; presets, so a row
+  in the palette per place of the active pane; the person's `move`, refused while locked, `noSuchPlace` for an unknown
+  one; `undoable: true`; a run with no origin is the app's: its places are judged by the view's `moves` only; it reports
+  its message itself, the frame announces nothing more; the places are read from the frame, so it needs one),
+  `view.reset-layout`, `view.reset-location` (param `ref`, default the active pane), `view.layouts` (param `id`; a
   preset, so a row in the palette, per layout, titled by its label), `view.undo-layout` (`mod+alt+z`; refused when there
   is nothing to undo) (and §2.1's pane commands), titled and answered in `shell.labels` (§6); the app registers them
   with its command manager. The three that write a layout answer `undoable: true` when they did and `changed: false`
@@ -740,8 +742,9 @@ person's.
   boxes and makes the zones for a view, the one source of places for the drag and the list (never a second list);
   `DockDrag` registers a `MoveToHost` with its shell (`registerMoveTo`: `read(ref)` the places, their preview, `moved`
   the status and the focus), so `viewMenu` stays a function of the shell; none where no frame shows (compact, headless).
-  Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer
-  the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
+  A folded group (no box) is listed too (Join X, Beside X ›: `DockGroupBox.unboxed`, `DockZone.unboxed`), without a
+  preview; the move unfolds it. Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines,
+  guides or ghost, the pointer the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again

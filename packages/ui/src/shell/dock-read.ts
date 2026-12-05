@@ -18,8 +18,9 @@ import {
   dockTargets,
 } from './dock-targets.js';
 import { edgeHead } from './folds.js';
-import { edgeNodes, findGroup, findView, type Rect, type ViewRef } from './layout.js';
+import { allGroups, edgeNodes, findGroup, findView, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+import { shownViews } from './view-helpers.js';
 
 /** What a press is on: what it drags, the element pressed, and whether it is a window's header. */
 export interface DockSource {
@@ -193,10 +194,25 @@ export function dockPlaces(
   shell: ShellModel,
   root: HTMLElement,
   dragged: DockDragged,
+  options: { by?: 'person' | 'app'; unboxed?: boolean } = {},
 ): { boxes: DockBoxes; zones: DockZone[] } {
-  const boxes = dockBoxes(shell, root);
+  const by = options.by ?? 'person';
+  let boxes = dockBoxes(shell, root);
+  // Move to lists the groups that draw nothing (a folded column): a drag reaches them by resting on their fold
+  if (options.unboxed) {
+    const l = shell.layout.value;
+    const known = new Set(boxes.groups.map((g) => g.id));
+    const folded = allGroups(l)
+      .filter((g) => !known.has(g.id) && !l.windows.some((w) => w.group.id === g.id) && shownViews(shell, g).length)
+      .map((g): DockGroupBox => ({ id: g.id, box: { x: 0, y: 0, width: 0, height: 0 }, unboxed: true }));
+    boxes = { ...boxes, groups: [...boxes.groups, ...folded] };
+  }
+  // the person's rules (chosen, locked), or the app's (the view's own `moves`)
   const zones = dockTargets(shell.layout.value, dragged, boxes, {
-    rules: { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves },
+    rules:
+      by === 'person'
+        ? { locked: shell.locked.value, chosen: (r) => shell.mayMove(r), moves: (r) => shell.view(r)?.moves }
+        : { moves: (r) => shell.view(r)?.moves },
     labels: shell.labels,
     title: (r) => shell.paneTitle(r).value,
     windowSize: (r) => shell.view(r)?.size,

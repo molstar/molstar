@@ -373,10 +373,10 @@ export function DockDrag(props: { shell: ShellModel }) {
   let previewing: object | undefined;
   onCleanup(
     registerMoveTo(shell, {
-      read: (ref) => {
+      read: (ref, by) => {
         const host = shellRoot();
         if (!host || drag) return undefined;
-        const { boxes, zones } = dockPlaces(shell, host, { kind: 'view', ref });
+        const { boxes, zones } = dockPlaces(shell, host, { kind: 'view', ref }, { by, unboxed: true });
         const read = {
           zones,
           preview: (zone: DockZone) => {
@@ -405,7 +405,7 @@ export function DockDrag(props: { shell: ShellModel }) {
         return read;
       },
       moved: (ref, text) => {
-        say(text);
+        if (text) say(text);
         focusView(ref);
       },
     }),

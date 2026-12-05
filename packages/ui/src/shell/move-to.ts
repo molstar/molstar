@@ -23,10 +23,10 @@ export interface MoveToRead {
 
 /** What the frame gives Move to (`DockDrag` registers it with the shell it draws). */
 export interface MoveToHost {
-  /** The places of a view now, or none (no frame, a drag on). */
-  read(ref: ViewRef): MoveToRead | undefined;
-  /** A move was made: the polite status, and the focus to the moved view. */
-  moved(ref: ViewRef, text: string): void;
+  /** The places of a view now, under whose rules (the person's by default), or none (no frame, a drag on). */
+  read(ref: ViewRef, by?: 'person' | 'app'): MoveToRead | undefined;
+  /** A move was made: the polite status (none when the caller reports it), and the focus to the moved view. */
+  moved(ref: ViewRef, text: string | undefined): void;
 }
 
 const hosts = new WeakMap<ShellModel, MoveToHost>();
@@ -40,24 +40,66 @@ export function registerMoveTo(shell: ShellModel, host: MoveToHost): () => void 
 }
 
 /** A place Move to lists: a zone that moves, or is refused with words (a lock, a join, a group too small). */
-const listed = (z: DockZone) => !!z.guide && (!z.refused || !!z.reason);
+const listed = (z: DockZone) => (!!z.guide || !!z.unboxed) && (!z.refused || !!z.reason);
 
-/** The places a view may be moved to now, in the drag's words (`view.move`'s), or none without a frame. */
-export function movePlaces(shell: ShellModel, ref: ViewRef): { label: string; zone: DockZone }[] {
-  if (!shell.mayMove(ref)) return [];
-  const read = hosts.get(shell)?.read(ref);
-  return read ? read.zones.filter((z) => listed(z) && !z.refused).map((zone) => ({ label: zone.label, zone })) : [];
+/** The rail's group joins by its slot (the rail's own row), never by a second Join of the same place. */
+const railJoin = (zones: readonly DockZone[]) => {
+  const rail = zones.find((z) => z.pictogram === 'rail');
+  const id = rail?.target.kind === 'tab' ? rail.target.group : undefined;
+  return (z: DockZone) => z.pictogram === 'join' && z.target.kind === 'tab' && z.target.group === id;
+};
+
+/** A zone's identity: its target (a group and a side), never its words (two groups may share a title). */
+const idOf = (z: DockZone): string => {
+  const t = z.target;
+  return t.kind === 'tab'
+    ? `tab:${t.group}`
+    : t.kind === 'split'
+      ? `split:${t.node}:${t.side}`
+      : t.kind === 'edge'
+        ? `edge:${t.home}`
+        : t.kind === 'region'
+          ? `region:${t.side}`
+          : t.kind;
+};
+
+/** A place `view.move` offers: by its target's id, its words made unique ("Join Notes", "Join Notes (2)"). */
+export interface MovePlace {
+  readonly id: string;
+  readonly label: string;
+  readonly zone: DockZone;
+}
+
+/**
+ * The places a view may be moved to now, in the drag's words (`view.move`'s), under the caller's rules (the person's: a
+ * chosen view, the layout not locked; the app's: only the view's `moves`), or none without a frame.
+ */
+export function movePlaces(shell: ShellModel, ref: ViewRef, by: 'person' | 'app' = 'person'): MovePlace[] {
+  if (by === 'person' && !shell.mayMove(ref)) return [];
+  const read = hosts.get(shell)?.read(ref, by);
+  if (!read) return [];
+  const seen = new Map<string, number>();
+  const out: MovePlace[] = [];
+  const isRailJoin = railJoin(read.zones);
+  for (const zone of read.zones) {
+    if (!listed(zone) || zone.refused || isRailJoin(zone)) continue;
+    const n = (seen.get(zone.label) ?? 0) + 1;
+    seen.set(zone.label, n);
+    out.push({ id: idOf(zone), label: n > 1 ? `${zone.label} (${n})` : zone.label, zone });
+  }
+  return out;
 }
 
 /**
  * Moves a view to a zone (the person's by default: one undo step), and says where; returns the refusal's words when it
- * did not move (`view.move`'s message), else undefined.
+ * did not move (`view.move`'s message), else undefined. `say` false: the caller reports it (a command's message).
  */
 export function moveToZone(
   shell: ShellModel,
   ref: ViewRef,
   zone: DockZone,
   by: 'person' | 'app' = 'person',
+  say = true,
 ): string | undefined {
   const t = shell.labels;
   const title = shell.paneTitle(ref).value;
@@ -74,7 +116,7 @@ export function moveToZone(
             ? t.layoutUnchanged
             : t.dockNowhere;
   }
-  hosts.get(shell)?.moved(ref, t.moved(title, zone.label));
+  hosts.get(shell)?.moved(ref, say ? t.moved(title, zone.label) : undefined);
   return undefined;
 }
 
@@ -96,7 +138,7 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
     label: z.label,
     disabled: z.refused ? z.reason : undefined,
     // the drag's preview while the row is active; the menu ends it with the next row, or its close
-    onActive: z.refused ? undefined : () => read.preview(z),
+    onActive: z.refused || z.unboxed ? undefined : () => read.preview(z),
     run: () => {
       const said = moveToZone(shell, ref, z);
       if (said) hosts.get(shell)?.moved(ref, said);
@@ -105,14 +147,12 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
   let n = 0;
   const rows = (zs: readonly DockZone[]) => zs.map((z) => row(z, n++));
   const rail = offered.find((z) => z.pictogram === 'rail');
-  const railId = rail?.target.kind === 'tab' ? rail.target.group : undefined;
+  const isRailJoin = railJoin(read.zones);
   const items: ContextMenuItem[] = [
     ...rows(offered.filter((z) => z.target.kind === 'edge')),
     ...(rail ? rows([rail]) : []),
   ];
-  const joins = offered.filter(
-    (z) => z.pictogram === 'join' && !(z.target.kind === 'tab' && z.target.group === railId),
-  );
+  const joins = offered.filter((z) => z.pictogram === 'join' && !isRailJoin(z));
   rows(joins).forEach((r, k) => items.push({ ...r, separated: k === 0 }));
   const inGroup = findView(layout, ref)?.group.id;
   const groups = [
