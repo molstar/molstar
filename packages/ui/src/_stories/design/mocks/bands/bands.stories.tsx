@@ -1,0 +1,53 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { Note, story, ThemePair } from '../../../support.js';
+import { BandsModel, standInBands } from './bands-model.js';
+import { BandsDemo } from './bands-view.js';
+
+// Mocks of the shell draft's bands (D10: a part laid along an edge of the content, over it or pushing it), played at
+// gate 0b; the built `band` placement replaces them.
+
+/** The page: wide enough for the light and the dark demo side by side at 1440 px. */
+const page = 'display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);';
+
+const meta: Meta = { title: 'Design/Mocks/Bands' };
+export default meta;
+
+/**
+ * Edges (D10, a placement). A Track at the top, a Scale at the bottom, a Colour bar at the right, over a canvas of
+ * shapes. Try: open a band's menu (⋯ at its end, or a right-click on it) and Move to another edge; the edges it may not
+ * lie at are greyed, their reason as the tip (the Track reads across, the Colour bar stands upright). Move the Scale to
+ * the top: it stacks after the Track (the first nearest the edge); Nearer the edge swaps them. Remove puts a band in
+ * the side panel; Put back lays it at its edge again.
+ */
+export const Edges: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Each band's menu moves it to another edge; a refused edge is greyed with its reason.</Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands())} />}</ThemePair>
+      </div>
+    )),
+};
+
+/**
+ * Stacked (D10, the order). The Track and the Scale both at the top, in their order: the Track nearest the edge, the
+ * Scale under it. Try: the Scale's menu, Nearer the edge: it goes above the Track; Move it to the bottom and back: it
+ * comes last at the top again.
+ */
+export const Stacked: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Two bands at one edge stack in their order, the first nearest the edge.</Note>
+        <ThemePair>{() => <BandsDemo model={new BandsModel(standInBands({ scale: { edge: 'top' } }))} />}</ThemePair>
+      </div>
+    )),
+};
