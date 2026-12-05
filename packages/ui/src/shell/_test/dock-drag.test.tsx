@@ -407,13 +407,19 @@ describe('dock-drag: a window’s header', () => {
       [430, 590],
       [430, 200],
     ]);
+    // The layout is not written mid-drag: the window moves by a transform (its offset from where it was).
     const during = findView(m.shell.layout.value, 'outline')!.window!;
     expect(during.group.id).toBe(id);
+    expect(during.rect).toEqual(start);
+    const el = m.q<HTMLElement>(`[data-window="${id}"]`)!;
+    expect(el.hasAttribute('data-msui-dock-moving')).toBe(true);
     // The press's offset kept (40 in, 10 down), in the main area's px; no target under it.
-    expect(during.rect.x).toBe(430 - 40 - Main.x);
-    expect(during.rect.y).toBe(200 - 10);
+    expect(el.style.getPropertyValue('--msui-dock-wx')).toBe(`${430 - 40 - Main.x - start.x}px`);
+    expect(el.style.getPropertyValue('--msui-dock-wy')).toBe(`${200 - 10 - start.y}px`);
     expect(overlay(m).getAttribute('data-zone')).toBe('none');
     up(m, head, [430, 200]);
+    expect(el.hasAttribute('data-msui-dock-moving')).toBe(false);
+    expect(findView(m.shell.layout.value, 'outline')!.window!.rect.y).toBe(200 - 10);
     expect(findView(m.shell.layout.value, 'outline')!.window!.rect.x).toBe(430 - 40 - Main.x);
     expect(status(m)).toBe('Moved the Outline window');
     expect(m.shell.undoLayout()).toBe(true);
@@ -452,11 +458,22 @@ describe('dock-drag: a window’s header', () => {
 
   it('Escape puts it back, no undo step', () => {
     const { m, head, from, start } = floated();
+    m.shell.setArea(Main.width, Main.height);
+    flush();
+    const before = m.shell.layout.value;
     press(head, from, [[430, 200]]);
-    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).not.toEqual(start);
+    expect(m.shell.layout.value).toBe(before);
+    // Kept in the main area as the layout keeps a window (once measured): past its left edge, at it.
+    head.dispatchEvent(pointer('pointermove', 250, 200));
+    flushFrame();
+    const fitted = findView(before, 'outline')!.window!.rect;
+    expect(m.q<HTMLElement>('[data-msui-dock-moving]')!.style.getPropertyValue('--msui-dock-wx')).toBe(
+      `${-fitted.x}px`,
+    );
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     flush();
-    expect(findView(m.shell.layout.value, 'outline')!.window!.rect).toEqual(start);
+    expect(m.shell.layout.value).toBe(before);
+    expect(m.q('[data-msui-dock-moving]')).toBeNull();
     expect(m.shell.canUndoLayout.value).toBe(false);
   });
 });

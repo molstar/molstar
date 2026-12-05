@@ -12,7 +12,7 @@
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { expect, it } from 'vitest';
-import { DockOverlay, type DockOverlayParts } from '../dock-overlay.js';
+import { DockOverlay, type DockOverlayParts, DockWindowMove } from '../dock-overlay.js';
 import { type DockBoxes, dockTargets } from '../dock-targets.js';
 import { findView, type Rect, railGroup } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
@@ -38,6 +38,9 @@ const style = () => ({
     writes++;
   },
   setProperty: () => {
+    writes++;
+  },
+  removeProperty: () => {
     writes++;
   },
 });
@@ -113,5 +116,16 @@ it('frame', ({ task }) => {
   }
   expect([...seen].sort()).toEqual(['edge', 'float', 'region', 'split', 'tab']);
   quickCase(task, 'dock drag: frame', step);
+  expect(writes).toBeGreaterThan(0);
+});
+
+it('window frame', ({ task }) => {
+  // A window dragged by its header: one transform a frame (`DockWindowMove`), the layout untouched until the drop.
+  const move = new DockWindowMove();
+  const w = el();
+  move.begin(w, R(40, 40, 360, 320), 40, 10, R(240, 0, 380, 600), { width: 380, height: 600 });
+  const step = (i: number) => move.frame(240 + ((i * 37) % 600) - 300, (i * 53) % 620);
+  quickCase(task, 'dock drag: window frame', step);
+  move.end();
   expect(writes).toBeGreaterThan(0);
 });

@@ -51,12 +51,91 @@ export interface DockOverlayOptions {
 /** `${n}px` for whole pixels, made once each: a frame's write allocates no string. */
 const PxCached = 8192;
 const PxStrings: (string | undefined)[] = [];
+const NegPxStrings: (string | undefined)[] = [];
 function px(v: number): string {
   const n = Math.round(v);
-  if (n < 0 || n >= PxCached) return `${n}px`;
-  let s = PxStrings[n];
-  if (s === undefined) PxStrings[n] = s = `${n}px`;
+  if (n <= -PxCached || n >= PxCached) return `${n}px`;
+  const cache = n < 0 ? NegPxStrings : PxStrings;
+  const k = n < 0 ? -n : n;
+  let s = cache[k];
+  if (s === undefined) cache[k] = s = `${n}px`;
   return s;
+}
+
+/**
+ * A window dragged by its header (docking L4), moved by a transform while the drag lasts: its offset from where it was
+ * in `--msui-dock-wx/wy` (`data-msui-dock-moving`, `dock.module.css`), the layout written once at the drop. `rect` is
+ * where it is now (the main area's px), written in place. A frame allocates nothing.
+ */
+export class DockWindowMove {
+  #el: HTMLElement | undefined;
+  #start: Rect = { x: 0, y: 0, width: 0, height: 0 };
+  #dx = 0;
+  #dy = 0;
+  #mx = 0;
+  #my = 0;
+  #mw = 0;
+  #mh = 0;
+  readonly rect = { x: 0, y: 0, width: 0, height: 0 };
+
+  /**
+   * `start` its rectangle; (dx, dy) the press's offset in it; `main` the main area (client px); `area` the size the
+   * layout keeps windows in (`ShellModel.area`; 0 before it is measured: no clamp, as `fitWindows`).
+   */
+  begin(
+    el: HTMLElement,
+    start: Rect,
+    dx: number,
+    dy: number,
+    main: Rect,
+    area: { readonly width: number; readonly height: number },
+  ): void {
+    this.end();
+    this.#el = el;
+    this.#start = start;
+    this.#dx = dx;
+    this.#dy = dy;
+    this.#mx = main.x;
+    this.#my = main.y;
+    this.#mw = area.width;
+    this.#mh = area.height;
+    this.rect.x = start.x;
+    this.rect.y = start.y;
+    this.rect.width = start.width;
+    this.rect.height = start.height;
+    el.setAttribute('data-msui-dock-moving', '');
+  }
+
+  /** The pointer at (x, y) (client px): the window follows, its offset kept. */
+  frame(x: number, y: number): void {
+    const el = this.#el;
+    if (!el) return;
+    const r = this.rect;
+    // Kept in the main area as the layout keeps it (`clampRect`): the drop's write lands where it shows.
+    r.x = Math.round(x - this.#dx - this.#mx);
+    r.y = Math.round(y - this.#dy - this.#my);
+    if (this.#mw > 0 && this.#mh > 0) {
+      r.x = Math.min(Math.max(0, r.x), Math.max(0, this.#mw - r.width));
+      r.y = Math.min(Math.max(0, r.y), Math.max(0, this.#mh - r.height));
+    }
+    el.style.setProperty('--msui-dock-wx', px(r.x - this.#start.x));
+    el.style.setProperty('--msui-dock-wy', px(r.y - this.#start.y));
+  }
+
+  /** Whether it moved from where it was. */
+  get moved(): boolean {
+    return !!this.#el && (this.rect.x !== this.#start.x || this.rect.y !== this.#start.y);
+  }
+
+  /** The transform gone (the layout's place shows: the drop's write, or where it was). */
+  end(): void {
+    const el = this.#el;
+    this.#el = undefined;
+    if (!el) return;
+    el.removeAttribute('data-msui-dock-moving');
+    el.style.removeProperty('--msui-dock-wx');
+    el.style.removeProperty('--msui-dock-wy');
+  }
 }
 
 /** Half a pill's room (px): a box's centre closer than this to the overlay's edge aligns its pill with that edge. */

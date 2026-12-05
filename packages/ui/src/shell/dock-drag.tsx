@@ -11,7 +11,7 @@ import { Icon } from '../components/icon/icon.js';
 import { DomHost, eventTarget, flush, focusables, frameState, on, onCleanup, watch } from '../dom/index.js';
 import { type DockSource, dockBoxes, dockSource } from './dock-read.js';
 import { DockFolds } from './dock-folds.js';
-import { DockOverlay } from './dock-overlay.js';
+import { DockOverlay, DockWindowMove } from './dock-overlay.js';
 import { type DockBoxes, type DockDragged, type DockZone, dockTargets } from './dock-targets.js';
 import { DefaultWindowSize, type DockTarget, findGroup, findView, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
@@ -40,19 +40,13 @@ interface Press {
 }
 
 /**
- * A window dragged by its header (docking L4): it follows the pointer, the press's offset kept, and docks only on a
- * guide; one undo step for the whole gesture.
+ * A window dragged by its header (docking L4): it follows the pointer by a transform (`DockWindowMove`), the press's
+ * offset kept, and docks only on a guide; the layout is written once, at the drop (one undo step).
  */
 interface WindowDrag {
   readonly id: string;
-  /** Its rectangle at the start (the main area's px): Escape puts it back. */
+  /** Its rectangle at the start (the main area's px). */
   readonly start: Rect;
-  /** The press's offset in it (px). */
-  readonly dx: number;
-  readonly dy: number;
-  /** The gesture's undo step, committed at its end. */
-  readonly step: () => void;
-  moved: boolean;
 }
 
 /** A drag on. */
@@ -89,6 +83,7 @@ export function DockDrag(props: { shell: ShellModel }) {
   ) as HTMLElement;
   const live = (<div class={classes.live} role="status" aria-live="polite" />) as HTMLElement;
   const overlay = new DockOverlay({ root, marks, preview, pill, ghost });
+  const windowMove = new DockWindowMove();
   const doc = root.ownerDocument;
   const win = doc.defaultView;
 
@@ -128,11 +123,8 @@ export function DockDrag(props: { shell: ShellModel }) {
     if (!d) return;
     const current = overlay.frame(at.x, at.y);
     folds.frame(at.x, at.y);
-    const w = d.window;
-    if (!w || current >= 0) return;
-    w.moved = true;
-    const m = d.main;
-    own(() => shell.setWindowRect(w.id, { ...w.start, x: at.x - w.dx - m.x, y: at.y - w.dy - m.y }, { by: 'person' }));
+    // A window's drag: the window follows where no guide is hit (a transform: the layout waits for the drop).
+    if (d.window && current < 0) windowMove.frame(at.x, at.y);
   };
   watch([tick], frame);
 
@@ -194,18 +186,8 @@ export function DockDrag(props: { shell: ShellModel }) {
     return { box: m, theme, covers };
   };
 
-  /** The layout as the drag last read it (`rebuild`), and whether the drag itself is writing it (a window's move). */
+  /** The layout as the drag last read it (`rebuild`). */
   let readLayout: unknown;
-  let writing = false;
-  const own = (fn: () => void) => {
-    writing = true;
-    try {
-      fn();
-    } finally {
-      writing = false;
-    }
-    readLayout = shell.layout.value;
-  };
 
   /** The layout changed under the drag (a folded part, the app): its boxes and targets read again, once. */
   const rebuild = () => {
@@ -230,7 +212,7 @@ export function DockDrag(props: { shell: ShellModel }) {
    */
   const sync = () => {
     const d = drag;
-    if (!d || writing) return;
+    if (!d) return;
     const views = viewsOf(d.source.dragged);
     const l = shell.layout.value;
     if (!views.length || views.some((v) => !shell.view(v) || !findView(l, v))) return cancel(true);
@@ -248,17 +230,22 @@ export function DockDrag(props: { shell: ShellModel }) {
     const lead = dragged.kind === 'view' ? dragged.ref : findGroup(shell.layout.value, dragged.id)?.group.active;
     const def = lead ? shell.view(lead) : undefined;
     const rect = p.source.window ? findGroup(shell.layout.value, p.source.window)?.window?.rect : undefined;
+    const winEl = p.source.window
+      ? [...host.querySelectorAll<HTMLElement>('[data-window]')].find(
+          (e) => e.getAttribute('data-window') === p.source.window,
+        )
+      : undefined;
     const window: WindowDrag | undefined =
-      p.source.window && rect
-        ? {
-            id: p.source.window,
-            start: rect,
-            dx: p.x - (boxes.main.x + rect.x),
-            dy: p.y - (boxes.main.y + rect.y),
-            step: shell.layoutStep(),
-            moved: false,
-          }
-        : undefined;
+      p.source.window && rect && winEl ? { id: p.source.window, start: rect } : undefined;
+    if (window && rect && winEl)
+      windowMove.begin(
+        winEl,
+        rect,
+        p.x - (boxes.main.x + rect.x),
+        p.y - (boxes.main.y + rect.y),
+        boxes.main,
+        shell.area.value,
+      );
     const d: Drag = { source: p.source, pointer: p.pointer, zones, main: boxes.main, title: titleOf(dragged), window };
     drag = d;
     readLayout = shell.layout.value;
@@ -280,11 +267,8 @@ export function DockDrag(props: { shell: ShellModel }) {
     overlay.end();
     folds.end();
     folds.commit();
-    // A window moved by the drag: back where it was (no step: the layout is as it was).
-    if (d.window) {
-      if (d.window.moved) shell.setWindowRect(d.window.id, d.window.start, { by: 'person' });
-      d.window.step();
-    }
+    // A window moved by the drag: back where it was (its transform gone; the layout was never written).
+    windowMove.end();
     if (said) say(t.moveCancelled);
   };
 
@@ -354,20 +338,23 @@ export function DockDrag(props: { shell: ShellModel }) {
 
   /** A window's drop (docking L4): on a guide it docks there; elsewhere it stays where it was moved. One step. */
   const dropWindow = (d: Drag, w: WindowDrag, z: DockZone | undefined) => {
-    try {
-      if (z && !z.refused) {
-        const lead = findGroup(shell.layout.value, w.id)?.group.active;
-        const refused = shell.moveGroup(w.id, z.target, { by: 'person' });
-        if (!refused) {
-          say(t.moved(d.title, z.label));
-          if (lead) focusView(lead);
-          return;
-        }
+    const moved = windowMove.moved;
+    const { x, y } = windowMove.rect;
+    windowMove.end();
+    if (z && !z.refused) {
+      const lead = findGroup(shell.layout.value, w.id)?.group.active;
+      const refused = shell.moveGroup(w.id, z.target, { by: 'person' });
+      if (!refused) {
+        say(t.moved(d.title, z.label));
+        if (lead) focusView(lead);
+        return;
       }
-      if (z?.reason) say(z.reason);
-      else if (w.moved) say(t.windowMoved(d.title));
-    } finally {
-      w.step();
+    }
+    if (z?.reason) say(z.reason);
+    else if (moved) {
+      // The one write of the gesture: one undo step.
+      shell.setWindowRect(w.id, { ...w.start, x, y }, { by: 'person' });
+      say(t.windowMoved(d.title));
     }
   };
 

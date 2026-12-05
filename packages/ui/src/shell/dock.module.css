@@ -160,6 +160,12 @@
   touch-action: pan-x;
 }
 
+/* A window dragged by its header: moved by a transform while the drag lasts (its offset from its place); the layout is
+   written once, at the drop. */
+[data-msui-dock-moving] {
+  translate: var(--msui-dock-wx, 0px) var(--msui-dock-wy, 0px);
+}
+
 /* What a drop said, for assistive tech (polite). */
 .live {
   position: absolute;

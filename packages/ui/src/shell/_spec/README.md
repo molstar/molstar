@@ -548,12 +548,14 @@ keeps its state (a canvas is not rebuilt).
   frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A window whose views
   the person may move is dragged by the drag (§3.10, docking L4): it follows the pointer (the press's offset kept)
   across groups and edges, the guides shown; only a drop on a guide docks it (its preview while on it), a drop elsewhere
-  leaves it there, Escape puts it back; one undo step for the gesture (`layoutStep`). Why: a window's way to its place
-  crosses the areas a view's drag docks on, and docked as soon as it touched one (gate 0b). A press or focus in it
-  raises it; the windows' nodes keep a stable order (by id), so a raise moves none (moving one would drop the focus in
-  it): the stack is each window's `z-index`. A window none of whose views can show is hidden. The windows' layer is over
-  everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a window) and under
-  a card, a maximized pane and a page. Why: a window floats over the work, a card or a page is the work.
+  leaves it there, Escape puts it back. It moves by a transform while the drag lasts (`DockWindowMove`,
+  `--msui-dock-wx/wy`), the layout written once at the drop: one undo step, no layout write a frame (0 B warm,
+  `dock-drag.quick.ts`). Why: a window's way to its place crosses the areas a view's drag docks on, and docked as soon
+  as it touched one (gate 0b). A press or focus in it raises it; the windows' nodes keep a stable order (by id), so a
+  raise moves none (moving one would drop the focus in it): the stack is each window's `z-index`. A window none of whose
+  views can show is hidden. The windows' layer is over everything the region draws (its hairlines, splitters and pane
+  marks: a band's divider never over a window) and under a card, a maximized pane and a page. Why: a window floats over
+  the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;

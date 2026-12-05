@@ -159,6 +159,10 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
   touch-action: pan-x;
 }
 
+[data-msui-dock-moving] {
+  translate: var(--msui-dock-wx, 0px) var(--msui-dock-wy, 0px);
+}
+
 .msui-shell-dock-live {
   clip-path: inset(50%);
   white-space: nowrap;
