@@ -2,10 +2,11 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCodeCatalog, StructCodeCatalog } from '../codes.js';
@@ -19,7 +20,8 @@ function files(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) files(p, out);
-    else if (p.endsWith('.ts')) out.push(p);
+    // with `/` on every platform: the filters below match `/_test/` (Windows joins with `\`)
+    else if (p.endsWith('.ts')) out.push(p.split(sep).join('/'));
   }
   return out;
 }
