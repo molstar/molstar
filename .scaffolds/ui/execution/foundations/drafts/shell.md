@@ -92,8 +92,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   - **A lower group in a column folds to its 32 px header** (its tabs and a fold button), inside its column.
   - A press on an edge's empty part or a header's unfolds it. Only in desktop; compact has the sheet (shell §3.7).
 - **The header's order**: the title (or tabs), the view's own actions, ⋯ (the view's menu: Fold, Move…, Float, Dock
-  …, Remove from layout, Reset layout), then the fold button **last**, at the header's outer end, where a ✕ is in every
-  frame and window (shell › 3.1). Why: the authors, at gate 0b: "should the ... menu be to the left and "collapse" is
+  …, Remove from layout, Reset location, Layouts ›, Reset layout; D11), then the fold button **last**, at the header's
+  outer end, where a ✕ is in every frame and window (shell › 3.1). Why: the authors, at gate 0b: "should the ... menu be to the left and "collapse" is
   the "last" thing?"; one place for the button that puts a part away.
 - **✕ and Remove**: a docked view's header has a fold button where it now has ✕ (shell §3.1, every frame has a ✕: a
   docked view's already folds its group); **Remove from layout** is a row of the view's menu (`close`: hidden, its
@@ -230,13 +230,42 @@ under a chart). It is one concept for every edge and every app, in place of the 
   and takes it, at most `band.maxShare` of the main area (default 0.4), the rest scrolling inside it; a drag on its
   inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
 - **Little chrome**: no frame header; its title, its menu (Fold, Over or Push, Move to another edge, Remove) and its
-  fold on hover or focus at its end, and on a right-click. **Folded**, it is one line (a title and a fold button) along
-  its edge, never gone. Why: a band reads as part of the content, not as a panel.
+  fold on hover or focus at its end, and on a right-click. Why: a band reads as part of the content, not as a panel.
+- **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its
+  24 px icon button (the view's `icon`, its title the tip, its menu on a right-click) joins one corner stack
+  (`CornerStack`, D6) in the stage's chrome layer, over every band and its fade; the corner is the app's
+  (`band.foldTo`, default the stage's top right), and the app's own parts in that corner stack with it, after the folded
+  bands, in their order. Never gone. Why: the authors at gate 0b: a folded track "still taking vertical space", "same
+  thing for horizontal space", then of buttons placed one per edge: "this needs to be a stackable area. and in general
+  controllable by the app", "needs to be on top of" the fade.
 - **Hover from a band**: the stage's hover label follows a pointer over a band (`relayHover`, D6), so what the band
   points at is labelled where the content's own hover is.
 - **By drag** (docking): the content's compass gives each edge two guides: the inner one beside (a split, as now), the
   outer one a band at that edge (`DockTarget` `{ kind: 'band'; edge }`), each with its pictogram and label ("Band at the
   top"); a view that may not lie at that edge shows that guide greyed.
+
+### D11. Resets and named layouts
+
+A layout a person has arranged is work; putting it back is three operations, each one undo step (docking L2's
+`undoLayout`), never a loss.
+
+- **Reset layout** (`resetLayout()`, `view.reset-layout`, ⋯'s last row): every view at its place in the app's default
+  layout, nothing hidden, no window. It is **undoable**: the status says "Layout reset" with Undo, and `undoLayout`
+  puts the layout as it was back. Why: a reset clicked by mistake lost a whole arrangement at one press.
+- **Reset location** (`resetLocation(ref)`, `view.reset-location`, in the view's menu: ⋯, a tab's or a rail button's
+  right-click, a lone view's header): that view back at its place in the default layout, shown, the rest of the layout
+  kept; into its home group when that group is there, else to its def's `home`. Greyed with its reason when the view is
+  at its place. Why: one view dragged somewhere odd should not cost the rest (VS Code's Reset Location beside its Reset
+  View Locations).
+- **Named layouts** (`ShellOptions.layouts?: readonly { id; label; layout: ShellLayout }[]`, `applyLayout(id)`,
+  `view.layouts`): the app's own arrangements ("Default", "Side by side", "Focus"), listed in ⋯'s Layouts › and the
+  command menu; the first is the default, what Reset layout and Reset location return to (without `layouts`, the
+  shell's own default). Each applied is one undo step; views a layout does not hold go to their homes (`restore`'s
+  rule). The shell knows names and values only; which arrangements an app offers is the app's. Why: an app's preset
+  layouts were its own command over `restore`; one list makes them every app's.
+- **Not here**: layouts a person saves and names ("Save layout as…") need storage and a way to rename and delete
+  them; `keepLayout` (D9) already keeps the current one. Added later on the same `layouts` list.
+- **While `locked`**: none of them (no layout rows, docking L1).
 
 ## Defaults
 
@@ -253,8 +282,11 @@ under a chart). It is one concept for every edge and every app, in place of the 
 - **Bottom group**: 180 px, its tabs in a 32 px header; folded, one 24 px button in the rail's foot (or a 24 px handle at
   the main area's bottom edge), the main area at full height.
 - **Corner stacks**: `max` 2, "N more" a ghost button at the stack's end.
-- **Bands**: at the top, `over`, the height of their content up to 0.4 of the main area, the backdrop fading over 24 px;
-  folded, one 24 px line; the title, menu and fold showing on hover at the band's end.
+- **Layouts**: none given, the shell's default the one Reset layout returns to; Layouts › shown with two or more.
+- **Bands**: at the top, `over`, the height of their content up to 0.4 of the main area, the backdrop fading over 8 px
+  from 70 % of the canvas's colour (a hint of an edge, not a veil: the authors, "a lot more subtle");
+  folded, a 24 px icon button in the top right corner stack (8 px in from the free rectangle, 4 apart), no room taken;
+  the title, menu and fold showing on hover at the band's end.
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
   main area at least `MinMainSize` (shell §3.3), the toolbar line then at `one-menu`.
 

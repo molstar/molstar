@@ -4,7 +4,7 @@
 
 A person arranges an app's views by dragging them: a tab onto another group's tabs, a view onto a group's edge to
 split it, onto the shell's edge for a new column or bottom group, beside the main area's content, out into a window,
-and back. The keyboard does the same through a move mode. What the layout can express is one model: the main area,
+and back. The keyboard does the same through Move to, the places in words. What the layout can express is one model: the main area,
 the docked groups around it in split trees and edge containers, the main area's region, windows, folds and hidden
 views; a drag, a menu row, a command and an app's call all end in one pure operation on that value. The app decides
 what may go where (a view that never floats, a canvas that stays in the region); the shell draws the targets, the
@@ -12,7 +12,7 @@ preview and the drop.
 
 This design is the layout's foundation; [shell](shell.md) builds on it (its homes are this design's edge containers,
 its folds their state, its placements named region targets). Everything here is the shell's (`shell/`): the model's
-operations and the targets headless, the drag's overlay and the move mode its views.
+operations and the targets headless, the drag's overlay and Move to its views.
 
 ## Precedents
 
@@ -58,11 +58,24 @@ The layout value (`ShellLayout`, shell §2) keeps its parts and gains the edges:
 - **One tree.** The edge containers are the docked tree's outermost nodes: `row(left?, column(row(…main…), bottom?), right?)`;
   `normalize` keeps them there (an edge container is never inside another split) and drops an empty one. Why: VS
   Code's and FlexLayout's edges are separate lists; one tree keeps one set of operations, sizes, save and restore.
-- **Locks** (what the app forbids, never the person's choice): `ShellViewDef.moves?: { float?: false; region?: false;
-  docked?: false; homes?: readonly Home[] }` (where a view may go: a canvas view only in the region, a tool panel never
-  in it), and `ShellOptions.locked` (a state: the whole layout fixed, every drag and layout row gone, an app's kiosk
-  or embedded mode). A target a view may not take is never offered, and an operation asked for it is refused with
-  `ShellLabels.cannotMove(title)`.
+- **Chosen views move** (`ShellOptions.moves?: 'chosen' | 'all'`, default `chosen`): a view moves only when it opts
+  in (`ShellViewDef.moves: true`, or a `moves` object below); every other view stays where the app puts it: no drag
+  from its tab, rail button or header (a press stays a click), no Move to, Float or Dock in its menu. A fixed view still
+  folds, hides and comes back (visibility, not layout), and a movable view may dock beside or join it (unless `join`
+  says no). `all` makes every view movable. Why the default: an app's frame is its own design, and most views have no
+  better place than the one they were given; the few a person arranges are opted in (the authors at gate 0b: "we
+  don't need to offer that much flexibility for everything").
+- **Locks** (what the app forbids, never the person's choice): `ShellViewDef.moves?: true | { float?: false; region?:
+  false; docked?: false; join?: false; homes?: readonly Home[] }` (an object opts in too, with where a view may go: a
+  canvas view only in the region, a tool panel never in it; `join: false`, a view that stands alone: it never shares a
+  group, neither joining one nor taken in, so its header always shows its title and never tabs), and
+  `ShellOptions.locked` (a state over it all: the whole layout fixed, every drag and layout row gone, an app's kiosk or
+  embedded mode). A target a view may not take is never offered, and an operation asked for it is refused with
+  `ShellLabels.cannotMove(title)`. Why `join`: whether a panel has tabs follows from how many views its group holds (one
+  shows its title, more show tabs); a plot or a second canvas wants a group of its own, which the app says once, not
+  the layout each time. A view that stands alone refuses every join both ways: a group's join guide and tab strip, the
+  bottom edge when it would join the bottom group, Dock right; with the reason (`ShellLabels.standsAlone(title)`,
+  "Plot stands alone"). Splits, edges, the region and a window stay offered.
 
 ### L2. One operation for every move
 
@@ -95,8 +108,9 @@ type DockTarget =
   layout as a hidden place (normalize keeps a group holding only hidden views, shell §2's invariants). Why: a view
   dropped at the bottom and closed went away for good, while one dropped elsewhere came back (gate 0b, the authors).
 - **Undo** (`ShellModel.undoLayout()`, `view.undo-layout`): the last `layoutUndoDepth` (default 20) layout values the
-  person's moves wrote, kept for the session; a restore or reset clears it. Why: a drop in the wrong place is one key
-  back, without the app's document undo (a layout is not the document).
+  person's moves wrote, kept for the session; a reset, a named layout and a reset location are one step of it
+  (shell D11), and only a `restore` from outside (the app's, a stored layout loaded) clears it. Why: a drop in the
+  wrong place is one key back, without the app's document undo (a layout is not the document).
 
 ### L3. The targets a drag offers
 
@@ -115,8 +129,15 @@ Outline", "Window").
   `region` (beside the content) and its centre **Window** (`float` at the pointer), and outside each split guide a
   **band** guide (a band along that edge, shell D10); a view that may not enter the region shows only Window.
 - **Edge guides** (the shell's edges): a guide at the middle of the shell's left, right and bottom edges, a pictogram of
-  a new column or a new bottom group, shown for the whole drag; its hit area a 32 px band along that edge.
+  a new column or a new bottom group, shown for the whole drag; its hit area a 32 px band along that edge. The right
+  one sits inside the rail, never over it.
 - **Tab strips**: an insertion caret between tabs (`tab`, at that index), the strip itself the hit area.
+- **The rail** (its column open or folded): outlined from the drag's start like a group, and a **slot** under its last
+  view button for the whole drag (a 32 px guide, the rail's pictogram: its buttons and a dashed one), the view at the
+  rail's end; between its view buttons, carets as a tab strip (not between the tools' or the foot's). Its labels name
+  the rail ("Into the rail, at the end", "Into the rail, before Outline"), not its open view: the column may be folded.
+  Why: the authors at gate 0b: "it's not very apparent you can dock something to the rail on right"; the carets
+  between its buttons showed only once the pointer was on them.
 - **Nowhere** (outside every hit area, still over the shell): a window at the pointer (`ShellOptions.dropOutside`:
   `float`, the default, or `cancel`).
 - **Hit test** (`hitZone(zones, x, y)`): a guide under the point first, then an edge band (within its band it wins over
@@ -126,9 +147,14 @@ Outline", "Window").
 
 ### L4. The drag
 
-- **What drags**: a tab, a docked view's header, a window's header (as now, it moves the window; dragged onto a guide
-  or a hit area it docks there), a rail button, a folded edge's button, and a group header's empty part (the group).
-  A press moves `DragSlopPx` (4) before a drag starts, so a click stays a click; on touch, a long press starts it
+- **What drags**: a tab, a docked view's header, a window's header, a rail button, a folded edge's button, and a group
+  header's empty part (the group).
+- **A window's header moves the window**: it follows the pointer (the press's offset kept), across groups and edges;
+  the guides show as in any drag, and only a drop on a guide docks it (its preview while the pointer is on it); the
+  hit areas are not targets. A drop elsewhere leaves it there (one undo step); Escape puts it back. Why: the authors at
+  gate 0b: "when you start dragging it, it will try to dock immediately": a window's way to its place crosses the
+  areas a view's drag docks on (Visual Studio docks a floating window only on its guides).
+- A press moves `DragSlopPx` (4) before a drag starts, so a click stays a click; on touch, a long press starts it
   (`dom/long-press`). Pointer events (`dom` §5's `drag`, in the frame lane), never HTML5 drag and drop: the shell owns
   the preview, touch works, and a file drop (shell §3.6) is never confused with it.
 - **What shows** (the indication, played at gate 0b: grey bands said nothing about the result): from the drag's start,
@@ -144,13 +170,18 @@ Outline", "Window").
 - **Folded parts**: a drag over a folded edge or a folded header unfolds it after `DockHoverMs` (500 ms) so its groups
   take drops; it folds again if the drag leaves without dropping.
 
-### L5. The move mode (the keyboard's drag)
+### L5. Move to: the places in words
 
-The layout menu's **Move…** row (and `view.move`, Shift+F10 on a tab then M) enters the move mode for that view: the
-same overlay, the zones offered in reading order; ← → ↑ ↓ go to the nearest zone in that direction, Tab and Shift+Tab
-through all, Enter drops, Escape cancels. Each zone is announced (`ShellLabels.dropHere(where)`: "Beside Notes, on its
-right"). The existing rows (Float, Dock right, Split below, Move to window) stay as the short ways. Why: a drag with no
-keyboard way is a gesture a keyboard user never has (WCAG 2.5.7).
+A view's menu (⋯, a tab's or a rail button's right-click, Shift+F10 on it; and `view.move`, a command menu row) has
+**Move to ›**: every place a drag offers it, from the same `dockTargets`, named as the drag names it: the shell's edges
+("New group at the left"), the rail ("Into the rail, at the end"), each group (Join Notes; Beside Notes › its four
+splits; Out of its group › for one of several), beside the content › its four sides, Window. The row the pointer or the
+keys rest on shows the drag's preview and label (the menu's `onActive`); a click or Enter moves it, one undo step;
+Escape closes with nothing moved. A place a lock forbids is greyed with its reason; one that changes nothing is not
+listed. The existing rows (Float, Dock right) stay as the short ways. Why: a drag with no keyboard way is a gesture a
+keyboard user never has (WCAG 2.5.7); a list says every place in words, for the pointer and the keys alike (VS Code's
+Move View picks a destination from a list). Rejected: a spatial move mode (the arrows between zones, Tab, Enter) shows
+no key and starts on a zone anywhere (the authors at gate 0b: "i don't know how it works").
 
 ### L6. What stays as it is
 
@@ -175,7 +206,7 @@ compact (no drag: the sheet), the layers.
 
 **Mock**: `Design/Mocks/Docking` in `packages/ui`'s Storybook, on the shell with stand-in views: `DragTab` (a tab into
 another group, onto an edge, onto the shell's edge, outside), `DragGroup`, `Region` (beside the content, a window from its
-centre, a view that may not enter refused), `Close` (✕ and Put back in every place), `MoveMode` (the keyboard), `Locked`, `Undo`. Played with a real pointer and on touch.
+centre, a view that may not enter refused), `Close` (✕ and Put back in every place), `MoveTo` (the places in words), `Locked`, `Undo`. Played with a real pointer and on touch.
 **Precedent**: Visual Studio's and Qt ADS's docking guides (the compass, the edge guides, pictograms of the result);
 dockview's preview.
 
@@ -205,16 +236,17 @@ dockview's preview.
 
 - **Amends** shell §2 (`DockTarget`, `moveGroup`, `moveTarget`, locks, undo, the edge nodes and `normalize`'s rule for
   them, the version), §2.1 (the region's targets), §3.1 (the header and tabs drag), §3.2 (the rail's buttons drag),
-  §3.3 (the edge containers), §3.4 (a window's header docks on a zone), §4 (the move mode), and removes §2.1's "Not
+  §3.3 (the edge containers), §3.4 (a window's header docks on a zone), §4 (Move to), and removes §2.1's "Not
   yet: dragging a view onto a pane's edge".
-- **Parts added**: `dock-targets.ts` (zones, hit test), the drag's overlay and the move mode in the shell's view,
+- **Parts added**: `dock-targets.ts` (zones, hit test), the drag's overlay and Move to in the shell's view,
   `ShellLabels` rows (`moved`, `dropHere`, `cannotMove`, `move`, `undoLayout`).
 - **The shell's files split** (§module-size): `shell-model.ts` (about 1.7k lines) and `shell-view.tsx` (about 2.3k)
   past the bound already; this design's parts go into their own modules (`dock-targets.ts`, `dock-drag.tsx`,
   `move-mode.ts`, `edges.ts`) and the model's folds, homes and placements into theirs; a baseline in
   `file-size-baseline.json` records the two as they stand until the split lane.
-- **Struct\*'s viewer**: its views gain dragging with no change; where it needs a view fixed (the stage pane's only
-  places), it sets `moves`. Its pop-out and dock buttons become `move` calls.
+- **Struct\*'s viewer**: under the default `chosen`, its own views stay fixed; the views an extension contributes opt
+  in (`moves: true` on the extension's view, where it may go limited as any). Its pop-out and dock buttons become
+  `move` calls.
 - **Edge cases**: a drag of the last view of a group out of it removes the group (normalize); a drag onto its own
   group's centre changes nothing; a drag of the content is never offered (the content does not move); a window
   dragged onto a zone docks and its rectangle is kept for its next float; a drop that would push the main area under
@@ -222,7 +254,7 @@ dockview's preview.
   cancels the drag.
 - **Performance representatives**: a drag's frame (hit test and the overlay's one transform write) 0 B warm
   (`_test/dock-drag.quick.ts`); boxes read once at the drag's start; the layout written once, at the drop.
-- **Matrix cells**: a view × drag to tab, split, edge, region, window, cancel; close and put back in each place, move mode, undo; a group × drag;
+- **Matrix cells**: a view × drag to tab, split, edge, region, window, cancel; close and put back in each place, Move to, undo; a group × drag;
   each a test driving its gesture with pointer events (and touch's long press).
 
 ## Tensions
@@ -238,7 +270,7 @@ dockview's preview.
 
 - Claim: every change of a view's place is one operation on one value, and every target a person can reach by drag is
   reachable by keyboard and by command.
-- Negated: a move that only a drag can make — the move mode and `view.move` offer every zone `dockTargets` does, from
+- Negated: a move that only a drag can make — Move to and `view.move` offer every zone `dockTargets` does, from
   one function; a drop the layout cannot hold — `moveTarget` normalizes or refuses before the write.
 - Inverse cases: undo for a drop, cancel for a drag, dock for float, put back for remove; built above.
 - Carried: pop-out windows.
@@ -251,5 +283,5 @@ dockview's preview.
 | L2 one operation, `DockTarget`, undo | shell › 2. The model |
 | L3 the targets | shell › 3. The views |
 | L4 the drag | shell › 3. The views |
-| L5 the move mode | shell › 4. Keyboard and accessibility |
+| L5 Move to | shell › 4. Keyboard and accessibility |
 | L6 what stays | design-only: it names what does not change |

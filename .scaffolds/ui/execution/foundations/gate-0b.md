@@ -1,22 +1,27 @@
 # Gate 0b: the mocks played, the drafts agreed
 
-The mocks are on `ui/scaffold`, in `packages/ui`'s Storybook under `UI/Design/Mocks/` (20 stories, each light and
-dark, each with a jsdom twin: 79 tests). Play each, then answer the questions; each has a recommendation, and the
+The mocks are on `ui/scaffold`, in `packages/ui`'s Storybook under `UI/Design/Mocks/` (each light and dark, each with
+a jsdom twin: 129 tests). Play each, then answer the questions; each has a recommendation, and the
 answers go into the drafts before they move to `design/`.
 
 | Mock | Stories | Draft |
 |---|---|---|
-| Docking | DragTab, DragGroup, Region, MoveMode, LockedAndUndo, Touch | [docking](drafts/docking.md) |
+| Docking | DragTab, DragGroup, Region, MoveTo, LockedAndUndo, Touch, Close, StandsAlone, ResetAndLayouts, Chosen | [docking](drafts/docking.md) |
 | Shell | Docking, Folds, ToolbarLine, Placements, Homes, Slots | [shell](drafts/shell.md) |
 | Selection | Grammar, SelectionBar, ContextMenu, FindMode, BreadcrumbCut | [menus-and-selection](drafts/menus-and-selection.md) |
 | Keys | Contexts, Help, Ladder | [keys](drafts/keys.md) |
+| Bands | Edges, Stacked, OverOrPush, FitAndSize, ChromeAndFold, Hover, ByDrag | [shell](drafts/shell.md) D10 |
 
 ## Bugs the mocks found on `master` (slice-1 fixes them whatever the gate decides)
 
 1. **The region's panes are not clamped on `split` and `move`**: two region panes at their default size left the
    content 0 px tall in a 440 px main area (the clamp runs only on `resize` and `setArea`).
 2. **A group docked left of the main area vanishes** when its open tab is pressed (it folds with no strip to fold
-   to) and nothing brings it back: the edge fold (shell D2) answers it.
+   to) and nothing brings it back, as does any folded group of one view that is not the rail's: the edge fold (shell
+   D2) answers it.
+3. **A view moved into a folded group after a `restore` shows its header without its body**: `restore` a layout with
+   a view in the region and the right group folded, then `move` the view into that group (it unfolds): the frame has
+   its title and no rows. Without the `restore` first, the body shows.
 
 ## Played by the authors (2026-12-05), folded into the drafts
 
@@ -29,7 +34,7 @@ moved view's place is its home, ✕ hides it there and Put back returns it, in e
 (a compass of pictograms over the group or the content, edge guides, outlines from the drag's start, a labelled
 preview) and the hit order (an edge band wins over the group under it) (L3, L4); a hairline on every docked part's
 main-area side (Defaults). The docking mock's second round (MOCKS-DOCKING-2) plays them. Question 1 below is answered
-by it.
+by it (MOCKS-DOCKING-2, merged `0dddeaf99`).
 
 The selection mock, played: "the UI for the selection isn't really very nice .. e.g. with how the "borders
 compose"": per-row boxes doubled where members met and fought the parent's edge. Folded into
@@ -53,6 +58,26 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
 31. A band's default `over` (the content keeps its size, centres beside it) with `push` the other value. **Recommended**:
     yes.
 32. The content's compass gives each edge a band guide outside its split guide. **Recommended**: yes.
+
+### Bands, the mock (MOCKS-BANDS)
+
+45. At one edge, pushing bands lie nearer the edge than bands over the content. **Recommended**: yes (the mock).
+46. Corners: top and bottom bands take the full width, left and right ones the height between them. **Recommended**:
+    yes.
+47. A pushing band keeps the canvas's colour and ink, with a hairline. **Recommended**: yes.
+48. A kept size from one 24 px line up to the cap, larger than the content allows. **Recommended**: yes.
+49. The 0.4 cap of the whole main area, not of what other bands leave. **Recommended**: of the whole.
+50. A folded band over the content keeps its fade. **Answered** by the authors' play (a folded band "still taking
+    vertical space"; "same thing for horizontal space"): folded, a band takes no room, one icon button at its edge
+    brings it back, no fade (shell D10).
+51. A moved band goes last (farthest from the edge) in its new edge's stack, with a "Nearer the edge" row.
+    **Recommended**: yes.
+52. The compass's band guides 80 px from the centre, the beside guides 40 px. **Recommended**: as the mock, met with the
+    docking compass in the slice.
+53. Remove sends a band to the side panel. **Recommended**: no: Remove hides it in place (L2's one close rule), Put back
+    returns it.
+54. A band's hover relayed once a frame, its label the band's own words. **Recommended**: once a frame (`relayHover`
+    coalesces); the words are the band's content's.
 
 ### Shell, round 2
 
@@ -80,6 +105,57 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
    window's rect is taken after the layout write.
 7. Unfolding a folded part on hover during a drag (500 ms) was not played. **Recommended**: keep it in the draft; the
    build's mock plays it at the slice's look.
+
+### Docking, round 2
+
+39. The rail's own group keeps the shell's rule (✕ folds it to the rail) instead of hiding the view. **Recommended**:
+    no: one close rule (L2), ✕ hides the view in the rail's group too; the rail's button folds.
+40. A group whose views are all hidden draws nothing; Put back is the only way back. **Recommended**: as the mock (the
+    rail's button menu and ⋯ list hidden views).
+41. ✕ on a tabbed group hides its open view only. **Recommended**: yes (✕ is the view's).
+42. Refused guides greyed, `no-drop`, a drop there moves nothing (a window's splits, a lone view's own splits, a crowded
+    group, its own group's join). **Recommended**: yes.
+43. Edge labels: "New group at the left", "Join the bottom group", "New column at the right". **Recommended**: as the
+    mock.
+44. The right edge guide over the rail at mid-height. **Answered** by the authors' play ("it's not very apparent you can
+    dock something to the rail on right"): the rail gets its own guide, a slot under its last view button shown for
+    the whole drag, and the right edge guide moves inside the rail (docking L3).
+59. The rail's slot under its last view button, the rail outlined, its labels "Into the rail, …". **Recommended**: as
+    the mock.
+
+55. A view's `moves.join: false` (docking L1, asked by the authors: "how do we distinguish tab and non tab
+    panels?"): it never shares a group, both ways, its refused joins greyed with the reason ("Plot stands alone"); the
+    mock's `StandsAlone` story. **Recommended**: yes.
+
+60. A window's header drag moves the window with the pointer and docks only on a guide; a drop elsewhere leaves it
+    there, Escape puts it back (docking L4, the authors: "it will try to dock immediately"). **Recommended**: as the
+    mock.
+
+61. Move to › in a view's menu replaces the move mode: every place a drag offers, in words, the active row previewed,
+    a forbidden one greyed with its reason (docking L5, the authors: "going to the move mode is a bit confusing").
+    **Recommended**: as the mock.
+62. A view's title at 12 strong, as a tab (styles › Sizes by role, the authors: "the size is bigger?"). **Recommended**:
+    yes (done in the package).
+
+63. Chosen views move: `ShellOptions.moves` defaults to `chosen`, a view moving only when it opts in
+    (`ShellViewDef.moves`); in Struct\*, the views extensions contribute (docking L1; the authors: "i would default to
+    chosen actually, and only allow say extensions etc to enable it in struct*"). **Decided** by the authors; the mock's
+    `Chosen` story.
+
+64. A folded band's button joins one corner stack in the stage's chrome layer (over the bands and their fades), the
+    corner the app's (`band.foldTo`, default top right), its own parts stacking there too (shell D10, D6; the authors:
+    "this needs to be a stackable area ... controllable by the app"). **Recommended**: as the mock.
+65. An over band's fade: 8 px from 70 % of the canvas's colour (was 24 px, full; the authors: "a lot more subtle").
+    **Recommended**: as the mock.
+
+### Resets and named layouts (shell D11, asked by the authors: "should we also have "Reset layout" option(s)?")
+
+56. Reset layout is one undo step ("Layout reset", Undo puts the layout back), not a clear of the undo.
+    **Recommended**: yes.
+57. Reset location: one view back at its place in the default layout, the rest kept, in the view's menu (a lone view's
+    header's right-click too); greyed when it is at its place. **Recommended**: yes.
+58. Named layouts from the app (`ShellOptions.layouts`, the first the default), in ⋯'s Layouts › and the command menu;
+    no layouts saved by a person yet. **Recommended**: yes; "Save layout as…" later on the same list.
 
 ### Shell
 
@@ -130,4 +206,4 @@ thing?": yes (D2, the header's order: ⋯ before the fold button, which is last;
 ## Then
 
 Agreed, the drafts take the answers and move to `design/`; the slicing writes slice-1's plan (docking, the shell's
-split, the two bugs above).
+split, the three bugs above).

@@ -1,18 +1,17 @@
 # State: foundations   (updated 2026-12-05, by the orchestrator)
 
-Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: `bb344154c`
+Branch: `ui/scaffold` (from `master` at `93c36e30c`)   Head: `0d4ef3662`
 
 ## Where it stands
 
-The four mock lanes are merged (`4e3e6e971` keys, `64ec71c7d` selection, `f174cf8e0` docking, `4a7b6d829` shell):
-20 stories under `UI/Design/Mocks/`, 79 twin tests; `packages/ui`'s quick lane 1563 passed, the Storybook type check
-and lint green. The authors played the docking mock first (five remarks, folded into the docking draft; MOCKS-DOCKING-2 runs).
-The work waits at **gate 0b**: the authors play the mocks and answer `gate-0b.md`'s 25 questions.
+The first four mock lanes are merged (`4e3e6e971` keys, `64ec71c7d` selection, `f174cf8e0` docking, `4a7b6d829`
+shell), and three second rounds that play the authors' remarks (`713c6eef1` selection, `b01b415cb` shell, `0dddeaf99`
+docking), and the bands (`0d4ef3662`); the mocks' twins 116 passed. The work waits at **gate 0b**: the authors play the mocks and answer
+`gate-0b.md`'s questions 1–65.
 
 ## In progress
 
-- 2026-12-05: MOCKS-DOCKING-2 (strong), worktree `.claude/worktrees/ui-mocks-docking-2`, the authors' first play of
-  the docking mock folded into the draft and played again.
+Nothing: every mock lane is merged.
 
 ## Owners
 
