@@ -108,12 +108,15 @@ export function lazyView<C extends ShellViewContext>(
       const attempt = () => {
         leave?.();
         leave = undefined;
-        get().then(
-          (renderer) => {
+        get()
+          .then((renderer) => {
             if (!stopped) leave = renderer.mount(host, ctx, scope);
-          },
-          () => {
+          })
+          .catch(() => {
+            // a load that failed, or a renderer that threw as it mounted (asked for again at Retry)
+            loaded = undefined;
             if (stopped) return;
+            host.replaceChildren();
             const labels = { ...ctx.shell.labels, ...options.labels };
             leave = render(
               () => (
@@ -127,8 +130,7 @@ export function lazyView<C extends ShellViewContext>(
               host,
               scope,
             );
-          },
-        );
+          });
       };
       attempt();
       return () => {

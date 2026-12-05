@@ -82,4 +82,17 @@ describe('lazyView', () => {
     await settle();
     expect(h2.textContent).toBe('Plot: failedAgain');
   });
+
+  it('draws the line when the loaded renderer throws as it mounts', async () => {
+    const broken = {
+      mount: () => {
+        throw new Error('bad renderer');
+      },
+    };
+    const view = lazyView(async () => broken, { what: 'The plot' });
+    const host = document.createElement('div');
+    view.mount(host, ctxOf(), new ViewScope());
+    await settle();
+    expect(host.textContent).toContain('The plot could not load');
+  });
 });
