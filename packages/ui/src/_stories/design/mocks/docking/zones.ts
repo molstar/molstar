@@ -17,7 +17,6 @@ export type MockTarget =
   | { readonly kind: 'split'; readonly group: string; readonly side: Side }
   | { readonly kind: 'edge'; readonly home: 'left' | 'right' | 'bottom' }
   | { readonly kind: 'region'; readonly side: Side }
-  | { readonly kind: 'over' }
   /** `rect` in client px (the drop converts it to the main area's). */
   | { readonly kind: 'float'; readonly rect: Rect };
 
@@ -31,8 +30,10 @@ export interface Zone {
   readonly label: string;
   /** The innermost wins: a strip before a band, a band before a group's edge, an edge before its centre. */
   readonly rank: number;
-  /** The group whose cross the overlay draws while this zone is hit. */
+  /** The group whose cross the overlay draws while this zone is hit (`#content`: the content's). */
   readonly group?: string;
+  /** A window at the pointer (the content's centre): the drag puts its rect where the pointer is, each frame. */
+  readonly atPointer?: boolean;
 }
 
 /** A tab strip: the rail's buttons (a column) or a group's tabs (a row), one rect and one ref a tab. */
@@ -180,7 +181,7 @@ export function dockZones(input: ZoneInput): Zone[] {
   band('left', rect(s.x, s.y, EdgeBandPx, s.height));
   band('right', rect(s.x + s.width - EdgeBandPx, s.y, EdgeBandPx, s.height));
   band('bottom', rect(s.x, s.y + s.height - EdgeBandPx, s.width, EdgeBandPx));
-  // The main area: its content's four edges (the region) and its centre (over); none for a view kept out of it.
+  // The main area: its content's four edges (the region); none for a view kept out of it.
   const c = input.content;
   if (c && input.mayRegion && c.width > 0 && c.height > 0) {
     for (const side of sides) {
@@ -196,18 +197,24 @@ export function dockZones(input: ZoneInput): Zone[] {
               ? 'Below the content'
               : besideLabel('the content', side),
         rank: Rank.contentEdge,
+        group: '#content',
       });
     }
-    if (draggedGroup === undefined) {
-      const inset = Math.min(c.width, c.height) / 4;
-      zones.push({
-        target: { kind: 'over' },
-        hit: c,
-        preview: rect(c.x + inset, c.y + inset, c.width - 2 * inset, c.height - 2 * inset),
-        label: 'Over the content',
-        rank: Rank.contentCentre,
-      });
-    }
+  }
+  // The content's centre: a window at the pointer (draft L2: over the content is not a drag target), for every drag,
+  // a view kept out of the region too.
+  if (c && c.width > 0 && c.height > 0) {
+    const w = Math.min(c.width / 2, 360);
+    const h = Math.min(c.height / 2, 320);
+    zones.push({
+      target: { kind: 'float', rect: rect(c.x + (c.width - w) / 2, c.y + (c.height - h) / 2, w, h) },
+      hit: c,
+      preview: rect(c.x + (c.width - w) / 2, c.y + (c.height - h) / 2, w, h),
+      label: 'Window',
+      rank: Rank.contentCentre,
+      group: '#content',
+      atPointer: true,
+    });
   }
   // Windows' zones (higher ranks) placed after, so ties keep the stacking order.
   return zones;

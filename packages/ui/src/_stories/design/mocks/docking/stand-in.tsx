@@ -6,14 +6,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../../../components/button/button.js';
 import { Icon } from '../../../../components/icon/icon.js';
-import { type Child, domView, onCleanup, Show } from '../../../../dom/index.js';
+import { type Child, domView, onCleanup } from '../../../../dom/index.js';
 import { findView, type Rect } from '../../../../shell/layout.js';
 import { ShellModel, type ShellViewDef } from '../../../../shell/shell-model.js';
 import { ShellView } from '../../../../shell/shell-view.js';
-import { DockingMock, type OverState } from './docking.js';
+import { DockingMock } from './docking.js';
 
 // The docking mock's stand-in app: four neutral views (Notes, Outline, Files, Properties) in two groups beside a main
 // area that is a canvas of shapes. Fake data; nothing of any app's domain.
@@ -78,8 +78,8 @@ const shapes: readonly { kind: 'circle' | 'rect' | 'triangle'; x: number; y: num
   { kind: 'rect', x: 14, y: 72, s: 8, fill: '#9b72cf' },
 ];
 
-/** The app's content: a canvas of shapes, and the view shown over it (the faked `over`). */
-function Content(props: { over: ReadonlyState<OverState | undefined>; putBack(): void }) {
+/** The app's content: a canvas of shapes. */
+function Content() {
   return (
     <div
       data-mock-content=""
@@ -105,30 +105,6 @@ function Content(props: { over: ReadonlyState<OverState | undefined>; putBack():
           ),
         )}
       </svg>
-      <Show when={props.over}>
-        {(o) => (
-          <div
-            data-mock-over=""
-            role="group"
-            aria-label={`${o.title}, over the content`}
-            style="position: absolute; inset: 25%; display: grid; grid-template-rows: auto 1fr; background: var(--msui-surface-raised); color: var(--msui-text); border: 1px solid var(--msui-line); border-radius: var(--msui-radius-md); box-shadow: var(--msui-shadow-float);"
-          >
-            <div style="display: flex; align-items: center; gap: var(--msui-space-2); padding: var(--msui-space-1) var(--msui-space-2); border-bottom: 1px solid var(--msui-line);">
-              <span style="flex: 1; font-weight: var(--msui-weight-strong);">{o.title}</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                icon={<Icon name="x" />}
-                title="Put it back"
-                onClick={() => props.putBack()}
-              />
-            </div>
-            <div style="padding: var(--msui-space-2); color: var(--msui-text-muted);">
-              Over the content (faked: the shell has no such place yet).
-            </div>
-          </div>
-        )}
-      </Show>
     </div>
   );
 }
@@ -171,13 +147,11 @@ export function DockingShell(props: DockingShellProps): Child {
   arrangeStandIns(shell);
   const locked = new State(!!props.locked);
   const status = new State('Drag a tab, a rail button or a group header.');
-  const over = new State<OverState | undefined>(undefined);
-  let mock: DockingMock | undefined;
   const box = (
     <div
       style={`display: flex; width: ${props.width ?? '760px'}; height: ${props.height ?? '440px'}; border: 1px solid var(--msui-line);`}
     >
-      <ShellView shell={shell} main={() => <Content over={over} putBack={() => mock?.putBack()} />} />
+      <ShellView shell={shell} main={() => <Content />} />
     </div>
   ) as HTMLElement;
   const out = props.outOfRegion ?? [];
@@ -185,12 +159,10 @@ export function DockingShell(props: DockingShellProps): Child {
     shell,
     root: box,
     locked,
-    over,
     mayEnterRegion: (ref) => !out.includes(ref),
     measure: props.measure,
     onStatus: (t) => status.set(t),
   });
-  mock = m;
   onCleanup(() => m.dispose());
   props.ready?.(m, shell);
   return (

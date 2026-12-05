@@ -103,6 +103,11 @@ function mount(props: DockingShellProps = {}): Mounted {
   return mounted;
 }
 
+/** A window at the pointer's x: 24 px left of it, kept in the main area, in the main area's px. */
+const atPointerX = (x: number, width: number) => Math.max(0, Math.min(Main.width - width, x - 24 - Main.x));
+
+const atPointerY = (y: number, height: number) => Math.max(0, Math.min(Main.height - height, y - 12 - Main.y));
+
 const leftId = (s: ShellModel) => findView(s.layout.value, 'files')!.group.id;
 
 function pointer(type: string, x: number, y: number, pointerType = 'mouse'): PointerEvent {
@@ -197,12 +202,40 @@ describe('drag-tab', () => {
     expect(inRegion(l, findView(l, 'files')!.group.id)).toBe(true);
   });
 
-  it('over the content: out of the docked groups, shown over it (faked)', () => {
+  it('content centre floats a window', () => {
     const m = mount();
-    drag(m, railButton(m, 'Outline'), [980, 50], [430, 300]);
-    expect(m.mock.over.value?.ref).toBe('outline');
-    expect(m.shell.layout.value.hidden).toContain('outline');
-    expect(m.root.querySelector('[data-mock-over]')?.textContent).toContain('Outline');
+    drag(m, railButton(m, 'Outline'), [980, 50], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    expect(overlay(m).getAttribute('aria-label')).toBe('Window');
+    railButton(m, 'Outline').dispatchEvent(pointer('pointerup', 430, 300));
+    flush();
+    const l = m.shell.layout.value;
+    const place = findView(l, 'outline')!;
+    expect(place.window).toBeDefined();
+    expect(l.hidden).not.toContain('outline');
+    // At the pointer (24 px left of it, 12 above), kept in the main area, in its px.
+    expect(place.window!.rect.x).toBe(atPointerX(430, place.window!.rect.width));
+    expect(place.window!.rect.y).toBe(atPointerY(300, place.window!.rect.height));
+    // ... and docks back by its header, onto a group's centre.
+    const id = place.window!.group.id;
+    const head = m.root.querySelector<HTMLElement>(`[data-window="${id}"] header`)!;
+    const r = place.window!.rect;
+    drag(m, head, [Main.x + r.x + 40, r.y + 10], [100, 300]);
+    const back = findView(m.shell.layout.value, 'outline')!;
+    expect(back.window).toBeUndefined();
+    expect(back.group.id).toBe(leftId(m.shell));
+  });
+
+  it('a window dragged by its header onto the content: moved there, still a window', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [1100, 300]);
+    const w = findView(m.shell.layout.value, 'files')!.window!;
+    const head = m.root.querySelector<HTMLElement>(`[data-window="${w.group.id}"] header`)!;
+    drag(m, head, [Main.x + w.rect.x + 40, w.rect.y + 10], [430, 200]);
+    const after = findView(m.shell.layout.value, 'files')!.window!;
+    expect(after.group.id).toBe(w.group.id);
+    expect(after.rect.x).toBe(atPointerX(430, after.rect.width));
+    expect(after.rect.y).toBe(atPointerY(200, after.rect.height));
   });
 
   it('outside the shell: a window at the pointer', () => {
@@ -297,30 +330,17 @@ describe('region', () => {
     });
   }
 
-  it('a view kept out of the region is offered no region zone: a drop there floats it', () => {
+  it('a view kept out of the region is offered no region zone: only the content’s Window', () => {
     const m = mount({ outOfRegion: ['properties'] });
     drag(m, tab(m, 'Properties'), [130, 16], [250, 300], false);
     expect(overlay(m).getAttribute('data-zone')).toBe('float');
-    expect(overlay(m).querySelectorAll('[data-dock-mark]').length).toBe(0);
+    expect(overlay(m).querySelectorAll('[data-dock-mark]').length).toBe(1);
     tab(m, 'Properties').dispatchEvent(pointer('pointermove', 430, 300));
     expect(overlay(m).getAttribute('data-zone')).toBe('float');
     tab(m, 'Properties').dispatchEvent(pointer('pointerup', 430, 300));
     flush();
     const place = findView(m.shell.layout.value, 'properties')!;
     expect(place.window).toBeDefined();
-  });
-
-  it('over the content, then ✕ on it: back where it was', async () => {
-    const m = mount();
-    drag(m, tab(m, 'Properties'), [130, 16], [430, 300]);
-    // The drop's own click is swallowed until the next turn.
-    await new Promise((r) => setTimeout(r, 0));
-    expect(m.mock.over.value?.ref).toBe('properties');
-    m.root.querySelector<HTMLElement>('[data-mock-over] button')!.click();
-    flush();
-    expect(m.mock.over.value).toBeUndefined();
-    expect(m.shell.layout.value.hidden).not.toContain('properties');
-    expect(findView(m.shell.layout.value, 'properties')!.group.id).toBe(leftId(m.shell));
   });
 });
 

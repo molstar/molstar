@@ -32,12 +32,14 @@ const play = (notes: readonly string[], options: DockingShellProps = {}): StoryO
  * Drag a tab (draft L3, L4). Try: press Files' tab (or a rail button) and move 4 px: the drag starts. Over a group, its
  * five-zone cross shows (centre: join its tabs; an edge: split it); over a tab strip or the rail, a caret between tabs;
  * the shell's left, right and bottom edges are bands (a new column, the end of the right column, a group under the main
- * area); the content's edges put the view beside it, its centre over it; outside the shell, a window at the pointer.
+ * area); the content's edges put the view beside it, its centre makes a window at the pointer (draft L2: over the
+ * content is no drop); outside the shell, a window at the pointer too. A window's header drags it like a group: onto a
+ * target it docks there, onto the content it moves.
  * The preview shows where it lands; nothing in the layout moves before the drop. Escape cancels mid-drag.
  */
 export const DragTab = play([
   'Drag a tab or a rail button: 4 px starts the drag. The cross shows over the group under the pointer, the bands at the shell’s edges, a caret over a tab strip, and the preview where the view lands.',
-  'Drop on a tab strip, a group’s centre or edge, a shell edge band, beside the content, over it; drop outside the shell for a window. Escape cancels: nothing moved.',
+  'Drop on a tab strip, a group’s centre or edge, a shell edge band, beside the content; the content’s centre or outside the shell makes a window. Drag a window by its header onto a group to dock it back. Escape cancels: nothing moved.',
 ]);
 
 /**
@@ -51,15 +53,15 @@ export const DragGroup = play([
 ]);
 
 /**
- * The main area's region (draft L3: `region`, `over`; L1 `moves.region`). Try: drag Files to the content's left, right,
- * top or bottom edge: a pane beside the content (the region). Drag Notes onto the content's centre: it shows over the
- * content (faked; ✕ puts it back). Properties is marked as never entering the region: dragged over the content it is
- * offered no region zone (no cross there), and a drop there floats it instead.
+ * The main area's region (draft L2, L3: `region`, the content's Window; L1 `moves.region`). Try: drag Files to the
+ * content's left, right, top or bottom edge: a pane beside the content (the region). Drag Notes onto the content's
+ * centre: a window at the pointer, movable by its header and docked back by dragging it onto a group. Properties is
+ * marked as never entering the region: over the content it is offered only Window.
  */
 export const Region = play(
   [
-    'Drag Files to any edge of the shapes (the content): it docks beside it, in the main area’s region. Drag Notes onto the content’s centre: it shows over it (faked; ✕ puts it back).',
-    'Properties never enters the region: over the content it gets no cross and no region preview; dropped there, it floats in a window.',
+    'Drag Files to any edge of the shapes (the content): it docks beside it, in the main area’s region. Drag Notes onto the content’s centre: a window at the pointer; drag the window by its header onto a group to dock it back.',
+    'Properties never enters the region: over the content it is offered only Window; dropped there, it floats in a window.',
   ],
   { outOfRegion: ['properties'] },
 );
