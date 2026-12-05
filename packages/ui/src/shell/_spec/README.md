@@ -713,18 +713,20 @@ person's.
   long-press timing, the locked and fixed checks, the swallowed click and `contextmenu`, the status); the targets, the
   boxes read, the overlay and its CSS, the hover folds and the drop (`dock-session.tsx`) load by `import()`, started at
   the first press on a drag source (any button, a header's buttons, a keyboard focus on a tab or button) and at Move
-  to's first read, so the chunk is here by the slop. A drag that passes the slop before it arrives waits for it, the
-  pointer's last place kept (a release too: the drop follows the start), and Escape cancels it as it cancels a drag on.
-  Why: about 26 kB (minified) the shell view's first load never needs; `_measure/sizes.mjs` counts the shell view's
-  first chunks (its bound) and lists the drag's chunk apart. The session is made when the chunk is here (in the view's
-  scope), at once when it already is. A press moves `DragSlopPx` (4) before a drag starts, so a click stays a click; on
-  touch a long press (`DragLongPressMs`, 500, a move past 10 px before it a scroll). The click after a drop, or after a
-  drag cancelled while still down, is the drag's. While a long press can start a drag (`data-msui-drags` on the shell:
-  desktop, not locked) a rail button, an edge button and a header take no pan (`touch-action: none`); a tab takes
-  `pan-x`, so a scrolling strip scrolls under a swipe before the long press, and a drag once started takes the touch's
-  moves (`touchmove` prevented). Why: a tab strip must scroll on touch, and `touch-action` is read at the touch's start,
-  before the long press decides. A long press on a drag source is the drag's alone: the `contextmenu` a touch press
-  brings (Android, near 500 ms) is swallowed while it is pending or the drag is live (a view's menu stays on ⋯).
+  to's first read, so the chunk is here by the slop. It also loads when the browser is idle after the mount
+  (`requestIdleCallback`, else a `DockIdleMs` timer), so it is there before a menu or the palette needs it. A drag that
+  passes the slop before it arrives waits for it, the pointer's last place kept (a release too: the drop follows the
+  start), and Escape cancels it as it cancels a drag on. Why: about 26 kB (minified) the shell view's first load never
+  needs; `_measure/sizes.mjs` counts the shell view's first chunks (its bound) and lists the drag's chunk apart. The
+  session is made when the chunk is here (in the view's scope), at once when it already is. A press moves `DragSlopPx`
+  (4) before a drag starts, so a click stays a click; on touch a long press (`DragLongPressMs`, 500, a move past 10 px
+  before it a scroll). The click after a drop, or after a drag cancelled while still down, is the drag's. While a long
+  press can start a drag (`data-msui-drags` on the shell: desktop, not locked) a rail button, an edge button and a
+  header take no pan (`touch-action: none`); a tab takes `pan-x`, so a scrolling strip scrolls under a swipe before the
+  long press, and a drag once started takes the touch's moves (`touchmove` prevented). Why: a tab strip must scroll on
+  touch, and `touch-action` is read at the touch's start, before the long press decides. A long press on a drag source
+  is the drag's alone: the `contextmenu` a touch press brings (Android, near 500 ms) is swallowed while it is pending or
+  the drag is live (a view's menu stays on ⋯).
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
@@ -767,12 +769,13 @@ person's.
   boxes and makes the zones for a view, the one source of places for the drag and the list (never a second list);
   `DockDrag` registers a `MoveToHost` with its shell (`registerMoveTo`: `read(ref)` the places, their preview,
   `pending()` while the drag's chunk loads, `moved` the status and the focus). The places are read by the drag's chunk:
-  `read` is none until it arrived and starts its load (a menu built before it lists no Move to: a press or focus on a
-  header, a tab or a button warms it first; `view.move` waits for it, `moveToPending`), so `viewMenu` stays a function
-  of the shell; none where no frame shows (compact, headless). A folded group (no box) is listed too (Join X, Beside X
-  ›: `DockGroupBox.unboxed`, `DockZone.unboxed`), without a preview; the move unfolds it. Its preview is the drag's
-  overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer the menu's) and
-  `DockOverlay.preview(zone)`; a refused row shows none.
+  `read` is none until it arrived and starts its load . A menu built meanwhile still has its "Move to ›" row
+  (`moveToMenu` by `pending()`: a placeholder submenu, read again once the chunk arrived); the palette's `view.move`
+  lists its presets again then (`CommandDefinition.presetsChanged`, `moveToReady`) and runs after it (`moveToPending`),
+  so `viewMenu` stays a function of the shell; none where no frame shows (compact, headless). A folded group (no box) is
+  listed too (Join X, Beside X ›: `DockGroupBox.unboxed`, `DockZone.unboxed`), without a preview; the move unfolds it.
+  Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer
+  the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again

@@ -223,6 +223,8 @@ export interface CommandDefinition<Ctx> {
   reshapes?: readonly string[];
   /** Ways in that a search finds (never listed unasked), each opening the invocation with its values. */
   presets?(ctx: Ctx): readonly CommandPreset[];
+  /** Changes when its presets do for a reason outside the context (a part loaded): the menu lists them again. */
+  presetsChanged?: ReadonlyState<unknown>;
   /** Initial values, e.g. from the selection. */
   defaults?(ctx: Ctx): CommandValues;
   /**

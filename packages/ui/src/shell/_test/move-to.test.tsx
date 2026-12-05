@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContextMenuItem } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
 import { dockLoader } from '../dock-load.js';
@@ -307,5 +307,52 @@ describe('Move to: folded groups, repeated titles, the app’s rules', () => {
     const r = move(m).run({ ref: 'files', to: 'Below Notes' }, undefined, signal, person);
     expect(r).toMatchObject({ message: 'Moved Files: Below Notes' });
     expect(status(m) ?? '').toBe('');
+  });
+});
+
+describe('Move to: the drag’s chunk still loading', () => {
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  // forgotten for these, loaded again after (the other tests of the file find it)
+  afterEach(async () => {
+    vi.useRealTimers();
+    await dockLoader.load();
+  });
+
+  it('loads when the browser is idle after the mount (a timer where there is no idle callback)', async () => {
+    vi.useFakeTimers();
+    dockLoader.reset();
+    mount();
+    expect(dockLoader.started).toBe(false);
+    vi.advanceTimersByTime(199);
+    expect(dockLoader.started).toBe(false);
+    vi.advanceTimersByTime(2);
+    expect(dockLoader.started).toBe(true);
+    vi.useRealTimers();
+    await settle();
+    expect(dockLoader.module).toBeDefined();
+  });
+
+  it('a menu built meanwhile has its Move to row, its submenu filled when the places are read', async () => {
+    dockLoader.reset();
+    const m = mount();
+    const row = moveTo(m, 'files')!;
+    expect(row).toBeDefined();
+    expect(words(row.items!)).toEqual(['… [Move to]']);
+    await settle();
+    expect(words(row.items!)).toContain('Beside Notes');
+  });
+
+  it('the palette’s presets of view.move are listed again when the places arrive', async () => {
+    dockLoader.reset();
+    const m = mount();
+    const move = shellCommands(m.shell).find((c) => c.id === 'view.move')!;
+    const before = move.presetsChanged!.value;
+    expect(move.presets!(undefined)).toEqual([]);
+    await settle();
+    expect(move.presetsChanged!.value).not.toBe(before);
+    expect(move.presets!(undefined).map((p) => p.title)).toContain('Below Notes');
   });
 });

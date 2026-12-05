@@ -8,6 +8,7 @@
 // frame's `MoveToHost` reads the boxes when a menu opens); the row the pointer or the keys rest on shows the drag's own
 // preview and label; a choice is one `move` of the person's, as a drop is.
 
+import { State, type ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
 import type { DockZone } from './dock-targets.js';
 import { findGroup, findView, type ViewRef } from './layout.js';
@@ -35,6 +36,26 @@ export interface MoveToHost {
 }
 
 const hosts = new WeakMap<ShellModel, MoveToHost>();
+const ready = new WeakMap<ShellModel, State<number>>();
+const readyOf = (shell: ShellModel) => {
+  let r = ready.get(shell);
+  if (!r) ready.set(shell, (r = new State(0)));
+  return r;
+};
+
+/**
+ * Changes when Move to's places become readable (the drag's chunk arrived): what lists them (the palette's presets of
+ * `view.move`) is made again.
+ */
+export function moveToReady(shell: ShellModel): ReadonlyState<number> {
+  return readyOf(shell);
+}
+
+/** The frame says the places are readable now (its session was made). */
+export function moveToArrived(shell: ShellModel): void {
+  const r = readyOf(shell);
+  r.set(r.value + 1);
+}
 
 /** The frame's host for a shell; the returned function removes it. */
 export function registerMoveTo(shell: ShellModel, host: MoveToHost): () => void {
@@ -142,8 +163,27 @@ export function moveToZone(
  */
 export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | undefined {
   if (!shell.mayMove(ref)) return undefined;
-  const read = hosts.get(shell)?.read(ref);
-  if (!read) return undefined;
+  const host = hosts.get(shell);
+  const read = host?.read(ref);
+  if (!read) {
+    // The places are being loaded (the drag's chunk): the row is there, its submenu filled when they are (a menu never
+    // lacks Move to for the load).
+    const pending = host?.pending?.();
+    if (!pending) return undefined;
+    let filled: readonly ContextMenuItem[] | undefined;
+    void pending.then(() => {
+      filled = moveToMenu(shell, ref)?.items ?? [];
+    });
+    return {
+      id: 'move-to',
+      label: shell.labels.moveTo,
+      icon: 'move-3d',
+      get items() {
+        return filled ?? [{ id: 'move:loading', label: '…', disabled: shell.labels.moveTo, run: () => {} }];
+      },
+      run: () => {},
+    };
+  }
   const t = shell.labels;
   const layout = shell.layout.value;
   const offered = read.zones.filter(listed);

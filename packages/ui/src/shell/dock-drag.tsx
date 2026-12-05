@@ -22,7 +22,7 @@ import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';
-import { registerMoveTo } from './move-to.js';
+import { moveToArrived, registerMoveTo } from './move-to.js';
 import type { ShellModel } from './shell-model.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4): a press on a tab, a docked view's header, a
@@ -61,6 +61,9 @@ interface Waiting {
   /** The pointer was released meanwhile: the drop follows the start. */
   released?: { x: number; y: number };
 }
+
+/** Without `requestIdleCallback`, the chunk loads this long (ms) after the mount. */
+export const DockIdleMs = 200;
 
 /** What marks a header, a tab or a button of a frame that may be pressed on to drag or to open its menu. */
 const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"]';
@@ -129,12 +132,26 @@ export function DockDrag(props: { shell: ShellModel }) {
     );
     // beside the status, in the shell (the overlay covers its containing block)
     live.before(session.root);
+    // what lists Move to (the palette's presets) is made again
+    moveToArrived(shell);
     return session;
   };
   /** Starts loading the drag's chunk (the first call imports it; a failure is tried again by the next press). */
   const warm = () => {
     if (!dockLoader.module) dockLoader.load().catch(() => {});
   };
+  // The chunk stays out of the first load but is there before a person needs it (Move to from a menu, the palette): it
+  // loads when the browser is idle after the mount (a timer where there is no idle callback).
+  const idle = (): (() => void) => {
+    const run = () => void dockLoader.load().then(ensure, () => {});
+    if (win && typeof win.requestIdleCallback === 'function') {
+      const h = win.requestIdleCallback(run);
+      return () => win.cancelIdleCallback(h);
+    }
+    const h = DomHost.setTimeout(run, DockIdleMs);
+    return () => DomHost.clearTimeout(h);
+  };
+  if (!dockLoader.module) onCleanup(idle());
   const dragging = () => waiting !== undefined || session?.dragging === true;
   const dragPointer = () => waiting?.press.pointer ?? session?.pointer;
 
@@ -198,7 +215,7 @@ export function DockDrag(props: { shell: ShellModel }) {
         }
         return s.read(ref, by);
       },
-      pending: () => (ensure() ? undefined : dockLoader.load().then(noop, noop)),
+      pending: () => (ensure() ? undefined : dockLoader.load().then(() => void ensure(), noop)),
       moved: (ref, text) => {
         if (text) say(text);
         focusView(ref);

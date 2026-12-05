@@ -7,7 +7,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
-import { movePlaces, moveToPending, moveToZone } from './move-to.js';
+import { movePlaces, moveToPending, moveToReady, moveToZone } from './move-to.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 
 /**
@@ -220,9 +220,10 @@ export function shellCommands<Ctx = unknown>(
           to: PD.Text(''),
         };
       },
+      // the places come from the drag's chunk (loaded on first use): the list is made again when it arrives
+      presetsChanged: moveToReady(shell),
       presets: () => {
         const ref = shell.activePane.value;
-        // the places come from the drag's chunk: its load starts with the first list
         void moveToPending(shell);
         return movePlaces(shell, ref).map((p) => ({ id: p.id, title: p.label, values: { ref, to: p.label } }));
       },
