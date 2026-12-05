@@ -71,6 +71,7 @@ export function standInShell(options: { docking?: Docking; area?: Size } = {}) {
         id: 'files',
         title: 'Files',
         icon: 'folder-open',
+        actions: [{ id: 'new', icon: 'plus', title: 'New file' }],
         body: () => <Rows rows={['notes.md', 'chart.csv', 'sketch.svg']} />,
       },
       {

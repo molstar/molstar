@@ -134,6 +134,29 @@ describe('Folds mock', () => {
     expect(shell.free.value).toEqual({ x: 28, y: 0, width: 760 - 28 - 220 - 36, height: 420 - 120 });
   });
 
+  it("the header's order: title, the view's actions, ⋯, the fold button last; the menu's rows", () => {
+    const shell = standInShell();
+    const root = mount(() => <FoldsMock shell={shell} />);
+    const header = root.querySelector<HTMLElement>('[data-group-header="left"]')!;
+    const names = [...header.querySelectorAll('button')].map(
+      (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
+    );
+    expect(names).toEqual(['Files', 'New file', 'Files menu', 'Fold Files']);
+    expect(header.lastElementChild!.getAttribute('aria-label')).toBe('Fold Files');
+
+    press(button(header, 'Files menu'));
+    const rows = [...document.querySelectorAll('[role^="menuitem"]')].map((r) => r.textContent?.trim());
+    expect(rows).toEqual(['Fold', 'Move…', 'Float', 'Remove from layout', 'Reset layout']);
+    press(menuRow('Fold'));
+    flush();
+    expect(shell.group('left').fold).toBe('person');
+
+    press(button(root.querySelector<HTMLElement>('[data-group-header="bottom"]')!, 'Notes menu'));
+    press(menuRow('Reset layout'));
+    flush();
+    expect(shell.group('left').fold).toBeUndefined();
+  });
+
   it('Remove from layout in the view menu; Put back from the rail menu', () => {
     const shell = standInShell();
     const root = mount(() => <FoldsMock shell={shell} />);

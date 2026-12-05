@@ -42,6 +42,8 @@ export interface MockViewDef {
   readonly icon: IconName;
   readonly badge?: ReadonlyState<number | string | undefined>;
   readonly body?: () => Child;
+  /** The view's own actions, in its header after the title. */
+  readonly actions?: readonly { readonly id: string; readonly icon: IconName; readonly title: string }[];
 }
 
 export interface GroupValue {
@@ -135,6 +137,7 @@ export class MockShell {
   readonly canvasBox: ReadonlyState<Rect>;
   /** How many times `free` changed (the twin checks one change a write). */
   freeWrites = 0;
+  private readonly initial: LayoutValue;
 
   constructor(options: MockShellOptions) {
     this.rail = options.rail ?? true;
@@ -146,6 +149,7 @@ export class MockShell {
       hidden: [],
       groups: options.groups.map((g) => ({ ...g, size: this.sizes[g.home] })),
     });
+    this.initial = this.layout.value;
     this.area = new State<Size>(options.area ?? { width: 960, height: 480 });
     const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
     this.free = derive([this.layout, this.area], (l, a) => freeRect(l, a, this.rail), same);
@@ -262,6 +266,11 @@ export class MockShell {
     this.patch(head.id, (g) => ({ ...g, views: [...g.views, def.id], active: g.active ?? def.id }));
   }
 
+  /** Reset layout: the layout the shell started with, the docking kept. */
+  reset() {
+    this.write((l) => ({ ...this.initial, docking: l.docking }));
+  }
+
   select(id: string, ref: string) {
     this.patch(id, (g) => ({ ...g, active: ref }));
   }
@@ -317,7 +326,15 @@ export function groupName(shell: MockShell, g: GroupValue) {
   return ref ? title(shell, ref) : g.id;
 }
 
-/** A group open: its header (tabs, fold, the view's menu), its active view's body. */
+/** The fold button's icon: toward the edge a column folds to, down for a group that folds to its header or button. */
+function foldIcon(g: GroupValue): IconName {
+  return foldKind(g) === 'edge' ? (g.home === 'left' ? 'chevrons-left' : 'chevrons-right') : 'chevron-down';
+}
+
+/**
+ * A group open: its header in the draft's order (D2, "The header's order": the tabs, the view's own actions, ⋯, then
+ * the fold button last, at the header's outer end), its active view's body.
+ */
 function OpenGroup(props: { shell: MockShell; group: GroupValue }) {
   const { shell } = props;
   const g = props.group;
@@ -347,13 +364,9 @@ function OpenGroup(props: { shell: MockShell; group: GroupValue }) {
           </span>
         ))}
         <span style="flex: 1" />
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={foldKind(g) === 'edge' ? (g.home === 'left' ? 'chevrons-left' : 'chevrons-right') : 'chevron-down'}
-          title={`Fold ${groupName(shell, g)}`}
-          onClick={() => shell.fold(g.id)}
-        />
+        {(def?.actions ?? []).map((a) => (
+          <Button size="sm" variant="ghost" icon={a.icon} title={a.title} />
+        ))}
         <Button
           size="sm"
           variant="ghost"
@@ -362,9 +375,26 @@ function OpenGroup(props: { shell: MockShell; group: GroupValue }) {
           onClick={(e) =>
             active &&
             menuFrom(e.currentTarget as Element, [
-              { id: 'remove', label: 'Remove from layout', icon: 'eye-off', run: () => shell.remove(active) },
+              { id: 'fold', label: 'Fold', icon: foldIcon(g), run: () => shell.fold(g.id) },
+              { id: 'move', label: 'Move…', icon: 'grip-vertical', disabled: 'Not in this mock', run: () => {} },
+              { id: 'float', label: 'Float', icon: 'app-window', disabled: 'Not in this mock', run: () => {} },
+              {
+                id: 'remove',
+                label: 'Remove from layout',
+                icon: 'eye-off',
+                separated: true,
+                run: () => shell.remove(active),
+              },
+              { id: 'reset', label: 'Reset layout', icon: 'rotate-ccw', run: () => shell.reset() },
             ])
           }
+        />
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={foldIcon(g)}
+          title={`Fold ${groupName(shell, g)}`}
+          onClick={() => shell.fold(g.id)}
         />
       </div>
       <div style="flex: 1; min-height: 0; overflow: auto; padding: 8px;">
