@@ -63,8 +63,8 @@ void main() {
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, clamp(d, 0.0, 1.0)), 1.0);
         // dithered and rounded where drawn in display values (in 8 bits, or half-float: the output step leaves an 8-bit
         // value as it is); in linear light the output step dithers, where the
-        // image is rounded to 8 bits
-        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy);
+        // image is rounded to 8 bits; the noise of the frame's pixel (a tiled image's the untiled one's)
+        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy - uViewport.xy);
     #elif defined(dVariant_radialGradient)
         float d;
         if (uViewportAdjusted) {
@@ -75,8 +75,8 @@ void main() {
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, 1.0 - clamp(d, 0.0, 1.0)), 1.0);
         // dithered and rounded where drawn in display values (in 8 bits, or half-float: the output step leaves an 8-bit
         // value as it is); in linear light the output step dithers, where the
-        // image is rounded to 8 bits
-        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy);
+        // image is rounded to 8 bits; the noise of the frame's pixel (a tiled image's the untiled one's)
+        if (!uLinearColor) gl_FragColor.rgb = ditherTo8Bit(gl_FragColor.rgb, gl_FragCoord.xy - uViewport.xy);
     #endif
     // in linear light where the scene is (uLinearColor)
     if (uLinearColor) gl_FragColor.rgb = sRGBToLinear3(max(gl_FragColor.rgb, 0.0));
