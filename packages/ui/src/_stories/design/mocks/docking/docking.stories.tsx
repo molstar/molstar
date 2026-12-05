@@ -39,3 +39,13 @@ export const DragTab = play([
   'Drag a tab or a rail button: 4 px starts the drag. The cross shows over the group under the pointer, the bands at the shell’s edges, a caret over a tab strip, and the preview where the view lands.',
   'Drop on a tab strip, a group’s centre or edge, a shell edge band, beside the content, over it; drop outside the shell for a window. Escape cancels: nothing moved.',
 ]);
+
+/**
+ * Drag a group (draft L2 `moveGroup`, L4). Try: press the empty part of the Files and Properties group's header (right
+ * of its tabs, left of ✕) and drag it: the ghost names the group; drop it on Notes' centre, an edge, a band or outside.
+ * All its views move, the open one kept open.
+ */
+export const DragGroup = play([
+  'Drag the Files and Properties group by its header’s empty part (right of the tabs): every view of it moves, the open one stays open.',
+  'Drop it on another group’s centre (its tabs join), an edge (a new group), a shell edge band, beside the content, or outside the shell (a window).',
+]);

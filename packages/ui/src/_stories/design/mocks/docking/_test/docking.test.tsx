@@ -237,6 +237,46 @@ describe('drag-tab', () => {
   });
 });
 
+function header(m: Mounted, groupId: string): HTMLElement {
+  return m.root.querySelector<HTMLElement>(`[data-group="${groupId}"] header`)!;
+}
+
+describe('drag-group', () => {
+  it('by its header’s empty part onto a group’s centre: every view moves, the open one kept', () => {
+    const m = mount();
+    m.shell.show('properties');
+    flush();
+    const from = leftId(m.shell);
+    drag(m, header(m, from), [200, 16], [790, 300]);
+    const l = m.shell.layout.value;
+    const g = findView(l, 'files')!.group;
+    expect(g.views).toEqual(['notes', 'outline', 'files', 'properties']);
+    expect(g.active).toBe('properties');
+    expect(findView(l, 'properties')!.group.id).toBe(g.id);
+  });
+
+  it('outside the shell: one window holding the group', () => {
+    const m = mount();
+    drag(m, header(m, leftId(m.shell)), [200, 16], [1100, 300]);
+    const place = findView(m.shell.layout.value, 'files')!;
+    expect(place.window).toBeDefined();
+    expect(place.group.views).toEqual(['files', 'properties']);
+    expect(place.group.active).toBe('files');
+  });
+
+  it('a press on a header’s button is the button’s (no drag)', () => {
+    const m = mount();
+    const before = m.shell.layout.value;
+    const button = header(m, leftId(m.shell)).querySelector<HTMLElement>('button:not([role="tab"])')!;
+    button.dispatchEvent(pointer('pointerdown', 230, 16));
+    button.dispatchEvent(pointer('pointermove', 400, 300));
+    flush();
+    expect(overlay(m).hidden).toBe(true);
+    button.dispatchEvent(pointer('pointerup', 400, 300));
+    expect(m.shell.layout.value).toBe(before);
+  });
+});
+
 describe('touch', () => {
   it('a long press starts the drag; a move before it is a scroll', () => {
     vi.useFakeTimers();
