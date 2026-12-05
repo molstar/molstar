@@ -8,7 +8,7 @@
 - [x] **BUGS** (`briefs/bugs.md`, fast) the region's panes clamped on `split` and `move`; a body shown after `restore` then a move into a folded group; a folded group of one view never lost (`1128babe4`)
 
 <!-- Stage 2: the layout -->
-- [ ] **LAYOUT** (`briefs/layout.md`, strong) edge containers, homes, the fold's `by`, `DockTarget`, `moveTarget`, `moveGroup`, chosen views and locks, one close rule, undo, the version; Struct\*'s movable views
+- [x] **LAYOUT** (`briefs/layout.md`, strong) edge containers, homes, the fold's `by`, `DockTarget`, `moveTarget`, `moveGroup`, chosen views and locks, one close rule, undo, the version; Struct\*'s movable views (`b25916bc2`)
 - [ ] GATE 1: the model's API read against the design
 
 <!-- Stage 3: what is drawn -->

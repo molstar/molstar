@@ -11,3 +11,13 @@
 - A docked group with nowhere to fold to no longer disappears when its open tab is pressed; a stored layout holding one
   folded comes back unfolded.
 - A view moved back into a folded group after a layout is restored shows its body again.
+- The layout gains edge containers at the left, right and bottom (`home: 'left' | 'right' | 'bottom'`,
+  `ShellOptions.sizes`); a stored layout of the earlier version is refused and the default taken.
+- One checked move: `DockTarget` (`tab`, `split`, `edge`, `region`, `float`), `ShellModel.move`/`moveGroup` returning a
+  `Refusal` with its reason; `dock`, `float`, `split` build one.
+- Chosen views move: `ShellOptions.moves` (`chosen` by default, or `all`), a view's `moves` (where it may go, `join:
+  false` for a view that stands alone), `ShellOptions.locked`; the person's acts are said by `{ by: 'person' }`, the
+  app's own calls still place any view.
+- ✕ hides a view where it is, in every place (the rail's group too); Put back returns it there.
+- The layout's undo: `undoLayout()`, `view.undo-layout` (mod+alt+Z), the last 20 of the person's layout changes.
+- Struct\*: the panels an extension contributes are the person's to move; the viewer's own stay where they are.
