@@ -243,8 +243,9 @@ describe('what tiles', () => {
     const view = { ppu: 10, pixelRatio: 1, frameWidth: 1000, frameHeight: 1000 };
     const { reaches, overlap } = ImagePass.tileReach(on, DefaultCanvasEffects, view);
     expect(reaches).toEqual({
-      // 2^5 Å at 10 px an Å, the blur's 20 texels and the upsampling's 1 at half resolution
-      occlusion: 320 + 42,
+      // 2^5 Å at 10 px an Å and a far sample's level cell (1/32 of it), the blur's 20 texels and the upsampling's 1
+      // at half resolution
+      occlusion: 330 + 42,
       // its march, 3 Å, and its filtered read
       shadow: 31,
       outline: 3,
@@ -257,14 +258,14 @@ describe('what tiles', () => {
       sharpening: 1,
     });
     // the scene's passes side by side (occlusion the largest), then the chain's effects one after another
-    expect(overlap).toBe(362 + 5 + 28 + 1);
+    expect(overlap).toBe(372 + 5 + 28 + 1);
     expect(ImagePass.tileOverlap(on, DefaultCanvasEffects, view)).toBe(overlap);
     // no camera: the reaches in world units count nothing, those in pixels do
     expect(ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0 }).reaches.occlusion).toBe(42);
     // the pixel ratio: the outline's scale in CSS pixels, occlusion's resolution at most theirs
     const hiDpi = ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0, pixelRatio: 2 }).reaches;
     expect([hiDpi.outline, hiDpi.occlusion]).toEqual([6, 42]);
-    // multi-scale: the largest level (3 frame heights) past any overlap, but finite
+    // multi-scale: the largest level (3 frame heights, and its level cell: 3094) past any overlap, but finite
     const multiScale = {
       ...on,
       postprocessing: {
@@ -275,7 +276,7 @@ describe('what tiles', () => {
         },
       },
     } as unknown as typeof props;
-    expect(ImagePass.tileReach(multiScale, DefaultCanvasEffects, view).reaches.occlusion).toBe(3000 + 42);
+    expect(ImagePass.tileReach(multiScale, DefaultCanvasEffects, view).reaches.occlusion).toBe(3094 + 42);
     // off: nothing reaches but the passes before the chain (the volumes' upsampling at half resolution, marking's edges)
     const off = { ...on, postprocessing: { ...on.postprocessing, enabled: false } };
     expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({
@@ -303,7 +304,7 @@ describe('what tiles', () => {
     // a bounce starts where the last hit
     const bounced = { ...lit, illumination: { ...lit.illumination, bounces: 2 } };
     expect(ImagePass.tileReach(bounced, DefaultCanvasEffects, view).reaches.illumination).toBe(321 + 6);
-    expect(traced.overlap).toBe(362 + 5 + 28 + 1);
+    expect(traced.overlap).toBe(372 + 5 + 28 + 1);
     const far = { ...lit, illumination: { ...lit.illumination, rayDistance: 64 } };
     const unbudgeted = ImagePass.tileReach(far, DefaultCanvasEffects, view);
     expect([unbudgeted.reaches.illumination, unbudgeted.overlap, unbudgeted.guard]).toEqual([647, 647 + 34, 641]);

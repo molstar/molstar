@@ -565,7 +565,7 @@ export class ImagePass {
 
   /**
    * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
-   * `align`): occlusion at its scale (its depth's half and quarter levels), direct volumes when
+   * `align`): occlusion at its scale (its depth's levels keyed by a tile's offset, `DepthLevels`), direct volumes when
    * `scene` has any, the clip ghost, bloom's mip chain, the glow light gathered at half the resolution (its cells are
    * the frame's at any offset: `GlowLightPass`); 1 when none
    */
@@ -579,8 +579,8 @@ export class ImagePass {
     if (pp.enabled && pp.occlusion.name === 'on') {
       const o = pp.occlusion.params;
       const s = ImageTiles.reducedScale(Math.min(1, o.resolutionScale, 1 / pixelRatio));
-      // its depth's half and quarter levels (`DepthLevels`) a tile's own, the coarser from the frame's context
-      align = Math.max(align, 4 / s);
+      // its texels whole in the frame; its depth's levels the frame's cells at any whole offset (`DepthLevels`)
+      align = Math.max(align, 1 / s);
     }
     if (!scene || scene.volumes.renderables.length > 0) {
       align = Math.max(align, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));

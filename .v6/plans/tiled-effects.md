@@ -114,9 +114,9 @@ count from the bottom-left in both backends: they stay as they are on the canvas
   - `ImageTiles.grid(…, align, alignFromBottom)`: every edge of a rendered part inside the frame on a multiple of
     `align` from the frame's left and top, or its bottom on WebGL (a target's texels start at its bottom-left there),
     so a reduced target's texels are the frame's and its size is `outer / 2^k` exactly. `align` is not a fixed 64 but
-    `ImagePass.tileAlign`: the coarsest grid of the passes on (SSAO `1/s`, ×4 multi-scale; volumes; the clip ghost;
-    bloom's `BloomPass.Period`, 32), 1 when none: a fixed 64 costs up to 2·63 pixels a side for nothing, and leaves no
-    tile at small targets. Halved where tiles of the target cannot keep it.
+    `ImagePass.tileAlign`: the coarsest grid of the passes on (SSAO `1/s`, its levels the frame's cells at any offset;
+    volumes; the clip ghost; bloom's `BloomPass.Period`, 32), 1 when none: a fixed 64 costs up to 2·63 pixels a side
+    for nothing, and leaves no tile at small targets. Halved where tiles of the target cannot keep it.
   - Bloom's mips need nothing more: the aligned interior tiles halve exactly, and a tile at the frame's edge rounds
     as the frame does.
   - SSAO samples its own depth at a full-resolution pixel's center (`uSampleShift`, `(s − 1)/2` texels): at `s < 1`
@@ -209,14 +209,14 @@ Done (the context, SSAO's far samples, the depth pyramid):
 - The depth pyramid (`passes/depth-levels.ts`, `DepthLevels`): multi-scale's half and quarter copies became levels 1 to
   10 in one atlas texture a depth (the texture units as before), each copied from the full depth, the texel nearest its
   center. A sample at `d` SSAO texels past 32 reads level `floor(log2(d / 16))` (as the half and quarter did up to 64,
-  continued). A tile reads its own levels where its origin falls on their grid (`uOwnLevels`, the tile grid aligns
-  to the quarter), the others and everything past the tile from the context's pyramid, the level as wide in the frame
-  (`uContextLevelShift`). The context builds its pyramid from its depth copies.
+  continued). A level's cells are the frame's at any tile offset (below), so a tile reads its own levels, and the
+  context's pyramid, the level as wide in the frame (`uContextLevelShift`), for a cell whose center is past the tile.
+  The context builds its pyramid from its depth copies.
 - Single-scale occlusion reads the pyramid too: its far samples a level, as multi-scale, in both renders (was the full
   depth at any distance, which the context's coarser depth could not match). Within 32 texels the full depth, the
   tile's own, so that near zone counts in what stays in the tile (`contextReach`); outside the tile level 0 maps to the
-  context's level 0. The tiles align to the quarter at any setting. The levels are nearest texel reads, not the linear
-  filtering of packed depth behind the 2024 mobile artefacts of the half and quarter targets (not checked on a phone).
+  context's level 0. The levels are nearest texel reads, not the linear filtering of packed depth behind the 2024 mobile
+  artefacts of the half and quarter targets (not checked on a phone).
 - The context's view (`ImageTiles.contextView`): its sides rounded up, the frame at its scale cropped from the first
   texel, a frame's uv mapped to the context's (`uContextUv`). A shift aligning their sample points by half a texel was
   measured worse (216 against 93) and dropped.
@@ -280,15 +280,43 @@ bloom's input, so none must stay.
 - The Dawn bloom cases unchanged (largest reach: 0 pixels off; with the guard band 12, a line of 5); the visual `tiles/`
   and `postprocessing/bloom/` cases pass on WebGL2, WebGL1 and WebGPU.
 
+Done (the levels on the frame's grid):
+
+- A depth level's cells are the frame's at any tile offset, as the glow light's (step 4): `DepthLevels.plan` keys them
+  by the tile's offset in the frame, in SSAO texels (a level's texel `i` the frame's cell `i + floor(offset / 2^j)`, its
+  depth read at the cell's center pixel's center: on a texels' boundary which one a nearest read took was rounding), a
+  level one cell more a side; the SSAO pass maps a sample to the frame's cell (`uLevelOffset`), the cells whole within
+  the frame and its band (`uLevelBounds`), as the whole render. A tile reads every level of its own; a cell whose center
+  is past it reads the context. `uOwnLevels` gone; `tileAlign` SSAO's texel, not the quarter: at 240² on targets of
+  128 the occlusion cases 64 tiles, not 225. Occlusion's reach adds a far sample's cell, its center up to 1/32 of the
+  distance past it.
+- Why not the tiles aligned to the coarsest level a tile reads: that level's texel (up to `2^10` SSAO texels) more
+  overlap a side, its count by the view, and halved where tiles of the target cannot keep it (off the grid again); keyed
+  cells cost a texel a level and keep the alignment at the SSAO texel.
+
+Measured on Dawn (pixels past a level, a line):
+
+- Multi-scale within the overlap (no context; 512² on targets of 384, full resolution, spacing 1, `reach` 0.3,
+  orthographic, 25 tiles): 0, max 1, 45 pixels off at all, exact (was 522 off at all, past the bar's 0.1%). Its
+  perspective variant with 30% more overlap: 0 (was 54, a line of 5).
+- With a context, its resolution is what is left: multi-scale 21, a line of 3 (28 before, at 225 tiles; at the
+  texel's alignment with the quarter's own levels 36, a line of 5); occlusion at its defaults 3, a line of 2 (0);
+  its guard band 19, a line of 5 in two blobs of a few pixels on a row (17, a line of 3, at the quarter's alignment:
+  the tiles' edges elsewhere), no seam. The visual `tiles/**` and `postprocessing/occlusion*` cases pass on WebGL2,
+  WebGL1 and WebGPU.
+
 Left:
 
 - The gathering pass with illumination traces every tile whole (`IlluminationPass` plans its own frame): only the
   draw pass's frames (`DrawPass.planEye`, multi-sampling's samples) draw the lighter pass. In emissive mode the scene's
   colour is drawn for its depth alone: a depth-only scene pass would cost less again.
-- A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
-  off the frame's grid.
+- Multi-scale's reach underestimates: its levels' far end is at least `2^(spacing + 2)` times the near end
+  (`getLevelWindow`: 512 CSS px at the defaults, past `reach` frame heights at a small `reach`), and under a perspective
+  a sample nearer the camera projects past its level's size on screen. A frame whose multi-scale reach fits the overlap
+  (no context) then seams: 512² on targets of 384, `reach` 0.25, full resolution, 5385 pixels, a line of 155 (exact
+  with 30% more overlap). Bounding both needs the canvas's height and the field of view in `ReachView`.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
-  radius and multi-scale cases past the cap, 225 tiles (within the bar). With the cap at an eighth, more frames read
+  radius and multi-scale cases past the cap, 64 tiles (within the bar). With the cap at an eighth, more frames read
   the context.
 - The cap lowered to an eighth.
 

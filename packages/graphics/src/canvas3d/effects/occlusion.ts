@@ -39,7 +39,9 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
   isActive: (props, { scene, path }) =>
     isSsaoEnabled(props) && (path === 'draw' || isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps)),
   // the samples: the radius (2^radius) projected at the nearest depth, or multi-scale, its largest level (`reach`
-  // frame heights); then the blur's half kernel and the upsampling, in the pass's texels (`SsaoPass`'s scale)
+  // frame heights), and the depth level's cell a far one reads, its center up to 1/32 of the distance past it (a
+  // level's texel at most a sixteenth of it, `DepthLevels`); then the blur's half kernel and the upsampling, in the
+  // pass's texels (`SsaoPass`'s scale)
   reach: (props, { ppu, pixelRatio, frameHeight }) => {
     if (props.name !== 'on') return 0;
     const p = props.params;
@@ -48,7 +50,7 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
         ? getMultiScaleProps(p.multiScale.params).reach * frameHeight
         : Math.pow(2, p.radius) * ppu;
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
-    return texelReach(samples) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+    return texelReach(samples * (1 + 1 / 32)) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
   },
   // the samples past a tile read the context's depth levels: the near ones (the full depth, finer than the context,
   // `SsaoLevelTexels`), the blur and the upsampling stay in the tile

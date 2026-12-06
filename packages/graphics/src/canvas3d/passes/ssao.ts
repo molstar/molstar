@@ -178,6 +178,8 @@ export class SsaoPass {
   /** the depth pyramids (opaque, transparent) the far samples read, at the pass's resolution (`DepthLevels`) */
   private readonly levels: DepthLevels;
   private readonly levelsTransparent: DepthLevels;
+  /** the target's first texel in the frame, in the pass's texels (`uLevelOffset`): the levels' cells the frame's */
+  private readonly levelOffset = Vec2();
 
   readonly ssaoDepthTexture: Texture;
   readonly ssaoDepthTransparentTexture: Texture;
@@ -405,21 +407,29 @@ export class SsaoPass {
     if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     ValueCell.updateIfChanged(this.renderable.values.uSampleShift, (s - 1) / 2);
 
-    // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv; of its own levels
-    // those on whose grid its origin falls (from the target's first texel: its top-left on WebGPU, else bottom-left)
-    const context = crop?.enabled && this.frameContext?.rendered ? this.frameContext : undefined;
-    const levelCount = this.renderable.values.uLevelCount.ref.value;
-    const ox = crop?.enabled ? crop.offsetX * s : 0;
+    // the levels' cells the frame's (`DepthLevels.plan`): the tile's offset from the target's first texel (its top-left
+    // on WebGPU, else bottom-left), whole texels (the tiles aligned to them, `ImagePass.tileAlign`); the cells whole
+    // within the frame and its band, as the whole render's
+    const ox = crop?.enabled ? Math.round(crop.offsetX * s) : 0;
     const oy = crop?.enabled
-      ? (this.graphics.capabilities.backend === 'webgpu' ? crop.offsetY : crop.fullHeight - crop.offsetY - v.height) * s
+      ? Math.round(
+          (this.graphics.capabilities.backend === 'webgpu' ? crop.offsetY : crop.fullHeight - crop.offsetY - v.height) *
+            s,
+        )
       : 0;
-    const own =
-      context && Number.isInteger(ox) && Number.isInteger(oy)
-        ? Math.min(alignedLevels(ox, levelCount), alignedLevels(oy, levelCount))
-        : context
-          ? 0
-          : levelCount;
-    ValueCell.updateIfChanged(this.renderable.values.uOwnLevels, own);
+    Vec2.set(this.levelOffset, ox, oy);
+    const lo = this.renderable.values.uLevelOffset.ref.value;
+    if (lo[0] !== ox || lo[1] !== oy) ValueCell.update(this.renderable.values.uLevelOffset, Vec2.set(lo, ox, oy));
+    const band = crop?.enabled ? (crop.band ?? 0) * s : 0;
+    const lb = this.renderable.values.uLevelBounds;
+    if (crop?.enabled) {
+      ValueCell.update(lb, Vec4.set(lb.ref.value, -band, -band, crop.fullWidth * s + band, crop.fullHeight * s + band));
+    } else {
+      ValueCell.update(lb, Vec4.set(lb.ref.value, 0, 0, w * s, h * s));
+    }
+
+    // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv
+    const context = crop?.enabled && this.frameContext?.rendered ? this.frameContext : undefined;
     if (this.renderable.values.dFrameContext.ref.value !== !!context) {
       needsUpdateSsao = true;
       ValueCell.update(this.renderable.values.dFrameContext, !!context);
@@ -611,8 +621,9 @@ export class SsaoPass {
 
     // the depth pyramids (`DepthLevels`) the far samples read, the viewports their levels'
     if (timing) graphics.timer.group('SSAO.levels');
-    this.levels.plan(b, this.getDepthTexture());
-    if (includeTransparent) this.levelsTransparent.plan(b, this.getTransparentDepthTexture());
+    this.levels.plan(b, this.getDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
+    if (includeTransparent)
+      this.levelsTransparent.plan(b, this.getTransparentDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
     if (timing) graphics.timer.groupEnd('SSAO.levels');
 
     // restore full-scale viewport for SSAO + blur passes
@@ -663,10 +674,12 @@ export const SsaoSchema = {
   uLevelCount: UniformSpec('i'),
   uLevelsSize: UniformSpec('v2'),
   /**
-   * the levels a tile reads of its own (those on whose grid its origin falls: their texels the frame's), the others
-   * from the frame's context; all where untiled
+   * the target's first texel in the frame, in its texels (whole: a tile's offset, from the target's first texel: its
+   * top-left on WebGPU, else bottom-left; none untiled): the levels' cells the frame's (`DepthLevels.plan`)
    */
-  uOwnLevels: UniformSpec('i'),
+  uLevelOffset: UniformSpec('v2'),
+  /** the frame and its band in the pass's texels, as `uLevelOffset` counts them: the levels' cells whole within it */
+  uLevelBounds: UniformSpec('v4'),
   dPackedDepth: DefineSpec('boolean'),
   dPackedDepthLevels: DefineSpec('boolean'),
 
@@ -760,13 +773,6 @@ function setLevelRects(cell: ValueCell<number[]>, layout: DepthLevelLayout) {
   if (changed) ValueCell.update(cell, a);
 }
 
-/** The trailing zero bits of `n` (whole, ≥ 0), at most `max`: the levels of 2^j a whole multiple of which `n` is */
-function alignedLevels(n: number, max: number) {
-  let j = 0;
-  while (j < max && n % 2 ** (j + 1) === 0) ++j;
-  return j;
-}
-
 type SsaoRenderable = ComputeRenderable<Values<typeof SsaoSchema>>;
 
 function getSsaoRenderable(
@@ -785,7 +791,8 @@ function getSsaoRenderable(
     uLevelRects: ValueCell.create(new Array(MaxDepthLevels * 4).fill(0)),
     uLevelCount: ValueCell.create(0),
     uLevelsSize: ValueCell.create(Vec2.create(1, 1)),
-    uOwnLevels: ValueCell.create(0),
+    uLevelOffset: ValueCell.create(Vec2()),
+    uLevelBounds: ValueCell.create(Vec4()),
     dPackedDepth: ValueCell.create(false),
     dPackedDepthLevels: ValueCell.create(packedDepthLevels),
 

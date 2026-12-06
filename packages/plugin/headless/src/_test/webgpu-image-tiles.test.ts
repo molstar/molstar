@@ -83,10 +83,10 @@ function on<K extends 'occlusion' | 'shadow' | 'outline' | 'dof' | 'sharpening' 
   return { [key]: { name: 'on', params: { ...PD.getDefaultValues(def.map('on').params), ...params } } };
 }
 
-/** the multi-scale levels on, their defaults */
-function multiScaleOn() {
+/** the multi-scale levels on, their defaults and `params` */
+function multiScaleOn(params: object = {}) {
   const ssao = (PostprocessingParams.occlusion as PD.Mapped<any>).map('on').params;
-  return { name: 'on', params: PD.getDefaultValues(ssao.multiScale.map('on').params) };
+  return { name: 'on', params: { ...PD.getDefaultValues(ssao.multiScale.map('on').params), ...params } };
 }
 
 /** a plane through `center`, tilted to the view: what it removes nearer than what is left */
@@ -184,8 +184,20 @@ const Cases: Case[] = [
   },
   {
     name: 'occlusion, multi-scale',
-    // its levels past the tile, and those whose grid the tile's origin misses, from the frame's context's pyramid
+    // its levels' cells past the tile from the frame's context's pyramid
     postprocessing: on('occlusion', { multiScale: multiScaleOn() }),
+  },
+  {
+    // its reach within the overlap (no context), at full resolution its far samples up to the eighth (cells of 8 pixels
+    // past the tiles' grid of 1): every level the tile's own, its cells the frame's at any offset. Its levels' far end
+    // `reach` frame heights (spacing 1, pixel ratio 0.5: not the window's least, 2^(spacing + 2) times the near end);
+    // orthographic: under a perspective a sample nearer the camera projects past its level's size on screen
+    name: 'occlusion, multi-scale, within the overlap',
+    postprocessing: on('occlusion', { resolutionScale: 1, multiScale: multiScaleOn({ spacing: 1, reach: 0.3 }) }),
+    pixelRatio: 0.5,
+    orthographic: true,
+    size: [512, 448],
+    exact: true,
   },
   { name: 'shadow', postprocessing: on('shadow') },
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)
@@ -260,6 +272,7 @@ const Cases: Case[] = [
     size: [480, 256],
     guardBand: true,
     levels: [2, "past the tile its samples read the context's levels, sampled at its texels' centers"],
+    line: [6, "a far sample past the tile reads the context's coarser level: blobs of a few pixels, two on a row"],
   },
   {
     name: 'shadow, past the tile, guard band',

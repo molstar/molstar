@@ -10,15 +10,16 @@ import { DepthLevels, MaxDepthLevels } from '../depth-levels.js';
 
 describe('a depth pyramid in one texture (`DepthLevels.layout`)', () => {
   it('lays the levels in a row of the first level height, each at the first row', () => {
+    // each level its whole cells and one more: a tile's cells the frame's, its first and last in part
     const top = DepthLevels.layout(100, 60, MaxDepthLevels, false);
     expect(top.rects).toEqual([
-      [0, 0, 50, 30],
-      [50, 0, 25, 15],
-      [75, 0, 12, 7],
-      [87, 0, 6, 3],
-      [93, 0, 3, 1],
+      [0, 0, 51, 31],
+      [51, 0, 26, 16],
+      [77, 0, 13, 8],
+      [90, 0, 7, 4],
+      [97, 0, 4, 2],
     ]);
-    expect([top.width, top.height]).toEqual([96, 30]);
+    expect([top.width, top.height]).toEqual([101, 31]);
     // WebGL: rows from the bottom, the levels at the row's top all the same
     const bottom = DepthLevels.layout(100, 60, MaxDepthLevels, true);
     expect(bottom.rects.map((r) => r[1])).toEqual([0, 15, 23, 27, 29]);

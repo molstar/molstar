@@ -121,6 +121,19 @@ int getSampleLevel(const in vec2 coords, const in vec2 selfCoords) {
     return int(min(floor(log2(d / dLevelTexels)), float(uLevelCount)));
 }
 
+// the frame's cell of \`level\` (1 ..) at \`coords\`: whole texels of 2^level from the frame's first texel (uLevelOffset:
+// the target's in the frame), the whole ones of the frame and its band (uLevelBounds), as a whole render has them
+vec2 getLevelCell(const in vec2 coords, const in int level) {
+    float k = exp2(float(level));
+    vec2 cell = floor((coords * uTexSize + uLevelOffset) / k);
+    return clamp(cell, ceil(uLevelBounds.xy / k), floor(uLevelBounds.zw / k) - 1.0);
+}
+
+// the texel of the frame's \`cell\` of \`level\` in the pyramid (\`DepthLevels\`: its first the cell of the target's first)
+vec2 getLevelTexel(const in vec2 cell, const in int level) {
+    return cell - floor(uLevelOffset / exp2(float(level)));
+}
+
 #ifdef dFrameContext
     // the context's level of the pass's \`level\` (as wide in the frame), clamped to its pyramid
     int getContextLevel(const in int level) {
@@ -129,9 +142,12 @@ int getSampleLevel(const in vec2 coords, const in vec2 selfCoords) {
         return int(clamp(float(level + uContextLevelShift), 0.0, float(uContextLevelCount)));
     }
 
-    // whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level not the tile's own
+    // whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level's cell whose center is
+    // (the depth it holds)
     bool readsContext(const in vec2 coords, const in int level) {
-        return !isInTile(coords) || level > uOwnLevels;
+        if (level == 0) return !isInTile(coords);
+        float k = exp2(float(level));
+        return !isInTile(((getLevelCell(coords, level) + 0.5) * k - uLevelOffset) / uTexSize);
     }
 
     float getContextDepth(const in vec2 uv, const in int level) {
@@ -157,8 +173,8 @@ int getSampleLevel(const in vec2 coords, const in vec2 selfCoords) {
     #endif
 #endif
 
-// a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth); in a tile with the frame's
-// context, the context's past the tile or where the level is not the tile's own
+// a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a tile
+// with the frame's context, the context's past the tile
 float getSampleDepth(const in vec2 coords, const in vec2 selfCoords) {
     int level = getSampleLevel(coords, selfCoords);
     #ifdef dFrameContext
@@ -167,7 +183,7 @@ float getSampleDepth(const in vec2 coords, const in vec2 selfCoords) {
     if (level > 0) {
         vec4 rect;
         LEVEL_RECT(uLevelRects, level, rect);
-        return getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, coords * uTexSize / exp2(float(level))));
+        return getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
     }
     return getDepth(coords, 0);
 }
@@ -182,7 +198,7 @@ float getSampleDepth(const in vec2 coords, const in vec2 selfCoords) {
         if (level > 0) {
             vec4 rect;
             LEVEL_RECT(uLevelRects, level, rect);
-            return unpackRGBAToDepthWithAlpha(loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, coords * uTexSize / exp2(float(level))));
+            return unpackRGBAToDepthWithAlpha(loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
         }
         return getDepthTransparentWithAlpha(coords);
     }

@@ -51,11 +51,13 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   pass's `frameContext` while the tiles render; a frame's uv mapped to its). It states what stays in the tile
   (`contextReach`); `chainReach` with a budget counts that and lists it. SSAO, single and multi-scale: a sample within
   32 texels reads the full depth, a farther one a depth pyramid's level (`DepthLevels`) by its distance, in both
-  renders; a tile reads its own levels on whose grid its origin falls, the others and every level past the tile from the
-  context's pyramid as wide in the frame; its near samples, blur and upsampling stay in the tile. Why: whole and tiled
-  one computation, but for the context's texels being rendered at its scale rather than taken from the frame's; a far
-  sample reading a level, not the full depth, is what makes the context's coarser depth the same input. Shadows: a ray's
-  step past the tile reads the context's depth (`contextReach` 1). Illumination (a pass before the chain, its reach
+  renders; a level's cells are the frame's at any tile offset (whole texels of `2^j` from the frame's first,
+  `DepthLevels.plan`'s offset, one more a side; not the tiles aligned to the coarsest level, a level's texel more
+  overlap a side), so a tile reads its own levels, and the context's pyramid as wide in the frame for a cell whose
+  center is past the tile; its near samples, blur and upsampling stay in the tile. Why: whole and tiled one computation,
+  but for the context's texels being rendered at its scale rather than taken from the frame's; a far sample reading a
+  level, not the full depth, is what makes the context's coarser depth the same input. Shadows: a ray's step past the
+  tile reads the context's depth (`contextReach` 1). Illumination (a pass before the chain, its reach
   `illuminationReach`: a path of `bounces` rays, each `rayDistance` projected, and the denoise's ±6): a ray's step past
   the tile reads the context's tracing input (`FrameContext.trace`: the depth, colour, normal and thickness its hits
   read, copied after the context's one iteration), the denoise stays in the tile; its quality fixed by the iteration

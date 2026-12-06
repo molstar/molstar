@@ -140,6 +140,21 @@ fn getSampleLevel(coords: vec2<f32>, selfCoords: vec2<f32>) -> i32 {
     return min(i32(floor(log2(d / LevelTexels))), uObject.uLevelCount);
 }
 
+/**
+ * the frame's cell of \`level\` (1 ..) at \`coords\`: whole texels of 2^level from the frame's first texel (uLevelOffset: the
+ * target's in the frame), the whole ones of the frame and its band (uLevelBounds), as a whole render has them
+ */
+fn getLevelCell(coords: vec2<f32>, level: i32) -> vec2<f32> {
+    let k = exp2(f32(level));
+    let cell = floor((coords * uObject.uTexSize + uObject.uLevelOffset) / k);
+    return clamp(cell, ceil(uObject.uLevelBounds.xy / k), floor(uObject.uLevelBounds.zw / k) - 1.0);
+}
+
+/** the texel of the frame's \`cell\` of \`level\` in the pyramid (\`DepthLevels\`: its first the cell of the target's first) */
+fn getLevelTexel(cell: vec2<f32>, level: i32) -> vec2<f32> {
+    return cell - floor(uObject.uLevelOffset / exp2(f32(level)));
+}
+
 #if defined(dFrameContext)
     /** the context's level of the pass's \`level\` (as wide in the frame), clamped to its pyramid */
     fn getContextLevel(level: i32) -> i32 {
@@ -150,9 +165,16 @@ fn getSampleLevel(coords: vec2<f32>, selfCoords: vec2<f32>) -> i32 {
         return clamp(level + uObject.uContextLevelShift, 0, uObject.uContextLevelCount);
     }
 
-    /** whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level not the tile's own */
+    /**
+     * whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level's cell whose center is
+     * (the depth it holds)
+     */
     fn readsContext(coords: vec2<f32>, level: i32) -> bool {
-        return !isInTile(coords) || level > uObject.uOwnLevels;
+        if (level == 0) {
+            return !isInTile(coords);
+        }
+        let k = exp2(f32(level));
+        return !isInTile(((getLevelCell(coords, level) + 0.5) * k - uObject.uLevelOffset) / uObject.uTexSize);
     }
 
     fn getContextDepth(uv: vec2<f32>, level: i32) -> f32 {
@@ -177,8 +199,8 @@ fn getSampleLevel(coords: vec2<f32>, selfCoords: vec2<f32>) -> i32 {
 #endif
 
 /**
- * a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth); in a tile with the frame's
- * context, the context's past the tile or where the level is not the tile's own
+ * a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a tile
+ * with the frame's context, the context's past the tile
  */
 fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
     let level = getSampleLevel(coords, selfCoords);
@@ -188,7 +210,7 @@ fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
         }
     #endif
     if (level > 0) {
-        let t = coords * uObject.uTexSize / exp2(f32(level));
+        let t = getLevelTexel(getLevelCell(coords, level), level);
         return getLevelDepth(load_tDepthLevels(uObject.uLevelRects[level - 1], t));
     }
     return getDepth(coords, 0);
@@ -204,7 +226,7 @@ fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
             }
         #endif
         if (level > 0) {
-            let t = coords * uObject.uTexSize / exp2(f32(level));
+            let t = getLevelTexel(getLevelCell(coords, level), level);
             return unpackRGBAToDepthWithAlpha(load_tDepthLevelsTransparent(uObject.uLevelRects[level - 1], t));
         }
         return getDepthTransparentWithAlpha(coords);

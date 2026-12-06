@@ -26,10 +26,11 @@ export interface DepthLevelLayout {
 
 /**
  * A depth's pyramid in one texture (an atlas: a texture unit for every level), level `j` a texel of `2^j` texels of the
- * full depth, the texel nearest its center (`floor`: whole texels of `2^j` from the depth's first texel, so a part of
- * a frame whose origin falls on a level's grid has the frame's texels of it). The levels side by side in a row, from
- * the top-left on WebGPU, from the bottom-left on WebGL (`fromBottom`: where a target's texels start, its first row the
- * texture's). Level 0 is the depth itself, not in the atlas
+ * full depth, the frame's pixel at its center: its cells whole texels of `2^j` from the frame's first texel (`plan`'s
+ * `offset`, a tile's in its frame), so that a tile has the frame's cells of every level at any offset; a level holds
+ * one cell more a side than the depth's whole ones (a tile's first and last in part). The levels side by side in a row,
+ * from the top-left on WebGPU, from the bottom-left on WebGL (`fromBottom`: where a target's texels start, its first row
+ * the texture's). Level 0 is the depth itself, not in the atlas
  */
 export class DepthLevels {
   private readonly target: RenderTarget;
@@ -63,21 +64,22 @@ export class DepthLevels {
   }
 
   /**
-   * The levels of a `width` × `height` depth, at most `maxLevels`: while a level is at least 1 texel a side; in a row
-   * of the first level's height, each at the row's top (a target's first row: its top on WebGPU, its bottom on WebGL)
+   * The levels of a `width` × `height` depth, at most `maxLevels`: while a level has a whole cell a side, each the
+   * whole cells and one more (a tile's cells start at its offset's, `plan`); in a row of the first level's height, each
+   * at the row's top (a target's first row: its top on WebGPU, its bottom on WebGL)
    */
   static layout(width: number, height: number, maxLevels: number, fromBottom: boolean): DepthLevelLayout {
     const rects: [number, number, number, number][] = [];
     let x = 0;
-    const h1 = Math.max(1, Math.floor(height / 2));
+    const h1 = Math.floor(height / 2) + 1;
     for (let j = 1; j <= maxLevels; ++j) {
-      const w = Math.floor(width / 2 ** j);
-      const h = Math.floor(height / 2 ** j);
-      if (w < 1 || h < 1) break;
+      if (Math.floor(width / 2 ** j) < 1 || Math.floor(height / 2 ** j) < 1) break;
+      const w = Math.floor(width / 2 ** j) + 1;
+      const h = Math.floor(height / 2 ** j) + 1;
       rects.push([x, fromBottom ? h1 - h : 0, w, h]);
       x += w;
     }
-    return { width: Math.max(1, x), height: h1, rects };
+    return { width: Math.max(1, x), height: rects.length ? h1 : 1, rects };
   }
 
   /**
@@ -94,8 +96,13 @@ export class DepthLevels {
     this.target.setSize(this._layout.width, this._layout.height);
   }
 
-  /** Plans the levels' copies from `depth` (`width` × `height`, as `setSize`) */
-  plan(b: PassBuilder, depth: Texture) {
+  /**
+   * Plans the levels' copies from `depth` (`width` × `height`, as `setSize`), its first texel `offset` texels from the
+   * frame's (whole: a tile's in its frame, from the target's first texel; none for a whole frame): level `j`'s texel
+   * `i` the frame's cell `i + floor(offset / 2^j)`, the depth's pixel at its center (`pixelScale`: the depth's pixels
+   * a texel)
+   */
+  plan(b: PassBuilder, depth: Texture, offset: ArrayLike<number> = [0, 0], pixelScale = 1) {
     const { graphics } = this.targets;
     const copy = (this.copy ??= createCopyRenderable(graphics, createNullTexture(), this.packDepth));
     ValueCell.updateIfChanged(copy.values.tColor, depth);
@@ -103,15 +110,20 @@ export class DepthLevels {
     const { rects, height: atlasHeight } = this._layout;
     for (let j = 1; j <= rects.length; ++j) {
       const [x, y, w, h] = rects[j - 1];
-      // the level's texel i at the depth's (i + 0.5) * 2^j: the copy reads `(fragment + offset) / size`, the fragment's
+      // the level's texel i at the depth's (i + 0.5) * 2^j - (offset mod 2^j), the center of its cell in the frame, read
+      // at that pixel's center (`pixelScale`: the depth's pixels a texel; on a texels' boundary which one a nearest read
+      // takes is rounding, changed by the target's size): the copy reads `(fragment + offset) / size`, the fragment's
       // rows counted from the top on WebGPU (the viewport's y below is from the top on both)
       const top = this.fromBottom ? atlasHeight - y - h : y;
       if (b.drawing) {
+        const k = 2 ** j;
+        const sx = (0.5 / pixelScale - (((offset[0] % k) + k) % k)) / k;
+        const sy = (0.5 / pixelScale - (((offset[1] % k) + k) % k)) / k;
         ValueCell.update(
           copy.values.uTexSize,
-          Vec2.set(copy.values.uTexSize.ref.value, this.depthWidth / 2 ** j, this.depthHeight / 2 ** j),
+          Vec2.set(copy.values.uTexSize.ref.value, this.depthWidth / k, this.depthHeight / k),
         );
-        ValueCell.update(copy.values.uTexOffset, Vec2.set(copy.values.uTexOffset.ref.value, -x, -y));
+        ValueCell.update(copy.values.uTexOffset, Vec2.set(copy.values.uTexOffset.ref.value, sx - x, sy - y));
         graphics.setViewport(x, top, w, h);
         graphics.setScissor(x, top, w, h);
       }
