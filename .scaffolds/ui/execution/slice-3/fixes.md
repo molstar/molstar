@@ -2,7 +2,6 @@
 
 ## Open
 
-- `msui-list` named in Struct\*'s viewer and storybook and one extension, defined nowhere (slice-2's fold-back): STRUCT.
 
 ## Carried
 
@@ -21,3 +20,5 @@
 - A guide over the stage's tool button at 800 px (slice-1's novice pass): CARRIED (`93eb4b952`, the guides clear of
   the stage's chrome; played at GATE 2).
 - A band dragged by its title (slice-2's GATE 2): CARRIED (`3d9f133ef`, by its fold: a band has no title row).
+- `msui-list` in Struct\*'s viewer, storybook and the zenodo extension: STRUCT (`7b99c2b32`, with `msui-cut-editor`; the
+  viewer's class test).

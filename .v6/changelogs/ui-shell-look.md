@@ -105,3 +105,6 @@
   box or edge; the focus ring is on one row.
 - Docking: a band's view can be dragged by its fold button to any target a view's drag offers (a click still folds).
   The drag's guides keep clear of the stage's chrome (a tool's chip, the bottom row's chips) instead of lying over them.
+- Struct\* viewer: the canvas's atom and canvas menus are routes by kind on `@molstar/ui`'s context menus (an
+  extension adds rows to a kind); Escape's order is an escape ladder (the same order); `chordOfId` is gone from
+  `@molstar/struct-plugin/features/keys/keymap`: use `parseChord` from `@molstar/ui/commands/keys`.
