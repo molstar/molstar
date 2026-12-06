@@ -224,6 +224,20 @@ describe('find in the command menu', () => {
     expect(u.input().getAttribute('aria-label')).toBe('Command');
   });
 
+  it('entered by a prefix, Escape clears the query and keeps the prefix (still in find); then it closes the menu', () => {
+    const t = open();
+    t.type('/eta');
+    expect(t.options()).toHaveLength(4);
+    const e = t.key('Escape');
+    expect(e.defaultPrevented).toBe(true);
+    expect(t.input().value).toBe('/');
+    expect(t.input().getAttribute('aria-label')).toBe('Find');
+    expect(t.options()).toHaveLength(0);
+    expect(t.closed()).toBe(0);
+    t.key('Escape');
+    expect(t.closed()).toBe(1);
+  });
+
   it('ARIA: the box a combobox naming the highlighted option of its listbox, captions not options, no axe violation', async () => {
     vi.useRealTimers();
     const t = open();

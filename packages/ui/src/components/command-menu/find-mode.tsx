@@ -174,6 +174,8 @@ export function FindMode(props: FindModeProps) {
     find.pick(row.answer, row.source);
     props.onClose();
   };
+  /** The query a text asks (its prefix taken off). */
+  const queryOf = (t: string) => parseFind(sources, t, props.scope).query;
   const write = (t: string) => {
     text.set(t);
     if (props.byPrefix && props.onBack && !findSourceOf(sources, t)) return props.onBack(t);
@@ -212,12 +214,13 @@ export function FindMode(props: FindModeProps) {
           if (row?.kind !== 'answer' || !find.menu) return;
           e.preventDefault();
           openMenu(row, document.getElementById(optionId(row.index)));
-        } else if (e.key === 'Escape' && e.currentTarget.value) {
-          // the query cleared first; then Escape is the menu's
+        } else if (e.key === 'Escape' && queryOf(e.currentTarget.value)) {
+          // the query cleared first, a prefix kept (still in find); with no query, Escape is the menu's (commands §5.6)
           e.preventDefault();
           e.stopPropagation();
-          e.currentTarget.value = '';
-          write('');
+          const kept = findSourceOf(sources, e.currentTarget.value)?.prefix ?? '';
+          e.currentTarget.value = kept;
+          write(kept);
           settle();
         } else if (e.key === 'Backspace' && !e.currentTarget.value && props.onBack) {
           e.preventDefault();
