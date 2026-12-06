@@ -302,4 +302,122 @@ describe('the help view', () => {
     const note = p.container.querySelector('[aria-label="Shortcut conflicts"] [data-help-shadow]');
     expect(note?.textContent).toBe('→ runs Frame on the canvas, Next step elsewhere.');
   });
+
+  it('lists a key once with each context’s command under it, and the registered contexts’ captions', async () => {
+    const p = setup();
+    const space = { key: ' ' };
+    p.manager.register([
+      { id: 'play', title: 'Play', category: 'Playback', shortcut: space, run: () => ({}) },
+      {
+        id: 'rec.mark',
+        title: 'Mark the take',
+        category: 'Recording',
+        shortcut: space,
+        context: 'recording',
+        run: () => ({}),
+      },
+      {
+        id: 'edit.toggle',
+        title: 'Toggle the item',
+        category: 'Editing',
+        shortcut: space,
+        context: 'editing',
+        run: () => ({}),
+      },
+      {
+        id: 'rec.only',
+        title: 'Only while recording',
+        category: 'Recording',
+        shortcut: { key: 'o' },
+        context: 'recording',
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    // no context registered: its id, no captions
+    expect(p.row('Play · in recording: Mark the take · in editing: Toggle the item')).toBeTruthy();
+    expect(p.container.querySelector('[aria-label="Contexts"]')).toBeNull();
+    const off = p.manager.contexts.register([
+      { id: 'recording', title: 'Recording', caption: 'On while a take is being made' },
+      { id: 'editing', title: 'Editing' },
+    ]);
+    flush();
+    const text = p.commands().textContent ?? '';
+    expect(text).toContain('Play · in Recording: Mark the take · in Editing: Toggle the item');
+    expect(text.match(/Mark the take/g)).toHaveLength(1);
+    // a context's key no global command has: its own row, the area says its context
+    expect(p.row('Only while recording')?.closest('[data-help-area]')?.textContent).toContain(
+      'Recording · in Recording',
+    );
+    expect(p.container.querySelector('[aria-label="Contexts"]')?.textContent).toContain(
+      'On while a take is being made',
+    );
+    // the shadows say the context
+    const shadows = [...p.container.querySelectorAll('[data-help-shadow]')].map((n) => n.textContent);
+    expect(shadows).toContain('Space runs Mark the take in Recording, Play elsewhere.');
+    // changing keys: every command has its row
+    p.button(p.commands(), 'Change keys').click();
+    flush();
+    expect(p.row('Mark the take')).toBeTruthy();
+    off();
+    flush();
+    expect(p.container.querySelector('[aria-label="Contexts"]')).toBeNull();
+  });
+
+  it('folds a context’s command under the shared key only; its other keys stay in its own row', () => {
+    const p = setup();
+    p.manager.register([
+      { id: 'play', title: 'Play', category: 'Playback', shortcut: { key: ' ' }, run: () => ({}) },
+      { id: 'pause', title: 'Pause', category: 'Playback', shortcut: { key: 'p' }, run: () => ({}) },
+      { id: 'rec.mark', title: 'Mark', category: 'Recording', context: 'recording', run: () => ({}) },
+    ]);
+    p.manager.keymap.setApp({ 'rec.mark': [{ key: ' ' }, { key: 'm' }], pause: [{ key: 'p' }, { key: 'k' }] });
+    flush();
+    expect(p.row('Play · in recording: Mark')).toBeTruthy();
+    // M is listed, in Mark's own row (Space not again)
+    const mark = p.row('Mark');
+    expect(mark?.querySelector('dd')?.textContent).toBe('M');
+    // a global command with other keys names the shared one: K is not implied to mark
+    p.manager.register([
+      {
+        id: 'rec.cut',
+        title: 'Cut the take',
+        category: 'Recording',
+        context: 'recording',
+        shortcut: { key: 'k' },
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const pause = [...p.commands().querySelectorAll('[data-help-command="pause"] [data-help-in-context]')];
+    expect(pause.map((n) => n.textContent)).toEqual([' · in recording: Cut the take K']);
+  });
+
+  it('lists a key no global command has once, with each other context’s command under the first', () => {
+    const p = setup();
+    const space = { key: ' ' };
+    p.manager.register([
+      {
+        id: 'rec.mark',
+        title: 'Mark the take',
+        category: 'Recording',
+        shortcut: space,
+        context: 'recording',
+        run: () => ({}),
+      },
+      {
+        id: 'edit.toggle',
+        title: 'Toggle the item',
+        category: 'Editing',
+        shortcut: space,
+        context: 'editing',
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const text = p.commands().textContent ?? '';
+    expect(p.row('Mark the take · in editing: Toggle the item')).toBeTruthy();
+    expect(text.match(/Toggle the item/g)).toHaveLength(1);
+    expect(p.commands().querySelectorAll('[data-help-command="edit.toggle"]')).toHaveLength(0);
+  });
 });

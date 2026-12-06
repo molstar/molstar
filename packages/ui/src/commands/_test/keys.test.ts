@@ -7,9 +7,9 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { formatChord, keyHint } from '../keys.js';
+import { chordId, fieldKeepsChord, formatChord, keyHint, parseChord } from '../keys.js';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition } from '../types.js';
+import type { CommandDefinition, KeyChord } from '../types.js';
 
 interface Ctx {
   log: string[];
@@ -194,5 +194,131 @@ describe('chord display', () => {
     expect(keyHint('Meta+Z', true)).toBe('⌘Z');
     expect(keyHint('mod++', true)).toBe('⌘+');
     expect(keyHint('mod++', false)).toBe('Ctrl++');
+  });
+});
+
+describe('the chord rules (commands §6.1, §6.5)', () => {
+  // every chord the keymap's tests use, and the edge cases of an id: the plus key, a symbol, a named key, Shift alone
+  const chords: KeyChord[] = [
+    { key: 'x' },
+    { key: 'y' },
+    { key: 'z' },
+    { key: 'a' },
+    { key: 'b' },
+    { key: 'c' },
+    { key: 'j' },
+    { key: 'k' },
+    { key: '?' },
+    { key: '?', shift: true },
+    { key: 'ArrowRight' },
+    { key: 'ArrowLeft' },
+    { key: 'arrowleft', alt: true },
+    { key: 'K', mod: true },
+    { key: 'k', mod: true },
+    { key: 'q', mod: true },
+    { key: 'd', mod: true },
+    { key: 'a', alt: true },
+    { key: 'b', alt: true },
+    { key: 'j', alt: true },
+    { key: 'k', alt: true },
+    { key: 'l', alt: true },
+    { key: 'q', alt: true },
+    { key: 't', alt: true },
+    { key: ' ' },
+    { key: '+', mod: true },
+    { key: 'z', mod: true, shift: true },
+    { key: 'p', mod: true, alt: true, shift: true },
+    { key: 'Shift' },
+    { key: 'Escape' },
+  ];
+
+  it('parseChord is the inverse of chordId', () => {
+    for (const c of chords) {
+      const id = chordId(c);
+      expect(chordId(parseChord(id)), id).toBe(id);
+    }
+    expect(parseChord('mod+shift+z')).toEqual({ key: 'z', mod: true, shift: true });
+    expect(parseChord('mod++')).toEqual({ key: '+', mod: true });
+    expect(parseChord('alt+arrowleft')).toEqual({ key: 'arrowleft', alt: true });
+    expect(parseChord('shift')).toEqual({ key: 'shift' });
+  });
+
+  it('a text field keeps undo, redo, select all, copy, cut and paste; not elsewhere, not other chords', () => {
+    const input = field('input');
+    const div = document.createElement('div');
+    const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
+    for (const key of ['z', 'a', 'c', 'x', 'v'])
+      expect(fieldKeepsChord(at(input, { key, metaKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'z', metaKey: true, shiftKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'z', ctrlKey: true }), false)).toBe(true);
+    // the platform's other modifier, Alt, another letter, no modifier, not a text field
+    expect(fieldKeepsChord(at(input, { key: 'z', ctrlKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'z', metaKey: true, altKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 's', metaKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'z' }), true)).toBe(false);
+    expect(fieldKeepsChord(at(div, { key: 'z', metaKey: true }), true)).toBe(false);
+  });
+
+  it('keeps exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V; a select keeps none', () => {
+    const input = field('input');
+    const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
+    // redo: ⌘Y is not macOS's (⇧⌘Z is); Ctrl+Y elsewhere
+    expect(fieldKeepsChord(at(input, { key: 'y', metaKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'y', ctrlKey: true }), false)).toBe(true);
+    // Shift on anything but Z runs its command
+    for (const key of ['a', 'c', 'x', 'y'])
+      expect(fieldKeepsChord(at(input, { key, metaKey: true, shiftKey: true }), true), key).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'Z', metaKey: true, shiftKey: true }), true)).toBe(true);
+    const select = document.createElement('select');
+    document.body.append(select);
+    for (const key of ['z', 'a', 'c', 'x', 'v'])
+      expect(fieldKeepsChord(at(select, { key, metaKey: true }), true)).toBe(false);
+  });
+
+  it('⌘Z with a select focused runs undo; ⇧⌘A in a text field runs its command', async () => {
+    const context = new State<Ctx>({ log: [] });
+    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats: { get: () => undefined } });
+    const command = (id: string, shortcut: KeyChord): CommandDefinition<Ctx> => ({
+      id,
+      title: id,
+      category: 'History',
+      shortcut,
+      run: (_v, c) => {
+        c.log.push(id);
+        return {};
+      },
+    });
+    manager.register([
+      command('history.undo', { key: 'z', mod: true }),
+      command('pick.all', { key: 'a', mod: true, shift: true }),
+    ]);
+    const select = document.createElement('select');
+    document.body.append(select);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: select }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(manager.handleKey({ key: 'a', metaKey: true, shiftKey: true, target: field('input') }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(context.value.log).toEqual(['history.undo', 'pick.all']);
+  });
+
+  it('a command on an editing chord does not run from a text field, and runs elsewhere', async () => {
+    const context = new State<Ctx>({ log: [] });
+    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats: { get: () => undefined } });
+    manager.register([
+      {
+        id: 'history.undo',
+        title: 'Undo',
+        category: 'History',
+        shortcut: { key: 'z', mod: true },
+        run: (_v, c) => {
+          c.log.push('undo');
+          return {};
+        },
+      },
+    ]);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: field('textarea') }, true)).toBe(false);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: document.body }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(context.value.log).toEqual(['undo']);
   });
 });

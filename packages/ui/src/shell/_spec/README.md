@@ -468,8 +468,8 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
-  else the main area; then Expand, then a maximized pane. `overRung(shell)` gives the rung to an app's own Escape
-  ladder.
+  else the main area; then Expand, then a maximized pane (the shell's ladder, §4). With the focus on nothing (the body)
+  the rung is heard too, in the shell last used (§4). `overRung(shell)` gives the rung to an app's own Escape ladder.
 - **Motion** (styles §7.1; `followPlacements`, `motionOf`): only the placed view moves, after its placement is drawn: to
   or from `off` a cut, into or out of `over` a fade (`--msui-motion-base`), between `beside` and `replace` (or `beside`
   on another side) a slide from its side; under reduced motion a slide is a fade (and the tokens' durations are 0
@@ -1083,6 +1083,20 @@ person's.
   caller should not have to place the focus. A focused view that uses Escape itself (a box being drawn, a field
   mid-edit) claims it by marking its element `data-msui-escape="own"` while it does: no layer takes it then, the next
   Escape (the mark gone) closes the layer. Why: the innermost thing is the view's, not the card it is in.
+- **The Escape ladder** (`escapeLadder(root, rungs, { unfocused?, listen? })`, `commands/escape.ts`): after the
+  dismissal rule and a field's own Escape (an Escape default-prevented or claimed with `data-msui-escape="own"` is not
+  the ladder's), one Escape runs the first active rung of the app's order (`EscapeRung`: `id`, `title?`, `active()`,
+  `run()`) and stops; none active, the key goes on. `ladder.say` names the rung run for the status (`ran` its id). The
+  rungs are the app's (a draft, a tool, a view over the content, the selection); the shell gives `overRung(shell)`,
+  which an app places in its order. The shell's own ladder: the view over the content, then Expand, then a maximized
+  pane; it listens through `on` (`listen`), so a paused shell hears nothing. **With the focus on nothing** (the target
+  the body), an `unfocused` ladder hears Escape at the window (after every listener of the document) only when its root
+  is the one last used: the last press or focus on the page was inside it, and nothing outside every such root was
+  pressed or focused since (a press or focus on the host page clears it; keyboard only, before any use, none); then only
+  an `unfocused` first active rung runs. A press where the ladder `leaves` the body's keys gives them away (the shell:
+  the stage's canvas, `data-msui-stage-canvas`, whose app reads them, a tool's Escape first). Why: a control removed
+  under the focus leaves it on the body and what is over the content must still go, but a host page's Escape is never a
+  shell's, and two shells never both take it.
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).

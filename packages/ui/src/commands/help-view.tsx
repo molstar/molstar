@@ -13,7 +13,7 @@ import { Select } from '../components/select/select.js';
 import { type Child, For, Show, timeout } from '../dom/index.js';
 import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
 import { classes } from './_generated/help-view.module.css.js';
-import { chordFromEvent, chordKeys } from './keys.js';
+import { chordFromEvent, chordId, chordKeys } from './keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
 import type { CommandDefinition, KeyChord } from './types.js';
 
@@ -32,6 +32,10 @@ export interface HelpLabels {
   readonly shadow: (runs: string, scope: string, shadowed: readonly string[]) => string;
   /** A key scope as an area's heading says it after the area (undefined: global, nothing said). */
   readonly scope: (scope: string) => string | undefined;
+  /** A key context, by its title (`contexts.contextTitle`), as a row or an area's heading says it ("in Recording"). */
+  readonly inContext: (title: string) => string;
+  /** The section of the contexts an app registered, with their captions. */
+  readonly contexts: string;
   /** The input column's header of a bindings table. */
   readonly input: string;
   /** Nothing the search takes. */
@@ -69,6 +73,8 @@ export const DefaultHelpLabels: HelpLabels = {
   shadow: (runs, scope, shadowed) => ` runs ${runs} ${scope}, ${shadowed.join(' and ')} elsewhere.`,
   scope: (scope) =>
     scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`,
+  inContext: (title) => `in ${title}`,
+  contexts: 'Contexts',
   input: 'Input',
   noMatch: 'No key or command matches.',
   clearSearch: 'Clear the search',
@@ -147,7 +153,13 @@ export function HelpView(props: {
 }) {
   const l = { ...DefaultHelpLabels, ...props.labels };
   const model = props.keys;
-  const conflicts = derive([model.conflicts, model.shadows], (c, sh) =>
+  const contexts = model.manager.contexts;
+  const shownContexts = derive([contexts.registered, model.query], (list) => {
+    const taken = list.filter((c) => model.matches(`${c.title} ${c.caption ?? ''}`));
+    return taken.length ? taken : undefined;
+  });
+  // the contexts' titles too: a conflict and a shadow name them
+  const conflicts = derive([model.conflicts, model.shadows, model.manager.contexts.registered], (c, sh) =>
     c.length || sh.length ? { conflicts: c, shadows: sh } : undefined,
   );
   const recording = new KeyedSelector(model.recording);
@@ -191,7 +203,7 @@ export function HelpView(props: {
                   <Keys input={chordKeys(x.chord)} />
                   {l.conflict(
                     x.commands.map((c) => c.title),
-                    x.scope === 'global' ? undefined : x.scope,
+                    x.context ? contexts.contextTitle(x.context) : x.scope === 'global' ? undefined : x.scope,
                   )}
                 </p>
               ))}
@@ -200,7 +212,7 @@ export function HelpView(props: {
                   <Keys input={chordKeys(x.chord)} />
                   {l.shadow(
                     x.runs.title,
-                    l.scope(x.scope) ?? x.scope,
+                    x.context ? l.inContext(contexts.contextTitle(x.context)) : (l.scope(x.scope) ?? x.scope),
                     x.shadowed.map((c) => c.title),
                   )}
                 </p>
@@ -230,6 +242,21 @@ export function HelpView(props: {
         {(group) => <Group title={group.title} bindings={group.bindings} or={l.or} />}
       </For>
       <Show when={everywhere}>{(g) => <Group title={g.title} bindings={g.bindings} or={l.or} />}</Show>
+      <Show when={shownContexts}>
+        {(list) => (
+          <section class={classes.group} aria-label={l.contexts}>
+            <ViewHeading>{l.contexts}</ViewHeading>
+            <dl class={classes.list}>
+              {list.map((c) => (
+                <div class={`msui-row msui-row-plain ${classes.row}`} data-help-context={c.id}>
+                  <dt class={classes.action}>{c.title}</dt>
+                  <dd class={`${classes.input} ${classes.or}`}>{c.caption ?? ''}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+      </Show>
       <section class={classes.group} aria-label={l.commands} hidden={derive(commandsShown, (c) => !c)}>
         <div class={classes.headingRow}>
           <ViewHeading>{l.commands}</ViewHeading>
@@ -281,12 +308,18 @@ function Area(props: {
   labels: HelpLabels;
 }) {
   const { area, labels: l } = props;
-  const scope = l.scope(area.scope);
+  const scoped = l.scope(area.scope);
+  const contexts = props.model.manager.contexts;
+  // its context's title as the app registers it, as it changes
+  const scope = derive(contexts.registered, () => {
+    const inContext = area.context ? l.inContext(contexts.contextTitle(area.context)) : undefined;
+    return scoped && inContext ? `${scoped} · ${inContext}` : (scoped ?? inContext);
+  });
   return (
     <div class={classes.area} data-help-area={area.id}>
       <p class={classes.areaTitle}>
         {area.title}
-        {scope ? <span class={classes.or}>{` · ${scope}`}</span> : null}
+        <Show when={scope}>{(text) => <span class={classes.or}>{` · ${text}`}</span>}</Show>
       </p>
       <dl class={classes.list}>
         {area.commands.map((c) => (
@@ -306,14 +339,42 @@ function CommandKeys(props: {
 }) {
   const { model, command: c, labels: l } = props;
   const keymap = model.manager.keymap;
-  const state = derive([keymap.layers, model.remapped], (_, remapped) => ({
-    chords: model.manager.shortcuts(c),
+  // its own keys: those listed under another command are not (commands §6.6)
+  const state = derive([keymap.layers, model.remapped, model.inContexts], (_, remapped) => ({
+    chords: model.shownKeys(c),
     remapped: remapped.has(c.id),
   }));
   const chords = derive(state, (s) => (s.chords.length ? s.chords : undefined));
+  const contexts = model.manager.contexts;
+  // the contexts' commands on its key, under it (commands §6.6: a key listed once)
+  const under = derive(model.inContexts, (m) => m.get(c.id));
   return (
     <div class={`msui-row msui-row-plain ${classes.row}`} data-help-command={c.id}>
-      <dt class={classes.action}>{c.title}</dt>
+      <dt class={classes.action}>
+        {c.title}
+        <Show when={under}>
+          {(list) => (
+            <>
+              {list.map((x) => {
+                // the key named when the row has others: none of them is implied to work in the context
+                const own = model.shownKeys(c);
+                const named = own.length > 1 || (own.length === 1 && chordId(own[0]) !== chordId(x.chord));
+                return (
+                  <span class={classes.or} data-help-in-context={x.context}>
+                    {` · ${l.inContext(contexts.contextTitle(x.context))}: ${x.command.title}`}
+                    {named ? (
+                      <>
+                        {' '}
+                        <Keys input={chordKeys(x.chord)} />
+                      </>
+                    ) : null}
+                  </span>
+                );
+              })}
+            </>
+          )}
+        </Show>
+      </dt>
       <dd class={classes.input}>
         <Show
           when={derive(props.recording, (r) => (r ? true : undefined))}

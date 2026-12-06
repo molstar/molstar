@@ -21,6 +21,8 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 | `sentence.ts`          | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
 | `tail.ts`              | reading the words typed after an alias (§3.6)                                               |
 | `keys.ts`, `keymap.ts` | chords, the keymap's layers, the per-key index (§6)                                         |
+| `contexts.ts`          | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
+| `escape.ts`            | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
 | `items.ts`             | `commandItem`, `commandItems` (§7)                                                          |
 | `keys-model.ts`        | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
 | `help-view.tsx`        | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
@@ -542,21 +544,37 @@ The keys for what is active (the list's, or the sentence's), as caps.
 
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
-- Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run; a control that
-  steps with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or
-  digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken.
-- **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap. A
-  keydown looks up its key and code, and reads the target and its path only when a command is on that key; it allocates
-  no list. Whether a lazy contribution is stale is a count the registry keeps, not a walk of them. Why: every keydown in
-  the app comes here.
+- Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run, and the field
+  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, no other modifier; a `<select>`
+  keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control
+  that steps with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter
+  or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not
+  taken. Why public: two apps had copies of the field rule.
+- **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
+  each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
+  per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on
+  that key, and reads the active contexts once; the hit is the index's entry. It allocates nothing warm
+  (`contexts.quick.ts`). Whether a lazy contribution is stale is a count the registry keeps, not a walk of them. Why:
+  every keydown in the app comes here.
 
 ### 6.2 Scopes
 
 `scope` on a command: `global` (the default) works anywhere; a scope id works only while the key's target is inside an
-element with that `data-msui-scope` (`ScopeAttribute`; read from the composed path, across shadow roots). Among commands
-on one key the nearest scope comes first, global last, then the first registered; the first that can run takes it, else
-the nearest is refused. Why: a key can mean one thing in a panel and another elsewhere, and a scoped command that cannot
-run never swallows the global one.
+element with that `data-msui-scope` (`ScopeAttribute`; read from the composed path, across shadow roots).
+
+**Contexts**: a name the app turns on (`manager.contexts`, `KeyContexts`: `enter(id)` returns the leave, `active` the
+active ones, the last entered first; one entered twice is active once and leaves at its last leave, keeping its place).
+`context` on a command makes its key work only while that context is active. Why not a DOM scope: a context is not a
+place; a key pressed over a panel still means the mode's. Why no expression language: a name on and off covers it, an
+expression is the command's own `when`.
+
+**Resolution**, among the commands on one key: element scopes nearest first, then contexts as `active` lists them,
+global last, then the first registered. The first that can run takes it. A context's command that cannot run holds its
+rank unless it `yields`: no later rank takes the key, but another command of its context that can run does; none can, it
+is refused (a chord taken, `blocked`; a plain key left); a scoped or global one always hands on, and none taking it, the
+nearest is refused. The status says only what ran. Why yield off by default: a context's key silently running the global
+one surprises. Why scopes always hand on: a scoped command that cannot run never swallows the global one. A context left
+while its key is held changes nothing until the next keydown.
 
 ### 6.3 The keymap
 
@@ -571,10 +589,11 @@ command: a command names its everyday key, an app or the person adds the rest.
 
 ### 6.4 Conflicts
 
-`keymap.conflicts(commands)`: commands on one key in one scope, each key of a command apart, the one that runs first
-(registration order); a scoped one over a global one is not a conflict. `sharing(id, chord, commands)`: what a remap
-would collide with. `shadows(commands)`: a scoped command's key a global one has too (inside the scope the scoped one
-runs first): not a conflict, said under the conflicts. Help names the one that runs ("only the first that can run takes
+`keymap.conflicts(commands)`: commands on one key in one scope and context, each key of a command apart, the one that
+runs first (registration order); a scoped or a context's one over a global one is not a conflict.
+`sharing(id, chord, commands)`: what a remap would collide with (same scope and context). `shadows(commands)`: a scoped
+command's key a global one has too (inside the scope the scoped one runs first), or a context's (`context` set: while it
+is active): not a conflict, said under the conflicts. Help names the one that runs ("only the first that can run takes
 it").
 
 ### 6.5 Chords
@@ -584,16 +603,21 @@ platform, `chordId` compares them (a symbol's Shift is part of it). **The platfo
 from the browser by core's `isApplePlatform` (false outside a browser) and settable by a host (tests, a forced
 platform); every default `mac` reads it. Why: one detection for the whole UI, in core with the other browser checks.
 `ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere).
+`parseChord(id)` is `chordId`'s inverse (`mod+shift+z`, `mod++`): an app storing keys by id reads them back with it. Why
+public: two apps had copies.
 
 ### 6.6 Help and changing keys
 
 `KeysModel(manager, { labels?, edits? })` (DOM-free): `listed` (commands with a key, those the person remapped or
-cleared, the one being recorded), `areas` (the listed ones the search takes, by category and key scope, in the order of
-their first command), `query` and `matches(text)` (the search), `conflicts`, `keyless`; `setEditing`,
-`record(id, mode?)` (`change` replaces the command's keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`,
-`reset`, `resetAll`, and `said`: what the last change did (with what a new key now shares), in `KeysLabels`' words. The
-same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region is told and says it again
-(Reset all twice). Why a model: an agent or a test changes keys as the view does.
+cleared, the one being recorded), `areas` (the listed ones the search takes, by category, key scope and context, in the
+order of their first command), `inContexts` (a key listed once: by a global command, or for a key no global command has
+its first context's command, the contexts' commands on one of its keys, listed under it by that key only, the command's
+other keys left in its own row, `shownKeys(c)`; none while changing keys, when every command has its row), `query` and
+`matches(text)` (the search), `conflicts`, `keyless`; `setEditing`, `record(id, mode?)` (`change` replaces the command's
+keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`, `reset`, `resetAll`, and `said`: what the last change did
+(with what a new key now shares), in `KeysLabels`' words. The same text again toggles a trailing no-break space (as
+`StatusModel.spoken`), so a live region is told and says it again (Reset all twice). Why a model: an agent or a test
+changes keys as the view does.
 
 - **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
   `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app
@@ -614,13 +638,18 @@ built over the app's manager with its `KeysLabels`, so what a change says is rel
 first, the app's `intro` (shown while the search is blank, or as `introMatches` says), its bindings as tables by mode
 (`InputBindingTable`: an input per row, a column per mode, a dash where it does nothing; a gesture whose meaning follows
 the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
-area's caption with its scope ("Camera · on the canvas"), each key a cap, "or" between several. Tables and groups may be
-states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear the search.
-"Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it leaves, and
-leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region. "Give a key to…"
-is controlled: it names the keyless command while it is recorded, its placeholder again after a key is taken or the
-recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a view's body is
-the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
+area's caption with its scope ("Camera · on the canvas") or its context ("Recording · in Recording"), each key a cap,
+"or" between several; a global command's row names the contexts' commands on its key ("Play · in Recording: Mark the
+take"), the shared key named when the row has others (none of them implied to work in the context), each context by
+`manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app registers
+(`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
+groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
+the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
+leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region.
+"Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
+taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
+view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
+`keys.query`).
 
 ## 7. Menus and buttons by command id
 
