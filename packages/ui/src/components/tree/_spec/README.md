@@ -34,9 +34,9 @@ comments cite its sections (`tree §3`).
   Shift+Enter adds it, and it never opens it (opening, a layer's focus of the camera and the surroundings, stays the
   double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10 and the menu
   key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's (`fromPointer`), or
-  the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks after a wait); Mod+A and
-  Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected goes on
-  to the next rung (keys K2); a single pick's tree takes neither (below).
+  the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks after a wait); Mod+A
+  and Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected
+  goes on to the next rung (keys K2); a single pick's tree takes neither (below).
 - **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
   moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only, found
   by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the
@@ -55,10 +55,10 @@ comments cite its sections (`tree §3`).
   `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes
   nothing): a single selection, drawn and pressed as any, but it takes no list key (Mod+A and Escape reach what handled
-  them before: a layer list's own Escape unpicks, the State tree's and the kinemage panel's go on untouched) and its tree has
-  no `aria-multiselectable`. Why: one grammar in every list, a canvas, a band and two lists sharing one selection
-  (menus and selection M2); a single pick is its smallest case, not a second API, and moving a host onto it changes none
-  of its keys.
+  them before: a layer list's own Escape unpicks, the State tree's and the kinemage panel's go on untouched) and its
+  tree has no `aria-multiselectable`. Why: one grammar in every list, a canvas, a band and two lists sharing one
+  selection (menus and selection M2); a single pick is its smallest case, not a second API, and moving a host onto it
+  changes none of its keys.
 - **How it is drawn** (styles §8.5): a member takes the selected fill and nothing else (no box, edge or border); members
   next to each other among the rows as shown are one block, their fills meeting with the corners squared where they
   meet: each member's place in its run is written on it (`data-block`: first, middle, last; none alone) from the rows,
@@ -134,8 +134,8 @@ Opening or closing a node by hand (its chevron, Right, Left) plays the fold; eve
 A row whose content comes from a check (a service's answer, a lazily loaded part) follows one rule, whatever the view.
 
 - **What can be known cheaply is never offered.** A row whose applicability follows from what is already at hand (the
-  entry's source and kind: an entry from a local file has no remote history) is not in the tree at all; its `when` reads only
-  that. Why: a row offered and then taken away is a promise broken.
+  entry's source and kind: an entry from a local file has no remote history) is not in the tree at all; its `when` reads
+  only that. Why: a row offered and then taken away is a promise broken.
 - **A runtime answer never removes the row.** What only running tells (the service lists nothing, a read is refused, the
   loaded part finds the document not covered) leaves the row where it was, `muted`, its reason its description ("Not
   available: this source has no history for this entry"), its actions (Open, the eye) disabled with the same reason as

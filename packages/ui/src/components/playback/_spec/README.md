@@ -21,10 +21,10 @@ story's scenes, a structure's models, a spin) is the app's.
   previous the last; `goTo` holds to the steps and ignores NaN.
 - **Timed** (`TimelineModel` with a `duration` in seconds: `time`, `step`) and **counted** (with a `count` of frames:
   `index`, 0-based): `seek` to a time or a frame, playing, toggle play; `periodic`: past the end to the start.
-- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live feed, a
-  stream). Play and pause, how long it ran (`elapsed`, s) and/or how far (`steps`), an optional `restart`, `stepOnce`
-  (one step while paused). No scrubber, nothing to seek, no end. Why: not every playback has a length, and a scrubber
-  over an unknown end lies.
+- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live feed, a stream).
+  Play and pause, how long it ran (`elapsed`, s) and/or how far (`steps`), an optional `restart`, `stepOnce` (one step
+  while paused). No scrubber, nothing to seek, no end. Why: not every playback has a length, and a scrubber over an
+  unknown end lies.
 - Any kind may offer a `speed` from a few `speeds` (`setSpeed`). `timelineKind` decides by the fields present, a
   `duration` first; the kind of a model never changes.
 

@@ -297,8 +297,8 @@ Things that belong together visually share a column; each column is a token, so 
 - **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
   painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
   `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
-  tile; nothing above it moves. Every strip with a Uniform choice does so (a layer list's quick section; a selection's Color).
-  Why the second press: picking Uniform is a choice of theme as any tile's, its color the next step (the author,
+  tile; nothing above it moves. Every strip with a Uniform choice does so (a layer list's quick section; a selection's
+  Color). Why the second press: picking Uniform is a choice of theme as any tile's, its color the next step (the author,
   2026-11-26). Why: a uniform color picked from the strip then had to be found again in the form to change it (the
   author: "the "uniform" color should likely get a color picker popup when clicked? so it can be adjusted in place?").
 
@@ -404,8 +404,8 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
 - The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
-  view's `kind` (what the title names: "Style" under "Layer") follows it, sm, regular, muted, whole; a header
-  under 240 px drops it before the title fades (the title is what the view is for).
+  view's `kind` (what the title names: "Style" under "Layer") follows it, sm, regular, muted, whole; a header under 240
+  px drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
   picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
@@ -433,9 +433,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
   says it twice and costs a line. `SettingsView` and the forms apply it.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
-  layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start);
-  any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's share,
-  half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
+  layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's
+  start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's
+  share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
   container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
   part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel keeps the ratio;
   the divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a
@@ -628,5 +628,5 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   last row (tree §1).
 - **A resize bar's double-click** fits its pane to its content (a band's panel, the side panel): shell §3.3.
 - **Sticky search**: a view toolbar leading with a field, first in a scrolling view body (Settings' search), stays at
-  the top while the content scrolls under it, on the view's surface. A layer list's search and the State tree's filter sit
-  above their own scrolling trees and stay already.
+  the top while the content scrolls under it, on the view's surface. A layer list's search and the State tree's filter
+  sit above their own scrolling trees and stay already.
