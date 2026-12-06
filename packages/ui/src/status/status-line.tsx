@@ -46,7 +46,21 @@ export interface StatusLabels {
   clearTip: string;
   /** A task's progress as a share done (0..100), and while it is indeterminate. */
   progress: (percent: number) => string;
+  /** The selection bar's words for a count, when the app gives none (`SelectionBar`'s `label`): "3 items". */
+  count: (n: number) => string;
+  /** The selection bar's name (its toolbar). */
+  selection: string;
+  /** The selection bar's words: their tooltip (a press runs the app's `focus`). */
+  focus: string;
+  /** The selection bar's ✕. */
+  clearSelection: string;
+  /** A Narrow to button, by its kind's words. */
+  narrowTo: (kind: string) => string;
+  /** The selection bar's ⋯ (the selection's menu). */
+  moreSelection: string;
 }
+
+const EnglishPlural = new Intl.PluralRules('en');
 
 export const DefaultStatusLabels: StatusLabels = {
   showProblems: 'Show the problems in the log',
@@ -56,6 +70,12 @@ export const DefaultStatusLabels: StatusLabels = {
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
   progress: (p) => `${p} %`,
+  count: (n) => `${n} ${EnglishPlural.select(n) === 'one' ? 'item' : 'items'}`,
+  selection: 'Selection',
+  focus: 'Focus the selection',
+  clearSelection: 'Clear the selection',
+  narrowTo: (kind) => `Narrow to ${kind}`,
+  moreSelection: 'More for the selection',
 };
 
 export interface StatusLineProps {

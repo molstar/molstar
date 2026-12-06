@@ -430,10 +430,10 @@ the host and an agent reach it.
 ## 5. The command menu
 
 `components/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
-`sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `types.ts` the
-props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`, `anchor?`, `prefixes?`, `assistant?`,
-`help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`. `CommandButton` is in `components/button/command-button.tsx`
-(§7's rules, as a button).
+`sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
+`find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
+`anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
+`CommandButton` is in `components/button/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
@@ -537,6 +537,37 @@ the footer says which.
 ### 5.5 Footer
 
 The keys for what is active (the list's, or the sentence's), as caps.
+
+### 5.6 Find
+
+- **Find sources** (`find?: CommandMenuFind`: `sources`, `pick(answer, source)`, `menu?(answer, anchor, source)`,
+  `labels?`): a `FindSource` is `{ id, title, prefix?, hint?, check?(query), search(query, signal) }`; the search is the
+  app's and answers one `FindGroup` (`{ id?, title?, answers }`) or several, sync or a promise; a `FindAnswer` is
+  `{ id, label, detail?, icon? }`. Why the app's: what a thing is and how a query reads (a name, a query language) are
+  its.
+- **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
+  the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
+  still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
+  source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`) in the
+  danger ink, the box's `aria-describedby`; a parse error runs no search.
+- **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
+  included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
+  the other could never be reached.
+- **Each source on its own**: a search that throws or rejects shows its message under that source's caption, in the
+  danger ink, and the other sources' answers stay. Why: one source down (offline, not built) must not blank the others.
+- **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
+  with its count; a group shows `FindMostRows` (8) rows, then a **Show all N** row that shows it whole, the highlight
+  staying at its place. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
+  captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter while this query's
+  search runs waits for it and picks its first answer (none: nothing), never an answer to the query before. A row's menu
+  (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
+  right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
+- **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
+  one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
+  own `AbortError`, a timeout, is that source's failure). While a promise runs the polite status says
+  `labels.searching`, then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in
+  find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the
+  list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
 
 ## 6. Keys
 

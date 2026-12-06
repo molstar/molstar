@@ -12,6 +12,7 @@ import type { CommandManager } from '../../commands/manager.js';
 import type { FieldChoices } from '../../commands/sentence.js';
 import type { CommandDefinition, CommandMenuPrefix } from '../../commands/types.js';
 import type { Child } from '../../dom/index.js';
+import type { CommandMenuFind } from './find.js';
 
 export interface CommandMenuProps {
   manager: CommandManager<any>;
@@ -63,6 +64,10 @@ export interface CommandMenuProps {
   forms?: Readonly<Record<string, CommandFormView>>;
   /** Field editors by format name (commands §5.4): drawn in place of the choices while a field of that format is active. */
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
+  /** Find sources and what their rows do (commands §5.6): a find mode by a source's prefix, or `findMode`. */
+  find?: CommandMenuFind<any>;
+  /** Opens in find mode (needs `find`): every source (`true`), or one by id; `initial` its query. */
+  findMode?: true | string;
 }
 
 /** What a command's own form and a field editor get: the invocation to edit, and the input's keys first. */

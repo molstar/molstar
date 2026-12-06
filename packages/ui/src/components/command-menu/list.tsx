@@ -35,6 +35,7 @@ import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { keepRows } from '../virtual-list/virtual-list.js';
 import { classes } from './_generated/command-menu.module.css.js';
+import { findSourceOf, type FindSource } from './find.js';
 import { Footer } from './footer.js';
 import { CommandRow, GroupRow, ItemRow, type Pickable, type Row, RowPx, rowKey, sameRow } from './rows.js';
 import type { CommandMenuAssistant, CommandMenuProps } from './types.js';
@@ -42,7 +43,13 @@ import type { CommandMenuAssistant, CommandMenuProps } from './types.js';
 /** Rows rendered at first, and added at a time as the list scrolls or the highlight goes past them. */
 const Screenful = 24;
 
-export function ListMode(props: CommandMenuProps & { onPropose(words: string): void }) {
+export function ListMode(
+  props: CommandMenuProps & {
+    onPropose(words: string): void;
+    /** A find source's prefix typed (commands §5.6): the menu goes to its find mode with the text. */
+    onFind?(source: FindSource<any>, text: string): void;
+  },
+) {
   const { manager } = props;
   const text = state(props.initial ?? '');
   // What the list is filtered by: the typed text, once a frame (dom §3); the input shows each key.
@@ -247,6 +254,9 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
       autocomplete="off"
       spellcheck={false}
       onInput={(e) => {
+        const typed = e.currentTarget.value;
+        const source = props.find ? findSourceOf(props.find.sources, typed) : undefined;
+        if (source && props.onFind) return props.onFind(source, typed);
         text.set(e.currentTarget.value);
         query.offer(e.currentTarget.value);
         highlight.set(0);

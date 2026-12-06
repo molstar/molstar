@@ -59,6 +59,8 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   the pick is unchanged. Why: a step index off by one from a shorter path is ordinary, a `NaN` is a bug to surface. The
   level becomes the step's, so the next pick lands at the depth the person left. `clear()` drops the pick and keeps the
   level.
+- **Drawn as a breadcrumb** (`components/breadcrumb`, its own spec): the steps up to `at`, a step's button picking at
+  that depth; the path model draws nothing.
 - **It never writes a selection**: it holds none; `value` (a `ReadonlyState`, told on a pick, a clear, a move taken) is
   read by the app, which writes its selection from `step` through its own command. Why: one owner of the selection (§1).
 
