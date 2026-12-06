@@ -12,6 +12,16 @@ import { held } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/button.module.css.js';
 
+/**
+ * The `data-*` attributes an app gives a part (a test id, a key for its own delegation), to pass on to its element: each
+ * written as an attribute, a reactive one followed, `undefined` removing it (the JSX runtime's attribute binding).
+ */
+function dataAttributes(props: object): Record<`data-${string}`, MaybeReactive<string | undefined>> {
+  const out: Record<string, MaybeReactive<string | undefined>> = {};
+  for (const key in props) if (key.startsWith('data-')) out[key] = (props as Record<string, never>)[key];
+  return out;
+}
+
 export interface ButtonProps {
   /** A state switches it in place (the button stays, so the focus does). */
   variant?: MaybeReactive<'default' | 'primary' | 'ghost' | 'danger'>;
@@ -66,6 +76,11 @@ export interface ButtonProps {
   block?: boolean;
   class?: string;
   onClick?: (e: MouseEvent) => void;
+  /**
+   * The app's `data-*` attributes (a test id, a key for its own delegation): written on the button, a reactive one followed, `undefined`
+   * removing it. The button's own (`data-tip`, `data-icon-only`, `data-row-state`) stay its.
+   */
+  [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }
 
 export function Button(props: ButtonProps) {
@@ -105,6 +120,7 @@ export function Button(props: ButtonProps) {
     .join(' ');
   return (
     <button
+      {...dataAttributes(props)}
       type="button"
       class={className}
       classList={
@@ -171,6 +187,8 @@ export interface OverlayButtonProps {
   style?: MaybeReactive<string>;
   class?: string;
   onClick?: (e: MouseEvent) => void;
+  /** The app's `data-*` attributes, as `Button`'s: written, a reactive one followed, `undefined` removing it. */
+  [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }
 
 /**
@@ -181,6 +199,7 @@ export interface OverlayButtonProps {
 export function OverlayButton(props: OverlayButtonProps) {
   return (
     <button
+      {...dataAttributes(props)}
       type="button"
       class={[classes.overlay, props.class ?? ''].filter(Boolean).join(' ')}
       style={props.style}
@@ -226,6 +245,11 @@ export interface ToolbarAction {
   /** The first of a group: a gap before it where the toolbar has room. */
   readonly groupStart?: boolean;
   run(e: MouseEvent): void;
+  /**
+   * The app's `data-*` attributes on its button, as `Button`'s: written, a reactive one followed, `undefined` removing
+   * it. `data-action` is the toolbar's (the action's `id`).
+   */
+  readonly [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }
 
 /**
@@ -254,6 +278,7 @@ export function ActionToolbar(props: {
       {props.actions.map((a) => {
         const el = (
           <Button
+            {...dataAttributes(a)}
             size="sm"
             icon={a.menu ? undefined : a.icon}
             title={a.tip ?? a.label}
