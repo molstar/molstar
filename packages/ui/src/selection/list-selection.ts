@@ -102,13 +102,13 @@ export class ListSelection<K> {
 
   /**
    * A press on the row of `key` to its call (selection §1): Shift extends, the platform's Mod toggles, else a click.
-   * Not taken (false): a button other than the primary, and ⌃ on a Mac (the context menu's).
+   * Not taken (false): a button other than the primary, and any press with ⌃ on a Mac, whatever else is held (macOS
+   * opens the context menu on it).
    */
   fromPointer(e: PointerLike, key: K, mac = isMac()): boolean {
-    if ((e.button ?? 0) !== 0) return false;
+    if ((e.button ?? 0) !== 0 || (mac && e.ctrlKey)) return false;
     if (e.shiftKey) this.extend(key);
     else if (mac ? e.metaKey : e.ctrlKey) this.toggle(key);
-    else if (mac && e.ctrlKey) return false;
     else this.click(key);
     return true;
   }

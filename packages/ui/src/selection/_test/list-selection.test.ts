@@ -188,6 +188,19 @@ describe('fromPointer and fromKey', () => {
         expect(sel()).not.toContain('source/main.ts');
       });
 
+      it('any ⌃-press on a Mac is the context menu’s, with Shift or ⌘ too; elsewhere Ctrl is Mod', () => {
+        const { list, sel } = app();
+        list.click('docs/notes.txt');
+        const ctrlShift = list.fromPointer({ button: 0, ctrlKey: true, shiftKey: true }, 'docs/todo.txt', mac);
+        expect(ctrlShift).toBe(!mac);
+        expect(sel()).toEqual(mac ? ['docs/notes.txt'] : ['docs/notes.txt', 'docs/plan.txt', 'docs/todo.txt']);
+        list.click('docs/notes.txt');
+        const ctrlMeta = list.fromPointer({ button: 0, ctrlKey: true, metaKey: true }, 'docs/plan.txt', mac);
+        expect(ctrlMeta).toBe(!mac);
+        // elsewhere Ctrl is Mod (⊞ is no modifier): a toggle
+        expect(sel()).toEqual(mac ? ['docs/notes.txt'] : ['docs/notes.txt', 'docs/plan.txt']);
+      });
+
       it('Mod+A selects the shown rows, Escape clears and then goes on', () => {
         const { list, sel } = app();
         expect(list.fromKey({ key: 'a', ...mod, target: row }, mac)).toBe(true);
