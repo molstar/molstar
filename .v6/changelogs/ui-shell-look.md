@@ -87,3 +87,7 @@
 - Selection: `ListSelection`, one selection grammar for every list over the app's own selection (click, Mod to toggle,
   Shift for a range from an anchor, Mod+A, Escape; a Mac's ⌃-press left to the context menu), and `PickPath`, a pick
   that widens and narrows along a path with no second click.
+- Keys: a command can work only in a context the app turns on (`manager.contexts.enter`, a command's `context`, and
+  `yields` to hand a key it cannot run to the next); Help lists a key once with each context's command. Escape is a
+  ladder (`escapeLadder`), and with the focus on the page it reaches only the shell last used. `parseChord` and
+  `fieldKeepsChord` are public; a text field keeps undo, redo, select all and the clipboard chords.

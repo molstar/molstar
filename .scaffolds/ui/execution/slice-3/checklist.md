@@ -5,7 +5,7 @@
 
 <!-- Stage 1: the models -->
 - [x] **SELECTION** (`briefs/selection.md`, strong) `ListSelection` over a port, `fromPointer`, `fromKey`; `PickPath`; the `selection/` folder and its `_spec`; the quick perf case (`80180607a`)
-- [ ] **KEYS** (`briefs/keys.md`, strong) contexts, `yields`, conflicts and shadows, Help's rows; `escapeLadder` with the `over` rung and Escape before focus; `parseChord`, `fieldKeepsChord`; the keys mock deleted after its twins are ported
+- [x] **KEYS** (`briefs/keys.md`, strong) contexts, `yields`, conflicts and shadows, Help's rows; `escapeLadder` with the `over` rung and Escape before focus; `parseChord`, `fieldKeepsChord`; the keys mock deleted after its twins are ported (`a7c58cb6b`)
 - [ ] GATE 1: the models' API read against M2, M5, K1–K3
 
 <!-- Stage 2: what is drawn -->

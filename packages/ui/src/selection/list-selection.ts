@@ -8,7 +8,7 @@
 // the person did to it. DOM-free: an event is anything with the fields read.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { chordMatches, isMac, type KeyEventLike } from '../commands/keys.js';
+import { chordMatches, isMac, type KeyEventLike, typesText } from '../commands/keys.js';
 import type { KeyChord } from '../commands/types.js';
 
 /** The app's selection, as a list sees it (selection §1): read, replaced whole, cleared. */
@@ -134,25 +134,3 @@ export class ListSelection<K> {
 
 const SelectAll: KeyChord = { key: 'a', mod: true };
 const Escape: KeyChord = { key: 'Escape' };
-
-const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
-
-/**
- * Does the target type text (a text input, a textarea, a select, contenteditable)? The keymap's rule (commands §6.1),
- * repeated here until `commands/keys` exports it (`fieldKeepsChord`, keys K3): the keymap's copy is private.
- */
-function typesText(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as {
-    tagName?: string;
-    type?: string;
-    isContentEditable?: boolean;
-    getAttribute?(n: string): string | null;
-  };
-  if (t.isContentEditable) return true;
-  const editable = typeof t.getAttribute === 'function' ? t.getAttribute('contenteditable') : null;
-  if (editable !== null && editable !== 'false') return true;
-  const tag = t.tagName?.toUpperCase();
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
-}
