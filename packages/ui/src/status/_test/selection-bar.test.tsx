@@ -478,9 +478,12 @@ describe('SelectionBar', () => {
       expect(display('Color')).toBe('none');
       expect(display('Apply')).not.toBe('none');
       // the ✕ and ⋯ keep their size while the words shrink
-      for (const part of ['more', 'clear']) {
-        const button = el.querySelector<HTMLElement>(`[data-part="${part}"]`);
-        if (button) expect(getComputedStyle(button).flexShrink, part).toBe('0');
+      for (const button of [
+        el.querySelector<HTMLElement>('[aria-label="Clear the selection"]')!,
+        el.querySelector<HTMLElement>('[data-part="more"]')!,
+      ]) {
+        expect(button).not.toBeNull();
+        expect(getComputedStyle(button).flexShrink).toBe('0');
       }
     } finally {
       remove();
