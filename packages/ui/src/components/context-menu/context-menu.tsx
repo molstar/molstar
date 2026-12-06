@@ -223,19 +223,7 @@ export function openMenuBelow(
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
-  const r = anchor.getBoundingClientRect();
-  const rtl = getComputedStyle(anchor).direction === 'rtl';
-  // A unit (styles §3) clear of the button.
-  const gap = 4;
-  return openMenu(
-    root,
-    rtl
-      ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap }
-      : { x: r.left, y: r.bottom + gap, bottom: r.top - gap },
-    items,
-    onClose,
-    { ...options, anchor },
-  );
+  return openAtAnchor(root, anchor, items, onClose, options, false);
 }
 
 /**
@@ -249,19 +237,25 @@ export function openMenuAbove(
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
+  return openAtAnchor(root, anchor, items, onClose, options, true);
+}
+
+function openAtAnchor(
+  root: HTMLElement,
+  anchor: Element,
+  items: readonly ContextMenuItem[],
+  onClose: (() => void) | undefined,
+  options: ContextMenuOptions | undefined,
+  above: boolean,
+): () => void {
   const r = anchor.getBoundingClientRect();
   const rtl = getComputedStyle(anchor).direction === 'rtl';
   // A unit (styles §3) clear of the button.
   const gap = 4;
-  return openMenu(
-    root,
-    rtl
-      ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap, above: true }
-      : { x: r.left, y: r.bottom + gap, bottom: r.top - gap, above: true },
-    items,
-    onClose,
-    { ...options, anchor },
-  );
+  const at = rtl
+    ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap, above }
+    : { x: r.left, y: r.bottom + gap, bottom: r.top - gap, above };
+  return openMenu(root, at, items, onClose, { ...options, anchor });
 }
 
 /** An open flyout: its element, the row it opened from, the menu level that row is in. */
