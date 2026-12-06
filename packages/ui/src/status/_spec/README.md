@@ -119,5 +119,5 @@ right); the views are standalone.
   their labels), and an action's icon and tip still say what it does.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
-  functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'
+  functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two running tasks'
   buttons are told apart.

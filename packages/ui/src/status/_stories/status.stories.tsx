@@ -49,7 +49,7 @@ export const StatusLine: StoryObj = {
     story(() => {
       const status = new StatusModel();
       onCleanup(() => status.retire());
-      status.post('Opened 1tqn from the PDB', 'success', { detail: '640 ms' });
+      status.post('Opened notes from the archive', 'success', { detail: '640 ms' });
       return (
         <div style={page}>
           <Stage>
@@ -58,11 +58,11 @@ export const StatusLine: StoryObj = {
             )}
           </Stage>
           <div style={row}>
-            <Button onClick={() => status.post('Colored the polymer by chain id', 'info', { detail: '12 ms' })}>
+            <Button onClick={() => status.post('Colored the layer by name', 'info', { detail: '12 ms' })}>
               Info
             </Button>
             <Button onClick={() => status.post('Saved the session', 'success')}>Success</Button>
-            <Button onClick={() => status.post('No such chain: B', 'warning')}>Warning</Button>
+            <Button onClick={() => status.post('No such layer: B', 'warning')}>Warning</Button>
             <Button variant="danger" onClick={() => status.post('Volume streaming failed: 503', 'error')}>
               Error
             </Button>
@@ -97,11 +97,11 @@ export const FailedCommand: StoryObj = {
           busy.set(false);
           const id = ids.value.trim().toUpperCase();
           if (id.startsWith('9')) {
-            status.post(`No entry ${id} in PDB.`, 'error', {
+            status.post(`No entry ${id} in the index.`, 'error', {
               detail: 'Check the id, or try another source.',
               actions: [
                 { label: 'Retry', run: load },
-                { label: 'Show', run: () => status.announce('Showed the Download structure form') },
+                { label: 'Show', run: () => status.announce('Showed the Download file form') },
               ],
             });
           } else status.post(`Loaded ${id}`, 'success');
@@ -116,7 +116,7 @@ export const FailedCommand: StoryObj = {
             )}
           </Stage>
           <div style={row}>
-            <Button onClick={() => ids.set(ids.value.startsWith('9') ? '1cbs' : '9xyz')}>
+            <Button onClick={() => ids.set(ids.value.startsWith('9') ? 'abc1' : '9xyz')}>
               {/* The next load fails or not. */}
               Next id: <span>{ids}</span>
             </Button>
@@ -126,7 +126,7 @@ export const FailedCommand: StoryObj = {
           </div>
           <Note>
             The error stays until its ✕; Retry runs the load again (the message goes, and comes back if it fails again);
-            Tab reaches the message, Retry, Show, then the ✕. Switch the id to 1cbs and Retry: it loads.
+            Tab reaches the message, Retry, Show, then the ✕. Switch the id to abc1 and Retry: it loads.
           </Note>
         </div>
       );
@@ -198,11 +198,11 @@ export const TaskPills: StoryObj = {
         status.setTasks([
           {
             id: 'download',
-            label: 'Downloading 1tqn',
+            label: 'Downloading notes',
             progress,
             abort: () => status.post('Download cancelled', 'warning'),
           },
-          { id: 'compute', label: 'Computing the surface' },
+          { id: 'compute', label: 'Computing the summary' },
         ]);
         tick.start(400);
       });
@@ -233,11 +233,11 @@ export const Chips: StoryObj = {
         status.setChips([
           {
             id: 'selection',
-            label: '12 residues selected',
+            label: '12 items selected',
             activate: () => status.announce('Focused the selection'),
             dismiss: () => status.setChips(status.chips.value.filter((c) => c.id !== 'selection')),
           },
-          { id: 'focus', label: 'Focus: ligand HEM', activate: () => status.announce('Focused HEM') },
+          { id: 'focus', label: 'Focus: layer A', activate: () => status.announce('Focused A') },
         ]);
       reset();
       return (

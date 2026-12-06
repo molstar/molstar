@@ -37,7 +37,7 @@ function mount(child: () => Child) {
 describe('StatusPill', () => {
   it('dismisses a line on its own after its time, held while the pointer is over it', () => {
     const dismissed = vi.fn();
-    const host = mount(() => <StatusPill icon={null} text="load 1tqn" onDismiss={dismissed} autoDismiss={1000} />);
+    const host = mount(() => <StatusPill icon={null} text="load notes" onDismiss={dismissed} autoDismiss={1000} />);
     // no action: no ring, and no bar (the time still runs)
     expect(host.querySelector('svg[class*="ring"]')).toBeNull();
     vi.advanceTimersByTime(600);
@@ -71,12 +71,12 @@ describe('StatusLine', () => {
   it('speaks each message in its polite region and shows it until it fades', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);
-    status.post('Loaded 1tqn', 'success');
+    status.post('Loaded notes', 'success');
     flush();
     const region = host.querySelector('[role=status]')!;
     expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.textContent).toBe('Loaded 1tqn');
-    expect(host.querySelector('[data-kind="success"]')?.textContent).toContain('Loaded 1tqn');
+    expect(region.textContent).toBe('Loaded notes');
+    expect(host.querySelector('[data-kind="success"]')?.textContent).toContain('Loaded notes');
     // 3 s by default (a setting)
     vi.advanceTimersByTime(2900);
     flush();
@@ -102,7 +102,7 @@ describe('StatusLine', () => {
         />
       </>
     ));
-    status.post('Placed 1TQN', 'success', { actions: [{ label: 'Undo', icon: 'undo-2', run: () => {} }] });
+    status.post('Placed NOTES', 'success', { actions: [{ label: 'Undo', icon: 'undo-2', run: () => {} }] });
     flush();
     const line = () => host.querySelector<HTMLElement>('[data-kind="success"]');
     const restore = [...host.querySelectorAll<HTMLElement>('.msui-status-status-line-pill')].find((p) =>
@@ -148,11 +148,11 @@ describe('StatusLine', () => {
   it('a message’s time: about 3 s, longer for a long message or a costly step, at most three times the setting', () => {
     expect(new StatusModel().fadeMs).toBe(3000);
     expect(messageMs(3000, 'Polymer shown as Cartoon')).toBe(3000);
-    expect(messageMs(3000, 'Loaded 1TQN', true)).toBe(6000);
+    expect(messageMs(3000, 'Loaded NOTES', true)).toBe(6000);
     expect(messageMs(3000, 'x'.repeat(100))).toBe(3000 + 40 * 40);
     expect(messageMs(3000, 'x'.repeat(400), true)).toBe(9000);
     const status = new StatusModel();
-    expect(status.post('Loaded 1TQN', 'success', { costly: true }).ms).toBe(6000);
+    expect(status.post('Loaded NOTES', 'success', { costly: true }).ms).toBe(6000);
     status.setFadeMs(2000);
     expect(status.post('Hidden', 'info').ms).toBe(2000);
     expect(status.post('Failed', 'error').ms).toBeUndefined();
@@ -228,24 +228,24 @@ describe('StatusLine', () => {
 describe('a task’s progress in words', () => {
   it('its detail beside the label, else the share done; nothing while indeterminate; a spinner and a bar follow it', () => {
     const status = new StatusModel();
-    status.setTasks([{ id: 'load', label: 'Download structure', progress: 0.35, detail: '1.2 of 3.4 MB' }]);
+    status.setTasks([{ id: 'load', label: 'Download file', progress: 0.35, detail: '1.2 of 3.4 MB' }]);
     const host = mount(() => <StatusLine status={status} />);
     flush();
     const pill = host.querySelector<HTMLElement>('[data-task]')!;
-    expect(pill.textContent).toContain('Download structure');
+    expect(pill.textContent).toContain('Download file');
     expect(pill.textContent).toContain('1.2 of 3.4 MB');
     expect(pill.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('35');
-    status.setTasks([{ id: 'load', label: 'Download structure', progress: 0.42 }]);
+    status.setTasks([{ id: 'load', label: 'Download file', progress: 0.42 }]);
     flush();
     expect(pill.textContent).toContain('42 %');
     expect(pill.textContent).not.toContain('MB');
-    status.setTasks([{ id: 'load', label: 'Download structure', detail: '1.20 MB' }]);
+    status.setTasks([{ id: 'load', label: 'Download file', detail: '1.20 MB' }]);
     flush();
-    expect(pill.textContent).toBe('Download structure1.20 MB');
+    expect(pill.textContent).toBe('Download file1.20 MB');
     expect(pill.querySelector<HTMLElement>('[role="progressbar"]')?.style.display).toBe('none');
-    status.setTasks([{ id: 'load', label: 'Download structure' }]);
+    status.setTasks([{ id: 'load', label: 'Download file' }]);
     flush();
-    expect(pill.textContent).toBe('Download structure');
+    expect(pill.textContent).toBe('Download file');
   });
 });
 
@@ -253,7 +253,7 @@ describe('a pill’s parts and words', () => {
   it('a `listOnly` part is the list’s, not the pill’s; the words are their own element, never cut with the label', () => {
     const status = new StatusModel();
     status.setTasks([
-      { id: 'load', label: 'Download structure', progress: 0.5, detail: '12.0 of 18.0 MB' },
+      { id: 'load', label: 'Download file', progress: 0.5, detail: '12.0 of 18.0 MB' },
       { id: 'part', label: 'Update Tree', parent: 'load', progress: 0.5, listOnly: true },
     ]);
     const host = mount(() => <StatusLine status={status} />);
@@ -262,7 +262,7 @@ describe('a pill’s parts and words', () => {
     expect(pill.textContent).toContain('12.0 of 18.0 MB');
     expect(pill.textContent).not.toContain('Update Tree');
     const words = [...pill.querySelectorAll('span')].find((e) => e.textContent === '12.0 of 18.0 MB')!;
-    const text = [...pill.querySelectorAll('span')].find((e) => e.textContent === 'Download structure')!;
+    const text = [...pill.querySelectorAll('span')].find((e) => e.textContent === 'Download file')!;
     expect(words.className).not.toBe(text.className);
     expect(words.contains(text)).toBe(false);
     expect(status.parts('load').value).toBeUndefined();
@@ -275,10 +275,10 @@ describe('tasks with parts (status §1, §2)', () => {
     const status = new StatusModel();
     const aborted: string[] = [];
     status.setTasks([
-      { id: 'load', label: 'Loading 4HHB', progress: 0.25, abort: () => aborted.push('load') },
+      { id: 'load', label: 'Loading archive', progress: 0.25, abort: () => aborted.push('load') },
       { id: 'dl', label: 'Downloading', parent: 'load', progress: 0.5 },
       { id: 'parse', label: 'Parsing', parent: 'load' },
-      { id: 'other', label: 'Computing interactions', abort: () => aborted.push('other') },
+      { id: 'other', label: 'Computing totals', abort: () => aborted.push('other') },
     ]);
     return { status, aborted };
   }
@@ -289,12 +289,12 @@ describe('tasks with parts (status §1, §2)', () => {
     flush();
     const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')];
     expect(pills).toHaveLength(2);
-    expect(pills[0].textContent).toContain('Loading 4HHB');
+    expect(pills[0].textContent).toContain('Loading archive');
     expect(pills[0].textContent).toContain('Downloading 50 %');
     expect(pills[0].textContent).toContain('Parsing');
     // a part's progress follows its record, the pill stays
     status.setTasks([
-      { id: 'load', label: 'Loading 4HHB', progress: 0.5, abort: () => aborted.push('load') },
+      { id: 'load', label: 'Loading archive', progress: 0.5, abort: () => aborted.push('load') },
       { id: 'dl', label: 'Downloading', parent: 'load', progress: 1 },
       { id: 'parse', label: 'Parsing', parent: 'load', progress: 0.1 },
     ]);
@@ -303,7 +303,7 @@ describe('tasks with parts (status §1, §2)', () => {
     expect(now).toBe(pills[0]);
     expect(now.textContent).toContain('Downloading 100 %');
     expect(now.textContent).toContain('Parsing 10 %');
-    (now.querySelector('button[aria-label="Cancel Loading 4HHB"]') as HTMLButtonElement).click();
+    (now.querySelector('button[aria-label="Cancel Loading archive"]') as HTMLButtonElement).click();
     expect(aborted).toEqual(['load']);
   });
 
@@ -324,16 +324,16 @@ describe('tasks with parts (status §1, §2)', () => {
     expect(rows[1].textContent).toContain('50 %');
     expect(rows[2].textContent).toContain('Running');
     (rows[2].querySelector('button[aria-label="Cancel Parsing"]') as HTMLButtonElement).click();
-    (rows[3].querySelector('button[aria-label="Cancel Computing interactions"]') as HTMLButtonElement).click();
+    (rows[3].querySelector('button[aria-label="Cancel Computing totals"]') as HTMLButtonElement).click();
     expect(aborted).toEqual(['load', 'other']);
     // a part's Cancel follows its task's abort: none above it, greyed; back, enabled
     // the part's record stays the same object: only its task's changes
     const part = { id: 'parse', label: 'Parsing', parent: 'load' };
-    status.setTasks([{ id: 'load', label: 'Loading 4HHB' }, part]);
+    status.setTasks([{ id: 'load', label: 'Loading archive' }, part]);
     flush();
     const parse = () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel Parsing"]')!;
     expect(parse().disabled).toBe(true);
-    status.setTasks([{ id: 'load', label: 'Loading 4HHB', abort: () => aborted.push('again') }, part]);
+    status.setTasks([{ id: 'load', label: 'Loading archive', abort: () => aborted.push('again') }, part]);
     flush();
     expect(parse().disabled).toBe(false);
     status.setTasks([]);
@@ -347,7 +347,7 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
   it('shows the detail muted after the text, and the actions as buttons between the body and the ✕', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
-    status.post('No entry 9XYZ in PDB.', 'error', {
+    status.post('No entry 9XYZ in the index.', 'error', {
       detail: 'Check the id, or try another source.',
       actions: [
         { label: 'Retry', run: () => {} },
@@ -356,19 +356,19 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     });
     flush();
     const pill = host.querySelector('[data-kind="error"]')!;
-    expect(pill.textContent).toContain('No entry 9XYZ in PDB.');
+    expect(pill.textContent).toContain('No entry 9XYZ in the index.');
     expect(pill.querySelector('[class*="detail"]')?.textContent).toBe('Check the id, or try another source.');
     // Focus order: the body (opens the log), the actions, the ✕; no button inside another.
     const buttons = [...pill.querySelectorAll('button')];
     expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
-      'No entry 9XYZ in PDB. Check the id, or try another source.',
+      'No entry 9XYZ in the index. Check the id, or try another source.',
       'Retry',
       'Show',
       'Dismiss',
     ]);
     expect(pill.querySelector('button button')).toBeNull();
     // The live region says the message once, not the buttons.
-    expect(host.querySelector('[role=status]')?.textContent).toBe('No entry 9XYZ in PDB.');
+    expect(host.querySelector('[role=status]')?.textContent).toBe('No entry 9XYZ in the index.');
     status.retire();
   });
 
@@ -558,7 +558,7 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     vi.useRealTimers();
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
-    status.post('No entry 9XYZ in PDB.', 'error', {
+    status.post('No entry 9XYZ in the index.', 'error', {
       detail: 'Check the id.',
       actions: [{ label: 'Retry', run: () => {} }],
     });
@@ -654,13 +654,13 @@ describe('StatusChips', () => {
     const status = new StatusModel();
     const activate = vi.fn();
     const host = mount(() => <StatusChips status={status} />);
-    status.setChips([{ id: 'sel', label: '3 residues', activate, dismiss: () => status.setChips([]) }]);
+    status.setChips([{ id: 'sel', label: '3 items', activate, dismiss: () => status.setChips([]) }]);
     flush();
     (host.querySelector('button') as HTMLButtonElement).click();
     expect(activate).toHaveBeenCalledTimes(1);
-    (host.querySelector('button[aria-label="Clear 3 residues"]') as HTMLButtonElement).click();
+    (host.querySelector('button[aria-label="Clear 3 items"]') as HTMLButtonElement).click();
     flush();
-    expect(host.textContent).not.toContain('3 residues');
+    expect(host.textContent).not.toContain('3 items');
   });
 
   it('is accessible (axe): a message, an error, a task and a chip', async () => {
@@ -672,10 +672,10 @@ describe('StatusChips', () => {
         <StatusChips status={status} />
       </div>
     ));
-    status.post('Loaded 1tqn', 'success');
+    status.post('Loaded notes', 'success');
     status.post('No such file', 'error');
     status.setTasks([{ id: '1', label: 'Loading', progress: 0.4, abort: () => {} }]);
-    status.setChips([{ id: 'sel', label: '3 residues', activate: () => {}, dismiss: () => {} }]);
+    status.setChips([{ id: 'sel', label: '3 items', activate: () => {}, dismiss: () => {} }]);
     flush();
     expect(await axeViolations(host)).toBe('');
   });
