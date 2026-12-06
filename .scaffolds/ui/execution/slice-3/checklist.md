@@ -19,7 +19,8 @@
 
 <!-- Last stage: use, measure, finalize -->
 - [x] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer, keys and touch) (agreed 2026-12-06 as recommended, the authors: "ok"; `gate-2.md`)
-- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+- [x] **FIXES** `fixes.md`'s open items after GATE 2 (FIXES-STRUCT `bbf3fb35f`, FIXES-UI `2d50dc167`; Struct\*'s follow-up FIXES-STRUCT-2 below)
+- [ ] **FIXES-STRUCT-2** (`briefs/fixes-struct-2.md`) Struct\*'s bar on `SelectionBar`, the shared field rule, a ✕ on its Restore notices, its scale bar declared to the stage
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell view and commands alone (bounds set at the first drawing lane's merge), a selection's extend, a keydown with contexts
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-4's plan

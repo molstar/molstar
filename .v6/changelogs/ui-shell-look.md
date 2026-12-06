@@ -111,3 +111,7 @@
 - Struct\* viewer: a right-click where the atom under the pointer is selected opens the selection's menu (Focus, Color…,
   Show as…, Hide act on the selection), its title row narrowing to the thing's own menu (Alt+↓); the canvas's menus
   show nine rows, the rest under More…; a scene node's Focus focuses the selection where the node holds part of it.
+- The selection bar is a toolbar (one Tab stop, arrows), its actions described for screen readers, its menu's side
+  and a keyboard opening told to the app; a notice that offers an action (Undo, Restore, Retry) has a ✕; a menu takes
+  the theme of the part it opens from; a lit row has its own step (`--msui-control-lit`); text fields keep ⇧⌘V; a
+  stage keeps an app's canvas overlay (a scale bar) clear of its bottom row (`StageModel.setOverlayBox`).
