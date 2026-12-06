@@ -196,3 +196,30 @@ export const Strip: StoryObj = {
       </ThemePair>
     )),
 };
+
+/**
+ * A labelled strip at three widths: its label stays above it; the strip while its segments fit; at the width where they
+ * do not, a select of the same options (the pick kept). Resize the host to move it between them.
+ */
+export const Narrow: StoryObj = {
+  render: () =>
+    story(() => {
+      const kind = state('beta');
+      const options: SegmentedOption<string>[] = [
+        { value: 'alpha', label: 'Alpha' },
+        { value: 'beta', label: 'Beta' },
+        { value: 'gamma', label: 'Gamma' },
+      ];
+      return (
+        <>
+          {[320, 200, 120].map((width) => (
+            <Panel width={width}>
+              <Note>{`${width}px`}</Note>
+              <Segmented label="Kind" options={options} value={kind} />
+              <Segmented label="Type" options={types.slice(0, 4)} value="cartoon" iconOnly size="lg" />
+            </Panel>
+          ))}
+        </>
+      );
+    }),
+};

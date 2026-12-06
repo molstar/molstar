@@ -7,12 +7,13 @@
  */
 
 import { derive, isState, State } from '@molstar/core/reactive';
-import { type MaybeReactive, toStream, uniqueId } from '../../dom/index.js';
+import { getScope, type MaybeReactive, runInScope, setAttr, toStream, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
 import { evenColumns } from '../choices/even-columns.js';
 import { radioGroup } from '../choices/radio-group.js';
 import { Icon, type IconName } from '../icon/icon.js';
+import { Select } from '../select/select.js';
 import { classes } from './_generated/segmented.module.css.js';
 
 export interface SegmentedOption<T> {
@@ -58,10 +59,12 @@ export interface SegmentedProps<T> {
 }
 
 /**
- * Whether a well's one line of segments fits it (styles §5, strips that wrap): its width is what its container gives
- * (a block's), else its one line's (a row's item, a corner); past it, `data-wrap` lays the segments on more lines.
+ * Whether a well's one line of segments fits its strip (styles §5, strips in a narrow container): the width is what its
+ * container gives the strip (a block's), else its one line's (a row's item, a corner), so a strip of content width always
+ * fits. Past it the strip is narrow: `narrow` says so (the strip falls back to a `Select`). The well keeps its place
+ * (hidden), so the width read does not change with the answer.
  */
-function wrapWhenNeeded(well: HTMLElement) {
+function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow: boolean) => void) {
   const segments = well.children.length;
   const style = getComputedStyle(well);
   // a column: the measured widest content, a square segment at least (its height)
@@ -72,11 +75,12 @@ function wrapWhenNeeded(well: HTMLElement) {
   );
   if (!segments || !(column > 0)) return;
   const pads = Number.parseFloat(style.paddingInlineStart) + Number.parseFloat(style.paddingInlineEnd);
-  const line = segments * column + pads;
-  const wrap = well.hasAttribute('data-wrap');
-  // a hysteresis of a pixel: rounding must not flip it at the edge
-  if (!wrap && well.clientWidth + 1 < line) well.setAttribute('data-wrap', '');
-  else if (wrap && well.clientWidth >= line + 1) well.removeAttribute('data-wrap');
+  const line = segments * column + (pads || 0);
+  const is = root.hasAttribute('data-narrow');
+  // a hysteresis of a pixel: rounding must not flip it at the edge; a toolbar's strip is one line by its role
+  if (root.parentElement?.getAttribute('role') === 'toolbar') narrow(false);
+  else if (!is && root.clientWidth + 1 < line) narrow(true);
+  else if (is && root.clientWidth >= line + 1) narrow(false);
 }
 
 /**
@@ -84,10 +88,11 @@ function wrapWhenNeeded(well: HTMLElement) {
  * row of equal segments in a quiet well (`--msui-surface-sunken`), the chosen one raised in it (a raised segment with a
  * hairline, its icon and text in the accent); with `label`, a caption over it (`Caption`), the label muted, then
  * the chosen option's name strong. Segments are an even grid (styles §5, strips that wrap): one width, the widest
- * content's (a label is never cut, styles §2), as many on a line as fit and sharing its width; a strip that does not fit
- * wraps to more lines on the same columns, its last line left on them, never stretched. A single-select WAI-ARIA radio group
+ * content's (a label is never cut, styles §2), one line sharing the strip's width, never wrapped. A single-select WAI-ARIA radio group
  * (`radioGroup`: one tab stop, the arrows, Home and End move and pick), so a change rewrites the two segments it
- * concerns. Use it where the options are few and seen at once, their icons the way they are told apart; `Choices` for a
+ * concerns. Narrower than its line of segments (a container below their width) the strip is a `Select` of the same
+ * options, named by the same label, the pick kept; the focus follows it (a segment's to the select's button, and back).
+ * Use it where the options are few and seen at once, their icons the way they are told apart; `Choices` for a
  * form's row of labelled choices or of actions.
  */
 export function Segmented<T>(props: SegmentedProps<T>) {
@@ -102,6 +107,8 @@ export function Segmented<T>(props: SegmentedProps<T>) {
   const value = own ?? held<T | undefined>(props.value as MaybeReactive<T | undefined>, undefined);
   const labelId = props.label ? uniqueId('msui-segmented') : undefined;
   const buttons: HTMLButtonElement[] = [];
+  // The scope the strip is rendered in: the select it falls back to is made later, by a resize, and lives in it.
+  const scope = getScope();
 
   const pick = (i: number) => {
     const o = options[i];
@@ -135,7 +142,9 @@ export function Segmented<T>(props: SegmentedProps<T>) {
 
   const well = (
     <div
-      ref={(el: HTMLElement) => evenColumns(el, buttons, '--msui-segmented-min', wrapWhenNeeded)}
+      ref={(el: HTMLElement) =>
+        evenColumns(el, buttons, '--msui-segmented-min', (w) => narrowWhenNeeded(root, w, setNarrow))
+      }
       class={classes.well}
       role="radiogroup"
       aria-labelledby={labelId}
@@ -155,11 +164,49 @@ export function Segmented<T>(props: SegmentedProps<T>) {
     pick,
   });
 
-  return (
+  // The fallback: a `Select` of the options (by index), made the first time the strip is narrow.
+  let fallback: HTMLElement | undefined;
+  const setNarrow = (narrow: boolean) => {
+    if (root.hasAttribute('data-narrow') === narrow) return;
+    const inWell = well.contains(document.activeElement);
+    const inSelect = !!fallback?.contains(document.activeElement);
+    if (narrow && !fallback) {
+      const index = derive(value, (v) => String(options.findIndex((o) => Object.is(o.value, v))));
+      const reasons: Record<string, string> = {};
+      options.forEach((o, i) => {
+        if (o.disabled) reasons[String(i)] = typeof o.disabled === 'string' ? o.disabled : '';
+      });
+      fallback = runInScope(
+        scope,
+        () =>
+          (
+            <span class={classes.fallback}>
+              <Select
+                options={options.map((o, i) => [String(i), o.label] as const)}
+                value={index}
+                onChange={(v) => pick(Number(v))}
+                disabled={reasons}
+                size={props.size === 'sm' ? 'sm' : 'md'}
+                aria-label={props.label ?? props['aria-label']}
+              />
+            </span>
+          ) as HTMLElement,
+      );
+      root.append(fallback);
+    }
+    setAttr(root, 'data-narrow', narrow);
+    // The hidden part held the focus: it goes to its counterpart (a segment: the select's button; back: the picked one).
+    if (narrow && inWell) fallback?.querySelector('button')?.focus();
+    else if (!narrow && inSelect)
+      (buttons.find((b) => b.getAttribute('aria-checked') === 'true') ?? buttons[0])?.focus();
+  };
+
+  const root = (
     <div
       class={props.class ? `${classes.segmented} ${props.class}` : classes.segmented}
       data-size={props.size ?? 'md'}
       data-strip=""
+      data-labelled={props.label ? '' : undefined}
     >
       {props.label ? (
         <Caption
@@ -174,5 +221,6 @@ export function Segmented<T>(props: SegmentedProps<T>) {
       ) : null}
       {well}
     </div>
-  );
+  ) as HTMLElement;
+  return root;
 }

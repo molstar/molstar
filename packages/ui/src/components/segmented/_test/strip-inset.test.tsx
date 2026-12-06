@@ -61,18 +61,17 @@ describe('a section’s body is one inset', () => {
     }
   });
 
-  it('a strip is one line of even segments; where it does not fit (`data-wrap`) an even grid (styles §5)', () => {
+  it('a strip is one line of even segments; where it does not fit (`data-narrow`) a select takes its place (styles §5)', () => {
     const css = generated('components/segmented/_generated/segmented.module.css.ts');
-    const well = rule(css, '.msui-segmented-well {').replace(/\s+/g, ' ');
+    const well = rule(css, '\n.msui-segmented-well {').replace(/\s+/g, ' ');
     expect(well).toContain('display: grid');
     // one line by default: a strip whose width is its content's (a row's item, a corner) is that line
     expect(well).toContain('grid-auto-flow: column');
     expect(well).toContain('grid-auto-columns: minmax(var(--msui-segmented-column), 1fr)');
-    // wrapped: as many columns as fit, each at least the measured widest content, never past the strip
-    const wrapped = css
-      .slice(css.indexOf('&[data-wrap]'), css.indexOf('}', css.indexOf('&[data-wrap]')))
-      .replace(/\s+/g, ' ');
-    expect(wrapped).toContain('repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr))');
+    // narrow: the well keeps its place hidden and without height, the select is shown in its cell
+    expect(css).toContain('&[data-narrow] > .msui-segmented-well');
+    expect(css).not.toContain('data-wrap');
+    expect(rule(css, '&[data-narrow] > .msui-segmented-well').replace(/\s+/g, ' ')).toContain('visibility: hidden');
     const segment = rule(css, '.msui-segmented-segment {');
     expect(segment).not.toMatch(/flex: 1/);
     expect(segment).not.toContain('max-width: 50%');
@@ -117,13 +116,14 @@ describe('a section’s body is one inset', () => {
       for (const fn of callbacks) fn([], {} as ResizeObserver);
       // the widest content, rounded up, plus the padding jsdom reads as none
       expect(well.style.getPropertyValue('--msui-segmented-min')).toBe('121px');
-      // the line (2 × 121) past the well's width wraps it; room again unwraps it
-      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 200 });
+      // the line (2 × 121) past the strip's width makes it narrow; room again makes it a strip again
+      const strip = well.parentElement!;
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 200 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
-      expect(well.hasAttribute('data-wrap')).toBe(true);
-      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 260 });
+      expect(strip.hasAttribute('data-narrow')).toBe(true);
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 260 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
-      expect(well.hasAttribute('data-wrap')).toBe(false);
+      expect(strip.hasAttribute('data-narrow')).toBe(false);
     } finally {
       globalThis.ResizeObserver = Was;
     }

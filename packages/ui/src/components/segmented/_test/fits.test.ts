@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { segmentedFits, textWidth } from '../fits.js';
+import { SegmentedCharPx, SegmentedIconPx, SegmentedPadPx, segmentedFits, textWidth } from '../fits.js';
 
 const named = (...labels: string[]) => labels.map((label) => ({ label }));
 
@@ -45,5 +45,24 @@ describe('segmentedFits (styles §5, when a strip fits)', () => {
     expect(segmentedFits(named('分子表示', '原子', '残基', '鎖'))).toBe(true);
     // four joined emoji draw 8 (20 UTF-16 units): two such names fit
     expect(segmentedFits(named('👩‍🔬👩‍🔬👩‍🔬👩‍🔬', 'A'))).toBe(true);
+  });
+});
+
+describe('segmentedFits with the container’s width', () => {
+  it('names: the line of equal segments (the widest name, seven pixels a character and a side pad) must fit it', () => {
+    const line = (n: number, widest: number) => n * (widest * SegmentedCharPx + SegmentedPadPx);
+    const options = named('Tracks', 'Text');
+    expect(segmentedFits(options, false, line(2, 6))).toBe(true);
+    expect(segmentedFits(options, false, line(2, 6) - 1)).toBe(false);
+    // the names alone decide while the width is not known
+    expect(segmentedFits(options)).toBe(true);
+    // a width never makes a strip of what the names refuse
+    expect(segmentedFits(named('Color', 'Transparency', 'Glow', 'Material'), false, 10_000)).toBe(false);
+  });
+
+  it('icons: a square each', () => {
+    const icons = ['1', '2', '3', '4'].map((label) => ({ label, icon: 'shapes' }));
+    expect(segmentedFits(icons, true, 4 * SegmentedIconPx)).toBe(true);
+    expect(segmentedFits(icons, true, 4 * SegmentedIconPx - 1)).toBe(false);
   });
 });

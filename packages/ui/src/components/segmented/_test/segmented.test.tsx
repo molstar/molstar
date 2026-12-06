@@ -147,3 +147,96 @@ describe('Segmented', () => {
     expect(source.value).toBe('cartoon');
   });
 });
+
+describe('Segmented in a narrow container (styles §5)', () => {
+  const names = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+    { value: 'c', label: 'Gamma' },
+  ];
+
+  /** A strip whose resize callbacks the test fires, the segments measured at 80px each. */
+  function narrowable(onChange = vi.fn(), value = state('b')) {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: ResizeObserverCallback) {
+          callbacks.push(fn);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const container = mount(() => <Segmented label="Kind" options={names} value={value} onChange={onChange} />);
+    flush();
+    const strip = container.querySelector<HTMLElement>('[data-strip]')!;
+    const well = strip.querySelector<HTMLElement>('[role=radiogroup]')!;
+    for (const c of well.querySelectorAll<HTMLElement>('[role=radio] > span'))
+      c.getBoundingClientRect = () => ({ width: 80 }) as DOMRect;
+    const resize = (width: number) => {
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: width });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+    };
+    return { strip, well, resize, value, onChange };
+  }
+
+  it('keeps the label above the strip at every width, never beside it', () => {
+    const { strip, resize } = narrowable();
+    for (const width of [400, 250, 100]) {
+      resize(width);
+      expect(strip.firstElementChild!.textContent).toContain('Kind');
+      expect(strip.firstElementChild!.querySelector('[role=radiogroup]')).toBeNull();
+      expect(strip.hasAttribute('data-labelled')).toBe(true);
+    }
+  });
+
+  it('is a strip while its line (three 80px segments) fits, a Select named by the label below it', () => {
+    const { strip, well, resize, value, onChange } = narrowable();
+    resize(300);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    resize(238);
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+    const button = strip.querySelector<HTMLButtonElement>('[aria-haspopup]')!;
+    expect(button.getAttribute('aria-label')).toBe('Kind');
+    expect(button.textContent).toContain('Beta');
+    expect(well.parentElement).toBe(strip);
+    // a pick in the select is the strip's pick
+    button.click();
+    flush();
+    const option = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'Gamma')!;
+    option.click();
+    flush();
+    expect(value.value).toBe('c');
+    expect(onChange).toHaveBeenCalledWith('c');
+    resize(300);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+  });
+
+  it('moves the focus with the strip: a segment’s to the select’s button after a key press, and back', () => {
+    const { strip, well, resize } = narrowable();
+    resize(300);
+    const radios = [...well.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+    radios[1].focus();
+    key(radios[1], 'ArrowRight');
+    flush();
+    expect(document.activeElement).toBe(radios[2]);
+    resize(100);
+    expect(document.activeElement).toBe(strip.querySelector('[aria-haspopup]'));
+    resize(300);
+    expect(document.activeElement).toBe(radios[2]);
+  });
+
+  it('is never a select in a toolbar (one line by its role)', () => {
+    const container = mount(() => (
+      <div role="toolbar">
+        <Segmented options={names} value="a" aria-label="Kind" />
+      </div>
+    ));
+    const strip = container.querySelector<HTMLElement>('[data-strip]')!;
+    expect(strip.parentElement!.getAttribute('role')).toBe('toolbar');
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+  });
+});
