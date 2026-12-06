@@ -516,6 +516,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
   neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
+- **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to
+  each other are one block (no gap, no inner line: the corners square where they meet); a row lit from elsewhere (a
+  hover on the canvas, a member of a selected parent) the hover step, never an edge; the focus a ring inside one row
+  only, hidden after a pointer press until a key; the anchor unmarked. A list of many options (`OptionList`'s
+  `selection`) draws its members the same, without the single choice's accent text and check. Why: per-row boxes doubled
+  their edges where members met and fought the parent's edge (menus and selection M2).
 - **One color in a row** (a level's color in its slot, a chain's trailing its check) is `ColorTile`
   (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
   marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon
@@ -563,7 +569,9 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   (`tooltip.ts`).
 - **A list's keys**: ↑/↓ (Home, End) move through the rows of Scene, the State tree and Snapshots; Enter opens (picks);
   Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
-  opens the row's "…" menu.
+  opens the row's "…" menu. A list with a selection (`Tree`, `VirtualList`, a multi `OptionList`: selection §1): a press
+  selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Mod+A selects every shown row; Escape
+  clears, and with nothing selected goes on to the next rung (a list in a layer: closes it).
 - **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
