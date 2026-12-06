@@ -179,7 +179,7 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
     ),
     label,
     description: model.facts(row),
-    muted: visible ? derive(visible, (v) => !v) : undefined,
+    muted: visible ? derive(model.own(row)!, (v) => !v) : undefined,
     trailing,
     // its eye's run under way: the row says so (`aria-busy`), the eye shows the spinner (styles §8.5)
     working: visible ? model.pending.busy(row.key) : undefined,

@@ -122,17 +122,15 @@ describe('the scene tree', () => {
     expect(eye.value).toBe(true);
     m.toggleVisible(comp);
     await tick();
-    expect(ran.at(-1)).toEqual({ id: 'scene.set-visibility', args: { node: comp.id, visible: false } });
+    // a parent's press reaches what is under it (the eyes' cascade: scene-eyes.test.ts)
+    expect(plugin.models.scene.get(comp.id!)!.visible).toBe(false);
     expect(eye.value).toBe(false);
     const group = find(m, 'Components');
-    m.toggleVisible(group);
-    await tick();
-    expect(ran.at(-1)?.args).toEqual({ node: `${group.structure}/components`, visible: false });
     expect(m.visible(group)!.value).toBe(false);
     m.toggleVisible(group);
     await tick();
-    // the group's eye shows exactly what it hid: the component hidden by hand stays hidden
-    expect(m.visible(comp)!.value).toBe(false);
+    expect(m.visible(group)!.value).toBe(true);
+    expect(m.visible(comp)!.value).toBe(true);
     // a row with no eye
     expect(m.visible(find(m, 'Entities'))).toBeUndefined();
   });

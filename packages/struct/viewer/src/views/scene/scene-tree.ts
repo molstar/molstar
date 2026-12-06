@@ -41,6 +41,7 @@ import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
+import { inCascade, SceneCascade } from './scene-cascade.js';
 import { delayed, type WaitTimers } from '../delayed.js';
 import { BusyAfterMs } from '../../status.js';
 import { pickedOf } from './scene-pick.js';
@@ -176,6 +177,8 @@ export class SceneTreeModel {
   readonly other: SceneOther;
   /** The rows' eyes at work, by row key: busy from the press until the run settles (ui's `Pending`, styles §8.5). */
   readonly pending = new Pending<string>();
+  /** The parent rows' eyes as a cascade (viewer › Scene › Tree). */
+  readonly #cascade = new SceneCascade();
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
@@ -366,6 +369,7 @@ export class SceneTreeModel {
       }
       this.focus?.rows({ row, watch: (s) => this.#watch(s) });
     }
+    if (!q) this.#syncCascade(roots);
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
     this.framed.keep(roots.map((n) => n.id));
@@ -386,6 +390,18 @@ export class SceneTreeModel {
     // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
     const picked = this.#picked.value;
     if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);
+  }
+
+  /** The cascade of the parent rows' eyes, from the lists and nodes this pass watches (a search's rows have none). */
+  #syncCascade(roots: readonly SceneNode[]) {
+    this.#cascade.sync(roots, {
+      children: (id, group) => this.#children(id, group),
+      node: (id) => {
+        const state = this.node(id);
+        this.#watch(state);
+        return state.value;
+      },
+    });
   }
 
   /** The matches of a search, in tree order: every node, and the rows a lazy group computed (EC-36). */
@@ -681,8 +697,26 @@ export class SceneTreeModel {
     return p.state;
   }
 
-  /** Whether what the row stands for is shown; undefined for a row with no eye. */
+  /**
+   * Whether what the row stands for is shown; undefined for a row with no eye. A parent's (the Components group, a
+   * component, a volume, a particle list) reads shown only while everything under it is shown (ui tree §2).
+   */
   visible(row: SceneRow): ReadonlyState<boolean> | undefined {
+    const own = this.#own(row);
+    if (!own || !this.#cascaded(row)) return own;
+    return derive(this.#cascade.shown, (s) => s.has(row.key));
+  }
+
+  #cascaded(row: SceneRow): boolean {
+    return inCascade(row.type === 'node' ? row.kind : undefined, row.type === 'group' ? row.group : undefined);
+  }
+
+  /** Whether the row itself draws, whatever is under it: what dims a row (a hidden object). */
+  own(row: SceneRow): ReadonlyState<boolean> | undefined {
+    return this.#own(row);
+  }
+
+  #own(row: SceneRow): ReadonlyState<boolean> | undefined {
     if (row.type === 'group' && row.group === 'components') {
       return derive(this.#scene.children(row.structure!, 'components'), (c) => c.some((n) => n.visible));
     }
@@ -712,8 +746,7 @@ export class SceneTreeModel {
   }
 
   #toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined {
-    if (row.type === 'group' && row.group === 'components')
-      return this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
+    if (this.#cascaded(row)) return this.#cascade.run(this.host.plugin, this.#scene, row.key, this.label(row).value);
     if (row.type === 'group' && row.group === 'sequence')
       return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
     const volume = this.volumes.toggle(row, shown);

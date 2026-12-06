@@ -149,7 +149,7 @@ describe('particle rows', () => {
     expect(m.picked.value).toBe(ref);
     m.toggleVisible(listRow(m, ref));
     await tick();
-    expect(ran.at(-1)).toEqual({ id: 'scene.set-visibility', args: { node: ref, visible: false } });
+    expect(plugin.models.scene.get(ref)!.visible).toBe(false);
     expect(m.visible(listRow(m, ref))!.value).toBe(false);
   });
 
