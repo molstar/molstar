@@ -76,10 +76,12 @@
   }
 }
 
-/* The preview: the rectangle the result takes, the accent at 16 % with a 2 px edge and a group's radius; a tab's place
-   a caret. It moves between targets in the fast motion (none under reduced motion: the token is 0 then). */
+/* The preview: the rectangle the result takes, the accent's muted wash (`--msui-accent-muted`: the accent toward the
+   chrome, a quiet tint in either theme, not the accent's own brightness on dark chrome) with a 2 px edge and a group's
+   radius; a tab's place a caret. It moves between targets in the fast motion (none under reduced motion: the token is
+   0 then). */
 .preview {
-  background: color-mix(in srgb, var(--msui-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--msui-accent-muted) 70%, transparent);
   border: 2px solid var(--msui-accent);
   border-radius: var(--msui-radius-md);
   transition:

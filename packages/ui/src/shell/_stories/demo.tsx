@@ -33,6 +33,7 @@ import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from 
 import { type ShellBusy, ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
 import { ViewEmpty, ViewFooter, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '../view-frame.js';
+import { StandInBackground } from '../../_stories/support.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
 // primitives (shell foundations, styles §8): no padding, gaps or type of their own.
@@ -442,7 +443,7 @@ function stageViews(
       instances: 'many',
       fill: true,
       render: domView(({ ctx }) => {
-        const model = new StageModel({ empty: false });
+        const model = new StageModel({ empty: false, background: StandInBackground });
         onCleanup(() => model.dispose());
         const name = `Stage ${(ctx.key ?? '').toUpperCase()}`;
         // Its title to the layout (its port: tabs, a window's header); its stage to the app's map (a shared toolbar).
@@ -511,7 +512,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   // the demo plays the layout: every view movable unless a story says `chosen` (docking L1)
   const shell = new ShellModel({ moves: 'all', ...o });
   const toolbars = o.toolbars ?? 'pane';
-  const stage = new StageModel({ empty: o.empty ?? false });
+  const stage = new StageModel({ empty: o.empty ?? false, background: StandInBackground });
   const status = new StatusModel();
   onCleanup(() => {
     stage.dispose();
