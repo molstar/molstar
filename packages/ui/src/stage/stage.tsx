@@ -391,6 +391,11 @@ export interface ToolChipProps {
   onDone(): void;
   /** Another of its modes chosen (the tool again in that mode). */
   onMode?(value: string): void;
+  /**
+   * Where it is (stage §3.3): `over` the canvas (default: a pill at the top centre, its text wrapping), or first on the
+   * toolbar `line` (one line, never cut: the line's other segments yield).
+   */
+  placement?: 'over' | 'line';
 }
 
 /**
@@ -403,7 +408,7 @@ export function ToolChip(props: ToolChipProps) {
     <Show when={props.tool}>
       {(tool) => {
         return (
-          <div class={classes.hint} data-stage-hint="" data-tool-chip="">
+          <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
             {tool.modes ? (
               <Segmented
                 options={tool.modes.options}

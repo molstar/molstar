@@ -317,6 +317,24 @@
   width: max-content;
 }
 
+/* First on the toolbar line (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
+   other segments yield to it). */
+.hint[data-placement="line"] {
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  box-sizing: border-box;
+  height: 100%;
+  max-width: none;
+  white-space: nowrap;
+  transform: none;
+
+  & .hintText {
+    white-space: nowrap;
+  }
+}
+
 /* Whole: it wraps inside the pill's width, never fades nor cuts. */
 .hintText {
   white-space: normal;

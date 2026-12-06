@@ -1,0 +1,64 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The toolbar line (stage §3.2): its segments side by side in the stage's `toolbar` slot, 36 high (the slot's
+   `--msui-stage-line`), a unit pair apart; the gaps take no pointer. A segment is a raised block (the toolbar's,
+   `elevated`), its buttons 28 square so the block is the line's height. */
+.line {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.segment {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  pointer-events: auto;
+
+  /* a button the line's height less the block's pad on each side (36 - 2 * 4) */
+  & [data-toolbar-button] {
+    --msui-header: calc(7 * var(--msui-unit));
+  }
+}
+
+/* The options: one raised block of fields, each its declared width; it yields first (its fields go under its ⋯). */
+.options {
+  flex: 0 1 auto;
+  gap: var(--msui-space-1);
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  overflow: clip;
+}
+
+.field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  overflow: clip;
+  white-space: nowrap;
+}
+
+/* The view at the line's end. */
+.view {
+  margin-left: auto;
+}
+
+/* The chip: never cut. */
+.chip {
+  flex: none;
+}

@@ -300,6 +300,22 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   transform: translateX(-50%);
 }
 
+.msui-stage-hint[data-placement="line"] {
+  z-index: auto;
+  box-sizing: border-box;
+  white-space: nowrap;
+  max-width: none;
+  height: 100%;
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+
+  & .msui-stage-hintText {
+    white-space: nowrap;
+  }
+}
+
 .msui-stage-hintText {
   white-space: normal;
   overflow-wrap: anywhere;
