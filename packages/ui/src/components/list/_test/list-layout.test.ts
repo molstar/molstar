@@ -45,4 +45,13 @@ describe('ListLayout', () => {
     l.build(source([1, 1], { open: [[1, 0]] }));
     expect([...l.column()]).toEqual([0, 20, 44, 64, 88, 188]);
   });
+
+  it('resizes an entry in place: the offsets after it move by the difference', () => {
+    const l = new ListLayout();
+    l.build(source([1, 1], { open: [[0, 0]] }));
+    expect([...l.column()]).toEqual([0, 20, 44, 144, 164, 188]);
+    expect(l.resize(2, 60)).toBe(true);
+    expect([...l.column()]).toEqual([0, 20, 44, 104, 124, 148]);
+    expect(l.resize(2, 60)).toBe(false);
+  });
 });

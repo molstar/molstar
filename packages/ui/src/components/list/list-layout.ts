@@ -90,6 +90,18 @@ export class ListLayout {
     this.count = n;
   }
 
+  /**
+   * Entry `i` is `h` px high now (a body measured): the offsets after it move by the difference, in place; nothing else
+   * is built (list §4). False when its height is unchanged.
+   */
+  resize(i: number, h: number): boolean {
+    const o = this.offsets;
+    const d = h - (o[i + 1] - o[i]);
+    if (d === 0) return false;
+    for (let j = i + 1; j <= this.count; j++) o[j] += d;
+    return true;
+  }
+
   /** The offsets as `listWindow` takes them: each entry's top and the column's height (a view, made a build). */
   column(): Float64Array {
     return this.offsets.subarray(0, this.count + 1);

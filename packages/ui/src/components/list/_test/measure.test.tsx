@@ -7,10 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import type { GroupedListHandle } from '../grouped-list.js';
+import { ListLayout } from '../list-layout.js';
 import { fakeResizeObserver, mountList } from './mount.js';
 
 // A grouped list's measured heights (list §2): a body measured each, a head and a row from the first laid out; what
@@ -153,5 +154,19 @@ describe('GroupedList measured heights', () => {
     } finally {
       delete (Element.prototype as Partial<Element>).animate;
     }
+  });
+
+  it('a body resized moves the offsets after it in place: no column built', () => {
+    const sizes = fakeResizeObserver();
+    const t = mountList({ a: 3, b: 2 }, { opened: state<ReadonlySet<string>>(new Set(['a0'])), detail: () => 'body' });
+    const build = vi.spyOn(ListLayout.prototype, 'build');
+    sizes.resize(t.detail('a0')!, 100);
+    sizes.resize(t.detail('a0')!, 140);
+    expect(build).not.toHaveBeenCalled();
+    build.mockRestore();
+    expect(top(t.item('a1'))).toBe('translateY(164px)');
+    // the next group's box under it
+    expect(t.head('b')!.parentElement!.style.top).toBe(`${24 + 24 + 140 + 48}px`);
+    t.dispose();
   });
 });

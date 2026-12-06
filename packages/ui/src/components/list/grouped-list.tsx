@@ -23,6 +23,7 @@ import {
   TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
+import { Interval } from '@molstar/core/data/int/interval';
 import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { ViewRow } from '../../shell/view-frame.js';
@@ -179,6 +180,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   let emptyLine: HTMLElement | undefined;
   let boxes = new Map<string, Box<R>>();
   let entries = new Map<string, Entry<R>>();
+  // A layout's maps, kept and cleared rather than made a layout (list §4): the next window's and each clip's cursor.
+  let spareBoxes = new Map<string, Box<R>>();
+  let spareEntries = new Map<string, Entry<R>>();
+  const cursor = new Map<HTMLElement, Node | null>();
   let fold: Fold | undefined;
   let asked: { key: string; closing: boolean } | undefined;
 
@@ -251,6 +256,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     isEmpty.set(groups.length === 0);
     groupCount.set(groups.length);
+    setColumn();
+  };
+  /** The column's offsets to the window, placed at once (`building`: laid out by the caller, once). */
+  const setColumn = () => {
     building = true;
     try {
       column.set(layout.column());
@@ -285,30 +294,35 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
 
   // --- The DOM: the window's groups, their heads and rows, in screen order ---
   const sizes = observeResize(undefined, (es) => {
-    let changed = false;
+    // a body's new height moves the offsets after it in place; a head's or a row's builds the column anew
+    const anchor = fold ? undefined : takeAnchor();
+    let resized = false;
+    let rebuild = false;
     for (const e of es) {
       const el = e.target as HTMLElement;
       const h = e.borderBoxSize?.[0]?.blockSize ?? el.getBoundingClientRect().height;
       if (!(h > 0)) continue;
       const d = el.dataset.detail;
       if (d !== undefined) {
-        if (Math.abs((heights.get(d) ?? -1) - h) > 0.5) {
-          heights.set(d, h);
-          changed = true;
-        }
+        if (Math.abs((heights.get(d) ?? -1) - h) <= 0.5) continue;
+        heights.set(d, h);
+        const i = navIndex.get(detailKey(d));
+        if (fold || i === undefined) rebuild = true;
+        else resized = layout.resize(i, h) || resized;
       } else if (el.dataset.measure === 'head' && Math.abs(h - headH) > 0.5) {
         headH = h;
-        changed = true;
+        rebuild = true;
       } else if (el.dataset.measure === 'row' && Math.abs(h - rowH) > 0.5) {
         rowH = h;
-        changed = true;
+        rebuild = true;
       }
     }
-    if (!changed || fold) return;
-    const anchor = takeAnchor();
-    build();
+    if (fold || !(resized || rebuild)) return;
+    if (rebuild) build();
+    else setColumn();
     relayout(anchor);
   });
+
   let measuredHead = false;
   let measuredRow = false;
 
@@ -413,8 +427,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       active && box.contains(active) ? active.closest<HTMLElement>('[data-entry]')?.dataset.entry : undefined;
     box.style.height = `${L.total}px`;
     const lostEntry = focused === undefined ? undefined : entries.get(focused);
-    const nextBoxes = new Map<string, Box<R>>();
-    const next = new Map<string, Entry<R>>();
+    const nextBoxes = spareBoxes;
+    const next = spareEntries;
+    nextBoxes.clear();
+    next.clear();
     const lay = (i: number) => {
       const g = L.group[i];
       const grp = groups[g];
@@ -486,6 +502,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     for (const [k, e] of entries) if (next.get(k) !== e) dropEntry(e);
     for (const [k, b] of boxes) if (nextBoxes.get(k) !== b) dropBox(b);
+    spareEntries = entries;
+    spareBoxes = boxes;
     entries = next;
     boxes = nextBoxes;
     // a head and a row measured: the first of each made, another once it leaves
@@ -510,7 +528,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       if (b.el === at) at = at.nextSibling;
       else box.insertBefore(b.el, at);
     }
-    const cursor = new Map<HTMLElement, Node | null>();
+    cursor.clear();
     for (const e of next.values()) {
       const parent = e.box.rows;
       const c = cursor.has(parent) ? cursor.get(parent)! : parent.firstChild;
@@ -645,8 +663,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   function takeAnchor() {
     const t = win.top.value;
     if (t <= 0 || !layout.count) return undefined;
-    const col = layout.column();
-    let a = SortedArray.findPredecessorIndex(col as unknown as SortedArray, t);
+    const col = layout.offsets;
+    const all = Interval.ofBounds(0, layout.count + 1);
+    let a = SortedArray.findPredecessorIndexInInterval(col as unknown as SortedArray, t, all);
     if (a >= layout.count || col[a] > t) a--;
     if (a < 0) return undefined;
     return { key: keyOfEntry(a), head: headKey(groups[layout.group[a]].key), delta: t - col[a], top: t };

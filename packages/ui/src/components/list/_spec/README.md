@@ -92,6 +92,11 @@ under their heads and its rows opening a body in place. Code comments cite its s
 - A scroll frame within the window allocates nothing, warm (`_test/grouped-list.quick.ts`, `test:perf`): the position
   offered, the frame's tick, `listWindow`'s frame over the offsets and its rest re-armed. A head's sticking is the
   style's. Why: a list of every item in a large document scrolls at the display's rate.
+- **A body resized moves the offsets after it in place** (`ListLayout.resize`): no column built, no key read; a head's
+  or a row's height, the groups, a fold or an open row build the column anew (about 16 ms at 100,000 rows on jsdom,
+  layout included: once a person's action, not a frame's; a body resized a keystroke built it, 22.9 MB a step on jsdom,
+  now 0.24 MB, the rows below placed anew). A layout keeps and clears its maps. `_test/grouped-list-dom.quick.ts` guards
+  a window move and a body resize on jsdom (most of their bytes jsdom's elements and style writes).
 
 ## Configuration
 
