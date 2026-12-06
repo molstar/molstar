@@ -25,7 +25,7 @@ const views = () => [
   probeView('home', { place: 'head', order: 0 }),
   probeView('stage', { title: 'Stage B', canvas: true, home: 'stage', instances: 'many' }),
   probeView('plot', { home: 'stage', region: { side: 'bottom' } }),
-  probeView('seq', { title: 'Sequence', home: 'top' }),
+  probeView('seq', { title: 'Sequence', home: 'band' }),
 ];
 const content = (m: ReturnType<typeof mountShell>) => m.q('[data-pane="content"]')!;
 const pane = (m: ReturnType<typeof mountShell>, ref: string) =>
@@ -269,24 +269,14 @@ describe('the main area’s region', () => {
     m.dispose();
   });
 
-  it('the top overlay: the view’s body where the app places it (a band slot), no header', () => {
-    const m = mountShell(
-      views(),
-      { top: 'overlay' },
-      {
-        main: ({ top }) => (
-          <div data-app-main="">
-            <div data-band-slot="">{top()}</div>
-            scene
-          </div>
-        ),
-      },
-    );
+  it('a band home: the view’s body in a band over the content, outside its pane, no header', () => {
+    const m = mountShell(views());
     m.shell.show('seq');
     flush();
-    expect(mainNode(m.shell.layout.value).top?.views).toEqual(['seq']);
+    expect(mainNode(m.shell.layout.value).bands?.map((b) => b.views)).toEqual([['seq']]);
     const frame = m.frame('seq')!;
-    expect(frame.closest('[data-band-slot]')).not.toBeNull();
+    expect(frame.closest('[data-band-body]')).not.toBeNull();
+    expect(content(m).contains(frame)).toBe(false);
     expect(frame.querySelector('header')!.hidden).toBe(true);
     m.dispose();
   });

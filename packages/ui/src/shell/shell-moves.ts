@@ -18,7 +18,6 @@ import {
   moveInColumnTarget,
   moveRefusal,
   moveTarget,
-  moveToTop,
   moveView,
   raiseWindow,
   type Rect,
@@ -243,14 +242,6 @@ export class ShellMoves {
     const target = moveInColumnTarget(this.#host.layout.value, ref, dir);
     if (target) this.move(ref, target, rules);
   }
-
-  /** Overlaid on the top of the main area's content (shell §2.1): a placement, checked as a move into the region. */
-  toTop(ref: ViewRef, rules: MoveRules): void {
-    const h = this.#host;
-    const l = h.layout.value;
-    if (moveRefusal(l, [ref], { kind: 'region', side: 'top' }, rules, findView(l, ref)?.group.id)) return;
-    h.setLayout(moveToTop(l, ref), ref);
-  }
 }
 
 /**
@@ -265,9 +256,7 @@ export function dockTarget(
   into?: string,
 ): DockTarget {
   if (into === undefined && def.home === 'band') return { kind: 'band', edge: bandEdge(def) };
-  if (into === undefined && (def.home === 'stage' || def.home === 'top')) {
-    return { kind: 'region', side: def.home === 'top' ? 'top' : (def.region?.side ?? 'right') };
-  }
+  if (into === undefined && def.home === 'stage') return { kind: 'region', side: def.region?.side ?? 'right' };
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : 'right');
   const group = findGroup(layout, home);
   if (group && !group.window) {

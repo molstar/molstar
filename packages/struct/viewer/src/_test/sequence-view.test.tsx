@@ -274,7 +274,7 @@ describe('the band', () => {
     await settle();
     expect(group()?.size).toBe(150);
     // its resize bar's double-click (ui's shell §3.3): back to what its content wants, the kept height forgotten
-    const bar = m.el.querySelector(`[data-node="${group()!.id}"] > [role="separator"]`)!;
+    const bar = m.el.querySelector('[data-band="core.top.sequence"] > [role="separator"]')!;
     bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle();
     for (const fn of pending.splice(0)) fn();

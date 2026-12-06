@@ -57,7 +57,6 @@ import {
   type ShellViewDef,
   type ShowOptions,
   type StageSide,
-  type TopMode,
   viewIdOf,
   viewRef,
 } from './shell-types.js';
@@ -81,7 +80,6 @@ export {
   type ShellViewDef,
   type ShowOptions,
   type StageSide,
-  type TopMode,
   UnmeasuredArea,
   type ViewHome,
   type ViewPlacement,
@@ -121,7 +119,6 @@ export class ShellModel {
   readonly #activePane: State<string>;
   /** The sizes of what is docked and of the region (`region-sizing.ts`). */
   readonly #sizing: RegionSizing;
-  readonly #top: TopMode;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
@@ -162,7 +159,6 @@ export class ShellModel {
       this.labels.fullscreenUnavailable,
       (id) => this.view(id),
     );
-    this.#top = options.top ?? 'split';
     this.#placement = placementOf((id) => this.view(id), options);
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
@@ -556,16 +552,6 @@ export class ShellModel {
   /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
   arrangeGrid(columns?: number, options?: ActOptions): void {
     this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
-  }
-
-  /** `ref` overlaid on the top of the main area's content (shell §2.1): the app places it (a stage's band slot). */
-  toTop(ref: ViewRef, options?: ActOptions): void {
-    this.#act(options, (rules) => this.#moves.toTop(ref, rules));
-  }
-
-  /** The shell's `top` option: where a `top` view goes. */
-  get top(): TopMode {
-    return this.#top;
   }
 
   /** The pane shown alone in the main area (its id: `content` or a view's ref; shell §2.1); undefined: every pane. */

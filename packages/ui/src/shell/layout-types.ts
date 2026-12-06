@@ -49,15 +49,13 @@ export interface BandNode extends GroupNode {
 
 /**
  * The app's main area: exactly one in a layout, in the tree. Its region (shell §2.1): `root`, a tree of groups and
- * splits around the one `content` leaf (none: the content alone); `top`, the views overlaid on the content's top (the
- * app places them in its content, e.g. a stage's top slot, shell §2.1); `bands`, the views laid along the content's
- * edges, in their stacking order (at one edge, the first nearest the edge).
+ * splits around the one `content` leaf (none: the content alone); `bands`, the views laid along the content's edges, in
+ * their stacking order (at one edge, the first nearest the edge).
  */
 export interface MainNode {
   readonly kind: 'main';
   readonly id: 'main';
   readonly root?: LayoutNode;
-  readonly top?: GroupNode;
   readonly bands?: readonly BandNode[];
 }
 
@@ -119,9 +117,6 @@ export interface ShellLayout {
 /** The right group's id: the default home of a view. */
 export const RightGroup = 'right';
 
-/** The id of the group overlaid on the top of the main area's content (shell §2.1). */
-export const TopGroup = 'top';
-
 /** Smallest width a docked group or column takes (px); a height's least is `MinPaneSize`. */
 export const MinGroupSize = 180;
 
@@ -175,9 +170,6 @@ export type DockTarget =
 
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;
-
-/** A `top` view's height in a split above the content (px: its header and a few rows; shell §2.1). */
-export const DefaultTopSize = 96;
 
 /** The least size a band keeps across its edge (px: one line; shell §2.1, Bands). */
 export const MinBandSize = 24;

@@ -592,13 +592,6 @@
   }
 }
 
-/* The top overlay (shell §2.1): its view as tall as its content, where the app places it (a stage's band slot). */
-.topOverlay {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 /* The rail's toggle (the Mol* star): the main area's top right corner, a rail button. */
 .railToggle {
   position: absolute;

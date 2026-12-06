@@ -12,7 +12,6 @@ import {
   findGroup,
   findView,
   layoutIndex,
-  inRegion,
   mainNode,
   moveInColumnTarget,
   isRefusal,
@@ -52,8 +51,7 @@ export type WindowAdjust = 'move' | 'resize';
  * A view's layout menu (shell §2, §3.3: pop out and dock back are moves; D2's order): Fold (its docked group open, shell
  * §3.1); Move to › (every place a drag offers, docking L5); a docked view's Float, Split below, Move up, Move down (in a
  * column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from the keyboard),
- * Reset position; then onto the content's top (§2.1, the `top` home), Move to each other window (the short ways); Remove from
- * layout (a single view docked: `close`); the layout rows (`layoutRows`: Reset location, Layouts ›, Reset layout);
+ * Reset position; then Move to each other window (the short ways); Remove from layout (a single view docked: `close`); the layout rows (`layoutRows`: Reset location, Layouts ›, Reset layout);
  * Put back › (§3.1). The layout rows only where the person may move the view there (docking L1), the reset ones only
  * while the layout is not locked; every row is the person's act.
  */
@@ -117,7 +115,6 @@ export function viewMenu(
       items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
     }
   }
-  items.push(...stageItems(shell, ref));
   // Into a window that is open (a window holds several views as tabs).
   for (const g of allGroups(layout)) {
     if (g.id === place.group.id || !layout.windows.some((w) => w.group.id === g.id)) continue;
@@ -139,19 +136,6 @@ export function viewMenu(
   const back = putBackMenu(shell);
   if (back) items.push(back);
   return items;
-}
-
-/**
- * Onto the top of the main area's content (shell §2.1, the `top` home): the one stage row left beside Move to, where the
- * shell's `top` option overlays (the placements beside, over and instead of the content are Move to's rows). It stays
- * until bands take the `top` home's place. Not for a view already in the region (its pane menu moves it).
- */
-function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
-  const l = shell.layout.value;
-  const place = findView(l, ref);
-  if (place && !place.window && inRegion(l, place.group.id)) return [];
-  if (shell.top === 'split' || !offers(shell, ref)({ kind: 'region', side: 'top' })) return [];
-  return [{ id: 'stage-top', label: shell.labels.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref, P) }];
 }
 
 /**
@@ -189,9 +173,8 @@ export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): Context
 }
 
 /**
- * A pane's menu (shell §2.1: a view in the main area's region, or on its top): Maximize or Show every pane, Split right
- * and below (a group of several), onto the top, Arrange as a grid (or, on the top, Above the main view); Float; Dock
- * right; Close.
+ * A pane's menu (shell §2.1: a view in the main area's region): Maximize or Show every pane, Split right and below (a
+ * group of several), Arrange as a grid; Float; Dock right; Close.
  */
 export function paneMenu(
   shell: ShellModel,
@@ -204,50 +187,32 @@ export function paneMenu(
   if (!place || !def) return [];
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
-  const onTop = mainNode(l).top?.id === place.group.id;
   const offered = offers(shell, ref);
   // in the region: its layout rows are moves within it (docking L1: offered where the view may move)
   const region = offered({ kind: 'region', side: 'top' });
-  if (!onTop) {
+  items.push(
+    shell.maximized.value === ref
+      ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined) }
+      : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref) },
+  );
+  if (place.group.views.length > 1 && region) {
     items.push(
-      shell.maximized.value === ref
-        ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined) }
-        : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref) },
+      {
+        id: 'split-right',
+        label: t.splitRight,
+        icon: 'panel-right',
+        run: () => shell.split(ref, 'right', ref, undefined, P),
+      },
+      {
+        id: 'split-below',
+        label: t.splitBelow,
+        icon: 'panel-bottom',
+        run: () => shell.split(ref, 'bottom', ref, undefined, P),
+      },
     );
-    if (place.group.views.length > 1 && region) {
-      items.push(
-        {
-          id: 'split-right',
-          label: t.splitRight,
-          icon: 'panel-right',
-          run: () => shell.split(ref, 'right', ref, undefined, P),
-        },
-        {
-          id: 'split-below',
-          label: t.splitBelow,
-          icon: 'panel-bottom',
-          run: () => shell.split(ref, 'bottom', ref, undefined, P),
-        },
-      );
-    }
-    if (shell.top !== 'split' && region) {
-      items.push({
-        id: 'stage-top',
-        label: t.overMainTop,
-        icon: 'panel-top',
-        run: () => shell.toTop(ref, P),
-      });
-    }
-    if (!shell.locked.value) {
-      items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid(undefined, P) });
-    }
-  } else if (shell.top !== 'overlay' && region) {
-    items.push({
-      id: 'stage-above',
-      label: t.aboveMain,
-      icon: 'panel-top',
-      run: () => shell.split(ref, 'top', undefined, undefined, P),
-    });
+  }
+  if (!shell.locked.value) {
+    items.push({ id: 'grid', label: t.arrangeGrid, icon: 'layout-grid', run: () => shell.arrangeGrid(undefined, P) });
   }
   const moveTo = moveToMenu(shell, ref);
   if (moveTo) items.push(moveTo);
@@ -284,7 +249,8 @@ export function linkRows(shell: ShellModel, pane: string): ContextMenuItem[] {
   const panes = ['content'];
   for (const g of layoutIndex(l).regionGroups) {
     const a = findGroup(l, g)?.group.active;
-    if (a && shell.shows(a) && mainNode(l).top?.id !== g) panes.push(a);
+    // a band is no pane (shell §2.1, Bands)
+    if (a && shell.shows(a) && !mainNode(l).bands?.some((b) => b.id === g)) panes.push(a);
   }
   const others = panes.filter((p) => p !== pane && !linked.includes(p));
   const items: ContextMenuItem[] = [];

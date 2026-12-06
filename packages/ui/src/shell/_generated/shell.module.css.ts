@@ -73,7 +73,6 @@ export const classes = {
   'splitter': 'msui-shell-splitter',
   'tab': 'msui-shell-tab',
   'tabs': 'msui-shell-tabs',
-  'topOverlay': 'msui-shell-topOverlay',
   'tree': 'msui-shell-tree',
   'window': 'msui-shell-window',
   'windowTabs': 'msui-shell-windowTabs',
@@ -515,7 +514,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 .msui-shell-bandButton {
   background: var(--msui-surface-raised);
-  box-shadow: 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
+  box-shadow: 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
 }
 
 .msui-shell-bandResize {
@@ -596,12 +596,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     bottom: 0;
     right: 100%;
   }
-}
-
-.msui-shell-topOverlay {
-  flex-direction: column;
-  min-width: 0;
-  display: flex;
 }
 
 .msui-shell-railToggle {

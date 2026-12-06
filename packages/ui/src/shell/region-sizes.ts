@@ -52,7 +52,7 @@ export function followPane(ix: LayoutIndex, pane: string, maximized: boolean, re
   if (reveal === undefined) return next;
   const shown = ix.views.get(reveal);
   if (!shown || shown.window || !ix.regionGroups.has(shown.group.id)) return next;
-  return shown.group.id === group || (pane === 'content' && ix.main.top?.id === shown.group.id) ? next : undefined;
+  return shown.group.id === group ? next : undefined;
 }
 
 /**

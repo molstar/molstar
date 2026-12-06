@@ -8,7 +8,6 @@
 
 import {
   type BandNode,
-  type GroupNode,
   type LayoutNode,
   LayoutVersion,
   type Rect,
@@ -72,11 +71,10 @@ function validNode(v: unknown, depth: number): LayoutNode | undefined {
   if (size !== undefined && !isNumber(size)) return undefined;
   if (v.kind === 'main') {
     const root = v.root === undefined ? undefined : validNode(v.root, depth + 1);
-    const top = v.top === undefined ? undefined : validNode(v.top, depth + 1);
-    if ((v.root !== undefined && !root) || (v.top !== undefined && top?.kind !== 'group')) return undefined;
+    if (v.root !== undefined && !root) return undefined;
     const bands = v.bands === undefined ? undefined : validBands(v.bands, depth + 1);
     if (v.bands !== undefined && !bands) return undefined;
-    return clean({ kind: 'main' as const, id: 'main' as const, root, top: top as GroupNode | undefined, bands });
+    return clean({ kind: 'main' as const, id: 'main' as const, root, bands });
   }
   if (v.kind === 'content') return { kind: 'content', id: 'content' };
   if (typeof v.id !== 'string') return undefined;

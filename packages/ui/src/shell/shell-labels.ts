@@ -126,8 +126,6 @@ export interface ShellLabels {
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
-  readonly aboveMain: string;
-  readonly overMainTop: string;
   readonly maximize: string;
   readonly showEveryPane: string;
   readonly arrangeGrid: string;
@@ -289,8 +287,6 @@ export const DefaultShellLabels: ShellLabels = {
   linkedWith: (titles) => `Linked with ${titles}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
-  aboveMain: 'Above the main view',
-  overMainTop: 'Over the main view’s top',
   maximize: 'Maximize',
   showEveryPane: 'Show every pane',
   arrangeGrid: 'Arrange as a grid',

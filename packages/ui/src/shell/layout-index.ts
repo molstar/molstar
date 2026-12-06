@@ -83,9 +83,8 @@ function buildIndex(layout: ShellLayout): LayoutIndex {
       }
     } else if (n.kind === 'main') {
       if (!main && !nested) main = n;
-      // The main area's region, then its top overlay (shell §2.1).
+      // The main area's region (shell §2.1).
       if (n.root) walk(n.root, n, true);
-      if (n.top) walk(n.top, n, true);
       // and its bands (shell §2.1, Bands), in their order
       if (n.bands) for (const b of n.bands) walk(b, n, true);
     }
@@ -108,7 +107,6 @@ function buildIndex(layout: ShellLayout): LayoutIndex {
     else if (n.kind === 'split') for (const c of n.children) inRegion(c);
   };
   if (m.root) inRegion(m.root);
-  if (m.top) regionGroups.add(m.top.id);
   if (m.bands) for (const b of m.bands) regionGroups.add(b.id);
   const column = findRightColumn(layout);
   const rightGroups = new Set<string>();
@@ -174,7 +172,7 @@ export function regionHas(layout: ShellLayout, id: string): boolean {
   return layoutIndex(layout).regionNodes.has(id);
 }
 
-/** Whether a docked group is in the main area's region (beside the app's content, shell §2.1) or its top overlay. */
+/** Whether a docked group is in the main area's region (beside the app's content, or a band: shell §2.1). */
 export function inRegion(layout: ShellLayout, groupId: string): boolean {
   return layoutIndex(layout).regionGroups.has(groupId);
 }

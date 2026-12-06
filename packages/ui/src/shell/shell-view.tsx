@@ -28,7 +28,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { followPlacements, Region, TopOverlay, MaximizedHost, OverHost } from './region-view.js';
+import { followPlacements, Region, MaximizedHost, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
@@ -54,12 +54,8 @@ export interface ShellBusy {
 
 export interface ShellViewProps {
   readonly shell: ShellModel;
-  /**
-   * The app's main view (a canvas, a document): rendered once, kept across modes. `top` is the views overlaid on its top
-   * (shell §2.1), for the app to place (a stage's band slot: `<Stage top={top()} …/>`).
-   */
+  /** The app's main view (a canvas, a document): rendered once, kept across modes. */
   readonly main: (ctx: {
-    top: () => Child;
     /** The app's content as a pane (shell §2.1): its status, its insets, its title. */
     pane: PanePort;
   }) => Child;
@@ -139,12 +135,10 @@ export function ShellView(props: ShellViewProps) {
     main: mainArea,
   });
   onCleanup(() => bodies.dispose());
-  // The app's main view: made once, moved between the desktop and compact layouts (its state, a canvas, kept); its
-  // top overlay is the app's to place (shell §2.1).
+  // The app's main view: made once, moved between the desktop and compact layouts (its state, a canvas, kept).
   const mainContent = (
     <div class={classes.mainContent}>
       {props.main({
-        top: () => <TopOverlay shell={shell} bodies={bodies} />,
         pane: shell.panePort('content'),
       })}
     </div>

@@ -20,7 +20,6 @@ import {
   type Rect,
   type ShellLayout,
   type SplitNode,
-  TopGroup,
   type ViewRef,
   type WindowNode,
 } from './layout-types.js';
@@ -136,14 +135,9 @@ export function normalize(layout: ShellLayout): ShellLayout {
     counts.content = outer;
     // The content alone is no tree.
     if (root?.kind === 'content') root = undefined;
-    // The top group: its own id, no size.
-    const t =
-      m.top &&
-      (m.top.id === TopGroup && m.top.size === undefined ? m.top : { ...m.top, id: TopGroup, size: undefined });
-    const top = t && group(t);
     const bands = m.bands && bandList(m.bands);
-    if (root === m.root && top === m.top && bands === m.bands && !hasUndefined(m)) return m;
-    return clean({ kind: 'main' as const, id: 'main' as const, root, top, bands });
+    if (root === m.root && bands === m.bands && !hasUndefined(m)) return m;
+    return clean({ kind: 'main' as const, id: 'main' as const, root, bands });
   };
   /**
    * The bands (shell §2.1, Bands), each a group of one view (its first that no other place has) at an edge, no fold of

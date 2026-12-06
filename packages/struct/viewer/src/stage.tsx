@@ -166,7 +166,6 @@ export interface StructStageProps {
   readonly viewer: StructViewer;
   readonly stage: StageModel;
   readonly toolbar: readonly ToolbarGroup[];
-  readonly top: () => Child;
   readonly pane: PanePort;
   readonly splash: boolean;
   /** The bottom centre kept clear of the status line (`viewerSpec.bottomRow.reservePx`). */
@@ -270,7 +269,6 @@ export function StructStage(props: StructStageProps) {
     <Stage
       model={stage}
       emptyMark={props.splash ? GlassEmptyMark : undefined}
-      top={props.top()}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       canvasLabel={canvasLabel(plugin)}
       canvasScope="canvas"

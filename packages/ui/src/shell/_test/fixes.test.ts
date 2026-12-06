@@ -84,7 +84,7 @@ describe('a pane’s tabs', () => {
 describe('the panes that count', () => {
   it('a stage view closed from a window leaves the layout (not hidden in the region); one pane is not several', () => {
     const s = new ShellModel();
-    s.registerViews([def('a', { home: 'stage' }), def('t', { home: 'top' })]);
+    s.registerViews([def('a', { home: 'stage' }), def('t', { home: 'band' })]);
     s.show('a');
     s.float('a');
     s.close('a');

@@ -23,7 +23,6 @@ import {
   type ShellLayout,
   type Side,
   type SplitNode,
-  TopGroup,
   type ViewRef,
   type WindowNode,
 } from './layout-types.js';
@@ -50,11 +49,9 @@ function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): 
     }
     return fn(children ? { ...n, children } : n);
   }
-  if (n.kind === 'main' && (n.root || n.top || n.bands)) {
-    // Into the main area's region, top overlay and bands (shell §2.1); its group removed, no overlay (no band).
+  if (n.kind === 'main' && (n.root || n.bands)) {
+    // Into the main area's region and bands (shell §2.1); a band's group removed, no band.
     const root = n.root && mapTree(n.root, fn);
-    const t = n.top && fn(n.top);
-    const top = t?.kind === 'group' ? t : undefined;
     let bands: BandNode[] | undefined;
     const list = n.bands;
     for (let i = 0; list && i < list.length; i++) {
@@ -62,8 +59,8 @@ function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): 
       if (b !== list[i] && !bands) bands = list.slice(0, i) as BandNode[];
       if (bands && b?.kind === 'group') bands.push(b as BandNode);
     }
-    const same = root === n.root && top === n.top && !bands;
-    return fn(same ? n : clean({ ...n, root, top, bands: bands ? (bands.length ? bands : undefined) : n.bands }));
+    const same = root === n.root && !bands;
+    return fn(same ? n : clean({ ...n, root, bands: bands ? (bands.length ? bands : undefined) : n.bands }));
   }
   return fn(n);
 }
@@ -187,17 +184,6 @@ function keptId(layout: ShellLayout, ref: ViewRef, home: Home | undefined): stri
   const from = findView(layout, ref);
   if (!home || !from || from.window || from.group.views.length !== 1) return undefined;
   return homeOf(layout, from.group.id) === home ? from.group.id : undefined;
-}
-
-/** `ref` overlaid on the top of the main area's content (shell §2.1): a placement, not a move (docking L2). */
-export function moveToTop(layout: ShellLayout, ref: ViewRef): ShellLayout {
-  const next = findView(layout, ref) ? withoutViewKeepingGroups(layout, ref) : layout;
-  const main = mainNode(next);
-  const top: GroupNode = main.top
-    ? { ...main.top, views: [...main.top.views, ref], active: ref, fold: undefined }
-    : { kind: 'group', id: TopGroup, views: [ref], active: ref };
-  const root = mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, top } : n))!;
-  return normalize({ ...next, root, hidden: next.hidden.filter((v) => v !== ref) });
 }
 
 /**

@@ -9,12 +9,11 @@
 import { derive, listen } from '@molstar/core/reactive';
 import { effect, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { TopGroup, findGroup, findView, layoutIndex, mainNode } from './layout.js';
+import { findGroup, findView, layoutIndex, mainNode } from './layout.js';
 import { type ShellModel } from './shell-model.js';
-import { paneMenu } from './view-menu.js';
-import { DockTree, groupNode, shownState, Tabs } from './dock-tree.js';
+import { DockTree } from './dock-tree.js';
 import { KeptFrame } from './layer-hosts.js';
-import { holds, isRemovable, activeOf } from './view-helpers.js';
+import { holds, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 import { linksOf, linksState } from './pane-map.js';
 import { Icon } from '../components/icon/icon.js';
@@ -185,45 +184,6 @@ export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
         </div>
       )}
     </Show>
-  );
-}
-
-/**
- * The top overlay (shell §2.1): the views the layout puts on the top of the main area's content, for the app to place
- * (`main`'s `top`: a stage's band slot). The active one's body, no header (its tabs when there are several).
- */
-export function TopOverlay(props: { shell: ShellModel; bodies: ViewBodies }) {
-  const { shell, bodies } = props;
-  const state = shownState(
-    shell,
-    groupNode(shell, (l) => mainNode(l).top),
-  );
-  const key = derive(state, (s) => `${s.active}|${s.views.join(',')}`);
-  return (
-    <div class={classes.topOverlay} data-group={TopGroup} data-msui-region="">
-      <Show when={key}>
-        {() => {
-          const s = state.value;
-          if (!s.active) return null;
-          const tabs =
-            s.views.length > 1 ? (
-              <Tabs shell={shell} views={s.views} active={s.active} menu={(r) => paneMenu(shell, r)} />
-            ) : undefined;
-          return (
-            <KeptFrame
-              shell={shell}
-              bodies={bodies}
-              ref={s.active}
-              placement="top"
-              head={tabs ? 'header' : 'none'}
-              tabs={tabs}
-              onClose={isRemovable(shell, s.active) ? () => shell.close(s.active!, { by: 'person' }) : undefined}
-              menu={() => paneMenu(shell, s.active!)}
-            />
-          );
-        }}
-      </Show>
-    </div>
   );
 }
 

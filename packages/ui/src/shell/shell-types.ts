@@ -14,10 +14,10 @@ import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
 /**
- * Where a view shows (shell §3; it may look different in each): `stage`, a pane of the main area's region; `top`,
- * overlaid on the content's top; `band`, along an edge of the content (shell §2.1).
+ * Where a view shows (shell §3; it may look different in each): `stage`, a pane of the main area's region; `band`,
+ * along an edge of the content (shell §2.1).
  */
-export type ViewPlacement = 'docked' | 'window' | 'card' | 'page' | 'modal' | 'sheet' | 'stage' | 'top' | 'band';
+export type ViewPlacement = 'docked' | 'window' | 'card' | 'page' | 'modal' | 'sheet' | 'stage' | 'band';
 
 /** What a view is rendered with. */
 export interface ShellViewContext {
@@ -39,21 +39,9 @@ export interface ShellViewContext {
 
 /**
  * Where a view goes when it is first shown (shell §2): a docked group, a window, one of the shell's layers, or the main
- * area's region (`stage`: beside the app's content; `top`: on the content's top, overlaid or split by the shell's `top`
- * option; `band`: a band at its first edge, `placements.edges`; shell §2.1).
+ * area's region (`stage`: beside the app's content; `band`: a band at its first edge, `placements.edges`; shell §2.1).
  */
-export type ViewHome =
-  | string
-  | 'left'
-  | 'right'
-  | 'bottom'
-  | 'float'
-  | 'card'
-  | 'page'
-  | 'modal'
-  | 'stage'
-  | 'top'
-  | 'band';
+export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'band';
 
 /** A side of a node in the main area's region. */
 export type StageSide = Side;
@@ -145,12 +133,6 @@ export interface PanePort {
   close(): void;
 }
 
-/**
- * Where a `top` view goes (shell §2.1): overlaid on the content's top (the app places it: a stage's band slot), above
- * the content in a split of its own, or either (both offered).
- */
-export type TopMode = 'overlay' | 'split' | 'both';
-
 /** A view contributed by the app or an extension (shell §2: what a tab, a card, a dialog or a page is). */
 export interface ShellViewDef {
   readonly id: string;
@@ -194,7 +176,7 @@ export interface ShellViewDef {
   readonly home?: ViewHome;
   /**
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
-   * default `DefaultGroupSize`) and `home: 'top'` in a split (`size`, default `DefaultTopSize`; shell §2.1).
+   * default `DefaultGroupSize`) and `home: 'band'` (`size`: its size before it measures its content; shell §2.1, Bands).
    */
   readonly region?: { readonly side?: StageSide; readonly size?: number };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
@@ -339,8 +321,6 @@ export interface ShellOptions {
    * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
    */
   readonly sizes?: { readonly left?: number; readonly right?: number; readonly bottom?: number };
-  /** Where a `top` view goes (shell §2.1): `split` (default; above the content), `overlay` (on its top), or `both`. */
-  readonly top?: TopMode;
   /** How bands lie (shell §2.1, Bands): their most share of the main area, the corner their folded buttons stack in. */
   readonly band?: BandOptions;
   /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
@@ -431,5 +411,4 @@ export function keyOf(ref: ViewRef): string | undefined {
 
 export const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
 /** A home that places a view when it is shown, not when it is registered: a window, the main area's region, a band. */
-export const isShownHome = (home: ViewHome | undefined) =>
-  home === 'float' || home === 'stage' || home === 'top' || home === 'band';
+export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'band';

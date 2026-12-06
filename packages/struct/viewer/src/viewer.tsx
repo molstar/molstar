@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { chordMatches, isMac } from '@molstar/ui/commands/keys';
-import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
+import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
@@ -327,13 +327,15 @@ export async function createStructViewer(
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
+      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
           title: t.label,
           icon: t.icon,
-          home: 'top',
+          home: 'band',
+          band: { mode: 'over' },
+          placements: { edges: ['top'] },
           removable: false,
           canvas: true,
           remember: false,
@@ -486,12 +488,11 @@ export async function createStructViewer(
     undo.push(() => hosts.dispose());
     // a corner's overlays before its "N more": `overlay.maxPerCorner`, one on a narrow stage (viewer › Places)
     const overlayMax = derive(stage.compact, (narrow) => (narrow ? 1 : (spec.overlay?.maxPerCorner ?? 2)));
-    const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
+    const main = (m: { pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
         stage={stage}
         toolbar={toolbar}
-        top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}

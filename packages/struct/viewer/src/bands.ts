@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bands over the canvas (viewer › Stage, Bands): each `stage-top` part shown while its `shown(viewer)` holds, in the
-// shell's split above the main view, and closed otherwise; its last height kept in the plugin's `layout` store
+// The bands over the canvas (viewer › Stage, Bands): each `stage-top` part shown while its `shown(viewer)` holds, as the
+// shell's band at the top of the main view, and closed otherwise; its last height kept in the plugin's `layout` store
 // (`bands.<id>`, a person's resize, written a moment after it ends) and shown again at it (a band hidden and shown,
 // a reload). Why the store, not the kept layout: a band leaves the layout while hidden (`remember: false`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { DefaultTopSize, findView } from '@molstar/ui/shell/layout';
+import { DefaultBandSize, findView } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 
@@ -30,7 +30,7 @@ const keptOf = (v: Readonly<Record<string, unknown>>) => (v.bands ?? {}) as Read
 
 /** A band's kept height (px), else its part's, else the shell's. */
 export function bandHeight(plugin: StructPlugin, id: string, fallback?: number): number {
-  return keptOf(plugin.models.settings.group('layout').value)[id] ?? fallback ?? DefaultTopSize;
+  return keptOf(plugin.models.settings.group('layout').value)[id] ?? fallback ?? DefaultBandSize;
 }
 
 /**
@@ -63,8 +63,8 @@ export function bindBand(
     on
       ? shell.show(id, {
           target: {
-            kind: 'region',
-            side: 'top',
+            kind: 'band',
+            edge: 'top',
             size: dragged() ? bandHeight(plugin, id) : (fit() ?? bandHeight(plugin, id, band.heightPx)),
           },
         })
