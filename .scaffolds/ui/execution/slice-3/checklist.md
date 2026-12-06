@@ -1,0 +1,25 @@
+# Checklist: slice-3
+
+<!-- Stage 0: the plan -->
+- [ ] GATE 0: the plan agreed, its eight questions answered
+
+<!-- Stage 1: the models -->
+- [ ] **SELECTION** (`briefs/selection.md`, strong) `ListSelection` over a port, `fromPointer`, `fromKey`; `PickPath`; the `selection/` folder and its `_spec`; the quick perf case
+- [ ] **KEYS** (`briefs/keys.md`, strong) contexts, `yields`, conflicts and shadows, Help's rows; `escapeLadder` with the `over` rung and Escape before focus; `parseChord`, `fieldKeepsChord`; the keys mock deleted after its twins are ported
+- [ ] GATE 1: the models' API read against M2, M5, K1–K3
+
+<!-- Stage 2: what is drawn -->
+- [ ] **MENUS** (`briefs/menus.md`, strong) `ContextMenus`, `installMenuRoutes`, the title row's steps, the selection's menu, More…, the hold, `RowMore`; submenus on the side with room
+- [ ] **LISTS** (`briefs/lists.md`, strong) `Tree`'s `selection` and `hovered`, `VirtualList`, a multi `OptionList`; the members' drawing; `Tree`'s callers moved
+- [ ] **BAR** (`briefs/bar.md`, strong) `SelectionBar`, find sources, `Breadcrumb`; the selection mock deleted after its twins are ported
+
+<!-- Stage 3: the apps -->
+- [ ] **STRUCT** (`briefs/struct.md`, strong) the before-tests; Struct\*'s menus, picks, Escape order, chord copies and selection bar on the shared parts; `msui-list` removed, its class test
+- [ ] **CARRIED** (`briefs/carried.md`, fast) a band dragged by its title; a guide over the stage's tool button at 800 px
+
+<!-- Last stage: use, measure, finalize -->
+- [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer, keys and touch)
+- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+- [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
+- [ ] **The measurements**: the shell view and commands alone (bounds set at the first drawing lane's merge), a selection's extend, a keydown with contexts
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-4's plan
