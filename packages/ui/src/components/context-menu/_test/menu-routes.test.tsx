@@ -404,3 +404,23 @@ describe('a hold and the browser’s own menu', () => {
     }
   });
 });
+
+describe('a hold and other pointers', () => {
+  it('a second finger’s press cancels the hold; another pointer’s moves and release do not', () => {
+    vi.useFakeTimers();
+    const { rowEl } = setup();
+    const a = rowEl('a.txt');
+    pointer(a, 'pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 20, clientY: 30 });
+    pointer(a, 'pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 80, clientY: 30 });
+    vi.advanceTimersByTime(HoldMs);
+    expect(menus()).toHaveLength(0);
+    pointer(a, 'pointerup', { pointerType: 'touch', pointerId: 2 });
+    pointer(a, 'pointerup', { pointerType: 'touch', pointerId: 1 });
+    // one finger held while a stray pointer moves far and lifts: the hold stands
+    pointer(a, 'pointerdown', { pointerType: 'touch', pointerId: 3, clientX: 20, clientY: 30 });
+    pointer(a, 'pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 300, clientY: 300 });
+    pointer(a, 'pointerup', { pointerType: 'mouse', pointerId: 9 });
+    vi.advanceTimersByTime(HoldMs);
+    expect(menus()).toHaveLength(1);
+  });
+});

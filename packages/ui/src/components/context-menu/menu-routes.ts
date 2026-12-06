@@ -192,6 +192,8 @@ export function installMenuRoutes<T>(
   const holdMs = options.holdMs ?? HoldMs;
   let timer: unknown;
   let start = { x: 0, y: 0 };
+  // the pointer holding: another one's press cancels the hold (two fingers are a pinch), its moves do not count
+  let holder = -1;
   // this press opened the menu by its hold: its click and a touch's own `contextmenu` are the hold's
   let held = false;
   // a right press, and whether it moved past the slop (a pan: its `contextmenu` opens nothing)
@@ -237,6 +239,7 @@ export function installMenuRoutes<T>(
       if (openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true })) keyed = true;
     }),
     on<PointerEvent>(el, 'pointerdown', (e) => {
+      if (timer !== undefined && e.pointerId !== holder) return stop();
       stop();
       held = panned = keyed = false;
       right = e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined;
@@ -247,17 +250,18 @@ export function installMenuRoutes<T>(
       const found = find(e.target);
       if (!found) return;
       start = { x: e.clientX, y: e.clientY };
+      holder = e.pointerId;
       timer = DomHost.setTimeout(() => {
         timer = undefined;
         if (openRouteMenu(root(), menus, found.target, start)) held = true;
       }, holdMs);
     }),
     on<PointerEvent>(el, 'pointermove', (e) => {
-      if (timer !== undefined && moved(e, start)) stop();
+      if (timer !== undefined && e.pointerId === holder && moved(e, start)) stop();
       if (right && !panned && moved(e, right)) panned = true;
     }),
-    on(el, 'pointerup', stop),
-    on(el, 'pointercancel', stop),
+    on<PointerEvent>(el, 'pointerup', (e) => e.pointerId === holder && stop()),
+    on<PointerEvent>(el, 'pointercancel', (e) => e.pointerId === holder && stop()),
     // the click that ends a hold picks nothing
     on<MouseEvent>(
       el,
