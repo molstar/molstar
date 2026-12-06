@@ -124,7 +124,7 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
   return (
     <PinnedHeader
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow
             icon="focus"
             label={label}

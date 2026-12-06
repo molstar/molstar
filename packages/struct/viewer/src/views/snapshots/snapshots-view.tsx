@@ -170,7 +170,6 @@ function List(props: { model: SnapshotsPanelModel }) {
   return (
     <ScrollArea
       edge
-      class="msui-list"
       role="listbox"
       aria-label="Snapshots"
       data-snapshots-list=""
@@ -336,7 +335,7 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
   return (
     <Show when={model.removed}>
       {(r) => (
-        <div class="msui-list" data-snapshots-restore="">
+        <div data-snapshots-restore="">
           <ViewRow
             icon="trash-2"
             label={`Removed "${r.title}"`}
@@ -424,7 +423,7 @@ function Editor(props: { model: SnapshotsPanelModel }) {
     >
       <PinnedHeader
         header={
-          <div class="msui-list">
+          <div>
             <ViewRow
               icon="layers"
               label={derive([model.rows, model.picked], (rows, c) => {
@@ -521,7 +520,7 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
   const total = derive(model.transition, (t) => (t ? t.frames.reduce((a, b) => a + b, 0) : 0));
   return (
     <div data-snapshots-transition="">
-      <div class="msui-list">
+      <div>
         <ViewRow
           icon="clapperboard"
           label="Transition"

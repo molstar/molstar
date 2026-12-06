@@ -98,7 +98,7 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
       <ViewStack gap="sections">
         <Show when={model.session}>
           {(session) => (
-            <div class="msui-list" data-home-session="">
+            <div data-home-session="">
               <ViewRow
                 icon="box"
                 label={session.text}

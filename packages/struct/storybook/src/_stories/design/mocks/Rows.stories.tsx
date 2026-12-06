@@ -164,7 +164,7 @@ function MeasureBody(props: { long?: boolean }) {
   return (
     <ViewStack>
       <ViewHeading>Added</ViewHeading>
-      <div class="msui-list">
+      <div>
         <OptionsRow
           icon="measure-distance"
           label="Distance 15.97 Å"
@@ -193,7 +193,7 @@ function ClippingBody() {
   return (
     <ViewStack>
       <ViewHeading>Cuts</ViewHeading>
-      <div class="msui-list">
+      <div>
         <OptionsRow
           icon="box"
           label="Box 1"
@@ -215,7 +215,7 @@ function ClippingBody() {
               {form(cutOptions)}
               <ConciseFold title="Kept whole" meta="nothing">
                 {() => (
-                  <div class="msui-list">
+                  <div>
                     <SwitchRow label="Keep the selection whole" on={new State(false)} onChange={() => {}} />
                   </div>
                 )}
@@ -238,7 +238,7 @@ function Today() {
   return (
     <ViewStack>
       <ViewHeading>Added</ViewHeading>
-      <div class="msui-list">
+      <div>
         <ViewRow
           icon="measure-distance"
           label="Distance 15.97 Å"

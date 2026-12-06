@@ -285,7 +285,7 @@ function Inspector(props: { icon: IconName; name: string; kind: string; form: Pa
   const changed = changedCount(form);
   return (
     <ViewStack>
-      <div class="msui-list">
+      <div>
         <ViewRow
           icon={props.icon}
           label={props.name}

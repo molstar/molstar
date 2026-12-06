@@ -44,7 +44,7 @@ function Points(props: { model: MeasureSectionModel }) {
   ) as HTMLElement;
   toggle.setAttribute('aria-keyshortcuts', 'M');
   return (
-    <div class="msui-list" data-picked="">
+    <div data-picked="">
       <ViewRow
         plain
         label="Points"
@@ -63,7 +63,6 @@ function Points(props: { model: MeasureSectionModel }) {
         )}
       </Show>
       <div
-        class="msui-list"
         data-picks=""
         ref={(el: HTMLElement) => reorderRows(el, '[data-grip]', (id, to) => void model.movePick(Number(id), to))}
       >
@@ -217,7 +216,7 @@ export function MeasureBody(props: { model: MeasureSectionModel }) {
         {() => (
           <>
             <ViewHeading>Added</ViewHeading>
-            <div class="msui-list" data-measurements="">
+            <div data-measurements="">
               <For each={derive(model.added, (l) => l.map((m) => m.ref))} by={(r) => r}>
                 {(ref) => <AddedRow model={model} measurement={ref} />}
               </For>

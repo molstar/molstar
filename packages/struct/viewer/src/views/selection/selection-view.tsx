@@ -168,7 +168,7 @@ function Summary(props: { model: SelectionPanelModel }) {
       </Show>
       <Show when={derive(model.summary, (s) => (s.empty ? undefined : s))}>
         {(s) => (
-          <div class="msui-list">
+          <div>
             <ViewRow icon="mouse-pointer-click" label={s.label} trailing={menuButton()} />
             {s.lines.map((line) => (
               <ViewRow plain label={line} />

@@ -195,7 +195,7 @@ function Level(props: { m: VolumeReprModel }) {
             onCommit={() => void m.commitLevel()}
             onCancel={() => void m.cancelLevel()}
           />
-          <div class="msui-list" data-volume-level="">
+          <div data-volume-level="">
             <LevelRow
               icon={
                 <PickedColor
@@ -304,7 +304,7 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         onCommit={() => void m.commitLevels(group)}
         onCancel={() => void m.cancelLevels(group)}
       />
-      <div class="msui-list" data-volume-level="">
+      <div data-volume-level="">
         {group.channels.map((c) => {
           const color = m.colorOf(c.name);
           return (
@@ -356,7 +356,7 @@ export function DensityView(props: { structure: Ref; rows: DensityRows }) {
   const m = new DensityModel(props.rows, props.structure);
   const on = derive(m.state, (s) => !!s?.on);
   const header = (
-    <div class="msui-list">
+    <div>
       <ViewRow
         icon="cloud"
         label="Density"

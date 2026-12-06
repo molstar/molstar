@@ -602,7 +602,7 @@ function NodeView(props: {
     <PinnedHeader
       header={
         <ViewStack gap="blocks">
-          <div class="msui-list">{header}</div>
+          <div>{header}</div>
           <Show when={renaming}>
             {() => {
               const bar = (

@@ -63,13 +63,13 @@ export function FramesInspector(props: { plugin: StructPlugin; structure: Ref; r
   return (
     <PinnedHeader
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow icon="trajectory" label={`Frames of ${label}`} description={derive(frame, frameText)} />
         </div>
       }
     >
       <ViewStack gap="sections">
-        <div class="msui-list" data-frames-row="">
+        <div data-frames-row="">
           <ViewRow
             icon="trajectory"
             label="Frames"
