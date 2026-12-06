@@ -10,9 +10,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   colors only: `--msui-bg`, `--msui-fg`, `--msui-accent`, the states, `--msui-shade` (the direction shades go: black on
   a light base, white on a dark one), the step sizes and the text mixes.
 - Everything else is derived where a theme applies (`color-mix` in oklab): surfaces (`sunken`, the surface, `raised`),
-  controls (`control` is raised; `hover` and `active` a step each above), text (`text`, `muted`, `subtle`: mixed toward
-  the base as far as they keep 4.5:1 on a surface), lines, the muted accent, focus. Why: a subtree with its own theme
-  gets consistent shades, and a host restyles by setting a few tokens.
+  controls (`control` is raised; `hover` and `active` a step each above; `lit` its own step, `--msui-step-lit`, short of
+  `hover`), text (`text`, `muted`, `subtle`: mixed toward the base as far as they keep 4.5:1 on a surface), lines, the
+  muted accent, focus. Why: a subtree with its own theme gets consistent shades, and a host restyles by setting a few
+  tokens.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
 - **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
@@ -518,10 +519,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
 - **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to
   each other are one block (no gap, no inner line: the corners square where they meet); a row lit from elsewhere (a
-  hover on the canvas, a member of a selected parent) the hover step, never an edge; the focus a ring inside one row
-  only, hidden after a pointer press until a key; the anchor unmarked. A list of many options (`OptionList`'s
-  `selection`) draws its members the same, without the single choice's accent text and check. Why: per-row boxes doubled
-  their edges where members met and fought the parent's edge (menus and selection M2).
+  hover on the canvas, a member of a selected parent) the lit step (`--msui-control-lit`: at least a step above the
+  surface, nearer it than the selected fill in every theme, so a lit row and a member read apart; the pointer's hover
+  keeps the hover step), never an edge; the focus a ring inside one row only, hidden after a pointer press until a key;
+  the anchor unmarked. A list of many options (`OptionList`'s `selection`) draws its members the same, without the
+  single choice's accent text and check. Why: per-row boxes doubled their edges where members met and fought the
+  parent's edge (menus and selection M2).
 - **One color in a row** (a level's color in its slot, a chain's trailing its check) is `ColorTile`
   (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
   marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon

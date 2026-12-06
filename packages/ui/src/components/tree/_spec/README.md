@@ -48,17 +48,17 @@ comments cite its sections (`tree §3`).
   meet: each member's place in its run is written on it (`data-block`: first, middle, last; none alone) from the rows,
   not read from its siblings, so a run holds across a fold's clip while it plays and across a filter (a sibling selector
   failed there, as across a group's head in an `OptionList`); a row lit from elsewhere (`TreeRowView.lit`: a member of a
-  selected parent the app reports; the row `hovered` names) the hover step, never an edge. The focus is a ring on the
-  focused row only, inside it (`:focus-visible`, inset: a ring outside ran under its neighbours); the anchor has no
-  mark. Tab into the tree rings the last member (the last added) when one is shown; with none shown, the last-focused
-  row (the active one), else the first (the design's "else the first" read as the cursor kept: Tab back lands where the
-  person left, as the mock's cursor; agreed at the LISTS review). After a pointer press the ring hides (`data-pressed`,
-  until a key) and the cursor stays on the pressed row, the arrows moving from it; the press ends on any release, in the
-  tree or not, or when the focus leaves it; a press on a row's own control leaves the focus there. **A press keeps the
-  scroll** where it began: a focus it moves (the browser's own, on the press) that scrolled the list goes back while the
-  focused row shows at the old scroll, even cut at an edge; out of view there, the new scroll stays. Why: per-row boxes
-  doubled their edges where members met (menus and selection M2, gate 0b); a click scrolled the first row out of view
-  (gate 2).
+  selected parent the app reports; the row `hovered` names) the lit step (`--msui-control-lit`, styles §8.5), never an
+  edge. The focus is a ring on the focused row only, inside it (`:focus-visible`, inset: a ring outside ran under its
+  neighbours); the anchor has no mark. Tab into the tree rings the last member (the last added) when one is shown; with
+  none shown, the last-focused row (the active one), else the first (the design's "else the first" read as the cursor
+  kept: Tab back lands where the person left, as the mock's cursor; agreed at the LISTS review). After a pointer press
+  the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows moving from it; the
+  press ends on any release, in the tree or not, or when the focus leaves it; a press on a row's own control leaves the
+  focus there. **A press keeps the scroll** where it began: a focus it moves (the browser's own, on the press) that
+  scrolled the list goes back while the focused row shows at the old scroll, even cut at an edge; out of view there, the
+  new scroll stays. Why: per-row boxes doubled their edges where members met (menus and selection M2, gate 0b); a click
+  scrolled the first row out of view (gate 2).
 - **A hovered row the app sets** (`hovered?: State<string | undefined>`): the tree writes the row under the pointer (one
   delegated `pointerover`, `RowHover`; a leave clears it), only when it changes, so a move over the same row writes and
   allocates nothing (`_test/hover.quick.ts`); it reads it back to light the row a hover elsewhere names (the canvas's),
@@ -67,9 +67,9 @@ comments cite its sections (`tree §3`).
   things; a write a move would wake every listener at pointer rate; a hover left on a row no list shows stays lit on the
   canvas.
 - **The lists take it too**: `VirtualList`'s `selection` (its rows `aria-selected`, a press read on the window,
-  `data-lit` the hover step, neighbours one block) and `OptionList`'s for a list of many (styles §10): it takes the
-  app's `SelectionPort` and builds the grammar itself over the options it shows (a search's matches, open groups; not
-  the unavailable), since only it knows them; Enter in its search toggles the first match (Mod's, never replacing the
+  `data-lit` the lit step, neighbours one block) and `OptionList`'s for a list of many (styles §10): it takes the app's
+  `SelectionPort` and builds the grammar itself over the options it shows (a search's matches, open groups; not the
+  unavailable), since only it knows them; Enter in its search toggles the first match (Mod's, never replacing the
   selection); Escape closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the
   selection is the app's, often the canvas's, never wiped from a popup).
 

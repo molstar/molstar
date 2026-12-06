@@ -50,6 +50,9 @@
     --msui-step-2: 6%;
     --msui-step-3: 9%;
     --msui-step-4: 13%;
+    /* A row lit from elsewhere (a member of a selected parent, a hover on the canvas): nearer the surface than the
+       selected fill, so the two read apart (styles §8.5). */
+    --msui-step-lit: 7%;
     /* How far muted and subtle text go toward the background, keeping 4.5:1 on a surface. */
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
@@ -72,6 +75,7 @@
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
     --msui-well-mix: 14%;
@@ -92,6 +96,7 @@
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     /* A mid-tone base leaves less room: muted text stays nearer the text. */
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
@@ -113,6 +118,7 @@
     --msui-step-2: 16%;
     --msui-step-3: 24%;
     --msui-step-4: 32%;
+    --msui-step-lit: 18%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
     --msui-well-mix: 20%;
@@ -134,6 +140,7 @@
       --msui-step-2: 9%;
       --msui-step-3: 14%;
       --msui-step-4: 19%;
+      --msui-step-lit: 11%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
       --msui-well-mix: 14%;
@@ -155,6 +162,8 @@
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
     --msui-control-active: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));
+    /* A row lit from elsewhere: its own step, short of the hover step (styles §8.5). */
+    --msui-control-lit: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-lit));
     /* Text. */
     --msui-text: var(--msui-fg);
     --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) var(--msui-mix-muted));

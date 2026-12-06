@@ -66,14 +66,18 @@
 
 /* The selection drawn (tree §1, styles §8.5): a member takes the selected fill and nothing else (no box, no edge, no
    border); a row lit from elsewhere (`lit`: a member of a selected parent the app reports; `data-hover`: the row the
-   app's `hovered` names, a hover on the canvas) the hover step, never an edge. The focus is a ring on the focused row
-   only, inside it (a ring outside ran under its neighbours). */
+   app's `hovered` names, a hover on the canvas) the lit step (`--msui-control-lit`: nearer the surface than the
+   selected fill, so the two read apart), never an edge; the pointer's hover the hover step. The focus is a ring on the
+   focused row only, inside it (a ring outside ran under its neighbours). */
 .item {
   cursor: default;
 
-  &:hover,
   &[data-lit],
   &[data-hover] {
+    background: var(--msui-control-lit);
+  }
+
+  &:hover {
     background: var(--msui-control-hover);
   }
 
