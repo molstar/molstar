@@ -2,6 +2,23 @@
 
 ## Open
 
+From the novice pass (2026-12-06: two agents, the stories and Struct\*'s viewer with a pasted structure; each bug below
+reproduced by the orchestrator in the pane):
+
+- `GroupedList`: Shift+↑↓ moves the focus but never extends the selection (Task 1 selected, the focus on Task 3);
+  Shift+click and Mod+click work. Check: an opened row's body is a `treeitem` and a focus stop. FIXES-2-UI.
+- A control whose `aria-label` hides its visible words: a toolbar item's caption ("12 picked" named "Pick"; a caption
+  kept whole named without its hosts), the speed button ("2×" named "Speed"), a `Select`'s button named without its
+  value. Its name holds its visible words (label in name). FIXES-2-UI.
+- The shell: a column folded into the rail by its header's Fold (a press or Enter) leaves the focus on the page body.
+  FIXES-2-UI.
+- `PlaybackBar` "disabled with why": the disabled clock and restart show their own tips ("Overview", "Play the
+  animation from here"), the reason only on their group; drawn at full contrast. FIXES-2-UI.
+- Struct\*'s inspector: a type switch then Undo does not restore the type's params as they were (Molecular Surface →
+  Gaussian Surface → Undo: Molecular Surface back with a Size row, a size factor it never had). Check: Mod+Z with the
+  focus on the type strip does nothing. FIXES-2-STRUCT.
+- Struct\*'s canvas legend for Element Symbol shows carbon grey while the canvas draws carbons by chain: check whose it
+  is (the theme's legend or the viewer's) and fix or file. FIXES-2-STRUCT.
 - LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
   the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
 

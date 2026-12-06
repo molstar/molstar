@@ -149,6 +149,12 @@
   menu's title words ("ASP 194 label 173 Chain A …"), the command search's matches on scattered letters ("color" finding
   "Build a chemical component's …"), a scene node's Focus (Polymer zooming deep, Cartoon with none): for the authors.
   `scene-view-actions` › the inspector's representative saw 3 renders for 1 once in a full quick run: watched.
+- **The novice pass's viewer notes (2026-12-06)**: a parent row's eye stays open with its only child hidden (until the
+  scene tree takes `cascadeShown`); the eyes' and rail buttons' state not read (`aria-pressed`); Opacity 0 hides a
+  representation with nothing on its row; the selection bar's Color gives no feedback by keyboard, Hide's notice says
+  "transparency 100 %"; a hidden residue stays hidden after the selection is cleared, its notice over the previous one;
+  Export's Image starts with axes, scale and legend off while the canvas shows them; the phone sheet shows ~4 rows of
+  the tree and ~3 of the inspector; Paste data's box in a proportional font. For the authors.
 - **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
   entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
   opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
