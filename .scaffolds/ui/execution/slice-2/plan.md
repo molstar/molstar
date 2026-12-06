@@ -123,7 +123,7 @@ with one call.
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
-| the shell view, loaded first | `pnpm -C packages/ui size` | 252 kB now; re-set from the design at the first drawing lane's merge (B2) | 2 |
+| the shell view, loaded first | `pnpm -C packages/ui size` | 264 kB (240.2 at PLACEMENTS' merge + 10 %, B2); the stage view 225 kB (204.7 at CHROME's + 10 %) | 2 |
 | a drag's frame | `dock-drag.quick.ts` (`test:perf`) | 0 B warm | each lane that touches the drag |
 | the free rectangle on an unrelated frame | a `*.quick.ts` beside the drag's | 0 B warm on a frame that writes no layout; on a splitter frame (a layout write, about 4.6 kB) the free rectangle adds ≤ 0.2 kB (GATE 1) | 1 |
 | the quick lane | `pnpm test:unit packages/ui` | grown only by the new tests' share; no test over a second | each merge |

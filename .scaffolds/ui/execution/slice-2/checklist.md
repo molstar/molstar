@@ -10,7 +10,7 @@
 
 <!-- Stage 2: what is drawn -->
 - [x] **PLACEMENTS** (`briefs/placements.md`, strong) `place` and its refusals, `view.place`, `over` and Escape, motion, `PaneLinks`, `placementItem`, `paneToggle`; the `stage-*` rows into Move to (`cf61f2432`)
-- [ ] **CHROME** (`briefs/chrome.md`, strong) `ToolbarLine` and its fits, idle hide, the slots by line on four insets, `CornerStack`, `relayHover`
+- [x] **CHROME** (`briefs/chrome.md`, strong) `ToolbarLine` and its fits, idle hide, the slots by line on four insets, `CornerStack`, `relayHover` (`e8fe13671`)
 - [ ] **BANDS** (`briefs/bands.md`, strong) the `band` placement, over and push, stacking, the fit, its chrome, folded into the corner stack, the band's target; `top` and `TopMode` removed; the bands mock deleted
 
 <!-- Stage 3: the apps -->

@@ -55,3 +55,6 @@
   to, which now holds the placements; Escape removes a view over the content; `PaneLinks` marks panes kept in step;
   `placementItem` and `paneToggle` make toolbar items for a view. In `over`, panes beside the content stay inside the
   free rectangle.
+- The stage gains `ToolbarLine` (one line over the content: the chip, tools, options and view, fitting by rule into a
+  View menu or one menu, never a second line; an optional idle hide), `CornerStack` ("N more" and "Fewer") and
+  `relayHover`; its slots are one line each, cutting instead of wrapping, and keep to `insets` on all four edges.

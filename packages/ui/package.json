@@ -311,6 +311,16 @@
       "types": "./lib/stage/toolbar.d.ts",
       "import": "./lib/stage/toolbar.js"
     },
+    "./stage/toolbar-line": {
+      "molstar-src": "./src/stage/toolbar-line.tsx",
+      "types": "./lib/stage/toolbar-line.d.ts",
+      "import": "./lib/stage/toolbar-line.js"
+    },
+    "./stage/corner-stack": {
+      "molstar-src": "./src/stage/corner-stack.tsx",
+      "types": "./lib/stage/corner-stack.d.ts",
+      "import": "./lib/stage/corner-stack.js"
+    },
     "./status/status-line": {
       "molstar-src": "./src/status/status-line.tsx",
       "types": "./lib/status/status-line.d.ts",

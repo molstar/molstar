@@ -32,6 +32,8 @@ const AllCases = [
   { name: 'commands alone', entry: 'commands.ts', target: 188_000 },
   // the shell view without its drag (its bound about 10 % over the view with placements, 240 kB): the drag's chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
   { name: 'shell view', entry: 'shell-view.ts', target: 264_000, lazy: true },
+  // the stage and its chrome (its bound about 10 % over the stage with the toolbar line and corner stacks, 205 kB)
+  { name: 'stage view', entry: 'stage-view.ts', target: 225_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;
