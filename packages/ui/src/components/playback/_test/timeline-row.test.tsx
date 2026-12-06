@@ -79,20 +79,27 @@ describe('a lane’s name', () => {
 describe('the speed choice', () => {
   it('opens its list in the popover layer, never inside the row’s box', async () => {
     const shown: Element[] = [];
-    // jsdom has no popover API: a stand-in records what the top layer was given.
-    HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+    // jsdom has no popover API: a stand-in records what the top layer was given, and goes with the test, pass or fail.
+    const proto = HTMLElement.prototype as { showPopover?: unknown };
+    const had = 'showPopover' in proto;
+    proto.showPopover ??= () => {};
+    const spy = vi.spyOn(HTMLElement.prototype, 'showPopover').mockImplementation(function (this: HTMLElement) {
       shown.push(this);
-    };
+    });
     const t = new Timeline({ duration: 4, speeds: [1, 2] });
-    const container = mount(() => <TimelineRow model={t} />);
-    container.querySelector<HTMLButtonElement>('button[aria-label="Speed"]')!.click();
-    flush();
-    await Promise.resolve();
-    const list = container.querySelector<HTMLElement>('[role=listbox]')!;
-    const layer = list.closest('[popover]');
-    expect(layer?.getAttribute('popover')).toBe('manual');
-    expect(shown).toContain(layer);
-    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+    try {
+      const container = mount(() => <TimelineRow model={t} />);
+      container.querySelector<HTMLButtonElement>('button[aria-label="Speed"]')!.click();
+      flush();
+      await Promise.resolve();
+      const list = container.querySelector<HTMLElement>('[role=listbox]')!;
+      const layer = list.closest('[popover]');
+      expect(layer?.getAttribute('popover')).toBe('manual');
+      expect(shown).toContain(layer);
+    } finally {
+      spy.mockRestore();
+      if (!had) delete proto.showPopover;
+    }
     t.dispose();
   });
 });
