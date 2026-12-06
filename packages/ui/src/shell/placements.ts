@@ -11,6 +11,7 @@
 // view, the dim and the motion (`region-view.tsx`).
 
 import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { EscapeRung } from '../commands/escape.js';
 import {
   type BandMode,
   bandOf,
@@ -86,19 +87,18 @@ export function sideOf(l: ShellLayout, group: string): Side | undefined {
   return undefined;
 }
 
-/** A rung of an Escape ladder (shell §4): active while it has something to undo, run once a press. */
-export interface EscapeRung {
-  readonly id: string;
-  active(): boolean;
-  run(): void;
-}
-
 /**
  * The `over` placement's rung (shell §4, the Escape ladder): active while a view is over the content; it places it off.
- * The shell's own Escape runs it first; an app with a ladder of its own places it in its order.
+ * Heard with the focus on nothing too (`unfocused`). The shell's own ladder runs it first; an app with a ladder of its
+ * own places it in its order.
  */
 export function overRung(shell: ShellModel): EscapeRung {
-  return { id: 'over', active: () => !!shell.placements.over.value, run: () => shell.placements.escape() };
+  return {
+    id: 'over',
+    unfocused: true,
+    active: () => !!shell.placements.over.value,
+    run: () => shell.placements.escape(),
+  };
 }
 
 /** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */

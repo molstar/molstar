@@ -117,6 +117,19 @@ describe('Escape', () => {
     expect(m.shell.maximized.value).toBeUndefined();
   });
 
+  it('removes the over view before anything in the shell has the focus (the focus on the body)', () => {
+    const m = mountPlacements();
+    m.shell.place('chart', 'over');
+    flush();
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const e = key(document.body, 'Escape');
+    expect(e.defaultPrevented).toBe(true);
+    expect(m.shell.placements.over.value).toBeUndefined();
+    // nothing over: the body's Escape is left alone
+    expect(key(document.body, 'Escape').defaultPrevented).toBe(false);
+  });
+
   it('is the over placement’s rung: active while a view is over, run once', () => {
     const m = mountPlacements();
     const rung = overRung(m.shell);

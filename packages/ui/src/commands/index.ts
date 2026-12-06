@@ -8,6 +8,7 @@
 
 export { type BrowseHost, type CommandBrowse, CommandBrowser } from './browse.js';
 export { type KeyContext, KeyContexts } from './contexts.js';
+export { type EscapeLadder, type EscapeLadderOptions, type EscapeRung, escapeLadder } from './escape.js';
 export { CommandInvocation } from './invocation.js';
 export { type FieldControl, InvocationModel } from './invocation-model.js';
 export type { InvocationError, InvocationInit, InvocationState, InvocationStatus } from './invocation-state.js';
