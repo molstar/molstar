@@ -41,6 +41,8 @@ import {
   getBlobClusterIterations,
   getBlobSurfaceResolution,
   shouldUpdateBlobGeometry,
+  checkBlobSurfaceBoundingSphere,
+  getBlobSurfaceBoundingSphere,
 } from './util/blob-surface.js';
 import { getStructureConformationAndRadius, getUnitConformationAndRadius, type StructureGroup } from './util/common.js';
 import {
@@ -97,13 +99,15 @@ async function createBlobSurfaceMesh(
   props: PD.Values<BlobSurfaceMeshParams>,
   mesh?: Mesh,
 ): Promise<Mesh> {
-  const { smoothness, radiusOffset } = props;
-  const { transform, field, idField, radiusFactor, maxRadius } = await computeUnitBlobSurface(
-    structure,
-    unit,
-    theme.size,
-    props,
-  ).runInContext(ctx.runtime);
+  const { smoothness } = props;
+  const {
+    transform,
+    field,
+    idField,
+    radiusFactor,
+    maxAtomRadius,
+    resolution: gridResolution,
+  } = await computeUnitBlobSurface(structure, unit, theme.size, props).runInContext(ctx.runtime);
 
   const isoLevel = Math.exp(-smoothness) / radiusFactor;
   const surface = await computeMarchingCubesMesh({ isoLevel, scalarField: field, idField }, mesh).runAsChild(
@@ -118,9 +122,9 @@ async function createBlobSurfaceMesh(
     ValueCell.updateIfChanged(surface.varyingGroup, true);
   }
 
-  const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, maxRadius + extraRadius);
+  const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), unit.boundary.sphere, maxAtomRadius, props, gridResolution);
   surface.setBoundingSphere(sphere);
+  checkBlobSurfaceBoundingSphere(surface.vertexBuffer.ref.value, surface.vertexCount, sphere);
 
   return surface;
 }
@@ -155,12 +159,15 @@ async function createStructureBlobSurfaceMesh(
   props: PD.Values<StructureBlobSurfaceMeshParams>,
   mesh?: Mesh,
 ): Promise<Mesh> {
-  const { smoothness, radiusOffset } = props;
-  const { transform, field, idField, radiusFactor, maxRadius } = await computeStructureBlobSurface(
-    structure,
-    theme.size,
-    props,
-  ).runInContext(ctx.runtime);
+  const { smoothness } = props;
+  const {
+    transform,
+    field,
+    idField,
+    radiusFactor,
+    maxAtomRadius,
+    resolution: gridResolution,
+  } = await computeStructureBlobSurface(structure, theme.size, props).runInContext(ctx.runtime);
 
   const isoLevel = Math.exp(-smoothness) / radiusFactor;
   const surface = await computeMarchingCubesMesh({ isoLevel, scalarField: field, idField }, mesh).runAsChild(
@@ -175,9 +182,15 @@ async function createStructureBlobSurfaceMesh(
     ValueCell.updateIfChanged(surface.varyingGroup, true);
   }
 
-  const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  const sphere = Sphere3D.expand(Sphere3D(), structure.boundary.sphere, maxRadius + extraRadius);
+  const sphere = getBlobSurfaceBoundingSphere(
+    Sphere3D(),
+    structure.boundary.sphere,
+    maxAtomRadius,
+    props,
+    gridResolution,
+  );
   surface.setBoundingSphere(sphere);
+  checkBlobSurfaceBoundingSphere(surface.vertexBuffer.ref.value, surface.vertexCount, sphere);
 
   return surface;
 }
@@ -269,11 +282,16 @@ function computeGathered(
 ) {
   const resolution = getBlobSurfaceResolution(gathered.box, props);
   const gpuProps = getGpuProps(props, resolution);
+  // the CPU's sphere: of the unit's or structure's boundary, the atoms' largest radius and the props
+  const { unit, structure, atoms } = gathered;
+  const boundary = (unit ?? structure).boundary.sphere;
+  const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), boundary, atoms.maxRadius, props, resolution);
   return computeArenaBlobSurface(
     graphics as typeof graphics & { compute: NonNullable<typeof graphics.compute> },
-    gathered.atoms,
+    atoms,
     gpuProps,
     groupCount,
+    sphere,
     estimateBlobSurfaceVertexCount(gathered.box, resolution),
     textureMesh,
     batched,

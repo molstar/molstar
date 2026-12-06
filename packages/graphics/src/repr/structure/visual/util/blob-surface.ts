@@ -17,9 +17,11 @@ import {
 import { computeBlobSurface, type BlobSurfaceData } from '@molstar/core/math/geometry/blob-surface';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { SizeTheme } from '@molstar/graphics/theme/size';
-import type { PositionData } from '@molstar/core/math/geometry';
+import { type PositionData, Sphere3D } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
 import type { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { isDebugMode } from '@molstar/core/util/debug';
 
 export const BlobSurfaceCoreParams = {
   blobSize: PD.Numeric(
@@ -125,7 +127,63 @@ export const BlobDensityParams = {
 export const DefaultBlobDensityProps = PD.getDefaultValues(BlobDensityParams);
 export type BlobDensityProps = typeof DefaultBlobDensityProps;
 
-export type BlobDensityData = BlobSurfaceData;
+/** The CPU's blob surface and the largest radius of its atoms (`getBlobSurfaceBoundingSphere`) */
+export type BlobDensityData = BlobSurfaceData & { readonly maxAtomRadius: number };
+
+/**
+ * The reach of blobs of a few atoms past them by `blobSize` (two atoms at +-L: a semi-axis of sqrt(3) L, the
+ * covariance's), measured: sparse units the most, 0.2 of `blobSize` covering all but a few in thousands of surfaces
+ */
+const BlobOvershootPerSize = 0.2;
+
+/**
+ * The bounding sphere of a blob surface by its atoms' boundary `sphere` and the props alone, not its blobs, the same on
+ * the CPU and the GPU: grown by the atoms' largest radius and `radiusOffset` (a blob's semi-axes add their mean), and
+ * by the larger of the overshoot of blobs of a few atoms (`BlobOvershootPerSize`) and a cell of the grid at
+ * `resolution` (the marching cubes' vertices). A heuristic: measured over 7 k surfaces (1crn to 4v6x and 3j3q, the
+ * methods and shapes, `blobSize` 4 to 60, `smoothness` 1 to 3), one surface past it by 0.01 Å; a blob's largest
+ * semi-axis on top of the atoms' sphere instead counted a blob as large as its unit twice
+ */
+export function getBlobSurfaceBoundingSphere(
+  out: Sphere3D,
+  sphere: Sphere3D,
+  maxAtomRadius: number,
+  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset'>,
+  resolution: number,
+) {
+  const margin = Math.max(resolution, BlobOvershootPerSize * props.blobSize);
+  return Sphere3D.expand(out, sphere, maxAtomRadius + props.radiusOffset + margin);
+}
+
+/**
+ * In debug mode, logs where a CPU blob surface's vertices (`vertices`, 3 a vertex) leave its bounding sphere
+ * (`getBlobSurfaceBoundingSphere`, a heuristic): how far, once per distance
+ */
+export function checkBlobSurfaceBoundingSphere(vertices: ArrayLike<number>, vertexCount: number, sphere: Sphere3D) {
+  if (!isDebugMode) return;
+  const { center, radius } = sphere;
+  let max = 0;
+  for (let i = 0; i < vertexCount; ++i) {
+    const d = Math.hypot(vertices[3 * i] - center[0], vertices[3 * i + 1] - center[1], vertices[3 * i + 2] - center[2]);
+    if (d > max) max = d;
+  }
+  if (max > radius) console.warn(`blob surface: a vertex ${(max - radius).toFixed(2)} Å past its bounding sphere`);
+}
+
+/** The largest radius of the atoms of `position` (a place's index without `OrderedSet.getAt` a call each) */
+function getMaxAtomRadius(position: PositionData, radius: (index: number) => number) {
+  const { indices } = position;
+  const count = OrderedSet.size(indices);
+  let max = 0;
+  if (OrderedSet.isInterval(indices)) {
+    const first = OrderedSet.start(indices);
+    for (let t = 0; t < count; ++t) max = Math.max(max, radius(first + t));
+  } else {
+    const array = indices as ArrayLike<number>;
+    for (let t = 0; t < count; ++t) max = Math.max(max, radius(array[t]));
+  }
+  return max;
+}
 
 export function shouldUpdateBlobGeometry(newProps: BlobDensityProps, currentProps: BlobDensityProps) {
   return (
@@ -228,7 +286,7 @@ async function getBlobDensityData(
   props: BlobDensityProps,
 ): Promise<BlobDensityData> {
   const { blobSize, blobMethod, blobShape, radiusOffset, smoothness } = props;
-  return computeBlobSurface(ctx, position, boundary, radius, {
+  const data = await computeBlobSurface(ctx, position, boundary, radius, {
     blobSize,
     method: blobMethod.name,
     clusterIterations: getBlobClusterIterations(props),
@@ -239,6 +297,7 @@ async function getBlobDensityData(
     radiusOffset,
     smoothness,
   });
+  return { ...data, maxAtomRadius: getMaxAtomRadius(position, radius) };
 }
 
 export function computeUnitBlobSurface(

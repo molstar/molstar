@@ -313,8 +313,8 @@ function isWithin(beg: Vec3, end: Vec3, dim: Vec3) {
 /** A surface's grid of the field and its bricks (`getGrid`) */
 type Grid = ReturnType<typeof getGrid>;
 
-/** Where a surface's last extraction laid out its grid: its box (the mesh's sphere) and its vertices' box */
-type Holder = { mesh?: TextureMesh; box?: Box3D; vertexBox?: Box3D };
+/** Where a surface's last extraction laid out its grid: its vertices' box */
+type Holder = { mesh?: TextureMesh; vertexBox?: Box3D };
 
 /** A surface's extraction, alone or in a batch's stack (`extractStacked`) */
 interface BlobSurfaceRequest {
@@ -427,7 +427,6 @@ async function extractStacked(
     const transform = Mat4.fromScaling(Mat4(), Vec3.create(resolution, resolution, resolution));
     Mat4.setTranslation(transform, min);
     holder.vertexBox = TextureMesh.getGridVertexBox(dim, transform);
-    holder.box = Box3D.create(Vec3.clone(min), Vec3.scaleAndAdd(Vec3(), min, dim, resolution));
     // extracted again: its vertices in this grid
     if (holder.mesh) holder.mesh.meta.vertexBox = holder.vertexBox;
     return { segment: k, gridDim: dim, origin: Vec3.create(0, 0, fieldSegments[k].originZ), transform, target };
@@ -553,20 +552,22 @@ function chunkStacks(list: readonly BatchEntry[]) {
  * The grid is the atoms' box padded by a bound of the blobs' pads at first, then what the geometry's last field reached
  * (read back with its count): a field whose blobs leave its grid, or whose bricks fall short, is extracted again with
  * the grid its record asks for. `batched`: a member of the open batch (`openComputeBatch`, joined before the first
- * await), its units' surfaces stacked in one field; an extraction again alone. `atoms` none: an empty geometry
+ * await), its units' surfaces stacked in one field; an extraction again alone. `atoms` none: an empty geometry. Its
+ * bounding sphere `boundingSphere`, by the atoms and props (`getBlobSurfaceBoundingSphere`), not the grid
  */
 export function computeArenaBlobSurface(
   graphics: GraphicsContext & { compute: ComputeContext },
   atoms: BlobSurfaceAtoms,
   props: BlobSurfaceGpuProps,
   groupCount: number,
+  boundingSphere: Sphere3D,
   estimate: number,
   textureMesh?: TextureMesh,
   batched = false,
 ): Promise<TextureMesh> {
   if (atoms.count === 0) return Promise.resolve(TextureMesh.createEmpty(textureMesh));
   const batch = { ticket: batched ? joinComputeBatch(graphics.compute) : undefined };
-  return computeSurface(batch, graphics, atoms, props, groupCount, estimate, textureMesh).finally(() =>
+  return computeSurface(batch, graphics, atoms, props, groupCount, boundingSphere, estimate, textureMesh).finally(() =>
     batch.ticket?.leave(),
   );
 }
@@ -577,6 +578,7 @@ async function computeSurface(
   atoms: BlobSurfaceAtoms,
   props: BlobSurfaceGpuProps,
   groupCount: number,
+  boundingSphere: Sphere3D,
   estimate: number,
   textureMesh: TextureMesh | undefined,
 ) {
@@ -603,14 +605,7 @@ async function computeSurface(
     });
   };
 
-  const mesh = await computeTextureMeshIsosurface(
-    graphics,
-    extract,
-    groupCount,
-    () => Sphere3D.fromBox3D(Sphere3D(), holder.box!),
-    textureMesh,
-    estimate,
-  );
+  const mesh = await computeTextureMeshIsosurface(graphics, extract, groupCount, boundingSphere, textureMesh, estimate);
   holder.mesh = mesh;
   (mesh.meta as BlobSurfaceMeta).blobKey = key;
   mesh.meta.vertexBox = holder.vertexBox;

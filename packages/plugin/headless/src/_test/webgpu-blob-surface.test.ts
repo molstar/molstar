@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
+import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { setTimingMode } from '@molstar/core/util/debug';
@@ -31,6 +32,7 @@ import {
 import {
   computeStructureBlobSurface,
   computeUnitBlobSurface,
+  getBlobSurfaceBoundingSphere,
 } from '@molstar/graphics/repr/structure/visual/util/blob-surface';
 import type { BlobSurfaceMeta } from '@molstar/graphics/repr/structure/visual/util/blob-surface-gpu';
 import { Theme } from '@molstar/graphics/theme/theme';
@@ -123,7 +125,7 @@ async function compare(
     textureMesh,
   );
   const cpu = await computeStructureBlobSurface(structure, size, props).run();
-  return { ...(await measure(graphics, mesh, cpu, props, structure.elementCount)), size };
+  return { ...(await measure(graphics, mesh, cpu, props, structure.elementCount, structure.boundary.sphere)), size };
 }
 
 /**
@@ -159,7 +161,7 @@ async function compareUnits(
   for (let k = 0; k < structure.units.length; ++k) {
     const unit = structure.units[k];
     const cpu = await computeUnitBlobSurface(structure, unit, size, props).run();
-    results.push(await measure(graphics, created[k], cpu, props, unit.elements.length));
+    results.push(await measure(graphics, created[k], cpu, props, unit.elements.length, unit.boundary.sphere));
   }
   return Object.assign(results, { submits });
 }
@@ -167,7 +169,9 @@ async function compareUnits(
 /**
  * A blob surface on the GPU (`mesh`, once extracted) against the CPU's field (`cpu`, its marching cubes): their
  * triangle counts, each GPU vertex's distance to the nearest CPU vertex (in cells) and whether its group is that
- * vertex's, the GPU's groups all below `groupCount`
+ * vertex's, the GPU's groups all below `groupCount`; its bounding sphere against the CPU's (of `boundary`, the CPU's
+ * largest radius and resolution: `sphereOff` the largest difference of its centre's coordinates and its radius) and
+ * its vertices outside it
  */
 async function measure(
   graphics: GraphicsContext,
@@ -175,6 +179,7 @@ async function measure(
   cpu: Awaited<ReturnType<ReturnType<typeof computeStructureBlobSurface>['run']>>,
   props: Props,
   groupCount: number,
+  boundary: Sphere3D,
 ) {
   await mesh.arena.extracted;
   const gpu = (await mesh.arena.read(graphics.compute!, mesh.vertexCount))!;
@@ -202,8 +207,17 @@ async function measure(
   let maxDistance = 0;
   let sameGroup = 0;
   let ungrouped = 0;
+  let outsideSphere = 0;
+  const sphere = mesh.boundingSphere;
+  const expected = getBlobSurfaceBoundingSphere(Sphere3D(), boundary, cpu.maxAtomRadius, props, cpu.resolution);
+  const sphereOff = Math.max(
+    Math.abs(sphere.radius - expected.radius),
+    ...[0, 1, 2].map((d) => Math.abs(sphere.center[d] - expected.center[d])),
+  );
   for (let i = 0; i < gpu.vertexCount; ++i) {
     const [x, y, z] = [gpu.vertices[4 * i], gpu.vertices[4 * i + 1], gpu.vertices[4 * i + 2]];
+    const fromCenter = Math.hypot(x - sphere.center[0], y - sphere.center[1], z - sphere.center[2]);
+    if (fromCenter > sphere.radius + 1e-3) outsideSphere++;
     const group = gpu.groups[4 * i] * 65536 + gpu.groups[4 * i + 1] * 256 + gpu.groups[4 * i + 2] - 1;
     if (group < 0 || group >= groupCount) ungrouped++;
     let best = Infinity;
@@ -235,6 +249,8 @@ async function measure(
     maxDistance,
     sameGroup: sameGroup / gpu.vertexCount,
     ungrouped,
+    sphereOff,
+    outsideSphere,
     foreignSlots: gpu.foreignSlots,
     errors: graphics.takeErrors?.() ?? [],
   };
@@ -254,6 +270,8 @@ function expectCpuSurface(c: Awaited<ReturnType<typeof measure>>, minSameGroup =
   expect(c.sameGroup).toBeGreaterThan(minSameGroup);
   expect(c.foreignSlots).toBe(0);
   expect(c.ungrouped).toBe(0);
+  expect(c.sphereOff).toBeLessThan(1e-4);
+  expect(c.outsideSphere).toBe(0);
 }
 
 const defaults = (overrides: Partial<Props>): Props => ({

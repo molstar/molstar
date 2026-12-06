@@ -198,6 +198,13 @@ clusters as a Lloyd pass does.
     not much more. A unit whose blobs' cell range leaves its grid, or whose slots fall short, is extracted again with
     the grid its record asks for (as the Gaussian batch's short units). The arena's vertices are quantized in the
     unit's grid box: a padded box only coarsens them (16 bits, about 0.025 Å on 3j3q).
+13. **The bounding sphere by the atoms and props**, not the blobs or the grid, the same on the CPU and the GPU
+    (`getBlobSurfaceBoundingSphere`): the unit's or structure's boundary sphere grown by the atoms' largest radius,
+    `radiusOffset` and the larger of a cell and 0.2 `blobSize` (blobs of a few atoms overshoot them: two at ±L a
+    semi-axis of √3 L). Measured over 7 k CPU surfaces (1crn to 4v6x and 3j3q, the methods and shapes, `blobSize` 4 to
+    60, `smoothness` 1 to 3, fine and coarse grids): one past it, by 0.01 Å; a heuristic, logged in debug mode where a
+    CPU surface leaves it. The GPU knows no blob before it draws (its grid's sphere was about 100 Å too large at
+    `blobSize` 30), and the largest semi-axis on the atoms' sphere (the CPU's before) counted a unit of one blob twice.
 
 ## Alternatives
 
