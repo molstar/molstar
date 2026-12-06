@@ -301,3 +301,32 @@ describe('the fit', () => {
     undo();
   });
 });
+
+describe('folded', () => {
+  it('takes no room: the free rectangle given back, the band kept at its place, the fold one undo step', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 600);
+    s.registerViews([view('track', { region: { size: 60 } })]);
+    const docked = s.free.value;
+    s.place('track', 'band', 'top');
+    expect(s.free.value.y).toBe(60);
+    s.bands.fold('track', true, { by: 'person' });
+    expect(s.free.value).toBe(docked);
+    expect(s.bands.boxOf('track')).toBeUndefined();
+    expect(s.bands.folded()).toEqual(['track']);
+    // still placed: a band at its edge, its button in the corner stack (never gone)
+    expect(s.placements.placed('track')).toEqual({ placement: 'band', side: 'top' });
+    // the fold is a visibility act: the person's while locked too
+    s.locked.set(true);
+    s.bands.fold('track', false, { by: 'person' });
+    expect(s.free.value.y).toBe(60);
+    s.locked.set(false);
+    s.undoLayout();
+    expect(s.bands.folded()).toEqual(['track']);
+  });
+
+  it('stacks the folded buttons in the corner the app picks', () => {
+    expect(new ShellModel().bands.foldTo).toBe('top-right');
+    expect(new ShellModel({ band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe('bottom-left');
+  });
+});

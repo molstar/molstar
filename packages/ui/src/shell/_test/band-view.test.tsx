@@ -235,3 +235,75 @@ describe('little chrome', () => {
     expect(m.shell.placements.placed('track')).toEqual({ placement: 'band', side: 'top' });
   });
 });
+
+describe('folded, no room', () => {
+  const stack = (m: Mounted) => m.q<HTMLElement>('[data-band-stack]')!;
+  const buttons = (m: Mounted) => m.qa<HTMLElement>('[data-band-stack] [data-band-fold="unfold"] button');
+
+  it('gives its room back; its icon button joins one stack at the free rectangle’s top right, over the bands', () => {
+    const m = mountBands();
+    expect(stack(m).hidden).toBe(true);
+    const before = m.shell.free.value;
+    band(m, 'track').querySelector<HTMLElement>('[data-band-fold] button')!.click();
+    flush();
+    expect(m.shell.free.value.y).toBe(before.y - 60);
+    expect(band(m, 'track').hidden).toBe(true);
+    expect(stack(m).hidden).toBe(false);
+    expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track']);
+    expect(buttons(m)[0].querySelector('svg')).not.toBeNull();
+    const f = m.shell.free.value;
+    expect(stack(m).style.top).toBe(`${f.y + 8}px`);
+    expect(stack(m).style.right).toBe(`${800 - (f.x + f.width) + 8}px`);
+    expect(css).toMatch(/\.msui-shell-bandStack \{[^}]*z-index: 3/);
+    // the bar folds into the same stack, after the track; its width given back
+    band(m, 'bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flush();
+    [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+      .find((r) => r.textContent?.trim() === 'Fold')!
+      .click();
+    flush();
+    expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track', 'Unfold Bar']);
+    expect(stack(m).style.right).toBe('8px');
+    // a press unfolds it at its size
+    buttons(m)[0].click();
+    flush();
+    expect(px(band(m, 'track'), 'height')).toBe(60);
+    expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Bar']);
+  });
+
+  it('opens its menu on a right-click on its button (Unfold first); the corner and the app’s parts are the app’s', () => {
+    m = mountShell(
+      [probeView('track', { region: { size: 60 }, moves: true })],
+      { moves: 'all', band: { foldTo: 'bottom-left' } },
+      {
+        bandCorner: [
+          {
+            id: 'fit',
+            view: () => (
+              <button type="button" data-app-part="">
+                Fit
+              </button>
+            ),
+          },
+        ],
+      },
+    );
+    m.shell.setArea(800, 400);
+    m.shell.place('track', 'band', 'top');
+    m.shell.bands.fold('track', true);
+    flush();
+    const s = m.q<HTMLElement>('[data-band-stack]')!;
+    expect(s.style.left).toBe('8px');
+    expect(s.style.bottom).toBe('8px');
+    const parts = m.qa<HTMLElement>('[data-band-stack] [data-stack-part]').map((p) => p.dataset.stackPart);
+    expect(parts).toEqual(['band:track', 'fit']);
+    m.q('[data-band-fold="unfold"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flush();
+    const first = document.querySelector<HTMLElement>('[role^="menuitem"]')!;
+    expect(first.textContent?.trim()).toBe('Unfold Track');
+    first.click();
+    flush();
+    expect(m.shell.bands.folded()).toEqual([]);
+    expect(m.qa('[data-band-stack] [data-stack-part]').length).toBe(1);
+  });
+});

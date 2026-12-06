@@ -12,9 +12,11 @@ export const classes = {
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
+  'bandButton': 'msui-shell-bandButton',
   'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
   'bandResize': 'msui-shell-bandResize',
+  'bandStack': 'msui-shell-bandStack',
   'bandTitle': 'msui-shell-bandTitle',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
@@ -498,6 +500,22 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   [data-edge="left"] > .msui-shell-bandEnd > &, [data-edge="right"] > .msui-shell-bandEnd > & {
     display: none;
   }
+}
+
+.msui-shell-bandStack {
+  z-index: 3;
+  pointer-events: none;
+  max-width: 50%;
+  position: absolute;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-shell-bandButton {
+  background: var(--msui-surface-raised);
+  box-shadow: 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
 }
 
 .msui-shell-bandResize {

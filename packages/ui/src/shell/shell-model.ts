@@ -249,7 +249,7 @@ export class ShellModel {
       this.#panes.forget(ref);
       this.#viewState.forget(ref);
     });
-    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band?.maxShare);
+    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */

@@ -30,6 +30,8 @@ import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
+import { type CornerPart, CornerStack } from '../stage/corner-stack.js';
+import { UnmeasuredArea } from './shell-types.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
 import { KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
@@ -51,15 +53,106 @@ function shownBands(shell: ShellModel): ReadonlyState<readonly ViewRef[]> {
  * The bands over the main area (shell §2.1, Bands): a layer in the main area's px, over the region, under a view over
  * the content and the windows; it takes no pointer but its bands.
  */
-export function BandsLayer(props: { shell: ShellModel; bodies: ViewBodies }) {
+export function BandsLayer(props: {
+  shell: ShellModel;
+  bodies: ViewBodies;
+  /** The app's own parts in the folded bands' corner stack, after them (`ShellViewProps.bandCorner`). */
+  parts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
+}) {
   const { shell } = props;
   return (
     <div class={classes.bands} data-msui-bands="">
       <For each={shownBands(shell)} by={(ref) => ref}>
         {(ref) => <Band shell={shell} bodies={props.bodies} ref={ref} />}
       </For>
+      <FoldStack shell={shell} parts={props.parts} />
     </div>
   );
+}
+
+const sameParts = (a: readonly CornerPart[], b: readonly CornerPart[]) =>
+  a.length === b.length && a.every((p, i) => p === b[i]);
+
+/**
+ * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, stage §2) in the corner the app picks
+ * (`band.foldTo`), `--msui-stage-edge` in from the free rectangle, over every band and its fade; the app's own parts in
+ * it after the folded bands, in their order. A folded band always has its button (behind "N more" past `max`).
+ */
+function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]> }) {
+  const { shell } = props;
+  const corner = shell.bands.foldTo;
+  // a part a folded band, made once per band while it is folded (a keyed list keeps its view)
+  const made = new Map<ViewRef, CornerPart>();
+  const folded = derive([shell.layout, shell.views, shell.absent], (l) => shell.bands.folded(l), sameRefs);
+  const own = props.parts === undefined ? undefined : 'value' in props.parts ? props.parts : new State(props.parts);
+  const parts = derive(
+    [folded, own ?? new State<readonly CornerPart[]>([])],
+    (refs, app) => {
+      for (const r of [...made.keys()]) if (!refs.includes(r)) made.delete(r);
+      const list = refs.map((ref) => {
+        let p = made.get(ref);
+        if (!p) made.set(ref, (p = { id: `band:${ref}`, view: () => <FoldedBand shell={shell} ref={ref} /> }));
+        return p;
+      });
+      return [...list, ...(app as readonly CornerPart[])];
+    },
+    sameParts,
+  );
+  const el = (
+    <div class={classes.bandStack} data-band-stack="" data-corner={corner}>
+      <CornerStack parts={parts} corner={corner} />
+    </div>
+  ) as HTMLElement;
+  // its corner of the free rectangle, `--msui-stage-edge` (8) in: computed from the model (never measured)
+  watch([shell.free, shell.area], () => {
+    const f = shell.free.value;
+    const a = shell.area.value;
+    const width = a.width > 0 ? a.width : UnmeasuredArea.width;
+    const height = a.height > 0 ? a.height : UnmeasuredArea.height;
+    const top = corner.startsWith('top');
+    const left = corner.endsWith('left');
+    setStyle(el, 'top', top ? `${f.y + Edge}px` : '');
+    setStyle(el, 'bottom', top ? '' : `${height - f.y - f.height + Edge}px`);
+    setStyle(el, 'left', left ? `${f.x + Edge}px` : '');
+    setStyle(el, 'right', left ? '' : `${width - f.x - f.width + Edge}px`);
+  });
+  setAttr(el, 'hidden', true);
+  watch([parts], () => setAttr(el, 'hidden', parts.value.length === 0));
+  return el;
+}
+
+/** The stage's edge (px, `--msui-stage-edge`): the corner stack's inset from the free rectangle. */
+const Edge = 8;
+
+/** A folded band's button: its icon, its title as the tip, a press unfolds it, its menu on a right-click. */
+function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
+  const { shell, ref } = props;
+  const def = shell.view(ref);
+  const title = shell.paneTitle(ref);
+  const el = (
+    <span data-band-fold="unfold" data-band-ref={ref}>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={<Icon name={def?.icon ?? 'panel-top'} />}
+        title={title}
+        aria-label={derive(title, (t) => shell.labels.unfoldBand(t))}
+        class={classes.bandButton}
+        onClick={() => shell.bands.fold(ref, false, P)}
+      />
+    </span>
+  ) as HTMLElement;
+  on<MouseEvent>(el, 'contextmenu', (e) => {
+    e.preventDefault();
+    openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
+  });
+  on<KeyboardEvent>(el, 'keydown', (e) => {
+    if (!((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
+  });
+  return el;
 }
 
 /** One band: its box, its mode, its body (the view's, kept across moves), its fade when over the content. */
@@ -161,11 +254,12 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   if (!band || !def) return [];
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
+  const title = shell.paneTitle(ref).value;
   items.push({
     id: 'band-fold',
-    label: t.fold,
+    label: band.folded ? t.unfoldBand(title) : t.fold,
     icon: foldIconOf(band.edge),
-    run: () => shell.bands.fold(ref, true, P),
+    run: () => shell.bands.fold(ref, !band.folded, P),
   });
   if (shell.mayMove(ref)) {
     const mode = shell.bands.modeOf(ref);

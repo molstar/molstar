@@ -26,7 +26,15 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { type ActOptions, type Insets, type ShellViewDef, UnmeasuredArea, viewIdOf } from './shell-types.js';
+import {
+  type ActOptions,
+  type BandOptions,
+  type ContentCorner,
+  type Insets,
+  type ShellViewDef,
+  UnmeasuredArea,
+  viewIdOf,
+} from './shell-types.js';
 
 /** Where one band lies (shell §2.1, Bands): in the main area's px, its size across its edge, its mode. */
 export interface BandBox {
@@ -176,12 +184,15 @@ export class ShellBands {
   readonly #states: BandStates;
 
   readonly #maxShare: number;
+  /** The corner the folded bands' buttons stack in (`ShellOptions.band.foldTo`, default the top right). */
+  readonly foldTo: ContentCorner;
 
-  constructor(shell: ShellModel, states: BandStates, write: BandWrite, maxShare = BandMaxShare) {
+  constructor(shell: ShellModel, states: BandStates, write: BandWrite, options: BandOptions = {}) {
     this.#shell = shell;
     this.#states = states;
     this.#write = write;
-    this.#maxShare = maxShare;
+    this.#maxShare = options.maxShare ?? BandMaxShare;
+    this.foldTo = options.foldTo ?? 'top-right';
   }
 
   /** Where the bands lie (their boxes in the main area's px; what they take of its edges). */
@@ -269,6 +280,11 @@ export class ShellBands {
   fold(ref: ViewRef, folded: boolean, options?: ActOptions): void {
     if (!this.of(ref)) return;
     this.#write(options, (l) => setBand(l, ref, { folded: folded ? true : undefined }));
+  }
+
+  /** The folded bands that show (not hidden, not absent), in their order: their buttons in the corner stack. */
+  folded(l: ShellLayout = this.#shell.layout.value): readonly ViewRef[] {
+    return bandsOf(l).flatMap((b) => (b.folded && this.#shell.shows(b.views[0]) ? [b.views[0]] : []));
   }
 
   /** Whether `ref`'s band is the nearest its edge (no band before it there). */

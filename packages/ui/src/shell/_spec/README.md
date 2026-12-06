@@ -507,6 +507,13 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
   (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
   rows only where the person may move it.
+- **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
+  step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
+  (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
+  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the free rectangle
+  (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over every band and its
+  fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their order. Never gone: a
+  folded band always has its button (past `max`, behind "N more").
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
   band of a wrong shape refuses the layout (`validateLayout`).

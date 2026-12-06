@@ -40,6 +40,7 @@ import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import { overRung } from './placements.js';
 import { BandsLayer, followBands } from './band-view.js';
+import type { CornerPart } from '../stage/corner-stack.js';
 
 /**
  * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
@@ -68,6 +69,11 @@ export interface ShellViewProps {
    * its own slots too: which chrome goes where is the app's.
    */
   readonly over?: { readonly status?: () => Child; readonly corner?: () => Child };
+  /**
+   * The app's own parts in the folded bands' corner stack (shell §2.1, Bands; `ShellOptions.band.foldTo`), after the
+   * folded bands' buttons, in their order.
+   */
+  readonly bandCorner?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
   /** While set, a scrim and its card hold the app. */
   readonly busy?: ReadonlyState<ShellBusy | undefined>;
   /** Files dropped anywhere on the shell; without it, no drop overlay (it says `labels.dropFiles`). */
@@ -147,7 +153,7 @@ export function ShellView(props: ShellViewProps) {
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
   // The bands along the content's edges (shell §2.1, Bands), over the region.
-  mainArea.append((<BandsLayer shell={shell} bodies={bodies} />) as Node);
+  mainArea.append((<BandsLayer shell={shell} bodies={bodies} parts={props.bandCorner} />) as Node);
   followBands(shell, mainArea);
   // A view placed over the content (shell §2.1, Placements).
   mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);

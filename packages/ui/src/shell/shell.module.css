@@ -490,6 +490,26 @@
   }
 }
 
+/* The folded bands' corner stack: at the app's corner of the free rectangle (the view's px), over every band and its
+   fade; its buttons 24 px, raised as the stage's pills. */
+.bandStack {
+  position: absolute;
+  z-index: 3;
+  max-width: 50%;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.bandButton {
+  background: var(--msui-surface-raised);
+  box-shadow:
+    0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+}
+
 /* Its inner edge: a drag keeps a size, the arrows step it, a double-click fits it again; 6 px along the edge. */
 .bandResize {
   position: absolute;
