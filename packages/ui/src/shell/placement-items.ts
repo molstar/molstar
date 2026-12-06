@@ -115,20 +115,40 @@ export function placementItem(
     const to = shell.placements.pressTarget(ref);
     return 'reason' in to ? to.reason : false;
   });
+  // a press refused on the way (a move the rows could not foresee, a view the person may not remove): its reason in the
+  // item's tip until the layout changes, the menu still open (a greyed item would close it)
+  const title = def ? labels.placeView(def.title) : ref;
+  const icon = def?.icon ?? 'panel-right';
+  const said = new State<{ readonly reason: string; readonly at: unknown } | undefined>(undefined);
+  // its words a text first, so the face is made again only when they change (not at every layout write)
+  const tip = derive([said, ...sources], () => {
+    const s = said.value;
+    const now = s && s.at === shell.layout.value && s.reason;
+    return now ? `${title}: ${now}` : title;
+  });
+  const face = derive(tip, (t) => ({ icon, title: t }));
+  const say = (reason: string) => said.set({ reason, at: shell.layout.value });
   return {
     id: `place:${ref}`,
-    icon: def?.icon ?? 'panel-right',
-    title: def ? labels.placeView(def.title) : ref,
+    icon,
+    title,
+    face,
     pressed: placed,
     disabled,
     menu,
     run: () => {
       if (shell.placements.placementOf(ref) !== 'off') {
-        shell.place(ref, 'off', undefined, { by: 'person' });
+        const r = shell.place(ref, 'off', undefined, { by: 'person' });
+        if (!r.ok) say(r.reason);
         return;
       }
-      const to = shell.placements.pressTarget(ref);
-      if (!('reason' in to)) shell.place(ref, to.placement, to.side, { by: 'person' });
+      let reason: string | undefined;
+      for (const to of shell.placements.pressTargets(ref)) {
+        const r = shell.place(ref, to.placement, to.side, { by: 'person' });
+        if (r.ok) return;
+        reason ??= r.reason;
+      }
+      if (reason) say(reason);
     },
   };
 }

@@ -459,10 +459,13 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   `placementItem(shell, ref, labels?)`, a press toggles the view (placed, off; off, to its last placement when it is
   allowed now, else to the first it allows: `beside` at its sides, its first side first, then `over`, then `replace`;
   `placements.pressTarget`), pressed while placed; off with every placement refused, the press does nothing and the item
-  is greyed with the last placement's reason (its tip, as `view.place` greys a row). Why: a press never silently does
-  nothing (a view refusing `beside`, its default). Its menu the placements as a choice (refused rows greyed; the rows
-  made again only when a placement or a reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed
-  while the view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
+  is greyed with the last placement's reason (its tip, as `view.place` greys a row; following a reason that is a state);
+  a placement refused on the way (a move the refusals could not foresee) passes to the next it allows; a press refused
+  at the end (each refused so, or `off` for a view the person may not remove) moves nothing and says why in the item's
+  tip until the layout changes, the item not greyed (its menu stays open). Why: a press never silently does nothing (a
+  view refusing `beside`, its default). Its menu the placements as a choice (refused rows greyed; the rows made again
+  only when a placement or a reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the
+  view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane. `overRung(shell)` gives the rung to an app's own Escape

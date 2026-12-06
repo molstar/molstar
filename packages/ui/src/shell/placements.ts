@@ -220,16 +220,25 @@ export class StagePlacements {
    */
   pressTarget(ref: ViewRef): Placed | { readonly reason: string } {
     const last = this.lastOf(ref);
-    const reason = this.refusal(ref, last.placement, last.side);
-    if (!reason) return last;
+    return this.pressTargets(ref)[0] ?? { reason: this.refusal(ref, last.placement, last.side) ?? '' };
+  }
+
+  /** Every placement a press may take now, in its order (`pressTarget`: the first; the next when a move refuses it). */
+  pressTargets(ref: ViewRef): Placed[] {
     const first = this.firstSide(ref);
     const sides = this.#shell.view(ref)?.placements?.sides ?? [first, ...AllSides.filter((x) => x !== first)];
+    const last = this.lastOf(ref);
     const tries: Placed[] = [
+      last,
       ...sides.map((side): Placed => ({ placement: 'beside', side })),
       { placement: 'over' },
       { placement: 'replace' },
     ];
-    return tries.find((p) => !this.refusal(ref, p.placement, p.side)) ?? { reason };
+    return tries.filter(
+      (p, i) =>
+        !this.refusal(ref, p.placement, p.side) &&
+        tries.findIndex((q) => q.placement === p.placement && q.side === p.side) === i,
+    );
   }
 
   /** The edge a band takes when none is given: the view's first (`placements.edges`), else the top. */

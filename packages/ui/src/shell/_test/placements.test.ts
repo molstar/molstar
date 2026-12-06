@@ -435,3 +435,40 @@ describe('the toolbar item’s press (shell §2.1, Toolbar items)', () => {
     expect((placementItem(s, 'chart').disabled as unknown as { value: unknown }).value).toBe(false);
   });
 });
+
+describe('the toolbar item’s press is never silent', () => {
+  const title = (item: ReturnType<typeof placementItem>) => item.face?.value.title ?? item.title;
+
+  it('a placement its move refuses on the way passes to the next; every one refused, the item says why', () => {
+    const s = shell();
+    s.registerViews([view('table', { home: 'stage' })]);
+    const item = placementItem(s, 'table');
+    const move = vi.spyOn(s, 'move').mockReturnValue({ refused: 'cannotMove' });
+    item.run!(undefined as never);
+    expect(s.placements.placementOf('table')).toBe('over');
+    item.run!(undefined as never);
+    expect(s.placements.placementOf('table')).toBe('off');
+    // over refused too: nothing moves, and the item's tip says why
+    s.registerViews([view('table', { home: 'stage', placements: { refuse: { over: 'No room' } } })]);
+    const item2 = placementItem(s, 'table');
+    const before = s.layout.value;
+    item2.run!(undefined as never);
+    expect(s.layout.value).toBe(before);
+    expect(title(item2)).toContain(s.labels.cannotMove('Table'));
+    move.mockRestore();
+  });
+
+  it('a placed view the person may not remove: the press does nothing and the item says why, its menu still open', () => {
+    const s = shell();
+    s.registerViews([view('fixed', { home: 'stage', removable: false })]);
+    s.place('fixed', 'beside', 'right');
+    const item = placementItem(s, 'fixed');
+    item.run!(undefined as never);
+    expect(s.placements.placementOf('fixed')).toBe('beside');
+    expect(title(item)).toContain(s.labels.cannotRemove('Fixed'));
+    expect((item.disabled as unknown as { value: unknown }).value).toBe(false);
+    // the next change of what it shows: the tip is its own again
+    s.place('fixed', 'over');
+    expect(title(item)).not.toContain(s.labels.cannotRemove('Fixed'));
+  });
+});
