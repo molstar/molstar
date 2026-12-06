@@ -10,10 +10,14 @@
 // `scene.pick` at the point; on something, the atom menu titled by its label, on nothing the canvas menu. Their rows, in
 // order, their words, the greyed ones with their reason, where they open (the pointer's point; the menu key and
 // Shift+F10, which the browser sends as a `contextmenu` with no press), recorded before the menus moved onto ui's
-// routes, so the move keeps them.
+// routes, so the move keeps them. On a thing in the selection, the selection's menu (the authors' GATE 2 report: Color…
+// and Show as… on a selected range colored the one residue); nine rows at most, the rest under More….
 
 import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
+import { MoreRowId } from '@molstar/ui/components/context-menu/routes';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { stageMenus } from '../views/selection/selection-bar-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -75,22 +79,36 @@ const rightClick = (x: number, y: number) => {
 const menuKey = (x: number, y: number) =>
   canvas().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
 
-/** `scene.pick` answers as over residue A 12 (its CA at `element`), as a view would: the stand-in for the engine. */
-function overResidue() {
-  const [ref, part] = [...plugin.targets.resolve('A:12').byStructure][0];
+/** A residue and one of its atoms (its CA by default) as targets (as a pick has them: exact atoms of one structure). */
+function residueTargets(address: string, atomName = 'CA'): { residue: Target; atom: Target } {
+  const [ref, part] = [...plugin.targets.resolve(address).byStructure][0];
   const residue = { structures: [ref], select: { bundle: part.bundle } } as Target;
-  const [, atomPart] = [...plugin.targets.resolve('A:12.CA').byStructure][0];
+  const [, atomPart] = [...plugin.targets.resolve(`${address}.${atomName}`).byStructure][0];
   const atom = { structures: [ref], select: { bundle: atomPart.bundle } } as Target;
+  return { residue, atom };
+}
+
+/**
+ * `scene.pick` answers as over a residue (default A 12, its CA at `element`, or the atom named), as a view would: the stand-in for the
+ * engine. Every other command run is recorded in `runs`.
+ */
+let runs: { id: string; args?: object }[] = [];
+function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
+  const { residue, atom } = residueTargets(address, atomName);
   const picks: { point: unknown; granularity?: string }[] = [];
+  runs = [];
   vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
   const run = plugin.commands.run.bind(plugin.commands) as (id: string, args?: object, o?: object) => Promise<unknown>;
   vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, args?: object, o?: object) => {
-    if (id !== 'scene.pick') return run(id, args, o);
+    if (id !== 'scene.pick') {
+      runs.push({ id, ...(args ? { args } : {}) });
+      return run(id, args, o);
+    }
     const a = args as { point: unknown; granularity?: string };
     picks.push({ point: a.point, ...(a.granularity ? { granularity: a.granularity } : {}) });
     const value: ScenePick = {
       target: a.granularity === 'element' ? atom : residue,
-      label: a.granularity === 'element' ? 'CA | A 12' : 'GLU 12 | A',
+      label: a.granularity === 'element' ? `CA | ${label}` : label,
       position: [0, 0, 0],
     };
     return Promise.resolve({ ok: true, value });
@@ -210,13 +228,209 @@ describe('the atom menu, on something', () => {
     expect(placeOf(menus()[0])).toBe('translate(3px, 4px)');
   });
 
-  it('on a selected atom it is still the atom menu (not the selection’s)', async () => {
-    await plugin.api.selection.set({ target: 'A:12' });
+  it('on a thing outside the selection it is still the atom menu', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue('A:30', 'ALA 30 | A');
+    rightClick(1, 1);
+    await settle();
+    expect(titleOf(menus()[0])).toBe('ALA 30 | A');
+    expect(rowsOf(menus()[0])[0].label).toBe('Select');
+  });
+});
+
+// The authors, with GATE 2's answer: "when i select something (e.g. range) and right click and then choose color, it
+// will only color the single residue. same problem with "show as"." A menu on a thing in the selection is the
+// selection's (menus and selection, M1): this replaces "on a selected atom it is still the atom menu".
+describe('the selection’s menu, on a thing in the selection', () => {
+  /** The submenu a row opens (a click on it), then its row at `index` clicked. */
+  const pickIn = async (menu: HTMLElement, label: string, index = 0) => {
+    const row = [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
+      (r) => r.textContent?.trim() === label,
+    )!;
+    row.click();
+    await settle();
+    const sub = menus().find((x) => x !== menu)!;
+    expect(sub).toBeDefined();
+    sub.querySelectorAll<HTMLElement>('[role^="menuitem"]')[index].click();
+    await settle();
+  };
+
+  it('a right-click on a residue of a selected range opens it: titled in the bar’s words, its rows on the set', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
     overResidue();
+    rightClick(1, 1);
+    await settle();
+    const [menu] = menus();
+    expect(menus()).toHaveLength(1);
+    expect(titleOf(menu)).toBe(plugin.models.selection.summary.value.label);
+    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(rowsOf(menu).map((r) => r.label)).toEqual([
+      'Focus',
+      'Color…',
+      'Show as…',
+      'Hide',
+      'Make a component…',
+      'Measure…',
+      'Clip…',
+      'More in Selection',
+    ]);
+  });
+
+  it('Color… colors the selection, not the residue under the pointer', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    rightClick(1, 1);
+    await settle();
+    await pickIn(menus()[0], 'Color…');
+    const color = runs.filter((r) => r.id === 'representation.color');
+    expect(color).toHaveLength(1);
+    expect(color[0].args).toMatchObject({ target: 'selection' });
+  });
+
+  it('Show as… sets the selection’s representation, not the residue’s', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    rightClick(1, 1);
+    await settle();
+    await pickIn(menus()[0], 'Show as…');
+    const set = runs.filter((r) => r.id === 'representation.set');
+    expect(set).toHaveLength(1);
+    expect(set[0].args).toMatchObject({ target: 'selection' });
+  });
+
+  /** A right-click at a residue, then the row `label` of the menu it opens. */
+  const runRow = async (label: string) => {
+    rightClick(1, 1);
+    await settle();
+    const row = [...menus()[0].querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
+      (r) => r.textContent?.trim() === label,
+    )!;
+    row.click();
+    await settle();
+  };
+
+  // the authors: "the same thing with focus: if there is a selection, i would expect the selection gets focused"
+  it('Focus focuses the selection, not the residue under the pointer', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    await runRow('Focus');
+    const focus = runs.filter((r) => r.id === 'focus.set');
+    expect(focus).toHaveLength(1);
+    expect(focus[0].args).toEqual({ target: 'selection' });
+  });
+
+  it('outside the selection, the atom menu’s Focus focuses the thing under the pointer', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue('A:30', 'ALA 30 | A');
+    const { residue } = residueTargets('A:30');
+    await runRow('Focus');
+    const focus = runs.filter((r) => r.id === 'focus.set');
+    expect(focus).toHaveLength(1);
+    expect(focus[0].args).toEqual({ target: residue });
+  });
+
+  it('Hide hides the selection', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    await runRow('Hide');
+    expect(runs.find((r) => r.id === 'representation.hide')?.args).toEqual({ target: 'selection' });
+  });
+});
+
+// "In the selection" is the atom under the pointer, never the whole pick: a residue sharing one selected atom would
+// otherwise color more than what was pointed at.
+describe('in the selection: the atom under the pointer', () => {
+  it('a residue partly selected: on an unselected atom the atom menu, on a selected one the selection’s', async () => {
+    await plugin.api.selection.set({ target: 'A:12.CA', granularity: 'element' });
+    await settle();
+    overResidue('A:12', 'GLU 12 | A', 'CB');
     rightClick(1, 1);
     await settle();
     expect(titleOf(menus()[0])).toBe('GLU 12 | A');
     expect(rowsOf(menus()[0])[0].label).toBe('Select');
+    closeMenus();
+    await settle();
+    vi.restoreAllMocks();
+    overResidue('A:12', 'GLU 12 | A', 'CA');
+    rightClick(1, 1);
+    await settle();
+    expect(titleOf(menus()[0])).toBe(plugin.models.selection.summary.value.label);
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(1);
+    expect(
+      rowsOf(menus()[0])
+        .slice(0, 2)
+        .map((r) => r.label),
+    ).toEqual(['Focus', 'Color…']);
+  });
+});
+
+describe('the selection’s menu from the keyboard, and its first focus', () => {
+  const focused = () =>
+    (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]')?.textContent?.trim();
+
+  it('the menu key (and Shift+F10) on a selected thing opens the selection’s menu where the browser says', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    expect(menuKey(6, 8)).toBe(false);
+    await settle();
+    const [menu] = menus();
+    expect(menus()).toHaveLength(1);
+    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(placeOf(menu)).toBe('translate(6px, 8px)');
+  });
+
+  it('rings its first row, Focus: right-click and the menu key', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    for (const open of [() => rightClick(10, 10), () => menuKey(10, 10)]) {
+      open();
+      await settle();
+      expect(menus()).toHaveLength(1);
+      expect(focused()).toBe('Focus');
+      closeMenus();
+      await settle();
+    }
+  });
+});
+
+describe('nine rows at most', () => {
+  it('an extension’s tenth row on the atom menu goes under More…', () => {
+    const ext = { id: 'ext.ping', label: 'Ping', run() {} };
+    const model = new SelectionBarModel({
+      plugin,
+      run: async () => ({ ok: true, value: undefined }) as never,
+      rows: (place) => (place === 'atom-menu' ? [ext] : []),
+    });
+    try {
+      const { residue, atom } = residueTargets('A:12');
+      const menu = stageMenus(model).resolve({ kind: 'atom', target: residue, label: 'GLU 12 | A', atom })!;
+      expect(menu.rows.map((r) => r.label)).toEqual([
+        'Select',
+        'Add to selection',
+        'Focus',
+        'Show surroundings',
+        'Color…',
+        'Show as…',
+        'Measure from here',
+        'Make a component',
+        'Copy address',
+        'More…',
+      ]);
+      const more = menu.rows.at(-1)!;
+      expect(more.id).toBe(MoreRowId);
+      expect(more.items?.map((r) => r.id)).toEqual(['ext.ping']);
+    } finally {
+      model.dispose();
+    }
   });
 });
 

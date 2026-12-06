@@ -508,3 +508,33 @@ describe('a row says "loading" only past the wait (viewer › Scene › Tree; th
     expect(timers.length).toBe(waits);
   });
 });
+
+// The authors' decision: a node's Focus focuses the selection where the node holds part of it (as the canvas's
+// selection menu does), else the node, as before.
+describe('a node’s Focus and the selection', () => {
+  it('a node holding part of the selection focuses the selection; one holding none focuses itself', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comps = m.rows.value.filter((r) => r.kind === 'component');
+    const polymer = comps.find((r) => m.label(r).value === 'Polymer')!;
+    const other = comps.find((r) => r !== polymer)!;
+    expect(polymer).toBeDefined();
+    expect(other).toBeDefined();
+    await plugin.api.selection.set({ target: 'A:12' });
+    await tick();
+    const focusOf = (row: SceneRow) => {
+      ran = [];
+      m.menu(row)
+        .find((i) => i.id === 'focus')!
+        .run();
+      return ran.find((r) => r.id === 'focus.set')?.args;
+    };
+    expect(focusOf(polymer)).toEqual({ target: 'selection' });
+    expect(focusOf(m.rows.value[0])).toEqual({ target: 'selection' });
+    expect(focusOf(other)).toEqual({ target: `@${other.id}` });
+    await plugin.api.selection.clear();
+    await tick();
+    expect(focusOf(polymer)).toEqual({ target: `@${polymer.id}` });
+  });
+});

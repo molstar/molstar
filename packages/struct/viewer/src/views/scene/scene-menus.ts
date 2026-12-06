@@ -5,23 +5,29 @@
  */
 
 // A node row's "…" menu (viewer › Scene › Tree › Menus): each item runs its command as the person's, by ref (EC-33);
-// a representation's Show legend an on-off row.
+// a representation's Show legend an on-off row; Focus the selection's where the node holds part of it.
 
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SceneNode } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { showRepresentationLegend } from '../looks/theme-help.js';
 import { legendsShown } from '../looks/stage-looks.js';
+import { holdsSelection } from '../selection/selection-bar.js';
 import type { SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
 export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): ContextMenuItem[] {
   const run = (id: string, args: object) => () => void tree.host.run(id, args);
+  // Focus: the selection where the node holds part of it (as the canvas's selection menu), else the node (viewer ›
+  // Scene › Tree › Menus); read when it runs
   const focus: ContextMenuItem = {
     id: 'focus',
     label: 'Focus',
     icon: 'focus',
-    run: run('focus.set', { target: `@${n.id}` }),
+    run: () =>
+      void tree.host.run('focus.set', {
+        target: holdsSelection(tree.host.plugin, { select: { node: n.id } }) ? 'selection' : `@${n.id}`,
+      }),
   };
   const has = (id: string) => tree.has(id);
   // Clip this…: a plane through what the row draws (Front away), or a slab through it, active (its editor open in
