@@ -18,6 +18,8 @@ export interface PersonActsHost {
   persisted(): ShellLayout;
   /** An undo step's layout written back (not a step itself). */
   apply(layout: ShellLayout): void;
+  /** The person's act or gesture changed the layout (once each; an undo too): what is current of it is no more. */
+  edited(): void;
 }
 
 /** Who does an operation (docking L1, Whose moves the locks govern): the person, or the app (the default). */
@@ -101,9 +103,11 @@ export class PersonActs {
       if (--this.#open > 0) return;
       const before = this.#before;
       this.#before = undefined;
-      if (!before || this.#host.layout.value === before.layout || !this.#depth) return;
+      if (!before || this.#host.layout.value === before.layout) return;
       // a write of the same value (a drag's last frame after its release) is no step
       if (JSON.stringify(this.#host.persisted()) === JSON.stringify(before.kept)) return;
+      this.#host.edited();
+      if (!this.#depth) return;
       this.#steps.push(before.kept);
       if (this.#steps.length > this.#depth) this.#steps.shift();
       this.#canUndo.set(true);
@@ -121,6 +125,7 @@ export class PersonActs {
     this.#canUndo.set(this.#steps.length > 0);
     // an open step (a drag) starts again from the value undone: the undo is no part of it
     this.#host.apply(step);
+    this.#host.edited();
     if (this.#open) this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
     return true;
   }

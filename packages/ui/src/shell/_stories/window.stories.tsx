@@ -94,7 +94,7 @@ export const Instances = shellStory({
 
 /**
  * Move and resize from the keyboard: the window's ⋯ menu → Move with the keyboard (or Resize with the keyboard). The
- * window is outlined while it adjusts; arrows move or resize it by 4px, Shift+arrows by 16, Enter or Escape ends. The
+ * window is outlined while it adjusts; arrows move or resize it by 8px, Shift+arrows by 32, a hint says so, Enter or Escape ends. The
  * mode is the window's own (not in the model), so this story opens the window and leaves the menu to you; Reset
  * position centers it again.
  */

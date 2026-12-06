@@ -8,7 +8,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../_stories/support.js';
+import { StandInBackground, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { PlaybackDeck, StepperRow } from '../../components/playback/playback.js';
 import { TimelineRow } from '../../components/playback/timeline-row.js';
@@ -28,7 +28,7 @@ export default meta;
 
 /** A model for the story's lifetime. */
 function model(options: StageModelOptions): StageModel {
-  const stage = new StageModel(options);
+  const stage = new StageModel({ background: StandInBackground, ...options });
   onCleanup(() => stage.dispose());
   return stage;
 }

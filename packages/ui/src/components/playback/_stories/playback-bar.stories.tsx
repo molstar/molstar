@@ -8,7 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { Heading, Note, story } from '../../../_stories/support.js';
+import { Heading, Note, StandInBackground, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
 import { DemoCanvas, demoGroups, StageBox } from '../../../stage/_stories/demo.js';
 import { Stage } from '../../../stage/stage.js';
@@ -218,7 +218,7 @@ export const Frames: StoryObj = {
 };
 
 function StageWithBar(props: { width?: string; height?: string }) {
-  const stage = new StageModel({ empty: false });
+  const stage = new StageModel({ empty: false, background: StandInBackground });
   onCleanup(() => stage.dispose());
   const status = new StatusModel();
   onCleanup(() => status.retire());

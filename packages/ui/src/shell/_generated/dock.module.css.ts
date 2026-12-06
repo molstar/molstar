@@ -85,7 +85,7 @@ defineStyles('shell/dock.module.css', `@layer msui.components {
 }
 
 .msui-shell-dock-preview {
-  background: color-mix(in srgb, var(--msui-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--msui-accent) 12%, transparent);
   border: 2px solid var(--msui-accent);
   border-radius: var(--msui-radius-md);
   transition: left var(--msui-motion-fast),

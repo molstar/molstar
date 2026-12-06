@@ -22,6 +22,10 @@ import { ViewBodies } from './view-bodies.js';
 // ---------------------------------------------------------------------------------------------------------------------
 // Windows
 
+/** A window moved or resized from the keyboard (shell §3.4): an arrow's step in px, and Shift's larger one. */
+export const WindowKeyStep = 8;
+export const WindowKeyStepLarge = 32;
+
 export function WindowsLayer(props: { shell: ShellModel; bodies: ViewBodies }) {
   const { shell } = props;
   // In a stable order (by id, not by stacking): a raise must not move a window's node (moving it would drop the focus
@@ -53,7 +57,7 @@ export function WindowsLayer(props: { shell: ShellModel; bodies: ViewBodies }) {
  * A window (shell §3.4): its header drags it, its right and bottom edges and corner resize it (in the frame lane), kept
  * inside the main area; a press or focus in it brings it to the top. ✕ or Escape (the focused window's) closes its
  * views; a press outside does not. Its menu docks it, moves it into another window, or moves and resizes it from the
- * keyboard (arrows by 4px, Shift by 16, Enter or Escape ends).
+ * keyboard (arrows by `WindowKeyStep`, Shift by `WindowKeyStepLarge`, Enter or Escape ends; a hint says so meanwhile).
  */
 export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: string; enter?: boolean }) {
   const { shell, id } = props;
@@ -168,16 +172,26 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
     ownsKey: () => false,
     refocus: () => props.bodies.ui.main,
   });
+  // A press in the window, or the focus leaving it, ends the adjusting: the arrows are the view's again.
+  on(el, 'pointerdown', () => adjusting.set(undefined), { capture: true });
+  on<FocusEvent>(el, 'focusout', (e) => {
+    if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) adjusting.set(undefined);
+  });
   on<KeyboardEvent>(el, 'keydown', (e) => {
     const how = adjusting.value;
     const w = win.value;
     if (!how || !w) return;
+    // keys in a field of the window's views are the field's
+    if (
+      (e.target as Element | null)?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    )
+      return;
     if (e.key === 'Enter') {
       e.preventDefault();
       adjusting.set(undefined);
       return;
     }
-    const step = e.shiftKey ? 16 : 4;
+    const step = e.shiftKey ? WindowKeyStepLarge : WindowKeyStep;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return;
     e.preventDefault();
@@ -287,6 +301,10 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
             return activity(notExpanded, () => frame) as Node;
           }}
         </Show>
+        {/* a live region present before its text changes, so the hint is announced */}
+        <div class={classes.adjustHint} role="status" data-adjust-hint="">
+          {derive(adjusting, (how) => (how ? shell.labels.adjustHint(how) : ''))}
+        </div>
         {grip('right')}
         {grip('bottom')}
         {grip('corner')}

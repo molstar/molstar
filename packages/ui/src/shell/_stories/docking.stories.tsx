@@ -181,3 +181,35 @@ export const AllFolded: StoryObj = {
       </div>
     )),
 };
+
+/**
+ * Crowded (shell §3.3): an 800 px shell in the dark theme, a left column of two tabs (one with a long title), a right column and a bottom group
+ * at their default sizes. The columns give way (the largest first) so the content keeps its 240 px, the tabs' labels end
+ * in an ellipsis before a ✕ is cut, the bottom group is whole. The scene is the stand-in canvas (a theme token); drag a
+ * tab over the content to see the drop preview's quiet wash on dark chrome.
+ */
+export const Crowded: StoryObj = {
+  render: () =>
+    story(() => {
+      const shell = new ShellModel({ docking: 'beside', moves: 'all' });
+      shell.registerViews([
+        sideView('files', 'Files', 'folder-open', { home: 'left' }),
+        sideView('collections', 'Collections of structures', 'list-tree', { home: 'left' }),
+        sideView('properties', 'Properties', 'sliders-horizontal'),
+        sideView('inspector', 'Inspector', 'list-tree'),
+        sideView('notes', 'Notes', 'scroll-text', { home: 'bottom' }),
+      ]);
+      shell.show('properties');
+      shell.show('inspector');
+      shell.show('collections');
+      shell.show('files');
+      return (
+        <div
+          data-msui-theme="dark"
+          style="width: 800px; height: 100vh; background: var(--msui-bg); color: var(--msui-text);"
+        >
+          <ShellView shell={shell} main={() => <Scene shell={shell} />} />
+        </div>
+      );
+    }),
+};

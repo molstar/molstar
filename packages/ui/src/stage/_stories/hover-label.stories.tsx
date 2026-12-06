@@ -8,7 +8,7 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../_stories/support.js';
+import { StandInBackground, story } from '../../_stories/support.js';
 import { onCleanup } from '../../dom/index.js';
 import { HoverLabel, relayHover } from '../hover-label.js';
 import { structureLines, StagePlaceholder } from '../placeholders.js';
@@ -65,7 +65,7 @@ export const Cursor: StoryObj = { render: () => story(() => <Over placement="cur
 
 /** A strip of cells outside the stage, its hovered cell's lines fed to the stage's model. */
 function RelayDemo() {
-  const stage = new StageModel({ empty: false, hoverPlacement: 'corner' });
+  const stage = new StageModel({ empty: false, hoverPlacement: 'corner', background: StandInBackground });
   onCleanup(() => stage.dispose());
   const cells = Array.from({ length: 24 }, (_, i) => i);
   const strip = (

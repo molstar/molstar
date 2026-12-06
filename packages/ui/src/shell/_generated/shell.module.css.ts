@@ -9,6 +9,7 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'adjustHint': 'msui-shell-adjustHint',
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
@@ -72,6 +73,7 @@ export const classes = {
   'split': 'msui-shell-split',
   'splitter': 'msui-shell-splitter',
   'tab': 'msui-shell-tab',
+  'tabLabel': 'msui-shell-tabLabel',
   'tabs': 'msui-shell-tabs',
   'tree': 'msui-shell-tree',
   'window': 'msui-shell-window',
@@ -893,6 +895,25 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
+.msui-shell-adjustHint {
+  inset-inline: var(--msui-space-2);
+  bottom: var(--msui-space-2);
+  z-index: 1;
+  padding: var(--msui-space-1) var(--msui-space-2);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-edge);
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-align: center;
+  pointer-events: none;
+  position: absolute;
+
+  &:empty {
+    display: none;
+  }
+}
+
 .msui-shell-windowTabs, .msui-shell-tabs {
   align-items: stretch;
   gap: var(--msui-space-1);
@@ -906,6 +927,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-tab {
+  min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch);
   align-items: center;
   gap: var(--msui-space-1);
   padding-inline: var(--msui-space-2);
@@ -914,7 +936,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   white-space: nowrap;
   cursor: pointer;
   --msui-icon-size: var(--msui-icon-sm);
-  flex: none;
+  flex: 0 auto;
   display: flex;
   position: relative;
 
@@ -922,10 +944,26 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     color: var(--msui-text);
   }
 
+  &:has( > [data-badge]) {
+    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+  }
+
+  & > [data-badge] {
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+  }
+
   &[aria-selected="true"] {
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);
+    flex-shrink: .2;
   }
+}
+
+.msui-shell-tabLabel {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-shell-grip {

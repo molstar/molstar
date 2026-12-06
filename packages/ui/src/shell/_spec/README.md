@@ -746,7 +746,11 @@ keeps its state (a canvas is not rebuilt).
   bottom group's on its top; the left where there is none), and above it when it is under another in a column. The rail
   group's frame has the rail header (`styles §8`); a **lower group** (any group not at the rail) shows a 32 px header
   with a row of labelled tabs when it has several views (a `tablist`; a press on the open tab folds the group to its
-  header), its title otherwise.
+  header), its title otherwise. **Tabs give way, ✕ does not**: a tab is whole while the strip has the room; in a narrow
+  one the tabs shrink, each label (`tabLabel`) ending in an ellipsis down to its icon and a few letters, so the header's
+  ✕ and menu stay whole and no tab is cut against them; a shortened label is `data-tip-overflow` (its whole text in the
+  tooltip), and a badge sits inside its tab's end with its room in the tab's least width. Why: a strip that scrolled
+  under the ✕ cut a title mid-letter.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
   column** folds to its edge (`LeftEdge`): a strip `--msui-shell-edge` (28) wide at the shell's left, a vertical
@@ -767,12 +771,15 @@ keeps its state (a canvas is not rebuilt).
   group has another view), Move up / Move down (in a column), Dock right (any view not in the right group), Move to each
   open window, Remove from layout (single: `close`), then the layout rows (`layoutRows`, docking L1, D11): **Reset
   location** (`resetLocation`; greyed with `atHome`'s reason while the view is at its place; only for a view the person
-  may move), **Layouts ›** (`ShellOptions.layouts`, each applying one; shown with two or more) and **Reset layout** (the
-  last two not while locked), and Put back › (every hidden view; last, from every frame). Its layout rows show only
-  where the person may move the view there (`mayMove` and the view's `moves`: a target never offered rather than
-  refused); under `locked` a chosen view's menu has one greyed row, "The layout is locked", in their place (a fixed
-  view's menu: silent); every row is the person's (`by: 'person'`, one undo step). A tab's and a rail button's menu
-  (`railMenu`), a lone view's header's and a pane's (`paneMenu`) carry the same rows.
+  may move), **Layouts ›** (`ShellOptions.layouts`, each applying one, shown with two or more; a single choice: the one
+  applied last is checked, `ShellModel.currentLayout`, until the person edits the layout (a move, fold, resize, close or
+  undo of theirs), then none; the app's writes (a late view, a part's fold, a refit on resize) keep it; the default is
+  the mark at a fresh start and after a reset) and **Reset layout** (the last two not while locked), and Put back ›
+  (every hidden view; last, from every frame). Its layout rows show only where the person may move the view there
+  (`mayMove` and the view's `moves`: a target never offered rather than refused); under `locked` a chosen view's menu
+  has one greyed row, "The layout is locked", in their place (a fixed view's menu: silent); every row is the person's
+  (`by: 'person'`, one undo step). A tab's and a rail button's menu (`railMenu`), a lone view's header's and a pane's
+  (`paneMenu`) carry the same rows.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
@@ -805,9 +812,11 @@ keeps its state (a canvas is not rebuilt).
   the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
-- Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;
-  outlined meanwhile), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another
-  window, then the layout rows (§3.1).
+- Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by `WindowKeyStep` 8 px, Shift
+  `WindowKeyStepLarge` 32; Enter or Escape ends, as does a press in the window or the focus leaving it; a field's arrows
+  stay the field's; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, in a status region (implicitly polite)
+  present before its text, says the keys), Reset position (centered at its default size), Move to › (every place,
+  §3.10), Move to another window, then the layout rows (§3.1).
 
 ### 3.5 Tooltips
 
@@ -970,15 +979,16 @@ person's.
   only): the point is the topmost window's, never a lower one's strip under it. A window's drag takes guides only.
 - **What shows** (`DockOverlay`, `dock.module.css`): from the start every group, the content and the rail outlined (a 1
   px dashed edge, the ink at 40 %), the edge guides and the rail's slot; over a group or the content its compass (32 px
-  guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 16 %, a 2 px
-  edge, a group's radius; a caret for a tab's place) and its label in a pill, moving in `--msui-motion-fast` (none under
-  reduced motion); a ghost of the tab at the pointer. The pill never covers a guide that shows: at its preview's top,
-  else moved past the guides in its way (down inside the preview, else up). Over the main area holding the stage, a
-  guide takes the canvas's ink (the stage's chrome `data-msui-theme`, stage §2), not over a view in it (a pane, a
-  window). A refused target: its guide greyed, `no-drop`, its reason in a quiet pill, no preview. The overlay takes the
-  pointer for the drag (nothing under it hovers). Nothing in the layout moves before the drop: the main area is never
-  resized mid-drag. The overlay's parts are made once, the guides once a drag; a frame writes the ghost's transform and,
-  when the target changes, the guides, the preview and the pill (0 B warm, `dock-drag.quick.ts`).
+  guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 12 %, so the
+  canvas shows through on a light and a dark one, a 2 px edge, a group's radius; a caret for a tab's place) and its
+  label in a pill, moving in `--msui-motion-fast` (none under reduced motion); a ghost of the tab at the pointer. The
+  pill never covers a guide that shows: at its preview's top, else moved past the guides in its way (down inside the
+  preview, else up). Over the main area holding the stage, a guide takes the canvas's ink (the stage's chrome
+  `data-msui-theme`, stage §2), not over a view in it (a pane, a window). A refused target: its guide greyed, `no-drop`,
+  its reason in a quiet pill, no preview. The overlay takes the pointer for the drag (nothing under it hovers). Nothing
+  in the layout moves before the drop: the main area is never resized mid-drag. The overlay's parts are made once, the
+  guides once a drag; a frame writes the ghost's transform and, when the target changes, the guides, the preview and the
+  pill (0 B warm, `dock-drag.quick.ts`).
 - **Drop**: the target's move, the person's (one undo step); the view active and focused in its group (its tab, its rail
   button, its frame's first control); the status says where (`labels.moved(title, where)`, polite). Outside every
   target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`), a zone as any other: refused
@@ -1088,11 +1098,12 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `fullscreenNoApi`, `fullscreenNotAllowed`.
 - **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
   `badged(title, count)`.
-- **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,
-  `float`, `splitBelow`, `splitRight`, `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`,
-  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `maximize`, `showEveryPane`,
-  `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking
-  L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
+- **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`,
+  `adjustHint(how)` (a window's hint while it moves by keys), `resetPosition`, `float`, `splitBelow`, `splitRight`,
+  `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`, `removeFromLayout`, `putBack(title)`,
+  `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout
+  rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)`
+  ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
   `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
