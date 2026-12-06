@@ -358,4 +358,18 @@ describe('find in the command menu', () => {
     expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('The request timed out');
     expect(t.options()).toHaveLength(4);
   });
+
+  it('refuses a find source whose prefix collides with a command menu prefix, naming both', () => {
+    const s = sources();
+    const scene = { char: '/', title: 'Scene', items: () => [] };
+    expect(() =>
+      mount({ manager: manager(), prefixes: [scene], find: { sources: [s.files, s.symbols], pick: vi.fn() } }),
+    ).toThrow(/Find source "files": its prefix "\/" collides with the command menu's prefix "\/"/);
+    const help: FindSource = { ...s.files, id: 'help', prefix: '??' };
+    expect(() => mount({ manager: manager(), find: { sources: [help], pick: vi.fn() } })).toThrow(/prefix "\?"/);
+    // apart: fine
+    expect(() =>
+      mount({ manager: manager(), prefixes: [{ ...scene, char: '#' }], find: { sources: [s.files], pick: vi.fn() } }),
+    ).not.toThrow();
+  });
 });

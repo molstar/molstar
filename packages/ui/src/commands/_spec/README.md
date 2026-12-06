@@ -550,6 +550,9 @@ The keys for what is active (the list's, or the sentence's), as caps.
   still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
   source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`) in the
   danger ink, the box's `aria-describedby`; a parse error runs no search.
+- **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
+  included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
+  the other could never be reached.
 - **Each source on its own**: a search that throws or rejects shows its message under that source's caption, in the
   danger ink, and the other sources' answers stay. Why: one source down (offline, not built) must not blank the others.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each

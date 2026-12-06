@@ -12,7 +12,7 @@ import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { FindMode } from './find-mode.js';
-import { findSourceOf } from './find.js';
+import { checkFindPrefixes, findSourceOf } from './find.js';
 import { ListMode } from './list.js';
 import { SentenceMode } from './sentence-mode.js';
 import type { CommandMenuProps } from './types.js';
@@ -80,6 +80,8 @@ export function CommandMenu(props: CommandMenuProps) {
   // Find (commands §5.6): opened for it (`findMode`), or by a source's prefix in the initial text or typed in the list;
   // back to the list with a text (`back`), unless opened for find alone.
   const find = props.find;
+  // a find prefix never shadows the menu's own (`?` help included): refused here, where both are given
+  if (find) checkFindPrefixes(find.sources, [...(props.prefixes ?? []).map((p) => p.char), '?']);
   const finding = state<{ text: string; byPrefix: boolean } | undefined>(
     find && props.findMode !== undefined
       ? { text: props.initial ?? '', byPrefix: false }

@@ -120,3 +120,19 @@ export function parseFind<A extends FindAnswer>(
   const only = scope === undefined ? undefined : sources.find((s) => s.id === scope);
   return { sources: only ? [only] : sources, query: text.trim() };
 }
+
+/**
+ * Refuses (throws) a find source whose prefix collides with one of the menu's own prefixes (`prefixes`, `?` help): one
+ * starts the other, so typed it would open one and hide the other (commands §5.6).
+ */
+export function checkFindPrefixes(sources: readonly FindSource<any>[], prefixes: readonly string[]): void {
+  for (const s of sources) {
+    if (!s.prefix) continue;
+    const own = s.prefix;
+    const hit = prefixes.find((p) => p.startsWith(own) || own.startsWith(p));
+    if (hit !== undefined)
+      throw new Error(
+        `Find source "${s.id}": its prefix "${own}" collides with the command menu's prefix "${hit}" (one starts the other); give it another prefix.`,
+      );
+  }
+}
