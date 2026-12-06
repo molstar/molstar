@@ -219,9 +219,13 @@ export function Stage(props: StageProps) {
   ) as HTMLElement;
   const bottom = (
     <div class={classes.bottom}>
-      <div class={`${classes.slot} ${classes.line} ${classes.status}`}>{props.status}</div>
-      <div class={`${classes.slot} ${classes.chips}`}>{props.chips}</div>
-      <div class={`${classes.slot} ${classes.corner}`}>
+      <div class={`${classes.slot} ${classes.line} ${classes.status}`} data-stage-chrome="">
+        {props.status}
+      </div>
+      <div class={`${classes.slot} ${classes.chips}`} data-stage-chrome="">
+        {props.chips}
+      </div>
+      <div class={`${classes.slot} ${classes.corner}`} data-stage-chrome="">
         <Show when={derive(model.hoverAt, (p) => p === 'corner')}>
           {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
         </Show>
@@ -248,7 +252,11 @@ export function Stage(props: StageProps) {
     <div class={classes.ink}>
       {band}
       {props.toolbar === undefined ? null : (
-        <div class={`${classes.slot} ${classes.line} ${classes.toolbar}`} data-msui-stage-toolbar="">
+        <div
+          class={`${classes.slot} ${classes.line} ${classes.toolbar}`}
+          data-msui-stage-toolbar=""
+          data-stage-chrome=""
+        >
           {props.toolbar}
         </div>
       )}
@@ -260,8 +268,12 @@ export function Stage(props: StageProps) {
       </Show>
       {/* the lead's line (stage §2): the lead yields to the top-right column, which never cuts (it scrolls) */}
       <div class={classes.upper}>
-        {props.lead === undefined ? null : <div class={`${classes.slot} ${classes.lead}`}>{props.lead}</div>}
-        <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
+        {props.lead === undefined ? null : (
+          <div class={`${classes.slot} ${classes.lead}`} data-stage-chrome="">
+            {props.lead}
+          </div>
+        )}
+        <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="" data-stage-chrome="">
           <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
             {() => (
               <HoverLabel
@@ -276,7 +288,11 @@ export function Stage(props: StageProps) {
         </div>
       </div>
       {bottom}
-      {props.overlays === undefined ? null : <div class={`${classes.slot} ${classes.overlays}`}>{props.overlays}</div>}
+      {props.overlays === undefined ? null : (
+        <div class={`${classes.slot} ${classes.overlays}`} data-stage-chrome="">
+          {props.overlays}
+        </div>
+      )}
     </div>
   ) as HTMLElement;
   const root = (

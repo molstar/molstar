@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -7,7 +8,10 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, flushFrame } from '../../dom/index.js';
+import { State } from '@molstar/core/reactive';
+import { flush, flushFrame, render } from '../../dom/index.js';
+import { Stage, ToolChip } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
 import { dockLoader } from '../dock-load.js';
 import { findGroup, findView, inRegion, railGroup } from '../layout.js';
 import { Main, mountDocked } from './dock-geometry.js';
@@ -465,6 +469,79 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
     expect(groupOf(m, 'outline').views).toEqual(['notes', 'outline', 'files']);
     m.shell.undoLayout();
     expect(groupOf(m, 'files').views).toEqual(['files', 'properties']);
+  });
+});
+
+describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
+  /** A stage in the main area holding a tool's chip, which jsdom lays out where `chip` says (the overlay's px). */
+  function withChip(chip: { x: number; y: number; width: number; height: number }) {
+    const m = mount();
+    const dispose = render(
+      () => (
+        <Stage
+          model={new StageModel({ empty: false })}
+          canvas={<canvas />}
+          overlays={
+            <ToolChip tool={new State({ title: 'Measure', hint: 'Click two atoms' })} onDone={() => undefined} />
+          }
+        />
+      ),
+      m.main(),
+    );
+    flush();
+    const el = m.q<HTMLElement>('[data-tool-chip]')!;
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const base = spy.getMockImplementation()!;
+    spy.mockImplementation(function (this: Element) {
+      if (this !== el) return base.call(this);
+      return {
+        ...chip,
+        left: chip.x,
+        top: chip.y,
+        right: chip.x + chip.width,
+        bottom: chip.y + chip.height,
+      } as DOMRect;
+    });
+    return { m, dispose };
+  }
+  const boxOf = (g: HTMLElement) => ({
+    x: parseFloat(g.style.left),
+    y: parseFloat(g.style.top),
+    width: parseFloat(g.style.width),
+    height: parseFloat(g.style.height),
+  });
+  const meets = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  it('the content’s compass is moved off the tool’s chip, keeping its cross', () => {
+    // the chip lies where the content's outer top guide is drawn (centre 430, 300: the guide at y 204–236)
+    const chip = { x: 340, y: 196, width: 180, height: 48 };
+    const { m, dispose } = withChip(chip);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const shown = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram]')].filter(
+      (g) => !g.hidden && boxOf(g).x >= Main.x && boxOf(g).x < Main.x + Main.width,
+    );
+    expect(shown.length).toBeGreaterThanOrEqual(9);
+    for (const g of shown) expect(meets(boxOf(g), chip)).toBe(false);
+    // the cross is kept: the window guide, the four beside it
+    const at = (name: string) => boxOf(shown.find((g) => g.getAttribute('data-pictogram') === name)!);
+    expect(at('left').y).toBe(at('window').y);
+    expect(at('window').x - at('left').x).toBe(40);
+    // and the drop still lands on a guide moved off its place
+    const top = at('band-top');
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', top.x + 16, top.y + 16));
+    flushFrame();
+    up(m, tab(m, 'Files'), [top.x + 16, top.y + 16]);
+    expect(m.shell.bands.of('files')?.edge).toBe('top');
+    dispose();
+  });
+
+  it('no chrome under a guide: the guides stay where the design puts them', () => {
+    const { m, dispose } = withChip({ x: 0, y: 0, width: 10, height: 10 });
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const win = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="window"]')].find((g) => !g.hidden)!;
+    expect(boxOf(win)).toMatchObject({ x: Main.x + Main.width / 2 - 16, y: 300 - 16 });
+    dispose();
   });
 });
 

@@ -75,6 +75,17 @@ function strip(shell: ShellModel, el: Element): DockStrip | undefined {
   return { box: box(list), tabs, refs };
 }
 
+/** The stage's chrome the guides keep clear of (docking L3): what each of its slots holds, as drawn now. */
+function chrome(root: HTMLElement): Rect[] {
+  const out: Rect[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>('[data-stage-chrome] > *, [data-band-stack] > *')) {
+    if (!ownedBy(root, el)) continue;
+    const b = box(el);
+    if (b.width > 0 && b.height > 0) out.push(b);
+  }
+  return out;
+}
+
 /**
  * The boxes the targets are made from (docking L3), read once at a drag's start: the shell, the main area and its
  * content, every group that shows (docked, the region's panes, windows by stacking order) with its tabs, the rail's
@@ -124,6 +135,7 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
     free,
     groups,
     rail: nav ? { box: box(nav), tabs: rv.buttons.map(box), refs: rv.refs } : undefined,
+    avoid: chrome(root),
     edges: { left: nodeBox(e.left?.id), right: nodeBox(e.right?.id), bottom: nodeBox(e.bottom?.id) },
     folds,
   };
