@@ -366,6 +366,16 @@ export function Stage(props: StageProps) {
     share();
     if (unresolved) resolve();
   });
+  // The bottom row's height (stage §2): the lead's line ends above it, so a tall top-right column scrolls before it
+  // reaches the row. Written when it changed, once a resize.
+  let bottomHeight = -1;
+  observeResize(bottom, (entries) => {
+    const r = entries[entries.length - 1]?.contentRect;
+    const h = r ? Math.round(r.height) : 0;
+    if (h === bottomHeight) return;
+    bottomHeight = h;
+    setStyle(root, '--msui-stage-bottom-height', `${h}px`);
+  });
   if (band) {
     observeResize(band.firstElementChild ?? band, (entries) => {
       const r = entries[entries.length - 1]?.contentRect;

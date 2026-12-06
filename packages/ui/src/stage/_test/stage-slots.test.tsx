@@ -172,7 +172,7 @@ describe('the insets on four edges', () => {
       expect(px(toolbar, 'height')).toBe(36);
       expect([px(band, 'top'), px(band, 'right'), px(band, 'left')], 'the band').toEqual([t + 44, r, l]);
       expect([px(upper, 'top'), px(upper, 'right'), px(upper, 'bottom'), px(upper, 'left')], "the lead's line").toEqual(
-        [t + 52, r + 8, b + 8, l + 8],
+        [t + 52, r + 8, b + 16, l + 8],
       );
       expect([px(bottom, 'right'), px(bottom, 'bottom'), px(bottom, 'left')], 'the bottom row').toEqual([
         r + 8 + coverR,
@@ -194,6 +194,42 @@ describe('the insets on four edges', () => {
     insets.set({ left: 28 });
     flush();
     check(0, 0, 0, 28, 0, 0);
+  });
+});
+
+describe('the top-right column and the bottom row', () => {
+  it('the lead’s line ends above the bottom row (its height measured): a tall column scrolls before reaching it', () => {
+    const style = document.createElement('style');
+    style.textContent = stageStyles;
+    document.head.append(style);
+    disposers.push(() => style.remove());
+    const observed = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(readonly fn: ResizeObserverCallback) {}
+        observe(el: Element) {
+          observed.set(el, this.fn);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const { root } = mount({ insets: { bottom: 20 } }, () => ({
+      topRight: <span data-item="tall">legend</span>,
+      corner: <span data-item="corner">tools</span>,
+    }));
+    root.style.setProperty('--msui-space-2', '8px');
+    const bottom = root.querySelector<HTMLElement>('.msui-stage-bottom')!;
+    const fn = observed.get(bottom)!;
+    expect(fn).toBeDefined();
+    fn([{ contentRect: { width: 600, height: 48 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    expect(root.style.getPropertyValue('--msui-stage-bottom-height')).toBe('48px');
+    const upper = root.querySelector('[data-item="tall"]')!.closest<HTMLElement>('.msui-stage-upper')!;
+    expect(px(upper, 'bottom')).toBe(20 + 8 + 48 + 8);
+    const column = rule('.msui-stage-topRight');
+    expect(column).toMatch(/max-height: 100%/);
+    expect(column).toMatch(/overflow-y: auto/);
   });
 });
 
