@@ -74,3 +74,21 @@
   background: none;
   box-shadow: none;
 }
+
+/* Idle (`idleHideMs`, stage §3.2): the segments fade and take no pointer; the focus in the line shows them (a keyboard
+   user never works in an invisible line). Under reduced motion they show. */
+.segment {
+  transition: opacity var(--msui-exit);
+}
+
+.line[data-idle]:not(:focus-within) .segment {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line[data-idle]:not(:focus-within) .segment {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

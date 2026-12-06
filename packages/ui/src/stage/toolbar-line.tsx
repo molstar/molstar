@@ -9,7 +9,19 @@
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { IconRef } from '../components/icon/icon.js';
 import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
-import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr } from '../dom/index.js';
+import {
+  bind,
+  type Child,
+  effect,
+  For,
+  observeResize,
+  on,
+  onCleanup,
+  requireScope,
+  runInScope,
+  Show,
+  setAttr,
+} from '../dom/index.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
 import { ToolChip, type ToolChipProps } from './stage.js';
 import type { StageModel } from './stage-model.js';
@@ -83,6 +95,12 @@ export interface ToolbarLineProps {
   /** Below this free width (px) the view segment is one "View" menu (default `ToolbarLineViewMenuBelow`, 800). */
   viewMenuBelow?: number;
   /**
+   * With no pointer move or key over the stage for this long (ms), the segments fade and take no pointer; any move, a
+   * key or the focus in the line brings them back. Default off (a toolbar hiding by itself surprises); never under
+   * reduced motion.
+   */
+  idleHideMs?: number;
+  /**
    * The free width (px: the content's rectangle's, the line `--msui-stage-edge` in from each side), when the app knows
    * it (the shell's `contentRect`); default measured from the line once a resize.
    */
@@ -96,6 +114,33 @@ const stateOf = <T,>(v: Items<T> | undefined): ReadonlyState<readonly T[]> =>
     : isState(v)
       ? (v as ReadonlyState<readonly T[]>)
       : new State(v as readonly T[]);
+
+/**
+ * The idle hide (stage §3.2): a pointer move, a press or a key over the stage brings the segments back and restarts the
+ * wait (`ToolbarLineModel.activity`: nothing made a move); reduced motion, followed as it changes, keeps them shown.
+ * The stage is found once the line is in the page.
+ */
+function idleHide(line: HTMLElement, model: ToolbarLineModel) {
+  bind(model.idle, (i) => setAttr(line, 'data-idle', i));
+  const scope = requireScope('ToolbarLine');
+  const wake = () => model.activity();
+  queueMicrotask(() => {
+    if (scope.disposed) return;
+    const stage = line.closest('[data-msui-stage]') ?? line.parentElement ?? line;
+    runInScope(scope, () => {
+      on(stage, 'pointermove', wake, { passive: true });
+      on(stage, 'pointerdown', wake, { passive: true });
+      on(stage, 'keydown', wake);
+      on(line, 'focusin', wake);
+      const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+      if (query) {
+        model.setReducedMotion(!!query.matches);
+        if (typeof query.addEventListener === 'function')
+          on(query, 'change', () => model.setReducedMotion(!!query.matches));
+      }
+    });
+  });
+}
 
 /** The one menu's face while no tool is on. */
 const OneMenuIcon: IconRef = 'sliders-horizontal';
@@ -118,7 +163,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
   const model = new ToolbarLineModel({
     compact: props.stage.compact,
     ...(props.viewMenuBelow === undefined ? {} : { viewMenuBelow: props.viewMenuBelow }),
+    ...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs }),
   });
+  onCleanup(() => model.dispose());
   effect(
     derive([tools, options, view], (t, o, v) => [t, o, v] as const),
     ([t, o, v]) =>
@@ -312,6 +359,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
           </div>
         ) as HTMLElement;
         bind(fit, (f) => setAttr(line, 'data-fit', f));
+        if (props.idleHideMs) idleHide(line, model);
         for (const type of ['pointerover', 'pointerdown', 'focusin', 'keydown'])
           on(line, type, opening, { capture: true });
         // the free width measured once a resize (the line's own, which does not follow its fit, and its edges), unless

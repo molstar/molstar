@@ -30,3 +30,17 @@ export default meta;
 export const ToolbarLine: StoryObj = {
   render: () => story(() => <ThemePair>{() => <ToolbarLineDemo />}</ThemePair>),
 };
+
+/**
+ * Idle hide (`idleHideMs`: 3 s here; off by default).
+ *
+ * Try: rest the pointer outside the stage for a few seconds; then move it over the stage. Tab into the line while it is
+ * hidden.
+ *
+ * What should happen: about 3 s after the last move or key over the stage, the segments fade out and take no pointer
+ * (a click there reaches the canvas). Any move over the stage, a key, or the focus in the line brings them back at once.
+ * With reduced motion on, they never hide.
+ */
+export const IdleHide: StoryObj = {
+  render: () => story(() => <ToolbarLineDemo idleHideMs={3000} />),
+};

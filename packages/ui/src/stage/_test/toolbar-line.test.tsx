@@ -306,3 +306,54 @@ describe('the ToolbarLine story', () => {
     expect(line().dataset.fit).toBe('full');
   });
 });
+
+describe('the idle hide', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const idleLine = (idleHideMs?: number) => {
+    const view = mount({ tools: lineTools, ...(idleHideMs === undefined ? {} : { idleHideMs }) });
+    const line = () => view.slot.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    const stage = view.container.querySelector<HTMLElement>('[data-msui-stage]')!;
+    return { ...view, line, stage };
+  };
+
+  it('off by default: the segments never hide', async () => {
+    vi.useFakeTimers();
+    const { line } = idleLine();
+    await vi.advanceTimersByTimeAsync(60_000);
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(false);
+  });
+
+  it('after `idleHideMs` the segments fade and take no pointer; a move, a press or a key over the stage brings them back', async () => {
+    vi.useFakeTimers();
+    const { line, stage } = idleLine(2000);
+    await vi.advanceTimersByTimeAsync(2500);
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(true);
+    stage.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(2500);
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(true);
+    stage.querySelector('[data-msui-stage-canvas]')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(false);
+    // the styles: hidden while idle, unless the focus is in the line; shown under reduced motion
+    expect(lineCss).toMatch(
+      /\.msui-stage-toolbar-line-line\[data-idle\]:not\(:focus-within\) \.msui-stage-toolbar-line-segment \{[^}]*opacity: 0[^}]*pointer-events: none/,
+    );
+    expect(lineCss).toMatch(/prefers-reduced-motion: reduce[^@]*opacity: 1/);
+  });
+
+  it('never under reduced motion', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    vi.useFakeTimers();
+    const { line } = idleLine(2000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    flush();
+    expect(line().hasAttribute('data-idle')).toBe(false);
+  });
+});

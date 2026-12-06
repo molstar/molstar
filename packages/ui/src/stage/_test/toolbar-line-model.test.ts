@@ -5,7 +5,7 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type LineWidths,
   LineSizes,
@@ -116,5 +116,63 @@ describe('ToolbarLineModel', () => {
     model.setItems(4, fields, 3);
     model.setFree(900);
     expect(model.layout.value.fit).toBe('view-menu');
+  });
+});
+
+describe('the idle hide', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const made = (idleHideMs?: number) =>
+    new ToolbarLineModel({ compact: new State(false), ...(idleHideMs === undefined ? {} : { idleHideMs }) });
+
+  it('off by default: never idle', () => {
+    vi.useFakeTimers();
+    const model = made();
+    vi.advanceTimersByTime(60_000);
+    expect(model.idle.value).toBe(false);
+    model.dispose();
+  });
+
+  it('idle after `idleHideMs` (at most a quarter more) with no activity; activity shows it and starts the wait over', () => {
+    vi.useFakeTimers();
+    const model = made(3000);
+    vi.advanceTimersByTime(2999);
+    expect(model.idle.value).toBe(false);
+    vi.advanceTimersByTime(3750 - 2999);
+    expect(model.idle.value).toBe(true);
+    model.activity();
+    expect(model.idle.value).toBe(false);
+    // moves keep it shown: each restarts the wait (the timer waits the rest, one timer at a time)
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(2000);
+      model.activity();
+    }
+    expect(model.idle.value).toBe(false);
+    expect(vi.getTimerCount()).toBe(1);
+    // a move between ticks: idle no sooner than `idleHideMs` after it, no later than a quarter more
+    vi.advanceTimersByTime(100);
+    model.activity();
+    vi.advanceTimersByTime(2999);
+    expect(model.idle.value).toBe(false);
+    vi.advanceTimersByTime(3750 - 2999);
+    expect(model.idle.value).toBe(true);
+    model.dispose();
+  });
+
+  it('never under reduced motion: shown at once, the wait stopped; back on, the wait again', () => {
+    vi.useFakeTimers();
+    const model = made(1000);
+    vi.advanceTimersByTime(1250);
+    expect(model.idle.value).toBe(true);
+    model.setReducedMotion(true);
+    expect(model.idle.value).toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(model.idle.value).toBe(false);
+    model.setReducedMotion(false);
+    vi.advanceTimersByTime(1250);
+    expect(model.idle.value).toBe(true);
+    model.dispose();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
