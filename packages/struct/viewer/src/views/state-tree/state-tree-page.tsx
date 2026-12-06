@@ -232,7 +232,6 @@ function CellTree(props: { model: StateTreePageModel }) {
             pick: (ref) => model.pick(ref),
             unpick: () => model.pick(undefined),
           })}
-          single
           onPick={(r) => model.pick(r.ref)}
           // Space shows or hides the cell, as its eye
           onShowHide={(r) => void model.toggleVisible(r.ref)}

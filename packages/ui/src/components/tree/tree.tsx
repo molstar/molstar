@@ -77,7 +77,8 @@ export interface TreeProps<R> {
   /**
    * The selection the rows show and the grammar a press and the list's keys go through (tree §1, selection §1): each
    * member `aria-selected`; a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A and Escape are
-   * `fromKey` on the tree. One picked row is a selection of one (`selectionOfOne`).
+   * `fromKey` on the tree. One picked row is a selection of one (`selectionOfOne`): not multiselectable, its keys not
+   * taken.
    */
   readonly selection?: ListSelection<string>;
   /**
@@ -85,8 +86,6 @@ export interface TreeProps<R> {
    * and lights the row it names (a hover elsewhere: the canvas's) with the hover step.
    */
   readonly hovered?: State<string | undefined>;
-  /** At most one row is picked (`selectionOfOne`): `aria-multiselectable` false. Default: many. */
-  readonly single?: boolean;
   /**
    * The host's own press, in place of the selection's grammar: a click on the row, Space; Enter too without
    * `onActivate`. The event, for its modifiers. A host with its own rule (a second click unpicks, after a wait) takes
@@ -629,7 +628,7 @@ export function Tree<R>(props: TreeProps<R>) {
       viewportRef={(el) => list.attach(el)}
       role="tree"
       aria-label={props['aria-label']}
-      aria-multiselectable={props.selection ? String(!props.single) : undefined}
+      aria-multiselectable={props.selection && !(props.selection instanceof SingleSelection) ? 'true' : undefined}
       ref={(el: HTMLElement) => {
         content = el;
         // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
@@ -670,8 +669,19 @@ function lastOf<K>(keys: ReadonlySet<K> | undefined): K | undefined {
 const NoneSelected: ReadonlySet<string> = new Set();
 
 /**
- * One picked row as a selection (tree §1): its members the picked key or none; a selection of one key picks it, a
- * clear unpicks, a set of many (Mod+A over several rows) changes nothing. Its tree is `single`.
+ * A selection of at most one (tree §1): drawn as any, its press the grammar's, but it takes no list key (Mod+A and
+ * Escape reach what handled them before: a host's Escape that unpicks, the next rung) and its tree is not
+ * `aria-multiselectable`.
+ */
+class SingleSelection extends ListSelection<string> {
+  override fromKey(): boolean {
+    return false;
+  }
+}
+
+/**
+ * One picked row as a selection (tree §1, `SingleSelection`): its members the picked key or none; a selection of one
+ * key picks it, a clear unpicks, a set of many changes nothing.
  */
 export function selectionOfOne(
   picked: ReadonlyState<string | undefined>,
@@ -682,7 +692,7 @@ export function selectionOfOne(
     readonly unpick: () => void;
   },
 ): ListSelection<string> {
-  return new ListSelection({
+  return new SingleSelection({
     port: {
       value: derive(picked, (p) => (p === undefined ? NoneSelected : new Set([p]))),
       set: (keys) => {

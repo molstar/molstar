@@ -354,6 +354,25 @@ describe('over a fake tree', () => {
     expect(host.runs).toEqual([{ id: 'state.update', args: { ref: 'c11', params: {}, force: true } }]);
   });
 
+  it('the tree’s keys as a single pick: Escape and Mod+A go on untouched, the pick kept', () => {
+    const { model, el } = body(12);
+    model.pick('c3');
+    flush();
+    expect(el.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false);
+    const seen: KeyboardEvent[] = [];
+    el.addEventListener('keydown', (e) => seen.push(e));
+    const keys = [
+      new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    ];
+    for (const e of keys) rowOf(el, 'c3')!.dispatchEvent(e);
+    flush();
+    expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+    expect(seen).toEqual(keys);
+    expect(model.picked.value).toBe('c3');
+    expect(rowOf(el, 'c3')!.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('empty: the tree points to Home', async () => {
     const { el } = body(0);
     expect(el.textContent).toContain('Nothing is loaded yet. Open an entry from Home.');

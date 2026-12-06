@@ -118,7 +118,6 @@ function mount(options: { open?: string[]; motion?: boolean; extra?: Partial<Tre
           pick: (k) => picked.set(k),
           unpick: () => picked.set(undefined),
         })}
-        single
         onPick={(r) => picked.set(r.id)}
         render={(r) => ({ label: r.id, icon: 'box' })}
         aria-label="Test tree"

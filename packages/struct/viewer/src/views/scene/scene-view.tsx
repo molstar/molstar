@@ -224,7 +224,6 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
         pick: (key) => model.pickNode(key),
         unpick: () => model.unpick(),
       })}
-      single
       // a second click on the picked row unpicks it once no double-click follows (a pointer's click, detail 1); the
       // second click of a double-click is the activation's, a no-op here; Space (a row without an eye) toggles at once
       onPick={(r, e) => {

@@ -138,7 +138,6 @@ export const KinemagePanel = domView<StructViewContext>(({ ctx }) => {
                 pick: (key) => model.picked.set(key),
                 unpick: () => model.picked.set(undefined),
               })}
-              single
               place={(r) => [r.posinset, r.setsize]}
               onPick={(r) => void model.pick(r)}
               onActivate={(r) => void model.activate(r)}

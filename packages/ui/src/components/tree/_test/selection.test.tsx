@@ -151,7 +151,7 @@ describe('Tree selection', () => {
 });
 
 describe('selectionOfOne', () => {
-  it('one picked key as a selection: a tree of one, a click picks, Escape unpicks, many change nothing', () => {
+  it('one picked key as a selection: a click picks; the list keys are not taken; not multiselectable', () => {
     const picked = state<string | undefined>('c');
     const rows = state<readonly Row[]>(ids.map((id) => ({ id })));
     const selection = selectionOfOne(picked, {
@@ -160,6 +160,8 @@ describe('selectionOfOne', () => {
       unpick: () => picked.set(undefined),
     });
     const container = document.createElement('div');
+    const outside: KeyboardEvent[] = [];
+    container.addEventListener('keydown', (e) => outside.push(e));
     document.body.append(container);
     const dispose = render(
       () => (
@@ -168,7 +170,6 @@ describe('selectionOfOne', () => {
           rowKey={(r) => r.id}
           level={() => 0}
           selection={selection}
-          single
           render={(r) => ({ label: r.id })}
         />
       ),
@@ -176,19 +177,23 @@ describe('selectionOfOne', () => {
     );
     flush();
     const item = (id: string) => container.querySelector<HTMLElement>(`[data-tree-key="${id}"] [role="treeitem"]`)!;
-    expect(container.querySelector('[role="tree"]')!.getAttribute('aria-multiselectable')).toBe('false');
+    expect(container.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false);
     expect(item('c').getAttribute('aria-selected')).toBe('true');
     item('a').click();
     flush();
     expect(picked.value).toBe('a');
     expect(item('a').getAttribute('aria-selected')).toBe('true');
     expect(item('c').getAttribute('aria-selected')).toBe('false');
-    item('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
-    expect(picked.value).toBe('a');
-    item('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // Mod+A and Escape reach what handled them before, untouched; the pick stays
+    const keys = [
+      new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    ];
+    for (const e of keys) item('a').dispatchEvent(e);
     flush();
-    expect(picked.value).toBeUndefined();
-    expect(item('a').getAttribute('aria-selected')).toBe('false');
+    expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+    expect(outside).toEqual(keys);
+    expect(picked.value).toBe('a');
     dispose();
   });
 });

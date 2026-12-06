@@ -226,7 +226,6 @@ export function SceneTree(props: { scene: PatternScene }) {
                 unpick: () => scene.picked.set(undefined),
               },
             )}
-            single
             onPick={pick}
             onMenu={(r, at, anchor) => r.type === 'node' && openRowMenu(anchor, rowMenu(), at)}
             aria-label="Scene"
