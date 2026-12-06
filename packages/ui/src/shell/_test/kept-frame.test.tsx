@@ -126,6 +126,44 @@ describe('a kept frame (shell §3.1)', () => {
     expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Fold Notes"]'));
   });
 
+  it('a column folded whole by its header’s fold: the focus on the button that brings it back (dom §7)', () => {
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+    ]);
+    m.shell.show('layers');
+    m.shell.show('files');
+    flush();
+    // Enter on the right column's fold: into the rail, the focus on its open view's rail button
+    const fold = m.frame('layers')!.querySelector<HTMLElement>('[aria-label="Fold Layers"]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect(m.rail()!.contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement).dataset.ref).toBe('layers');
+    // a press on the left column's fold: to its strip, the focus on its view's button there
+    const left = m.frame('files')!.querySelector<HTMLElement>('[aria-label="Fold Files"]')!;
+    left.focus();
+    left.click();
+    flush();
+    expect((document.activeElement as HTMLElement).hasAttribute('data-edge-button')).toBe(true);
+    expect((document.activeElement as HTMLElement).dataset.ref).toBe('files');
+  });
+
+  it('the bottom group folded by its header’s fold: the focus on its fold button (dom §7)', () => {
+    m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('out', { home: 'bottom', order: 0 })]);
+    m.shell.show('out');
+    flush();
+    const fold = m.frame('out')!.querySelector<HTMLElement>('[aria-label="Fold Out"]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect((document.activeElement as HTMLElement).hasAttribute('data-bottom-fold')).toBe(true);
+  });
+
   it('a key in its body folds its group: the focus on the header’s unfold button, never the page (dom §7)', () => {
     let shell!: ShellModel;
     const notes = probeView('notes', {

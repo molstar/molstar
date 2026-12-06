@@ -16,6 +16,7 @@ import {
   deepActiveElement,
   drag,
   effect,
+  flush,
   frameState,
   markReveal,
   Motion,
@@ -585,7 +586,12 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
                     ? {
                         icon: s.fold,
                         unfold: s.fold === 'chevron-up',
-                        run: () => shell.toggleFold(id, { by: 'person' }),
+                        run: () => {
+                          const active = deepActiveElement();
+                          const had = !active || active === document.body || group.contains(active);
+                          shell.toggleFold(id, { by: 'person' });
+                          if (had) toFoldedButton(group, shell, id, ref);
+                        },
                       }
                     : undefined
                 }
@@ -602,6 +608,22 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
     if (to) group.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
   });
   return group;
+}
+
+/**
+ * A group folded whole by its header's fold (shell §3.3: the right column into the rail, the left to its strip, the
+ * bottom to its button) gives the focus to the button that brings it back (dom §7): its open view's rail or edge button,
+ * else the bottom's; its node is hidden, and the focus left on it went to the page.
+ */
+function toFoldedButton(group: HTMLElement, shell: ShellModel, id: string, ref: ViewRef): void {
+  const l = shell.layout.value;
+  if (!isFolded(l, id) || foldPlace(l, id)?.kind === 'header') return;
+  flush();
+  const root = group.closest('[data-msui-shell]');
+  if (!root) return;
+  const buttons = root.querySelectorAll<HTMLElement>('[data-rail-button][data-ref], [data-edge-button][data-ref]');
+  const to = [...buttons].find((b) => b.dataset.ref === ref) ?? root.querySelector<HTMLElement>('[data-bottom-fold]');
+  to?.focus({ preventScroll: true });
 }
 
 /**
