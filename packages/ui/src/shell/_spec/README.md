@@ -539,9 +539,10 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the content's share
   (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over
   every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
-  order. Never gone: a folded band always has its button (past `max`, behind "N more"). With `band.foldTo: 'app'` the
-  shell draws no stack: the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right
-  column, so the buttons never lie over that column.
+  order. Never gone: a folded band always has its button (past `max`, behind "N more"); folded with the focus in its
+  body, the focus goes to that button (dom §7). With `band.foldTo: 'app'` the shell draws no stack: the app places
+  `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons never lie over
+  that column.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
   it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
   instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).

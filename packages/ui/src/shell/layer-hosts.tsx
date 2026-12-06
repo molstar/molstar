@@ -66,6 +66,8 @@ export function KeptFrame(props: {
   headerRef?: (el: HTMLElement) => void;
   /** While false, the body is hidden and paused, the header stays (a folded tab group). */
   open?: ReadonlyState<boolean>;
+  /** Where the focus goes when the body hides with the focus in it (default: the header's fold button, else its first control). */
+  returnFocus?: () => HTMLElement | null | undefined;
 }) {
   const def = props.shell.view(props.ref);
   if (!def) return null;
@@ -74,7 +76,10 @@ export function KeptFrame(props: {
   const body = (
     <Kept
       when={props.open ?? true}
-      returnFocus={() => header?.querySelector<HTMLElement>('[data-fold]') ?? (header && focusables(header)[0])}
+      returnFocus={
+        props.returnFocus ??
+        (() => header?.querySelector<HTMLElement>('[data-fold]') ?? (header && focusables(header)[0]))
+      }
     >
       {() => {
         // The body's activity is the kept part's: paused while hidden and with the frame (dom §1).
