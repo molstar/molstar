@@ -13,7 +13,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { SlotsDemo, SlotText } from '../_stories/slots.js';
-import { Stage, type StageInsets, type StageProps } from '../stage.js';
+import { Stage, type StageInsets, type StageProps, type StageTool, ToolChip } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 
 const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
@@ -21,6 +21,65 @@ const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.
 // The stage's slots (stage §2): every slot keeps to the four-edge insets (the content's rectangle), each slot one line
 // that yields by cutting. jsdom lays nothing out: the boxes are the custom properties the stage writes and the rules its
 // generated CSS holds.
+
+/** The generated CSS as a style sheet jsdom reads: out of its layer, its nested rules left out. */
+const stageStyles = (() => {
+  const text = css.slice(
+    css.indexOf('`@layer msui.components {') + '`@layer msui.components {'.length,
+    css.lastIndexOf('}`'),
+  );
+  return text.replace(/&[^{]*\{[^}]*\}/g, '');
+})();
+
+/**
+ * A slot's computed length in px: its value as the cascade gives it (jsdom resolves no `var()` nor `calc()`), each
+ * `var()` replaced by the custom property the element inherits, then the sum worked out.
+ */
+function px(el: HTMLElement, prop: string): number {
+  const cs = getComputedStyle(el);
+  let v = cs.getPropertyValue(prop);
+  // jsdom keeps `inset` whole: its edge's part (top right bottom left, by var()s here)
+  const edges = ['top', 'right', 'bottom', 'left'];
+  if ((v === '' || v === 'auto') && edges.includes(prop)) {
+    const parts = cs.getPropertyValue('inset').match(/var\([^()]*\)|calc\((?:[^()]|\([^()]*\))*\)|\S+/g) ?? [];
+    v = parts[edges.indexOf(prop)] ?? v;
+  }
+  for (let i = 0; i < 20 && v.includes('var('); i++)
+    v = v.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (_, name: string, fallback?: string) => {
+      const value = cs.getPropertyValue(name).trim();
+      return value || fallback || '0px';
+    });
+  const expr = v.replace(/calc\(/g, '(').replace(/px/g, '');
+  if (!/^[\d\s.+\-*/()]+$/.test(expr)) throw new Error(`${prop}: cannot work out ${v}`);
+  return evaluate(expr);
+}
+
+/** `+ - * /` and parentheses over numbers (a resolved `calc()`), worked out left to right by precedence. */
+function evaluate(expr: string): number {
+  const tokens = expr.match(/\d+(?:\.\d+)?|[+\-*/()]/g) ?? [];
+  let at = 0;
+  const atom = (): number => {
+    const t = tokens[at++];
+    if (t === '(') {
+      const v = sum();
+      at++;
+      return v;
+    }
+    if (t === '-') return -atom();
+    return Number(t);
+  };
+  const product = (): number => {
+    let v = atom();
+    while (tokens[at] === '*' || tokens[at] === '/') v = tokens[at++] === '*' ? v * atom() : v / atom();
+    return v;
+  };
+  const sum = (): number => {
+    let v = product();
+    while (tokens[at] === '+' || tokens[at] === '-') v = tokens[at++] === '+' ? v + product() : v - product();
+    return v;
+  };
+  return sum();
+}
 
 /** A top-level rule's body in the generated CSS (its first occurrence). */
 function rule(selector: string): string {
@@ -40,11 +99,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(props: Partial<StageProps> & { canvas?: Child } = {}) {
+/** A stage with `props`, or with the slots `slots()` makes in its render scope (a reactive child). */
+function mount(props: Partial<StageProps> & { canvas?: Child } = {}, slots?: () => Partial<StageProps>) {
   const model = props.model ?? new StageModel({ empty: false });
   const container = document.createElement('div');
   document.body.append(container);
-  disposers.push(render(() => <Stage model={model} canvas={<div />} {...props} />, container));
+  disposers.push(render(() => <Stage model={model} canvas={<div />} {...props} {...slots?.()} />, container));
   disposers.push(() => model.dispose());
   return { root: container.querySelector<HTMLElement>('[data-msui-stage]')!, model };
 }
@@ -75,28 +135,65 @@ describe('the insets on four edges', () => {
     for (const edge of ['top', 'right', 'bottom', 'left']) expect(prop(root, `--msui-stage-inset-${edge}`)).toBe('0px');
   });
 
-  it('every slot keeps to them: the band, the lead, the top-right column, the bottom row, the overlays', () => {
-    const top = rule('.msui-stage-top');
-    expect(top).toMatch(/top: calc\(var\(--msui-stage-inset-top\) \+ var\(--msui-stage-toolbar-room\)\)/);
-    expect(top).toMatch(/right: var\(--msui-stage-inset-right\)/);
-    expect(top).toMatch(/left: var\(--msui-stage-inset-left\)/);
-    // under the band: from the top inset, the toolbar line's room and the band's height
-    expect(rule('.msui-stage-stage')).toMatch(
-      /--msui-stage-above: calc\(var\(--msui-stage-inset-top\) \+ var\(--msui-stage-toolbar-room\) \+ var\(--msui-stage-top-inset\)/,
-    );
-    // the lead's line (the lead and the top-right column) inside the four insets
-    const upper = rule('.msui-stage-upper');
-    expect(upper).toMatch(/top: calc\(var\(--msui-stage-above\) \+ var\(--msui-stage-edge\)\)/);
-    expect(upper).toMatch(/left: calc\(var\(--msui-stage-edge\) \+ var\(--msui-stage-inset-left\)\)/);
-    expect(upper).toMatch(/right: calc\(var\(--msui-stage-edge\) \+ var\(--msui-stage-inset-right\)\)/);
-    expect(upper).toMatch(/bottom: calc\(var\(--msui-stage-edge\) \+ var\(--msui-stage-inset-bottom\)\)/);
-    const bottom = rule('.msui-stage-bottom');
-    expect(bottom).toMatch(/bottom: calc\(var\(--msui-stage-edge\) \+ var\(--msui-stage-inset-bottom\)\)/);
-    expect(bottom).toMatch(/left: calc\([^;]*--msui-stage-inset-left[^;]*--msui-stage-cover-left/);
-    expect(bottom).toMatch(/right: calc\([^;]*--msui-stage-inset-right[^;]*--msui-stage-cover-right/);
-    expect(rule('.msui-stage-overlays')).toMatch(
-      /inset: var\(--msui-stage-inset-top\) var\(--msui-stage-inset-right\) var\(--msui-stage-inset-bottom\)\s+var\(--msui-stage-inset-left\)/,
-    );
+  it('every slot sits inside them: the band, the line, the lead’s line, the bottom row, the overlays, the chip', () => {
+    // The stage's styles in the document (jsdom cascades them, but resolves no var() nor calc(): `px` does, from the
+    // custom properties the slot inherits), the foundations' two tokens the stage uses.
+    const style = document.createElement('style');
+    style.textContent = stageStyles;
+    document.head.append(style);
+    disposers.push(() => style.remove());
+    const insets = new State<StageInsets>({ top: 40, right: 30, bottom: 20, left: 220, bottomLeft: 5, bottomRight: 6 });
+    const tool = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw' });
+    const { root } = mount({ insets }, () => ({
+      toolbar: <span data-item="line">line</span>,
+      top: <span data-item="band">band</span>,
+      lead: <span data-item="lead">lead</span>,
+      status: <span data-item="status">status</span>,
+      overlays: <ToolChip tool={tool} onDone={() => {}} />,
+    }));
+    root.style.setProperty('--msui-unit', '4px');
+    root.style.setProperty('--msui-space-2', '8px');
+    root.style.setProperty('--msui-space-3', '12px');
+    const box = (item: string) => root.querySelector(`[data-item="${item}"]`)!.parentElement!;
+    const toolbar = box('line');
+    const band = root.querySelector<HTMLElement>('.msui-stage-top')!;
+    const upper = box('lead').parentElement!;
+    const bottom = root.querySelector<HTMLElement>('.msui-stage-bottom')!;
+    const overlays = root.querySelector<HTMLElement>('.msui-stage-overlays')!;
+    const chip = root.querySelector<HTMLElement>('[data-tool-chip]')!;
+    // jsdom has no :has: the toolbar line's room as the stage's rule gives it while the line draws
+    root.style.setProperty('--msui-stage-toolbar-room', 'calc(var(--msui-stage-line) + var(--msui-stage-edge))');
+    const check = (t: number, r: number, b: number, l: number, coverL: number, coverR: number) => {
+      expect([px(toolbar, 'top'), px(toolbar, 'right'), px(toolbar, 'left')], 'the line').toEqual([
+        t + 8,
+        r + 8,
+        l + 8,
+      ]);
+      expect(px(toolbar, 'height')).toBe(36);
+      expect([px(band, 'top'), px(band, 'right'), px(band, 'left')], 'the band').toEqual([t + 44, r, l]);
+      expect([px(upper, 'top'), px(upper, 'right'), px(upper, 'bottom'), px(upper, 'left')], "the lead's line").toEqual(
+        [t + 52, r + 8, b + 8, l + 8],
+      );
+      expect([px(bottom, 'right'), px(bottom, 'bottom'), px(bottom, 'left')], 'the bottom row').toEqual([
+        r + 8 + coverR,
+        b + 8,
+        l + 8 + coverL,
+      ]);
+      expect([px(overlays, 'top'), px(overlays, 'right'), px(overlays, 'bottom'), px(overlays, 'left')]).toEqual([
+        t,
+        r,
+        b,
+        l,
+      ]);
+      // the chip over the canvas: below the line in the overlays (themselves inside the insets), centred in them
+      expect(px(chip, 'top')).toBe(44 + 12);
+      expect(getComputedStyle(chip).left).toBe('50%');
+      expect(getComputedStyle(chip).transform).toBe('translateX(-50%)');
+    };
+    check(40, 30, 20, 220, 5, 6);
+    insets.set({ left: 28 });
+    flush();
+    check(0, 0, 0, 28, 0, 0);
   });
 });
 
