@@ -291,10 +291,9 @@ export class GlbExporter extends MeshExporter<GlbData> {
 
       // create a glTF mesh if needed
       if (instanceIndex === 0 || !sameGeometryBuffers || !sameColorBuffer) {
-        const { vertices, normals, indices, groups, vertexCount, drawCount, vertexMapping } = GlbExporter.getInstance(
-          input,
-          instanceIndex,
-        );
+        const instance = GlbExporter.getInstance(input, instanceIndex);
+        const { vertices, normals, indices, groups, vertexCount, drawCount, vertexMapping } = instance;
+        const { dataIndices, dataVertexCount } = instance;
 
         // create geometry buffers if needed
         if (instanceIndex === 0 || !sameGeometryBuffers) {
@@ -314,7 +313,17 @@ export class GlbExporter extends MeshExporter<GlbData> {
         // create a color buffer if needed
         if (instanceIndex === 0 || !sameColorBuffer) {
           colorAccessorIndex = this.addColorBuffer(
-            { values, groups, vertexCount, instanceIndex, isGeoTexture, mode, vertexMapping },
+            {
+              values,
+              groups,
+              vertexCount,
+              instanceIndex,
+              isGeoTexture,
+              mode,
+              vertexMapping,
+              dataIndices,
+              dataVertexCount,
+            },
             interpolatedColors,
             interpolatedOverpaint,
             interpolatedTransparency,

@@ -72,4 +72,51 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       plugin.dispose();
     }
   }, 60_000);
+
+  it('wait for the work pending once prepared, not for work started after (a playing trajectory reading back)', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 });
+    try {
+      await plugin.init();
+      const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
+      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      const model = await plugin.builders.structure.createModel(trajectory);
+      const structure = await plugin.builders.structure.createStructure(model);
+      const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
+        type: 'spacefill',
+        color: 'element-symbol',
+      });
+      const canvas = plugin.canvas3d!;
+      const { pending } = canvas.graphics.resources;
+      let time = now();
+      let drawn = 0;
+      const sub = canvas.didDraw.subscribe(() => (drawn += 1));
+      const frame = () => {
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+      };
+      frame();
+      await pending.whenReady();
+
+      await plugin
+        .build()
+        .to(repr)
+        .update((old) => ({ ...old, colorTheme: { name: 'uniform', params: {} } }))
+        .commit();
+      // the pipelines the update needs, then work that does not settle while the hold lasts (each frame's reads)
+      const prepared = pending.whenSettled();
+      pending.track(new Promise(() => {}), 'a read of every frame');
+      const drawnBefore = drawn;
+      frame();
+      expect(drawn).toBe(drawnBefore);
+      await prepared;
+      await Promise.resolve();
+      // drawn once its own work settled, not after the hold's limit (a second)
+      frame();
+      expect(pending.isReady()).toBe(false);
+      expect(drawn).toBeGreaterThan(drawnBefore);
+      sub.unsubscribe();
+    } finally {
+      plugin.dispose();
+    }
+  }, 60_000);
 });

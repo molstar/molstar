@@ -1,0 +1,61 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+// the transient ranges of a compute context (`ComputeContext.writeTransient`): the writes of one submission each a
+// range of its own, read by the commands recorded with them; from the next submission on the ranges reused
+
+import { describe, expect, it } from 'vitest';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { WebGPU } from './webgpu-module.js';
+
+const words = (count: number, base: number) => Uint32Array.from({ length: count }, (_, i) => base + i);
+
+describe.skipIf(!WebGPU.module)('transient ranges of a compute context (WebGPU)', () => {
+  it('gives the writes of a submission ranges of their own, aligned, and reuses them from the next', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 }, { own: true });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+      const { compute } = graphics;
+      compute.submit();
+      // three writes of one submission, each copied out by a command recorded after it: each its own data
+      const out = compute.createBuffer(3 * 64, 'test out');
+      const a = compute.writeTransient(words(5, 100));
+      const b = compute.writeTransient(words(16, 200), 64);
+      // larger than a ring buffer (1 MB): a buffer of its own size
+      const large = words((1 << 20) / 4 + 64, 300);
+      const c = compute.writeTransient(large);
+      expect(a.byteOffset % 256).toBe(0);
+      expect(b.byteOffset % 64).toBe(0);
+      expect(b.byteOffset).toBeGreaterThanOrEqual(a.byteOffset + 20);
+      expect(c.buffer.byteLength).toBeGreaterThanOrEqual(large.byteLength);
+      a.buffer.copyTo(out, a.byteOffset, 0, 20);
+      b.buffer.copyTo(out, b.byteOffset, 64, 64);
+      c.buffer.copyTo(out, c.byteOffset + large.byteLength - 64, 128, 64);
+      const read = new Uint32Array(await out.readAsync());
+      expect(Array.from(read.subarray(0, 5))).toEqual(Array.from(words(5, 100)));
+      expect(Array.from(read.subarray(16, 32))).toEqual(Array.from(words(16, 200)));
+      expect(Array.from(read.subarray(32, 48))).toEqual(Array.from(large.subarray(large.length - 16)));
+
+      // the next submission (the read submitted): from the first range again
+      const again = compute.writeTransient(words(4, 900));
+      expect(again.buffer).toBe(a.buffer);
+      expect(again.byteOffset).toBe(0);
+      again.buffer.copyTo(out, again.byteOffset, 0, 16);
+      expect(Array.from(new Uint32Array(await out.readAsync(0, 16)))).toEqual(Array.from(words(4, 900)));
+
+      expect(() => compute.writeTransient(new Uint8Array(3))).toThrow();
+      expect(() => compute.writeTransient(words(1, 0), 24)).toThrow();
+      out.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  });
+});

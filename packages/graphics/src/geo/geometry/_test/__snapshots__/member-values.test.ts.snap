@@ -1,0 +1,37 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`member and template values > cylinders: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;
+
+exports[`member and template values > lines: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;
+
+exports[`member and template values > mesh: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;
+
+exports[`member and template values > points: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;
+
+exports[`member and template values > spheres: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;
+
+exports[`member and template values > texture-mesh: every prop changed changes the member cells tagged only (MemberPropKeys) 1`] = `
+[
+  "clip.objects",
+]
+`;

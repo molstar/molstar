@@ -41,7 +41,7 @@ import {
   sphereGrid,
 } from '../scenes/primitives.js';
 import { helixStructure, structureRepr } from '../scenes/structure.js';
-import { Impostor, ObliqueView } from './geometry.js';
+import { helixSurfaceBounds, Impostor, ObliqueView } from './geometry.js';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Volume } from '@molstar/model/model/volume';
@@ -265,6 +265,8 @@ export const RendererCases: VisualTestCase[] = [
     requires: ['releaseContext', 'gaussianSurfaceGpu'],
     isolate: true,
     releaseContext: true,
+    // the helices' surfaces one merged object on WebGPU (its sphere of the members' spheres), two on WebGL
+    bounds: helixSurfaceBounds,
     view: ObliqueView,
     scene: async ({ graphics }) => [
       await structureRepr(graphics, GaussianSurfaceRepresentationProvider, await helixStructure(24), {

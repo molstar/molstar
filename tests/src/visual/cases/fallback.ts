@@ -12,7 +12,7 @@ import { type VisualTestCase } from '../framework/test-case.js';
 import { meshBackdrop, meshBox, meshPrimitives, meshTorus, shapeRepr } from '../scenes/primitives.js';
 import { helixStructure, structureRepr } from '../scenes/structure.js';
 import { blobVolume, volumeRepr } from '../scenes/volume.js';
-import { ObliqueView } from './geometry.js';
+import { helixSurfaceBounds, ObliqueView } from './geometry.js';
 
 /**
  * Features requested on profiles without the needed capabilities must fall back to the
@@ -74,6 +74,8 @@ export const FallbackCases: VisualTestCase[] = [
   },
   {
     id: 'fallback/gaussian-surface-gpu',
+    // the helices' surfaces one merged object on WebGPU (its sphere of the members' spheres), two on WebGL
+    bounds: helixSurfaceBounds,
     fallback: {
       requires: ['gaussianSurfaceGpu'],
       overrides: {

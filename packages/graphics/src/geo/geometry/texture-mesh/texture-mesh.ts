@@ -17,28 +17,18 @@ import type { GeometryUtils } from '../geometry.js';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { Color } from '@molstar/core/util/color';
 import { BaseGeometry, resolveInstanceGranularity } from '../base.js';
-import { createEmptyOverpaint } from '../overpaint-data.js';
-import { createEmptyTransparency } from '../transparency-data.js';
+import { createEmptyLayersMember, createEmptyLayersShared } from '../empty-layers.js';
 import type { TextureMeshValues } from '@molstar/graphics/gl/renderable/texture-mesh';
 import { calculateTransformBoundingSphere } from '@molstar/graphics/gl/renderable/util';
 import { createNullTexture, isNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 import { type Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
-import { createEmptyClipping } from '../clipping-data.js';
 import { NullLocation } from '@molstar/model/model/location';
-import { createEmptySubstance } from '../substance-data.js';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { GeometryRequest } from '../request.js';
-import type { ComputeContext, DrawIndirect, StorageBuffer } from '@molstar/graphics/gl/compute';
-import {
-  type ChunkedSurface,
-  destroyChunkedSurface,
-  releaseRetiredTables,
-  onVertexArenaGrow,
-  readChunkedVertices,
-} from '@molstar/graphics/gl/compute/marching-cubes/chunks';
-import { createEmptyEmissive } from '../emissive-data.js';
-import { createEmptyWiggle } from '../wiggle-data.js';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { ArenaAllocation } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { ArenaSurface } from '../arena-surface.js';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
 
@@ -58,29 +48,20 @@ export interface TextureMesh {
   readonly doubleBuffer: TextureMesh.DoubleBuffer;
   /** `vertexCount`, shared with the render values (`drawCount`, `uVertexCount`) */
   readonly vertexCountCell: ValueCell<number>;
-  /** The vertex count in a GPU buffer (WebGPU), the vertices beyond it up to `vertexCount` are not drawn */
-  readonly drawIndirect: ValueCell<DrawIndirect | undefined>;
   /**
-   * Whether the vertices are in pages of the vertex arena (WebGPU, see `computeChunkedIsosurface`) instead of the
-   * textures: the page table of the surface and the arena's buffers
+   * The vertices of an isosurface in pages of the vertex arena (WebGPU, `extractArenaIsosurface`), drawn from it
+   * where `arena.active` instead of the textures (then null textures); its surface is kept for the next extraction and
+   * its pages returned by `TextureMesh.destroy`
    */
-  readonly isoChunks: ValueCell<boolean>;
-  readonly isoTable: ValueCell<StorageBuffer | undefined>;
-  readonly isoVertices: ValueCell<StorageBuffer | undefined>;
+  readonly arena: ArenaSurface;
 
   readonly boundingSphere: Sphere3D;
 
+  /** The render values' `meta`: with the arena for what reads them without the geometry (`ArenaSurface.fromValues`) */
   readonly meta: {
-    /** The vertices and normals read back for the position iterator (`TextureMesh.Utils.prepare`) */
+    readonly arena: ArenaSurface;
+    /** The vertices and normals of the textures read back for the position iterator (`TextureMesh.Utils.prepare`) */
     vertexData?: { vertices: Float32Array; normals: Float32Array };
-    /** Called after the vertices were extracted again (data derived from them, e.g. smoothing), by kind */
-    reextracted?: Map<string, () => void>;
-    /** The exact vertex count of indirectly drawn meshes, once read back (`vertexCount` is an upper bound) */
-    readVertexCount?: number;
-    /** Bytes of the pages and page table of a mesh in the vertex arena, once read back */
-    chunkByteCount?: number;
-    /** Settles once the vertices are final (indirectly drawn meshes: after the count check and any re-extraction) */
-    extracted?: Promise<void>;
     /**
      * A box holding every untransformed vertex (e.g. the grid the surface was extracted from), which lets layer
      * smoothing leave out the instances a layer does not reach (`getTextureMeshSplatInstances`); unknown: all drawn
@@ -91,33 +72,10 @@ export interface TextureMesh {
 }
 
 export namespace TextureMesh {
+  /** The textures of the mesh (WebGL), two sets used in turn: one drawn while the other is filled */
   export class DoubleBuffer {
     private index = 0;
     private textures: ({ vertex: Texture; group: Texture; normal: Texture } | undefined)[] = [];
-    /** the surface in the vertex arena of a compute context (WebGPU), instead of the textures */
-    private chunks: { surface: ChunkedSurface; compute: ComputeContext; unsubscribe: () => void } | undefined;
-
-    /** The surface in the vertex arena of `graphics` to reuse; one of another context is dropped, not destroyed */
-    getChunks(graphics: GraphicsContext) {
-      if (this.chunks && this.chunks.compute !== graphics.compute) {
-        this.chunks.unsubscribe();
-        this.chunks = undefined;
-      }
-      return this.chunks?.surface;
-    }
-
-    /** `surface` in an arena of `compute`, `onGrow` called with the current surface when an arena grew (its buffers replaced) */
-    setChunks(surface: ChunkedSurface, compute: ComputeContext, onGrow: (surface: ChunkedSurface) => void) {
-      if (this.chunks?.compute !== compute) {
-        this.chunks?.unsubscribe();
-        const unsubscribe = onVertexArenaGrow(compute, () => {
-          if (this.chunks) onGrow(this.chunks.surface);
-        });
-        this.chunks = { surface, compute, unsubscribe };
-      } else {
-        this.chunks.surface = surface;
-      }
-    }
 
     /**
      * The textures to reuse (WebGL); textures of another graphics context than `graphics` (e.g. before a backend
@@ -152,12 +110,7 @@ export namespace TextureMesh {
         buffer!.group.destroy();
         buffer!.normal.destroy();
       }
-      if (this.chunks) {
-        // the pages back to the arena; the surface's draw arguments are destroyed with it
-        destroyChunkedSurface(this.chunks.compute, this.chunks.surface);
-        this.chunks.unsubscribe();
-        this.chunks = undefined;
-      }
+      this.dropTextures();
     }
   }
 
@@ -169,7 +122,6 @@ export namespace TextureMesh {
     normalTexture: Texture,
     boundingSphere: Sphere3D,
     textureMesh?: TextureMesh,
-    drawIndirect?: DrawIndirect,
   ): TextureMesh {
     const width = vertexTexture.getWidth();
     const height = vertexTexture.getHeight();
@@ -177,25 +129,20 @@ export namespace TextureMesh {
       textureMesh.vertexCount = vertexCount;
       textureMesh.groupCount = groupCount;
       textureMesh.meta.vertexData = undefined;
-      textureMesh.meta.extracted = undefined;
       textureMesh.meta.vertexBox = undefined;
       ValueCell.updateIfChanged(textureMesh.vertexCountCell, vertexCount);
-      ValueCell.updateIfChanged(textureMesh.drawIndirect, drawIndirect);
       ValueCell.update(textureMesh.geoTextureDim, Vec2.set(textureMesh.geoTextureDim.ref.value, width, height));
       ValueCell.update(textureMesh.vertexTexture, vertexTexture);
       ValueCell.update(textureMesh.groupTexture, groupTexture);
       ValueCell.update(textureMesh.normalTexture, normalTexture);
       textureMesh.doubleBuffer.set(vertexTexture, groupTexture, normalTexture);
-      // last filled into the vertex arena (before a switch to WebGL, or emptied): the textures now; a surface kept in
-      // the arena is reused (`getChunks`) or destroyed with the mesh
-      if (textureMesh.isoChunks.ref.value) {
-        ValueCell.update(textureMesh.isoChunks, false);
-        ValueCell.update(textureMesh.isoTable, undefined);
-        ValueCell.update(textureMesh.isoVertices, undefined);
-      }
+      // last filled into the vertex arena (before a switch to WebGL, or emptied): the textures now; the surface kept in
+      // the arena is reused or returned by `destroy`
+      textureMesh.arena.deactivate();
       Sphere3D.copy(textureMesh.boundingSphere, boundingSphere);
       return textureMesh;
     } else {
+      const arena = new ArenaSurface('triangles');
       return {
         kind: 'texture-mesh',
         vertexCount,
@@ -207,39 +154,33 @@ export namespace TextureMesh {
         varyingGroup: ValueCell.create(false),
         doubleBuffer: new DoubleBuffer(),
         vertexCountCell: ValueCell.create(vertexCount),
-        drawIndirect: ValueCell.create(drawIndirect),
-        isoChunks: ValueCell.create(false),
-        isoTable: ValueCell.create(undefined),
-        isoVertices: ValueCell.create(undefined),
+        arena,
         boundingSphere: Sphere3D.clone(boundingSphere),
-        meta: {},
+        meta: { arena },
       };
     }
   }
 
   /**
-   * The texture mesh of a surface in the vertex arena of `compute` (see `computeChunkedIsosurface`), drawn indirectly;
+   * The texture mesh of a surface in the vertex arena of `compute` (see `extractArenaIsosurface`), drawn indirectly;
    * `vertexCount` is an upper bound (for draws without the GPU count, e.g. multi-draw lists)
    */
-  export function createChunked(
+  export function createFromArena(
     vertexCount: number,
     groupCount: number,
-    surface: ChunkedSurface,
+    surface: ArenaAllocation,
     compute: ComputeContext,
     boundingSphere: Sphere3D,
     textureMesh?: TextureMesh,
   ): TextureMesh {
-    const drawIndirect = { buffer: surface.drawArgs, byteOffset: 0 };
     let mesh: TextureMesh;
     if (textureMesh) {
       mesh = textureMesh;
       mesh.vertexCount = vertexCount;
       mesh.groupCount = groupCount;
       mesh.meta.vertexData = undefined;
-      mesh.meta.extracted = undefined;
       mesh.meta.vertexBox = undefined;
       ValueCell.updateIfChanged(mesh.vertexCountCell, vertexCount);
-      ValueCell.updateIfChanged(mesh.drawIndirect, drawIndirect);
       Sphere3D.copy(mesh.boundingSphere, boundingSphere);
       // last filled into textures (before a switch from WebGL): of the previous context, not destroyed (it does it)
       if (!isNullTexture(mesh.vertexTexture.ref.value)) {
@@ -251,34 +192,16 @@ export namespace TextureMesh {
       }
     } else {
       const nullTexture = createNullTexture();
-      mesh = create(
-        vertexCount,
-        groupCount,
-        nullTexture,
-        nullTexture,
-        nullTexture,
-        boundingSphere,
-        undefined,
-        drawIndirect,
-      );
+      mesh = create(vertexCount, groupCount, nullTexture, nullTexture, nullTexture, boundingSphere);
     }
-    bindChunkedTable(mesh, surface);
-    ValueCell.updateIfChanged(mesh.isoChunks, true);
-    // an arena's buffers replaced when it grew
-    mesh.doubleBuffer.setChunks(surface, compute, (s) =>
-      ValueCell.updateIfChanged(mesh.isoVertices, s.arena.vertices.ref.value),
-    );
+    mesh.arena.bind(surface, compute, groupCount);
     return mesh;
   }
 
-  /**
-   * Binds the current page table of `surface` (grown for a larger count, see `computeChunkedIsosurface`) and the
-   * vertices of its arena (another after a move), and releases the tables it grew out of
-   */
-  export function bindChunkedTable(mesh: TextureMesh, surface: ChunkedSurface) {
-    ValueCell.updateIfChanged(mesh.isoTable, surface.table);
-    ValueCell.updateIfChanged(mesh.isoVertices, surface.arena.vertices.ref.value);
-    releaseRetiredTables(surface);
+  /** Destroys the textures of the mesh and returns its pages of the vertex arena */
+  export function destroy(textureMesh: TextureMesh) {
+    textureMesh.doubleBuffer.destroy();
+    textureMesh.arena.destroy();
   }
 
   /**
@@ -290,34 +213,19 @@ export namespace TextureMesh {
     return Box3D.transform(box, box, transform);
   }
 
-  /** Sets the handler of `kind` called after the vertices were extracted again */
-  export function setReextractionHandler(meta: TextureMesh['meta'], kind: string, handler: () => void) {
-    if (!meta.reextracted) meta.reextracted = new Map();
-    meta.reextracted.set(kind, handler);
-  }
-
   /**
-   * The vertices read back where the position iterator is used (see `createPositionIterator`), once they are final (an
-   * indirectly drawn mesh may be extracted again with the exact count)
+   * The vertices read back where the position iterator is used (see `createPositionIterator`), once they are final (a
+   * mesh in the vertex arena may be extracted again with the exact count)
    */
   function prepare(textureMesh: TextureMesh, request: GeometryRequest, graphics: GraphicsContext | undefined) {
-    if (!request.positions || !graphics || textureMesh.meta.vertexData) return;
-    const { extracted } = textureMesh.meta;
-    const read = () => readVertexData(textureMesh, graphics);
-    return extracted ? extracted.then(read) : read();
+    if (!request.positions) return;
+    if (textureMesh.arena.active.ref.value) return textureMesh.arena.prepare(graphics, textureMesh.vertexCount);
+    if (!graphics || textureMesh.meta.vertexData) return;
+    return readVertexData(textureMesh, graphics);
   }
 
-  /** Reads the vertices and normals back into `meta.vertexData`, for the position iterator */
+  /** Reads the vertices and normals of the textures back into `meta.vertexData`, for the position iterator */
   async function readVertexData(textureMesh: TextureMesh, graphics: GraphicsContext) {
-    const table = textureMesh.isoTable.ref.value;
-    if (textureMesh.isoChunks.ref.value && table && textureMesh.isoVertices.ref.value && graphics.compute) {
-      const count = textureMesh.meta.readVertexCount ?? textureMesh.vertexCount;
-      // the arena's buffer as it is when the table is read (`onVertexArenaGrow` updates the cell)
-      const chunks = { table, vertices: () => textureMesh.isoVertices.ref.value! };
-      const { vertices, normals } = await readChunkedVertices(graphics.compute, chunks, count);
-      textureMesh.meta.vertexData = { vertices, normals };
-      return;
-    }
     const [vertices, normals] = await Promise.all([
       graphics.readTextureData(textureMesh.vertexTexture.ref.value),
       graphics.readTextureData(textureMesh.normalTexture.ref.value),
@@ -328,19 +236,7 @@ export namespace TextureMesh {
     };
   }
 
-  /**
-   * The vertex count of a mesh of the vertex arena, read back after its extraction, into its draw arguments: drawn
-   * directly with it from then on, until the next extraction draws indirectly again (`createChunked`). An indirect draw
-   * costs far more GPU time than a direct one in Chrome; with hundreds of surfaces, several passes a frame, they took
-   * most of it (3j3q, 1356 surfaces: 105–540 ms a frame against 25 ms drawn directly). `vertexCount` stays the upper
-   * bound (the stride of vertex-instance data).
-   */
-  export function setDrawnVertexCount(textureMesh: TextureMesh, count: number) {
-    const args = textureMesh.drawIndirect.ref.value;
-    if (args && args.count !== count) ValueCell.update(textureMesh.drawIndirect, { ...args, count });
-  }
-
-  /** Updates the vertex count (an upper bound with `drawIndirect`) after the textures were resized */
+  /** Updates the vertex count (an upper bound in the vertex arena) after the textures were resized */
   export function setVertexCount(textureMesh: TextureMesh, vertexCount: number) {
     const texture = textureMesh.vertexTexture.ref.value;
     textureMesh.vertexCount = vertexCount;
@@ -392,10 +288,16 @@ export namespace TextureMesh {
   };
   export type Params = typeof Params;
 
+  /** The member cells that read props too (`createMemberValues`): by the instance granularity */
+  const MemberPropKeys = ['uInstanceGranularity', 'markerType', 'tMarker'];
+
   export const Utils: GeometryUtils<TextureMesh, Params> = {
     Params,
     createEmpty,
     createValues,
+    createMemberValues,
+    MemberPropKeys,
+    createTemplateValues: (props) => ({ ...createPropValues(props), ...createEmptyLayersShared() }),
     createValuesSimple,
     updateValues,
     updateBoundingSphere,
@@ -403,17 +305,24 @@ export namespace TextureMesh {
     updateRenderableState,
     createPositionIterator,
     prepare,
+    // drawn from the vertex arena of the previous context (a restore, a backend switch): extracted again on this one
+    isCompatible: (textureMesh, graphics) => textureMesh.arena.isCompatible(graphics),
   };
 
   /**
    * The position iterator reads the vertices from `meta.vertexData`, read back asynchronously before (`prepare`, for a
-   * request with `positions`); without them its locations are `NullLocation`
+   * request with `positions`); without them its locations are `NullLocation`. Of the vertex arena by their index in the
+   * surface (`arena.localPositions`, `vertexCapacity` of them), as the shader reads data by vertex (`isoLocalIndex`):
+   * not in the items' order of the read back, slots drawn by none `NullLocation`
    */
   function createPositionIterator(textureMesh: TextureMesh, transform: TransformData): LocationIterator {
+    const { arena } = textureMesh;
+    const inArena = arena.active.ref.value;
     // looked up per call: the read back may follow the creation of the iterator (e.g. a new color theme)
-    const getData = () => textureMesh.meta.vertexData;
+    const getData = (): { vertices: Float32Array; normals: Float32Array; present?: Uint8Array } | undefined =>
+      inArena ? arena.localPositions : textureMesh.meta.vertexData;
 
-    const groupCount = textureMesh.vertexCount;
+    const groupCount = inArena ? arena.vertexCapacity.ref.value : textureMesh.vertexCount;
     const instanceCount = transform.instanceCount.ref.value;
     const location = PositionLocation();
     const p = location.position;
@@ -423,7 +332,7 @@ export namespace TextureMesh {
     const rows = getInstanceRows(transform);
     const getLocation = (groupIndex: number, instanceIndex: number) => {
       const data = getData();
-      if (!data) return NullLocation;
+      if (!data || (data.present && !data.present[groupIndex])) return NullLocation;
       const { vertices, normals } = data;
       if (instanceIndex < 0) {
         Vec3.fromArray(p, vertices, groupIndex * 4);
@@ -445,6 +354,25 @@ export namespace TextureMesh {
     theme: Theme,
     props: PD.Values<Params>,
   ): TextureMeshValues {
+    return {
+      ...createMemberValues(textureMesh, transform, locationIt, theme, props),
+      ...createPropValues(props),
+      ...createEmptyLayersShared(),
+    } as TextureMeshValues;
+  }
+
+  /**
+   * The cells of `createValues` from the texture mesh, its transform, locations and theme: a merged member's own (the
+   * rest its visual's template's, `createPropValues` and the empty layers' shared cells); those reading props too in
+   * `MemberPropKeys`
+   */
+  function createMemberValues(
+    textureMesh: TextureMesh,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<Params>,
+  ) {
     const { instanceCount, groupCount } = locationIt;
     const positionIt = Utils.createPositionIterator(textureMesh, transform);
 
@@ -452,12 +380,6 @@ export namespace TextureMesh {
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
       ? createMarkers(instanceCount, 'instance')
       : createMarkers(instanceCount * groupCount, 'groupInstance');
-    const overpaint = createEmptyOverpaint();
-    const transparency = createEmptyTransparency();
-    const emissive = createEmptyEmissive();
-    const substance = createEmptySubstance();
-    const clipping = createEmptyClipping();
-    const wiggle = createEmptyWiggle();
 
     const counts = {
       drawCount: textureMesh.vertexCount,
@@ -475,8 +397,6 @@ export namespace TextureMesh {
     );
 
     return {
-      dGeometryType: ValueCell.create('textureMesh'),
-
       uGeoTexDim: textureMesh.geoTextureDim,
       tPosition: textureMesh.vertexTexture,
       tGroup: textureMesh.groupTexture,
@@ -489,21 +409,29 @@ export namespace TextureMesh {
 
       ...color,
       ...marker,
-      ...overpaint,
-      ...transparency,
-      ...emissive,
-      ...substance,
-      ...clipping,
-      ...wiggle,
+      ...createEmptyLayersMember(),
       ...transform,
 
-      ...BaseGeometry.createValues(props, counts),
+      ...BaseGeometry.createCountValues(props, counts),
       drawCount: textureMesh.vertexCountCell,
       uVertexCount: textureMesh.vertexCountCell,
-      drawIndirect: textureMesh.drawIndirect,
-      dIsoChunks: textureMesh.isoChunks,
-      sIsoTable: textureMesh.isoTable,
-      sIsoVertices: textureMesh.isoVertices,
+      drawIndirect: textureMesh.arena.drawIndirect,
+      dIsoArena: textureMesh.arena.active,
+      sIsoTable: textureMesh.arena.table,
+      uIsoTableBase: textureMesh.arena.tableBase,
+      uIsoVertexCapacity: textureMesh.arena.vertexCapacity,
+      sIsoVertices: textureMesh.arena.vertices,
+      sIsoPageIndex: textureMesh.arena.pageIndex,
+      isoIndices: textureMesh.arena.triangles,
+      meta: ValueCell.create(textureMesh.meta),
+    };
+  }
+
+  /** The cells of `createValues` from the props alone: a merged visual's template for its members */
+  function createPropValues(props: PD.Values<Params>) {
+    return {
+      dGeometryType: ValueCell.create('textureMesh'),
+      ...BaseGeometry.createPropValues(props),
       uDoubleSided: ValueCell.create(props.doubleSided),
       dFlatShaded: ValueCell.create(props.flatShaded),
       dFlipSided: ValueCell.create(props.flipSided),
@@ -517,9 +445,6 @@ export namespace TextureMesh {
       dBump: ValueCell.create(BaseGeometry.hasBump(props)),
       uBumpFrequency: ValueCell.create(props.bumpFrequency),
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
-
-      meta: ValueCell.create(textureMesh.meta),
-
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
     };

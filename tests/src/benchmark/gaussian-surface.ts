@@ -9,10 +9,10 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { computeMarchingCubesMesh } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
 import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import {
-  computeChunkedIsosurface,
-  destroyChunkedSurface,
-  getChunkByteCount,
-} from '@molstar/graphics/gl/compute/marching-cubes/chunks';
+  extractArenaIsosurface,
+  destroyArenaAllocation,
+  getPageByteCount,
+} from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { extractIsosurface } from '@molstar/graphics/gl/webgl/compute/marching-cubes/isosurface';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
@@ -25,7 +25,7 @@ import {
 } from '@molstar/graphics/repr/structure/visual/util/gaussian';
 import type { SizeTheme } from '@molstar/graphics/theme/size';
 import type { Structure } from '@molstar/model/model/structure';
-import { type BenchmarkCase, type PathRun, StageTimer, withGpuPasses } from './framework.js';
+import { type BenchmarkCase, extractIsosurfaceSized, type PathRun, StageTimer, withGpuPasses } from './framework.js';
 import { exampleStructure, getPhysicalSizeTheme, globuleStructure } from './structures.js';
 
 type GaussianInput = {
@@ -113,10 +113,8 @@ async function webglPath(
 const densityTextures3d = new WeakMap<GraphicsContext, Texture>();
 
 /** GPU density (3d texture), then marching cubes with compute kernels into the vertex arena, until the count is read back */
-async function webgpuPath(
-  graphics: GraphicsContext,
-  { structure, sizeTheme, props }: GaussianInput,
-): Promise<PathRun | string> {
+async function webgpuPath(graphics: GraphicsContext, input: GaussianInput): Promise<PathRun | string> {
+  const { structure, sizeTheme, props } = input;
   if (!isComputeIsosurfaceSupported(graphics)) return 'needs compute shaders';
   const timer = new StageTimer(graphics);
   let texture = densityTextures3d.get(graphics);
@@ -134,22 +132,29 @@ async function webgpuPath(
   await timer.stage('density gpu');
   const isoLevel = Math.exp(-props.smoothness) / density.radiusFactor;
   const { compute } = graphics;
-  const mcRun = await withGpuPasses(graphics, async () => {
-    const result = await computeChunkedIsosurface(
-      compute,
-      { kind: 'texture', texture: density.texture, channel: 'alpha', packedGroup: true },
-      density.gridDim,
-      isoLevel,
-      density.transform,
-      false,
-    );
-    return { surface: result.surface, ...(await result.count) };
-  });
+  // sized by the last run's counts, as the representation's
+  const mcRun = await withGpuPasses(graphics, () =>
+    extractIsosurfaceSized(compute, input, 'triangles', (estimate, reservation) =>
+      extractArenaIsosurface(
+        compute,
+        { kind: 'texture', texture: density.texture, channel: 'alpha', packedGroup: true },
+        density.gridDim,
+        isoLevel,
+        density.transform,
+        false,
+        undefined,
+        estimate,
+        undefined,
+        reservation,
+      ),
+    ),
+  );
+  if (typeof mcRun.result === 'string') return mcRun.result;
   const { count, pages } = mcRun.result;
   await timer.stage('marching cubes');
   // the bytes of the pages taken
-  const bytes = getChunkByteCount(pages);
-  destroyChunkedSurface(compute, mcRun.result.surface);
+  const bytes = getPageByteCount(pages);
+  destroyArenaAllocation(compute, mcRun.result.surface);
   const gpuPasses = densityRun.gpuPasses && {
     ...Object.fromEntries(Object.entries(densityRun.gpuPasses).map(([k, v]) => [`density: ${k}`, v])),
     ...Object.fromEntries(Object.entries(mcRun.gpuPasses ?? {}).map(([k, v]) => [`marching cubes: ${k}`, v])),

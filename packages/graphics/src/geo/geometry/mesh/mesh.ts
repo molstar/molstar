@@ -33,15 +33,10 @@ import type { Theme } from '@molstar/graphics/theme/theme';
 import type { MeshValues } from '@molstar/graphics/gl/renderable/mesh';
 import type { Color } from '@molstar/core/util/color';
 import { BaseGeometry, resolveInstanceGranularity } from '../base.js';
-import { createEmptyOverpaint } from '../overpaint-data.js';
-import { createEmptyTransparency } from '../transparency-data.js';
-import { createEmptyClipping } from '../clipping-data.js';
+import { createEmptyLayersMember, createEmptyLayersShared } from '../empty-layers.js';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
 import { arraySetAdd } from '@molstar/core/util/array';
 import { degToRad } from '@molstar/core/math/misc';
-import { createEmptySubstance } from '../substance-data.js';
-import { createEmptyEmissive } from '../emissive-data.js';
-import { createEmptyWiggle } from '../wiggle-data.js';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
 
@@ -755,10 +750,16 @@ export namespace Mesh {
   };
   export type Params = typeof Params;
 
+  /** The member cells that read props too (`createMemberValues`): by the instance granularity */
+  const MemberPropKeys = ['uInstanceGranularity', 'markerType', 'tMarker'];
+
   export const Utils: GeometryUtils<Mesh, Params> = {
     Params,
     createEmpty,
     createValues,
+    createMemberValues,
+    MemberPropKeys,
+    createTemplateValues: (props) => ({ ...createPropValues(props), ...createEmptyLayersShared() }),
     createValuesSimple,
     updateValues,
     updateBoundingSphere,
@@ -814,6 +815,25 @@ export namespace Mesh {
     theme: Theme,
     props: PD.Values<Params>,
   ): MeshValues {
+    return {
+      ...createMemberValues(mesh, transform, locationIt, theme, props),
+      ...createPropValues(props),
+      ...createEmptyLayersShared(),
+    } as MeshValues;
+  }
+
+  /**
+   * The cells of `createValues` from the mesh, its transform, locations and theme: a merged member's own (the rest its
+   * visual's template's, `createPropValues` and the empty layers' shared cells); those reading props too in
+   * `MemberPropKeys`
+   */
+  function createMemberValues(
+    mesh: Mesh,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<Params>,
+  ) {
     const { instanceCount, groupCount } = locationIt;
     const positionIt = createPositionIterator(mesh, transform);
 
@@ -821,12 +841,6 @@ export namespace Mesh {
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
       ? createMarkers(instanceCount, 'instance')
       : createMarkers(instanceCount * groupCount, 'groupInstance');
-    const overpaint = createEmptyOverpaint();
-    const transparency = createEmptyTransparency();
-    const emissive = createEmptyEmissive();
-    const material = createEmptySubstance();
-    const clipping = createEmptyClipping();
-    const wiggle = createEmptyWiggle();
 
     const counts = { drawCount: mesh.triangleCount * 3, vertexCount: mesh.vertexCount, groupCount, instanceCount };
 
@@ -834,8 +848,6 @@ export namespace Mesh {
     const boundingSphere = calculateInstancesBoundingSphere(invariantBoundingSphere, getInstanceTransforms(transform));
 
     return {
-      dGeometryType: ValueCell.create('mesh'),
-
       aPosition: mesh.vertexBuffer,
       aNormal: mesh.normalBuffer,
       aGroup: mesh.groupBuffer,
@@ -846,15 +858,18 @@ export namespace Mesh {
       uInvariantBoundingSphere: ValueCell.create(Vec4.ofSphere(invariantBoundingSphere)),
       ...color,
       ...marker,
-      ...overpaint,
-      ...transparency,
-      ...emissive,
-      ...material,
-      ...clipping,
-      ...wiggle,
+      ...createEmptyLayersMember(),
       ...transform,
+      ...BaseGeometry.createCountValues(props, counts),
+      meta: ValueCell.create(mesh.meta),
+    };
+  }
 
-      ...BaseGeometry.createValues(props, counts),
+  /** The cells of `createValues` from the props alone: a merged visual's template for its members */
+  function createPropValues(props: PD.Values<Params>) {
+    return {
+      dGeometryType: ValueCell.create('mesh'),
+      ...BaseGeometry.createPropValues(props),
       uDoubleSided: ValueCell.create(props.doubleSided),
       dFlatShaded: ValueCell.create(props.flatShaded),
       dFlipSided: ValueCell.create(props.flipSided),
@@ -870,9 +885,6 @@ export namespace Mesh {
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
       uDepthOffset: ValueCell.create(props.depthOffset),
       uScreenSize: ValueCell.create(props.screenSize),
-
-      meta: ValueCell.create(mesh.meta),
-
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
     };

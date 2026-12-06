@@ -5,7 +5,10 @@
 - Steps 1 (benchmarks, `auto`), 2 (the update costs), 3 (geometry without copies), 4 (layers without copies), 5 (the
   costs per member: location iterators, WebGL's segment draws, the merged `sync`, props kept as one object, the
   allocations of a recolor, the color themes' per-location work) and 6 (GPU culling, its occlusion test and `auto`;
-  levels per instance and view-independent draw lists measured and dropped) done. Left: the visuals' own update work, and the memory per member at 100k units ([many-units.md](many-units.md)).
+  levels per instance and view-independent draw lists measured and dropped) done. Left: the visuals' own update work, and the memory per member at 100k units ([many-units.md](many-units.md));
+  a member's values made whole where its record keeps its own cells only (the NPC's 94 k members: about 2.9 GB and
+  1.4 s of its build, [merged-arena-surfaces.md](merged-arena-surfaces.md) step 8):
+  [merged-member-values.md](merged-member-values.md) (the six mergeable types done; a redesign of the values open).
   The GPU culling's instance copy on weak GPUs (about 4 ms of a 55 ms PetWorld frame on an integrated GPU) measured
   and not taken up: a smaller instance transform would save about 2% and change `aTransform` in every program. Replaces batching
   ([batched-draws.md](batched-draws.md), dropped) for scenes of many objects: those come as many units of few

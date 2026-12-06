@@ -8,7 +8,11 @@
 import type { Unit, Structure } from '@molstar/model/model/structure';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { GaussianDensityTexture, GaussianDensityTexture2d } from '@molstar/graphics/geo/gaussian-density/gpu';
+import {
+  GaussianDensityTexture,
+  GaussianDensityTexture2d,
+  prepareGaussianDensityGrid,
+} from '@molstar/graphics/geo/gaussian-density/gpu';
 import { isComputeGaussianDensitySupported } from '@molstar/graphics/gl/compute/gaussian-density';
 import type { ComputeContext } from '@molstar/graphics/gl/compute';
 import { Box3D } from '@molstar/core/math/geometry';
@@ -109,6 +113,19 @@ export function computeUnitGaussianDensityTexture(
     ? ensureComputeResolution(boundary.box, props, graphics.compute)
     : ensureReasonableResolution(boundary.box, props, getTextureMaxCells(graphics, structure));
   return GaussianDensityTexture(graphics, position, boundary.box, radius, p, texture, growTexture);
+}
+
+/** The atoms and grid of a unit's 3d density on the GPU, not computed (`computeUnitGaussianDensityTexture`'s) */
+export function prepareUnitGaussianDensity(
+  structure: Structure,
+  unit: Unit,
+  sizeTheme: SizeTheme<any>,
+  props: Omit<GaussianDensityProps, 'floodfill'>,
+  compute: ComputeContext,
+) {
+  const { position, boundary, radius } = getUnitConformationAndRadius(structure, unit, sizeTheme, props);
+  const p = ensureComputeResolution(boundary.box, props, compute);
+  return prepareGaussianDensityGrid(position, boundary.box, radius, p);
 }
 
 export function computeUnitGaussianDensityTexture2d(

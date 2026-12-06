@@ -6,9 +6,9 @@
  */
 
 import {
-  MolecularSurfaceMeshVisual,
   MolecularSurfaceMeshParams,
-  StructureMolecularSurfaceMeshVisual,
+  MolecularSurfaceVisual,
+  StructureMolecularSurfaceVisual,
 } from '../visual/molecular-surface-mesh.js';
 import { UnitsRepresentation } from '../units-representation.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -32,11 +32,11 @@ const MolecularSurfaceVisuals = {
   'molecular-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceMeshParams>,
-  ) => UnitsRepresentation('Molecular surface mesh', ctx, getParams, MolecularSurfaceMeshVisual),
+  ) => UnitsRepresentation('Molecular surface mesh', ctx, getParams, MolecularSurfaceVisual),
   'structure-molecular-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceMeshParams>,
-  ) => ComplexRepresentation('Structure Molecular surface mesh', ctx, getParams, StructureMolecularSurfaceMeshVisual),
+  ) => ComplexRepresentation('Structure Molecular surface mesh', ctx, getParams, StructureMolecularSurfaceVisual),
   'molecular-surface-wireframe': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceWireframeParams>,
@@ -45,7 +45,12 @@ const MolecularSurfaceVisuals = {
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, MolecularSurfaceWireframeParams>,
   ) =>
-    ComplexRepresentation('Structure Molecular surface mesh', ctx, getParams, StructureMolecularSurfaceWireframeVisual),
+    ComplexRepresentation(
+      'Structure Molecular surface wireframe',
+      ctx,
+      getParams,
+      StructureMolecularSurfaceWireframeVisual,
+    ),
 };
 
 export const MolecularSurfaceParams = {

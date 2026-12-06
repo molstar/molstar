@@ -10,7 +10,14 @@ import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { getFastBoundary } from '../boundary.js';
 import type { PositionData } from '../common.js';
-import { computeBlobSurface, DefaultBlobSurfaceProps, type BlobSurfaceProps } from '../blob-surface.js';
+import {
+  computeBlobSurface,
+  DefaultBlobSurfaceProps,
+  type BlobSurfaceProps,
+  fitBlobs,
+  getBlobGridLayout,
+} from '../blob-surface.js';
+import { Box3D } from '../primitives/box3d.js';
 import { Mat4 } from '../../linear-algebra/3d/mat4.js';
 import { Vec3 } from '../../linear-algebra/3d/vec3.js';
 
@@ -215,4 +222,69 @@ describe('computeBlobSurface time', () => {
       60_000,
     );
   }
+});
+
+describe('getBlobGridLayout', () => {
+  it('lays a grid holding the box and a cell beyond on the world lattice, the same points for a larger box', () => {
+    const resolution = 0.7;
+    const box = Box3D.create(Vec3.create(-3.21, 10.05, 0.4), Vec3.create(5.5, 12, 0.41));
+    const { min, dim } = getBlobGridLayout(box, resolution);
+    const larger = getBlobGridLayout(Box3D.create(Vec3.create(-20, 3, -9), Vec3.create(30, 40, 9)), resolution);
+    for (let d = 0; d < 3; ++d) {
+      // a multiple of the resolution
+      const first = min[d] / resolution;
+      expect(Math.abs(first - Math.round(first))).toBeLessThan(1e-9);
+      expect(min[d]).toBeLessThanOrEqual(box.min[d] - resolution);
+      expect(min[d] + (dim[d] - 1) * resolution).toBeGreaterThanOrEqual(box.max[d] + resolution - 1e-9);
+      // the larger grid's points include the smaller's: an integer offset
+      const offset = (min[d] - larger.min[d]) / resolution;
+      expect(Math.abs(offset - Math.round(offset))).toBeLessThan(1e-9);
+    }
+  });
+
+  it("samples the field on the world lattice: a structure shifted by under a cell has its grid's origin", async () => {
+    const p = chain(300);
+    const props = { ...DefaultBlobSurfaceProps, resolution: 1.5 };
+    const a = await computeBlobSurface(SyncRuntimeContext, p, getFastBoundary(p), () => 1.5, props);
+    const shift = 0.2;
+    const q = { ...p, x: p.x.map((x) => x + shift) };
+    const b = await computeBlobSurface(SyncRuntimeContext, q, getFastBoundary(q), () => 1.5, props);
+    const ta = Mat4.getTranslation(Vec3(), a.transform);
+    const tb = Mat4.getTranslation(Vec3(), b.transform);
+    for (let d = 0; d < 3; ++d) {
+      const first = ta[d] / props.resolution;
+      expect(Math.abs(first - Math.round(first))).toBeLessThan(1e-9);
+    }
+    // the shift moves the blobs, not the lattice: the same origin unless the box crossed a lattice line
+    expect(Math.abs(tb[0] - ta[0]) % props.resolution).toBeLessThan(1e-9);
+  });
+});
+
+describe('fitBlobs', () => {
+  // two atoms: one axis along them, the two degenerate ones completing an orthonormal frame (not fixed world axes),
+  // so the ellipsoid is round about the atoms' line wherever it points
+  it('completes the frame of collinear atoms orthonormally', async () => {
+    const p: PositionData = {
+      x: Float32Array.of(0, 2),
+      y: Float32Array.of(0, 2),
+      z: Float32Array.of(0, 1),
+      indices: OrderedSet.ofBounds(0, 2),
+    };
+    const props = { ...DefaultBlobSurfaceProps, method: 'grid' as const, blobSize: 30 };
+    const { blobs } = await fitBlobs(SyncRuntimeContext, p, getFastBoundary(p), () => 1.5, props);
+    expect(blobs.length).toBe(1);
+    const blob = blobs[0];
+    if (blob.kind !== 'ellipsoid') throw new Error('an ellipsoid');
+    const { u0, u1, u2 } = blob;
+    for (const [a, b] of [
+      [u0, u1],
+      [u0, u2],
+      [u1, u2],
+    ]) {
+      expect(Math.abs(Vec3.dot(a, b))).toBeLessThan(1e-5);
+    }
+    for (const u of [u0, u1, u2]) expect(Vec3.magnitude(u)).toBeCloseTo(1, 5);
+    expect(Math.abs(Vec3.dot(u0, Vec3.normalize(Vec3(), Vec3.create(2, 2, 1))))).toBeCloseTo(1, 5);
+    expect(blob.a1).toBeCloseTo(blob.a2, 3);
+  });
 });

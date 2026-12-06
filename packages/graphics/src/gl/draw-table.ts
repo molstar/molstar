@@ -318,9 +318,12 @@ export interface DrawTable {
   readonly valuesEpoch: number;
   /**
    * the slots whose values changed (or that were added) since the last call, each once: the objects to update
-   * (`Renderable.update`) after changes of a few of many (a hover); some may be free by now
+   * (`Renderable.update`) after changes of a few of many (a hover); some may be free by now. With `filter`, only the
+   * slots it accepts: the others stay to be taken
    */
-  takeChanged(): number[];
+  takeChanged(filter?: (slot: number) => boolean): number[];
+  /** whether `takeChanged` has slots to give (dropped ones may be among them) */
+  readonly hasChanged: boolean;
   /**
    * the slot's object is updated outside `takeChanged` (`Scene.update` of given objects): not taken until its values
    * change again
@@ -590,14 +593,21 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     get valuesEpoch() {
       return valuesEpoch;
     },
-    takeChanged() {
+    get hasChanged() {
+      return changed.length > 0;
+    },
+    takeChanged(filter) {
       const taken = changed;
       changed = [];
       let n = 0;
       for (let i = 0, il = taken.length; i < il; ++i) {
         const slot = taken[i];
-        if (inChanged[slot] === 1) taken[n++] = slot;
-        inChanged[slot] = 0;
+        if (inChanged[slot] !== 1) inChanged[slot] = 0;
+        else if (filter && !filter(slot)) changed.push(slot);
+        else {
+          taken[n++] = slot;
+          inChanged[slot] = 0;
+        }
       }
       taken.length = n;
       return taken;

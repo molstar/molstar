@@ -12,6 +12,7 @@ import { Representation } from '@molstar/graphics/repr/representation';
 import { type CapabilityKey } from './capabilities.js';
 import type { BackendProfile } from './backend.js';
 import { type Tolerance } from './compare.js';
+import type { Sphere3D } from '@molstar/core/math/geometry';
 
 export interface SceneContext {
   /** The graphics context of the backend under test */
@@ -52,6 +53,12 @@ export interface VisualTestCase {
   readonly canvasProps?: PartialCanvas3DProps;
   /** Camera is fitted to the scene bounding sphere, then `camera` overrides are applied */
   readonly view?: TestView;
+  /**
+   * The sphere the camera is fitted to instead of the scene's: for cases whose backends bound the same picture
+   * differently (e.g. a GPU isosurface's sphere of its grid or atoms against the CPU's of its vertices), so that both
+   * frame the same space
+   */
+  readonly bounds?: () => Sphere3D | Promise<Sphere3D>;
   readonly camera?: Partial<Camera.Snapshot>;
   readonly size?: { width: number; height: number };
   readonly tolerance?: Partial<Tolerance>;

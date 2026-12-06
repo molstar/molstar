@@ -29,8 +29,13 @@ import {
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import { assign_size_wgsl, assign_varyings_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
+import { iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 
-/** Line segments as screen-space quads (4 vertices, 2 triangles per segment), unlit */
+/**
+ * Line segments as screen-space quads (4 vertices, 2 triangles per segment), unlit. With `dIsoArena` the lines of an
+ * isosurface in pages of the vertex arena (`extractArenaIsosurface`, `primitive` `lines`), drawn unindexed (6
+ * vertices a line, the corners of the line pattern) and indirectly
+ */
 export const lines_wgsl = /* wgsl */ `
 ${common_wgsl}
 ${read_from_texture_wgsl}
@@ -46,6 +51,15 @@ ${vertex_output_wgsl(`#if defined(dClipVariant_pixel) && defined(dClipObjects)
     @location(9) @interpolate(flat) vClipSome: u32,
 #endif`)}
 ${fragment_output_wgsl()}
+
+#if defined(dIsoArena)
+/** the lines' page table's base in \`sIsoTable\`: the object's, or merged its segment's (set first) */
+var<private> isoTableBase: u32;
+${iso_vertex_wgsl('sIsoTable', 'sIsoVertices', 'isoTableBase', 'sIsoTriangles')}
+
+/** the corner of each of a line's 6 vertices (\`LineIndexPattern\`) */
+const IsoLineCorners = array<i32, 6>(0, 1, 2, 1, 3, 2);
+#endif
 
 /**
  * Trims the end of a segment so it terminates between the camera plane and the near plane, with the conservative near
@@ -67,16 +81,39 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     let viewport = uGlobal.uViewport;
     let aspect = viewport.z / viewport.w;
 
-    // the line of the vertex (2 texels of \`tLine\`) and its corner (4 vertices per line: left and right of the start,
-    // then of the end)
-    let item = i32(in.vertexIndex) / 4;
-    let corner = i32(in.vertexIndex) - item * 4;
+    #if defined(dIsoArena)
+        // unindexed, 6 vertices a line; its ends' vertices in pages of the vertex arena, the group the start's (as the
+        // CPU's); vertices beyond the drawn count (the page table's fourth word, e.g. of draws of the upper bound) are
+        // left out below. Merged, each segment's table at its base, its vertices from 0
+        #if defined(dSegmented)
+            isoTableBase = segmentIsoTableBase(in);
+        #else
+            isoTableBase = u32(uObject.uIsoTableBase);
+        #endif
+        let item = i32(in.vertexIndex / 6u);
+        let corner = IsoLineCorners[in.vertexIndex % 6u];
+        let isDrawn = in.vertexIndex < isoDrawn();
+        var startSlot = 0u;
+        var endSlot = 0u;
+        if (isDrawn) {
+            startSlot = isoItemSlot(u32(item), 0u);
+            endSlot = isoItemSlot(u32(item), 1u);
+        }
+        let lineStart = vec4<f32>(isoPosition(startSlot), 0.0);
+        let lineEnd = vec4<f32>(isoPosition(endSlot), 0.0);
+        let group = i32(isoPackedGroup(startSlot)) - 1;
+    #else
+        // the line of the vertex (2 texels of \`tLine\`) and its corner (4 vertices per line: left and right of the
+        // start, then of the end)
+        let item = i32(in.vertexIndex) / 4;
+        let corner = i32(in.vertexIndex) - item * 4;
+        let lineStart = read_tLine(item * 2); // start xyz, group
+        let lineEnd = read_tLine(item * 2 + 1); // end xyz, whether the line continues the one before
+        // an integer (\`rgb32f-i32\`)
+        let group = readGroup_tLine(item * 2);
+    #endif
     // the data vertex ('vertex' color, size): the start for the corners at the start, else the end
     let vertexId = item * 2 + select(1, 0, corner < 2);
-    let lineStart = read_tLine(item * 2); // start xyz, group
-    let lineEnd = read_tLine(item * 2 + 1); // end xyz, whether the line continues the one before
-    // an integer (\`rgb32f-i32\`)
-    let group = readGroup_tLine(item * 2);
     // -1 or 1: left or right, start or end
     var mapping = vec2<f32>(select(1.0, -1.0, corner == 0 || corner == 2), select(1.0, -1.0, corner < 2));
     var segmentStart = lineStart.xyz;
@@ -176,6 +213,12 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         out.vClipSome = select(0u, 1u, clipClass == 1u);
     #endif
     ${clip_instance_wgsl}
+    #if defined(dIsoArena)
+        if (!isDrawn) {
+            // outside the clip volume: whole lines (the drawn count is a multiple of 6) are clipped
+            out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        }
+    #endif
     return out;
 }
 

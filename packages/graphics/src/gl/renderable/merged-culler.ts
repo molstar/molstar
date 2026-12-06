@@ -289,8 +289,9 @@ export function createMergedCuller(
    * the members' cells the layout reads, resolved once into objects of one shape: a member's values object's named
    * reads are slow (thousands of members a layout, `getSegmentData`, `layoutRegions`, `layoutCells`)
    */
-  const layoutCellsOf = members.map((m) => ({
-    drawCount: m.drawCount as ValueCell<number>,
+  const layoutCellsOf = members.map((m, i) => ({
+    // what the segment draws (an arena surface's count read back)
+    drawCount: merged.drawnCounts[i],
     lodLevels: m.lodLevels as ValueCell<LodLevelsValue> | undefined,
     invariantBoundingSphere: m.invariantBoundingSphere as ValueCell<Sphere3D>,
     boundingSphere: m.boundingSphere as ValueCell<Sphere3D>,
@@ -816,22 +817,25 @@ export function createMergedCuller(
    * into `out` (another array where its length differs)
    */
   const writeFixedKey = (out: Float64Array) => {
-    const key = keyArray(out, 4 + members.length * 3);
+    const key = keyArray(out, 4 + members.length * 4);
     key[0] = values.instanceCount.ref.value;
     key[1] = segments.count;
     key[2] = rasterRegions ? 1 : 0;
     key[3] = ghostRegion ? 1 : 0;
-    for (let i = 0, o = 4, il = members.length; i < il; ++i, o += 3) {
+    for (let i = 0, o = 4, il = members.length; i < il; ++i, o += 4) {
       const m = members[i];
       key[o] = m.invariantBoundingSphere.ref.version;
-      key[o + 1] = m.drawCount.ref.value;
+      key[o + 1] = layoutCellsOf[i].drawCount.ref.value;
       key[o + 2] = m.lodLevels?.ref.version ?? -1;
+      // its first index or vertex, the records' (`layoutRegions`): a surface in the vertex arena extracted again into
+      // another range of its triangles moves it with its count the same, its old range freed
+      key[o + 3] = indexed ? segments.elementOffsets[i] : segments.drawBases[i];
     }
     return key;
   };
   /** what the cells and records are written from: the grids and the instances they split, the counts and the levels */
   const writeLayoutKey = (out: Float64Array) => {
-    const fixed = 4 + members.length * 3;
+    const fixed = 4 + members.length * 4;
     const key = keyArray(out, fixed + members.length * 3);
     fixedScratch = writeFixedKey(fixedScratch);
     key.set(fixedScratch);

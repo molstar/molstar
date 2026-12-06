@@ -1587,7 +1587,7 @@ with `PickingId.Null` is unchanged. Shader code writing pick ids uses `packPickI
 `packIntToRGB` with alpha 1. A geometry's `group` in the vertex stage is an integer (GLSL `GroupId`: `int` on
 WebGL2, `float` on WebGL1; WGSL `i32`): chunks reading it as a float convert it (`float(group)`, `f32(group)`).
 Texture meshes' `tGroup` holds the group the same way (its top byte in alpha, was 1; `unpackGroupId` reads it), as do
-the groups `readChunkedVertices` (`@molstar/graphics/gl/compute/marching-cubes/chunks`) reads back; its arena's
+the groups `readArenaVertices` (`@molstar/graphics/gl/compute/marching-cubes/arena`) reads back; its arena's
 normal is octahedral in 16 bits (`decodeOctahedral`), the group in 32.
 
 ## Mesh groups as integers
@@ -1665,6 +1665,18 @@ on getting the first member's bytes alone, or partial bytes from a damaged file,
 program's, `acquireRuntimeProgram`, in the lines of its fragment source; also where its source could not be
 preprocessed). An implementation of `GraphicsContext` outside Mol\* adds it. A WebGL program that fails to link no
 longer draws: its render items skip their draws instead of drawing with an invalid program.
+
+## Molecular surface: exact field, no `probePositions`
+
+The molecular surface's field (`calcMolecularSurface`, `@molstar/core/math/geometry/molecular-surface`) is the exact
+distance to the SAS near the surface: the arcs and SAS intersection points come from the angular intervals each
+circle's neighbours cover, not from probe positions sampled along the circle. Its values near the surface differ (by
+up to 0.3 Å where the samples missed the exact probe position, and more where an exposed arc held no sample), so
+surfaces, their vertex counts and images differ slightly. `probePositions` is removed from
+`MolecularSurfaceCalculationParams` (and `DefaultMolecularSurfaceCalculationProps`), from the molecular surface
+representation's params, and from `QualityProps` and the result of `getQualityProps`; a value in stored states or
+params is dropped by their normalization. Code that set it drops it; code that copied the sampled algorithm keeps its
+own (the sb-ncbr tunnels do).
 
 ## `@molstar/struct-plugin`'s root without the default spec
 

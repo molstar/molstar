@@ -68,7 +68,8 @@ come from their owners instead of being derived from the outside.
 - Changed objects only: the table lists the slots whose values changed (`takeChanged`); `Scene.updateChanged` updates
   those objects (marking, which changes a few of many per hover) instead of all; a merged object's values change with
   its members' marks (`Renderable.memberCells`, the members' marker cells observed with its own: a mark changes a
-  member, other member changes come with an update of the merged object). The scene's visibility follows the
+  member, other member changes come with an update of the merged object, but an arena surface's table base and draw
+  arguments, written after the commit: Canvas3D applies the changed before a frame and an image). The scene's visibility follows the
   table's `visibleVersion` (rows whose visibility changed, added or removed) instead of a hash over all objects.
 
 ### Renderer: what the facts mean for its passes

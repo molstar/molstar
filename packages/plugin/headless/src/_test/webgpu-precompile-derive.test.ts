@@ -224,7 +224,10 @@ describe.skipIf(!WebGPU.module)('precompile lists from params on WebGPU', () => 
         );
 
         // in a new context, the derived list prepared first: the same scene, its frames and first interaction compile no
-        // render pipeline more
+        // render pipeline more. Not the builds' own preparing (`prepareObjects`): they pass through states the scene
+        // does not end in, which a list derived from it does not hold (the smoothed surface before its transparency,
+        // a commit of its own)
+        b.canvas3d!.prepareObjects = () => {};
         const pending = b.canvas3d!.graphics.resources.pending;
         await b.canvas3d!.prepare({ interaction: true });
         await b.canvas3d!.precompile({ objects: derived });

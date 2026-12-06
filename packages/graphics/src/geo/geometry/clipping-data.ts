@@ -57,10 +57,24 @@ export function createEmptyClipping(clippingData?: ClippingData): ClippingData {
     ValueCell.updateIfChanged(clippingData.dClipping, false);
     return clippingData;
   } else {
-    return {
-      tClipping: ValueCell.create(emptyClippingTexture),
-      dClipping: ValueCell.create(false),
-      clippingType: ValueCell.create<string>('groupInstance'),
-    };
+    return { ...createEmptyClippingMember(), ...createEmptyClippingShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptyClippingMember() {
+  return {
+    tClipping: ValueCell.create(emptyClippingTexture),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptyClipping`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptyClippingShared() {
+  return {
+    dClipping: ValueCell.create(false),
+    clippingType: ValueCell.create<string>('groupInstance'),
+  };
 }

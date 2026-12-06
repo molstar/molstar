@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { getVertexArenaStats } from '@molstar/graphics/gl/compute/marching-cubes/chunks';
+import { getVertexArenaStats } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { isTimingMode } from '@molstar/core/util/debug';
 import { toFixed } from '@molstar/core/util/number';
 import type { Canvas3DParts } from './parts.js';

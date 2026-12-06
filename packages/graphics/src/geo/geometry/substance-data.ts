@@ -91,17 +91,30 @@ export function createEmptySubstance(substanceData?: SubstanceData): SubstanceDa
     ValueCell.update(substanceData.tSubstance, emptySubstanceTexture);
     return substanceData;
   } else {
-    return {
-      tSubstance: ValueCell.create(emptySubstanceTexture),
-      dSubstance: ValueCell.create(false),
-
-      tSubstanceGrid: ValueCell.create(NoLayerGrid.texture),
-      uSubstanceGridDim: ValueCell.create(NoLayerGrid.dim),
-      uSubstanceGridTexDim: ValueCell.create(NoLayerGrid.texDim),
-      uSubstanceGridTransform: ValueCell.create(NoLayerGrid.transform),
-      substanceType: ValueCell.create<string>('groupInstance'),
-      dSubstanceType: ValueCell.create(getLayerTypeDefine('groupInstance')),
-      uSubstanceStrength: ValueCell.create(1),
-    };
+    return { ...createEmptySubstanceMember(), ...createEmptySubstanceShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptySubstanceMember() {
+  return {
+    tSubstance: ValueCell.create(emptySubstanceTexture),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptySubstance`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptySubstanceShared() {
+  return {
+    dSubstance: ValueCell.create(false),
+    tSubstanceGrid: ValueCell.create(NoLayerGrid.texture),
+    uSubstanceGridDim: ValueCell.create(NoLayerGrid.dim),
+    uSubstanceGridTexDim: ValueCell.create(NoLayerGrid.texDim),
+    uSubstanceGridTransform: ValueCell.create(NoLayerGrid.transform),
+    substanceType: ValueCell.create<string>('groupInstance'),
+    dSubstanceType: ValueCell.create(getLayerTypeDefine('groupInstance')),
+    uSubstanceStrength: ValueCell.create(1),
+  };
 }

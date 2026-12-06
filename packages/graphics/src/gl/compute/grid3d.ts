@@ -1,13 +1,15 @@
 /**
- * Copyright (c) 2020-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { getRegularGrid3dDelta, type RegularGrid3d } from '@molstar/core/math/geometry/common';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { RuntimeContext } from '@molstar/core/task';
 import { UUID, ValueCell } from '@molstar/core/util';
+import { isTimingMode } from '@molstar/core/util/debug';
 import { objectForEach } from '@molstar/core/util/object';
 import {
   type ComputeContext,
@@ -214,28 +216,35 @@ function createGrid3dKernel<S extends RenderableSchema, P, CS>(
       textures[key] = { texture, version: specValues[key].ref.version };
       kernelValues[key] = ValueCell.create(texture);
     });
+    // timed (timing mode) where the commands are recorded, not across the read-back: a timer group open across an
+    // await takes in the groups others open meanwhile
     const kernel = compute.createKernel(code, schema, kernelValues as never);
-    const { x, y } = getDispatchSize(Math.max(1, Math.ceil(cellCount / 64)), MaxWorkgroups);
-    const dispatch = () => {
-      compute.beginComputePass({ label: 'grid3d' });
-      kernel.dispatch(x, y);
-      compute.endComputePass();
-    };
+    if (isTimingMode) graphics.timer.group('Grid3dCompute.dispatch');
+    try {
+      const { x, y } = getDispatchSize(Math.max(1, Math.ceil(cellCount / 64)), MaxWorkgroups);
+      const dispatch = () => {
+        compute.beginComputePass({ label: 'grid3d' });
+        kernel.dispatch(x, y);
+        compute.endComputePass();
+      };
 
-    if (spec.cumulative) {
-      for (const state of spec.cumulative.states(params)) {
-        spec.cumulative.update(params, state, specValues as unknown as Values<S>);
-        // images replaced by the state
-        for (const key of Object.keys(textures)) {
-          const t = textures[key];
-          if (specValues[key].ref.version === t.version) continue;
-          t.texture.load(specValues[key].ref.value);
-          t.version = specValues[key].ref.version;
+      if (spec.cumulative) {
+        for (const state of spec.cumulative.states(params)) {
+          spec.cumulative.update(params, state, specValues as unknown as Values<S>);
+          // images replaced by the state
+          for (const key of Object.keys(textures)) {
+            const t = textures[key];
+            if (specValues[key].ref.version === t.version) continue;
+            t.texture.load(specValues[key].ref.value);
+            t.version = specValues[key].ref.version;
+          }
+          dispatch();
         }
+      } else {
         dispatch();
       }
-    } else {
-      dispatch();
+    } finally {
+      if (isTimingMode) graphics.timer.groupEnd('Grid3dCompute.dispatch');
     }
 
     const values = new Float32Array(await output.readAsync(0, cellCount * 4));

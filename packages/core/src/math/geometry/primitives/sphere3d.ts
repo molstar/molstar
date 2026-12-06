@@ -10,15 +10,20 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import type { NumberArray, PickRequired } from '@molstar/core/util/type-helpers';
 import type { Box3D } from './box3d.js';
 import type { Axes3D } from './axes3d.js';
-import { Vec3 } from '../../linear-algebra/3d/vec3.js';
+import { type ReadonlyVec3, Vec3 } from '../../linear-algebra/3d/vec3.js';
 import { Mat4 } from '../../linear-algebra/3d/mat4.js';
 import { EPSILON } from '../../linear-algebra/3d/common.js';
 
 interface Sphere3D {
   center: Vec3;
   radius: number;
-  /** points on or inside the bounded set that bound it in many directions: its extreme points or its own points */
-  extrema?: Vec3[];
+  /**
+   * points on or inside the bounded set that bound it in many directions: its extreme points or its own points. Never
+   * written in place (`ReadonlyVec3`; not an `out` of `Vec3`'s functions either, which the type does not catch): a copy
+   * of a sphere (`clone`, `copy`, `expand`) shares them, its array its own (per unit and frame of a trajectory, a copy
+   * of each point was much of what it allocated)
+   */
+  extrema?: ReadonlyVec3[];
   /**
    * The radius of a ball around each of `extrema` (0 where absent): a set of few points with radii keeps its points as
    * extrema, and their largest radius, rather than extreme points on their balls (never more extrema than points)
@@ -44,12 +49,7 @@ namespace Sphere3D {
 
   export function clone(a: Sphere3D): Sphere3D {
     const out = create(Vec3.clone(a.center), a.radius);
-    if (hasExtrema(a))
-      setExtrema(
-        out,
-        a.extrema.map((e) => Vec3.clone(e)),
-        a.extremaRadius,
-      );
+    if (hasExtrema(a)) setExtrema(out, a.extrema.slice(), a.extremaRadius);
     return out;
   }
 
@@ -75,12 +75,7 @@ namespace Sphere3D {
   export function copy(out: Sphere3D, a: Sphere3D) {
     Vec3.copy(out.center, a.center);
     out.radius = a.radius;
-    if (hasExtrema(a))
-      setExtrema(
-        out,
-        a.extrema.map((e) => Vec3.clone(e)),
-        a.extremaRadius,
-      );
+    if (hasExtrema(a)) setExtrema(out, a.extrema.slice(), a.extremaRadius);
     else {
       out.extrema = void 0;
       out.extremaRadius = void 0;
@@ -92,7 +87,7 @@ namespace Sphere3D {
    * Note that `extrema` must not be reused elsewhere; `extremaRadius` the radius of a ball around each (`Sphere3D`), 0
    * where not given
    */
-  export function setExtrema(out: Sphere3D, extrema: Vec3[], extremaRadius = 0): Sphere3D {
+  export function setExtrema(out: Sphere3D, extrema: ReadonlyVec3[], extremaRadius = 0): Sphere3D {
     if (out.extrema === extrema) {
       // set in place (`expand` of a sphere into itself)
     } else if (out.extrema !== undefined) {
@@ -274,11 +269,7 @@ namespace Sphere3D {
     out.radius = Math.max(sphere.radius, Vec3.distance(sphere.center, by.center) + by.radius);
     if (hasExtrema(sphere) && hasExtrema(by)) {
       // the larger ball around both's extrema: covers each
-      setExtrema(
-        out,
-        [...sphere.extrema.map((e) => Vec3.clone(e)), ...by.extrema.map((e) => Vec3.clone(e))],
-        Math.max(getExtremaRadius(sphere), getExtremaRadius(by)),
-      );
+      setExtrema(out, [...sphere.extrema, ...by.extrema], Math.max(getExtremaRadius(sphere), getExtremaRadius(by)));
     } else {
       out.extrema = void 0;
       out.extremaRadius = void 0;
@@ -299,7 +290,7 @@ namespace Sphere3D {
       return out;
     }
     if (hasExtrema(sphere)) {
-      const extrema = out === sphere ? sphere.extrema : sphere.extrema.map((e) => Vec3.clone(e));
+      const extrema = out === sphere ? sphere.extrema : sphere.extrema.slice();
       setExtrema(out, extrema, Math.max(0, getExtremaRadius(sphere) + delta));
     }
     return out;

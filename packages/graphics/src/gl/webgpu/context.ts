@@ -1700,6 +1700,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     encode,
     flush: submit,
     afterSubmit,
+    getSubmitCount: () => submitCount,
     getComputePassEncoder,
     beginComputePass,
     endComputePass,

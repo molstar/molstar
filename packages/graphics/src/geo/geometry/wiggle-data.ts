@@ -69,12 +69,26 @@ export function createEmptyWiggle(wiggleData?: WiggleData): WiggleData {
     ValueCell.update(wiggleData.tWiggle, emptyWiggleTexture);
     return wiggleData;
   } else {
-    return {
-      tWiggle: ValueCell.create(emptyWiggleTexture),
-      dWiggle: ValueCell.create(false),
-      wiggleAverage: ValueCell.create(0),
-      wiggleType: ValueCell.create<string>('groupInstance'),
-      uWiggleStrength: ValueCell.create(1),
-    };
+    return { ...createEmptyWiggleMember(), ...createEmptyWiggleShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptyWiggleMember() {
+  return {
+    tWiggle: ValueCell.create(emptyWiggleTexture),
+    wiggleAverage: ValueCell.create(0),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptyWiggle`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptyWiggleShared() {
+  return {
+    dWiggle: ValueCell.create(false),
+    wiggleType: ValueCell.create<string>('groupInstance'),
+    uWiggleStrength: ValueCell.create(1),
+  };
 }

@@ -49,6 +49,12 @@
       "paths": ["packages/query-language/src/transpilers/**"]
     },
     {
+      "name": "GPU surface kernels",
+      "paths": [
+        "packages/graphics/src/gl/webgpu/shader/{gaussian-density,molecular-surface,marching-cubes-arena,blob-surface}.wgsl.ts"
+      ]
+    },
+    {
       "name": "Video export",
       "paths": ["packages/extensions/video-export/**"]
     },

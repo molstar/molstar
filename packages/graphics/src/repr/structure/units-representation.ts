@@ -16,6 +16,9 @@ import {
 import { Visual } from '../visual.js';
 import type { VisualContext } from '../visual.js';
 import { isPromiseLike } from '@molstar/core/util/type-helpers';
+import { type ComputeBatchScope, ComputeBatchWindow, openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { expectVertexArenaSurfaces } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/kernels';
 import { Representation, type RepresentationContext, type RepresentationParamsGetter } from '../representation.js';
 import { Structure, Unit, StructureElement, Bond, StructureSymmetry } from '@molstar/model/model/structure';
 import { Subject } from 'rxjs';
@@ -42,7 +45,8 @@ import { HashMap } from '@molstar/core/util/map';
 import { hash2 } from '@molstar/core/data/util';
 import type { GpuCullingValue } from '@molstar/graphics/geo/geometry/base';
 import { canMergeValues, isMergeableType, type MergeableValues } from '@molstar/graphics/gl/renderable/merged';
-import { type SignatureContext, withMergedSignatures } from '../signatures.js';
+import { maySmooth, type SignatureContext, withMergedSignatures } from '../signatures.js';
+import { isArenaSmoothingPerVertex } from '@molstar/graphics/geo/geometry/texture-mesh/color-smoothing';
 import {
   choosesByProps,
   createVisual,
@@ -54,9 +58,19 @@ import {
 import type { UnitsVisual as UnitsBuilderVisual, UnitsVisualGeometryBuilder } from './units-visual.js';
 import { UnitsMergedVisual } from './units-merged-visual.js';
 
+type VisualEntry<P extends StructureParams> = { group: Unit.SymmetryGroup; visual: UnitsVisual<P>; kind: string };
+
+/** A visual of a window (`ComputeBatchWindow`): being updated, then placed in order */
+type WindowItem<P extends StructureParams> = {
+  readonly group: Unit.SymmetryGroup;
+  readonly kind: string;
+  readonly entry: VisualEntry<P> | undefined;
+  readonly updated: UnitsVisual<P> | Promise<UnitsVisual<P>>;
+};
+
 function createVisualsMap<P extends StructureParams>() {
   // `kind`: the visual's kind (`getVisualKind`)
-  return new HashMap<Unit.SymmetryGroup, { group: Unit.SymmetryGroup; visual: UnitsVisual<P>; kind: string }>(
+  return new HashMap<Unit.SymmetryGroup, VisualEntry<P>>(
     (group) => hash2(group.hashCode, group.transformHash),
     Unit.SymmetryGroup.areInvariantElementsEqual,
   );
@@ -156,6 +170,11 @@ export function UnitsRepresentation<P extends StructureParams>(
     return has;
   }
 
+  /** Whether the visuals of `kind` batch their compute work (`batched`: updated in windows) */
+  function isBatched(kind: string) {
+    return !!(getKindFactory(visualCtor, kind)(-1) as UnitsBuilderVisual<P>).builder?.batched;
+  }
+
   /**
    * The builder of a merged visual over `groups` of `kind` (one too): where the kind's visual is of a builder of a type
    * that merges
@@ -170,7 +189,16 @@ export function UnitsRepresentation<P extends StructureParams>(
     if (unmergeableAt.has(kind) && (hasVisualsOfKind(kind) || failedAt(kind, structure))) return;
     const probe = getKindFactory(visualCtor, kind)(-1) as UnitsBuilderVisual<P>;
     const builder = probe.builder as UnitsVisualGeometryBuilder<P, any> | undefined;
-    if (!builder || !isMergeableType(builder.geometryUtils.createEmpty().kind)) return;
+    if (!builder) return;
+    const type = builder.geometryUtils.createEmpty().kind;
+    if (!isMergeableType(type)) return;
+    if (type === 'texture-mesh') {
+      // texture meshes merge in the vertex arena alone (`canMergeValues`), where the current context extracts into it
+      if (!graphics || !isComputeIsosurfaceSupported(graphics)) return;
+      // with smoothed colors or layers, where they are sampled per vertex (`isArenaSmoothingPerVertex`), not into grids
+      // per surface, which a merged object doesn't take (`canMergeValues` the colors', the layers' set after an update)
+      if (_props && maySmooth(_props, _theme) && !isArenaSmoothingPerVertex(graphics)) return;
+    }
     return builder;
   }
 
@@ -355,10 +383,51 @@ export function UnitsRepresentation<P extends StructureParams>(
       let done = 0;
       const total = groups.length;
       let completed = false;
+      const place = (
+        group: Unit.SymmetryGroup,
+        kind: string,
+        entry: VisualEntry<P> | undefined,
+        visual: UnitsVisual<P>,
+      ) => {
+        visuals.set(group, { visual, group, kind });
+        if (entry) {
+          oldVisuals.delete(group);
+          // Remove highlight, through `mark`: its status and average follow (they stood for the layer before)
+          if (newStructure && !equivalent) visual.mark(EveryLoci, MarkerAction.RemoveHighlight);
+        }
+      };
+      /**
+       * a batched builder's visuals (`batched`): updated a window at a time in a compute batch (`openComputeBatch`:
+       * their compute work recorded together), placed in the groups' order once the window's are
+       */
+      const window: WindowItem<P>[] = [];
+      let batch: ComputeBatchScope | undefined;
+      /** a kind's new surfaces announced to the vertex arenas (`expectVertexArenaSurfaces`), released once updated */
+      let releaseExpected: (() => void) | undefined;
+      /** the window's visuals placed in order once all are updated (a failed one's entry kept as it was) */
+      const flush = async (discard = false) => {
+        batch?.close();
+        batch = undefined;
+        const items = window.splice(0);
+        const results = await Promise.allSettled(items.map((item) => item.updated));
+        let failure: { reason: unknown } | undefined;
+        for (let k = 0, kl = items.length; k < kl; ++k) {
+          const result = results[k];
+          if (result.status === 'rejected') failure ??= { reason: result.reason };
+          else place(items[k].group, items[k].kind, items[k].entry, result.value);
+        }
+        if (failure && !discard) throw failure.reason;
+      };
       try {
         for (const [kind, kindGroups] of byKind) {
           if (merged.has(kind)) continue;
+          const windowSize = graphics?.compute && isBatched(kind) ? ComputeBatchWindow : 0;
+          // reserved a window at a time: the arenas grown for all of them, not again each window
+          let newGroups = 0;
+          if (windowSize > 0) for (const group of kindGroups) if (!oldVisuals.get(group)) newGroups += 1;
+          if (newGroups > windowSize) releaseExpected = expectVertexArenaSurfaces(graphics!.compute!, newGroups);
           for (const group of kindGroups) {
+            if (windowSize > 0 && !batch) batch = openComputeBatch(graphics!.compute!);
             const entry = oldVisuals.get(group);
             // the same structure: by the props and theme alone (its group as it is); another: its group again
             const updated = createOrUpdateVisual(
@@ -367,20 +436,31 @@ export function UnitsRepresentation<P extends StructureParams>(
               { group, structure: target },
               !entry || newStructure,
             );
-            const visual = isPromiseLike(updated) ? await updated : updated;
-            visuals.set(group, { visual, group, kind });
-            if (entry) {
-              oldVisuals.delete(group);
-              // Remove highlight, through `mark`: its status and average follow (they stood for the layer before)
-              if (newStructure && !equivalent) visual.mark(EveryLoci, MarkerAction.RemoveHighlight);
+            if (windowSize > 0) {
+              // handled at once, its rejection still the flush's: it may reject while the loop yields before then
+              if (isPromiseLike(updated)) Promise.resolve(updated).catch(() => {});
+              window.push({ group, kind, entry, updated });
+              if (window.length >= windowSize) await flush();
+            } else {
+              place(group, kind, entry, isPromiseLike(updated) ? await updated : updated);
             }
             if (runtime.shouldUpdate) {
               await runtime.update({ message: 'Creating or updating UnitsVisual', current: ++done, max: total });
             }
           }
+          if (window.length > 0) await flush();
+          releaseExpected?.();
+          releaseExpected = undefined;
         }
         completed = true;
       } finally {
+        // a batch opened for a window that stayed empty: closed with no members, or it stays the compute's open one
+        // and every later member waits on it
+        batch?.close();
+        batch = undefined;
+        releaseExpected?.();
+        // a window's visuals still being updated: placed once they are
+        if (window.length > 0) await flush(true);
         // ended early (aborted, a visual that threw): the visuals not updated yet kept as they were, reached by
         // `setState`, `mark` and `destroy`, their objects listed
         if (!completed) {
@@ -561,27 +641,50 @@ export function UnitsRepresentation<P extends StructureParams>(
 
     if (visible !== undefined) visual.setVisibility(visible);
     if (pickable !== undefined) visual.setPickable(pickable);
-    // a new visual's layers wait for `updateRenderObjectList`: smoothed before the merging is decided, they would keep
-    // the group from merging (perf-audit-2 07/P16)
-    if (!isNew) setLayers(visual, state);
-    if (clipping !== undefined) visual.setClipping(clipping);
-    if (wiggle !== undefined) visual.setWiggle(wiggle, graphics);
-    if (themeStrength !== undefined) visual.setThemeStrength(themeStrength);
+    // the transforms before the layers: a layer smoothed into a grid of the instances is splatted where they are
+    let moved = false;
     if (transform !== undefined) {
       // a new visual's transform is the identity, not `_state.transform` (perf-audit-2 07/B2)
       const changed = isNew
         ? !Mat4.isIdentity(transform)
         : transform !== _state.transform || !Mat4.areEqual(transform, _state.transform, EPSILON);
-      if (changed) visual.setTransform(transform);
+      if (changed) {
+        visual.setTransform(transform);
+        moved = true;
+      }
     }
     if (unitTransforms !== undefined) {
       if (unitTransforms) {
-        // console.log(group.hashCode, unitTransforms.getSymmetryGroupTransforms(group))
         visual.setTransform(undefined, unitTransforms.getSymmetryGroupTransforms(group));
+        moved = true;
       } else if (unitTransforms !== _state.unitTransforms) {
         visual.setTransform(undefined, null);
+        moved = true;
       }
     }
+    // a new visual's layers wait for `updateRenderObjectList`: smoothed before the merging is decided, they would keep
+    // the group from merging (perf-audit-2 07/P16)
+    if (!isNew) setLayers(visual, moved ? withInstanceGridLayers(visual, state) : state);
+    if (clipping !== undefined) visual.setClipping(clipping);
+    if (wiggle !== undefined) visual.setWiggle(wiggle, graphics);
+    if (themeStrength !== undefined) visual.setThemeStrength(themeStrength);
+  }
+
+  /**
+   * `state` with the current layers of `visual` smoothed into a grid of its instances (`volumeInstance`) that it does not
+   * set: their grid was splatted where the instances were, so it is smoothed again where they moved
+   */
+  function withInstanceGridLayers(visual: UnitsVisual<P>, state: Partial<StructureRepresentationState>) {
+    const values = visual.renderObject?.values;
+    if (!values) return state;
+    const out = { ...state };
+    if (!out.overpaint && values.overpaintType.ref.value === 'volumeInstance') out.overpaint = _state.overpaint;
+    if (!out.transparency && values.transparencyType.ref.value === 'volumeInstance') {
+      out.transparency = _state.transparency;
+    }
+    if (!out.emissive && values.emissiveType.ref.value === 'volumeInstance') out.emissive = _state.emissive;
+    if (!out.substance && values.substanceType.ref.value === 'volumeInstance') out.substance = _state.substance;
+    return out;
   }
 
   function setState(state: Partial<StructureRepresentationState>) {

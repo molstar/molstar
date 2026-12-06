@@ -79,4 +79,25 @@ describe('Sphere3D', () => {
     expect(Array.from(box.min)).toEqual([-2, -1, -1]);
     expect(Array.from(box.max)).toEqual([2, 1, 1]);
   });
+
+  it('copies share the extrema points, each its own array: a copy set again leaves the source as it was', () => {
+    const s = withExtrema();
+    const points = s.extrema!.slice();
+    const copies = [
+      Sphere3D.clone(s),
+      Sphere3D.copy(withExtrema(), s),
+      Sphere3D.expand(Sphere3D(), s, 0.5),
+      Sphere3D.expandBySphere(Sphere3D(), s, s),
+    ];
+    for (const c of copies) {
+      expect(c.extrema).not.toBe(s.extrema);
+      expect(c.extrema![0]).toBe(s.extrema![0]);
+      // set again in place (its array cleared and filled): the source's array untouched
+      Sphere3D.setExtrema(c, [Vec3.create(5, 5, 5)]);
+      expect(s.extrema).toEqual(points);
+    }
+    // a sphere copied into itself keeps its points
+    Sphere3D.copy(s, s);
+    expect(s.extrema).toEqual(points);
+  });
 });

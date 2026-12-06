@@ -64,7 +64,8 @@
     unit cells, bounding boxes, MVS primitives), transformers that set layers register them (`registerTransformLayer`)
     and shape providers their geometries (`registerShapeGeometry`: boxes, MVS primitives); `getTreePrecompileList`,
     `getSnapshotsPrecompileList` (each snapshot's tree, and its canvas props with the context's transparency, for
-    `Canvas3D.precompile`). Transforms without registration (e.g. extensions' representations) compile when first
+    `Canvas3D.precompile`; the props normalized as the snapshot applies them: an older session's postprocessing
+    without `enabled` planned no transparent depth, its surfaces' depth compiled at their first frames). Transforms without registration (e.g. extensions' representations) compile when first
     drawn.
   - **Resolved, not over-approximated**: reflection in transforms as none (pipelines only). The instance granularity
     needs no resolution, a uniform since (fewer-defines.md, candidate 2).
@@ -129,7 +130,9 @@
   `computeIsosurface` awaits only kernels not ready (`ComputeContext.hasKernels`).
 - Frames after a props change wait for what they draw with (`holdFramesUntilPrepared` in `Canvas3D.setProps`): the
   props are prepared, and when that started work (pipelines compiling, programs linking) frames are skipped until it is
-  ready, the last frame stays shown. Before, switching to illumination for the first time showed frames of only the
+  ready, the last frame stays shown. Until the work pending once prepared has settled (`PendingWork.whenSettled`), not
+  until nothing is pending: a playing trajectory tracks reads every frame, so each hold, renewed by every commit and
+  update, lasted its limit. Before, switching to illumination for the first time showed frames of only the
   background while its pipelines compiled (the Viewer smoke test reads back every frame after the switch: 13 of 50 such
   frames without the hold, none with it). A commit that switches the colour targets' type (`hdr-chain.md`) holds the same way: the
   whole scene prepared for the new formats, not only what it added.

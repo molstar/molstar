@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { itWithin, ratioWithin } from '@molstar/test-harness/timing';
@@ -10,6 +11,7 @@ import {
   hashMurmur128o,
   murmurHash3_32,
   murmurHash3_32_fromBytes,
+  pcgHash,
   murmurHash3_128,
   murmurHash3_128_fromBytes,
   PCG,
@@ -230,5 +232,16 @@ describe('PCG', () => {
       return acc;
     };
     ratioWithin(within, 2, run(new OldPCG(3)), run(new PCG(3)));
+  });
+});
+
+describe('pcgHash', () => {
+  it("matches the reference's values (u32 arithmetic) for any integer input", () => {
+    // computed with Python's unbounded integers masked to 32 bits
+    expect([0, 1, 2, 12345, 0xffffffff].map(pcgHash)).toEqual([
+      129708002, 2831084092, 2055130248, 4099845390, 3861530882,
+    ]);
+    // an input taken modulo 2^32, as a u32
+    expect(pcgHash(-1)).toBe(pcgHash(0xffffffff));
   });
 });

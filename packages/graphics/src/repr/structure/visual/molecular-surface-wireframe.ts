@@ -15,6 +15,9 @@ import {
   CommonMolecularSurfaceCalculationParams,
   computeUnitMolecularSurface,
   computeStructureMolecularSurface,
+  getStructureMolecularSurfaceComputeInput,
+  getUnitMolecularSurfaceComputeInput,
+  type MolecularSurfaceComputeInput,
 } from './util/molecular-surface.js';
 import { computeMarchingCubesLines } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
 import {
@@ -25,15 +28,29 @@ import {
   eachSerialElement,
 } from './util/element.js';
 import type { VisualUpdateState } from '../../util.js';
-import { CommonSurfaceParams } from './util/common.js';
+import { CommonSurfaceParams, type StructureGroup } from './util/common.js';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { Tensor } from '@molstar/core/math/linear-algebra/tensor';
 import { ComplexLinesParams, ComplexLinesVisual, type ComplexVisual } from '../complex-visual.js';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { MolecularSurfaceData } from '@molstar/core/math/geometry/molecular-surface';
+import { computeLinesIsosurface } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
+import { selectVisual } from '../../visual-factory.js';
+import {
+  computeArenaMolecularSurface,
+  getMolecularSurfaceCandidates,
+  isMolecularSurfaceComputeSupported,
+  useMolecularSurfaceGpu,
+} from './molecular-surface-mesh.js';
 
 const SharedParams = {
   ...CommonMolecularSurfaceCalculationParams,
   ...CommonSurfaceParams,
   sizeFactor: PD.Numeric(1.5, { min: 0, max: 10, step: 0.1 }),
+  tryUseGpu: PD.Boolean(true, {
+    description: 'The exact field and the lines of its isosurface with compute kernels (WebGPU).',
+  }),
 };
 type SharedParams = typeof SharedParams;
 
@@ -51,6 +68,21 @@ export const StructureMolecularSurfaceWireframeParams = {
 export type StructureMolecularSurfaceWireframeParams = typeof StructureMolecularSurfaceWireframeParams;
 export type StructureMolecularSurfaceWireframeProps = PD.Values<StructureMolecularSurfaceWireframeParams>;
 
+function setUpdateState(
+  state: VisualUpdateState,
+  newProps: PD.Values<SharedParams>,
+  currentProps: PD.Values<SharedParams>,
+) {
+  state.createGeometry =
+    newProps.resolution !== currentProps.resolution ||
+    newProps.probeRadius !== currentProps.probeRadius ||
+    newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
+    newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
+    newProps.traceOnly !== currentProps.traceOnly ||
+    newProps.includeParent !== currentProps.includeParent ||
+    newProps.floodfill !== currentProps.floodfill;
+}
+
 //
 
 async function createMolecularSurfaceWireframe(
@@ -61,11 +93,12 @@ async function createMolecularSurfaceWireframe(
   props: MolecularSurfaceWireframeProps,
   lines?: Lines,
 ): Promise<Lines> {
-  const { transform, field, idField, maxRadius } = await computeUnitMolecularSurface(
+  const { transform, field, idField, maxRadius, bricks } = await computeUnitMolecularSurface(
     structure,
     unit,
     theme.size,
-    props,
+    props, // banded where not floodfilled (floodfill walks the whole field)
+    { bricks: props.floodfill === 'off' },
   ).runInContext(ctx.runtime);
 
   const params = {
@@ -73,6 +106,7 @@ async function createMolecularSurfaceWireframe(
     scalarField:
       props.floodfill !== 'off' ? Tensor.createFloodfilled(field, props.probeRadius, props.floodfill) : field,
     idField,
+    bricks,
   };
   const wireframe = await computeMarchingCubesLines(params, lines).runAsChild(ctx.runtime);
 
@@ -84,7 +118,7 @@ async function createMolecularSurfaceWireframe(
   return wireframe;
 }
 
-export function MolecularSurfaceWireframeVisual(materialId: number): UnitsVisual<MolecularSurfaceWireframeParams> {
+export function MolecularSurfaceCpuWireframeVisual(materialId: number): UnitsVisual<MolecularSurfaceWireframeParams> {
   return UnitsLinesVisual<MolecularSurfaceWireframeParams>(
     {
       defaultProps: PD.getDefaultValues(MolecularSurfaceWireframeParams),
@@ -92,21 +126,7 @@ export function MolecularSurfaceWireframeVisual(materialId: number): UnitsVisual
       createLocationIterator: ElementIterator.fromGroup,
       getLoci: getElementLoci,
       eachLocation: eachElement,
-      setUpdateState: (
-        state: VisualUpdateState,
-        newProps: PD.Values<MolecularSurfaceWireframeParams>,
-        currentProps: PD.Values<MolecularSurfaceWireframeParams>,
-      ) => {
-        state.createGeometry =
-          newProps.resolution !== currentProps.resolution ||
-          newProps.probeRadius !== currentProps.probeRadius ||
-          newProps.probePositions !== currentProps.probePositions ||
-          newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
-          newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
-          newProps.traceOnly !== currentProps.traceOnly ||
-          newProps.includeParent !== currentProps.includeParent ||
-          newProps.floodfill !== currentProps.floodfill;
-      },
+      setUpdateState,
     },
     materialId,
   );
@@ -121,10 +141,11 @@ async function createStructureMolecularSurfaceWireframe(
   props: StructureMolecularSurfaceWireframeProps,
   lines?: Lines,
 ): Promise<Lines> {
-  const { transform, field, idField, maxRadius } = await computeStructureMolecularSurface(
+  const { transform, field, idField, maxRadius, bricks } = await computeStructureMolecularSurface(
     structure,
     theme.size,
-    props,
+    props, // banded where not floodfilled (floodfill walks the whole field)
+    { bricks: props.floodfill === 'off' },
   ).runInContext(ctx.runtime);
 
   const params = {
@@ -132,6 +153,7 @@ async function createStructureMolecularSurfaceWireframe(
     scalarField:
       props.floodfill !== 'off' ? Tensor.createFloodfilled(field, props.probeRadius, props.floodfill) : field,
     idField,
+    bricks,
   };
   const wireframe = await computeMarchingCubesLines(params, lines).runAsChild(ctx.runtime);
 
@@ -143,7 +165,7 @@ async function createStructureMolecularSurfaceWireframe(
   return wireframe;
 }
 
-export function StructureMolecularSurfaceWireframeVisual(
+export function StructureMolecularSurfaceCpuWireframeVisual(
   materialId: number,
 ): ComplexVisual<StructureMolecularSurfaceWireframeParams> {
   return ComplexLinesVisual<StructureMolecularSurfaceWireframeParams>(
@@ -153,22 +175,164 @@ export function StructureMolecularSurfaceWireframeVisual(
       createLocationIterator: ElementIterator.fromStructure,
       getLoci: getSerialElementLoci,
       eachLocation: eachSerialElement,
-      setUpdateState: (
-        state: VisualUpdateState,
-        newProps: PD.Values<StructureMolecularSurfaceWireframeParams>,
-        currentProps: PD.Values<StructureMolecularSurfaceWireframeParams>,
-      ) => {
-        state.createGeometry =
-          newProps.resolution !== currentProps.resolution ||
-          newProps.probeRadius !== currentProps.probeRadius ||
-          newProps.probePositions !== currentProps.probePositions ||
-          newProps.ignoreHydrogens !== currentProps.ignoreHydrogens ||
-          newProps.ignoreHydrogensVariant !== currentProps.ignoreHydrogensVariant ||
-          newProps.traceOnly !== currentProps.traceOnly ||
-          newProps.includeParent !== currentProps.includeParent ||
-          newProps.floodfill !== currentProps.floodfill;
-      },
+      setUpdateState,
     },
     materialId,
   );
 }
+
+//
+
+// GPU: the field of the surface's GPU path in bricks (`computeArenaMolecularSurface`), the lines of its isosurface by
+// the compute marching cubes into the vertex arena (`computeLinesIsosurface`); WebGL keeps the CPU lines
+
+/**
+ * Drawn vertex count estimate of the wireframe of `atomCount` atoms: twice the surface's (`estimateVertexCount` in
+ * `molecular-surface-mesh.ts`), about a line a triangle and 6 vertices a line (7qpd at resolution 0.5: 924,900 lines, 925,124
+ * triangles); extracted again where short
+ */
+function estimateLinesVertexCount(atomCount: number, resolution: number) {
+  return Math.min(16 * 1024 * 1024, (140 * atomCount) / (resolution * resolution));
+}
+
+function createComputeWireframe(
+  graphics: GraphicsContext & { compute: ComputeContext },
+  input: MolecularSurfaceComputeInput,
+  props: PD.Values<SharedParams>,
+  sphere: Sphere3D,
+  groupCount: number,
+  cpuField: (own: boolean) => Promise<MolecularSurfaceData>,
+  target: Structure | Unit,
+  lines?: Lines,
+) {
+  return computeArenaMolecularSurface(
+    graphics,
+    'lines',
+    computeLinesIsosurface,
+    input,
+    props,
+    sphere,
+    groupCount,
+    cpuField,
+    target,
+    [],
+    estimateLinesVertexCount(input.atoms.count, input.resolution),
+    lines,
+  );
+}
+
+function getComputeGraphics(ctx: VisualContext) {
+  const graphics = ctx.graphics;
+  if (!graphics || !isMolecularSurfaceComputeSupported(graphics, 'lines')) {
+    throw new Error('compute kernels required to create molecular surface wireframe lines in the vertex arena');
+  }
+  return graphics;
+}
+
+function createMolecularSurfaceComputeWireframe(
+  ctx: VisualContext,
+  unit: Unit,
+  structure: Structure,
+  theme: Theme,
+  props: MolecularSurfaceWireframeProps,
+  lines?: Lines,
+): Promise<Lines> {
+  const graphics = getComputeGraphics(ctx);
+  return createComputeWireframe(
+    graphics,
+    getUnitMolecularSurfaceComputeInput(structure, unit, theme.size, props),
+    props,
+    unit.boundary.sphere,
+    unit.elements.length,
+    (own) => {
+      const task = computeUnitMolecularSurface(structure, unit, theme.size, props, { bricks: true });
+      return own ? task.run() : task.runInContext(ctx.runtime);
+    },
+    unit,
+    lines,
+  );
+}
+
+function createStructureMolecularSurfaceComputeWireframe(
+  ctx: VisualContext,
+  structure: Structure,
+  theme: Theme,
+  props: StructureMolecularSurfaceWireframeProps,
+  lines?: Lines,
+): Promise<Lines> {
+  const graphics = getComputeGraphics(ctx);
+  return createComputeWireframe(
+    graphics,
+    getStructureMolecularSurfaceComputeInput(structure, theme.size, props),
+    props,
+    structure.boundary.sphere,
+    structure.elementCount,
+    (own) => {
+      const task = computeStructureMolecularSurface(structure, theme.size, props, { bricks: true });
+      return own ? task.run() : task.runInContext(ctx.runtime);
+    },
+    structure,
+    lines,
+  );
+}
+
+/** The pages of the lines in the vertex arena returned (none where the first geometry failed) */
+function disposeComputeWireframe(lines: Lines | undefined) {
+  if (lines) Lines.destroy(lines);
+}
+
+export function MolecularSurfaceComputeWireframeVisual(
+  materialId: number,
+): UnitsVisual<MolecularSurfaceWireframeParams> {
+  return UnitsLinesVisual<MolecularSurfaceWireframeParams>(
+    {
+      defaultProps: PD.getDefaultValues(MolecularSurfaceWireframeParams),
+      // lines in the vertex arena (`Lines.createFromArena`), their fields batched (`computeArenaMolecularSurface`)
+      arena: true,
+      batched: true,
+      createGeometry: createMolecularSurfaceComputeWireframe,
+      createLocationIterator: ElementIterator.fromGroup,
+      getLoci: getElementLoci,
+      eachLocation: eachElement,
+      setUpdateState,
+      dispose: disposeComputeWireframe,
+    },
+    materialId,
+  );
+}
+
+export function StructureMolecularSurfaceComputeWireframeVisual(
+  materialId: number,
+): ComplexVisual<StructureMolecularSurfaceWireframeParams> {
+  return ComplexLinesVisual<StructureMolecularSurfaceWireframeParams>(
+    {
+      defaultProps: PD.getDefaultValues(StructureMolecularSurfaceWireframeParams),
+      arena: true,
+      createGeometry: createStructureMolecularSurfaceComputeWireframe,
+      createLocationIterator: ElementIterator.fromStructure,
+      getLoci: getSerialElementLoci,
+      eachLocation: eachSerialElement,
+      setUpdateState,
+      dispose: disposeComputeWireframe,
+    },
+    materialId,
+  );
+}
+
+/** The unit visual: the lines of the compute path where the unit's field suits it (as the surface's), the CPU's else */
+export const MolecularSurfaceWireframeVisual = selectVisual(
+  { gpu: MolecularSurfaceComputeWireframeVisual, cpu: MolecularSurfaceCpuWireframeVisual },
+  // by the unit the geometry is created of, each unit having its own field
+  ({ group, structure }: StructureGroup, props, graphics) =>
+    useMolecularSurfaceGpu(group.units[0], props, graphics, 'lines', structure.unitSymmetryGroups.length)
+      ? 'gpu'
+      : 'cpu',
+  (props, graphics) => getMolecularSurfaceCandidates(props, graphics, 'lines'),
+);
+
+export const StructureMolecularSurfaceWireframeVisual = selectVisual(
+  { gpu: StructureMolecularSurfaceComputeWireframeVisual, cpu: StructureMolecularSurfaceCpuWireframeVisual },
+  (structure: Structure, props, graphics) =>
+    useMolecularSurfaceGpu(structure, props, graphics, 'lines') ? 'gpu' : 'cpu',
+  (props, graphics) => getMolecularSurfaceCandidates(props, graphics, 'lines'),
+);

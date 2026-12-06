@@ -12,6 +12,7 @@ import {
 } from '@molstar/graphics/canvas3d/canvas3d';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
+import type { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
@@ -121,8 +122,13 @@ function getSceneBoundingSphere(renderObjects: readonly GraphicsRenderObject[]) 
   return helper.getSphere();
 }
 
-function fitCamera(camera: Camera, renderObjects: readonly GraphicsRenderObject[], test: VisualTestCase) {
-  const { center, radius } = getSceneBoundingSphere(renderObjects);
+function fitCamera(
+  camera: Camera,
+  renderObjects: readonly GraphicsRenderObject[],
+  test: VisualTestCase,
+  bounds: Sphere3D | undefined,
+) {
+  const { center, radius } = bounds ?? getSceneBoundingSphere(renderObjects);
   const r = Math.max(radius, 0.01);
   const view = test.view ?? {};
 
@@ -318,7 +324,7 @@ export async function renderTest(
     reprs = await test.scene(sceneContext);
     for (const r of reprs) canvas3d.add(r);
     canvas3d.commit(true);
-    fitCamera(canvas3d.camera, canvas3d.getRenderObjects(), test);
+    fitCamera(canvas3d.camera, canvas3d.getRenderObjects(), test, await test.bounds?.());
     let interactErrors: string[] = [];
     if (test.interact) {
       // a frame updates the camera to the fitted view, as picking and projecting expect

@@ -11,10 +11,10 @@ import { createHistogramPyramid } from '@molstar/graphics/gl/webgl/compute/histo
 import { calcActiveVoxels } from '@molstar/graphics/gl/webgl/compute/marching-cubes/active-voxels';
 import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import {
-  computeChunkedIsosurface,
-  destroyChunkedSurface,
-  getChunkByteCount,
-} from '@molstar/graphics/gl/compute/marching-cubes/chunks';
+  extractArenaIsosurface,
+  destroyArenaAllocation,
+  getPageByteCount,
+} from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { createIsosurfaceBuffers } from '@molstar/graphics/gl/webgl/compute/marching-cubes/isosurface';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { isWebGLContext } from '@molstar/graphics/gl/contexts/webgl';
@@ -22,7 +22,7 @@ import { getVolumeTexture2dLayout } from '@molstar/graphics/geo/util';
 import { createVolumeTexture2d } from '@molstar/graphics/repr/volume/util';
 import { Grid, type Volume } from '@molstar/model/model/volume';
 import { blobVolume, createVolume } from '../visual/scenes/volume.js';
-import { type BenchmarkCase, type PathRun, StageTimer, withGpuPasses } from './framework.js';
+import { type BenchmarkCase, extractIsosurfaceSized, type PathRun, StageTimer, withGpuPasses } from './framework.js';
 
 /** Padding of the 2d volume texture, as in the volume isosurface representation */
 const Padding = 1;
@@ -120,7 +120,8 @@ async function webglPath(graphics: GraphicsContext, { volume, isoLevel }: Volume
 }
 
 /** Marching cubes with compute kernels on the raw values in a storage buffer, into the vertex arena; until the count is read back */
-async function webgpuPath(graphics: GraphicsContext, { volume, isoLevel }: VolumeInput): Promise<PathRun | string> {
+async function webgpuPath(graphics: GraphicsContext, input: VolumeInput): Promise<PathRun | string> {
+  const { volume, isoLevel } = input;
   if (!isComputeIsosurfaceSupported(graphics)) return 'needs compute shaders';
   const timer = new StageTimer(graphics);
   const { space, data } = volume.grid.cells;
@@ -134,23 +135,33 @@ async function webgpuPath(graphics: GraphicsContext, { volume, isoLevel }: Volum
   const transform = Grid.getGridToCartesianTransform(volume.grid);
   const { compute } = graphics;
   // the kernels' GPU times with --gpu-timing
-  const { result, gpuPasses } = await withGpuPasses(graphics, async () => {
-    const result = await computeChunkedIsosurface(
-      compute,
-      { kind: 'buffer', volume: buffer, strides: Vec3.create(sx, sy, sz) },
-      Vec3.clone(space.dimensions as Vec3),
-      isoLevel,
-      transform,
-      isoLevel < 0,
-    );
-    return { surface: result.surface, ...(await result.count) };
-  });
+  // sized by the last run's counts, as the representation's
+  const { result, gpuPasses } = await withGpuPasses(graphics, () =>
+    extractIsosurfaceSized(compute, input, 'triangles', (estimate, reservation) =>
+      extractArenaIsosurface(
+        compute,
+        { kind: 'buffer', volume: buffer, strides: Vec3.create(sx, sy, sz) },
+        Vec3.clone(space.dimensions as Vec3),
+        isoLevel,
+        transform,
+        isoLevel < 0,
+        undefined,
+        estimate,
+        undefined,
+        reservation,
+      ),
+    ),
+  );
+  if (typeof result === 'string') {
+    buffer.destroy();
+    return result;
+  }
   const { count, pages } = result;
   await timer.stage('marching cubes');
   // the bytes of the pages taken
-  const bytes = getChunkByteCount(pages);
+  const bytes = getPageByteCount(pages);
   buffer.destroy();
-  destroyChunkedSurface(compute, result.surface);
+  destroyArenaAllocation(compute, result.surface);
   return { stages: timer.stages, triangles: count / 3, bytes, gpuPasses };
 }
 

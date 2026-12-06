@@ -1,13 +1,13 @@
 /**
- * Copyright (c) 2020-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { sortArray } from '@molstar/core/data/util';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Task } from '@molstar/core/task';
-import { isTimingMode } from '@molstar/core/util/debug';
 import {
   type AlphaOrbital,
   createGrid,
@@ -30,9 +30,9 @@ export function createSphericalCollocationDensityGrid(
 
     let matrix: Float32Array;
     if (canComputeAlphaOrbitalsOnGPU(graphics)) {
-      if (isTimingMode) graphics.timer.group('createSphericalCollocationDensityGrid');
+      // timed by the grid computation's own groups (the commands recorded): a group here would stay open across its
+      // read-back, taking in the groups others open meanwhile
       matrix = await gpuComputeAlphaOrbitalsDensityGridValues(ctx, graphics, cubeGrid, orbitals);
-      if (isTimingMode) graphics.timer.groupEnd('createSphericalCollocationDensityGrid');
     } else {
       throw new Error('Density grid computation requires the GPU (WebGL, or compute kernels).');
     }

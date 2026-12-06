@@ -13,7 +13,8 @@ import type { ColorType } from '@molstar/graphics/theme/color';
 import { getSizeTypeDefine } from '@molstar/graphics/geo/geometry/size-data';
 import type { SizeType } from '@molstar/graphics/theme/size';
 import { getRenderableProgramSource, type RenderObjectType } from '@molstar/graphics/gl/render-object';
-import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
+import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/kernels';
+import { isArenaSmoothingPerVertex } from '@molstar/graphics/geo/geometry/texture-mesh/color-smoothing';
 import { canCullOnGpu, isMergeableType } from '@molstar/graphics/gl/renderable/merged';
 import {
   ContextDefines,
@@ -91,19 +92,30 @@ export function getSizeThemeSignature(theme: SizeTheme<any>): SignatureContext['
 
 /**
  * The color type smoothing gives for `type`: with a context a grid, else colors interpolated per vertex (see
- * `calcMeshColorSmoothing`)
+ * `calcMeshColorSmoothing`); `perVertex` sampled per vertex with a context (surfaces in the vertex arena,
+ * `isArenaSmoothingPerVertex`)
  */
-function getSmoothedColorType(type: ColorType, graphics?: GraphicsContext): ColorType | undefined {
-  if (type === 'group') return graphics ? 'volume' : 'vertex';
-  if (type === 'groupInstance') return graphics ? 'volumeInstance' : 'vertexInstance';
+function getSmoothedColorType(type: ColorType, graphics?: GraphicsContext, perVertex = false): ColorType | undefined {
+  const grid = !!graphics && !perVertex;
+  if (type === 'group') return grid ? 'volume' : 'vertex';
+  if (type === 'groupInstance') return grid ? 'volumeInstance' : 'vertexInstance';
 }
 
-/** Whether colors of `props` may be smoothed (the resolution, which also decides, is data) */
-function maySmooth(props: PD.Values<any>, ctx: SignatureContext) {
+/**
+ * Whether colors of `props` may be smoothed: not at a resolution of 3 or coarser (`getColorSmoothingProps`), which a
+ * surface's grid only coarsens (`getReasonableResolution`); the grid's own resolution, which also decides, is data.
+ * Why: a surface that may smooth into grids doesn't merge (`UnitsRepresentation`: texture meshes not sampled per vertex),
+ * so the coarse surfaces of large structures by a theme that prefers smoothing (element symbol, secondary structure)
+ * were drawn an object a unit, smoothed nowhere
+ */
+export function maySmooth(props: PD.Values<any>, ctx: { readonly color: { readonly preferSmoothing?: boolean } }) {
   const smoothColors = props.smoothColors as { name: string } | undefined;
   if (!smoothColors) return false;
+  if (typeof props.resolution === 'number' && props.resolution >= 3) return false;
   return smoothColors.name === 'on' || (smoothColors.name === 'auto' && ctx.color.preferSmoothing);
 }
+
+const LayersPreferSmoothing = { color: { preferSmoothing: true } };
 
 /** Every combination of the alternatives' values with `base` */
 function expand(base: { [k: string]: DefineValue }, alternatives: [string, readonly DefineValue[]][]) {
@@ -142,17 +154,30 @@ export function getGeometrySignatures<G extends Geometry>(
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') base[k] = value;
   }
 
-  const smooth = maySmooth(props, ctx) && (kind === 'mesh' || kind === 'texture-mesh');
+  const smoothable = kind === 'mesh' || kind === 'texture-mesh';
+  const smooth = smoothable && maySmooth(props, ctx);
+  // layers smooth whatever the theme prefers (`Visual.setOverpaint` and the others), so a merged surface's are per vertex
+  // where its colors are not smoothed (a theme by chain)
+  const smoothLayers = smoothable && maySmooth(props, LayersPreferSmoothing);
+  // texture meshes in the vertex arena sampled per vertex (data by vertex written on the GPU), not into grids
+  const { graphics } = ctx;
+  const arenaPerVertex =
+    kind === 'texture-mesh' &&
+    !!graphics &&
+    isComputeIsosurfaceSupported(graphics) &&
+    isArenaSmoothingPerVertex(graphics);
   // as define values: the types read by index share one (`getColorTypeDefine`)
   const colorTypes = new Set<DefineValue>(ctx.color.types.map(getColorTypeDefine));
   if (smooth) {
     for (const t of ctx.color.types) {
-      const s = getSmoothedColorType(t, ctx.graphics);
+      const s = getSmoothedColorType(t, ctx.graphics, arenaPerVertex);
       if (s) colorTypes.add(getColorTypeDefine(s));
     }
   }
   // instance and groupInstance share a define (`getLayerTypeDefine`), the instance granularity is a uniform
-  const layerTypes = smooth ? ['texture', ctx.graphics ? 'volumeInstance' : 'vertexInstance'] : ['texture'];
+  const layerTypes = smoothLayers
+    ? ['texture', graphics && !arenaPerVertex ? 'volumeInstance' : 'vertexInstance']
+    : ['texture'];
   const { layers } = ctx;
   const alternatives: [string, readonly DefineValue[]][] = [
     ['dColorType', [...colorTypes]],
@@ -173,9 +198,9 @@ export function getGeometrySignatures<G extends Geometry>(
   // grids are 3d textures where supported (`createDirectVolume`, the Gaussian density)
   if (kind === 'direct-volume')
     alternatives.push(['dGridTexType', [ctx.graphics?.capabilities.texture3d ? '3d' : '2d']]);
-  // texture meshes are extracted into chunks where compute isosurfaces are supported (`TextureMesh.createChunked`)
+  // texture meshes are extracted into chunks where compute isosurfaces are supported (`TextureMesh.createFromArena`)
   if (kind === 'texture-mesh') {
-    alternatives.push(['dIsoChunks', [!!ctx.graphics && isComputeIsosurfaceSupported(ctx.graphics)]]);
+    alternatives.push(['dIsoArena', [!!ctx.graphics && isComputeIsosurfaceSupported(ctx.graphics)]]);
   }
   if (visualDefines) for (const k of Object.keys(visualDefines)) alternatives.push([k, visualDefines[k]]);
 
@@ -270,6 +295,14 @@ const MergedMeshLayerTypes = ['dOverpaintType', 'dTransparencyType', 'dEmissiveT
 /** The signature of `s`'s objects merged, where their type merges and their values allow it (`canMergeValues`) */
 function getMergedSignature(s: ObjectSignature, gpuCulled: boolean): ObjectSignature | undefined {
   if (!isMergeableType(s.type)) return;
+  // texture meshes merge only in the vertex arena (`canMergeValues`: WebGL's, in textures, are drawn plain)
+  if (s.type === 'texture-mesh' && s.defines.dIsoArena !== true) return;
+  // geometries in the vertex arena merge as texture meshes and lines (`canMergeValues`), not smoothed into grids (per
+  // surface, where not sampled per vertex: `UnitsRepresentation` merges none then)
+  if (s.defines.dIsoArena === true) {
+    if ((s.type !== 'texture-mesh' && s.type !== 'lines') || s.defines.dColorType === 'grid') return;
+    if (MergedMeshLayerTypes.some((k) => s.defines[k] === 'volumeInstance')) return;
+  }
   const source = getRenderableProgramSource({ type: s.type, merged: true });
   if (!source) return;
   const defines: { [k: string]: DefineValue } = { ...s.defines, dSegmented: true };
@@ -298,6 +331,22 @@ export function uniqueSignatures(signatures: Iterable<ObjectSignature>): ObjectS
  * Surfaces keep groups varying across triangles where flat interpolation is supported, else they make them uniform
  * (`Mesh.uniformTriangleGroup`)
  */
+/**
+ * The define values a visual decides (`signatureDefines`), with the vertex arena's where its geometries are always drawn
+ * from it (`arena`)
+ */
+export function getVisualSignatureDefines<P>(
+  builder: {
+    readonly arena?: true;
+    readonly signatureDefines?: (props: P, graphics?: GraphicsContext) => SignatureDefines;
+  },
+  props: P,
+  graphics?: GraphicsContext,
+): SignatureDefines | undefined {
+  const defines = builder.signatureDefines?.(props, graphics);
+  return builder.arena ? { ...defines, dIsoArena: [true] } : defines;
+}
+
 export function getSurfaceSignatureDefines(_props: unknown, graphics?: GraphicsContext): SignatureDefines {
   return { dVaryingGroup: [!graphics || graphics.capabilities.flatInterpolation] };
 }

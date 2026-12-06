@@ -353,11 +353,35 @@ describe('draw table', () => {
       renderables.push(r);
       table.add(r);
     }
+    expect(table.hasChanged).toBe(true);
     expect(table.takeChanged().sort()).toEqual(objects.map((r) => table.getSlot(r)).sort());
+    expect(table.hasChanged).toBe(false);
     expect(table.takeChanged()).toEqual([]);
     ValueCell.update(objects[1].values.markerAverage, 1);
     ValueCell.update(objects[1].values.uMetalness, 0.3);
+    expect(table.hasChanged).toBe(true);
     expect(table.takeChanged()).toEqual([table.getSlot(objects[1])]);
+    expect(table.hasChanged).toBe(false);
+  });
+
+  it('takes the changed slots a filter accepts, the others left to take', () => {
+    const renderables: GraphicsRenderable[] = [];
+    const table = createDrawTable(renderables);
+    const objects = [meshObject(), meshObject(), meshObject()];
+    for (const r of objects) {
+      renderables.push(r);
+      table.add(r);
+    }
+    table.takeChanged();
+    for (const r of objects) ValueCell.update(r.values.uMetalness, 0.3);
+    table.dropChanged(table.getSlot(objects[2]));
+    const first = table.getSlot(objects[0]);
+    expect(table.takeChanged((slot) => slot === first)).toEqual([first]);
+    expect(table.hasChanged).toBe(true);
+    expect(table.takeChanged((slot) => slot === first)).toEqual([]);
+    // the dropped one not kept
+    expect(table.takeChanged()).toEqual([table.getSlot(objects[1])]);
+    expect(table.hasChanged).toBe(false);
   });
 
   it('lists a merged object whose members changed: a mark of a member, not of the object', () => {

@@ -12,13 +12,16 @@ import {
   getUnitConformationAndRadius,
   getStructureConformationAndRadius,
   CommonSurfaceParams,
-  ensureReasonableResolution,
+  getReasonableResolution,
 } from './common.js';
 import { computeBlobSurface, type BlobSurfaceData } from '@molstar/core/math/geometry/blob-surface';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { SizeTheme } from '@molstar/graphics/theme/size';
-import type { PositionData } from '@molstar/core/math/geometry';
+import { type PositionData, Sphere3D } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
+import type { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { isDebugMode } from '@molstar/core/util/debug';
 
 export const BlobSurfaceCoreParams = {
   blobSize: PD.Numeric(
@@ -124,7 +127,63 @@ export const BlobDensityParams = {
 export const DefaultBlobDensityProps = PD.getDefaultValues(BlobDensityParams);
 export type BlobDensityProps = typeof DefaultBlobDensityProps;
 
-export type BlobDensityData = BlobSurfaceData;
+/** The CPU's blob surface and the largest radius of its atoms (`getBlobSurfaceBoundingSphere`) */
+export type BlobDensityData = BlobSurfaceData & { readonly maxAtomRadius: number };
+
+/**
+ * The reach of blobs of a few atoms past them by `blobSize` (two atoms at +-L: a semi-axis of sqrt(3) L, the
+ * covariance's), measured: sparse units the most, 0.2 of `blobSize` covering all but a few in thousands of surfaces
+ */
+const BlobOvershootPerSize = 0.2;
+
+/**
+ * The bounding sphere of a blob surface by its atoms' boundary `sphere` and the props alone, not its blobs, the same on
+ * the CPU and the GPU: grown by the atoms' largest radius and `radiusOffset` (a blob's semi-axes add their mean), and
+ * by the larger of the overshoot of blobs of a few atoms (`BlobOvershootPerSize`) and a cell of the grid at
+ * `resolution` (the marching cubes' vertices). A heuristic: measured over 7 k surfaces (1crn to 4v6x and 3j3q, the
+ * methods and shapes, `blobSize` 4 to 60, `smoothness` 1 to 3), one surface past it by 0.01 Å; a blob's largest
+ * semi-axis on top of the atoms' sphere instead counted a blob as large as its unit twice
+ */
+export function getBlobSurfaceBoundingSphere(
+  out: Sphere3D,
+  sphere: Sphere3D,
+  maxAtomRadius: number,
+  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset'>,
+  resolution: number,
+) {
+  const margin = Math.max(resolution, BlobOvershootPerSize * props.blobSize);
+  return Sphere3D.expand(out, sphere, maxAtomRadius + props.radiusOffset + margin);
+}
+
+/**
+ * In debug mode, logs where a CPU blob surface's vertices (`vertices`, 3 a vertex) leave its bounding sphere
+ * (`getBlobSurfaceBoundingSphere`, a heuristic): how far, once per distance
+ */
+export function checkBlobSurfaceBoundingSphere(vertices: ArrayLike<number>, vertexCount: number, sphere: Sphere3D) {
+  if (!isDebugMode) return;
+  const { center, radius } = sphere;
+  let max = 0;
+  for (let i = 0; i < vertexCount; ++i) {
+    const d = Math.hypot(vertices[3 * i] - center[0], vertices[3 * i + 1] - center[1], vertices[3 * i + 2] - center[2]);
+    if (d > max) max = d;
+  }
+  if (max > radius) console.warn(`blob surface: a vertex ${(max - radius).toFixed(2)} Å past its bounding sphere`);
+}
+
+/** The largest radius of the atoms of `position` (a place's index without `OrderedSet.getAt` a call each) */
+function getMaxAtomRadius(position: PositionData, radius: (index: number) => number) {
+  const { indices } = position;
+  const count = OrderedSet.size(indices);
+  let max = 0;
+  if (OrderedSet.isInterval(indices)) {
+    const first = OrderedSet.start(indices);
+    for (let t = 0; t < count; ++t) max = Math.max(max, radius(first + t));
+  } else {
+    const array = indices as ArrayLike<number>;
+    for (let t = 0; t < count; ++t) max = Math.max(max, radius(array[t]));
+  }
+  return max;
+}
 
 export function shouldUpdateBlobGeometry(newProps: BlobDensityProps, currentProps: BlobDensityProps) {
   return (
@@ -171,8 +230,53 @@ const BlobRadiusPerSize = 0.5;
  * finer/more detail (and more expensive); `1` disables the bias (pure feature-size model).
  */
 const BlobResolutionScale = 0.5;
-/** Hard ceiling on the adjusted resolution (also re-guarded by box size in `ensureReasonableResolution`). */
+/** Hard ceiling on the adjusted resolution (also re-guarded by box size in `getReasonableResolution`). */
 const BlobMaxResolution = 20;
+
+/** The grid's resolution of a blob surface of `box`: `resolution` adjusted to the blobs' size (`adjustResolution`) */
+export function getBlobSurfaceResolution(box: Box3D, props: BlobDensityProps) {
+  const { blobSize, blobMethod, blobShape, adjustResolution } = props;
+  // the resolution alone, not a copy of the props per unit (the NPC: 94 k units, 0.35 s)
+  const baseResolution = getReasonableResolution(box, props.resolution);
+  if (!adjustResolution) return baseResolution;
+
+  // The incoming resolution is calibrated to resolve atomic-scale features (radius
+  // ~`BlobReferenceRadius`). Blobs are much larger and smoother, so `adjustResolution` coarsens
+  // the grid to keep a roughly constant number of cells per blob feature instead of a needlessly
+  // fine (and expensive) atomic-scale grid.
+
+  // Characteristic radius of a blob feature; `blobSize -> 0` recovers the atomic reference
+  // radius (no coarsening), larger bins grow the feature linearly.
+  const broadRadius = BlobRadiusPerSize * blobSize + BlobReferenceRadius;
+  // Spherical-harmonics of degree `d` express angular detail down to ~`radius / (d/2)`
+  // relative to the ellipsoid's fixed quadratic (degree-2) boundary, so higher degrees
+  // resolve finer features and want a finer grid (less coarsening). Ellipsoid == degree 2.
+  const degree = blobShape.name === 'sphericalHarmonics' ? Math.max(2, blobShape.params.degree) : 2;
+  const featureRadius = broadRadius * (2 / degree);
+  // Grid binning can split a coherent cluster across a bin boundary into smaller fragments
+  // (slightly finer features); clustering merges them into rounder, slightly larger blobs.
+  // Minor secondary effect.
+  const methodFactor = blobMethod.name === 'grid' ? 0.9 : 1;
+  // Scale the atomic-calibrated resolution by the feature-size ratio (biased finer by
+  // `BlobResolutionScale`), but never go finer than the base resolution and never coarser
+  // than the hard cap.
+  return Math.min(
+    Math.max(
+      baseResolution * (featureRadius / BlobReferenceRadius) * methodFactor * BlobResolutionScale,
+      baseResolution,
+    ),
+    BlobMaxResolution,
+  );
+}
+
+/** The passes of the blobs' grouping: `clustering`'s iterations, `emeans`' epochs, none for `grid` */
+export function getBlobClusterIterations({ blobMethod }: BlobDensityProps) {
+  return blobMethod.name === 'clustering'
+    ? blobMethod.params.iterations
+    : blobMethod.name === 'emeans'
+      ? blobMethod.params.epochs
+      : 0;
+}
 
 async function getBlobDensityData(
   ctx: RuntimeContext,
@@ -181,52 +285,19 @@ async function getBlobDensityData(
   radius: (index: number) => number,
   props: BlobDensityProps,
 ): Promise<BlobDensityData> {
-  const { blobSize, blobMethod, blobShape, radiusOffset, smoothness, adjustResolution } = props;
-  const p = ensureReasonableResolution(boundary.box, props);
-
-  // The incoming `p.resolution` is calibrated to resolve atomic-scale features (radius
-  // ~`BlobReferenceRadius`). Blobs are much larger and smoother, so `adjustResolution` coarsens
-  // the grid to keep a roughly constant number of cells per blob feature instead of a needlessly
-  // fine (and expensive) atomic-scale grid.
-  let resolution = p.resolution;
-  if (adjustResolution) {
-    // Characteristic radius of a blob feature; `blobSize -> 0` recovers the atomic reference
-    // radius (no coarsening), larger bins grow the feature linearly.
-    const broadRadius = BlobRadiusPerSize * blobSize + BlobReferenceRadius;
-    // Spherical-harmonics of degree `d` express angular detail down to ~`radius / (d/2)`
-    // relative to the ellipsoid's fixed quadratic (degree-2) boundary, so higher degrees
-    // resolve finer features and want a finer grid (less coarsening). Ellipsoid == degree 2.
-    const degree = blobShape.name === 'sphericalHarmonics' ? Math.max(2, blobShape.params.degree) : 2;
-    const featureRadius = broadRadius * (2 / degree);
-    // Grid binning can split a coherent cluster across a bin boundary into smaller fragments
-    // (slightly finer features); clustering merges them into rounder, slightly larger blobs.
-    // Minor secondary effect.
-    const methodFactor = blobMethod.name === 'grid' ? 0.9 : 1;
-    // Scale the atomic-calibrated resolution by the feature-size ratio (biased finer by
-    // `BlobResolutionScale`), but never go finer than the base resolution and never coarser
-    // than the hard cap.
-    resolution = Math.min(
-      Math.max(p.resolution * (featureRadius / BlobReferenceRadius) * methodFactor * BlobResolutionScale, p.resolution),
-      BlobMaxResolution,
-    );
-  }
-
-  return computeBlobSurface(ctx, position, boundary, radius, {
+  const { blobSize, blobMethod, blobShape, radiusOffset, smoothness } = props;
+  const data = await computeBlobSurface(ctx, position, boundary, radius, {
     blobSize,
     method: blobMethod.name,
-    clusterIterations:
-      blobMethod.name === 'clustering'
-        ? blobMethod.params.iterations
-        : blobMethod.name === 'emeans'
-          ? blobMethod.params.epochs
-          : 0,
+    clusterIterations: getBlobClusterIterations(props),
     shape: blobShape.name === 'sphericalHarmonics' ? 'sh' : 'ellipsoid',
     shDegree: blobShape.name === 'sphericalHarmonics' ? blobShape.params.degree : 0,
     shRegularization: blobShape.name === 'sphericalHarmonics' ? blobShape.params.regularization : 0,
-    resolution,
+    resolution: getBlobSurfaceResolution(boundary.box, props),
     radiusOffset,
     smoothness,
   });
+  return { ...data, maxAtomRadius: getMaxAtomRadius(position, radius) };
 }
 
 export function computeUnitBlobSurface(

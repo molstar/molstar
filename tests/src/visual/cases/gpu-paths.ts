@@ -37,6 +37,8 @@ import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { DrawPass } from '@molstar/graphics/canvas3d/passes/draw';
 import { HiZPass } from '@molstar/graphics/canvas3d/passes/hi-z';
 import { createRenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
+import type { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 
 /**
  * The context as the backend reports support without strict mode: the strict WebGPU backend of the visual tests
@@ -90,16 +92,21 @@ async function checkGpuPaths(graphics: GraphicsContext) {
   ];
 }
 
-/** Vertices per unit (by group count), of indirectly drawn texture meshes the count read back */
+/**
+ * Vertices per unit (by group count): of a merged object (a units representation's) per member, of a surface in the
+ * vertex arena the count read back (`ArenaSurface.readCount`)
+ */
 function unitVertexCounts(repr: Representation.Any) {
   const counts = new Map<number, number>();
-  for (const { values } of repr.renderObjects) {
+  const objects = repr.renderObjects.flatMap((o) => (isMergedRenderObject(o) ? getMergedMembers(o) : [o]));
+  for (const { values } of objects) {
     const v = values as unknown as {
       drawCount: { ref: { value: number } };
       uGroupCount: { ref: { value: number } };
-      meta?: { ref: { value: { readVertexCount?: number } } };
+      meta?: { ref: { value: { arena?: ArenaSurface } | undefined } };
     };
-    counts.set(v.uGroupCount.ref.value, v.meta?.ref.value.readVertexCount ?? v.drawCount.ref.value);
+    const arena = v.meta?.ref.value?.arena;
+    counts.set(v.uGroupCount.ref.value, arena?.active.ref.value ? arena.readCount! : v.drawCount.ref.value);
   }
   return counts;
 }

@@ -91,17 +91,30 @@ export function createEmptyOverpaint(overpaintData?: OverpaintData): OverpaintDa
     ValueCell.update(overpaintData.tOverpaint, emptyOverpaintTexture);
     return overpaintData;
   } else {
-    return {
-      tOverpaint: ValueCell.create(emptyOverpaintTexture),
-      dOverpaint: ValueCell.create(false),
-
-      tOverpaintGrid: ValueCell.create(NoLayerGrid.texture),
-      uOverpaintGridDim: ValueCell.create(NoLayerGrid.dim),
-      uOverpaintGridTexDim: ValueCell.create(NoLayerGrid.texDim),
-      uOverpaintGridTransform: ValueCell.create(NoLayerGrid.transform),
-      overpaintType: ValueCell.create<string>('groupInstance'),
-      dOverpaintType: ValueCell.create(getLayerTypeDefine('groupInstance')),
-      uOverpaintStrength: ValueCell.create(1),
-    };
+    return { ...createEmptyOverpaintMember(), ...createEmptyOverpaintShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptyOverpaintMember() {
+  return {
+    tOverpaint: ValueCell.create(emptyOverpaintTexture),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptyOverpaint`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptyOverpaintShared() {
+  return {
+    dOverpaint: ValueCell.create(false),
+    tOverpaintGrid: ValueCell.create(NoLayerGrid.texture),
+    uOverpaintGridDim: ValueCell.create(NoLayerGrid.dim),
+    uOverpaintGridTexDim: ValueCell.create(NoLayerGrid.texDim),
+    uOverpaintGridTransform: ValueCell.create(NoLayerGrid.transform),
+    overpaintType: ValueCell.create<string>('groupInstance'),
+    dOverpaintType: ValueCell.create(getLayerTypeDefine('groupInstance')),
+    uOverpaintStrength: ValueCell.create(1),
+  };
 }

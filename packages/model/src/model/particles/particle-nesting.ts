@@ -33,6 +33,13 @@ import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 /** A template's own particles' targets are leaves: a template places no template (two levels) */
 export const MaxNestingDepth = 1;
 
+/**
+ * The most instances a list expands to (`flatten`): a flattened list's particles are int32 indices (a `Particle.Loci`'s
+ * `OrderedSet`, its intervals two int32s, `IntTuple`); a list past it refused before anything is allocated, whatever
+ * an array may hold
+ */
+export const MaxExpandedCount = 2 ** 31 - 1;
+
 /** An expanded instance: its particle of the top list, and its particle of that one's template (0 for a leaf) */
 export interface ParticlePath {
   top: number;
@@ -643,8 +650,8 @@ export namespace ParticleNesting {
     if (!hasTemplates(list)) return list;
     const cached = list._propertyData[FlattenDescriptor.name] as ParticleList | undefined;
     if (cached) return cached;
-    // its arrays past what memory or an array holds (a grid of copies' hundreds of millions): said so, not a bare
-    // allocation failure
+    // its arrays past what memory holds below `MaxExpandedCount` (a grid of copies' hundreds of millions): said so, not
+    // a bare allocation failure
     try {
       return flattenList(list);
     } catch (e) {
@@ -661,6 +668,12 @@ export namespace ParticleNesting {
     // every copy's particles: its templates' read (not by range: `Particle.DeferredParticles`)
     for (const t of getIdSpace(list).moves.keys()) Particle.assertRead(t, 'flattening a list with templates');
     const { count: n } = getExpansion(list);
+    // past the indices, refused before its arrays (an array that large may be allocated, lazily, and filled for minutes)
+    if (n > MaxExpandedCount) {
+      throw new Error(
+        `particle list '${list.label}': its ${n.toLocaleString('en')} particles flattened are too many (at most ${MaxExpandedCount.toLocaleString('en')})`,
+      );
+    }
     const count = list.count;
 
     const ids = getIdSpace(list);

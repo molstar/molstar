@@ -16,7 +16,7 @@ const SampledHeadroom = 1.2;
 
 /**
  * Vertex count of the marching cubes isosurface of `data` at `isoLevel`, unindexed (three per triangle, as the compute
- * extraction writes, see `computeChunkedIsosurface`): the triangles of the cells (`TriTable`, corners at or below
+ * extraction writes, see `extractArenaIsosurface`): the triangles of the cells (`TriTable`, corners at or below
  * `isoLevel` as the compute kernels' `cubeCase`). Exact for grids up to `MaxCells` cells; larger ones visit every n-th slice of cells
  * along z, scaled, with headroom. `dim` is the grid's point count per axis, `strides` the data offsets of a step along
  * each axis, `dataDim` the data's point count per axis where the grid wraps around it (periodic volumes, the grid one

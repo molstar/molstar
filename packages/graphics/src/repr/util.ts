@@ -81,7 +81,6 @@ export interface QualityProps {
   linearSegments: number;
   resolution: number;
   imageResolution: number;
-  probePositions: number;
   doubleSided: boolean;
   xrayShaded: boolean | 'inverted';
   alpha: number;
@@ -184,6 +183,18 @@ function getRootVolume(structure: Structure) {
   return Box3D.volume(structure.root.boundary.box);
 }
 
+/** Volume per element of a densely packed structure with its solvent (proteins about 20 Å³ an atom, half a cell solvent) */
+const DenseElementVolume = 40;
+
+/**
+ * The volume `structure`'s elements fill packed densely, a coarse-grained structure's elements as many atoms
+ * (`coarseGrainedFactor`): an upper bound of the volume its content needs, from its element count alone
+ */
+function getDenseVolume(structure: Structure) {
+  const coarse = structure.isCoarseGrained || structure.isCoarse ? DefaultQualityThresholds.coarseGrainedFactor : 1;
+  return structure.elementCount * DenseElementVolume * coarse;
+}
+
 function getParticleListVolume(particles: ParticleList) {
   return particles.cell?.volume ?? Box3D.volume(Particle.getBoundary(particles).box);
 }
@@ -195,14 +206,16 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
   let linearSegments = defaults(props.linearSegments, 8);
   let resolution = defaults(props.resolution, 2);
   let imageResolution = defaults(props.imageResolution, 1);
-  let probePositions = defaults(props.probePositions, 12);
   let doubleSided = defaults(props.doubleSided, true);
 
   let volume = 0;
+  /** a structure's own volume, looked up only where needed (`getRootVolume`) */
+  let rootVolume: (() => number) | undefined;
   if (quality === 'auto') {
     if (data instanceof Structure) {
       quality = getStructureQuality(data.root);
-      volume = getRootVolume(data);
+      volume = getDenseVolume(data.root);
+      rootVolume = () => getRootVolume(data);
     } else if (Volume.is(data)) {
       const [x, y, z] = data.grid.cells.space.dimensions;
       volume = x * y * z;
@@ -226,7 +239,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 18;
         resolution = 0.1;
         imageResolution = 0.01;
-        probePositions = 72;
         doubleSided = true;
         break;
       case QualityLevel.Higher:
@@ -235,7 +247,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 14;
         resolution = 0.3;
         imageResolution = 0.05;
-        probePositions = 48;
         doubleSided = true;
         break;
       case QualityLevel.High:
@@ -244,7 +255,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 10;
         resolution = 0.5;
         imageResolution = 0.1;
-        probePositions = 36;
         doubleSided = true;
         break;
       case QualityLevel.Medium:
@@ -253,7 +263,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 8;
         resolution = 0.8;
         imageResolution = 0.2;
-        probePositions = 24;
         doubleSided = true;
         break;
       case QualityLevel.Low:
@@ -262,7 +271,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 3;
         resolution = 1.3;
         imageResolution = 0.4;
-        probePositions = 24;
         doubleSided = false;
         break;
       case QualityLevel.Lower:
@@ -271,7 +279,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 2;
         resolution = 3;
         imageResolution = 0.7;
-        probePositions = 12;
         doubleSided = false;
         break;
       case QualityLevel.Lowest:
@@ -280,7 +287,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
         linearSegments = 1;
         resolution = 8;
         imageResolution = 1;
-        probePositions = 12;
         doubleSided = false;
         break;
     }
@@ -288,6 +294,10 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
 
   // max resolution based on volume (for 'auto' quality)
   if (volume > 0) {
+    // a structure's: the root's own volume only where its atoms' dense volume could clamp (nearly never: its
+    // boundary is costly without a cell), the smaller of the two (a sparse structure, e.g. a simulation box of
+    // molecules with its solvent removed, clamped by what it holds, not its extent)
+    if (rootVolume && volume / 300_000_000 > resolution) volume = Math.min(volume, rootVolume());
     resolution = Math.max(resolution, volume / 300_000_000);
     resolution = Math.min(resolution, 20);
   }
@@ -302,7 +312,6 @@ export function getQualityProps(props: Partial<QualityProps>, data?: any) {
     linearSegments,
     resolution,
     imageResolution,
-    probePositions,
     doubleSided,
   };
 }

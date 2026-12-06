@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import fs from 'node:fs';
@@ -72,7 +73,7 @@ describe('unit molecular surface', () => {
       expect(positions[0].x.length).toBe(unit.elements.length);
       fields.push(`${hash(density.field.space.dimensions)} ${hash(density.field.data)} ${hash(density.idField.data)}`);
     }
-    // the fields as before (pinned on the model-sized arrays: the same hashes)
-    expect(fields).toEqual(['ffcb98b3 377ad67b ea0c6c59', '738ddfb2 3f3bf7ea 65de0692']);
+    // the fields as before (pinned on the per-unit arrays with the exact field; the model-sized ones gave the same)
+    expect(fields).toEqual(['ffcb98b3 4dd0e3c2 67fe643f', '738ddfb2 479b6d8e e317fd32']);
   });
 });

@@ -38,9 +38,9 @@
     replaced the state the presets' protein was in, an autoplaying document kept replacing it; the protein loaded
     again after it, playback stopped, `getStructureRef` failing where its structure is gone);
   - fixed: `shaders/mvs` on WebGPU failed once in six runs, a buffer of the isosurface vertex arena used in a submit
-    after it was destroyed: the readback of a chunked surface (`readChunkedVertices`, for position iterators and
+    after it was destroyed: the readback of a chunked surface (`readArenaVertices`, for position iterators and
     export) took the arena's buffer before awaiting its table, another extraction grew the arena meanwhile (its buffer
-    replaced and destroyed); it asks for the buffer after the table now (`webgpu-isosurface-chunks.test.ts`, the arena
+    replaced and destroyed); it asks for the buffer after the table now (`webgpu-arena-isosurface.test.ts`, the arena
     grown during the table's readback);
   - fixed: the precompile list of a MolViewSpec volume failed (`clip: undefined` in its params overwrote the default;
     an undefined param is the default now, `plugin/core/src/state/_test/precompile.test.ts`);

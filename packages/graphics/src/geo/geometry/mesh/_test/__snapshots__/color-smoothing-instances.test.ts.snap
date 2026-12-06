@@ -3,21 +3,21 @@
 exports[`mesh layer smoothing on instances > smooths color reaching some instances as when every instance is splatted 1`] = `
 {
   "every instance 1.2/3": {
-    "cpu": "vertexInstance 640a9e23 67cb6021 a47e6cc2 b1f5ccef 5294c150 4498de67 9e000137 417d490d",
+    "cpu": "vertexInstance b77a8902 7dc42eeb 5b9ce64 19c5cbb1 92d3c65d 271b5c97 7ea11b55 c5e80bce",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:13b4c3c",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:f16a661",
     "gridZero": false,
   },
   "first instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 6f4e2ac6 0 10e8bf49 0 0 0 9f9cd9f2 0",
+    "cpu": "vertexInstance 2ac8b42d 0 ae0f3e97 0 0 0 7fd72d5 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:9bb7b1cc",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:8d7f50e",
     "gridZero": false,
   },
   "first instance, some groups 1.2/3": {
-    "cpu": "vertexInstance b10b10be 0 a217efca 0 0 0 b6eafcc4 0",
+    "cpu": "vertexInstance 62cb96d6 0 8c24272a 0 0 0 5d3bf966 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:eb46d023",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:e1ffc1f8",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -27,21 +27,21 @@ exports[`mesh layer smoothing on instances > smooths color reaching some instanc
     "gridZero": true,
   },
   "one instance 0.8/2": {
-    "cpu": "vertexInstance 0 e779b0ac 0 c429011d a8910d33 0 0 0",
+    "cpu": "vertexInstance 0 b1873cef 0 46ffe31d c61d3020 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:fc1dcd3f",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:c1856bc5",
     "gridZero": false,
   },
   "one instance 1.2/3": {
-    "cpu": "vertexInstance 0 5baea8c8 0 c41439a 7ed3ff9b 0 0 0",
+    "cpu": "vertexInstance 0 a243e46 0 2724a96d 874408bf 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:471f9bdc",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:8cc9d73b",
     "gridZero": false,
   },
   "two instances 1.2/3": {
-    "cpu": "vertexInstance 48d858d6 58c8b5aa 0 431adaea 7ef1fdd9 7f63837 27e295a3 480682b1",
+    "cpu": "vertexInstance d8bd0ded b7b14068 0 d91ebedc d2752831 37d49e33 c902b8e7 abe304fa",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:263d3013",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:21cc2078",
     "gridZero": false,
   },
 }
@@ -50,21 +50,21 @@ exports[`mesh layer smoothing on instances > smooths color reaching some instanc
 exports[`mesh layer smoothing on instances > smooths emissive reaching some instances as when every instance is splatted 1`] = `
 {
   "every instance 1.2/3": {
-    "cpu": "vertexInstance 470a11e5 8766247a 3266af7 f3d20c1a dce63dc2 a942703b 48e5c959 e7cb23a4",
+    "cpu": "vertexInstance f2c27ee0 e2732bae a6aa0992 ff42628d 5b0db27c c6532626 b63cbd07 db1c0e8",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:1aa8427d",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:5861d9d5",
     "gridZero": false,
   },
   "first instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 8853a55b 0 ae78533d 0 0 0 8c98c70a 0",
+    "cpu": "vertexInstance 69e56b1b 0 467f3eb5 0 0 0 e0feebdd 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1b0a0de9",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:414cebf9",
     "gridZero": false,
   },
   "first instance, some groups 1.2/3": {
-    "cpu": "vertexInstance c5e8093d 0 61c6eb7e 0 0 0 48908be4 0",
+    "cpu": "vertexInstance 468edc6d 0 50a234fe 0 0 0 7f1d5d7c 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:fd9e56d8",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:198ec417",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -74,21 +74,21 @@ exports[`mesh layer smoothing on instances > smooths emissive reaching some inst
     "gridZero": true,
   },
   "one instance 0.8/2": {
-    "cpu": "vertexInstance 0 b2a33ceb 0 85b2b8d1 cfa3c8c2 0 0 0",
+    "cpu": "vertexInstance 0 181617f8 0 5ed55ce d5aa7187 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1eb797c1",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1b7ce8a6",
     "gridZero": false,
   },
   "one instance 1.2/3": {
-    "cpu": "vertexInstance 0 55936348 0 2a2e8178 d1f290e0 0 0 0",
+    "cpu": "vertexInstance 0 5f03468b 0 ff82f213 b4032851 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:bd685c0d",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:ef4169f7",
     "gridZero": false,
   },
   "two instances 1.2/3": {
-    "cpu": "vertexInstance 42a7c366 8a0aec2d 0 8b8ef3ae 45bb1cb 65e4b8ee 341462ba 24f2d375",
+    "cpu": "vertexInstance 8043488a ef43d6b9 0 b56944db d0c96640 785163f3 834504d2 d7644e46",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:81449218",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:b6c75472",
     "gridZero": false,
   },
 }
@@ -97,21 +97,21 @@ exports[`mesh layer smoothing on instances > smooths emissive reaching some inst
 exports[`mesh layer smoothing on instances > smooths overpaint reaching some instances as when every instance is splatted 1`] = `
 {
   "every instance 1.2/3": {
-    "cpu": "vertexInstance 640a9e23 67cb6021 a47e6cc2 b1f5ccef 5294c150 4498de67 9e000137 417d490d",
+    "cpu": "vertexInstance b77a8902 7dc42eeb 5b9ce64 19c5cbb1 92d3c65d 271b5c97 7ea11b55 c5e80bce",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:13b4c3c",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:f16a661",
     "gridZero": false,
   },
   "first instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 6f4e2ac6 0 10e8bf49 0 0 0 9f9cd9f2 0",
+    "cpu": "vertexInstance 2ac8b42d 0 ae0f3e97 0 0 0 7fd72d5 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:9bb7b1cc",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:8d7f50e",
     "gridZero": false,
   },
   "first instance, some groups 1.2/3": {
-    "cpu": "vertexInstance b10b10be 0 a217efca 0 0 0 b6eafcc4 0",
+    "cpu": "vertexInstance 62cb96d6 0 8c24272a 0 0 0 5d3bf966 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:eb46d023",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:e1ffc1f8",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -121,21 +121,21 @@ exports[`mesh layer smoothing on instances > smooths overpaint reaching some ins
     "gridZero": true,
   },
   "one instance 0.8/2": {
-    "cpu": "vertexInstance 0 e779b0ac 0 c429011d a8910d33 0 0 0",
+    "cpu": "vertexInstance 0 b1873cef 0 46ffe31d c61d3020 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:fc1dcd3f",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:c1856bc5",
     "gridZero": false,
   },
   "one instance 1.2/3": {
-    "cpu": "vertexInstance 0 5baea8c8 0 c41439a 7ed3ff9b 0 0 0",
+    "cpu": "vertexInstance 0 a243e46 0 2724a96d 874408bf 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:471f9bdc",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:8cc9d73b",
     "gridZero": false,
   },
   "two instances 1.2/3": {
-    "cpu": "vertexInstance 48d858d6 58c8b5aa 0 431adaea 7ef1fdd9 7f63837 27e295a3 480682b1",
+    "cpu": "vertexInstance d8bd0ded b7b14068 0 d91ebedc d2752831 37d49e33 c902b8e7 abe304fa",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:263d3013",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:21cc2078",
     "gridZero": false,
   },
 }
@@ -144,21 +144,21 @@ exports[`mesh layer smoothing on instances > smooths overpaint reaching some ins
 exports[`mesh layer smoothing on instances > smooths substance reaching some instances as when every instance is splatted 1`] = `
 {
   "every instance 1.2/3": {
-    "cpu": "vertexInstance 640a9e23 67cb6021 a47e6cc2 b1f5ccef 5294c150 4498de67 9e000137 417d490d",
+    "cpu": "vertexInstance b77a8902 7dc42eeb 5b9ce64 19c5cbb1 92d3c65d 271b5c97 7ea11b55 c5e80bce",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:13b4c3c",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:f16a661",
     "gridZero": false,
   },
   "first instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 6f4e2ac6 0 10e8bf49 0 0 0 9f9cd9f2 0",
+    "cpu": "vertexInstance 2ac8b42d 0 ae0f3e97 0 0 0 7fd72d5 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:9bb7b1cc",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:8d7f50e",
     "gridZero": false,
   },
   "first instance, some groups 1.2/3": {
-    "cpu": "vertexInstance b10b10be 0 a217efca 0 0 0 b6eafcc4 0",
+    "cpu": "vertexInstance 62cb96d6 0 8c24272a 0 0 0 5d3bf966 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:eb46d023",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:e1ffc1f8",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -168,21 +168,21 @@ exports[`mesh layer smoothing on instances > smooths substance reaching some ins
     "gridZero": true,
   },
   "one instance 0.8/2": {
-    "cpu": "vertexInstance 0 e779b0ac 0 c429011d a8910d33 0 0 0",
+    "cpu": "vertexInstance 0 b1873cef 0 46ffe31d c61d3020 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:fc1dcd3f",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:c1856bc5",
     "gridZero": false,
   },
   "one instance 1.2/3": {
-    "cpu": "vertexInstance 0 5baea8c8 0 c41439a 7ed3ff9b 0 0 0",
+    "cpu": "vertexInstance 0 a243e46 0 2724a96d 874408bf 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:471f9bdc",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:8cc9d73b",
     "gridZero": false,
   },
   "two instances 1.2/3": {
-    "cpu": "vertexInstance 48d858d6 58c8b5aa 0 431adaea 7ef1fdd9 7f63837 27e295a3 480682b1",
+    "cpu": "vertexInstance d8bd0ded b7b14068 0 d91ebedc d2752831 37d49e33 c902b8e7 abe304fa",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:263d3013",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:21cc2078",
     "gridZero": false,
   },
 }
@@ -191,21 +191,21 @@ exports[`mesh layer smoothing on instances > smooths substance reaching some ins
 exports[`mesh layer smoothing on instances > smooths transparency reaching some instances as when every instance is splatted 1`] = `
 {
   "every instance 1.2/3": {
-    "cpu": "vertexInstance 470a11e5 8766247a 3266af7 f3d20c1a dce63dc2 a942703b 48e5c959 e7cb23a4",
+    "cpu": "vertexInstance f2c27ee0 e2732bae a6aa0992 ff42628d 5b0db27c c6532626 b63cbd07 db1c0e8",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:1aa8427d",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:5861d9d5",
     "gridZero": false,
   },
   "first instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 8853a55b 0 ae78533d 0 0 0 8c98c70a 0",
+    "cpu": "vertexInstance 69e56b1b 0 467f3eb5 0 0 0 e0feebdd 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1b0a0de9",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:414cebf9",
     "gridZero": false,
   },
   "first instance, some groups 1.2/3": {
-    "cpu": "vertexInstance c5e8093d 0 61c6eb7e 0 0 0 48908be4 0",
+    "cpu": "vertexInstance 468edc6d 0 50a234fe 0 0 0 7f1d5d7c 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:fd9e56d8",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:198ec417",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -215,21 +215,21 @@ exports[`mesh layer smoothing on instances > smooths transparency reaching some 
     "gridZero": true,
   },
   "one instance 0.8/2": {
-    "cpu": "vertexInstance 0 b2a33ceb 0 85b2b8d1 cfa3c8c2 0 0 0",
+    "cpu": "vertexInstance 0 181617f8 0 5ed55ce d5aa7187 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1eb797c1",
+    "gpu": "volumeInstance 158x99x135 1896x1188 -16.4710,-14.6610,-14.2160,1.2500 grid:1b7ce8a6",
     "gridZero": false,
   },
   "one instance 1.2/3": {
-    "cpu": "vertexInstance 0 55936348 0 2a2e8178 d1f290e0 0 0 0",
+    "cpu": "vertexInstance 0 5f03468b 0 ff82f213 b4032851 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:bd685c0d",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:ef4169f7",
     "gridZero": false,
   },
   "two instances 1.2/3": {
-    "cpu": "vertexInstance 42a7c366 8a0aec2d 0 8b8ef3ae 45bb1cb 65e4b8ee 341462ba 24f2d375",
+    "cpu": "vertexInstance 8043488a ef43d6b9 0 b56944db d0c96640 785163f3 834504d2 d7644e46",
     "cpuZero": false,
-    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:81449218",
+    "gpu": "volumeInstance 107x68x92 963x748 -17.2710,-15.4610,-15.0160,0.8333 grid:b6c75472",
     "gridZero": false,
   },
 }
@@ -238,21 +238,21 @@ exports[`mesh layer smoothing on instances > smooths transparency reaching some 
 exports[`mesh layer smoothing on reordered and clipped instances, odd groups > smooths as when every instance is splatted 1`] = `
 {
   "clipped sphere, a lone instance": {
-    "cpu": "vertexInstance 0 0 0 0 fb396324 0",
+    "cpu": "vertexInstance 0 0 0 0 eca4fb00 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 92x112x110 2024x560 -13.2703,3.7135,-80.7086,0.8333 grid:732fb21e",
+    "gpu": "volumeInstance 92x112x110 2024x560 -13.2703,3.7135,-80.7086,0.8333 grid:3b033be7",
     "gridZero": false,
   },
   "clipped sphere, a pair": {
-    "cpu": "vertexInstance 15e88a4a 60e2a00c 0 0 0 0",
+    "cpu": "vertexInstance 1262f932 790a3abf 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 92x112x110 2024x560 -13.2703,3.7135,-80.7086,0.8333 grid:e02d314",
+    "gpu": "volumeInstance 92x112x110 2024x560 -13.2703,3.7135,-80.7086,0.8333 grid:be31c9e7",
     "gridZero": false,
   },
   "group type": {
-    "cpu": "vertex f49eff66",
+    "cpu": "vertex 591be234",
     "cpuZero": false,
-    "gpu": "volume 40x36x48 480x144 -5.7840,-1.2740,-1.7240,0.8333 grid:9ece18c5",
+    "gpu": "volume 40x36x48 480x144 -5.7840,-1.2740,-1.7240,0.8333 grid:bb22ec30",
     "gridZero": false,
   },
   "group type, nothing": {
@@ -262,21 +262,21 @@ exports[`mesh layer smoothing on reordered and clipped instances, odd groups > s
     "gridZero": true,
   },
   "groups out of range": {
-    "cpu": "vertexInstance 0 0 0 0 5f6d7f10 0",
+    "cpu": "vertexInstance 0 0 0 0 63fd2f 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:fcc7f89c",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:baf9056",
     "gridZero": false,
   },
   "reordered, a lone instance": {
-    "cpu": "vertexInstance 0 0 0 0 5f6d7f10 0",
+    "cpu": "vertexInstance 0 0 0 0 63fd2f 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:fcc7f89c",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:baf9056",
     "gridZero": false,
   },
   "reordered, a pair": {
-    "cpu": "vertexInstance e5be5b43 f02e803d 0 0 0 0",
+    "cpu": "vertexInstance cb17224a 8cf17b98 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:2c0e9c4a",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:e462229a",
     "gridZero": false,
   },
 }
@@ -285,15 +285,15 @@ exports[`mesh layer smoothing on reordered and clipped instances, odd groups > s
 exports[`mesh layer smoothing on spread instances > smooths emissive reaching some instances as when every instance is splatted 1`] = `
 {
   "a lone instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 0 0 0 0 1c512c36 0",
+    "cpu": "vertexInstance 0 0 0 0 9d038d9c 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1d1714ba",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:f905adf6",
     "gridZero": false,
   },
   "a lone instance, some groups 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 c200e16c 0",
+    "cpu": "vertexInstance 0 0 0 0 d8b25643 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:70dc799c",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:35824ca4",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -303,27 +303,27 @@ exports[`mesh layer smoothing on spread instances > smooths emissive reaching so
     "gridZero": true,
   },
   "one instance with a neighbour 0.8/2": {
-    "cpu": "vertexInstance deaec3b6 b257aea4 0 0 0 0",
+    "cpu": "vertexInstance 6a9c8f84 18b9de5e 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1b6b226f",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:5d2fcf12",
     "gridZero": false,
   },
   "one instance with a neighbour 1.2/3": {
-    "cpu": "vertexInstance e5be5b43 f02e803d 0 0 0 0",
+    "cpu": "vertexInstance cb17224a 8cf17b98 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:2c0e9c4a",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:e462229a",
     "gridZero": false,
   },
   "the rotated instance 1.2/3": {
-    "cpu": "vertexInstance 0 0 848a9d88 35ac170c 0 0",
+    "cpu": "vertexInstance 0 0 3eb4e220 97b5ed07 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:157cbd7f",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:f515e90a",
     "gridZero": false,
   },
   "two lone instances 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 2dedf1a1 234b973c",
+    "cpu": "vertexInstance 0 0 0 0 abc0d145 b11eeefe",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:a4473410",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:4a1830ef",
     "gridZero": false,
   },
 }
@@ -332,15 +332,15 @@ exports[`mesh layer smoothing on spread instances > smooths emissive reaching so
 exports[`mesh layer smoothing on spread instances > smooths overpaint reaching some instances as when every instance is splatted 1`] = `
 {
   "a lone instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 0 0 0 0 b05cca0e 0",
+    "cpu": "vertexInstance 0 0 0 0 7dea784a 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:bda7a817",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:22893a92",
     "gridZero": false,
   },
   "a lone instance, some groups 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 e54f387f 0",
+    "cpu": "vertexInstance 0 0 0 0 12b9353 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:d03a9328",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:bcdb964d",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -350,27 +350,27 @@ exports[`mesh layer smoothing on spread instances > smooths overpaint reaching s
     "gridZero": true,
   },
   "one instance with a neighbour 0.8/2": {
-    "cpu": "vertexInstance 3306bd7b b413e224 0 0 0 0",
+    "cpu": "vertexInstance ed71a70b 78d5068e 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1b48e0f8",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:cfa68352",
     "gridZero": false,
   },
   "one instance with a neighbour 1.2/3": {
-    "cpu": "vertexInstance 49239be a055c4c4 0 0 0 0",
+    "cpu": "vertexInstance c8692bae 8a9ee1c8 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:4c90ee87",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:f609ca4f",
     "gridZero": false,
   },
   "the rotated instance 1.2/3": {
-    "cpu": "vertexInstance 0 0 779b9639 6ec4070a 0 0",
+    "cpu": "vertexInstance 0 0 a3194aa2 8148a002 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:39630a4f",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:29b42ac8",
     "gridZero": false,
   },
   "two lone instances 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 5f6d7f10 28684f",
+    "cpu": "vertexInstance 0 0 0 0 63fd2f eb45fece",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:fe5338ff",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:85c01ee",
     "gridZero": false,
   },
 }
@@ -379,15 +379,15 @@ exports[`mesh layer smoothing on spread instances > smooths overpaint reaching s
 exports[`mesh layer smoothing on spread instances > smooths substance reaching some instances as when every instance is splatted 1`] = `
 {
   "a lone instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 0 0 0 0 b05cca0e 0",
+    "cpu": "vertexInstance 0 0 0 0 7dea784a 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:bda7a817",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:22893a92",
     "gridZero": false,
   },
   "a lone instance, some groups 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 e54f387f 0",
+    "cpu": "vertexInstance 0 0 0 0 12b9353 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:d03a9328",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:bcdb964d",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -397,27 +397,27 @@ exports[`mesh layer smoothing on spread instances > smooths substance reaching s
     "gridZero": true,
   },
   "one instance with a neighbour 0.8/2": {
-    "cpu": "vertexInstance 3306bd7b b413e224 0 0 0 0",
+    "cpu": "vertexInstance ed71a70b 78d5068e 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1b48e0f8",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:cfa68352",
     "gridZero": false,
   },
   "one instance with a neighbour 1.2/3": {
-    "cpu": "vertexInstance 49239be a055c4c4 0 0 0 0",
+    "cpu": "vertexInstance c8692bae 8a9ee1c8 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:4c90ee87",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:f609ca4f",
     "gridZero": false,
   },
   "the rotated instance 1.2/3": {
-    "cpu": "vertexInstance 0 0 779b9639 6ec4070a 0 0",
+    "cpu": "vertexInstance 0 0 a3194aa2 8148a002 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:39630a4f",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:29b42ac8",
     "gridZero": false,
   },
   "two lone instances 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 5f6d7f10 28684f",
+    "cpu": "vertexInstance 0 0 0 0 63fd2f eb45fece",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:fe5338ff",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:85c01ee",
     "gridZero": false,
   },
 }
@@ -426,15 +426,15 @@ exports[`mesh layer smoothing on spread instances > smooths substance reaching s
 exports[`mesh layer smoothing on spread instances > smooths transparency reaching some instances as when every instance is splatted 1`] = `
 {
   "a lone instance, some groups 0.8/2": {
-    "cpu": "vertexInstance 0 0 0 0 1c512c36 0",
+    "cpu": "vertexInstance 0 0 0 0 9d038d9c 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1d1714ba",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:f905adf6",
     "gridZero": false,
   },
   "a lone instance, some groups 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 c200e16c 0",
+    "cpu": "vertexInstance 0 0 0 0 d8b25643 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:70dc799c",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:35824ca4",
     "gridZero": false,
   },
   "none 1.2/3": {
@@ -444,27 +444,27 @@ exports[`mesh layer smoothing on spread instances > smooths transparency reachin
     "gridZero": true,
   },
   "one instance with a neighbour 0.8/2": {
-    "cpu": "vertexInstance deaec3b6 b257aea4 0 0 0 0",
+    "cpu": "vertexInstance 6a9c8f84 18b9de5e 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:1b6b226f",
+    "gpu": "volumeInstance 143x177x189 4004x1239 -13.4410,-0.4740,-90.9240,1.2500 grid:5d2fcf12",
     "gridZero": false,
   },
   "one instance with a neighbour 1.2/3": {
-    "cpu": "vertexInstance e5be5b43 f02e803d 0 0 0 0",
+    "cpu": "vertexInstance cb17224a 8cf17b98 0 0 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:2c0e9c4a",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:e462229a",
     "gridZero": false,
   },
   "the rotated instance 1.2/3": {
-    "cpu": "vertexInstance 0 0 848a9d88 35ac170c 0 0",
+    "cpu": "vertexInstance 0 0 3eb4e220 97b5ed07 0 0",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:157cbd7f",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:f515e90a",
     "gridZero": false,
   },
   "two lone instances 1.2/3": {
-    "cpu": "vertexInstance 0 0 0 0 2dedf1a1 234b973c",
+    "cpu": "vertexInstance 0 0 0 0 abc0d145 b11eeefe",
     "cpuZero": false,
-    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:a4473410",
+    "gpu": "volumeInstance 97x120x128 2037x840 -14.2410,-1.2740,-91.7240,0.8333 grid:4a1830ef",
     "gridZero": false,
   },
 }

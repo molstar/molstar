@@ -36,9 +36,12 @@ export const DefaultBlobSurfaceProps = {
 };
 export type BlobSurfaceProps = typeof DefaultBlobSurfaceProps;
 
+/** `emeans`' batches an epoch (`eMeans3D`'s `batches`), the GPU's alike: see `groupAtomsByClustering` */
+export const BlobEMeansBatches = 8;
+
 export type BlobSurfaceData = { radiusFactor: number } & DensityData;
 
-interface EllipsoidBlob {
+export interface EllipsoidBlob {
   kind: 'ellipsoid';
   center: Vec3;
   /** orthonormal local axis directions */
@@ -53,7 +56,7 @@ interface EllipsoidBlob {
   atomId: number;
 }
 
-interface SHBlob {
+export interface SHBlob {
   kind: 'sh';
   center: Vec3;
   /** max supported degree of the fitted real spherical-harmonics radial boundary `R(theta, phi)` */
@@ -69,7 +72,7 @@ interface SHBlob {
 /** margin applied over the largest observed per-atom target radius when clamping/padding an SH blob's `R(theta, phi)` */
 const SH_OVERSHOOT_CLAMP = 1.25;
 
-type Blob = EllipsoidBlob | SHBlob;
+export type Blob = EllipsoidBlob | SHBlob;
 
 function blobMaxExtent(blob: Blob) {
   return blob.kind === 'ellipsoid' ? Math.max(blob.a0, blob.a1, blob.a2) : blob.maxR;
@@ -122,9 +125,14 @@ function groupsOfAssignment(assignment: Int32Array, k: number): AtomGroup[] {
  * Groups atoms into spatial clusters by k-means (`kMeans3D`) or e-means (`eMeans3D`), seeded from
  * `groupAtomsByGrid`'s bins (both the cluster count `k` and well-spread initial centres, for
  * free). Softens the grid method's split of atoms near a bin boundary, at the cost of
- * `iterations` passes over the atoms (Lloyd iterations for `clustering`, epochs for `emeans`,
- * each about 1.3x an iteration; 2 epochs come within 1-3% of the best clustering, see
- * `eMeans3D`). The centre grid's cell is `blobSize`, about the centres' spacing.
+ * `iterations` passes over the atoms (Lloyd iterations for `clustering`, epochs for `emeans`).
+ * The centre grid's cell is `blobSize`, about the centres' spacing. Neither reseeds nor revives an
+ * emptied cluster (it keeps its centre and makes no blob), and `emeans` takes 8 batches an epoch:
+ * as the GPU computes them, where a batch costs about a Lloyd pass whatever its size (an epoch of
+ * 8 batches is 2-5 passes; `eMeans3D`'s 32 would be 6-24). Measured on 3j3q, 4v6x and 1m4x as
+ * one grid, in mean squared distance to the centres: two epochs of 8 batches match about 8
+ * Lloyd passes at `blobSize` 30 and 10 at 8, three better than 50 at 8 (32 batches: 18, 3); no
+ * revival costs under 0.1% from `blobSize` 8, 0.6-1.5% at 4.
  */
 async function groupAtomsByClustering(
   ctx: RuntimeContext,
@@ -148,8 +156,14 @@ async function groupAtomsByClustering(
   const options = { cellSize: blobSize, initialAssignment };
   const { assignment, k } =
     method === 'emeans'
-      ? await eMeans3D(ctx, position, seeds, { ...options, epochs: iterations })
-      : await kMeans3D(ctx, position, seeds, { ...options, iterations });
+      ? await eMeans3D(ctx, position, seeds, {
+          ...options,
+          epochs: iterations,
+          batches: BlobEMeansBatches,
+          reviveFraction: 0,
+        })
+      : // no reseeding of empty clusters: as the GPU's passes compute them
+        await kMeans3D(ctx, position, seeds, { ...options, iterations, reseedEmpty: false });
   return groupsOfAssignment(assignment, k);
 }
 
@@ -240,12 +254,14 @@ function fitEllipsoidBlobFromGroup(
     const s0 = Vec3.magnitude(u0),
       s1 = Vec3.magnitude(u1),
       s2 = Vec3.magnitude(u2);
+    // a degenerate axis (collinear or coplanar atoms; the axes come largest first) completes the frame orthonormally:
+    // the degenerate axes share the mean radius, so the shape does not depend on which completion
     if (s0 > 1e-6) Vec3.scale(u0, u0, 1 / s0);
     else Vec3.set(u0, 1, 0, 0);
     if (s1 > 1e-6) Vec3.scale(u1, u1, 1 / s1);
-    else Vec3.set(u1, 0, 1, 0);
+    else Vec3.orthogonalDirection(u1, u0);
     if (s2 > 1e-6) Vec3.scale(u2, u2, 1 / s2);
-    else Vec3.set(u2, 0, 0, 1);
+    else Vec3.normalize(u2, Vec3.cross(u2, u0, u1));
     a0 = (s0 > 1e-6 ? s0 : 0) + avgRadius;
     a1 = (s1 > 1e-6 ? s1 : 0) + avgRadius;
     a2 = (s2 > 1e-6 ? s2 : 0) + avgRadius;
@@ -332,7 +348,7 @@ function fitSHBlobFromGroup(
  * each group's atoms are fit to either an ellipsoid (`shape: 'ellipsoid'`) or a
  * spherical-harmonics radial boundary (`shape: 'sh'`).
  */
-async function fitBlobs(
+export async function fitBlobs(
   ctx: RuntimeContext,
   position: PositionData,
   boundary: Boundary,
@@ -383,6 +399,22 @@ function ellipsoidWorldPad(
     out[axis] = cutoff * Math.sqrt(e0 * e0 + e1 * e1 + e2 * e2);
   }
   return out;
+}
+
+/**
+ * The grid of a blob field holding `box` (the blobs' padded boxes) and a cell beyond: its points on the world lattice
+ * of `resolution` (`min` a multiple of it), so that any grid holding the blobs samples the same points (a GPU's laid
+ * out before its blobs are known; a box that moves samples the same lattice, no jitter between frames)
+ */
+export function getBlobGridLayout(box: Box3D, resolution: number) {
+  const min = Vec3();
+  const dim = Vec3();
+  for (let d = 0; d < 3; ++d) {
+    const first = Math.floor(box.min[d] / resolution) - 1;
+    min[d] = first * resolution;
+    dim[d] = Math.ceil(box.max[d] / resolution) + 1 - first + 1;
+  }
+  return { min, dim };
 }
 
 /**
@@ -440,18 +472,10 @@ export async function computeBlobSurface(
     }
   }
 
-  const expandedBox =
+  const { min, dim } =
     blobs.length > 0
-      ? Box3D.create(
-          Vec3.create(boxMin[0] - resolution, boxMin[1] - resolution, boxMin[2] - resolution),
-          Vec3.create(boxMax[0] + resolution, boxMax[1] + resolution, boxMax[2] + resolution),
-        )
-      : Box3D.expand(Box3D(), boundary.box, Vec3.create(resolution, resolution, resolution));
-
-  const min = expandedBox.min;
-  const scaledBox = Box3D.scale(Box3D(), expandedBox, scaleFactor);
-  const dim = Box3D.size(Vec3(), scaledBox);
-  Vec3.ceil(dim, dim);
+      ? getBlobGridLayout(Box3D.create(boxMin, boxMax), resolution)
+      : getBlobGridLayout(boundary.box, resolution);
   // console.log(`computeBlobSurface: ${blobs.length} blobs, grid dim = ${dim[0]} x ${dim[1]} x ${dim[2]}`);
 
   const space = Tensor.Space(dim, [0, 1, 2], Float32Array);
@@ -472,14 +496,14 @@ export async function computeBlobSurface(
   const gridz = fillGridDim(dim[2], min[2], resolution);
 
   const densData = space.create();
-  // Angular resolution for the SH radius lookup table (see `buildRadiusLUT`'s docstring for why
-  // this exists): roughly 2*shDegree+1 samples per axis are enough to resolve degree-`shDegree`
-  // angular detail without aliasing: a bit of oversampling on top of that keeps the bilinear
-  // interpolation smooth. `shDegree` is one prop shared by every SH blob in this call, so the
-  // table dimensions (and thus its `values` buffer) can be reused across all of them.
-  const shLUTnTheta = 6 * (shDegree + 1);
-  const shLUTnPhi = 12 * (shDegree + 1);
-  let shLUT: RadiusLUT | undefined;
+  // The SH radius lookup tables (see `buildRadiusLUT`'s docstring for why they exist), a blob's rows by its reach in
+  // cells: a row a cell along its widest arc (`pi` times the reach), its columns twice its rows, as the cells it can
+  // tell apart; at least `2 shDegree + 1` rows (degree-`shDegree` detail without aliasing), at most
+  // `6 (shDegree + 1)` (oversampled for a smooth bilinear blend), a small blob's table no larger than its cells.
+  // One table kept per size, reused across the blobs.
+  const shLUTMinTheta = 2 * shDegree + 1;
+  const shLUTMaxTheta = 6 * (shDegree + 1);
+  const shLUTs = new Map<number, RadiusLUT>();
 
   for (let bi = 0; bi < blobs.length; ++bi) {
     if (ctx.shouldUpdate) await ctx.update({ message: 'filling density grid', current: bi, max: blobs.length });
@@ -561,9 +585,13 @@ export async function computeBlobSurface(
       const { degree, coeffs } = blob;
       const minR = 1e-3;
       // one O(nTheta * degree^2 + tableSize * degree) build per blob instead of an O(degree^2) reconstruction
-      // per voxel - see `buildRadiusLUT`'s docstring; `shLUT` (sized once for `shDegree`,
-      // shared by every SH blob) is reused/overwritten in place across blobs
-      shLUT = buildRadiusLUT(coeffs, degree, shLUTnTheta, shLUTnPhi, minR, maxExtent, shLUT);
+      // per voxel - see `buildRadiusLUT`'s docstring; the table of its size reused/overwritten in place
+      const nTheta = Math.min(
+        shLUTMaxTheta,
+        Math.max(shLUTMinTheta, Math.ceil(Math.PI * maxExtent * cutoff * scaleFactor)),
+      );
+      const shLUT = buildRadiusLUT(coeffs, degree, nTheta, 2 * nTheta, minR, maxExtent, shLUTs.get(nTheta));
+      shLUTs.set(nTheta, shLUT);
 
       // A voxel is inside only within `cutoff` times the radius in its direction, and no sampled
       // radius exceeds the table's largest (a bilinear blend of its entries; the margin covers
@@ -620,7 +648,7 @@ export async function computeBlobSurface(
 
   const transform = Mat4.identity();
   Mat4.fromScaling(transform, Vec3.create(resolution, resolution, resolution));
-  Mat4.setTranslation(transform, expandedBox.min);
+  Mat4.setTranslation(transform, min);
 
   return { field, idField, transform, radiusFactor: 1, resolution, maxRadius: maxSemiAxis };
 }

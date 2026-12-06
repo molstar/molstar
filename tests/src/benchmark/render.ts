@@ -8,6 +8,8 @@ import { StereoCameraParams } from '@molstar/graphics/canvas3d/camera/stereo';
 import { Canvas3D, Canvas3DContext, Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import { PostprocessingParams } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/illumination';
+import { getVertexArenas, releaseIdleVertexArenas } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { TimerResult } from '@molstar/graphics/gl/timer';
 import type { ResourceByteCounts } from '@molstar/graphics/gl/stats';
@@ -25,12 +27,18 @@ import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/struc
 import { LineRepresentationProvider } from '@molstar/graphics/repr/structure/representation/line';
 import { CartoonRepresentationProvider } from '@molstar/graphics/repr/structure/representation/cartoon';
 import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-surface';
+import { BlobSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/blob-surface';
 import { UnitsRepresentation } from '@molstar/graphics/repr/structure/units-representation';
 import {
   GaussianSurfaceMeshParams,
   GaussianSurfaceMeshVisual,
 } from '@molstar/graphics/repr/structure/visual/gaussian-surface-mesh';
 import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
+import { getQualityProps } from '@molstar/graphics/repr/util';
+import {
+  MolecularSurfaceMeshParams,
+  MolecularSurfaceVisual,
+} from '@molstar/graphics/repr/structure/visual/molecular-surface-mesh';
 import { SpacefillRepresentationProvider } from '@molstar/graphics/repr/structure/representation/spacefill';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
@@ -50,6 +58,8 @@ import { MarkingParams } from '@molstar/graphics/canvas3d/passes/marking';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { Structure, Unit } from '@molstar/model/model/structure';
 import { CIF } from '@molstar/io/reader/cif';
+import { parseLammpsData } from '@molstar/io/reader/lammps/data/parser';
+import { trajectoryFromLammpsData } from '@molstar/model/formats/structure/lammps-data';
 import { MmcifFormat, trajectoryFromMmCIF } from '@molstar/model/formats/structure/mmcif';
 import { getMatrices, operatorGroupsProvider } from '@molstar/model/formats/structure/property/assembly';
 import { mergeUnitsWithSameOperator } from '@molstar/model/model/structure/structure/util/unit-merging';
@@ -66,7 +76,14 @@ import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { setQuadIndexing } from '@molstar/graphics/gl/quad-indices';
 import { meshBox, shapeRepr } from '../visual/scenes/primitives.js';
 import { structureRepr } from '../visual/scenes/structure.js';
-import { type BenchmarkCase, BenchmarkEnv, collectedHeap, type PathRun, waitForGpu } from './framework.js';
+import {
+  type BenchmarkCase,
+  BenchmarkEnv,
+  collectedHeap,
+  type PathRun,
+  waitForGpu,
+  withGpuPasses,
+} from './framework.js';
 import { chainGrid, exampleStructure, globuleStructure } from './structures.js';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 
@@ -130,7 +147,10 @@ export type RenderInput = {
    * one runs slower than back to back)
    */
   readonly idleMs?: number;
-  /** the time the scene took to set up (`SceneSetup`) among the notes */
+  /**
+   * the time the scene took to set up (`SceneSetup`) among the notes; its shaders and pipelines compiled before (the
+   * scene built once untimed), not timed
+   */
   readonly setupNotes?: boolean;
   /** the GPU bytes of the scene (`getByteCounts` after its setup) among the notes */
   readonly byteNotes?: boolean;
@@ -214,6 +234,8 @@ type SceneSetup = {
   heapBytes?: number;
   /** the notes of `getRasterSplitNotes` */
   rasterSplit?: string[];
+  /** the GPU time of the representations' build by pass label, ms (`--gpu-timing` with setup notes) */
+  readonly buildGpu?: { [label: string]: number };
 };
 
 type ByteKinds = { geometry: number; instances: number; layers: number };
@@ -298,23 +320,40 @@ export async function getScene(id: string, graphics: GraphicsContext, input: Ren
     );
   const canvas3d = input.bundles?.record ? withBundleRecording(graphics, create) : create();
   canvas3d.handleResize();
+  if (input.setupNotes) {
+    // the scene built, drawn and destroyed once untimed: its shaders and pipelines compiled (kept by the context), so
+    // the timed build's are not, whichever case ran before it on the page; its vertex arenas and the computations'
+    // scratch buffers released (else kept a few seconds), so the timed build allocates its own
+    const warm = await input.scene(graphics);
+    addScene(canvas3d, warm, input);
+    canvas3d.requestCameraReset({ durationMs: 0 });
+    canvas3d.tick(now(), { isSynchronous: true });
+    await waitForGpu(graphics);
+    for (const r of warm) canvas3d.remove(r);
+    canvas3d.commit(true);
+    for (const r of warm) r.destroy();
+    await releaseComputeMemory(graphics);
+  }
   const heapBefore = collectedHeap();
   const t0 = performance.now();
-  const reprs = await input.scene(graphics);
-  const t1 = performance.now();
-  // render items decide at creation whether they draw their quads indexed
-  setQuadIndexing(input.quadIndexing ?? true);
-  try {
-    for (const r of reprs) canvas3d.add(r);
-    canvas3d.commit(true);
-  } finally {
-    setQuadIndexing(true);
-  }
+  let t1 = 0;
+  // the build's passes timed with setup notes (`--gpu-timing`): their GPU time waited for after `t1`
+  const { result: reprs, gpuPasses: buildGpu } = await (input.setupNotes
+    ? withGpuPasses(graphics, async () => {
+        const r = await input.scene(graphics);
+        t1 = performance.now();
+        return r;
+      })
+    : input.scene(graphics).then((r) => ({ result: r, gpuPasses: undefined })));
+  if (!t1) t1 = performance.now();
+  // the add and commit alone: not the wait for the build's GPU passes above (setup notes)
+  const tCommit = performance.now();
+  addScene(canvas3d, reprs, input);
   const t2 = performance.now();
   if (input.highlight) canvas3d.mark({ loci: { kind: 'every-loci' } }, MarkerAction.Highlight);
   canvas3d.requestCameraReset({ durationMs: 0 });
   canvas3d.tick(now(), { isSynchronous: true });
-  const setup: SceneSetup = { reprsMs: t1 - t0, commitMs: t2 - t1, heapBefore };
+  const setup: SceneSetup = { reprsMs: t1 - t0, commitMs: t2 - tCommit, heapBefore, buildGpu };
   if (input.focus) {
     canvas3d.camera.setState(canvas3d.camera.getFocus(input.focus.center, input.focus.radius), 0);
     canvas3d.tick(now(), { isSynchronous: true });
@@ -331,6 +370,36 @@ export async function getScene(id: string, graphics: GraphicsContext, input: Ren
   }
   current = { id, canvas3d, reprs, setup };
   return canvas3d;
+}
+
+/**
+ * The vertex arenas of `graphics` released once none has surfaces or reservations (those of a destroyed scene let go
+ * of shortly after: its reservations with their counts read back, at most 10 s waited for), and its computations'
+ * scratch buffers
+ */
+async function releaseComputeMemory(graphics: GraphicsContext) {
+  const compute = graphics.compute;
+  if (!compute) return;
+  for (let i = 0; i < 200; ++i) {
+    await waitForGpu(graphics);
+    if (getVertexArenas(compute).every((a) => a.surfaces === 0 && a.reserved === 0)) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  releaseIdleVertexArenas(compute);
+  releaseScratchBuffers(compute);
+  await waitForGpu(graphics);
+}
+
+/** `reprs` added to `canvas3d` and committed */
+function addScene(canvas3d: Canvas3D, reprs: readonly Representation.Any[], input: RenderInput) {
+  // render items decide at creation whether they draw their quads indexed
+  setQuadIndexing(input.quadIndexing ?? true);
+  try {
+    for (const r of reprs) canvas3d.add(r);
+    canvas3d.commit(true);
+  } finally {
+    setQuadIndexing(true);
+  }
 }
 
 export function disposeScene() {
@@ -467,6 +536,15 @@ export async function renderFrames(id: string, graphics: GraphicsContext, input:
     notes.push(
       `setup: representations ${reprsMs.toFixed(0)} ms, add and commit ${commitMs.toFixed(0)} ms, first frame ${firstFrameMs?.toFixed(0)} ms`,
     );
+    const gpu = current.setup.buildGpu;
+    if (gpu) {
+      const passes = Object.entries(gpu)
+        .filter(([k]) => k !== 'total')
+        .sort((a, b) => b[1] - a[1]);
+      notes.push(
+        `build GPU: ${gpu.total.toFixed(1)} ms (${passes.map(([k, ms]) => `${k} ${ms.toFixed(1)}`).join(', ')})`,
+      );
+    }
   }
   if (input.objectNotes && current) {
     const types = new Map<string, number>();
@@ -477,6 +555,12 @@ export async function renderFrames(id: string, graphics: GraphicsContext, input:
       }
     }
     notes.push(`objects: ${[...types].map(([t, n]) => `${t} ${n}`).join(', ')}`);
+    // the CPU meshes' triangles (a texture mesh's count is read back by its extraction, not here)
+    let triangles = 0;
+    for (const repr of current.reprs) {
+      for (const o of repr.renderObjects) if (o.type === 'mesh') triangles += o.values.drawCount.ref.value / 3;
+    }
+    if (triangles > 0) notes.push(`triangles of CPU meshes: ${triangles}`);
   }
   if ((input.byteNotes || BenchmarkEnv.byteNotes) && current?.setup.bytes) {
     const b = current.setup.bytes;
@@ -1373,6 +1457,150 @@ export const getBenchmarkEntry = (file: string) => {
   return entry;
 };
 
+/** A LAMMPS data file of `BenchmarkDataDir` (its units: real, Å), its first model */
+export const getBenchmarkLammps = (file: string) => {
+  let entry = benchmarkEntries.get(file);
+  if (!entry) {
+    entry = (async () => {
+      const parsed = await parseLammpsData(await fetchBenchmarkFile(file)).run();
+      if (parsed.isError) throw new Error(parsed.message);
+      const trajectory = await trajectoryFromLammpsData(parsed.result).run();
+      return Structure.ofModel(trajectory.representative);
+    })();
+    benchmarkEntries.set(file, entry);
+  }
+  return entry;
+};
+
+/**
+ * The nuclear pore complex with Nup98 and a capsid (`NPC-NUP98_Capsid.data` in `.benchmark/`, a LAMMPS data file: 525 k
+ * beads, a residue each, in 94 k molecules: 92 k of 4 beads, 1586 of 40-99, 400 of 100-299, 32 of 300-999), its
+ * molecules a unit each, as molecular surfaces: at auto quality (its box's volume makes it resolution 20, nearly
+ * nothing drawn) and at resolutions 3 and 1.3 (the lower and low qualities'); the paths as chosen (`auto`: the small
+ * units CPU meshes merged, the others GPU surfaces) or all on the CPU (`--filter 'merging/npc-molecular-surface-*'`)
+ */
+export const NpcSurfaceCases: BenchmarkCase<RenderInput>[] = [undefined, 3, 1.3].flatMap((resolution) =>
+  [true, false].map((gpu) =>
+    renderCase(
+      `merging/npc-molecular-surface-${resolution ? `res${resolution}` : 'auto-quality'}-${gpu ? 'auto' : 'cpu'}`,
+      `the NPC (94 k molecules, 525 k beads) as molecular surfaces, ${resolution ? `resolution ${resolution}` : 'auto quality'}, ${gpu ? 'the paths as chosen' : 'all on the CPU'}`,
+      async () => {
+        const s = await getBenchmarkLammps('NPC-NUP98_Capsid.data');
+        const props = resolution ? { quality: 'custom', resolution, tryUseGpu: gpu } : { tryUseGpu: gpu };
+        return {
+          setupNotes: true,
+          byteNotes: true,
+          scene: (g) => Promise.all([structureRepr(g, MolecularSurfaceRepresentationProvider, s, props as never)]),
+        };
+      },
+    ),
+  ),
+);
+
+/**
+ * Blob surfaces of many units (`--filter 'merging/*-blob-surface-*'`): the NPC (as `NpcSurfaceCases`, 94 k molecules)
+ * and 3j3q (1356 chains, `3j3q.bcif`) a unit each, with ellipsoids (the defaults; the paths as chosen, `-cpu` all on
+ * the CPU) or spherical harmonics of degree 6 (the CPU's); 3j3q as one structure's grid, built and with its `blobSize`
+ * changed per frame (`-blob-size`, an interactive change); the NPC as Gaussian surfaces, the paths as chosen or all on
+ * the CPU, beside them (what a GPU path gives a surface of the same units)
+ */
+const BlobShapes = [
+  ['ellipsoid', {}],
+  ['ellipsoid-cpu', { tryUseGpu: false }],
+  ['sh6', { blobShape: { name: 'sphericalHarmonics', params: { degree: 6, regularization: 0.05 } } }],
+] as const;
+export const BlobSurfaceCases: BenchmarkCase<RenderInput>[] = [
+  ...(['npc', '3j3q'] as const).flatMap((id) =>
+    BlobShapes.map(([shape, props]) =>
+      renderCase(
+        `merging/${id}-blob-surface-${shape}`,
+        `${id === 'npc' ? 'the NPC (94 k molecules)' : '3j3q (1356 chains)'} as blob surfaces, a unit each, ${shape}`,
+        async () => {
+          const s =
+            id === 'npc' ? await getBenchmarkLammps('NPC-NUP98_Capsid.data') : await getBenchmarkEntry('3j3q.bcif');
+          return {
+            setupNotes: true,
+            byteNotes: true,
+            scene: (g) => Promise.all([structureRepr(g, BlobSurfaceRepresentationProvider, s, props as never)]),
+          };
+        },
+      ),
+    ),
+  ),
+  ...[true, false].flatMap((gpu) =>
+    [false, true].map((change) =>
+      renderCase(
+        `merging/3j3q-blob-surface-structure${change ? '-blob-size' : ''}${gpu ? '' : '-cpu'}`,
+        `3j3q as one blob surface (the structure visual)${change ? ', its blobSize changed per frame' : ''}${gpu ? '' : ', on the CPU'}`,
+        async () => {
+          const s = await getBenchmarkEntry('3j3q.bcif');
+          const props = { visuals: ['structure-blob-surface-mesh'], tryUseGpu: gpu };
+          return {
+            setupNotes: true,
+            byteNotes: true,
+            scene: (g) => Promise.all([structureRepr(g, BlobSurfaceRepresentationProvider, s, props as never)]),
+            ...(change
+              ? {
+                  update: async (_canvas3d, reprs, i) => {
+                    await reprs[0].createOrUpdate({ ...props, blobSize: i % 2 ? 26 : 30 } as never, s).run();
+                  },
+                }
+              : {}),
+          };
+        },
+      ),
+    ),
+  ),
+  // the blob, Gaussian and molecular surfaces of 3j3q (a unit each) alike: each at its defaults (`quality` auto: 8 Å for
+  // the Gaussian and molecular surfaces, the blob's coarsened to its `blobSize` 30: 20 Å), or all at 8 or 3 Å; the
+  // paths as chosen, or on the CPU (`-cpu`: its meshes' triangles in the notes, the GPU's within 1 % of them)
+  ...(['blob', 'gaussian', 'molecular'] as const).flatMap((kind) =>
+    (['quality', 'res8', 'res3'] as const).flatMap((setting) =>
+      [true, false].map((gpu) =>
+        renderCase(
+          `merging/3j3q-surfaces-${kind}-${setting}${gpu ? '' : '-cpu'}`,
+          `3j3q as ${kind} surfaces (a unit each), ${setting === 'quality' ? 'the defaults' : `at ${setting.slice(3)} Å`}${gpu ? '' : ', on the CPU'}`,
+          async () => {
+            const s = await getBenchmarkEntry('3j3q.bcif');
+            const provider =
+              kind === 'blob'
+                ? BlobSurfaceRepresentationProvider
+                : kind === 'gaussian'
+                  ? GaussianSurfaceRepresentationProvider
+                  : MolecularSurfaceRepresentationProvider;
+            const props = {
+              tryUseGpu: gpu,
+              ...(setting === 'quality'
+                ? {}
+                : { quality: 'custom', resolution: Number(setting.slice(3)), adjustResolution: false }),
+            };
+            return {
+              setupNotes: true,
+              objectNotes: true,
+              scene: (g) => Promise.all([structureRepr(g, provider as never, s, props as never)]),
+            };
+          },
+        ),
+      ),
+    ),
+  ),
+  ...[true, false].map((gpu) =>
+    renderCase(
+      `merging/npc-gaussian-surface-${gpu ? 'auto' : 'cpu'}`,
+      `the NPC as Gaussian surfaces, ${gpu ? 'the paths as chosen' : 'all on the CPU'}`,
+      async () => {
+        const s = await getBenchmarkLammps('NPC-NUP98_Capsid.data');
+        return {
+          setupNotes: true,
+          byteNotes: true,
+          scene: (g) =>
+            Promise.all([structureRepr(g, GaussianSurfaceRepresentationProvider, s, { tryUseGpu: gpu } as never)]),
+        };
+      },
+    ),
+  ),
+];
+
 /**
  * Unique meshes merged or not, no two units sharing a symmetry group (unmerged, a render object per unit): 4V6X, a
  * ribosome (about 89 chains, `4v6x.bcif`), and 3j3q, the HIV-1 capsid (1356 chains, `3j3q.bcif`), as Gaussian surfaces;
@@ -1426,6 +1654,118 @@ export const MergingMemoryCases: BenchmarkCase<RenderInput>[] = [
     };
   }),
 ];
+
+/**
+ * A still frame of many molecular surfaces at resolution 1: 1000 chains of 200 atoms, 10 k of 50 (the target scale:
+ * beyond, the JS heap a unit retains, about 85 KB, is the limit), each a surface in the vertex arena (WebGPU's GPU
+ * surfaces: a texture mesh per unit, never merged) or a CPU mesh (merged); about the same triangles, so the difference
+ * is the cost of an object a unit; the setup notes the build (`--filter 'merging/chains-*-molecular-surface-*'`)
+ */
+export const ArenaDrawCases: BenchmarkCase<RenderInput>[] = [
+  [1000, 200],
+  [10_000, 50],
+].flatMap(([chains, atoms]) =>
+  [true, false].map((gpu) =>
+    renderCase(
+      `merging/chains-${chains / 1000}k-${atoms}-molecular-surface-${gpu ? 'arena' : 'merged'}`,
+      `${chains} chains of ${atoms} atoms as molecular surfaces, ${gpu ? 'a GPU surface in the arena each' : 'CPU meshes, merged'}`,
+      async () => {
+        const s = await chainGrid(chains, atoms);
+        const props = { quality: 'custom', resolution: 1, tryUseGpu: gpu };
+        return {
+          setupNotes: true,
+          byteNotes: true,
+          scene: (g) => Promise.all([structureRepr(g, MolecularSurfaceRepresentationProvider, s, props as never)]),
+        };
+      },
+    ),
+  ),
+);
+
+/**
+ * A still frame of many GPU surfaces in the vertex arena colored by a theme that prefers smoothing (element-index):
+ * smoothed (`-smooth`: its colors sampled per vertex, merged) or not (`-flat`: merged; `-flat-per-group`, molecular
+ * only: a render object a unit, what merging takes);
+ * molecular surfaces of 1000 chains of 200 atoms and 10 k of 50 at resolution 1, and 3j3q's (1356 chains,
+ * `3j3q.bcif`) molecular and Gaussian surfaces at low quality; the setup notes the build (`--filter
+ * 'merging/*-smooth-colors-*'`)
+ */
+export const ArenaSmoothColorCases: BenchmarkCase<RenderInput>[] = (
+  [
+    ['chains-1k-200', 'molecular'],
+    ['chains-10k-50', 'molecular'],
+    ['3j3q', 'molecular'],
+    ['3j3q', 'gaussian'],
+  ] as const
+).flatMap(([what, kind]) =>
+  (['smooth', 'flat', ...(kind === 'molecular' ? (['flat-per-group'] as const) : [])] as const).map((variant) =>
+    renderCase(
+      `merging/${what}-${kind}-surface-arena-smooth-colors-${variant}`,
+      `${what === '3j3q' ? '3j3q (1356 chains) at low quality' : `${what === 'chains-1k-200' ? '1000 chains of 200' : '10 k chains of 50'} atoms at resolution 1`} as ${kind} surfaces on the GPU colored by element-index, ${variant === 'smooth' ? 'smoothed (merged)' : variant === 'flat' ? 'not smoothed (merged)' : 'not smoothed, a render object a unit'}`,
+      async () => {
+        const s =
+          what === '3j3q'
+            ? await getBenchmarkEntry('3j3q.bcif')
+            : what === 'chains-1k-200'
+              ? await chainGrid(1000, 200)
+              : await chainGrid(10_000, 50);
+        const props = {
+          ...(what === '3j3q' ? { quality: 'low' } : { quality: 'custom', resolution: 1 }),
+          tryUseGpu: true,
+          smoothColors: variant === 'smooth' ? { name: 'auto', params: {} } : { name: 'off', params: {} },
+        };
+        const provider =
+          kind === 'molecular' ? MolecularSurfaceRepresentationProvider : GaussianSurfaceRepresentationProvider;
+        return {
+          setupNotes: true,
+          objectNotes: true,
+          byteNotes: true,
+          scene: (g) =>
+            Promise.all([
+              variant === 'flat-per-group'
+                ? perGroupMolecularSurface(g, s, props, { name: 'element-index' })
+                : structureRepr(g, provider as never, s, props as never, { name: 'element-index' }),
+            ]),
+        };
+      },
+    ),
+  ),
+);
+
+/**
+ * The molecular surfaces of `s` per group: the units representation of the surface's mesh visual (GPU or CPU by the
+ * unit) without its builders, which merge (`UnitsVisual.builder`), so each group a visual and a render object of its
+ * own; still batched (the per-group visuals' windows)
+ */
+async function perGroupMolecularSurface(
+  graphics: GraphicsContext,
+  s: Structure,
+  props: object,
+  colorTheme: { name: string; params?: {} },
+) {
+  const registries = getThemeRegistries();
+  const hide = <V extends object>(visual: V) =>
+    new Proxy(visual, { get: (t, k) => (k === 'builder' ? undefined : Reflect.get(t, k)) });
+  const factory = MolecularSurfaceVisual as any;
+  const visual = Object.assign((...a: unknown[]) => hide(factory(...a)), factory, {
+    variants: Object.fromEntries(
+      Object.entries(factory.variants).map(([k, v]: [string, any]) => [k, (id: number) => hide(v(id))]),
+    ),
+  });
+  const repr = UnitsRepresentation(
+    'per-group molecular surface',
+    { graphics, ...registries },
+    () => MolecularSurfaceMeshParams,
+    visual as never,
+  );
+  repr.setTheme(
+    Theme.create(registries, { structure: s }, { colorTheme, sizeTheme: { name: 'physical', params: {} } }),
+  );
+  // the quality's resolution, as the representation's wrapper resolves it
+  const all = { ...PD.getDefaultValues(MolecularSurfaceMeshParams), ...props };
+  await repr.createOrUpdate({ ...all, ...getQualityProps(all, s) }, s).run();
+  return repr as unknown as Representation.Any;
+}
 
 /**
  * 4V6X's Gaussian surfaces (CPU meshes) with the near plane at half the scene's radius (`cameraRadius`): the

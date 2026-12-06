@@ -85,6 +85,13 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [overlay-review-followups.md](overlay-review-followups.md): done: from testing the overlay layer, the scale line an
   export option of its own (a breaking-changes entry), widgets picked at any opacity and `occludedAlpha` in
   `Representation.State` (not hidden geometry params), lit gizmo meshes as an opt-in (`GizmoPart.lit`).
+- [gpu-isosurface-lines.md](gpu-isosurface-lines.md): done: isosurface wireframes on WebGPU from the compute marching
+  cubes (the CPU's contour lines per cell, written into the vertex arena), drawn by a GPU mode of `Lines`: the
+  molecular surface, Gaussian surface and volume isosurface wireframes (7qpd at 0.5 Å: 1.3 s on the CPU, 12 ms), their
+  ends read back on request for per-vertex themes.
+- [arena-geometry.md](arena-geometry.md): done: geometries in the vertex arena as one concept: an `ArenaSurface` the
+  texture mesh and the lines hold (the page table and buffers, the surface kept for reuse, the lifecycle state, one
+  readback) instead of the mode bolted onto each, one visual flag (`arena: true`) for its signature and merging.
 
 - [sphere-raster-workgroups.md](sphere-raster-workgroups.md): the sphere raster's work shared in workgroups: measured by
   stage, chunks packed (the yeast cell's raster 5.9 -> 3.5 ms), pixels shared over the workgroup (zoomed 8-15 %);
@@ -123,6 +130,10 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [merged-smoothed-layers-gpu.md](merged-smoothed-layers-gpu.md): smoothed layers on CPU meshes splatted and, merged,
   sampled per vertex by compute kernels on WebGPU, done (all 420 units of 60 copies of 7qpd 2.75 s to 33 ms a frame
   merged, 20 ms per group), the grids sampled at their cells' corners in every shader; WebGL stays on the CPU splat.
+- [smoothed-arena-colors.md](smoothed-arena-colors.md): smoothed colors and layers of GPU surfaces per vertex, through
+  a page's index in its surface (the CPU meshes' path reused), so that they merge, in progress (steps 1 to 4 done: a
+  page's index, the sampling of arena vertices, the smoothing per vertex, merged; the grids dropped in a step of their
+  own, then measured).
 - [merged-render-objects.md](merged-render-objects.md): CPU-side merging the main path for units representations
   (always, `renderMerged` removed), update costs, geometry and layers without copies, the costs per member, GPU
   culling with occlusion (`gpuCulling: 'auto'`, from 20k instances) done; left: the visuals' own update work (the GPU
@@ -256,6 +267,21 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [material-layers.md](material-layers.md): planned (from modular-passes): material layers as registered kinds (a
   `LayerKind` descriptor, the schema cells, accessors and `Visual.setLayer` generated from it) replacing the per-layer
   API across graphics, repr, the plugin, MVS and Prism; then transmission per group as a kind.
+- [merged-arena-surfaces.md](merged-arena-surfaces.md): proposed: surfaces in the vertex arena as members of merged
+  objects (per-segment draws, page tables in one buffer) and the fields of an update's units computed together (one
+  set of dispatches by segment): the GPU's fixed cost per unit (1000 chains: 296 ms of a 350 ms frame) and a render
+  object per unit; measured first.
+
+- [sparse-band-grid.md](sparse-band-grid.md): in progress: the molecular surface's WebGPU field and marching cubes in
+  8³ bricks of the band the surface can cross (7qpd: a quarter of the cells at 0.5 Å, a sixth at 0.25 Å), marked from
+  the candidates' distance ranges, no dense texture or buffers; then the CPU SES and the Gaussian surface.
+- [gpu-molecular-surface.md](gpu-molecular-surface.md): in progress (the exact SES field on the CPU done, replacing the sampled one): the SES as an exact field on the GPU (Quan & Stamm: the distance to the SAS's complement from faces, edges and vertices; SAS circles and vertices built by compute kernels as in Plateau-Holleville et al. 2024) into the compute marching cubes; the molecular skin surface by a per-voxel convex QP without a Delaunay complex; an exact CPU field as fallback and reference.
+
+- [gpu-blob-surface.md](gpu-blob-surface.md): done: blob surfaces on WebGPU: the grouping (grid seeds, Lloyd passes,
+  `emeans`), the ellipsoid and spherical-harmonics fits (up to degree 6), the field in bricks and the compute marching
+  cubes, nothing read back; units batched, the grid kept across changes of the props. 3j3q a unit each: 205 ms against
+  0.55 s on the CPU, spherical harmonics of degree 6 0.37 s against 2.92 s (the CPU's own 4.15 s to 2.92 s, the NPC's
+  21.8 s to 10.1 s); the NPC's small units stay on the CPU.
 
 - [mesoscale-lod.md](mesoscale-lod.md): proposed: levels of detail for mesoscale scenes: one metric (error on screen
   in CSS pixels), bands (several representations of a target over one instance source, chosen by the cull), exact

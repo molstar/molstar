@@ -12,7 +12,7 @@ import { calcMeshColorSmoothing } from '@molstar/graphics/geo/geometry/mesh/colo
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { calcTextureMeshColorSmoothing } from '@molstar/graphics/geo/geometry/texture-mesh/color-smoothing';
 import { computeMarchingCubesMesh } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
-import { isComputeColorSmoothingSupported } from '@molstar/graphics/gl/compute/color-smoothing';
+import { isComputeColorSmoothingSupported, writeSmoothingColors } from '@molstar/graphics/gl/compute/color-smoothing';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { createDataArray, type DataArray, getDataTextureImage } from '@molstar/graphics/gl/renderable/util';
 import { createNullTexture, type Texture } from '@molstar/graphics/gl/texture';
@@ -23,8 +23,12 @@ import {
   GaussianDensityParams,
 } from '@molstar/graphics/repr/structure/visual/util/gaussian';
 import type { Structure } from '@molstar/model/model/structure';
-import { type ChunkedSurface, computeChunkedIsosurface } from '@molstar/graphics/gl/compute/marching-cubes/chunks';
-import { type BenchmarkCase, type PathRun, StageTimer } from './framework.js';
+import {
+  type ArenaAllocation,
+  destroyArenaAllocation,
+  extractArenaIsosurface,
+} from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { type BenchmarkCase, extractIsosurfaceSized, keepUntilCaseEnd, type PathRun, StageTimer } from './framework.js';
 import { getPhysicalSizeTheme, globuleStructure } from './structures.js';
 
 /** Resolution of the surfaces, Å */
@@ -112,7 +116,7 @@ async function cpuPath(graphics: GraphicsContext, input: SmoothingInput): Promis
   );
   await timer.stage('smoothing');
   if (result.kind !== 'volume') throw new Error('expected a color grid');
-  return { stages: timer.stages, triangles: mesh.triangleCount, bytes: result.texture.getByteCount() };
+  return { stages: timer.stages, triangles: mesh.triangleCount, bytes: result.texture?.getByteCount() ?? 0 };
 }
 
 /** The mesh as texture mesh textures (unindexed), as the GPU isosurface outputs them */
@@ -183,7 +187,7 @@ async function gpuPath(graphics: GraphicsContext, input: SmoothingInput): Promis
     getOutput(graphics),
   );
   await timer.stage('smoothing');
-  return { stages: timer.stages, triangles: mesh.triangleCount, bytes: result.texture.getByteCount() };
+  return { stages: timer.stages, triangles: mesh.triangleCount, bytes: result.texture?.getByteCount() ?? 0 };
 }
 
 async function webglPath(graphics: GraphicsContext, input: SmoothingInput): Promise<PathRun | string> {
@@ -195,10 +199,10 @@ async function webglPath(graphics: GraphicsContext, input: SmoothingInput): Prom
 const NullTexture = createNullTexture();
 
 /** The surface in the vertex arena, as the WebGPU visual extracts it (GPU density, compute marching cubes) */
-type ChunkedData = { surface: ChunkedSurface; vertexCount: number; colors: Texture };
+type ChunkedData = { surface: ArenaAllocation; vertexCount: number };
 const chunkedData = new WeakMap<SmoothingInput, WeakMap<GraphicsContext, ChunkedData>>();
 
-async function getChunkedData(graphics: GraphicsContext, input: SmoothingInput): Promise<ChunkedData> {
+async function getChunkedData(graphics: GraphicsContext, input: SmoothingInput): Promise<ChunkedData | string> {
   let perGraphics = chunkedData.get(input);
   if (!perGraphics) {
     perGraphics = new WeakMap();
@@ -210,19 +214,31 @@ async function getChunkedData(graphics: GraphicsContext, input: SmoothingInput):
     const sizeTheme = getPhysicalSizeTheme(input.structure);
     const density = computeStructureGaussianDensityTexture(input.structure, sizeTheme, props, graphics);
     const isoLevel = Math.exp(-props.smoothness) / density.radiusFactor;
-    const result = await computeChunkedIsosurface(
-      graphics.compute!,
-      { kind: 'texture', texture: density.texture, channel: 'alpha', packedGroup: true },
-      density.gridDim,
-      isoLevel,
-      density.transform,
-      false,
+    const compute = graphics.compute!;
+    // sized as the representation sizes it, extracted again where pages were missing: the whole surface smoothed
+    const result = await extractIsosurfaceSized(compute, input, 'triangles', (estimate, reservation) =>
+      extractArenaIsosurface(
+        compute,
+        { kind: 'texture', texture: density.texture, channel: 'alpha', packedGroup: true },
+        density.gridDim,
+        isoLevel,
+        density.transform,
+        false,
+        undefined,
+        estimate,
+        undefined,
+        reservation,
+      ),
     );
-    const { drawn } = await result.count;
-    const colors = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'nearest');
-    colors.load(getDataTextureImage(input.colors, 4));
-    data = { surface: result.surface, vertexCount: drawn, colors };
+    if (typeof result === 'string') return result;
+    data = { surface: result.surface, vertexCount: result.drawn };
     perGraphics.set(graphics, data);
+    // kept across the case's runs, its pages returned after it (not carried into the next case's arena)
+    const { surface } = result;
+    keepUntilCaseEnd(() => {
+      destroyArenaAllocation(compute, surface);
+      perGraphics.delete(graphics);
+    });
   }
   return data;
 }
@@ -232,6 +248,7 @@ async function webgpuPath(graphics: GraphicsContext, input: SmoothingInput): Pro
   if (!isComputeColorSmoothingSupported(graphics) || !graphics.compute) return 'needs compute shaders';
   const { mesh, groupCount, resolution } = input;
   const data = await getChunkedData(graphics, input);
+  if (typeof data === 'string') return data;
   const timer = new StageTimer(graphics);
   const result = calcTextureMeshColorSmoothing(
     {
@@ -243,8 +260,14 @@ async function webgpuPath(graphics: GraphicsContext, input: SmoothingInput): Pro
       // as the values of a texture mesh in the vertex arena
       positionTexture: NullTexture,
       groupTexture: NullTexture,
-      chunks: { table: data.surface.table, vertices: data.surface.arena.vertices.ref.value },
-      colorData: data.colors,
+      arena: {
+        table: data.surface.table,
+        tableBase: data.surface.tableBase,
+        vertices: data.surface.arena.vertices.ref.value,
+        triangles: data.surface.arena.triangles.ref.value,
+      },
+      // written for the submission, as the visual writes them
+      colorData: writeSmoothingColors(graphics.compute, input.colors, 4),
       colorType: 'group',
       boundingSphere: mesh.boundingSphere,
       invariantBoundingSphere: mesh.boundingSphere,
@@ -255,7 +278,7 @@ async function webgpuPath(graphics: GraphicsContext, input: SmoothingInput): Pro
     getOutput(graphics),
   );
   await timer.stage('smoothing');
-  return { stages: timer.stages, triangles: data.vertexCount / 3, bytes: result.texture.getByteCount() };
+  return { stages: timer.stages, triangles: data.vertexCount / 3, bytes: result.texture?.getByteCount() ?? 0 };
 }
 
 function smoothingCase(atoms: number, resolutionFactor: number): BenchmarkCase<SmoothingInput> {

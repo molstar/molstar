@@ -11,6 +11,7 @@
 import type { RuntimeContext } from '@molstar/core/task';
 import { Tensor } from '@molstar/core/math/linear-algebra';
 import { defaults } from '@molstar/core/util';
+import { FieldBricks, FieldBrickSize } from '../field-bricks.js';
 import { type Index, EdgeIdInfo, CubeEdges, EdgeTable, TriTable } from './tables.js';
 
 /** What the computation hands its vertices, normals, groups and triangles to; `get` makes the result */
@@ -31,6 +32,12 @@ export interface MarchingCubesParams {
   bottomLeft?: ReadonlyArray<number>;
   topRight?: ReadonlyArray<number>;
   idField?: Tensor;
+  /**
+   * The field kept only in these bricks (`FieldBricks`, its tensors read through them): a cell with a corner in a brick
+   * not kept has no surface (the bricks hold all the marching cubes read: every corner of a crossed edge and their
+   * central differences), and only the rows' runs through kept bricks are visited
+   */
+  bricks?: FieldBricks;
 }
 
 export interface MarchingCubesInputParams extends MarchingCubesParams {
@@ -54,10 +61,15 @@ function getExtent(inputParams: MarchingCubesInputParams) {
   };
 }
 
-/** The chunk size of a builder's vertex arrays for `params`: scalar fields make meshes of very different densities */
+/**
+ * The chunk size of a builder's vertex arrays for `params`: scalar fields make meshes of very different densities. A
+ * banded field's cells are its kept bricks' (the surface in them only: an extended chain's box is mostly empty), and a
+ * small surface's chunks small (a structure of many small units makes one each)
+ */
 export function getMarchingCubesVertexChunkSize(params: MarchingCubesInputParams) {
   const { dX, dY, dZ } = getExtent(params);
-  return Math.min(262144, Math.max((dX * dY * dZ) / 32, 1024));
+  const cells = params.bricks ? Math.min(dX * dY * dZ, params.bricks.count * FieldBrickSize ** 3) : dX * dY * dZ;
+  return Math.min(262144, Math.max(cells / 32, 128));
 }
 
 /** A computation over `params` into `builder`, run by `run` (see `computeMarchingCubes`) */
@@ -92,6 +104,7 @@ class MarchingCubesComputation {
   private maxY = 0;
   private maxZ = 0;
   private state: MarchingCubesState;
+  private bricks?: FieldBricks;
 
   private async doSlices() {
     let done = 0;
@@ -111,9 +124,45 @@ class MarchingCubesComputation {
     this.edgeFilter |= 2;
     for (let j = this.minY; j < this.maxY; j++, this.edgeFilter &= ~2) {
       // bit 1 is set for the first cell of the row only (`processRow` clears it)
-      this.state.processRow(this.minX, this.maxX, j, k, this.edgeFilter | 1);
+      if (this.bricks) this.brickRow(j, k, this.edgeFilter | 1);
+      else this.state.processRow(this.minX, this.maxX, j, k, this.edgeFilter | 1);
     }
     this.state.clearEdgeVertexIndexSlice(k);
+  }
+
+  /**
+   * The cells of row `j, k` whose corners are all in kept bricks, in runs (a run's first cell with bit 1: the cell
+   * before it has no surface). Cell `i` reads the bricks `i >> 3` and `(i + 1) >> 3` along x, of the row's up to four
+   * along y and z
+   */
+  private brickRow(j: number, k: number, edgeFilter: number) {
+    const { table, dim } = this.bricks!;
+    const dx = dim[0],
+      dxy = dim[0] * dim[1];
+    const o0 = (j >> 3) * dx + (k >> 3) * dxy,
+      o1 = ((j + 1) >> 3) * dx + (k >> 3) * dxy,
+      o2 = (j >> 3) * dx + ((k + 1) >> 3) * dxy,
+      o3 = ((j + 1) >> 3) * dx + ((k + 1) >> 3) * dxy;
+    const kept = (b: number) => table[b + o0] >= 0 && table[b + o1] >= 0 && table[b + o2] >= 0 && table[b + o3] >= 0;
+    const { minX, maxX } = this;
+    // the run's first cell, -1 outside a run
+    let start = -1;
+    for (let b = minX >> 3, bl = (maxX - 1) >> 3; b <= bl; ++b) {
+      const lo = Math.max(minX, b << 3),
+        hi = Math.min(maxX, (b + 1) << 3);
+      if (!kept(b)) {
+        if (start >= 0) this.state.processRow(start, lo, j, k, edgeFilter);
+        start = -1;
+        continue;
+      }
+      if (start < 0) start = lo;
+      // the brick's last cell reads the next brick too (it is within the grid: `maxX` is a corner)
+      if (hi === (b + 1) << 3 && !kept(b + 1)) {
+        this.state.processRow(start, hi - 1, j, k, edgeFilter);
+        start = -1;
+      }
+    }
+    if (start >= 0) this.state.processRow(start, maxX, j, k, edgeFilter);
   }
 
   async run() {
@@ -126,6 +175,7 @@ class MarchingCubesComputation {
     params: MarchingCubesInputParams,
   ) {
     this.state = new MarchingCubesState(builder, params);
+    this.bricks = params.bricks;
     this.minX = params.bottomLeft[0];
     this.minY = params.bottomLeft[1];
     this.minZ = params.bottomLeft[2];
@@ -174,6 +224,56 @@ class MarchingCubesState {
   idSy = 0;
   idSz = 0;
 
+  /**
+   * Whether the fields are read through their bricks' table here (`FieldBricks`, a banded field: no strides), a kept
+   * brick's cell without a call: `get` is a closure per field, and where its call is not inlined (a session's fields of
+   * several layouts) each value it returns is a number boxed on the heap (the NPC's 92 k small surfaces: about 3 GB).
+   * A cell of a brick not kept is read through `get`, its value the space's own
+   */
+  bricked = false;
+  brickTable: Int32Array = new Int32Array(0);
+  bdx = 0;
+  bdxy = 0;
+
+  /** The scalar field at `x, y, z`, where not strided */
+  private value(x: number, y: number, z: number) {
+    if (this.bricked) {
+      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+      if (o >= 0) return this.scalarField[o + FieldBricks.cellOffset(x, y, z)];
+    }
+    return this.scalarFieldGet(this.scalarField, x, y, z);
+  }
+
+  /**
+   * `interpolate`'s values where not strided, stored by `load` and `loadId`: a store into a typed array, not a float
+   * returned (`interpolate` is too large for `value` to be inlined into it, so its values were boxed)
+   */
+  private loaded = new Float64Array(14);
+
+  /** The scalar field at `x, y, z` into `loaded[slot]` */
+  private load(slot: number, x: number, y: number, z: number) {
+    if (this.bricked) {
+      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+      if (o >= 0) {
+        this.loaded[slot] = this.scalarField[o + FieldBricks.cellOffset(x, y, z)];
+        return;
+      }
+    }
+    this.loaded[slot] = this.scalarFieldGet(this.scalarField, x, y, z);
+  }
+
+  /** The id field at `x, y, z` into `loaded[slot]` */
+  private loadId(slot: number, x: number, y: number, z: number) {
+    if (this.bricked) {
+      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+      if (o >= 0) {
+        this.loaded[slot] = this.idField![o + FieldBricks.cellOffset(x, y, z)];
+        return;
+      }
+    }
+    this.loaded[slot] = this.idFieldGet!(this.idField!, x, y, z);
+  }
+
   // two layers of vertex indices. Each vertex has 3 edges associated.
   verticesOnEdges: Int32Array;
   vertList: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -191,11 +291,23 @@ class MarchingCubesState {
    * This clears the "vertex index buffer" for the slice that will not be accessed anymore.
    */
   clearEdgeVertexIndexSlice(k: number) {
-    // clear either the top or bottom half of the buffer...
-    const start = k % 2 === 0 ? 0 : 3 * this.nX * this.nY;
-    const end = k % 2 === 0 ? 3 * this.nX * this.nY : this.verticesOnEdges.length;
-    this.verticesOnEdges.fill(0, start, end);
+    // clear either the top or bottom half of the buffer, if a vertex was written there (most slices of a large field
+    // have none: a third of the cells written a slice)
+    const half = 3 * this.nX * this.nY;
+    if (k % 2 === 0) {
+      if (!this.written0) return;
+      this.written0 = false;
+      this.verticesOnEdges.fill(0, 0, half);
+    } else {
+      if (!this.written1) return;
+      this.written1 = false;
+      this.verticesOnEdges.fill(0, half, this.verticesOnEdges.length);
+    }
   }
+
+  /** Whether a vertex index was written into the buffer's first or second half since it was cleared */
+  private written0 = false;
+  private written1 = false;
 
   private interpolate(edgeNum: number) {
     const info = EdgeIdInfo[edgeNum];
@@ -205,8 +317,8 @@ class MarchingCubesState {
     if (ret > 0) return ret - 1;
 
     const sf = this.scalarField;
-    const sfg = this.scalarFieldGet;
     const strided = this.strided;
+    const loaded = this.loaded;
 
     const edge = CubeEdges[edgeNum];
     const a = edge.a,
@@ -220,8 +332,12 @@ class MarchingCubesState {
     // data offsets of the edge ends, when strided
     const lo = this.o + this.edgeA[edgeNum];
     const ho = this.o + this.edgeB[edgeNum];
-    const v0 = strided ? sf[lo] : sfg(sf, li, lj, lk);
-    const v1 = strided ? sf[ho] : sfg(sf, hi, hj, hk);
+    if (!strided) {
+      this.load(0, li, lj, lk);
+      this.load(1, hi, hj, hk);
+    }
+    const v0 = strided ? sf[lo] : loaded[0];
+    const v1 = strided ? sf[ho] : loaded[1];
     const t = (this.isoLevel - v0) / (v0 - v1);
 
     if (this.idField) {
@@ -232,12 +348,16 @@ class MarchingCubesState {
         u = idf[li * idSx + lj * idSy + lk * idSz];
         v = idf[hi * idSx + hj * idSy + hk * idSz];
       } else {
-        u = this.idFieldGet!(idf, li, lj, lk);
-        v = this.idFieldGet!(idf, hi, hj, hk);
+        this.loadId(0, li, lj, lk);
+        this.loadId(1, hi, hj, hk);
+        u = loaded[0];
+        v = loaded[1];
       }
-      let a = t < 0.5 ? u : v;
+      // the id of the nearer end: the vertex at `-t` from the lower end (`t` ≤ 0)
+      const lowerNearer = -t < 0.5;
+      let a = lowerNearer ? u : v;
       // -1 means 'no id', check if the other cell has an id
-      if (a === -1) a = t < 0.5 ? v : u;
+      if (a === -1) a = lowerNearer ? v : u;
       // -2 means 'ignore this cell'
       if (a === -2) return -1;
       this.builder.addGroup(a);
@@ -247,6 +367,8 @@ class MarchingCubesState {
 
     const id = this.builder.addVertex(li + t * (li - hi), lj + t * (lj - hj), lk + t * (lk - hk));
     this.verticesOnEdges[edgeId] = id + 1;
+    if (edgeId < 3 * this.nX * this.nY) this.written0 = true;
+    else this.written1 = true;
 
     // TODO cache scalarField differences for slices
     // TODO make calculation optional
@@ -264,13 +386,27 @@ class MarchingCubesState {
       n1y = sf[hj > 0 ? ho - sy : ho] - sf[hj < mY ? ho + sy : ho];
       n1z = sf[hk > 0 ? ho - sz : ho] - sf[hk < mZ ? ho + sz : ho];
     } else {
-      n0x = sfg(sf, Math.max(0, li - 1), lj, lk) - sfg(sf, Math.min(this.nX - 1, li + 1), lj, lk);
-      n0y = sfg(sf, li, Math.max(0, lj - 1), lk) - sfg(sf, li, Math.min(this.nY - 1, lj + 1), lk);
-      n0z = sfg(sf, li, lj, Math.max(0, lk - 1)) - sfg(sf, li, lj, Math.min(this.nZ - 1, lk + 1));
-
-      n1x = sfg(sf, Math.max(0, hi - 1), hj, hk) - sfg(sf, Math.min(this.nX - 1, hi + 1), hj, hk);
-      n1y = sfg(sf, hi, Math.max(0, hj - 1), hk) - sfg(sf, hi, Math.min(this.nY - 1, hj + 1), hk);
-      n1z = sfg(sf, hi, hj, Math.max(0, hk - 1)) - sfg(sf, hi, hj, Math.min(this.nZ - 1, hk + 1));
+      const mX = this.nX - 1,
+        mY = this.nY - 1,
+        mZ = this.nZ - 1;
+      this.load(2, Math.max(0, li - 1), lj, lk);
+      this.load(3, Math.min(mX, li + 1), lj, lk);
+      this.load(4, li, Math.max(0, lj - 1), lk);
+      this.load(5, li, Math.min(mY, lj + 1), lk);
+      this.load(6, li, lj, Math.max(0, lk - 1));
+      this.load(7, li, lj, Math.min(mZ, lk + 1));
+      this.load(8, Math.max(0, hi - 1), hj, hk);
+      this.load(9, Math.min(mX, hi + 1), hj, hk);
+      this.load(10, hi, Math.max(0, hj - 1), hk);
+      this.load(11, hi, Math.min(mY, hj + 1), hk);
+      this.load(12, hi, hj, Math.max(0, hk - 1));
+      this.load(13, hi, hj, Math.min(mZ, hk + 1));
+      n0x = loaded[2] - loaded[3];
+      n0y = loaded[4] - loaded[5];
+      n0z = loaded[6] - loaded[7];
+      n1x = loaded[8] - loaded[9];
+      n1y = loaded[10] - loaded[11];
+      n1z = loaded[12] - loaded[13];
     }
 
     const nx = n0x + t * (n0x - n1x);
@@ -336,6 +472,14 @@ class MarchingCubesState {
       }
     }
 
+    if (params.bricks && !this.strided) {
+      const { table, dim } = params.bricks;
+      this.bricked = true;
+      this.brickTable = table;
+      this.bdx = dim[0];
+      this.bdxy = dim[0] * dim[1];
+    }
+
     // two layers of vertex indices. Each vertex has 3 edges associated.
     this.verticesOnEdges = new Int32Array(3 * this.nX * this.nY * 2);
   }
@@ -380,25 +524,23 @@ class MarchingCubesState {
     }
   }
 
-  /** As `stridedRow`, through `get` */
+  /** As `stridedRow`, through `value` */
   private getRow(minX: number, maxX: number, j: number, k: number, edgeFilter: number) {
     const iso = this.isoLevel;
-    const sf = this.scalarField;
-    const get = this.scalarFieldGet;
 
     let near = 0;
-    if (get(sf, minX, j, k) < iso) near |= 1;
-    if (get(sf, minX, j + 1, k) < iso) near |= 8;
-    if (get(sf, minX, j, k + 1) < iso) near |= 16;
-    if (get(sf, minX, j + 1, k + 1) < iso) near |= 128;
+    if (this.value(minX, j, k) < iso) near |= 1;
+    if (this.value(minX, j + 1, k) < iso) near |= 8;
+    if (this.value(minX, j, k + 1) < iso) near |= 16;
+    if (this.value(minX, j + 1, k + 1) < iso) near |= 128;
 
     for (let i = minX; i < maxX; i++, edgeFilter &= ~1) {
       const i1 = i + 1;
       let far = 0;
-      if (get(sf, i1, j, k) < iso) far |= 2;
-      if (get(sf, i1, j + 1, k) < iso) far |= 4;
-      if (get(sf, i1, j, k + 1) < iso) far |= 32;
-      if (get(sf, i1, j + 1, k + 1) < iso) far |= 64;
+      if (this.value(i1, j, k) < iso) far |= 2;
+      if (this.value(i1, j + 1, k) < iso) far |= 4;
+      if (this.value(i1, j, k + 1) < iso) far |= 32;
+      if (this.value(i1, j + 1, k + 1) < iso) far |= 64;
 
       const tableIndex = near | far;
       near = ((far & 2) >> 1) | ((far & 4) << 1) | ((far & 32) >> 1) | ((far & 64) << 1);

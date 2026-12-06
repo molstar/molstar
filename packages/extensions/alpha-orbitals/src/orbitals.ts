@@ -1,15 +1,15 @@
 /**
- * Copyright (c) 2020-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Inspired by https://github.com/dgasmith/gau2grid.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { sortArray } from '@molstar/core/data/util';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Task } from '@molstar/core/task';
-import { isTimingMode } from '@molstar/core/util/debug';
 import { sphericalCollocation } from '@molstar/alpha-orbitals-extension/collocation';
 import {
   type AlphaOrbital,
@@ -33,9 +33,9 @@ export function createSphericalCollocationGrid(
 
     let matrix: Float32Array;
     if (canComputeAlphaOrbitalsOnGPU(graphics)) {
-      if (isTimingMode) graphics.timer.group('createSphericalCollocationGrid');
+      // timed by the grid computation's own groups (the commands recorded): a group here would stay open across its
+      // read-back, taking in the groups others open meanwhile
       matrix = await gpuComputeAlphaOrbitalsGridValues(ctx, graphics, cubeGrid, orbital);
-      if (isTimingMode) graphics.timer.groupEnd('createSphericalCollocationGrid');
     } else {
       // console.time('cpu');
       matrix = await sphericalCollocation(cubeGrid, orbital, ctx);

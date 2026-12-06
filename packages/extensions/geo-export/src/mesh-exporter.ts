@@ -16,13 +16,12 @@ import type { CylindersValues } from '@molstar/graphics/gl/renderable/cylinders'
 import { CylinderStride } from '@molstar/graphics/geo/geometry/cylinders/cylinders';
 import { floatBitsToInt32, getDataWords } from '@molstar/graphics/geo/geometry/center-group';
 import { LineStride } from '@molstar/graphics/geo/geometry/lines/lines';
+import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import type { TextureMeshValues } from '@molstar/graphics/gl/renderable/texture-mesh';
 import type { BaseValues, SizeValues } from '@molstar/graphics/gl/renderable/schema';
-import { type DataArray, readGpuDataArrays } from '@molstar/graphics/gl/renderable/util';
+import { createDataArray, type DataArray, readGpuDataArrays } from '@molstar/graphics/gl/renderable/util';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
-import { readChunkedVertices } from '@molstar/graphics/gl/compute/marching-cubes/chunks';
 import { getTrilinearlyInterpolated } from '@molstar/graphics/geo/geometry/mesh/color-smoothing';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
@@ -70,6 +69,10 @@ export interface AddMeshInput {
         vertexCount: number;
         drawCount: number;
         vertexMapping?: number[];
+        /** where data by vertex is not by drawn vertex (`MeshGeoData.dataIndices`) */
+        dataIndices?: ArrayLike<number>;
+        /** the vertices of data by vertex per instance where not `vertexCount` (`MeshGeoData.dataVertexCount`) */
+        dataVertexCount?: number;
       }
     | undefined;
   meshes: Mesh[] | undefined;
@@ -100,6 +103,16 @@ export type MeshGeoData = {
   isGeoTexture: boolean;
   mode: MeshMode;
   vertexMapping?: number[];
+  /**
+   * per drawn vertex the index of its data by vertex (`vertex`, `vertexInstance` colors and layers), where not the drawn
+   * index: a surface's in the vertex arena, its index in the surface (`readArenaVertices`' `localIndices`)
+   */
+  dataIndices?: ArrayLike<number>;
+  /**
+   * the vertices of data by vertex per instance (the stride of `vertexInstance`), where not `vertexCount`: a surface's
+   * in the vertex arena its capacity (`uIsoVertexCapacity`), lines' read back from it their upper bound (`uVertexCount`)
+   */
+  dataVertexCount?: number;
 };
 
 export abstract class MeshExporter<D extends RenderObjectExportData> implements RenderObjectExporter<D> {
@@ -110,7 +123,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
    * (`tPositionGroup`), cylinders (`tCylinder`, a start and an end per cylinder) and lines (`tLine`, a start and an end
    * per line), else per vertex (`aGroup`)
    */
-  private static getVertexGroup(values: MeshGeoData['values'], vertexIndex: number): number {
+  protected static getVertexGroup(values: MeshGeoData['values'], vertexIndex: number): number {
     switch (values.dGeometryType.ref.value) {
       case 'spheres':
         // quantized centers (`dSites`): sphere `i` of group `i`
@@ -371,6 +384,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         vertexCount: mesh.vertexCount,
         drawCount: mesh.triangleCount * 3,
         vertexMapping: input.vertexMapping,
+        dataIndices: undefined,
+        dataVertexCount: undefined,
       };
     }
   }
@@ -396,6 +411,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       vertexIndex = geoData.vertexMapping[vertexIndex];
       vertexCount = values.uVertexCount.ref.value;
     }
+    const { dataIndex, dataCount } = MeshExporter.getVertexData(geoData, vertexIndex, vertexCount);
 
     const group = isGeoTexture
       ? MeshExporter.getGroup(groups as Float32Array | Uint8Array, vertexIndex)
@@ -422,10 +438,10 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         break;
       }
       case 'vertex':
-        color = Color.fromArray(tColor, vertexIndex * 4);
+        color = Color.fromArray(tColor, dataIndex * 4);
         break;
       case 'vertexInstance':
-        color = Color.fromArray(tColor, (instanceIndex * vertexCount + vertexIndex) * 4);
+        color = Color.fromArray(tColor, (instanceIndex * dataCount + dataIndex) * 4);
         break;
       case 'volume':
         color = Color.fromArray(interpolatedColors!, vertexIndex * 3);
@@ -469,7 +485,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
           break;
         }
         case 'vertexInstance': {
-          const idx = (instanceIndex * vertexCount + vertexIndex) * 4;
+          const idx = (instanceIndex * dataCount + dataIndex) * 4;
           overpaintColor = Color.fromArray(tOverpaint, idx);
           overpaintAlpha = tOverpaint[idx + 3] / 255;
           break;
@@ -491,6 +507,18 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     return color;
   }
 
+  /**
+   * The index of drawn vertex `vertexIndex`'s data by vertex and the stride of its instances (`dataIndices`,
+   * `dataVertexCount`); the vertex and `vertexCount` themselves where not given
+   */
+  private static getVertexData(geoData: MeshGeoData, vertexIndex: number, vertexCount: number) {
+    const { dataIndices, dataVertexCount } = geoData;
+    return {
+      dataIndex: dataIndices ? dataIndices[vertexIndex] : vertexIndex,
+      dataCount: dataVertexCount ?? vertexCount,
+    };
+  }
+
   protected static getTransparency(
     vertexIndex: number,
     geoData: MeshGeoData,
@@ -507,6 +535,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       vertexIndex = geoData.vertexMapping[vertexIndex];
       vertexCount = values.uVertexCount.ref.value;
     }
+    const { dataIndex, dataCount } = MeshExporter.getVertexData(geoData, vertexIndex, vertexCount);
 
     const group = isGeoTexture
       ? MeshExporter.getGroup(groups as Float32Array | Uint8Array, vertexIndex)
@@ -521,7 +550,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
           break;
         }
         case 'vertexInstance': {
-          const idx = instanceIndex * vertexCount + vertexIndex;
+          const idx = instanceIndex * dataCount + dataIndex;
           transparency = tTransparency[idx] / 255;
           break;
         }
@@ -584,9 +613,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
   }
 
   /** Strips as tubes or as their segments: the points the first line's start and each line's end */
-  private async addLineStrips(values: LinesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
+  private async addLineStrips(values: LinesValues, lineCount: number, graphics: GraphicsContext, ctx: RuntimeContext) {
     const data = values.tLine.ref.value.array;
-    const lineCount = values.uVertexCount.ref.value / 2;
     const strips = MeshExporter.getLineStrips(data, lineCount);
 
     if (this.options.linesAsTriangles) {
@@ -672,14 +700,18 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         vertexMapping,
       });
     } else {
-      await this.addLineSegments(values, graphics, ctx);
+      await this.addLineSegments(values, lineCount, graphics, ctx);
     }
   }
 
-  private async addLineSegments(values: LinesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
+  private async addLineSegments(
+    values: LinesValues,
+    lineCount: number,
+    graphics: GraphicsContext,
+    ctx: RuntimeContext,
+  ) {
     // per line: start xyz and group, end xyz and whether it continues the line before (`LineStride` floats)
     const data = values.tLine.ref.value.array;
-    const lineCount = values.uVertexCount.ref.value / 2;
 
     if (this.options.linesAsTriangles) {
       const start = Vec3();
@@ -702,7 +734,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
           v3fromArray(start, data, o);
           v3fromArray(end, data, o + 4);
 
-          const group = data[o + 3];
+          const group = floatBitsToInt32(data[o + 3]);
           const radius = MeshExporter.getSize(values, instanceIndex, group, k * 2) * 0.03;
 
           const cylinderProps = { radiusTop: radius, radiusBottom: radius, topCap, bottomCap, radialSegments };
@@ -740,8 +772,19 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
         groups[k * 2] = groups[k * 2 + 1] = floatBitsToInt32(data[k * LineStride + 3]);
       }
 
+      // data by vertex by the data vertices' index, `uVertexCount` of them per instance (lines read back from the vertex
+      // arena: fewer drawn than its upper bound)
+      const dataVertexCount = values.uVertexCount.ref.value;
       await this.addMeshWithColors({
-        mesh: { vertices, normals: undefined, indices: undefined, groups, vertexCount, drawCount: lineCount },
+        mesh: {
+          vertices,
+          normals: undefined,
+          indices: undefined,
+          groups,
+          vertexCount,
+          drawCount: lineCount,
+          dataVertexCount,
+        },
         meshes: undefined,
         values,
         isGeoTexture: false,
@@ -752,16 +795,46 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     }
   }
 
+  /**
+   * The values of lines with their lines in `tLine` and their count: of lines in pages of the vertex arena (WebGPU,
+   * `tLine` empty) the drawn ones read back from the pages (the count read back, as the texture mesh's), each its start
+   * and end as `tLine` holds them (the data vertices in the same order: per-vertex data, sized by the upper bound
+   * `uVertexCount`, read as drawn)
+   */
+  private static async getLines(values: LinesValues, graphics: GraphicsContext) {
+    const arena = ArenaSurface.fromValues(values);
+    if (!arena || !graphics.compute) return { values, lineCount: values.uVertexCount.ref.value / 2 };
+    await graphics.resources.pending.whenReady();
+    const read = await arena.read(graphics.compute, values.drawCount.ref.value);
+    if (!read) return { values, lineCount: 0 };
+    const { vertices, groups, vertexCount } = read;
+    const lineCount = vertexCount / 2;
+    const tLine = createDataArray(lineCount * 2, 4, Float32Array);
+    const data = tLine.array;
+    const words = new Int32Array(data.buffer, data.byteOffset, data.length);
+    for (let k = 0; k < lineCount; ++k) {
+      const o = k * LineStride;
+      arrayCopyOffset(data, vertices, o, k * 8, 3);
+      arrayCopyOffset(data, vertices, o + 4, k * 8 + 4, 3);
+      // the start's group (`readArenaVertices` packs it as group textures hold it)
+      words[o + 3] = MeshExporter.getGroup(groups, k * 2);
+    }
+    // a view of `values` (not a spread: a merged member's values inherit its part's shared cells)
+    const view: LinesValues = Object.create(values);
+    (view as { tLine: LinesValues['tLine'] }).tLine = ValueCell.create(tLine);
+    return { values: view, lineCount };
+  }
+
   /** Strips (lines continuing the one before) as strips, else as segments */
-  private async addLines(values: LinesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
+  private async addLines(linesValues: LinesValues, graphics: GraphicsContext, ctx: RuntimeContext) {
+    const { values, lineCount } = await MeshExporter.getLines(linesValues, graphics);
     const data = values.tLine.ref.value.array;
-    const lineCount = values.uVertexCount.ref.value / 2;
     let strips = false;
     for (let k = 0; k < lineCount && !strips; ++k) strips = data[k * LineStride + 7] > 0.5;
     if (strips) {
-      await this.addLineStrips(values, graphics, ctx);
+      await this.addLineStrips(values, lineCount, graphics, ctx);
     } else {
-      await this.addLineSegments(values, graphics, ctx);
+      await this.addLineSegments(values, lineCount, graphics, ctx);
     }
   }
 
@@ -983,21 +1056,26 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
   }
 
   private async addTextureMesh(values: TextureMeshValues, graphics: GraphicsContext, ctx: RuntimeContext) {
-    const table = values.sIsoTable.ref.value;
-    const arena = values.sIsoVertices.ref.value;
-    if (values.dIsoChunks.ref.value && table && arena && graphics.compute) {
+    const arena = ArenaSurface.fromValues(values);
+    if (arena && graphics.compute) {
       // in pages of the vertex arena (WebGPU): the count read back, the vertices gathered from the pages
       await graphics.resources.pending.whenReady();
-      const meta = values.meta.ref.value as TextureMesh['meta'];
-      const count = meta.readVertexCount ?? values.drawCount.ref.value;
-      const { vertices, normals, groups, vertexCount } = await readChunkedVertices(
-        graphics.compute,
-        // the arena's buffer as it is when the table is read: it may grow meanwhile
-        { table, vertices: () => values.sIsoVertices.ref.value! },
-        count,
-      );
+      const read = await arena.read(graphics.compute, values.drawCount.ref.value);
+      if (!read) return;
+      const { vertices, normals, groups, vertexCount, localIndices } = read;
+      // data by vertex by a vertex's index in its surface, its capacity per instance (`uIsoVertexCapacity`)
+      const dataVertexCount = values.uIsoVertexCapacity.ref.value;
       await this.addMeshWithColors({
-        mesh: { vertices, normals, indices: undefined, groups, vertexCount, drawCount: vertexCount },
+        mesh: {
+          vertices,
+          normals,
+          indices: undefined,
+          groups,
+          vertexCount,
+          drawCount: vertexCount,
+          dataIndices: localIndices,
+          dataVertexCount,
+        },
         meshes: undefined,
         values,
         isGeoTexture: true,
@@ -1017,14 +1095,8 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const normals = normal.array as Float32Array;
     const groups = group.array;
 
-    let vertexCount = values.uVertexCount.ref.value;
-    let drawCount = values.drawCount.ref.value;
-    if (values.drawIndirect.ref.value) {
-      // indirectly drawn: the counts are the capacity, the vertex count is read back asynchronously
-      await graphics.resources.pending.whenReady();
-      const meta = values.meta.ref.value as TextureMesh['meta'];
-      if (meta.readVertexCount !== undefined) vertexCount = drawCount = meta.readVertexCount;
-    }
+    const vertexCount = values.uVertexCount.ref.value;
+    const drawCount = values.drawCount.ref.value;
 
     await this.addMeshWithColors({
       mesh: { vertices, normals, indices: undefined, groups, vertexCount, drawCount },
@@ -1040,20 +1112,16 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
   async add(renderObject: GraphicsRenderObject, graphics: GraphicsContext, ctx: RuntimeContext): Promise<void> {
     if (!renderObject.state.visible && !this.options.includeHidden) return;
     // a merged object's values are its members' in segments (group and layer offsets per member): its members are
-    // exported, each with its own values; layers written on the GPU (smoothed, `DataArray.gpu`) read back as drawn
+    // exported, each with its own values
     if (isMergedRenderObject(renderObject)) {
-      for (const member of getMergedMembers(renderObject)) {
-        const values = await readGpuDataArrays(member.values);
-        await this.add(
-          values === member.values ? member : ({ ...member, values } as GraphicsRenderObject),
-          graphics,
-          ctx,
-        );
-      }
+      for (const member of getMergedMembers(renderObject)) await this.add(member, graphics, ctx);
       return;
     }
     if (renderObject.values.drawCount.ref.value === 0) return;
     if (renderObject.values.instanceCount.ref.value === 0) return;
+    // data written on the GPU (smoothed colors and layers, `DataArray.gpu`, merged or not) read back as drawn
+    const values = await readGpuDataArrays(renderObject.values);
+    if (values !== renderObject.values) renderObject = { ...renderObject, values } as GraphicsRenderObject;
 
     switch (renderObject.type) {
       case 'mesh':

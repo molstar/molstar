@@ -8,7 +8,7 @@ import type { RuntimeContext } from '@molstar/core/task';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Interval } from '@molstar/core/data/int/interval';
 import type { SortedArray } from '@molstar/core/data/int/sorted-array';
-import { PCG } from '@molstar/core/data/util/hash-functions';
+import { PCG, pcgHash } from '@molstar/core/data/util/hash-functions';
 import type { PositionData } from './common.js';
 import { NearestGrid3D } from './lookup3d/nearest-grid.js';
 import { Vec3 } from '../linear-algebra/3d/vec3.js';
@@ -72,13 +72,20 @@ export interface KMeans3DOptions {
   initialAssignment?: InitialAssignment;
   /** the nearest-centre grid's cell size (`NearestGrid3D`); by default about one centre per cell */
   cellSize?: number;
+  /**
+   * whether a pass's empty clusters are reseeded at the points farthest from their centres (the default); off, an
+   * empty cluster keeps its centre (a later pass may give it points again): what a GPU pass computes alike, with no
+   * global selection of the farthest points (the blob surface's clustering: under 0.1% more error from `blobSize` 8,
+   * where clusters seldom empty, 1-2% at 4)
+   */
+  reseedEmpty?: boolean;
 }
 
 /**
  * k-means (Lloyd's algorithm) from the given seed centres: each iteration assigns every point to
  * its exact nearest centre and moves each centre to the mean of its points. The empty clusters of a
  * pass are reseeded to the points farthest from their assigned centres, one each, which move into
- * them (distinct points; found in one scan for all of them). Seeding is the caller's (a spatial binning gives both `k` and
+ * them (distinct points; found in one scan for all of them), unless `reseedEmpty` is off. Seeding is the caller's (a spatial binning gives both `k` and
  * well-spread centres).
  */
 export async function kMeans3D(
@@ -115,7 +122,7 @@ function emptyClustering(position: PositionData, seeds: Centroids3D, options: KM
 
 /** Lloyd's iterations over `position` from `seeds`, one per `step` (whether a point changed cluster); none for no points or no seeds */
 function createLloyd(position: PositionData, seeds: Centroids3D, options: KMeans3DOptions) {
-  const { cellSize, initialAssignment } = options;
+  const { cellSize, initialAssignment, reseedEmpty = true } = options;
   const { indices, x, y, z } = position;
   const n = OrderedSet.size(indices);
   const { i0, ia } = indexReader(indices);
@@ -169,6 +176,7 @@ function createLloyd(position: PositionData, seeds: Centroids3D, options: KMeans
       cy[c] = sums[c * 3 + 1] / counts[c];
       cz[c] = sums[c * 3 + 2] / counts[c];
     }
+    if (!reseedEmpty) return changed;
     // empty clusters, in order: each reseeded to the next of the points farthest from their
     // centres (this pass's means), which moves into it; never a cluster's only point, which would
     // empty that one. The candidates come from one scan for all empty clusters (a scan per empty
@@ -292,7 +300,7 @@ export interface EMeans3DOptions {
   initialAssignment?: InitialAssignment;
   /** the nearest-centre grid's cell size (`NearestGrid3D`); by default about one centre per cell */
   cellSize?: number;
-  /** batches per epoch; each batch moves the centres once */
+  /** batches per epoch; each batch moves the centres once (one without points keeps them) */
   batches?: number;
   /** the initial step (the weight of a batch's mean in a centre's running average), in (0, 1], cosine-decayed to a tenth */
   alpha0?: number;
@@ -303,6 +311,25 @@ export interface EMeans3DOptions {
   reviveFraction?: number;
   /** the seed of the batches and the revival directions */
   seed?: number;
+}
+
+/** e-means' step at batch `step` of `total`: `alpha0` cosine-decayed to a tenth of it (paper Eq. 5), at most 1 */
+export function eMeansStep(alpha0: number, step: number, total: number) {
+  return Math.min(1, alpha0 * (0.1 + 0.9 * 0.5 * (1 + Math.cos((Math.PI * step) / total))));
+}
+
+/** `eMeansBatch`'s key of an epoch: a hash of the seed and the epoch */
+export function eMeansEpochKey(seed: number, epoch: number) {
+  return pcgHash((seed + pcgHash(epoch)) >>> 0);
+}
+
+/**
+ * The batch of the point at `t` (its place in the position's indices) in the epoch of `epochKey` (`eMeansEpochKey`):
+ * a hash of the two, its high 16 bits scaled to `batches`. Integer operations only, so the GPU draws the same batches
+ * (exact in u32 for `batches` up to 2^16)
+ */
+export function eMeansBatch(t: number, epochKey: number, batches: number) {
+  return Math.floor(((pcgHash((t + epochKey) >>> 0) >>> 16) * batches) / 0x10000);
 }
 
 export const DefaultEMeans3DOptions = {
@@ -332,7 +359,8 @@ export const DefaultEMeans3DOptions = {
  * paper's scaling laws for the step and batch size are fitted on high-dimensional data and do not
  * apply in 3D: the defaults are this module's own sweep.
  *
- * Batches are random subsets of the points (fresh each epoch), each walked in memory order: a full
+ * Batches are random subsets of the points (fresh each epoch, by a hash of the point's place, the
+ * epoch and `seed`: `eMeansBatch`, which a GPU computes alike), each walked in memory order: a full
  * shuffle costs about 25% more for the cache misses. No revival in the last epoch: the result is
  * the last epoch's assignment, and a point assigned to a cluster before that cluster was moved
  * would keep a stale label. Deterministic for a given `seed`.
@@ -361,7 +389,9 @@ export async function eMeans3D(
   if (invalid) for (let t = 0; t < n; ++t) if (invalid[t]) assignment[t] = -1;
   if (k === 0 || n === 0 || epochs < 1) return { assignment, k, centroids };
 
-  const batches = Math.max(1, Math.min(options.batches ?? DefaultEMeans3DOptions.batches, n));
+  // not clamped to the points: a batch without points only decays the counts (its centres stay), and a GPU running
+  // many point sets at once takes the same batches for each
+  const batches = Math.max(1, Math.floor(options.batches ?? DefaultEMeans3DOptions.batches));
 
   // running sums and counts; the seed centre enters with a negligible weight, so the first batch
   // a cluster gets replaces it (paper Alg. 1)
@@ -403,8 +433,9 @@ export async function eMeans3D(
     // random batch membership, each batch in memory order: a counting sort by batch, as
     // `bucketsByLabel` (data/util/buckets), inlined to reuse its arrays across epochs
     batchStart.fill(0);
+    const epochKey = eMeansEpochKey(seed, epoch);
     for (let t = 0; t < n; ++t) {
-      const b = Math.floor(random() * batches);
+      const b = eMeansBatch(t, epochKey, batches);
       batchOf[t] = b;
       batchStart[b + 1]++;
     }
@@ -432,7 +463,7 @@ export async function eMeans3D(
       }
 
       // paper Eqs. 2 and 5: S, N <- gamma * (S, N) + alpha * (batch sum, batch count)
-      const alpha = Math.min(1, alpha0 * (0.1 + 0.9 * 0.5 * (1 + Math.cos((Math.PI * step) / total))));
+      const alpha = eMeansStep(alpha0, step, total);
       const gamma = 1 - alpha;
       for (let c = 0; c < k; ++c) {
         N[c] = gamma * N[c] + alpha * batchCount[c];

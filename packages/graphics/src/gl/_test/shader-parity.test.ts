@@ -26,7 +26,9 @@ import '../../canvas3d/effects/default.js';
  *   direct volumes (`#undef`, no clipping layers there on either backend);
  * - grids (`t*Grid`, `u*GridTexDim`): only meshes have them (color smoothing); the shared GLSL color chunk reads them
  *   for every geometry, WebGPU reports them unsupported for the others (`getUnsupported`);
- * - WGSL: direct volumes' `uInvView` (GLSL derives it), the sphere raster's uniforms (`uRaster*`, `uViewport`).
+ * - WGSL: direct volumes' `uInvView` (GLSL derives it), the sphere raster's uniforms (`uRaster*`, `uViewport`), the
+ *   vertex arena's table base of texture meshes and lines (`uIsoTableBase`: surfaces in the arena are WebGPU's), the
+ *   vertices of a texture mesh's table (`uIsoVertexCapacity`, its data's stride).
  */
 const Grids = [
   'tColorGrid',
@@ -44,7 +46,7 @@ const Expected: { [program: string]: { glsl: string[]; wgsl: string[] } } = {
   mesh: { glsl: ['dLightCount', 'uClipObjectCount', 'uDrawId', 'uPickType'], wgsl: [] },
   'texture-mesh': {
     glsl: ['dLightCount', 'uClipObjectCount', 'uDrawId', 'uGeoTexDim', 'uPickType'],
-    wgsl: [],
+    wgsl: ['uIsoTableBase', 'uIsoVertexCapacity'],
   },
   spheres: {
     glsl: ['dLightCount', ...Grids, 'uClipObjectCount', 'uDrawId', 'uPickType'],
@@ -63,7 +65,7 @@ const Expected: { [program: string]: { glsl: string[]; wgsl: string[] } } = {
     wgsl: [],
   },
   points: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: [] },
-  lines: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: [] },
+  lines: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: ['uIsoTableBase'] },
   text: { glsl: [...Grids, 'uClipObjectCount', 'uDrawId', 'uInvView', 'uPickType'], wgsl: [] },
   image: {
     glsl: ['uClipObjectCount', 'uDrawId', 'uInvView', 'uInvariantBoundingSphere', 'uPickType'],

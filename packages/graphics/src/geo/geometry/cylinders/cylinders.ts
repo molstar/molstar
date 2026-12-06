@@ -26,15 +26,10 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import type { Color } from '@molstar/core/util/color';
 import { BaseGeometry, resolveInstanceGranularity } from '../base.js';
-import { createEmptyOverpaint } from '../overpaint-data.js';
-import { createEmptyTransparency } from '../transparency-data.js';
+import { createEmptyLayersMember, createEmptyLayersShared } from '../empty-layers.js';
 import { hashFnv32a } from '@molstar/core/data/util';
-import { createEmptyClipping } from '../clipping-data.js';
 import type { CylindersValues } from '@molstar/graphics/gl/renderable/cylinders';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
-import { createEmptySubstance } from '../substance-data.js';
-import { createEmptyEmissive } from '../emissive-data.js';
-import { createEmptyWiggle } from '../wiggle-data.js';
 import { getInteriorParam, updateInteriorValues, createInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
 
@@ -174,10 +169,19 @@ export namespace Cylinders {
   };
   export type Params = typeof Params;
 
+  /**
+   * The member cells that read props too (`createMemberValues`): by the instance granularity, the size factor (the
+   * padding)
+   */
+  const MemberPropKeys = ['uInstanceGranularity', 'markerType', 'tMarker', 'padding'];
+
   export const Utils: GeometryUtils<Cylinders, Params> = {
     Params,
     createEmpty,
     createValues,
+    createMemberValues,
+    MemberPropKeys,
+    createTemplateValues: (props) => ({ ...createPropValues(props), ...createEmptyLayersShared() }),
     createValuesSimple,
     updateValues,
     updateBoundingSphere,
@@ -215,6 +219,25 @@ export namespace Cylinders {
     theme: Theme,
     props: PD.Values<Params>,
   ): CylindersValues {
+    return {
+      ...createMemberValues(cylinders, transform, locationIt, theme, props),
+      ...createPropValues(props),
+      ...createEmptyLayersShared(),
+    } as CylindersValues;
+  }
+
+  /**
+   * The cells of `createValues` from the cylinders, their transform, locations and theme: a merged member's own
+   * (the rest its visual's template's, `createPropValues` and the empty layers' shared cells); those reading props
+   * too in `MemberPropKeys`
+   */
+  function createMemberValues(
+    cylinders: Cylinders,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<Params>,
+  ) {
     const { instanceCount, groupCount } = locationIt;
     const positionIt = createPositionIterator(cylinders, transform);
 
@@ -223,12 +246,6 @@ export namespace Cylinders {
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
       ? createMarkers(instanceCount, 'instance')
       : createMarkers(instanceCount * groupCount, 'groupInstance');
-    const overpaint = createEmptyOverpaint();
-    const transparency = createEmptyTransparency();
-    const emissive = createEmptyEmissive();
-    const material = createEmptySubstance();
-    const clipping = createEmptyClipping();
-    const wiggle = createEmptyWiggle();
 
     const counts = {
       drawCount: cylinders.cylinderCount * 4 * 3,
@@ -246,8 +263,6 @@ export namespace Cylinders {
       0,
     );
     return {
-      dGeometryType: ValueCell.create('cylinders'),
-
       tCylinder: cylinders.cylinderData,
       boundingSphere: ValueCell.create(boundingSphere),
       invariantBoundingSphere: ValueCell.create(invariantBoundingSphere),
@@ -255,17 +270,20 @@ export namespace Cylinders {
       ...color,
       ...size,
       ...marker,
-      ...overpaint,
-      ...transparency,
-      ...emissive,
-      ...material,
-      ...clipping,
-      ...wiggle,
+      ...createEmptyLayersMember(),
       ...transform,
 
       padding: ValueCell.create(padding),
 
-      ...BaseGeometry.createValues(props, counts),
+      ...BaseGeometry.createCountValues(props, counts),
+    };
+  }
+
+  /** The cells of `createValues` from the props alone: a merged visual's template for its members */
+  function createPropValues(props: PD.Values<Params>) {
+    return {
+      dGeometryType: ValueCell.create('cylinders'),
+      ...BaseGeometry.createPropValues(props),
       uSizeFactor: ValueCell.create(props.sizeFactor * props.sizeAspectRatio),
       uDoubleSided: ValueCell.create(props.doubleSided),
       dIgnoreLight: ValueCell.create(props.ignoreLight),
@@ -279,7 +297,6 @@ export namespace Cylinders {
       uBumpFrequency: ValueCell.create(props.bumpFrequency),
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
       dDualColor: ValueCell.create(props.colorMode === 'interpolate'),
-
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
     };

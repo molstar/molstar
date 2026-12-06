@@ -204,9 +204,13 @@ export function ensureReasonableResolution<T>(
   props: { resolution: number } & T,
   maxCells = DefaultMaxCells,
 ) {
-  const { area, areaCells, maxAreaCells } = getVolumeSliceInfo(box, props.resolution, maxCells);
-  const resolution = areaCells > maxAreaCells ? Math.sqrt(area / maxAreaCells) : props.resolution;
-  return { ...props, resolution };
+  return { ...props, resolution: getReasonableResolution(box, props.resolution, maxCells) };
+}
+
+/** The resolution `ensureReasonableResolution` sets, without a copy of the props (asked per unit and frame) */
+export function getReasonableResolution(box: Box3D, resolution: number, maxCells = DefaultMaxCells) {
+  const { area, areaCells, maxAreaCells } = getVolumeSliceInfo(box, resolution, maxCells);
+  return areaCells > maxAreaCells ? Math.sqrt(area / maxAreaCells) : resolution;
 }
 
 export function getConformation(unit: Unit) {

@@ -61,7 +61,12 @@ import type { Emissive } from '@molstar/graphics/theme/emissive';
 import type { Wiggle } from '@molstar/graphics/theme/wiggle';
 import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { Image } from '@molstar/graphics/geo/geometry/image/image';
-import { getGeometrySignatures, type SignatureContext, type SignatureDefines } from '@molstar/graphics/repr/signatures';
+import {
+  getGeometrySignatures,
+  getVisualSignatureDefines,
+  type SignatureContext,
+  type SignatureDefines,
+} from '@molstar/graphics/repr/signatures';
 import { isWholeStructureLoci } from './visual/util/loci-index.js';
 
 export interface ComplexVisual<P extends StructureParams> extends Visual<Structure, P> {}
@@ -84,6 +89,8 @@ function createComplexRenderObject<G extends Geometry>(
 interface ComplexVisualBuilder<P extends StructureParams, G extends Geometry> {
   /** define values the visual decides (e.g. varying groups), for its signatures, see `getGeometrySignatures` */
   signatureDefines?: (props: PD.Values<P>, graphics?: GraphicsContext) => SignatureDefines;
+  /** true: its geometries are always drawn from the vertex arena (`ArenaSurface`, WebGPU): `dIsoArena` set */
+  arena?: true;
   defaultProps: PD.Values<P>;
   createGeometry(
     ctx: VisualContext,
@@ -468,7 +475,7 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
     },
     getSignatures: (props: PD.Values<P>, ctx: SignatureContext) => {
       const p = { ...defaultProps, ...props };
-      return getGeometrySignatures(builder.geometryUtils, p, ctx, builder.signatureDefines?.(p, ctx.graphics));
+      return getGeometrySignatures(builder.geometryUtils, p, ctx, getVisualSignatureDefines(builder, p, ctx.graphics));
     },
     mustRecreate,
   };

@@ -35,9 +35,12 @@ What reads what the table observes:
    `meta` values, `matrix`, `transform` and `extraTransform` (inputs of `aTransform` and of culling, which have their
    own versions: `drawVersion`), `hasReflection`, `clipObjects` (`getClipInfo`).
 3. **Changed objects** (`takeChanged`, `Scene.updateChanged`): what `update()` reads and changes outside a
-   `Scene.update` of the object. The only caller is marking (`canvas3d.mark`): `markerStatus` and `tMarker`, and a
-   merged object's members' (`sync` reads `markerStatus` and the textures' versions; every other member change comes
-   with an update of the merged object).
+   `Scene.update` of the object. Marking (`canvas3d.mark`): `markerStatus` and `tMarker`, and a merged object's
+   members' (`sync` reads `markerStatus` and the textures' versions); and Canvas3D before a frame and an image, the
+   merged objects alone (`Scene.updateChangedMembers`): a merged arena surface's `uIsoTableBase` and `drawIndirect`,
+   written after the commit (its count read back, an extraction again). Every other member change comes with an update
+   of the merged object. The other changed objects stay to the marking: updated before every frame, a shared
+   material's change (`uEmissive`) replayed from its ring snapshot (draw lists on WebGPU).
 
 ## Proposal
 
