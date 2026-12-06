@@ -62,14 +62,20 @@ describe('ListSelection', () => {
   });
 
   it('Shift selects the shown rows from the anchor, over the filter; no anchor acts as a click', () => {
-    const { list, shown, sel } = app();
+    const { list, shown, sel, port } = app();
     list.extend('docs/todo.txt');
     expect(sel()).toEqual(['docs/todo.txt']);
     expect(list.anchor).toBe('docs/todo.txt');
     shown.filter = 'txt';
     list.click('docs/notes.txt');
     list.extend('archive/draft.txt');
-    expect(sel()).toEqual(['archive/draft.txt', 'docs/notes.txt', 'docs/plan.txt', 'docs/todo.txt']);
+    // in the shown rows' order
+    expect(vi.mocked(port.set).mock.lastCall?.[0]).toEqual([
+      'docs/notes.txt',
+      'docs/plan.txt',
+      'docs/todo.txt',
+      'archive/draft.txt',
+    ]);
     expect(sel()).not.toContain('pictures/cover.png');
   });
 
@@ -104,6 +110,22 @@ describe('ListSelection', () => {
     list.extend('docs/todo.txt');
     expect(sel()).toEqual(['docs/todo.txt']);
     expect(list.anchor).toBe('docs/todo.txt');
+  });
+
+  it('a Shift on a hidden row changes nothing: no selection, no anchor on it', () => {
+    const { list, shown, sel, port } = app();
+    list.click('docs/notes.txt');
+    shown.filter = 'txt';
+    vi.mocked(port.set).mockClear();
+    list.extend('source/main.ts');
+    expect(port.set).not.toHaveBeenCalled();
+    expect(sel()).toEqual(['docs/notes.txt']);
+    expect(list.anchor).toBe('docs/notes.txt');
+    // with no anchor too
+    list.escape();
+    list.extend('source/main.ts');
+    expect(port.set).not.toHaveBeenCalled();
+    expect(list.anchor).toBeUndefined();
   });
 
   it('Mod+A selects the shown rows; Escape clears and then goes on', () => {
@@ -146,9 +168,10 @@ describe('ListSelection', () => {
     expect(selectOne).toHaveBeenCalledWith('docs/plan.txt');
     expect(port.set).not.toHaveBeenCalled();
     expect(list.anchor).toBe('docs/plan.txt');
-    // a Shift with its anchor filtered out is a click too
-    list.extend('nowhere');
-    expect(selectOne).toHaveBeenLastCalledWith('nowhere');
+    // a Shift with no anchor is a click too
+    list.escape();
+    list.extend('docs/todo.txt');
+    expect(selectOne).toHaveBeenLastCalledWith('docs/todo.txt');
     expect(value.value.size).toBe(0);
   });
 

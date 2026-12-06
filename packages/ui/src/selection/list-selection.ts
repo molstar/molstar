@@ -74,13 +74,14 @@ export class ListSelection<K> {
 
   /**
    * The shown rows from the anchor to `key`, in the rows' order, the anchor kept: one `set`. No anchor, or one the
-   * filter hides, makes it a click (selection §1).
+   * filter hides, makes it a click; a `key` not shown changes nothing (selection §1).
    */
   extend(key: K): void {
     const rows = this.#rows();
+    const b = rows.indexOf(key);
+    if (b < 0) return;
     const a = this.#anchor === undefined ? -1 : rows.indexOf(this.#anchor);
-    const b = a < 0 ? -1 : rows.indexOf(key);
-    if (b < 0) {
+    if (a < 0) {
       this.click(key);
       return;
     }
