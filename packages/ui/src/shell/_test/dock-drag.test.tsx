@@ -607,6 +607,20 @@ describe('dock-drag: a band', () => {
     expect(m.shell.bands.modeOf('files')).toBe('push');
   });
 
+  it('locked: a touch long press on the fold says so, and the click after it does not fold', () => {
+    vi.useFakeTimers();
+    const { m, fold } = banded();
+    m.shell.locked.set(true);
+    fold.dispatchEvent(pointer('pointerdown', 600, 10, 'touch'));
+    vi.advanceTimersByTime(600);
+    expect(status(m)).toBe('The layout is locked');
+    fold.dispatchEvent(pointer('pointerup', 600, 10, 'touch'));
+    fold.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.bands.of('files')?.folded).toBeFalsy();
+    vi.useRealTimers();
+  });
+
   it('the fold: a press moved under the slop folds; a drag released over it does not', () => {
     const { m, fold } = banded();
     fold.dispatchEvent(pointer('pointerdown', 600, 10));
