@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { CommandItem } from '../commands/items.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
-import { For, Show, setAttr, setText, watch } from '../dom/index.js';
+import { For, rovingFocus, Show, setAttr, setText, watch } from '../dom/index.js';
 import { classes } from './_generated/selection-bar.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 
@@ -36,18 +36,35 @@ export interface SelectionBarProps {
   narrow?(id: string): void;
   /** The app's first actions on the selection (`commandItem`s: greyed with their reason while blocked). */
   actions?: ReadonlyState<readonly CommandItem[]>;
-  /** Its ⋯: the app opens the selection's menu under `anchor`. None: no ⋯. */
-  onMore?(anchor: HTMLElement): void;
+  /**
+   * Its ⋯: the app opens the selection's menu by `anchor`, on `options.side`, its first row ringed when
+   * `options.keyboard` (context-menu §3, Its first focus). None: no ⋯.
+   */
+  onMore?(anchor: HTMLElement, options: SelectionMoreOptions): void;
+  /** The side ⋯'s menu opens on; default by the slot: `above` in a stage's bottom row, else `below`. */
+  menuSide?: 'above' | 'below';
   labels?: Partial<StatusLabels>;
   class?: string;
 }
 
+/** How the app opens the selection's menu from ⋯ (`SelectionBar`'s `onMore`). */
+export interface SelectionMoreOptions {
+  /** Above or below ⋯ (`menuSide`, else by the slot). */
+  readonly side: 'above' | 'below';
+  /** Pressed from the keyboard (a key's click): the menu rings its first row. */
+  readonly keyboard: boolean;
+}
+
 const NoKinds: readonly SelectionKindCount[] = [];
+
+/** The bar's buttons, one Tab stop (status §2): its own children, not a button inside one. */
+const BarItems = ':scope > button';
 
 /**
  * The selection bar (status §2), for a stage's `row` slot: the selection's words with its count (a press: `focus`), its
  * ✕, Narrow to per kind for a mixed set, the app's first actions, ⋯ for the selection's menu. One line: its words cut
- * first. Nothing is drawn while nothing is selected (the stage's row then holds no bar).
+ * first. A toolbar: one Tab stop, ← → (Home, End) between its buttons. Nothing is drawn while nothing is selected (the
+ * stage's row then holds no bar).
  */
 export function SelectionBar(props: SelectionBarProps) {
   const labels = { ...DefaultStatusLabels, ...props.labels };
@@ -83,7 +100,7 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;
   const actions = props.actions;
   const actionIds = actions ? derive(actions, (a) => a.map((x) => x.id), sameIds) : undefined;
-  return (
+  const bar = (
     <div
       class={props.class ? `${classes.bar} ${props.class}` : classes.bar}
       role="toolbar"
@@ -132,6 +149,8 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
                 // its icon follows the item as its label does (made once per id)
                 icon={<Show when={derive(item, (a) => a?.icon)}>{(name) => <Icon name={name} />}</Show>}
                 reason={derive(item, (a) => a?.disabled)}
+                // its sentence read after its name (the reason while blocked, else the hint), the tip kept
+                aria-description={derive(item, (a) => a?.hint)}
                 title={derive(item, (a) => (a?.shortcut ? `${a.label} (${a.shortcut})` : a?.hint))}
                 onClick={() => {
                   const a = item.value;
@@ -152,13 +171,21 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
           aria-haspopup="menu"
           aria-label={labels.moreSelection}
           data-tip={labels.moreSelection}
-          onClick={(e) => props.onMore?.(e.currentTarget as HTMLElement)}
+          onClick={(e) => {
+            const anchor = e.currentTarget as HTMLElement;
+            const side = props.menuSide ?? (anchor.closest('[data-msui-stage-row]') ? 'above' : 'below');
+            // a key's click (Enter, Space) has no press count (context-menu §3)
+            props.onMore?.(anchor, { side, keyboard: e.detail === 0 });
+          }}
         >
           <Icon name="ellipsis" />
         </button>
       ) : null}
     </div>
-  );
+  ) as HTMLElement;
+  // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping
+  rovingFocus(bar, { items: BarItems, axis: 'horizontal' });
+  return bar;
 }
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

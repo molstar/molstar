@@ -11,14 +11,20 @@ import { KeyPlatform, keyHint } from '../../commands/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/context-menu.module.css.js';
-import { DragSlopPx, openContextMenu, openMenuBelow } from './context-menu.js';
+import { DragSlopPx, openContextMenu, openMenuAbove, openMenuBelow } from './context-menu.js';
 import type { ContextMenus, MenuPath } from './routes.js';
 
 /** How long a press is held before it opens the menu (ms): a press, not a click. */
 export const HoldMs = 500;
 
-/** Where a menu opens: at a point (client px), or under an element (a row's ⋯: its start edge on the element's). */
-export type MenuAt = { readonly x: number; readonly y: number } | { readonly below: Element };
+/**
+ * Where a menu opens: at a point (client px), under an element (a row's ⋯: its start edge on the element's), or over it
+ * (a bar at the bottom of its stage: the selection bar's ⋯).
+ */
+export type MenuAt =
+  | { readonly x: number; readonly y: number }
+  | { readonly below: Element }
+  | { readonly above: Element };
 
 export interface OpenRouteOptions {
   /** Opened from the keyboard: its first row takes the ring (from the pointer, none does). */
@@ -104,7 +110,9 @@ function openAt<T>(
   const close =
     'below' in at
       ? openMenuBelow(root, at.below, menu.rows, closed, opts)
-      : openContextMenu(root, at, menu.rows, closed, opts);
+      : 'above' in at
+        ? openMenuAbove(root, at.above, menu.rows, closed, opts)
+        : openContextMenu(root, at, menu.rows, closed, opts);
   current = { token, close };
   if (path) {
     // Alt+↑ ↓ while it is open, before the menu's own arrows (the capture phase), only when it has a path

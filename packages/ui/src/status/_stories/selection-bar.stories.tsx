@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../_stories/support.js';
 import { commandItems } from '../../commands/items.js';
 import { CommandManager } from '../../commands/manager.js';
-import { openContextMenu } from '../../components/context-menu/context-menu.js';
+import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { For, onCleanup, setAttr, watch } from '../../dom/index.js';
 import { ListSelection } from '../../selection/list-selection.js';
@@ -148,11 +148,11 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
               }
             : {})}
           actions={actions}
-          onMore={(anchor) => {
-            const r = anchor.getBoundingClientRect();
-            openContextMenu(
+          onMore={(anchor, { side, keyboard }) => {
+            const open = side === 'above' ? openMenuAbove : openMenuBelow;
+            open(
               anchor.parentElement ?? anchor,
-              { x: r.left, y: r.bottom + 2 },
+              anchor,
               commandItems(manager, ['compare', 'remove']).map((i) => ({
                 id: i.id,
                 label: i.label,
@@ -160,6 +160,9 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
                 ...(i.disabled ? { disabled: i.disabled } : {}),
                 run: i.run,
               })),
+              undefined,
+              // from the keyboard its first row ringed (context-menu §3)
+              { pointer: !keyboard },
             );
           }}
         />

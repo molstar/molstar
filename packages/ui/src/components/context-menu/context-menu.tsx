@@ -156,6 +156,8 @@ interface MenuPlace {
   readonly alignEnd?: boolean;
   /** Its bottom here instead of its top at `y` where it would leave the window's bottom (default: `y`). */
   readonly bottom?: number;
+  /** Its bottom at `bottom` first (it opens upward), its top at `y` only where it would leave the window's top. */
+  readonly above?: boolean;
 }
 
 /**
@@ -224,6 +226,32 @@ export function openMenuBelow(
     rtl
       ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap }
       : { x: r.left, y: r.bottom + gap, bottom: r.top - gap },
+    items,
+    onClose,
+    { ...options, anchor },
+  );
+}
+
+/**
+ * Opens a menu over a button inside its panel (a bar at the bottom of its stage: context-menu §3): as `openMenuBelow`,
+ * but its bottom a unit above the button's top, below the button only where it would leave the window's top.
+ */
+export function openMenuAbove(
+  root: HTMLElement,
+  anchor: Element,
+  items: readonly ContextMenuItem[],
+  onClose?: () => void,
+  options?: ContextMenuOptions,
+): () => void {
+  const r = anchor.getBoundingClientRect();
+  const rtl = getComputedStyle(anchor).direction === 'rtl';
+  // A unit (styles §3) clear of the button.
+  const gap = 4;
+  return openMenu(
+    root,
+    rtl
+      ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap, above: true }
+      : { x: r.left, y: r.bottom + gap, bottom: r.top - gap, above: true },
     items,
     onClose,
     { ...options, anchor },
@@ -630,7 +658,13 @@ function openMenu(
     : left + w > window.innerWidth - 4
       ? Math.max(4, at.x - w)
       : left;
-  const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
+  const y = at.above
+    ? (at.bottom ?? at.y) - h < 4
+      ? Math.max(4, Math.min(at.y, window.innerHeight - 4 - h))
+      : (at.bottom ?? at.y) - h
+    : at.y + h > window.innerHeight - 4
+      ? Math.max(4, (at.bottom ?? at.y) - h)
+      : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   // The chosen one of a choice first, else the first usable; opened by the pointer, the menu itself (no row ringed).
   if (options.pointer) {

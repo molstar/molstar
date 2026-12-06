@@ -9,7 +9,7 @@ right); the views are standalone.
 | `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
 | `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
-| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount` (§2)                               |
+| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
 
 ## 1. The model
 
@@ -90,12 +90,16 @@ right); the views are standalone.
   its count (`count`), whole on hover; a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
   shows), its ✕ `clear`; past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind with its count
   (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed with their
-  reason while blocked, made once per id so a reason that clears keeps the button and its focus); ⋯ (`onMore(anchor)`)
-  for the selection's menu, which the app opens through its menu routes (context-menu §3; the bar imports none). Nothing
-  is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a raised
-  surface a header high that never wraps; its words cut first (an ellipsis), then a Narrow to (its words before its
-  count, clipped: never over the next button); the ✕, the actions and ⋯ never shrink. Why: the shell's slots yield by
-  cutting, never by wrapping or overlapping, and the count and the actions are what the person acts on.
+  reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's sentence,
+  its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
+  (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
+  (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
+  `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row ringed when `keyboard` (a key's
+  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7).
+  Nothing is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a
+  raised surface a header high that never wraps; its words cut first (an ellipsis), then a Narrow to (its words before
+  its count, clipped: never over the next button); the ✕, the actions and ⋯ never shrink. Why: the shell's slots yield
+  by cutting, never by wrapping or overlapping, and the count and the actions are what the person acts on.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'

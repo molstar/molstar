@@ -34,7 +34,7 @@ export interface ButtonProps {
   title?: MaybeReactive<string | undefined>;
   /** The accessible name when it is not the `title` (a tooltip that says more than the name: a reason, a key). */
   'aria-label'?: MaybeReactive<string | undefined>;
-  /** What more to announce after the name (why it is disabled). */
+  /** What more to announce after the name (what it does); while a `reason` is set, the reason in its place. */
   'aria-description'?: MaybeReactive<string | undefined>;
   /** The key that does the same (`aria-keyshortcuts`, ARIA's syntax: `Control+K`). */
   'aria-keyshortcuts'?: MaybeReactive<string | undefined>;
@@ -121,7 +121,9 @@ export function Button(props: ButtonProps) {
       data-icon-only={iconOnly ? '' : undefined}
       aria-label={props['aria-label'] ?? (iconOnly ? props.title : undefined)}
       aria-description={
-        reason === undefined ? props['aria-description'] : derive(held(reason, undefined), (r) => r || undefined)
+        reason === undefined
+          ? props['aria-description']
+          : derive([held(reason, undefined), held(props['aria-description'], undefined)], (r, d) => r || d || undefined)
       }
       aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}

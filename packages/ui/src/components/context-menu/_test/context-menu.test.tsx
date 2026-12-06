@@ -15,6 +15,7 @@ import {
   type ContextMenuItem,
   installMenuPress,
   openContextMenu,
+  openMenuAbove,
   openMenuBelow,
   openMenuBeside,
 } from '../context-menu.js';
@@ -246,6 +247,31 @@ describe('openMenuBeside', () => {
       // window.innerHeight is 768 in jsdom: the right edge 4 px left of the button.
       expect(place(100)).toBe('translate(736px, 100px)');
       expect(place(700)).toBe(`translate(736px, ${700 + 32 - 100}px)`);
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
+
+  it('over a button (a bar at the stage’s bottom): its bottom a unit above it; high on the window, below it', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const place = (top: number) => {
+      root.innerHTML = '';
+      const close = openMenuAbove(root, button({ left: 300, top, width: 24, height: 24 }), choice('light'));
+      const transform = root.querySelector<HTMLElement>('[role="menu"]')!.style.transform;
+      close();
+      return transform;
+    };
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 160 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    try {
+      // its start edge on the button's; room above: its bottom 4 px over the button's top
+      expect(place(600)).toBe(`translate(300px, ${600 - 4 - 100}px)`);
+      // no room above: below the button, a unit clear
+      expect(place(50)).toBe(`translate(300px, ${50 + 24 + 4}px)`);
     } finally {
       if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
       if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
