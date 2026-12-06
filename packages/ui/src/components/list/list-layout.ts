@@ -4,6 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { Interval } from '@molstar/core/data/int/interval';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
+
 // A grouped list's entries as one flat column (list §2): heads, rows and the bodies opened under rows, each with its
 // height and offset (the window over them is `listWindow`'s). DOM-free: typed arrays rebuilt on a change of what shows.
 
@@ -41,6 +44,8 @@ export class ListLayout {
   row = new Int32Array(16);
   /** Each entry's top (px); `offsets[count]` the column's height. */
   offsets = new Float64Array(17);
+  /** The groups. */
+  groups = 0;
   /** Each group's head entry (by group index). */
   heads = new Int32Array(4);
 
@@ -88,6 +93,7 @@ export class ListLayout {
     }
     offsets[i] = y;
     this.count = n;
+    this.groups = src.groups;
   }
 
   /**
@@ -100,6 +106,18 @@ export class ListLayout {
     if (d === 0) return false;
     for (let j = i + 1; j <= this.count; j++) o[j] += d;
     return true;
+  }
+
+  /** The entry at `y` (px): the last whose top is at or above it (core's `SortedArray` search); -1 with none. */
+  entryAt(y: number): number {
+    const o = this.offsets;
+    let a = SortedArray.findPredecessorIndexInInterval(
+      o as unknown as SortedArray,
+      y,
+      Interval.ofBounds(0, this.count + 1),
+    );
+    if (a >= this.count || o[a] > y) a--;
+    return a;
   }
 
   /** The offsets as `listWindow` takes them: each entry's top and the column's height (a view, made a build). */

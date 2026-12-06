@@ -6,13 +6,46 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grouped list's smaller parts: a group's head and a fold's chevron and timing (list §1), the hovered row's writer
-// (list §3).
+// A grouped list's smaller parts: a group's head, a row, a fold's chevron (list §1), the hovered row's
+// writer (list §3).
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
-import { milliseconds } from '../../styles/transitions.js';
-import { Icon } from '../icon/icon.js';
+import { type Child, type MaybeReactive, on, type ViewScope } from '../../dom/index.js';
+import type { ListSelection } from '../../selection/list-selection.js';
+import { ViewRow } from '../../shell/view-frame.js';
+import { held } from '../../state.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/grouped-list.module.css.js';
+import type { ListGroup } from './grouped-list.js';
+
+/** A group in the window: its element (as tall as the group), its head, the clip its rows sit in. */
+export interface Box<R> {
+  readonly key: string;
+  readonly el: HTMLElement;
+  readonly head: HTMLElement;
+  readonly body: HTMLElement;
+  readonly rows: HTMLElement;
+  readonly scope: ViewScope;
+  readonly group: State<ListGroup<R>>;
+  /** Its place among the drawn groups (`aria-posinset`). */
+  readonly at: State<number>;
+  y: number;
+  h: number;
+}
+
+/** A row or an open body in the window. */
+export interface Entry<R> {
+  readonly key: string;
+  item: R;
+  /** A body's record: set anew when its row's record changes under its key (the body kept, list §1). */
+  readonly record?: State<R>;
+  readonly el: HTMLElement;
+  readonly scope: ViewScope;
+  box: Box<R>;
+  /** Its row's place in its group, as last laid out: where the focus goes when the row leaves (list §3). */
+  at: number;
+  y: number;
+}
 
 /**
  * A group's head (list §1): a treeitem of level 1, its label, its count after a gap, its fold chevron at the end as
@@ -70,24 +103,136 @@ export function FoldChevron(props: { onToggle(): void }) {
   );
 }
 
-/** A fold's duration and easing. */
-export interface FoldTiming {
-  readonly duration: number;
-  readonly easing: string;
+/** What a row shows (list §1): a `ViewRow`'s parts (styles §8.5), as a tree row's. */
+export interface ListRowView {
+  readonly icon?: IconRef | Child;
+  readonly label: MaybeReactive<string>;
+  readonly description?: MaybeReactive<string>;
+  /** What trails (an eye, "…", a status): its buttons stop their clicks, or they press the row too. */
+  readonly trailing?: Child;
+  /** Dimmed: what it stands for is hidden. */
+  readonly muted?: MaybeReactive<boolean>;
+  /** Lit from elsewhere (a member of a selected parent the app reports): the lit step, never an edge (list §3). */
+  readonly lit?: MaybeReactive<boolean>;
+}
+
+const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
+
+/**
+ * A row (list §1, §3): a `ViewRow` treeitem of level 2, its chevron at its end when it opens (the toggle `TreeNavigation`
+ * clicks for → and ←; a press on it opens or closes without pressing the row), the selection's member, a press, Enter
+ * (`onActivate`, else the press), Space (the press), a double-click (`onActivate`, else the toggle), the menu.
+ */
+export function ListRow(props: {
+  view: ListRowView;
+  open?: ReadonlyState<boolean>;
+  selected?: ReadonlyState<boolean>;
+  onToggle(): void;
+  onPress(e: MouseEvent | KeyboardEvent): void;
+  onActivate?(): void;
+  onMenu?(at: { x: number; y: number }, anchor: HTMLElement): void;
+}) {
+  const v = props.view;
+  const menu = (e: Event, at?: { x: number; y: number }) => {
+    if (!props.onMenu) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    props.onMenu(at ?? { x: r.left, y: r.bottom }, el);
+  };
+  const chevron = props.open ? <FoldChevron onToggle={props.onToggle} /> : null;
+  return (
+    <ViewRow
+      role="treeitem"
+      class={classes.item}
+      aria-level="2"
+      aria-expanded={props.open ? derive(props.open, String) : undefined}
+      aria-selected={props.selected ? derive(props.selected, String) : undefined}
+      data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+      data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
+      icon={v.icon}
+      label={v.label}
+      description={v.description}
+      trailing={v.trailing !== undefined || chevron ? [v.trailing ?? null, chevron] : undefined}
+      onClick={(e: MouseEvent) => {
+        // the focus on the pressed row, its ring hidden (list §3); a press on a control in it leaves the focus there
+        const row = e.currentTarget as HTMLElement;
+        const on = e.target instanceof Element ? e.target.closest(RowControls) : row;
+        if (on === row) row.focus({ preventScroll: true });
+        props.onPress(e);
+      }}
+      onDblClick={() => {
+        if (props.onActivate) props.onActivate();
+        else if (props.open) props.onToggle();
+      }}
+      onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (props.onActivate) props.onActivate();
+          else props.onPress(e);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          props.onPress(e);
+        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
+      }}
+    />
+  );
 }
 
 /**
- * A fold's timing from the list's tokens (styles §7.1): opening enters (`--msui-motion-base`, `--msui-ease`), closing
- * exits (`--msui-motion-fast`, `--msui-ease-in`); without the tokens (no styles), the defaults.
+ * The list's own listeners on its content (list §3): Mod+A and Escape the selection's, from the list, a head or a row
+ * itself only (from a body, or a control in it or in a row, they are theirs); a pointer press hides the ring until a key;
+ * a Shift press selects no page text; Tab into the list (not a press, not a move inside it) rings `ring()`'s entry; the
+ * hovered row written.
  */
-export function foldTiming(el: Element, open: boolean): FoldTiming {
-  const style = typeof getComputedStyle === 'function' ? getComputedStyle(el) : undefined;
-  const token = (name: string) => style?.getPropertyValue(name).trim() ?? '';
-  const d = token(open ? '--msui-motion-base' : '--msui-motion-fast');
-  return {
-    duration: d ? milliseconds(d) : open ? 200 : 100,
-    easing: token(open ? '--msui-ease' : '--msui-ease-in') || (open ? 'ease-out' : 'ease-in'),
-  };
+export function listEvents(
+  el: HTMLElement,
+  o: {
+    selection?: ListSelection<string>;
+    hover?: HoverWriter;
+    /** The entry Tab rings (the last member, when shown), by its key. */
+    ring(): string | undefined;
+    focus(key: string): void;
+  },
+): void {
+  // an Escape with nothing selected goes on (keys K2)
+  on<KeyboardEvent>(el, 'keydown', (e) => {
+    el.removeAttribute('data-pressed');
+    const at = e.target as Element;
+    if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
+    if (!o.selection?.fromKey(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  let pressing = false;
+  on(el, 'pointerdown', () => {
+    pressing = true;
+    el.setAttribute('data-pressed', '');
+  });
+  on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
+  on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });
+  on<MouseEvent>(el, 'mousedown', (e) => {
+    if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
+    const row = e.target.closest('[role="treeitem"]');
+    if (row && e.target.closest(RowControls) === row) e.preventDefault();
+  });
+  on<FocusEvent>(el, 'focusin', (e) => {
+    const from = e.relatedTarget;
+    if ((from instanceof Node && el.contains(from)) || pressing) return;
+    el.removeAttribute('data-pressed');
+    const to = o.ring();
+    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+    if (to === undefined || at === undefined || at === to) return;
+    e.stopImmediatePropagation();
+    o.focus(to);
+  });
+  const hover = o.hover;
+  if (hover) {
+    on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
+    on(el, 'pointerleave', () => hover.leave());
+  }
 }
 
 /** The last member of a selection (the last added), if any. */

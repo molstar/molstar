@@ -3,12 +3,13 @@
 `@molstar/ui/components/list/grouped-list` (`packages/ui/src/components/list/`): a grouped list, its groups folding
 under their heads and its rows opening a body in place. Code comments cite its sections (`list §2`).
 
-| File                      | What                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `grouped-list.tsx`        | `GroupedList`, `GroupedListProps`, `ListGroup`, `ListRowView`, `GroupedListHandle`                              |
-| `list-layout.ts`          | `ListLayout`: the column of heads, rows and bodies and its offsets (DOM-free)                                   |
-| `parts.tsx`               | `ListHead`, `FoldChevron`, `foldTiming`, `HoverWriter`: a head, a fold's chevron and timing, the hover's writer |
-| `grouped-list.module.css` | the groups' placing, the sticking head, the rows' clip, members, lit and muted rows                             |
+| File                      | What                                                                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `grouped-list.tsx`        | `GroupedList`, `GroupedListProps`, `ListGroup`, `ListRowView`, `GroupedListHandle`                                |
+| `list-layout.ts`          | `ListLayout`: the column of heads, rows and bodies and its offsets (DOM-free)                                     |
+| `parts.tsx`               | `ListHead`, `ListRow`, `FoldChevron`, `listEvents`, `HoverWriter`: a head, a row, a chevron, the list's listeners |
+| `fold.ts`                 | `foldReach`, `playFold`, `foldTiming`: where a fold plays, its timing, its animations                             |
+| `grouped-list.module.css` | the groups' placing, the sticking head, the rows' clip, members, lit and muted rows                               |
 
 ## 1. The list
 
