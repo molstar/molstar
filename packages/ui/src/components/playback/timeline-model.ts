@@ -82,7 +82,7 @@ export type PositionUnit = 'seconds' | 'frames';
 
 /**
  * How a position is written wherever a row or the bar shows or says one: the number with its unit. The app's own
- * (a simulation's picoseconds, a recording's timecode) is the views' `format`.
+ * (minutes and seconds, a scaled unit) is the views' `format`.
  */
 export type PositionFormat = (position: number, unit: PositionUnit) => string;
 
