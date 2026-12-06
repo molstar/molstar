@@ -150,3 +150,6 @@
   focus placed when it hides; the shell's frames keep their view's body in it (a group folded to its header builds its
   body when first unfolded; the focus stays on the fold button as it folds). `ShellModel.markChanged(ref)`: a dot on a
   view's rail button, tab or folded button while it changed out of sight, read in its name, cleared when it shows.
+- Struct\*: a representation switched to another type (the inspector's strip, its form, `representation.update`) takes
+  the new type's own size theme where the old type's default stood (a spacefill's physical, a cartoon's uniform), as
+  Show as draws it; a size theme chosen on purpose stays.

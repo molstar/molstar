@@ -95,6 +95,25 @@ describe('representation.update, set-visibility, remove (F-REPR-2)', () => {
     });
   });
 
+  it("a new type takes its own size theme where the old type's default stood; one chosen on purpose stays", async () => {
+    const size = (ref: string) =>
+      (p.engine.state.data.cells.get(ref)!.transform.params as { sizeTheme: { name: string; params: object } })
+        .sizeTheme;
+    expect(size(one.cartoon).name).toBe('uniform');
+    // the strip's write (a whole `type`) and the form's (`type.name`): spacefill, then back, as Show as draws them
+    await p.run('representation.update', { ref: one.cartoon, path: 'type', value: { name: 'spacefill', params: {} } });
+    expect(size(one.cartoon).name).toBe('physical');
+    await p.run('representation.update', { ref: one.cartoon, path: 'type.name', value: 'cartoon' });
+    expect(size(one.cartoon).name).toBe('uniform');
+    // a uniform size of its own (its value changed): kept through a switch
+    await p.run('representation.update', { ref: one.cartoon, path: 'sizeTheme.params.value', value: 2 });
+    await p.run('representation.update', { ref: one.cartoon, path: 'type.name', value: 'spacefill' });
+    expect(size(one.cartoon)).toMatchObject({ name: 'uniform', params: { value: 2 } });
+    // another param of the type: the size theme untouched
+    await p.run('representation.update', { ref: one.cartoon, path: 'type.params.alpha', value: 0.5 });
+    expect(size(one.cartoon).name).toBe('uniform');
+  });
+
   it('refuses a path through a prototype, a choice the mapped param has not, a value its param refuses', async () => {
     const before = JSON.stringify(params(one.cartoon));
     for (const path of ['constructor', 'type.params.constructor', '__proto__.x', 'type.toString'])

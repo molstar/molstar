@@ -730,10 +730,11 @@ row has them.
   carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
   is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
   switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
-  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
-  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
-  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
-  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the
+  size theme follows the type where it was the old type's default (plugin › Scene › Commands: a spacefill's physical).
+  Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No
+  theme help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks
+  › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
   theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
