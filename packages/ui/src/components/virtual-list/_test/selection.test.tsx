@@ -70,7 +70,7 @@ function mount() {
     flush();
     return e;
   };
-  return { list, row, lit, click, key, outside, dispose };
+  return { items, selected, list, row, lit, click, key, outside, dispose };
 }
 
 describe('VirtualList selection', () => {
@@ -102,6 +102,18 @@ describe('VirtualList selection', () => {
     t.dispose();
   });
 
+  it('each member’s place in its run of members among the items (data-block); a filtered item joins a run', () => {
+    const t = mount();
+    t.selected.set(new Set(['a', 'b', 'd']));
+    flush();
+    const blocks = () => ids.map((k) => t.row(k)?.getAttribute('data-block') ?? null);
+    expect(blocks()).toEqual(['first', 'last', null, null]);
+    t.items.set(['a', 'b', 'd']);
+    flush();
+    expect(['a', 'b', 'd'].map((k) => t.row(k).getAttribute('data-block'))).toEqual(['first', 'middle', 'last']);
+    t.dispose();
+  });
+
   it('members next to each other are one block: the corners square where they meet', () => {
     const css = readFileSync(
       path.resolve(import.meta.dirname, '..', '_generated', 'virtual-list.module.css.ts'),
@@ -111,12 +123,13 @@ describe('VirtualList selection', () => {
       const at = css.indexOf(`${selector} {`);
       return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
     };
-    const below = block('.msui-virtual-list-window > [aria-selected="true"]:has( + [aria-selected="true"])');
-    expect(below).toContain('border-end-start-radius: 0');
-    expect(below).toContain('border-end-end-radius: 0');
-    const above = block('.msui-virtual-list-window > [aria-selected="true"] + [aria-selected="true"]');
-    expect(above).toContain('border-start-start-radius: 0');
-    expect(above).toContain('border-start-end-radius: 0');
+    const first = block('.msui-virtual-list-window > [data-block="first"]');
+    expect(first).toContain('border-end-start-radius: 0');
+    expect(first).toContain('border-end-end-radius: 0');
+    expect(block('.msui-virtual-list-window > [data-block="middle"]')).toContain('border-radius: 0');
+    const last = block('.msui-virtual-list-window > [data-block="last"]');
+    expect(last).toContain('border-start-start-radius: 0');
+    expect(last).toContain('border-start-end-radius: 0');
     // a row lit from elsewhere: the hover step, a member keeping its fill
     expect(block('.msui-virtual-list-window > [data-lit]:not([aria-selected="true"])')).toContain(
       'background: var(--msui-control-hover)',

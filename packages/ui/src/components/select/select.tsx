@@ -329,8 +329,11 @@ export function OptionList(props: {
     else if (groups.has(o[2])) groups.get(o[2])!.push(o);
     else groups.set(o[2], [o]);
   }
+  // The groups' folds: a member's run (`data-block`) follows them.
+  const folds: ReadonlyState<boolean>[] = [];
   const group = (name: string, options: readonly SelectOption[]) => {
     const open = state(options.some((o) => o[0] === current));
+    folds.push(open);
     const head = (
       <button
         type="button"
@@ -403,6 +406,27 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  if (many) {
+    // Each member's place in its run of members as shown (`data-block`): the options and the heads that show, in order;
+    // a head, a closed group or a search's misses break a run (written after the folds and the search hid theirs)
+    const members = many.value;
+    watch([members, query, ...folds], () => {
+      const shown = [...list.querySelectorAll<HTMLElement>('[role="option"], [data-group-head]')].filter(
+        (el) => !el.hidden && !el.closest('[hidden]'),
+      );
+      const isMember = (el: HTMLElement | undefined) => {
+        const v = el && optionValues.get(el);
+        return v !== undefined && members.value.has(v);
+      };
+      for (let i = 0; i < shown.length; i++) {
+        const el = shown[i];
+        if (!optionValues.has(el)) continue;
+        const up = isMember(el) && isMember(shown[i - 1]);
+        const down = isMember(el) && isMember(shown[i + 1]);
+        setAttr(el, 'data-block', up && down ? 'middle' : up ? 'last' : down ? 'first' : false);
+      }
+    });
+  }
   on<KeyboardEvent>(list, 'keydown', (e) => {
     if (many?.fromKey(e)) {
       e.preventDefault();

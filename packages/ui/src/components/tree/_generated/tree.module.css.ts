@@ -86,12 +86,16 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   }
 }
 
-.msui-tree-row:has( + .msui-tree-row > .msui-tree-item[aria-selected="true"]) > .msui-tree-item[aria-selected="true"] {
+.msui-tree-item[data-block="first"] {
   border-end-end-radius: 0;
   border-end-start-radius: 0;
 }
 
-.msui-tree-row:has( > .msui-tree-item[aria-selected="true"]) + .msui-tree-row > .msui-tree-item[aria-selected="true"] {
+.msui-tree-item[data-block="middle"] {
+  border-radius: 0;
+}
+
+.msui-tree-item[data-block="last"] {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }

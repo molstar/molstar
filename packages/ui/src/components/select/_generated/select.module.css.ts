@@ -162,12 +162,16 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
     color: var(--msui-text);
   }
 
-  &[aria-selected="true"]:has( + .msui-select-option[aria-selected="true"]) {
+  &[data-block="first"] {
     border-end-end-radius: 0;
     border-end-start-radius: 0;
   }
 
-  &[aria-selected="true"] + .msui-select-option[aria-selected="true"] {
+  &[data-block="middle"] {
+    border-radius: 0;
+  }
+
+  &[data-block="last"] {
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }

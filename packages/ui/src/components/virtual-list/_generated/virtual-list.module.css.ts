@@ -47,12 +47,16 @@ defineStyles('components/virtual-list/virtual-list.module.css', `@layer msui.com
   inset: 0 0 auto;
 }
 
-.msui-virtual-list-window > [aria-selected="true"]:has( + [aria-selected="true"]) {
+.msui-virtual-list-window > [data-block="first"] {
   border-end-end-radius: 0;
   border-end-start-radius: 0;
 }
 
-.msui-virtual-list-window > [aria-selected="true"] + [aria-selected="true"] {
+.msui-virtual-list-window > [data-block="middle"] {
+  border-radius: 0;
+}
+
+.msui-virtual-list-window > [data-block="last"] {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }

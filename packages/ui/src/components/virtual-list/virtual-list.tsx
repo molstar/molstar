@@ -130,10 +130,30 @@ export function VirtualList<T, K = unknown>(props: {
   // The selection (`selection`): each row's key by its element, a press read by one listener on the window.
   const selection = props.selection;
   const rowKeys = new WeakMap<Element, K>();
+  // A member's place in its run of members among the items (`data-block`: first, middle, last; none alone), so a run is
+  // one block (tree §1's drawing) whatever the window's DOM holds. The index by key is made once per items.
+  let indexed: readonly T[] | undefined;
+  let indexOfKey = new Map<K, number>();
+  const blockOf = (items: readonly T[], members: ReadonlySet<K>, key: K): string | false => {
+    if (!members.has(key)) return false;
+    if (indexed !== items) {
+      indexed = items;
+      indexOfKey = new Map();
+      for (let i = 0; i < items.length; i++) indexOfKey.set(props.itemKey(items[i]), i);
+    }
+    const i = indexOfKey.get(key);
+    if (i === undefined) return false;
+    const up = i > 0 && members.has(props.itemKey(items[i - 1]));
+    const down = i + 1 < items.length && members.has(props.itemKey(items[i + 1]));
+    return up && down ? 'middle' : up ? 'last' : down ? 'first' : false;
+  };
   const member = (row: Element, key: K) => {
     rowKeys.set(row, key);
     const members = selection!.value;
-    watch([members], () => setAttr(row, 'aria-selected', String(members.value.has(key))));
+    watch([members, props.items], () => {
+      setAttr(row, 'aria-selected', String(members.value.has(key)));
+      setAttr(row, 'data-block', blockOf(props.items.value, members.value, key));
+    });
   };
   const press = (windowEl: HTMLElement) => (e: MouseEvent) => {
     let row = e.target instanceof Element ? e.target : null;

@@ -92,13 +92,18 @@
 }
 
 /* Members next to each other are one block: their fills meet (rows one height, no gap), the corners square where they
-   do, so no notch or inner line shows between them. In the DOM in screen order (tree §1), so a neighbour is a sibling. */
-.row:has(+ .row > .item[aria-selected="true"]) > .item[aria-selected="true"] {
+   do, so no notch or inner line shows between them. A member's place in its run among the rows as shown is its
+   `data-block` (tree §1), written by the tree: it holds across a fold's clip and a filter, where siblings do not. */
+.item[data-block="first"] {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
 
-.row:has(> .item[aria-selected="true"]) + .row > .item[aria-selected="true"] {
+.item[data-block="middle"] {
+  border-radius: 0;
+}
+
+.item[data-block="last"] {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }

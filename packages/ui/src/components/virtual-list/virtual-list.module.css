@@ -44,13 +44,18 @@
 }
 
 /* A selection's members next to each other (`selection`, tree §1's drawing): one block, the corners square where they
-   meet, so no notch shows between their fills (the fill is the row's own: a `ViewRow`'s selected fill). */
-.window > [aria-selected="true"]:has(+ [aria-selected="true"]) {
+   meet, so no notch shows between their fills (the fill is the row's own: a `ViewRow`'s selected fill). A member's place
+   in its run is its `data-block`, written by the list from the items, not read from its siblings. */
+.window > [data-block="first"] {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
 
-.window > [aria-selected="true"] + [aria-selected="true"] {
+.window > [data-block="middle"] {
+  border-radius: 0;
+}
+
+.window > [data-block="last"] {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }

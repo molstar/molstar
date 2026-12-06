@@ -37,17 +37,14 @@ describe('tree CSS', () => {
     );
   });
 
-  it('members next to each other are one block: the corners square where they meet', () => {
-    const below = block(
-      '.msui-tree-row:has( + .msui-tree-row > .msui-tree-item[aria-selected="true"]) > .msui-tree-item[aria-selected="true"]',
-    );
-    expect(below).toContain('border-end-start-radius: 0');
-    expect(below).toContain('border-end-end-radius: 0');
-    const above = block(
-      '.msui-tree-row:has( > .msui-tree-item[aria-selected="true"]) + .msui-tree-row > .msui-tree-item[aria-selected="true"]',
-    );
-    expect(above).toContain('border-start-start-radius: 0');
-    expect(above).toContain('border-start-end-radius: 0');
+  it('members next to each other are one block: the corners square where they meet, by `data-block`', () => {
+    const first = block('.msui-tree-item[data-block="first"]');
+    expect(first).toContain('border-end-start-radius: 0');
+    expect(first).toContain('border-end-end-radius: 0');
+    expect(block('.msui-tree-item[data-block="middle"]')).toContain('border-radius: 0');
+    const last = block('.msui-tree-item[data-block="last"]');
+    expect(last).toContain('border-start-start-radius: 0');
+    expect(last).toContain('border-start-end-radius: 0');
   });
 
   it('the focus ring is inside the focused row; after a press it hides', () => {

@@ -41,14 +41,16 @@ comments cite its sections (`tree §3`).
   nothing). Why: one grammar in every list, a canvas, a sequence and two lists sharing one selection (menus and
   selection M2); a single pick is its smallest case, not a second API.
 - **How it is drawn** (styles §8.5): a member takes the selected fill and nothing else (no box, edge or border); members
-  next to each other are one block, their fills meeting with the corners squared where they meet (in the DOM in screen
-  order, so a neighbour is a sibling); a row lit from elsewhere (`TreeRowView.lit`: a member of a selected parent the
-  app reports; the row `hovered` names) the hover step, never an edge. The focus is a ring on the focused row only,
-  inside it (`:focus-visible`, inset: a ring outside ran under its neighbours); the anchor has no mark. Tab into the
-  tree rings the last member (the last added) when one is shown, else the active row, else the first; after a pointer
-  press the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows moving from it;
-  a press on a row's own control leaves the focus there. Why: per-row boxes doubled their edges where members met (menus
-  and selection M2, gate 0b).
+  next to each other among the rows as shown are one block, their fills meeting with the corners squared where they
+  meet: each member's place in its run is written on it (`data-block`: first, middle, last; none alone) from the rows,
+  not read from its siblings, so a run holds across a fold's clip while it plays and across a filter (a sibling selector
+  failed there, as across a group's head in an `OptionList`); a row lit from elsewhere (`TreeRowView.lit`: a member of a
+  selected parent the app reports; the row `hovered` names) the hover step, never an edge. The focus is a ring on the
+  focused row only, inside it (`:focus-visible`, inset: a ring outside ran under its neighbours); the anchor has no
+  mark. Tab into the tree rings the last member (the last added) when one is shown, else the active row, else the first;
+  after a pointer press the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows
+  moving from it; a press on a row's own control leaves the focus there. Why: per-row boxes doubled their edges where
+  members met (menus and selection M2, gate 0b).
 - **A hovered row the app sets** (`hovered?: State<string | undefined>`): the tree writes the row under the pointer (one
   delegated `pointerover`, `RowHover`; a leave clears it), only when it changes, so a move over the same row writes and
   allocates nothing (`_test/hover.quick.ts`); it reads it back to light the row a hover elsewhere names (the canvas's),

@@ -158,12 +158,18 @@
     color: var(--msui-text);
   }
 
-  &[aria-selected="true"]:has(+ .option[aria-selected="true"]) {
+  /* its place in its run of members as shown (`data-block`, written by the list: a group's head, a closed group or a
+     search's misses between two members break the run, siblings or not) */
+  &[data-block="first"] {
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
 
-  &[aria-selected="true"] + .option[aria-selected="true"] {
+  &[data-block="middle"] {
+    border-radius: 0;
+  }
+
+  &[data-block="last"] {
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }

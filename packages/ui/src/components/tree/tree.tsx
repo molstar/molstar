@@ -394,7 +394,44 @@ export function Tree<R>(props: TreeProps<R>) {
     for (const [key, entry] of entries) if (next.get(key) !== entry) drop(entry);
     entries = next;
     lightHover();
+    markBlocks();
   };
+
+  // --- Members as one block (tree §1): each member's place in its run of members among the rows as shown, on its
+  // element (`data-block`: first, middle, last; none alone), so a run holds across a fold's clip and a filter ---
+  let indexed: readonly R[] | undefined;
+  let indexOfKey = new Map<string, number>();
+  const indexOf = (key: string) => {
+    const rows = laid.value;
+    if (indexed !== rows) {
+      indexed = rows;
+      indexOfKey = new Map();
+      for (let i = 0; i < rows.length; i++) indexOfKey.set(keyOf(rows[i]), i);
+    }
+    return indexOfKey.get(key);
+  };
+  function markBlocks() {
+    const members = props.selection?.value.value;
+    if (!members) return;
+    const rows = laid.value;
+    for (const [key, entry] of entries) {
+      const item = entry.el.firstElementChild;
+      if (!item) continue;
+      let at: string | null = null;
+      if (members.has(key)) {
+        const i = indexOf(key);
+        if (i !== undefined) {
+          const up = i > 0 && members.has(keyOf(rows[i - 1]));
+          const down = i + 1 < rows.length && members.has(keyOf(rows[i + 1]));
+          at = up && down ? 'middle' : up ? 'last' : down ? 'first' : null;
+        }
+      }
+      if (item.getAttribute('data-block') === at) continue;
+      if (at === null) item.removeAttribute('data-block');
+      else item.setAttribute('data-block', at);
+    }
+  }
+  if (props.selection) bind(props.selection.value, () => markBlocks());
 
   // --- The hovered row (tree §1): the one `hovered` names lit, set on its element in place (no row made again) ---
   let lit: Element | undefined;

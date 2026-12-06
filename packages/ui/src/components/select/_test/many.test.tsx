@@ -67,7 +67,7 @@ function mount(members: string[] = []) {
     flush();
     return e;
   };
-  return { selected, listbox, option, lit, click, key, close, dispose };
+  return { container, selected, listbox, option, lit, click, key, close, dispose };
 }
 
 describe('OptionList of many', () => {
@@ -189,6 +189,44 @@ describe('OptionList of many', () => {
     expect([...selected.value]).toEqual(['o2', 'o5']);
     enter();
     expect([...selected.value]).toEqual(['o2']);
+    dispose();
+  });
+
+  it('a run of members as shown is one block (data-block): a group’s head splits it, a search’s misses join it', () => {
+    const t = mount(['a', 'b']);
+    const block = (label: string) => t.option(label).getAttribute('data-block');
+    expect([block('Alpha'), block('Beta')]).toEqual(['first', 'last']);
+    // Beta, then Greek's head, then Gamma (open): not one run
+    t.selected.set(new Set(['b', 'c']));
+    t.container.querySelector<HTMLElement>('[data-group-head]')!.click();
+    flush();
+    expect([block('Beta'), block('Gamma')]).toEqual([null, null]);
+    t.dispose();
+    const long: SelectOption[] = Array.from({ length: 14 }, (_, i) => [`o${i}`, `Option ${i}`]);
+    const selected = state<ReadonlySet<string>>(new Set(['o1', 'o10']));
+    const port: SelectionPort<string> = {
+      value: selected,
+      set: (keys) => selected.set(new Set(keys)),
+      clear: () => selected.set(new Set()),
+    };
+    const box = document.createElement('div');
+    document.body.append(box);
+    const dispose = render(() => <OptionList options={long} selection={port} onClose={() => {}} />, box);
+    flush();
+    const of = (label: string) =>
+      [...box.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === label)!;
+    expect([of('Option 1').getAttribute('data-block'), of('Option 10').getAttribute('data-block')]).toEqual([
+      null,
+      null,
+    ]);
+    const field = box.querySelector<HTMLInputElement>('input')!;
+    field.value = 'Option 1';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect([of('Option 1').getAttribute('data-block'), of('Option 10').getAttribute('data-block')]).toEqual([
+      'first',
+      'last',
+    ]);
     dispose();
   });
 
