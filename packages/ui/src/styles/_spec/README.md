@@ -107,9 +107,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
     groups, a unit of space on each side.
   - A menu is a surface of 24px rows: a 12px icon centered in the 16px slot at the inset, the text at inset +
     `--msui-indent`, a 12px check or submenu chevron on the inner right edge, hints in `--msui-text-subtle`, a group's
-    heading xs muted on the text column. Labels are never cut (§2). The chosen one of a choice takes the accent text,
-    not bold. A menu below or above its button is shifted by its padding, so its icon slot lies under the button's icon.
-    Why: the bar's icons and the menu's share a column.
+    heading xs muted on the text column. A row that can run is in the menu's ink (`--msui-text`), a refused one in
+    `--msui-text-subtle`. Why: muted rows beside subtle ones read as all greyed. Labels are never cut (§2). The chosen
+    one of a choice takes the accent text, not bold. A menu below or above its button is shifted by its padding, so its
+    icon slot lies under the button's icon. Why: the bar's icons and the menu's share a column.
   - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
     press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
     on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);

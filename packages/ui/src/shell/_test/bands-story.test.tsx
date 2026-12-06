@@ -12,6 +12,8 @@
 // the story's Add a track row, the pointer over the Track's cells. Each case of the design mock's twin, on the shell;
 // its two drag cases are the drag's (`dock-drag.test.tsx`, the band guides) and Move to's (`move-to.test.tsx`).
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, flushFrame, render } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
@@ -118,6 +120,52 @@ describe('edges (the twin’s edges)', () => {
     expect(m.shell.bands.of('scale')?.edge).toBe('bottom');
     expect(m.q('[data-band="scale"]')).not.toBeNull();
   });
+});
+
+/** The view's and the shell's rules (generated): the CSS text the modules register. */
+const cssOf = (file: string) => {
+  const text = readFileSync(path.resolve(import.meta.dirname, '..', `_generated/${file}`), 'utf8');
+  return text.slice(text.indexOf('`') + 1, text.lastIndexOf('`'));
+};
+
+describe('an upright band draws its content (shell §2.1, Bands: the whole band along it)', () => {
+  // jsdom lays nothing out, but it cascades a stylesheet's flat rules: the body's content resolves to the band's height
+  // (100 % of a definite box: the band's own px, its body and frame filling it) and grows with taller content
+  let sheet: HTMLStyleElement | undefined;
+  beforeEach(() => {
+    sheet = document.createElement('style');
+    // the flat rules only (jsdom's parser drops a sheet's nested ones and what follows them)
+    const flat = (css: string) => css.match(/(^|\n)[^\s{}][^{}]*\{[^{}]*\}/g)?.join('\n') ?? '';
+    sheet.textContent = flat(cssOf('view.module.css.ts'));
+    document.head.append(sheet);
+  });
+  afterEach(() => sheet?.remove());
+
+  for (const edge of ['left', 'right'] as const) {
+    for (const mode of ['over', 'push'] as const) {
+      it(`at the ${edge}, ${mode === 'over' ? 'over the content' : 'pushing it'}: its body’s content is the band’s height`, () => {
+        const m = mount({
+          setup: (s) => {
+            s.place('colourBar', 'band', edge);
+            s.bands.setMode('colourBar', mode);
+          },
+        });
+        const bar = band(m, 'colourBar');
+        expect(bar.dataset.edge).toBe(edge);
+        expect(bar.dataset.mode).toBe(mode);
+        expect(px(bar, 'height')).toBeGreaterThan(0);
+        const content = bar
+          .querySelector<HTMLElement>('[data-colour-bar]')!
+          .closest<HTMLElement>('.msui-shell-view-bodyContent')!;
+        const cs = getComputedStyle(content);
+        expect(cs.height).toBe('100%');
+        expect(cs.minHeight).toBe('max-content');
+        // never a band across the content: its size is its content's (the fit)
+        const track = band(m, 'track').querySelector<HTMLElement>('.msui-shell-view-bodyContent')!;
+        expect(getComputedStyle(track).height).not.toBe('100%');
+      });
+    }
+  }
 });
 
 describe('over or push (the twin’s over or push)', () => {

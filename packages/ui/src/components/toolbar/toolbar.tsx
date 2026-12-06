@@ -175,11 +175,18 @@ const MenuGap = 8;
 /** A menu's own padding (px, `--msui-surface-pad`): the menu shifts by it so its icon column is the button's icon's. */
 const MenuPad = 4;
 
+/** Whether rows hold a choice with a chosen row that can be picked (a toggle on is none). */
+const hasChoice = (rows: readonly ToolbarMenuRow[]) =>
+  rows.some((r) => r.choice && r.pressed?.value === true && !r.disabled);
+
 /** The open menu: whose, from where, and how it opened. */
 interface OpenMenu {
   readonly item: ToolbarItem;
   readonly button: HTMLElement;
-  /** Opened from the keyboard: the focus goes to its first item. */
+  /**
+   * Opened from the keyboard or by a press (not by hover): the focus goes into it, on the chosen row of a choice, else
+   * its first usable row (`focusFirstItem`).
+   */
   readonly focus: boolean;
   /** Opened by a tap: the button's own action is its first row. */
   readonly touch: boolean;
@@ -203,15 +210,34 @@ class ToolbarMenus {
     this.timer = restartable(() => this.hide());
   }
 
+  /** The open menu was opened (or entered) from the keyboard or a press, not only shown by hover. */
+  private entered = false;
+
   show(item: ToolbarItem, button: HTMLElement, focus: boolean, touch = false) {
     this.keep();
     const current = this.open.value;
     if (current?.item === item && current.button === button) {
-      // Open already (by hover): from the keyboard, into it.
-      if (focus && this.menu) focusFirstItem(this.menu);
+      // Open already (by hover): from the keyboard or a press, into it.
+      if (focus && this.menu) focusFirstItem(this.menu, true);
+      this.entered ||= focus;
       return;
     }
+    this.entered = focus;
     this.open.set({ item, button, focus, touch });
+  }
+
+  /**
+   * A press on the button (or its mark): a menu it opened or entered before closes, the focus back on the button; one
+   * only shown by hover, or none, opens with the focus in it.
+   */
+  press(item: ToolbarItem, button: HTMLElement, touch = false) {
+    const current = this.open.value;
+    if (current?.item === item && current.button === button && this.entered) {
+      this.hide();
+      button.focus({ preventScroll: true });
+      return;
+    }
+    this.show(item, button, true, touch);
   }
 
   keep() {
@@ -224,6 +250,7 @@ class ToolbarMenus {
 
   hide() {
     this.keep();
+    this.entered = false;
     if (this.open.value) this.open.set(undefined);
   }
 
@@ -341,7 +368,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     hasMenu && item.run
       ? restartable(() => {
           held = true;
-          menus.show(item, button, false, ctx.pointer !== 'mouse');
+          menus.show(item, button, true, ctx.pointer !== 'mouse');
         })
       : undefined;
   const badge = item.badge;
@@ -387,18 +414,19 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           // doesn't always accept the click", the badge being a good part of the icon).
           const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
           if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
-            if (expanded!.value && !fromKeys) menus.hide();
-            else menus.show(item, button, fromKeys, tap && !!item.run);
+            if (fromKeys) menus.show(item, button, true, tap && !!item.run);
+            else menus.press(item, button, tap && !!item.run);
             return;
           }
           // A tap: no hover to show the menu, so the tap opens it (or closes it).
           if (tap && !fromKeys) {
             if (expanded!.value) menus.hide();
-            else menus.show(item, button, false, !!item.run);
+            else menus.show(item, button, true, !!item.run);
             return;
           }
-          // A button that only holds a menu opens it (from the keyboard, at its first item).
-          if (!item.run) return menus.show(item, button, fromKeys);
+          // A button that only holds a menu opens it, the focus in it (a press as the keyboard: at its chosen row); a
+          // second press closes it
+          if (!item.run) return fromKeys ? menus.show(item, button, true) : menus.press(item, button);
         }
         menus.hide();
         item.run?.(button);
@@ -523,7 +551,7 @@ function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: Toolbar
     </Floating>
   );
   // After the floating shows (its own microtask, queued as it was made): the focus into the menu.
-  if (open.focus) queueMicrotask(() => first && focusFirstItem(first));
+  if (open.focus) queueMicrotask(() => first && focusFirstItem(first, true));
   // A press outside it and its button, Escape (in it, on its button) or Tab closes it, the focus back on the button
   // (dismiss.ts); a submenu takes its own Escape first.
   dismissable({ layer: () => el, anchor: button, tab: true, close: () => menus.hide(), refocus: () => button });
@@ -560,7 +588,7 @@ function MenuLevel(props: {
   let subMenu: HTMLElement | undefined;
   const openSub = (row: ToolbarMenuRow, el: HTMLElement, focus: boolean) => {
     if (sub.value?.row === row) {
-      if (focus && subMenu) focusFirstItem(subMenu);
+      if (focus && subMenu) focusFirstItem(subMenu, true);
       return;
     }
     sub.set({ row, el, focus });
@@ -570,7 +598,8 @@ function MenuLevel(props: {
   };
   const run = (row: ToolbarMenuRow, el: HTMLElement, fromKeys: boolean) => {
     if (row.disabled) return;
-    if (row.items) return openSub(row, el, fromKeys);
+    // a press opens a submenu with the focus in it only when it holds a choice (context-menu §1), the keys always
+    if (row.items) return openSub(row, el, fromKeys || hasChoice(row.items));
     menus.hide();
     row.run?.();
   };
@@ -665,7 +694,7 @@ function MenuLevel(props: {
             close: (reason) => (reason === 'tab' ? menus.hide() : back()),
             refocus: (reason) => (reason === 'tab' ? menus.open.value?.button : undefined),
           });
-          if (s.focus) queueMicrotask(() => subMenu && focusFirstItem(subMenu));
+          if (s.focus) queueMicrotask(() => subMenu && focusFirstItem(subMenu, true));
           return floating;
         }}
       </Show>

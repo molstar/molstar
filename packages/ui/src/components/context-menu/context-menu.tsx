@@ -215,6 +215,15 @@ const firstRow = (el: HTMLElement) =>
   el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ??
   el.querySelector<HTMLElement>('[role^="menuitem"]');
 
+/** Whether a level holds a choice with a chosen row that can be picked (a toggle on is none). */
+const hasChoice = (items: readonly ContextMenuItem[]) =>
+  items.some((i) => i.checked === true && !i.toggle && !i.disabled);
+
+/** Where a level opens (context-menu §1): the chosen one of a choice, else its first usable row (a toggle on is none). */
+const startRow = (el: HTMLElement) =>
+  el.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])') ??
+  firstRow(el);
+
 function openMenu(
   root: HTMLElement,
   at: MenuPlace,
@@ -267,7 +276,18 @@ function openMenu(
     activeItem = undefined;
     end?.();
   };
+  // A focus the menu gives itself as a level opens (its chosen or first row): no preview, only the person's own move
+  let quiet = false;
+  const focusQuietly = (row: HTMLElement | null) => {
+    quiet = true;
+    try {
+      row?.focus({ preventScroll: true });
+    } finally {
+      quiet = false;
+    }
+  };
   const activate = (item: ContextMenuItem, depth: number) => {
+    if (quiet) return;
     // the same row again (a pointer over its inner parts, a focus after the pointer): its preview stays as it is
     if (item === activeItem) return;
     endActive();
@@ -307,7 +327,9 @@ function openMenu(
     const rowOf = new Map<Element, ContextMenuItem>();
     const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
       if (item.disabled) return;
-      if (item.items?.length) return openFlyout(item, row, depth, fromKeys);
+      // a press opens a flyout with the focus in it only when it holds a choice (on its chosen row, context-menu §1);
+      // else as before: the focus goes in from the keyboard only
+      if (item.items?.length) return openFlyout(item, row, depth, fromKeys || hasChoice(item.items));
       close();
       item.run();
     };
@@ -441,7 +463,7 @@ function openMenu(
     stopTimer();
     const open = flyouts[depth];
     if (open?.row === row) {
-      if (focus) firstRow(open.el)?.focus({ preventScroll: true });
+      if (focus) focusQuietly(startRow(open.el));
       return;
     }
     closeFlyouts(depth);
@@ -487,7 +509,7 @@ function openMenu(
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    if (focus) firstRow(el)?.focus({ preventScroll: true });
+    if (focus) focusQuietly(startRow(el));
   };
 
   let menu!: HTMLElement;
@@ -547,12 +569,7 @@ function openMenu(
   const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   // The chosen one of a choice first, else the first usable.
-  (
-    menu.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])') ??
-    firstRow(menu)
-  )?.focus({
-    preventScroll: true,
-  });
+  focusQuietly(startRow(menu));
   if (options.anchor) openByAnchor.set(options.anchor, close);
   return close;
 }

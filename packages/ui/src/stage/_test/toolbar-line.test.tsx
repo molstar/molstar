@@ -280,6 +280,50 @@ describe('the three fits', () => {
   });
 });
 
+describe('the narrow line’s menus (500 px): rows that can run read as enabled', () => {
+  const toolbarCss = readFileSync(
+    path.resolve(import.meta.dirname, '../../components/toolbar/_generated/toolbar.module.css.ts'),
+    'utf8',
+  );
+  /** A top-level rule's own declarations (before its first nested rule). */
+  const own = (selector: string) => {
+    const at = toolbarCss.indexOf('{', toolbarCss.indexOf(`\n${selector} {`));
+    const body = toolbarCss.slice(at, toolbarCss.indexOf('}', at));
+    return body.slice(0, body.search(/\n\s*(&|\[|\.)[^\n]*\{/) >>> 0);
+  };
+
+  it('the ⋯ and View rows not greyed, in the menu’s ink (never the disabled one); a toggle’s check shown', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <ToolbarLineDemo width={500} />, container));
+    flush();
+    const line = container.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    expect(line.dataset.fit).toBe('view-menu');
+    press(named(line, 'View')!);
+    expect(menuRows()).toEqual(['Grid', 'Snap', 'Zoom to fit']);
+    for (const r of ['Grid', 'Snap', 'Zoom to fit']) expect(menuRow(r).getAttribute('aria-disabled'), r).toBeNull();
+    // a toggle on shows its check (the end column's check visible while checked)
+    expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
+    expect(menuRow('Grid').querySelector('.msui-toolbar-end > .msui-toolbar-check')).not.toBeNull();
+    expect(menuRow('Snap').getAttribute('aria-checked')).toBe('false');
+    for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
+    const more = [...line.querySelectorAll('button')].find((b) =>
+      /more options/.test(b.getAttribute('aria-label') ?? ''),
+    )!;
+    press(more);
+    expect(menuRows().length).toBeGreaterThan(0);
+    for (const r of menuRows()) expect(menuRow(r!).getAttribute('aria-disabled'), r).toBeNull();
+    // a row that can run takes the menu's text ink; only a refused one the subtle (disabled) ink
+    const row = own('.msui-toolbar-row');
+    expect(row).toMatch(/color: var\(--msui-text\);/);
+    expect(row).not.toMatch(/--msui-text-(muted|subtle)/);
+    expect(toolbarCss).toMatch(
+      /&\[aria-disabled="true"\] \{\s*cursor: default;\s*color: var\(--msui-text-subtle\)|&\[aria-disabled="true"\] \{\s*color: var\(--msui-text-subtle\)/,
+    );
+    for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
+  });
+});
+
 describe('the line is never marked as cut', () => {
   it('a pointer over the line marks neither the line nor its segments `data-tip-overflow` (it fits, it never cuts)', () => {
     const { slot } = mount({ tools: lineTools, options: lineOptions() });
@@ -417,6 +461,32 @@ describe('the ToolbarLine story', () => {
     expect(line().dataset.fit).toBe('one-menu');
     await key(']', 20);
     expect(line().dataset.fit).toBe('full');
+  });
+
+  it('Escape ends the tool through the real keymap, as the chip’s Esc says: from the canvas a press focuses', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <ToolbarLineDemo width={1040} />, container));
+    flush();
+    const chip = () => container.querySelector('[data-tool-chip]');
+    const pressed = () => container.querySelector('[data-line-segment="tools"] [aria-pressed="true"]');
+    expect(chip()?.querySelector('kbd')?.textContent).toBe('Esc');
+    expect(pressed()?.getAttribute('aria-label') ?? pressed()?.getAttribute('data-tip')).toBe('Pen');
+    // a click on the scene focuses its box (a focusable group), so the key reaches the story's keymap
+    const canvas = container.querySelector<HTMLElement>('[data-msui-stage-canvas]')!;
+    expect(canvas.tabIndex).toBe(0);
+    canvas.focus();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    canvas.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    await new Promise((r) => setTimeout(r));
+    flush();
+    expect(chip()).toBeNull();
+    expect(pressed()?.getAttribute('aria-label') ?? pressed()?.getAttribute('data-tip')).toBe('Select');
+    // with no tool on, Escape is not the story's: the key goes on (a menu's, the page's)
+    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    canvas.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
   });
 });
 

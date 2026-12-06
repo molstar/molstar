@@ -193,6 +193,11 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
+[data-band][data-edge="left"] > * > .msui-shell-view-frame[data-placement="band"] > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] > * > .msui-shell-view-frame[data-placement="band"] > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
+  height: 100%;
+  min-height: max-content;
+}
+
 .msui-shell-view-fill {
   min-height: 0;
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
