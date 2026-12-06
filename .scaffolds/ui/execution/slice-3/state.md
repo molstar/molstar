@@ -8,11 +8,12 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- FIXES-STRUCT, FIXES-UI and FIXES-STRUCT-2 merged (`bbf3fb35f`, `2d50dc167`, `f1e72c0da`); the novice pass done (`fixes.md`); FIXES-2-UI and FIXES-2-STRUCT side by side.
+- FIXES-2-UI and FIXES-2-STRUCT merged (`f048eb3aa`, `62ce83d66`); FIXES-2-ESCAPE (Struct\*'s Escape takes the ladder's
+  rule, the authors' decision).
 
 ## Next
 
-1. Review and merge FIXES-2-UI and FIXES-2-STRUCT; the measurements, FINALIZE.
+1. Merge FIXES-2-ESCAPE and play it in the viewer; the measurements, FINALIZE.
 
 ## Blockers and open questions
 

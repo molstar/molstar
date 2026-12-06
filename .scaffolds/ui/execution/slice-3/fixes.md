@@ -2,20 +2,10 @@
 
 ## Open
 
-The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
+- A search field's Escape with text, in Struct\*'s viewer: it cleared the text and ended the tool (Struct\*'s claimed
+  case, kept since the ladder as "asked"). Decided by the authors, 2026-12-06: "Just clear the text" (a second Escape
+  ends the tool): FIXES-2-ESCAPE.
 
-- The status line's ✕ (a message with Retry, Undo or Show) by keyboard leaves the focus on the page (story Stage/Status,
-  Failed command: `BODY`): FIXES-2-UI.
-- A breadcrumb step pressed leaves the focus on the page (story Breadcrumb, Default: `BODY`); ⌥↓ then has no target:
-  FIXES-2-UI.
-- Four story files export their bench (`SelectionBench`, `CrumbBench`, `FindStage`, `keysDemo` and two views): each
-  draws as a broken story ("created outside a render scope", "Expecting an HTML snippet"): FIXES-2-UI, with a check.
-- A params form's text field: Escape keeps the typed draft and the focus (Struct\*'s snapshot Name): FIXES-2-UI.
-- Story gaps: the selection bar's Default story passes no `returnFocus` (its ✕ leaves the focus on the page); Mixed
-  kinds' hint names a state the story does not start from; Narrow's ⋯ opens nothing: FIXES-2-UI.
-- The selection bar at 800 px in Struct\*'s viewer: "49 re…" while Color, Show as and Hide keep their words: the words
-  cut first, as status § 2 says, but here the words are the count. Decided by the authors, 2026-12-06: "Actions drop
-  words first" (icon only, then the words cut): FIXES-2-UI.
 
 ## Carried
 
@@ -27,6 +17,8 @@ The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
 - The shared status line's ✕ on a message with actions (FIXES-UI): after a keyboard dismiss the focus falls to the page
   (the same gap FIXES-STRUCT-2's review found in Struct\*'s notices): the novice pass checks it, FIXES-2 places it.
 
+- App words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues", `Cancel Loading 1tqn`):
+  generic words (a followup for the package's tests).
 - The allocation guard exiting 0 on a row past its baseline (slice-2's fold-back, B5): a check to weigh; the lanes name
   every moved row meanwhile.
 
@@ -34,6 +26,12 @@ The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
   (LISTS' lane), passing alone and in three runs of its package: watched; a second failure goes to its authors.
 
 ## Fixed
+
+- The novice pass's items in the package: the status line's ✕ keeps the focus (a stage's canvas without
+  `returnFocus`); a breadcrumb keeps the focus; story files export only stories (checked); a params text field's Escape
+  backs out its draft, taken on the field; the selection bar's stories bind their hints; the bar's actions drop their
+  words before its count is cut (decided by the authors, "Actions drop words first"); a Shift press on a row selects
+  no text: FIXES-2-UI (`f048eb3aa`).
 
 - Struct\*'s snapshots: Remove and Restore keep the focus in the list (only from the removed row or the page); a new
   snapshot's name and key skip every step's and the restorable removed one's; Struct\*'s storybook exports only stories

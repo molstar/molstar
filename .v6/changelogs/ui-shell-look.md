@@ -120,3 +120,7 @@
   snapshot) have a ✕, the focus staying in the viewer; the stage keeps the scale bar clear of its bottom row.
 - Struct\* viewer, Snapshots: Remove from a row's menu and Restore keep the focus in the list; a new snapshot never
   repeats a name or key, a removed one that can still be restored included.
+- The status line's ✕ keeps the focus (an app's `returnFocus`, else a stage's canvas); a breadcrumb keeps the focus on
+  a pressed step; a form's text field: Escape puts back what was there before typing (a second Escape goes on); the
+  selection bar's actions drop their words before its count is cut; a Shift press on a tree or list row selects no
+  text.
