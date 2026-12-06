@@ -56,7 +56,9 @@ export function VirtualList<T, K = unknown>(props: {
    * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
    * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
    * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. On a focused row ↑↓ move the focus a row
-   * (scrolled into view), Home and End to the ends, Shift+↑↓ ranges to the row moved to (`extendFrom`). A row
+   * (scrolled into view), Home and End to the ends, Shift+↑↓ ranges to the row moved to (`extendFrom`). One Tab stop:
+   * the row last focused, else the last member, else the first; Tab into the list rings the last member when one is
+   * shown. A row
    * `aria-disabled` takes no press; a row `data-lit` (lit from elsewhere: a hover on the canvas) takes the lit step
    * (`--msui-control-lit`).
    */
@@ -158,12 +160,86 @@ export function VirtualList<T, K = unknown>(props: {
   };
   // Each made row's element by its key: where a key's move puts the focus.
   const rowEls = new Map<K, HTMLElement>();
+  // --- One Tab stop (selection §1, as a tree's: tree §1) ---
+  // The row last focused (the arrows' cursor), else the last member shown, else the first row: `tabindex="0"`, the
+  // others -1; while that row is not made (scrolled away), the list itself is the stop and gives the focus on to it.
+  let content: HTMLElement | undefined;
+  let active: K | undefined;
+  let stopEl: HTMLElement | undefined;
+  /** The stop's key, as of the last change of the rows, the members or the focus. */
+  let stop: K | undefined;
+  /** The last member among the rows, if any is shown. */
+  const lastMember = (items: readonly T[]) => {
+    let last: K | undefined;
+    for (const k of selection!.value.value) if (indexOf(items, k) !== undefined) last = k;
+    return last;
+  };
+  const stopKey = () => {
+    const items = props.items.value;
+    if (active !== undefined && indexOf(items, active) !== undefined) return active;
+    return lastMember(items) ?? (items.length ? props.itemKey(items[0]) : undefined);
+  };
+  const syncStop = () => {
+    const key = (stop = stopKey());
+    const el = key === undefined ? undefined : rowEls.get(key);
+    if (el !== stopEl) {
+      if (stopEl) stopEl.tabIndex = -1;
+      if (el) el.tabIndex = 0;
+      stopEl = el;
+    }
+    if (content) content.tabIndex = el || key === undefined ? -1 : 0;
+  };
+  /** Focuses the row `key`, scrolled into view (rendered) first. */
+  const focusRow = (key: K) => {
+    const i = indexOf(props.items.value, key);
+    if (i === undefined) return;
+    list.handle.scrollToIndex(i);
+    rowEls.get(key)?.focus({ preventScroll: true });
+  };
+  // A pointer press under way: the focus it moves is the pressed row's, never sent on to the last member.
+  let pressing = false;
+  /**
+   * A focus coming into the list on a row or the list itself (a Tab, not a press, not a move inside it) rings the last
+   * member when one is shown, else the stop; a focus on a row makes it the stop. A control in a row keeps its focus.
+   */
+  const focusIn = (e: FocusEvent) => {
+    const from = e.relatedTarget;
+    const entering = !(from instanceof Node && content!.contains(from)) && !pressing;
+    pressing = false;
+    const at = e.target instanceof Element && rowKeys.has(e.target) ? (rowKeys.get(e.target) as K) : undefined;
+    if (at !== undefined) active = at;
+    if (entering && (at !== undefined || e.target === content)) {
+      const to = lastMember(props.items.value) ?? (at === undefined ? stopKey() : undefined);
+      if (to !== undefined && to !== at) {
+        active = to;
+        focusRow(to);
+      }
+    }
+    syncStop();
+  };
   const member = (row: Element, key: K) => {
     rowKeys.set(row, key);
     if (row instanceof HTMLElement) {
       rowEls.set(key, row);
+      // the stop's row made: it takes the stop from the list
+      row.tabIndex = key === stop ? 0 : -1;
+      if (key === stop && row !== stopEl) {
+        if (stopEl) stopEl.tabIndex = -1;
+        stopEl = row;
+        if (content) content.tabIndex = -1;
+      }
       onCleanup(() => {
         if (rowEls.get(key) === row) rowEls.delete(key);
+        if (stopEl === row) stopEl = undefined;
+        // a focused row leaving (scrolled away, filtered out) gives the focus to the list: its next key moves from the
+        // stop (dom §7)
+        const doc = row.ownerDocument;
+        if (content && row.contains(doc.activeElement)) {
+          content.tabIndex = 0;
+          content.focus({ preventScroll: true });
+        }
+        // the list the stop while its row is not made
+        if (content && !stopEl) content.tabIndex = 0;
       });
     }
     const members = selection!.value;
@@ -191,12 +267,13 @@ export function VirtualList<T, K = unknown>(props: {
       e.ctrlKey ||
       e.metaKey ||
       !(e.target instanceof Element) ||
-      !rowKeys.has(e.target)
+      !(rowKeys.has(e.target) || e.target === content)
     )
       return false;
     const items = props.items.value;
-    const from = rowKeys.get(e.target) as K;
-    const at = indexOf(items, from);
+    // on the list itself (its focused row left): from the stop
+    const from = e.target === content ? stopKey() : (rowKeys.get(e.target) as K);
+    const at = from === undefined ? undefined : indexOf(items, from);
     if (at === undefined) return false;
     const to =
       e.key === 'ArrowDown'
@@ -228,13 +305,20 @@ export function VirtualList<T, K = unknown>(props: {
       aria-multiselectable={selection ? 'true' : undefined}
       ref={(el: HTMLElement) => {
         // A row's moves (`rowKey`); Mod+A and Escape are the selection's; an Escape with nothing selected goes on (keys K2)
-        if (selection)
+        if (selection) {
           on<KeyboardEvent>(el, 'keydown', (e) => {
             if (rowKey(e)) return e.preventDefault();
             if (!selection.fromKey(e)) return;
             e.preventDefault();
             e.stopPropagation();
           });
+          content = el;
+          on<FocusEvent>(el, 'focusin', focusIn);
+          on(el, 'pointerdown', () => (pressing = true));
+          on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
+          on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });
+          watch([props.items, selection.value], () => syncStop());
+        }
         props.contentRef?.(el);
       }}
       style={{

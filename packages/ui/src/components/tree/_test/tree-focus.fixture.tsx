@@ -72,6 +72,9 @@ function Main() {
       <div id="grouped" style="display: flex; width: 240px; height: 160px;">
         <GroupedList groups={groups} rowKey={(r) => r.id} render={(r) => ({ label: r.label })} aria-label="Groups" />
       </div>
+      <button type="button" id="before-vlist">
+        Before
+      </button>
       <div id="vlist" style="display: flex; width: 240px; height: 160px;">
         <VirtualList
           items={lines.asReadonly}

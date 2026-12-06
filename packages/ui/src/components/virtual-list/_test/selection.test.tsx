@@ -156,3 +156,103 @@ describe('VirtualList selection', () => {
     );
   });
 });
+
+describe('VirtualList with a selection: one Tab stop', () => {
+  function mountMany(n: number, members: string[] = []) {
+    const keys = Array.from({ length: n }, (_, i) => `k${i}`);
+    const items = state<readonly string[]>(keys);
+    const selected = state<ReadonlySet<string>>(new Set(members));
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+      rows: () => items.value,
+    });
+    const container = document.createElement('div');
+    const before = document.createElement('button');
+    container.append(before);
+    document.body.append(container);
+    const host = document.createElement('div');
+    container.append(host);
+    const dispose = render(
+      () => (
+        <VirtualList items={items.asReadonly} itemKey={(k) => k} selection={selection} role="listbox" aria-label="L">
+          {(k) => <ViewRow role="option" tabIndex={-1} label={k} data-k={k} />}
+        </VirtualList>
+      ),
+      host,
+    );
+    flush();
+    const list = host.querySelector<HTMLElement>('[role="listbox"]')!;
+    const row = (k: string) => host.querySelector<HTMLElement>(`[data-k="${k}"]`);
+    /** The list's Tab stops: the elements with `tabindex="0"` (the list itself or a row). */
+    const stops = () =>
+      [list, ...list.querySelectorAll<HTMLElement>('[data-k]')]
+        .filter((el) => el.tabIndex === 0)
+        .map((el) => el.dataset.k ?? 'list');
+    /** A Tab from the button before the list: the focus to its one stop. */
+    const tab = () => {
+      before.focus();
+      const at = stops();
+      expect(at).toHaveLength(1);
+      (at[0] === 'list' ? list : row(at[0])!).focus();
+      flush();
+    };
+    const focused = () => (document.activeElement as HTMLElement | null)?.dataset.k;
+    return { items, selected, list, row, stops, tab, focused, before, dispose };
+  }
+
+  it('is the first row with no member, the last member else; Tab rings it', () => {
+    const t = mountMany(6);
+    expect(t.stops()).toEqual(['k0']);
+    t.selected.set(new Set(['k1', 'k3']));
+    flush();
+    expect(t.stops()).toEqual(['k3']);
+    t.tab();
+    expect(t.focused()).toBe('k3');
+    t.dispose();
+  });
+
+  it('follows the focus (the arrows’ cursor); Tab back into the list rings the last member', () => {
+    const t = mountMany(6);
+    t.tab();
+    expect(t.focused()).toBe('k0');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    flush();
+    expect(t.focused()).toBe('k1');
+    expect(t.stops()).toEqual(['k1']);
+    // a member set elsewhere while the focus is out: Tab lands on the cursor's row and goes on to the member
+    t.before.focus();
+    t.selected.set(new Set(['k4']));
+    flush();
+    expect(t.stops()).toEqual(['k1']);
+    t.tab();
+    expect(t.focused()).toBe('k4');
+    expect(t.stops()).toEqual(['k4']);
+    t.dispose();
+  });
+
+  it('a member scrolled out of the window: the list is the stop, and gives the focus on to that row', () => {
+    const t = mountMany(500, ['k400']);
+    expect(t.row('k400')).toBeNull();
+    expect(t.stops()).toEqual(['list']);
+    t.tab();
+    expect(t.focused()).toBe('k400');
+    expect(t.stops()).toEqual(['k400']);
+    t.dispose();
+  });
+
+  it('a focused row filtered out gives the focus to the list; its next key moves from the stop', () => {
+    const t = mountMany(6);
+    t.tab();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    flush();
+    expect(t.focused()).toBe('k1');
+    t.items.set(['k0', 'k2', 'k3']);
+    flush();
+    expect(document.activeElement).toBe(t.list);
+    expect(t.stops()).toEqual(['k0']);
+    t.list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    flush();
+    expect(t.focused()).toBe('k2');
+    t.dispose();
+  });
+});

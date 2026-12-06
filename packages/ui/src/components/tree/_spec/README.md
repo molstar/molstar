@@ -91,13 +91,15 @@ comments cite its sections (`tree §3`).
   canvas.
 - **The lists take it too**: `VirtualList`'s `selection` (its rows `aria-selected`, a press read on the window,
   `data-lit` the lit step, neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and
-  End to the ends, Shift+↑↓ ranges to the row moved to; a key on a control in a row is the control's) and `OptionList`'s
-  for a list of many (styles §10): it takes the app's `SelectionPort` and builds the grammar itself over the options it
-  shows (a search's matches, open groups; not the unavailable), since only it knows them; Shift+↑↓ moves to the next
-  option that way (over a group's head) and ranges to it, and in its search field is the field's; Enter in its search
-  toggles the first match (Mod's, never replacing the selection); Escape closes it and keeps the selection (it is a
-  layer, its dismissal first: keys K2, shell §4; the selection is the app's, often the canvas's, never wiped from a
-  popup).
+  End to the ends, Shift+↑↓ ranges to the row moved to; a key on a control in a row is the control's; one Tab stop, the
+  row last focused, else the last member, else the first, the list itself while that row is not made; Tab into the list
+  rings the last member when one is shown; a focused row that leaves, scrolled away or filtered out, gives the focus to
+  the list, whose next key moves from the stop) and `OptionList`'s for a list of many (styles §10): it takes the app's
+  `SelectionPort` and builds the grammar itself over the options it shows (a search's matches, open groups; not the
+  unavailable), since only it knows them; Shift+↑↓ moves to the next option that way (over a group's head) and ranges to
+  it, and in its search field is the field's; Enter in its search toggles the first match (Mod's, never replacing the
+  selection); Escape closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the
+  selection is the app's, often the canvas's, never wiped from a popup).
 
 ## 2. A row
 

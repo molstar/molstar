@@ -193,4 +193,25 @@ describe('a virtual list in Chromium', () => {
     // every row in view (160 px of 24 px rows) is a member: the range covers the rows scrolled in
     expect(end.drawnInView).toBeGreaterThanOrEqual(6);
   });
+
+  it('Tab into it rings the last member, scrolled away or not; Shift+Tab leaves it', async () => {
+    // the members v0..v30 from the case before; the list scrolled back to its top (v30 out of view)
+    await page.evaluate(() => {
+      const list = document.querySelector<HTMLElement>('#vlist [role="listbox"]')!;
+      let v: HTMLElement | null = list;
+      while (v && getComputedStyle(v).overflowY !== 'auto' && getComputedStyle(v).overflowY !== 'scroll')
+        v = v.parentElement;
+      v!.scrollTop = 0;
+    });
+    await page.evaluate(() => window.fixture.frame());
+    await page.focus('#before-vlist');
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => window.fixture.frame());
+    const s = await page.evaluate(() => window.fixture.lineState());
+    console.log(`Tab into the list: focused ${s.focused}, out of view ${s.outOfView}px, members ${s.members}`);
+    expect(s.focused).toBe('v30');
+    expect(s.outOfView).toBe(0);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('before-vlist');
+  });
 });
