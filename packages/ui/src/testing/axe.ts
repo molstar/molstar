@@ -59,12 +59,24 @@ const checks = (n: axe.NodeResult) => [...n.none, ...n.all, ...n.any];
 const isValueText = (c: axe.CheckResult) => (c.data as { messageKey?: string } | null)?.messageKey === 'valueText';
 
 /**
- * The listed exception to a name holding the visible words (styles §10): a control that shows only a key (`⌘K`,
- * `Ctrl+K`) it lists in `aria-keyshortcuts`. Why: a key is pressed, not read; its shortcut says it, out of the name.
+ * The listed exception to a name holding the visible words (styles §10): a control that shows only a chord with a
+ * modifier (`⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`'s) it lists in `aria-keyshortcuts`, its modifiers in any order. A
+ * key alone (`?`, `F1`) is words, as a caption's name reads it: never exempt. Why: a chord is pressed, not read; its
+ * shortcut says it, out of the name.
  */
 function showsItsShortcut(el: Element | undefined): boolean {
-  const keys = el ? keyShortcutOf(el.textContent ?? '') : undefined;
-  return !!keys && !!el?.getAttribute('aria-keyshortcuts')?.split(' ').includes(keys);
+  const shown = el ? keyShortcutOf(el.textContent ?? '') : undefined;
+  if (!shown) return false;
+  const chord = (keys: string) => {
+    const parts = keys.endsWith('++') ? [...keys.slice(0, -2).split('+'), 'Plus'] : keys.split('+');
+    const key = parts.pop()!.toLowerCase();
+    return `${parts
+      .map((p) => p.toLowerCase())
+      .sort()
+      .join('+')}|${key}`;
+  };
+  const want = chord(shown);
+  return (el?.getAttribute('aria-keyshortcuts') ?? '').split(/\s+/).some((k) => k && chord(k) === want);
 }
 
 /**

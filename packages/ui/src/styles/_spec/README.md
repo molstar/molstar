@@ -622,9 +622,11 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     human-readable, in the shown words or the name: one character that is not a digit (`?`, `×`), only symbols,
     punctuation or emoji (`→`, `…`), `aa` and `abc`. Why: names without their words passed reviews and were found only
     by use.
-  - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a key it lists
-    in `aria-keyshortcuts` (a caption `⌘K` or `Ctrl+K`: `keyShortcutOf`), named by its title alone. Why: a key is
-    pressed, not read; the shortcut says it, and a voice user says it as the key press it is.
+  - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a chord with a
+    modifier it lists in `aria-keyshortcuts`, its modifiers in any order (a caption `⌘K` or `Ctrl+Shift+Z`:
+    `keyShortcutOf`), named by its title alone. A key alone (`?`, `F1`) is words, in a caption's name as in the check:
+    never exempt. Why: a chord is pressed, not read; the shortcut says it, and a voice user says it as the key press it
+    is.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

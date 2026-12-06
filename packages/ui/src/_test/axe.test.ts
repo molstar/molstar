@@ -48,6 +48,11 @@ describe('axeViolations: a name holds the visible words', () => {
     };
     expect(await axeViolations(keyed('Ctrl+K', 'Control+K'))).toBe('');
     expect(await axeViolations(keyed('⌘K', 'Meta+K'))).toBe('');
+    // the same chord, its modifiers in another order
+    expect(await axeViolations(keyed('⇧⌘Z', 'Meta+Shift+Z'))).toBe('');
+    expect(await axeViolations(keyed('Ctrl+Shift+Z', 'Shift+Control+z'))).toBe('');
+    // a key alone is words, as a caption's name reads it (styles §10): never exempt
+    expect(await axeViolations(keyed('F1', 'F1'))).toMatch(/^label-content-name-mismatch: /);
     expect(await axeViolations(keyed('⌘K'))).toMatch(/^label-content-name-mismatch: /);
     expect(await axeViolations(keyed('Ctrl+K'))).toMatch(/^label-content-name-mismatch: /);
     expect(await axeViolations(keyed('Ctrl+J', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
