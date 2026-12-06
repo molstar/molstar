@@ -5,15 +5,25 @@
  */
 
 // The grammar (selection §1): one selection the app owns, reached through a port; a `ListSelection` per list says what
-// the person did to it. DOM-free.
+// the person did to it. DOM-free: an event is anything with the fields read.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import { chordMatches, isMac, type KeyEventLike } from '../commands/keys.js';
+import type { KeyChord } from '../commands/types.js';
 
 /** The app's selection, as a list sees it (selection §1): read, replaced whole, cleared. */
 export interface SelectionPort<K> {
   readonly value: ReadonlyState<ReadonlySet<K>>;
   set(keys: readonly K[]): void;
   clear(): void;
+}
+
+/** The fields of a press `fromPointer` reads (a `click`'s, a `pointerdown`'s). */
+export interface PointerLike {
+  button?: number;
+  shiftKey?: boolean;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
 }
 
 export interface ListSelectionOptions<K> {
@@ -89,4 +99,58 @@ export class ListSelection<K> {
     this.#port.clear();
     return true;
   }
+
+  /**
+   * A press on the row of `key` to its call (selection §1): Shift extends, the platform's Mod toggles, else a click.
+   * Not taken (false): a button other than the primary, and ⌃ on a Mac (the context menu's).
+   */
+  fromPointer(e: PointerLike, key: K, mac = isMac()): boolean {
+    if ((e.button ?? 0) !== 0) return false;
+    if (e.shiftKey) this.extend(key);
+    else if (mac ? e.metaKey : e.ctrlKey) this.toggle(key);
+    else if (mac && e.ctrlKey) return false;
+    else this.click(key);
+    return true;
+  }
+
+  /**
+   * A keydown to its call (selection §1): Mod+A all, Escape `escape`; true when taken. A text field's keys and an IME's
+   * are never taken.
+   */
+  fromKey(e: KeyEventLike, mac = isMac()): boolean {
+    if (e.isComposing) return false;
+    const path = e.composedPath?.();
+    if (typesText(path?.length ? path[0] : e.target)) return false;
+    if (chordMatches(SelectAll, e, mac)) {
+      this.all();
+      return true;
+    }
+    if (chordMatches(Escape, e, mac)) return this.escape();
+    return false;
+  }
+}
+
+const SelectAll: KeyChord = { key: 'a', mod: true };
+const Escape: KeyChord = { key: 'Escape' };
+
+const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
+
+/**
+ * Does the target type text (a text input, a textarea, a select, contenteditable)? The keymap's rule (commands §6.1),
+ * repeated here until `commands/keys` exports it (`fieldKeepsChord`, keys K3): the keymap's copy is private.
+ */
+function typesText(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const t = target as {
+    tagName?: string;
+    type?: string;
+    isContentEditable?: boolean;
+    getAttribute?(n: string): string | null;
+  };
+  if (t.isContentEditable) return true;
+  const editable = typeof t.getAttribute === 'function' ? t.getAttribute('contenteditable') : null;
+  if (editable !== null && editable !== 'false') return true;
+  const tag = t.tagName?.toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
 }

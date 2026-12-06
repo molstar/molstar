@@ -149,3 +149,108 @@ describe('ListSelection', () => {
     expect(sel()).toEqual(['docs/plan.txt', 'source/main.ts']);
   });
 });
+
+describe('fromPointer and fromKey', () => {
+  /** A text field as the keymap sees one: a tag and a type, or contenteditable. */
+  const field = (tagName: string, extra: Record<string, unknown> = {}) => ({
+    tagName,
+    getAttribute: () => null,
+    ...extra,
+  });
+  const row = { tagName: 'DIV', getAttribute: () => null };
+
+  for (const mac of [true, false]) {
+    const mod = mac ? { metaKey: true } : { ctrlKey: true };
+    const other = mac ? { ctrlKey: true } : { metaKey: true };
+    describe(mac ? 'on a Mac (Mod is ⌘)' : 'elsewhere (Mod is Ctrl)', () => {
+      it('a press: plain clicks, Mod toggles, Shift extends', () => {
+        const { list, sel } = app();
+        expect(list.fromPointer({ button: 0 }, 'docs/notes.txt', mac)).toBe(true);
+        expect(sel()).toEqual(['docs/notes.txt']);
+        expect(list.fromPointer({ button: 0, ...mod }, 'docs/todo.txt', mac)).toBe(true);
+        expect(sel()).toEqual(['docs/notes.txt', 'docs/todo.txt']);
+        expect(list.fromPointer({ button: 0, shiftKey: true }, 'pictures/cover.png', mac)).toBe(true);
+        expect(sel()).toEqual(['docs/todo.txt', 'pictures/cover.png']);
+        // Shift wins over Mod: a range from the anchor
+        list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/plan.txt', mac);
+        expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt']);
+      });
+
+      it('the other modifier is no Mod; a press of another button is not taken', () => {
+        const { list, sel } = app();
+        list.click('docs/notes.txt');
+        const taken = list.fromPointer({ button: 0, ...other }, 'docs/plan.txt', mac);
+        // ⌃-click on a Mac is the context menu's; ⊞-click elsewhere a plain click
+        expect(taken).toBe(!mac);
+        expect(sel()).toEqual([mac ? 'docs/notes.txt' : 'docs/plan.txt']);
+        expect(list.fromPointer({ button: 2 }, 'source/main.ts', mac)).toBe(false);
+        expect(list.fromPointer({ button: 1 }, 'source/main.ts', mac)).toBe(false);
+        expect(sel()).not.toContain('source/main.ts');
+      });
+
+      it('Mod+A selects the shown rows, Escape clears and then goes on', () => {
+        const { list, sel } = app();
+        expect(list.fromKey({ key: 'a', ...mod, target: row }, mac)).toBe(true);
+        expect(sel().length).toBe(Files.length);
+        expect(list.fromKey({ key: 'A', ...mod, shiftKey: true, target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'a', ...other, target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'a', target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'Escape', target: row }, mac)).toBe(true);
+        expect(sel()).toEqual([]);
+        // already empty: not taken, so the next rung gets it
+        expect(list.fromKey({ key: 'Escape', target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'x', ...mod, target: row }, mac)).toBe(false);
+      });
+
+      it('Mod+A by its code on another layout', () => {
+        const { list, sel } = app();
+        expect(list.fromKey({ key: 'ф', code: 'KeyA', ...mod, target: row }, mac)).toBe(true);
+        expect(sel().length).toBe(Files.length);
+      });
+
+      it('a text field keeps its own keys', () => {
+        const { list, sel } = app();
+        list.click('docs/notes.txt');
+        for (const target of [
+          field('INPUT', { type: 'text' }),
+          field('INPUT'),
+          field('TEXTAREA'),
+          field('DIV', { isContentEditable: true }),
+        ]) {
+          expect(list.fromKey({ key: 'a', ...mod, target }, mac)).toBe(false);
+          expect(list.fromKey({ key: 'Escape', target }, mac)).toBe(false);
+        }
+        // across a shadow root, the path's first item is the field
+        expect(
+          list.fromKey({ key: 'a', ...mod, target: row, composedPath: () => [field('INPUT') as never] }, mac),
+        ).toBe(false);
+        expect(sel()).toEqual(['docs/notes.txt']);
+        // a checkbox types nothing: the list's keys
+        expect(list.fromKey({ key: 'a', ...mod, target: field('INPUT', { type: 'checkbox' }) }, mac)).toBe(true);
+      });
+
+      it('an IME composing keeps its keys', () => {
+        const { list } = app();
+        list.click('docs/notes.txt');
+        expect(list.fromKey({ key: 'Escape', isComposing: true, target: row }, mac)).toBe(false);
+      });
+    });
+  }
+
+  it('reads the platform from KeyPlatform when not given', async () => {
+    const { KeyPlatform } = await import('../../commands/keys.js');
+    const was = KeyPlatform.mac;
+    try {
+      const { list, sel } = app();
+      list.click('docs/notes.txt');
+      KeyPlatform.mac = true;
+      list.fromPointer({ button: 0, metaKey: true }, 'docs/plan.txt');
+      expect(sel()).toEqual(['docs/notes.txt', 'docs/plan.txt']);
+      KeyPlatform.mac = false;
+      list.fromPointer({ button: 0, metaKey: true }, 'docs/todo.txt');
+      expect(sel()).toEqual(['docs/todo.txt']);
+    } finally {
+      KeyPlatform.mac = was;
+    }
+  });
+});
