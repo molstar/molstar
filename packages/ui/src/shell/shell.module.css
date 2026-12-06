@@ -925,6 +925,22 @@
   }
 }
 
+/* The hint while a window moves or resizes by keys: a pill over the window's bottom edge, out of the pointer's way. */
+.adjustHint {
+  position: absolute;
+  inset-inline: var(--msui-space-2);
+  bottom: var(--msui-space-2);
+  z-index: 1;
+  padding: var(--msui-space-1) var(--msui-space-2);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-edge);
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-align: center;
+  pointer-events: none;
+}
+
 .windowTabs,
 .tabs {
   display: flex;

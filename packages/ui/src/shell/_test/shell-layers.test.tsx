@@ -14,6 +14,7 @@ import { domView, flush, flushFrame } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { dockLoader } from '../dock-load.js';
 import { findView } from '../layout.js';
+import { WindowKeyStep, WindowKeyStepLarge } from '../windows-view.js';
 import type { ShellViewContext, ShellViewDef } from '../shell-model.js';
 import { key, microtasks, mountShell, press, probeView, stubResizeObserver } from './fixture.js';
 
@@ -314,20 +315,30 @@ describe('ShellView: windows', () => {
     flush();
     const w = m.win('layers')!;
     expect(w.hasAttribute('data-adjusting')).toBe(true);
+    // the hint says the keys while it adjusts, and goes with it
+    const hint = () => w.querySelector('[data-adjust-hint]')?.textContent;
+    expect(hint()).toBe('Arrow keys move the window, Shift for larger steps, Enter to finish');
     key(w, 'ArrowRight');
     key(w, 'ArrowDown', { shiftKey: true });
-    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + 4, y: r0.y + 16 });
+    expect(rectOf(w)).toEqual({ ...r0, x: r0.x + WindowKeyStep, y: r0.y + WindowKeyStepLarge });
     key(w, 'Enter');
     expect(w.hasAttribute('data-adjusting')).toBe(false);
+    expect(hint()).toBeUndefined();
     key(w, 'ArrowRight');
-    expect(rectOf(w).x).toBe(r0.x + 4);
+    expect(rectOf(w).x).toBe(r0.x + WindowKeyStep);
     button(w, 'Layers: layout')!.click();
     flush();
     menuItem('Resize with the keyboard')!.click();
     flush();
+    expect(hint()).toBe('Arrow keys resize the window, Shift for larger steps, Enter to finish');
     key(w, 'ArrowLeft');
     key(w, 'ArrowUp');
-    expect(rectOf(w)).toEqual({ x: r0.x + 4, y: r0.y + 16, width: r0.width - 4, height: r0.height - 4 });
+    expect(rectOf(w)).toEqual({
+      x: r0.x + WindowKeyStep,
+      y: r0.y + WindowKeyStepLarge,
+      width: r0.width - WindowKeyStep,
+      height: r0.height - WindowKeyStep,
+    });
     // Escape ends the adjusting, the window stays.
     key(w, 'Escape');
     expect(m.win('layers')).not.toBeNull();

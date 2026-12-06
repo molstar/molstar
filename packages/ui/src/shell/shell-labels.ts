@@ -64,6 +64,8 @@ export interface ShellLabels {
   readonly dock: string;
   readonly moveWithKeyboard: string;
   readonly resizeWithKeyboard: string;
+  /** The hint a window shows while it moves or resizes by keys (shell §3.4): the keys, and how it ends. */
+  readonly adjustHint: (how: 'move' | 'resize') => string;
   readonly resetPosition: string;
   readonly float: string;
   readonly splitBelow: string;
@@ -243,6 +245,7 @@ export const DefaultShellLabels: ShellLabels = {
   dock: 'Dock',
   moveWithKeyboard: 'Move with the keyboard',
   resizeWithKeyboard: 'Resize with the keyboard',
+  adjustHint: (how) => `Arrow keys ${how} the window, Shift for larger steps, Enter to finish`,
   resetPosition: 'Reset position',
   float: 'Float',
   splitBelow: 'Split below',

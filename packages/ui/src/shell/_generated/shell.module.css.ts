@@ -9,6 +9,7 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'adjustHint': 'msui-shell-adjustHint',
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
@@ -891,6 +892,21 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;
   }
+}
+
+.msui-shell-adjustHint {
+  inset-inline: var(--msui-space-2);
+  bottom: var(--msui-space-2);
+  z-index: 1;
+  padding: var(--msui-space-1) var(--msui-space-2);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-edge);
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-align: center;
+  pointer-events: none;
+  position: absolute;
 }
 
 .msui-shell-windowTabs, .msui-shell-tabs {

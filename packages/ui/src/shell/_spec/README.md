@@ -804,9 +804,10 @@ keeps its state (a canvas is not rebuilt).
   the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
-- Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;
-  outlined meanwhile), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another
-  window, then the layout rows (§3.1).
+- Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by `WindowKeyStep` 8 px, Shift
+  `WindowKeyStepLarge` 32; Enter or Escape ends; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, says the
+  keys), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another window, then the
+  layout rows (§3.1).
 
 ### 3.5 Tooltips
 
