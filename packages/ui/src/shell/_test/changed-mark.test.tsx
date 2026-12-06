@@ -132,4 +132,20 @@ describe('a changed view’s mark (shell §3.2)', () => {
     shell.markChanged('layers');
     expect([...shell.changedViews.changed.value]).toEqual(['layers']);
   });
+
+  it('the compact sheet hidden with the controls: its view paused and out of sight, so it can be marked', () => {
+    m = mountShell(railViews(), { mode: 'compact' });
+    m.shell.show('layers');
+    flush();
+    expect(m.probes.layers.scope!.active).toBe(true);
+    m.shell.toggleRail(false);
+    flush();
+    expect(m.probes.layers.scope!.active).toBe(false);
+    m.shell.markChanged('layers');
+    expect(m.shell.changedViews.changed.value.has('layers')).toBe(true);
+    m.shell.toggleRail(true);
+    flush();
+    expect(m.probes.layers.scope!.active).toBe(true);
+    expect(m.shell.changedViews.changed.value.has('layers')).toBe(false);
+  });
 });

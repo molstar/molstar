@@ -93,6 +93,8 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   bodies={props.bodies}
                   ref={s.ref}
                   placement="sheet"
+                  // hidden with the controls (shell §3.7): its body hidden and paused, out of sight (§3.2, a mark)
+                  open={shell.railShown}
                   onClose={
                     s.kind === 'card'
                       ? () => shell.close(s.ref, { by: 'person' })
