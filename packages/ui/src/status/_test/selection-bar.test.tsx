@@ -129,6 +129,17 @@ describe('SelectionBar', () => {
     expect(first.getAttribute('aria-disabled')).toBeNull();
     press(first);
     expect(run).toHaveBeenCalledTimes(1);
+    // its icon follows the item too
+    const icon = () => first.querySelector('svg')?.outerHTML;
+    const before = icon();
+    expect(before).toBeTruthy();
+    actions.set([{ ...item(), icon: 'trash-2' }]);
+    flush();
+    expect(button()).toBe(first);
+    expect(icon()).not.toBe(before);
+    actions.set([{ ...item(), icon: undefined } as CommandItem]);
+    flush();
+    expect(first.querySelector('svg')).toBeNull();
   });
 
   it('⋯ asks the app for the selection’s menu under itself; none without `onMore`', () => {

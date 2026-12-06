@@ -129,7 +129,8 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
               <Button
                 variant="ghost"
                 class={classes.fixed}
-                icon={item.value?.icon}
+                // its icon follows the item as its label does (made once per id)
+                icon={<Show when={derive(item, (a) => a?.icon)}>{(name) => <Icon name={name} />}</Show>}
                 reason={derive(item, (a) => a?.disabled)}
                 title={derive(item, (a) => (a?.shortcut ? `${a.label} (${a.shortcut})` : a?.hint))}
                 onClick={() => {
