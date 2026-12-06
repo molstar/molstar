@@ -1,0 +1,90 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { createRoot, render } from '../../../dom/index.js';
+import { RowMore } from '../../../shell/view-frame.js';
+import { installMenuPress } from '../context-menu.js';
+import { installMenuRoutes } from '../menu-routes.js';
+import { ContextMenus } from '../routes.js';
+
+interface Thing {
+  readonly kind: string;
+  readonly id: string;
+}
+
+let dispose: (() => void) | undefined;
+afterEach(() => {
+  document
+    .querySelector('[role="menu"]')
+    ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  dispose?.();
+  dispose = undefined;
+  document.body.innerHTML = '';
+});
+
+const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+const labels = () =>
+  [...(menus()[0]?.querySelectorAll('[role^="menuitem"]:not([data-step])') ?? [])].map((r) => r.textContent);
+
+describe('RowMore', () => {
+  function setup() {
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    document.body.append(root);
+    const model = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+    model.route('file', {
+      rows: (t) => [{ id: 'open', label: `Open ${t.id}`, run() {} }],
+      title: (t) => t.id,
+    });
+    const target: Thing = { kind: 'file', id: 'a.txt' };
+    createRoot((d) => {
+      dispose = d;
+      installMenuPress(root);
+      render(
+        () => (
+          <div data-row="" data-id="a.txt">
+            a.txt <RowMore label="More for a.txt" menu={{ menus: model, target }} />
+          </div>
+        ),
+        root,
+      );
+      installMenuRoutes(root, model, (from) =>
+        (from as Element | null)?.closest?.('[data-row]') ? { target, anchor: root } : undefined,
+      );
+    });
+    const button = root.querySelector<HTMLElement>('[data-row-more] button')!;
+    button.getBoundingClientRect = () =>
+      ({ left: 100, top: 10, right: 124, bottom: 34, width: 24, height: 24 }) as DOMRect;
+    return { root, button };
+  }
+
+  it('opens the target’s route menu under itself: the menu a right-click on the row opens', () => {
+    const { root, button } = setup();
+    root
+      .querySelector('[data-row]')!
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    const byRightClick = labels();
+    expect(byRightClick).toEqual(['Open a.txt']);
+    menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // a key's click: under the button, its first row ringed
+    button.click();
+    expect(labels()).toEqual(byRightClick);
+    expect(menus()[0].querySelector('[role="presentation"]')?.textContent).toBe('a.txt');
+    expect(menus()[0].style.transform).toBe('translate(100px, 38px)');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.textContent).toBe('Open a.txt');
+    menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    // a press opens it at once (menus open on the press): no row ringed
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(labels()).toEqual(byRightClick);
+    expect(document.activeElement).toBe(menus()[0]);
+  });
+});

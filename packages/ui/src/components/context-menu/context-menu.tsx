@@ -609,6 +609,11 @@ export const DragSlopPx = 4;
 /** The press opening a menu now (`installMenuPress`): where it was, and its button. */
 let activePress: { readonly x: number; readonly y: number; readonly anchor: HTMLElement } | undefined;
 
+/** A press on a menu button is opening its menu now (`installMenuPress`): its click is the pointer's, not a key's. */
+export function menuPressActive(): boolean {
+  return activePress !== undefined;
+}
+
 /** A release over a row is running it (its click is the row's). */
 let releasing = false;
 
