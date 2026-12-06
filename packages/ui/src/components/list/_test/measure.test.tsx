@@ -124,4 +124,34 @@ describe('GroupedList measured heights', () => {
       t.dispose();
     });
   });
+
+  it('a body measured while a fold plays applies when the fold ends', async () => {
+    const sizes = fakeResizeObserver();
+    let finish!: () => void;
+    const finished = new Promise<void>((r) => (finish = r));
+    Element.prototype.animate = (() => ({ finished, cancel() {}, reverse() {} })) as unknown as Element['animate'];
+    try {
+      const t = mountList(
+        { a: 2, b: 2 },
+        {
+          folded: state<ReadonlySet<string>>(new Set(['b'])),
+          opened: state<ReadonlySet<string>>(new Set(['a0'])),
+          detail: () => 'body',
+        },
+      );
+      t.head('b')!.click();
+      flush();
+      sizes.resize(t.detail('a0')!, 100);
+      // the fold holds the layout
+      expect(top(t.item('a1'))).toBe('translateY(48px)');
+      finish();
+      await finished;
+      await Promise.resolve();
+      flush();
+      expect(top(t.item('a1'))).toBe('translateY(124px)');
+      t.dispose();
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate;
+    }
+  });
 });
