@@ -103,3 +103,5 @@
   and a row's `lit`; `selectionOfOne` keeps a list to one picked row. `VirtualList` and a multi `OptionList` take a
   selection too (the list's grammar over the rows it shows). Members draw as one block in the selected fill, with no
   box or edge; the focus ring is on one row.
+- Docking: a band's view can be dragged by its fold button to any target a view's drag offers (a click still folds).
+  The drag's guides keep clear of the stage's chrome (a tool's chip, the bottom row's chips) instead of lying over them.

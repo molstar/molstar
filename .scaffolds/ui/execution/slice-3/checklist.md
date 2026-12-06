@@ -15,7 +15,7 @@
 
 <!-- Stage 3: the apps -->
 - [ ] **STRUCT** (`briefs/struct.md`, strong) the before-tests; Struct\*'s menus, picks, Escape order, chord copies and selection bar on the shared parts; `msui-list` removed, its class test
-- [ ] **CARRIED** (`briefs/carried.md`, fast) a band dragged by its title; a guide over the stage's tool button at 800 px
+- [x] **CARRIED** (`briefs/carried.md`, fast) a band dragged by its title; a guide over the stage's tool button at 800 px (`b8e550ea9`; a band has no title, so by its fold)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer, keys and touch)
