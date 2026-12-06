@@ -10,10 +10,13 @@
 // bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
 // gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's
 // right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
-// label) or the canvas menu. All state is `SelectionBarModel`'s.
+// label) or the canvas menu. The menus are routes by kind on ui's `ContextMenus` (context-menu §3): `atom`, `canvas`
+// and `selection` (the bar's), each its `SelectionBarModel` rows. All state is `SelectionBarModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
+import { ContextMenus } from '@molstar/ui/components/context-menu/routes';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import {
   Toolbar,
@@ -27,7 +30,7 @@ import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
 import { ClipDrawLayer } from './clip-draw-layer.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
-import type { ScenePick, StructResult } from '@molstar/struct-plugin';
+import type { ScenePick, StructResult, Target } from '@molstar/struct-plugin';
 import { menuRows } from '../../places.js';
 import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
@@ -47,8 +50,8 @@ const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
  * The bar: the summary as a menu, then Color, Show as, Hide, Clear (the focus is the toolbar's Clear focus). Made once:
  * its items keyed by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
  */
-function SelectionBar(props: { model: SelectionBarModel }) {
-  const { model } = props;
+function SelectionBar(props: { model: SelectionBarModel; menus: ContextMenus<StageMenuTarget> }) {
+  const { model, menus } = props;
   const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
   // what reads atoms: greyed with why over other kinds only, its title saying what it acts on beside them
   const atomsItem = (id: string, icon: IconName, title: string, run: () => void): ToolbarItem => ({
@@ -70,7 +73,7 @@ function SelectionBar(props: { model: SelectionBarModel }) {
           title: 'The selection',
           face: derive(label, (l) => ({ icon: 'mouse-pointer-click' as const, title: `${l} selected` })),
           caption: label,
-          menu: derive(label, () => rowsOf(model.menu())),
+          menu: derive(label, () => rowsOf(menus.rows('selection', SelectionTarget))),
         },
       ],
     },
@@ -108,7 +111,41 @@ function SelectionBar(props: { model: SelectionBarModel }) {
   );
 }
 
+/**
+ * What a stage menu is about (viewer › Selection › Menus): a thing on the canvas (the pick, its label, the atom under
+ * the pointer for Measure from here), the canvas itself, or the selection (the bar's ⋯).
+ */
+export type StageMenuTarget =
+  | { readonly kind: 'atom'; readonly target: Target; readonly label: string; readonly atom?: Target }
+  | { readonly kind: 'canvas' }
+  | { readonly kind: 'selection' };
+
+const CanvasTarget: StageMenuTarget = { kind: 'canvas' };
+const SelectionTarget: StageMenuTarget = { kind: 'selection' };
+
+/**
+ * The stage's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's menu.
+ * No row is cut under More…: the atom menu's nine rows and an extension's after them show as they did (the cut is a
+ * GATE question, not this move's). A selected thing's menu is its own (no `inSelection`): as before, a right-click on a
+ * selected atom opens the atom menu.
+ */
+export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
+  const menus = new ContextMenus<StageMenuTarget>({ kindOf: (t) => t.kind, mostRows: Number.POSITIVE_INFINITY });
+  menus.route('atom', {
+    rows: (t) =>
+      t.kind === 'atom'
+        ? model.atomMenu(t.target, { ...(t.atom ? { atom: t.atom } : {}), ...(copy ? { copy } : {}) })
+        : [],
+    title: (t) => (t.kind === 'atom' ? t.label : undefined),
+  });
+  menus.route('canvas', { rows: () => model.canvasMenu() });
+  menus.route('selection', { rows: () => model.menu() });
+  return menus;
+}
+
 export interface SelectionChrome {
+  /** The stage's menus by kind (`atom`, `canvas`, `selection`); none without the selection feature. */
+  readonly menus: ContextMenus<StageMenuTarget> | undefined;
   /** The stage's bottom-row slot `selection` (the bar). */
   readonly row: Readonly<Record<string, () => Child>>;
   /** Over the canvas: the active tool's chip (`ToolChip`, the stage's overlays). */
@@ -141,7 +178,15 @@ interface Untyped {
 export function selectionChrome(viewer: StructViewer): SelectionChrome {
   const { plugin, stage } = viewer;
   if (!('selection' in plugin.models))
-    return { row: {}, overlay: () => null, attach() {}, escape: () => false, key: () => false, dispose() {} };
+    return {
+      menus: undefined,
+      row: {},
+      overlay: () => null,
+      attach() {},
+      escape: () => false,
+      key: () => false,
+      dispose() {},
+    };
   const model = new SelectionBarModel({
     plugin,
     run: viewer.run,
@@ -165,8 +210,10 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     typeof navigator !== 'undefined' && navigator.clipboard
       ? (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined)
       : undefined;
+  const menus = stageMenus(model, copy);
   return {
-    row: { selection: () => <SelectionBar model={model} /> },
+    menus,
+    row: { selection: () => <SelectionBar model={model} menus={menus} /> },
     overlay: () => (
       <>
         {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}
@@ -189,27 +236,32 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     attach(canvas) {
       detach();
       canvasEl = canvas;
-      /** The menu at a client point: the atom menu on something, else the canvas menu. */
-      const open = (at: { x: number; y: number }) => {
+      /**
+       * The menu at a client point: the atom menu on something, else the canvas menu, through their routes. The kind is
+       * known only after `scene.pick` answers, so the canvas opens it itself (`openRouteMenu`) rather than through
+       * `installMenuRoutes`, whose `find` is synchronous; its gesture is the canvas's own (`rightClick`, `longPress`).
+       */
+      const open = (at: { x: number; y: number }, ask?: { keyboard: boolean }) => {
         const rect = canvas.getBoundingClientRect();
         const point = [at.x - rect.left, at.y - rect.top] as const;
+        const keyboard = { keyboard: !!ask?.keyboard };
         void (async () => {
           const hit = await pick(point);
-          if (!hit) return void openContextMenu(viewer.root, at, model.canvasMenu());
+          if (!hit) return void openRouteMenu(viewer.root, menus, CanvasTarget, at, keyboard);
           const atom = await pick(point, 'element');
-          openContextMenu(
-            viewer.root,
-            at,
-            model.atomMenu(hit.target, { ...(atom ? { atom: atom.target } : {}), ...(copy ? { copy } : {}) }),
-            undefined,
-            { title: hit.label },
-          );
+          const target: StageMenuTarget = {
+            kind: 'atom',
+            target: hit.target,
+            label: hit.label,
+            ...(atom ? { atom: atom.target } : {}),
+          };
+          openRouteMenu(viewer.root, menus, target, at, keyboard);
         })();
       };
       // a right click within the click slop, never a right drag (a pan); the browser's menu suppressed on the canvas
       const offRight = rightClick(canvas, plugin.config.interaction.clickSlopPx.pointer, open);
       // a press held on touch is the right-click (iOS sends no contextmenu): `@molstar/ui`'s one gesture
-      const offPress = longPress(canvas, { onPress: open });
+      const offPress = longPress(canvas, { onPress: (at) => open(at) });
       detach = () => {
         offRight();
         offPress();

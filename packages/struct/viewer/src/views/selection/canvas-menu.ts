@@ -8,7 +8,9 @@
 // (a pan) never does. A right press is a click only within the click slop (`isClickMove`, the canvas's one click rule,
 // `config.interaction.clickSlopPx`); the browser's own menu is suppressed on the canvas either way. Where the browser
 // sends `contextmenu` at the press (macOS), the menu waits for the release; where at the release (Windows, Linux), it
-// opens then if the press did not travel. A touch's menu is the long press's (`longPress`), never `contextmenu`'s.
+// opens then if the press did not travel. A touch's menu is the long press's (`longPress`), never `contextmenu`'s. A
+// `contextmenu` with no press before it is the menu key's or Shift+F10's (`keyboard`: its menu rings its first row,
+// context-menu §3).
 
 import { isClickMove } from '@molstar/core/util/input/click-slop';
 
@@ -17,8 +19,13 @@ export interface MenuPoint {
   readonly y: number;
 }
 
+/** How a menu was asked for: from the keyboard (the menu key, Shift+F10: no press before it). */
+export interface MenuAsk {
+  readonly keyboard: boolean;
+}
+
 /** Calls `open` on a right click on `el` (not a drag past `slopPx`); returns the listeners' removal. */
-export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint) => void): () => void {
+export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint, ask: MenuAsk) => void): () => void {
   /** The right press: where it went down, how far it travelled, whether it is still down. */
   let press: { x: number; y: number; far: number; down: boolean } | undefined;
   /** `contextmenu` came during the press: open at the release, if it was a click. */
@@ -43,7 +50,7 @@ export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint
     press.down = false;
     if (pending) {
       pending = false;
-      if (isClick()) open({ x: e.clientX, y: e.clientY });
+      if (isClick()) open({ x: e.clientX, y: e.clientY }, { keyboard: false });
       press = undefined;
     }
   };
@@ -55,8 +62,9 @@ export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint
       return;
     }
     const click = isClick();
+    const keyboard = !press;
     press = undefined;
-    if (click) open({ x: e.clientX, y: e.clientY });
+    if (click) open({ x: e.clientX, y: e.clientY }, { keyboard });
   };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
