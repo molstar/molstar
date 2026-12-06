@@ -9,8 +9,9 @@ import { keyShortcutOf } from '../commands/keys.js';
 
 // axe for the views' tests: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no painted
 // colors) and the page-level rules (a view is mounted in a bare container); plus a name holds the visible words (styles
-// §10; WCAG 2.5.3, label in name), enabled by id (axe has shipped it as experimental, off under its tags) and given the
-// canvas it reads text through (`withTextCanvas`): without one it threw in jsdom, and a check that throws reported nothing.
+// §10; WCAG 2.5.3, label in name). axe runs it under `wcag21a`; it is also enabled by id, a guard against a change of
+// its tags. The gap was jsdom's: the rule reads text through a canvas jsdom lacks, it threw, and axe files a throw as
+// incomplete, so it reported nothing. `withTextCanvas` gives it one, and a check that throws is reported.
 
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const Off = ['color-contrast', 'region', 'target-size'];

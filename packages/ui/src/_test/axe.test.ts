@@ -9,8 +9,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { axeViolations } from '../testing/axe.js';
 
-// The views' axe helper (`testing/axe.ts`): a name holds the visible words (styles §10; WCAG 2.5.3, label in name), the
-// rule axe ships off by default, run wherever the helper runs.
+// The views' axe helper (`testing/axe.ts`): a name holds the visible words (styles §10; WCAG 2.5.3, label in name), run
+// wherever the helper runs, in jsdom too (where its canvas read threw and it reported nothing).
 
 afterEach(() => {
   document.body.textContent = '';
