@@ -52,7 +52,7 @@ interface Shown {
 }
 
 /** What one source answered: its result, or why it failed. */
-type Outcome = { readonly result: FindResult } | { readonly error: string; readonly aborted?: boolean };
+type Outcome = { readonly result: FindResult } | { readonly error: string };
 
 type FindRow =
   | { kind: 'caption'; key: string; title: string; count: number }
@@ -61,8 +61,11 @@ type FindRow =
   | { kind: 'all'; key: string; count: number; index: number };
 
 const isPromise = (x: unknown): x is Promise<unknown> => !!x && typeof (x as Promise<unknown>).then === 'function';
-const isAbort = (e: unknown) => (e as { name?: string } | undefined)?.name === 'AbortError';
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** A failure's words: its `message` (an `Error`, a `DOMException`), else the value as text. */
+const messageOf = (e: unknown) => {
+  const m = (e as { message?: unknown } | undefined)?.message;
+  return typeof m === 'string' ? m : String(e);
+};
 
 export function FindMode(props: FindModeProps) {
   const { find } = props;
@@ -147,7 +150,7 @@ export function FindMode(props: FindModeProps) {
         return isPromise(r)
           ? r.then(
               (result) => ({ result }),
-              (e) => ({ error: messageOf(e), aborted: isAbort(e) }),
+              (e) => ({ error: messageOf(e) }),
             )
           : { result: r };
       } catch (e) {
@@ -159,7 +162,8 @@ export function FindMode(props: FindModeProps) {
     pending = mine;
     // never rejects: each outcome holds its own failure
     void Promise.all(outcomes).then((r) => {
-      if (mine.signal.aborted || r.some((o) => 'error' in o && o.aborted)) return;
+      // dropped only when the menu aborted it (a newer query): a source's own AbortError is that source's failure
+      if (mine.signal.aborted) return;
       pending = undefined;
       land(from, r);
       if (pickOnLand !== mine) return;

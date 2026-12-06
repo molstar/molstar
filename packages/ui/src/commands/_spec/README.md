@@ -560,10 +560,11 @@ The keys for what is active (the list's, or the sentence's), as caps.
   (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
   right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
 - **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
-  one before through its `signal`, and what an aborted one answers is dropped. While a promise runs the polite status
-  says `labels.searching`, then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept
-  (still in find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes
-  back to the list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
+  one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
+  own `AbortError`, a timeout, is that source's failure). While a promise runs the polite status says
+  `labels.searching`, then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in
+  find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the
+  list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
 
 ## 6. Keys
 

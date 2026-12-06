@@ -338,4 +338,24 @@ describe('find in the command menu', () => {
     expect(t.pick).toHaveBeenCalledWith(expect.objectContaining({ id: 'fn:zeta' }), t.symbols);
     expect(t.closed()).toBe(1);
   });
+
+  it('a source rejecting with its own AbortError (the menu’s signal not aborted) is that source’s failure, not a stuck search', async () => {
+    const s = sources();
+    const timesOut: FindSource = {
+      id: 'remote',
+      title: 'Remote',
+      search: () => Promise.reject(new DOMException('The request timed out', 'AbortError')),
+    };
+    const t = mount({
+      manager: manager(),
+      find: { sources: [s.files, timesOut], pick: vi.fn() },
+      findMode: true,
+      initial: 'eta',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect(t.container.querySelector('[role=status]')?.textContent).toBe('4 found');
+    expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('The request timed out');
+    expect(t.options()).toHaveLength(4);
+  });
 });
