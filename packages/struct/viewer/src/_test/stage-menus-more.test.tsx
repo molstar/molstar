@@ -154,3 +154,52 @@ describe('in the selection: the atom under the pointer', () => {
     bar.dispose();
   });
 });
+
+describe('failures said, not hidden', () => {
+  const warnings = (code: string) => {
+    plugin.models.log.flush();
+    return plugin.models.log.entries.value.filter((e) => e.code === code);
+  };
+
+  it('a check that fails is false and a warning in the log; a pick of no structure is a plain false', async () => {
+    await selectRange();
+    const bar = new SelectionBarModel({ plugin, run: async () => ({ ok: true }) as never });
+    const before = warnings('struct.viewer.selection-check-failed').length;
+    const atom = exact(refs[0], 'A:12.CA');
+    const spy = vi.spyOn(plugin.targets, 'resolve').mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(bar.holds(atom)).toBe(false);
+    const said = warnings('struct.viewer.selection-check-failed');
+    expect(said).toHaveLength(before + 1);
+    expect(said.at(-1)).toMatchObject({ kind: 'warning', text: expect.stringContaining('boom') });
+    spy.mockImplementation(() => {
+      throw Object.assign(new Error('No structure to apply it to'), { code: 'struct.target.no-structure' });
+    });
+    expect(bar.holds(atom)).toBe(false);
+    spy.mockRestore();
+    expect(warnings('struct.viewer.selection-check-failed')).toHaveLength(before + 1);
+    bar.dispose();
+  });
+
+  it('the selection cleared while its menu is open: Focus runs nothing and says the selection is empty', async () => {
+    await selectRange();
+    overResidue();
+    rightClick(5, 5);
+    await settle();
+    const [menu] = menus();
+    expect(titleOf(menu)).toMatch(/^5 residues/);
+    const before = warnings('struct.selection.empty').length;
+    await plugin.api.selection.clear();
+    await settle();
+    runs = [];
+    rowEls(menu)
+      .find((r) => r.textContent?.trim() === 'Focus')!
+      .click();
+    await settle();
+    expect(runs.filter((r) => r.id === 'focus.set')).toEqual([]);
+    const said = warnings('struct.selection.empty');
+    expect(said).toHaveLength(before + 1);
+    expect(said.at(-1)).toMatchObject({ kind: 'warning', text: expect.stringMatching(/empty|Select/) });
+  });
+});

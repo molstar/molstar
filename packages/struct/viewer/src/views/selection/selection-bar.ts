@@ -45,6 +45,39 @@ export interface SelectionBarHost {
 
 const SelectionView = 'core.tab.selection';
 
+/** What a row runs, wrapped: the selection's menu checks the selection is still there first. */
+type Guard = (f: () => unknown) => () => void;
+const run: Guard = (f) => () => void f();
+
+/** A target's resolution failing with these is a real "not in it": a pick of no structure, a node gone. */
+const NotThere = new Set(['struct.target.no-structure', 'struct.scene.not-found']);
+
+/**
+ * Whether a target has atoms in the selection (viewer › Selection › Menus): the selection's menu on the canvas, a
+ * scene node's Focus. Any other failure of the check is false too, but said in the log
+ * (`struct.viewer.selection-check-failed`, a warning): never hidden.
+ */
+export function holdsSelection(plugin: StructPlugin, target: Target): boolean {
+  const summary = plugin.models.selection.summary.value;
+  if (summary.empty || summary.count.atoms === 0) return false;
+  try {
+    const both = plugin.targets.resolve({
+      ...(target.structures ? { structures: target.structures } : {}),
+      select: { combine: 'intersect', of: [target.select, { selection: true }] },
+    });
+    return both.count.atoms > 0;
+  } catch (e) {
+    const code = (e as { code?: unknown } | undefined)?.code;
+    if (typeof code === 'string' && NotThere.has(code)) return false;
+    plugin.models.log.write({
+      text: `Could not tell whether it is in the selection: ${e instanceof Error ? e.message : String(e)}`,
+      kind: 'warning',
+      code: 'struct.viewer.selection-check-failed',
+    });
+    return false;
+  }
+}
+
 export class SelectionBarModel {
   readonly #host: SelectionBarHost;
   readonly #restore = new State(false);
@@ -195,8 +228,11 @@ export class SelectionBarModel {
     ];
   }
 
-  /** Color…: a swatch per color, `representation.color` on the target (an atom's, the selection). */
-  #colorRow(target: TargetInput): ContextMenuItem {
+  /**
+   * Color…: a swatch per color, `representation.color` on the target (an atom's, the selection); `on` wraps each run
+   * (the selection's menu: `#ifSelected`).
+   */
+  #colorRow(target: TargetInput, on: Guard = run): ContextMenuItem {
     return {
       id: 'color',
       label: 'Color…',
@@ -205,14 +241,14 @@ export class SelectionBarModel {
         id: `c${color}`,
         label,
         picture: { color: hex(color) },
-        run: () => void this.#run('representation.color', { target, color }),
+        run: on(() => this.#run('representation.color', { target, color })),
       })),
       run() {},
     };
   }
 
   /** Show as…: a row per representation type, `representation.set` on the target. */
-  #showAsRow(target: TargetInput): ContextMenuItem {
+  #showAsRow(target: TargetInput, on: Guard = run): ContextMenuItem {
     return {
       id: 'show-as',
       label: 'Show as…',
@@ -220,7 +256,7 @@ export class SelectionBarModel {
       items: ShowTypes.map(([type, label]) => ({
         id: type,
         label,
-        run: () => void this.#run('representation.set', { target, type }),
+        run: on(() => this.#run('representation.set', { target, type })),
       })),
       run() {},
     };
@@ -232,18 +268,26 @@ export class SelectionBarModel {
    * selected residue: their Color… would color something else than what was pointed at).
    */
   holds(atom: Target): boolean {
-    const { plugin } = this.#host;
-    if (plugin.models.selection.summary.value.empty) return false;
-    try {
-      const both = plugin.targets.resolve({
-        ...(atom.structures ? { structures: atom.structures } : {}),
-        select: { combine: 'intersect', of: [atom.select, { selection: true }] },
-      });
-      return both.count.atoms > 0;
-    } catch {
-      return false;
-    }
+    return holdsSelection(this.#host.plugin, atom);
   }
+
+  /**
+   * A row of the selection's menu runs only while the selection has atoms: cleared while the menu was open, it says so
+   * in the log (`struct.selection.empty`, the selection's own words) rather than failing in its command.
+   */
+  #ifSelected: Guard = (f) => () => {
+    const { plugin } = this.#host;
+    const selection = plugin.models.selection;
+    if (selection.summary.value.empty || selection.summary.value.count.atoms === 0) {
+      plugin.models.log.write({
+        text: selection.noAtoms() ?? 'The selection is empty: select something first',
+        kind: 'warning',
+        code: 'struct.selection.empty',
+      });
+      return;
+    }
+    void f();
+  };
 
   /** The selection in the bar's words ("3 residues"): the selection's menu's title. */
   get label(): string {
@@ -256,17 +300,13 @@ export class SelectionBarModel {
    */
   selectionMenu(): ContextMenuItem[] {
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
-    const [focus, ...rest] = this.menu();
+    const on = this.#ifSelected;
+    const [, ...rest] = this.menu();
     const rows: (ContextMenuItem | false)[] = [
-      focus,
-      has('representation.color') && this.#colorRow('selection'),
-      has('representation.set') && this.#showAsRow('selection'),
-      has('representation.hide') && {
-        id: 'hide',
-        label: 'Hide',
-        icon: 'eye-off',
-        run: () => void this.hide(),
-      },
+      { id: 'focus', label: 'Focus', icon: 'focus', run: on(() => this.#run('focus.set', { target: 'selection' })) },
+      has('representation.color') && this.#colorRow('selection', on),
+      has('representation.set') && this.#showAsRow('selection', on),
+      has('representation.hide') && { id: 'hide', label: 'Hide', icon: 'eye-off', run: on(() => this.hide()) },
       ...rest,
     ];
     return rows.filter((r): r is ContextMenuItem => !!r);
