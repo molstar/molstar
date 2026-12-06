@@ -29,7 +29,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { PassTargets } from './pass-targets.js';
 import { type FrameContext, setFrameBounds } from './frame-context.js';
 import { type DepthLevelLayout, DepthLevels, MaxDepthLevels } from './depth-levels.js';
-import { SsaoParams, SsaoMultiScaleParams, MaxSamples, MaxBlurKernelSize, type SsaoProps } from './params.js';
+import { SsaoParams, SsaoMultiScaleParams, MaxSamples, getSsaoBlurTexels, type SsaoProps } from './params.js';
 import { isSsaoEnabled, isTransparentSsaoEnabled } from '../effects/params.js';
 import { type OcclusionUpsampleValues, updateOcclusionUpsample } from './occlusion-upsample.js';
 // its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
@@ -223,7 +223,6 @@ export class SsaoPass {
   private readonly blurSecondPassRenderable: SsaoBlurRenderable;
 
   private nSamples: number;
-  private blurKernelSize: number;
   /**
    * a depth bias of 0 turns the blur off, its passes skipped: single scale it would blur nothing (no tap within it),
    * multi-scale the bias is only the least under the one that grows with the slope
@@ -311,7 +310,6 @@ export class SsaoPass {
     this.depthTextureTransparent = depthTextureTransparent;
 
     this.nSamples = 1;
-    this.blurKernelSize = 1;
     this.ssaoScale = this.calcSsaoScale(this.resolutionScale);
     this.texSize = [width, height];
 
@@ -549,18 +547,6 @@ export class SsaoPass {
     }
     ValueCell.updateIfChanged(this.renderable.values.uBias, props.bias);
 
-    if (this.blurKernelSize !== Math.min(props.blurKernelSize, MaxBlurKernelSize)) {
-      needsUpdateSsaoBlur = true;
-
-      this.blurKernelSize = Math.min(props.blurKernelSize, MaxBlurKernelSize);
-      const kernel = getBlurKernel(this.blurKernelSize);
-
-      ValueCell.update(this.blurFirstPassRenderable.values.uKernel, kernel);
-      ValueCell.update(this.blurSecondPassRenderable.values.uKernel, kernel);
-      ValueCell.update(this.blurFirstPassRenderable.values.dOcclusionKernelSize, this.blurKernelSize);
-      ValueCell.update(this.blurSecondPassRenderable.values.dOcclusionKernelSize, this.blurKernelSize);
-    }
-
     this.resolutionScale = props.resolutionScale;
     const ssaoScale = this.calcSsaoScale(props.resolutionScale);
     if (this.ssaoScale !== ssaoScale) {
@@ -612,6 +598,10 @@ export class SsaoPass {
     const blurMaxDistance = multiScale ? MaxBlurBound : BlurMaxDistance;
     const blurMaxTexels = multiScale ? Math.max(BlurMinTexels, BlurMaxCssPixels * texelsPerCssPixel) : MaxBlurBound;
     const blurDepthSlope = multiScale ? 2 : 0;
+    // its size in heights of the frame (`Camera.getFrame`: a tile's whole frame), in the pass's texels
+    const blurTexels = getSsaoBlurTexels(props.blurReach, Camera.getFrame(tmpFrame, camera).height, this.ssaoScale);
+    ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uBlurTexels, blurTexels);
+    ValueCell.updateIfChanged(this.blurSecondPassRenderable.values.uBlurTexels, blurTexels);
     updateBlurBounds(this.blurFirstPassRenderable.values, blurMaxDistance, blurMaxTexels, blurDepthSlope);
     updateBlurBounds(this.blurSecondPassRenderable.values, blurMaxDistance, blurMaxTexels, blurDepthSlope);
 
@@ -884,8 +874,11 @@ export const SsaoBlurSchema = {
   /** the frame's size in texels (`SsaoPass.defineTargets`): a texel's size in the frame */
   uGridSize: UniformSpec('v2'),
 
-  uKernel: UniformSpec('f[]', undefined, undefined, MaxBlurKernelSize, 'dOcclusionKernelSize'),
-  dOcclusionKernelSize: DefineSpec('number'),
+  /**
+   * the blur's taps a side, a Gaussian of a third of its size (`getSsaoBlurTexels`, at most `MaxBlurReach`: the
+   * shaders' loop's bound); a uniform, not a define: it follows the frame's height, and a resize recompiles nothing
+   */
+  uBlurTexels: UniformSpec('i'),
   uBlurDepthBias: UniformSpec('f'),
   /** view space distance of the taps beyond the nearest, see `BlurMaxDistance` */
   uBlurMaxDistance: UniformSpec('f'),
@@ -918,8 +911,7 @@ function getSsaoBlurRenderable(
     uTexSize: ValueCell.create(Vec2.create(ssaoDepthTexture.getWidth(), ssaoDepthTexture.getHeight())),
     uGridSize: ValueCell.create(Vec2.create(ssaoDepthTexture.getWidth(), ssaoDepthTexture.getHeight())),
 
-    uKernel: ValueCell.create(getBlurKernel(15)),
-    dOcclusionKernelSize: ValueCell.create(15),
+    uBlurTexels: ValueCell.create(7),
     uBlurDepthBias: ValueCell.create(0.5),
     uBlurMaxDistance: ValueCell.create(BlurMaxDistance),
     uBlurMaxTexels: ValueCell.create(MaxBlurBound),
@@ -950,18 +942,6 @@ function updateBlurBounds(
   ValueCell.updateIfChanged(values.uBlurMaxDistance, maxDistance);
   ValueCell.updateIfChanged(values.uBlurMaxTexels, maxTexels);
   ValueCell.updateIfChanged(values.uBlurDepthSlope, slope);
-}
-
-function getBlurKernel(kernelSize: number): number[] {
-  const sigma = kernelSize / 3.0;
-  const halfKernelSize = Math.floor((kernelSize + 1) / 2);
-
-  const kernel = [];
-  for (let x = 0; x < halfKernelSize; x++) {
-    kernel.push((1.0 / (Math.sqrt(2 * Math.PI) * sigma)) * Math.exp((-x * x) / (2 * sigma * sigma)));
-  }
-
-  return kernel;
 }
 
 const pcg = new PCG();

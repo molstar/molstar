@@ -10,8 +10,7 @@ import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js
 
 /**
  * Depth of field: the color blurred by the circle of confusion of the nearest depth, planar or spherical around the
- * focus; bounded by the \`oBlurSize\` override constant. Depth textures are always available on
- * WebGPU.
+ * focus; \`uBlurSamples\` a side, \`uBlurSpread\` pixels apart. Depth textures are always available on WebGPU.
  *
  * The blur is a box weighted per sample, so it separates exactly: \`dDofPass\` 'horizontal' writes the weighted sums of
  * a row (rgb) and their weights (a), 'vertical' adds those of the column and mixes; 'single' does both in one pass.
@@ -28,8 +27,6 @@ ${texture_read_bounded_wgsl('tDepthTransparent')}
 #if defined(dDofPass_vertical)
     ${texture_read_bounded_wgsl('tBlur')}
 #endif
-
-override oBlurSize: i32 = 9;
 
 fn getViewZ(depth: f32) -> f32 {
     #if dOrthographic == 1
@@ -70,12 +67,9 @@ fn getWeightedColor(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(read_tColor(uv).rgb * coc, coc);
 }
 
-/**
- * the offset of sample \`i\` of a row or column, in texels, centered (texel centers for odd sizes, not their edges,
- * where rounding picks a neighbour); y up, as in the GLSL program
- */
+/** the offset of sample \`i\` of a row or column, in texels, centered; y up, as in the GLSL program */
 fn sampleOffset(i: i32) -> f32 {
-    return f32(i) - f32(oBlurSize - 1) / 2.0;
+    return f32(i - uObject.uBlurSamples) * uObject.uBlurSpread;
 }
 
 /** box blur weighted by the circle of confusion: weighted color sums (rgb) and weights (a) */
@@ -83,17 +77,17 @@ fn getBlurSums(coords: vec2<f32>) -> vec4<f32> {
     let texelSize = 1.0 / uObject.uTexSize;
     var sums = vec4<f32>(0.0);
     #if defined(dDofPass_horizontal)
-        for (var x = 0; x < oBlurSize; x++) {
-            sums += getWeightedColor(coords + vec2<f32>(sampleOffset(x), 0.0) * texelSize * uObject.uBlurSpread);
+        for (var x = 0; x <= 2 * uObject.uBlurSamples; x++) {
+            sums += getWeightedColor(coords + vec2<f32>(sampleOffset(x), 0.0) * texelSize);
         }
     #elif defined(dDofPass_vertical)
-        for (var y = 0; y < oBlurSize; y++) {
-            sums += read_tBlur(coords + vec2<f32>(0.0, -sampleOffset(y)) * texelSize * uObject.uBlurSpread);
+        for (var y = 0; y <= 2 * uObject.uBlurSamples; y++) {
+            sums += read_tBlur(coords + vec2<f32>(0.0, -sampleOffset(y)) * texelSize);
         }
     #else
-        for (var x = 0; x < oBlurSize; x++) {
-            for (var y = 0; y < oBlurSize; y++) {
-                sums += getWeightedColor(coords + vec2<f32>(sampleOffset(x), -sampleOffset(y)) * texelSize * uObject.uBlurSpread);
+        for (var x = 0; x <= 2 * uObject.uBlurSamples; x++) {
+            for (var y = 0; y <= 2 * uObject.uBlurSamples; y++) {
+                sums += getWeightedColor(coords + vec2<f32>(sampleOffset(x), -sampleOffset(y)) * texelSize);
             }
         }
     #endif

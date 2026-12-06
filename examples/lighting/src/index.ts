@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -32,7 +32,7 @@ const Canvas3DPresets = {
             multiScale: { name: 'off', params: {} },
             radius: 5,
             bias: 0.8,
-            blurKernelSize: 15,
+            blurReach: 0.0065,
             blurDepthBias: 0.5,
             resolutionScale: 1,
             color: Color(0x000000),
@@ -42,7 +42,7 @@ const Canvas3DPresets = {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
+            width: 0.001,
             threshold: 0.33,
             color: Color(0x000000),
             includeTransparent: true,
@@ -69,7 +69,7 @@ const Canvas3DPresets = {
             multiScale: { name: 'off', params: {} },
             radius: 5,
             bias: 0.8,
-            blurKernelSize: 15,
+            blurReach: 0.0065,
             resolutionScale: 1,
           },
         },

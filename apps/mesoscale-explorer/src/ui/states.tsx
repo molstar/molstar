@@ -95,7 +95,7 @@ function adjustPluginProps(ctx: PluginContext) {
           },
           radius: 5,
           bias: 1,
-          blurKernelSize: 11,
+          blurReach: 0.0046,
           blurDepthBias: 0.5,
           resolutionScale: 1,
           color: Color(0x000000),
@@ -113,7 +113,7 @@ function adjustPluginProps(ctx: PluginContext) {
       outline: {
         name: 'on',
         params: {
-          scale: 1,
+          width: 0.001,
           threshold: 0.15,
           color: Color(0x000000),
           includeTransparent: false,
@@ -826,7 +826,7 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
+            width: 0.001,
             threshold: 0.15,
             color: Color(0x000000),
             includeTransparent: false,
@@ -893,8 +893,7 @@ export class MesoQuickStyles extends PluginUIComponent {
         dof: {
           name: 'on',
           params: {
-            blurSize: 9,
-            blurSpread: 1.0,
+            blurReach: 0.004,
             inFocus: 0.0,
             PPM: 200.0,
             center: 'camera-target',
@@ -931,7 +930,7 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
+            width: 0.001,
             threshold: 0.15,
             color: Color(0x000000),
             includeTransparent: false,
@@ -990,7 +989,7 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
+            width: 0.001,
             threshold: 0.15,
             color: Color(0x000000),
             includeTransparent: false,

@@ -9,6 +9,7 @@ import type { Color } from '@molstar/core/util/color';
 import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
 import { OutlinePass, OutlinesShaderCode } from '../passes/outline.js';
 import type { ComposeProducer } from './compose.js';
+import { getOutlineRadius } from '../passes/params.js';
 import { OutlineParam, type OutlineEffectProps, isOutlineEnabled } from './params.js';
 
 export { OutlineParam, type OutlineEffectProps };
@@ -19,9 +20,8 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
   param: OutlineParam,
   programs: [OutlinesShaderCode],
   isActive: (props, { ignoreOutline }) => isOutlineEnabled(props) && !ignoreOutline,
-  // the edges a pixel about each, widened by its scale in device pixels (`OutlinePass`: `round(scale * ratio) - 1`)
-  reach: (props, { pixelRatio }) =>
-    props.name === 'on' ? Math.max(1, Math.round(props.params.scale * pixelRatio)) : 0,
+  // the edges a pixel about each, widened by its width in heights of the frame (`getOutlineRadius`)
+  reach: (props, { frameHeight }) => (props.name === 'on' ? getOutlineRadius(props.params.width, frameHeight) + 1 : 0),
   create({ drawPass, placeholder, width, height }) {
     const { graphics } = drawPass.targets;
     const outline = new OutlinePass(
@@ -35,7 +35,7 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
     let color = 0 as Color;
     let colorSpace: ColorSpace = 'display';
     let transparentOutline = false;
-    let outlineScale = 1;
+    let outlineRadius = 0;
     return {
       plan(b, io, props) {
         if (props.name !== 'on' || io.phase !== 'compose') return;
@@ -46,7 +46,7 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
           drawPass.depthTextureOpaque,
         );
         transparentOutline = result.transparentOutline;
-        outlineScale = result.outlineScale;
+        outlineRadius = result.outlineRadius;
         color = props.params.color;
         colorSpace = io.renderer.props.colorSpace;
         if (b.drawing) {
@@ -70,10 +70,8 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
         }
         if (!active) return needsUpdate;
         ValueCell.update(values.uOutlineColor, colorToVec3(values.uOutlineColor.ref.value, color, colorSpace));
-        if (values.dOutlineScale.ref.value !== outlineScale) {
-          ValueCell.update(values.dOutlineScale, outlineScale);
-          needsUpdate = true;
-        }
+        // a uniform, not a define: the radius follows the frame's height, and a resize recompiles nothing
+        ValueCell.updateIfChanged(values.uOutlineRadius, outlineRadius);
         if (values.dTransparentOutline.ref.value !== transparentOutline) {
           ValueCell.update(values.dTransparentOutline, transparentOutline);
           needsUpdate = true;

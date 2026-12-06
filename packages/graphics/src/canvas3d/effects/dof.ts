@@ -7,6 +7,7 @@
 import { DofPass, DofShaderCode } from '../passes/dof.js';
 import type { ScreenEffect } from './effect.js';
 import { texelReach } from './reach.js';
+import { getDofSamples } from '../passes/params.js';
 import { DofParam, type DofEffectProps } from './params.js';
 
 export { DofParam, type DofEffectProps };
@@ -26,11 +27,12 @@ export const DofEffect: ScreenEffect<DofEffectProps> = {
   reads: ['depth', 'transparentDepth'],
   programs: [DofShaderCode],
   isEnabled: (props) => props.name === 'on',
-  // the blur's samples `(n - 1) / 2` texels a side by its spread, `n` its size in device pixels (`DofPass`), filtered
-  reach: (props, { pixelRatio }) =>
-    props.name === 'on'
-      ? texelReach(((Math.round(props.params.blurSize * pixelRatio) - 1) / 2) * props.params.blurSpread) + 1
-      : 0,
+  // the blur's samples a side by their spread (`getDofSamples`, by the frame's height), filtered
+  reach: (props, { frameHeight }) => {
+    if (props.name !== 'on') return 0;
+    const { samples, spread } = getDofSamples(props.params.blurReach, frameHeight);
+    return texelReach(samples * spread) + 1;
+  },
   create(ctx) {
     const dof = new DofPass(ctx.targets, ctx.width, ctx.height);
     return {

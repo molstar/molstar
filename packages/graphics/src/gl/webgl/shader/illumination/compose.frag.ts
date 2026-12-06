@@ -143,7 +143,9 @@ vec4 smartDeNoise(sampler2D tex, vec2 uv) {
     return colorBuff / zBuff;
 }
 
-int squaredOutlineScale = dOutlineScale * dOutlineScale;
+// the radius a uniform (\`uOutlineRadius\`: it follows the frame's height), the loops' bound a constant (WebGL1:
+// \`MaxOutlineRadius\`, the passes' params)
+const int MaxOutlineRadius = 16;
 void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparent, out float opaqueDepth, out float transparentDepth, out float alpha) {
     vec2 invTexSize = 1.0 / uTexSize;
 
@@ -152,9 +154,15 @@ void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparen
     opaqueDepth = 0.0;
     transparentDepth = 0.0;
     alpha = 0.0;
-    for (int y = -dOutlineScale; y <= dOutlineScale; y++) {
-        for (int x = -dOutlineScale; x <= dOutlineScale; x++) {
-            if (x * x + y * y > squaredOutlineScale) {
+    int r = uOutlineRadius;
+    int squaredRadius = r * r;
+    for (int iy = 0; iy <= 2 * MaxOutlineRadius; iy++) {
+        if (iy > 2 * r) break;
+        int y = iy - r;
+        for (int ix = 0; ix <= 2 * MaxOutlineRadius; ix++) {
+            if (ix > 2 * r) break;
+            int x = ix - r;
+            if (x * x + y * y > squaredRadius) {
                 continue;
             }
 

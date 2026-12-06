@@ -264,10 +264,10 @@ describe('what tiles', () => {
         ...props.postprocessing,
         enabled: true,
         bloom: { name: 'on', params: { ...props.postprocessing.bloom.params, mode: 'luminosity' } },
-        dof: { name: 'on', params: { blurSize: 9, blurSpread: 1 } },
-        occlusion: { name: 'on', params: { ...ssaoOn, radius: 5, blurKernelSize: 41, resolutionScale: 0.5 } },
+        dof: { name: 'on', params: { blurReach: 0.004 } },
+        occlusion: { name: 'on', params: { ...ssaoOn, radius: 5, blurReach: 0.04, resolutionScale: 0.5 } },
         shadow: { name: 'on', params: { maxDistance: 3 } },
-        outline: { name: 'on', params: { scale: 3 } },
+        outline: { name: 'on', params: { width: 0.003 } },
         antialiasing: { name: 'fxaa', params: { iterations: 12 } },
         sharpening: { name: 'on', params: {} },
       },
@@ -294,9 +294,10 @@ describe('what tiles', () => {
     expect(ImagePass.tileOverlap(on, DefaultCanvasEffects, view)).toBe(overlap);
     // no camera: the reaches in world units count nothing, those in pixels do
     expect(ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0 }).reaches.occlusion).toBe(42);
-    // the pixel ratio: the outline's scale in CSS pixels, occlusion's resolution at most theirs
+    // the pixel ratio: the outline's width and occlusion's blur in heights of the frame unchanged (its resolution at
+    // most the CSS pixels', half already)
     const hiDpi = ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0, pixelRatio: 2 }).reaches;
-    expect([hiDpi.outline, hiDpi.occlusion]).toEqual([6, 42]);
+    expect([hiDpi.outline, hiDpi.occlusion]).toEqual([3, 42]);
     // multi-scale: the largest level (3 frame heights, and its level cell: 3094) past any overlap, but finite
     const multiScale = {
       ...on,

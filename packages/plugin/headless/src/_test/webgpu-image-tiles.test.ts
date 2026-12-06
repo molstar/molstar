@@ -149,17 +149,17 @@ const Cases: Case[] = [
   {
     // its reach (2^radius projected, its blur) within the overlap: what differs is keyed to the tile
     name: 'occlusion, small radius',
-    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5 }),
+    postprocessing: on('occlusion', { radius: 1, blurReach: 0.015 }),
   },
   {
     // a quarter of the resolution: its texels four frame pixels, the tiles aligned to them
     name: 'occlusion, small radius, quarter scale',
-    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
+    postprocessing: on('occlusion', { radius: 1, blurReach: 0.015, resolutionScale: 0.25 }),
   },
   {
     // a side no multiple of a texel (58.5 at a quarter): the frame's last texel in part, each `1 / scale` pixels
     name: 'occlusion, small radius, quarter scale, odd size',
-    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
+    postprocessing: on('occlusion', { radius: 1, blurReach: 0.015, resolutionScale: 0.25 }),
     size: [234, TileTarget],
   },
   {
@@ -181,7 +181,7 @@ const Cases: Case[] = [
   {
     // at most the CSS pixels' resolution, a power of two: 0.5 (not 2/3)
     name: 'occlusion, small radius, pixel ratio 1.5',
-    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5 }),
+    postprocessing: on('occlusion', { radius: 1, blurReach: 0.015 }),
     pixelRatio: 1.5,
   },
   {
@@ -417,7 +417,8 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
 
   // the guard band (`ImageParams.guardBand`): a whole image of `Edge`² zoomed in (1CBS past every edge) with its band on
   // as the middle of a frame `Band` pixels larger a side at the same pixels an Å, closer than with it off; the band at
-  // most an eighth of the frame (`ImageTiles.maxGuard`: 60). Not bloom: its reach a share of the frame's height
+  // most an eighth of the frame (`ImageTiles.maxGuard`: 60), the sizes in heights of the frame scaled to its pixels. Not
+  // bloom: its levels by the frame's height
   const Edge = 480;
   const Band = 120;
   const auto = { name: 'auto', params: {} } as const;
@@ -429,6 +430,10 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     { name: 'outline', postprocessing: on('outline'), most: 0 },
     { name: 'depth of field', postprocessing: on('dof'), most: 0 },
   ];
+  const sized = <T extends { name: 'on'; params: object }>(v: T, params: Partial<T['params']>) => ({
+    ...v,
+    params: { ...v.params, ...params },
+  });
   for (const e of Edges) {
     it(`${e.name} past the frame's edge reads its guard band`, async () => {
       const canvas = plugin.canvas3d!;
@@ -441,12 +446,26 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
         const { position, target } = canvas.camera.state;
         canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, 0.22) });
         canvas.commit(true);
-        const props = (guardBand: typeof auto | typeof off) => ({
-          multiSample: { ...pass.props.multiSample, mode: 'off' as const },
-          postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...e.postprocessing }),
-          illumination: { ...pass.props.illumination, enabled: false },
-          guardBand,
-        });
+        // `k`: the sizes in heights of the frame (the outlines' width, the blurs' reach) scaled to the same pixels in a
+        // frame `1 / k` as high
+        const props = (guardBand: typeof auto | typeof off, k = 1) => {
+          const pp = PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...e.postprocessing });
+          return {
+            multiSample: { ...pass.props.multiSample, mode: 'off' as const },
+            postprocessing: {
+              ...pp,
+              outline:
+                pp.outline.name === 'on' ? sized(pp.outline, { width: pp.outline.params.width * k }) : pp.outline,
+              dof: pp.dof.name === 'on' ? sized(pp.dof, { blurReach: pp.dof.params.blurReach * k }) : pp.dof,
+              occlusion:
+                pp.occlusion.name === 'on'
+                  ? sized(pp.occlusion, { blurReach: pp.occlusion.params.blurReach * k })
+                  : pp.occlusion,
+            },
+            illumination: { ...pass.props.illumination, enabled: false },
+            guardBand,
+          };
+        };
         pass.setProps(props(off));
         await pass.updateBackground();
         const plain = await pass.getPixels(SyncRuntimeContext, Edge, Edge);
@@ -457,6 +476,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
         const { fov } = canvas.camera.state;
         canvas.camera.setState({ fov: 2 * Math.atan((Math.tan(fov / 2) * (Edge + 2 * Band)) / Edge) });
         canvas.commit(true);
+        pass.setProps(props(auto, Edge / (Edge + 2 * Band)));
         const region = { x: Band, y: Band, width: Edge, height: Edge };
         const larger = await pass.getPixels(SyncRuntimeContext, Edge + 2 * Band, Edge + 2 * Band, { region });
         const d = compare(whole.data, larger.data, Edge, 8);

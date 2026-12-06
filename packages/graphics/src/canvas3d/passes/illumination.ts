@@ -1120,12 +1120,13 @@ export const ComposeSchema = {
   uFogFar: UniformSpec('f'),
   uFogColor: UniformSpec('v3'),
   uOutlineColor: UniformSpec('v3'),
+  /** the outlines' edges widened by this many pixels (`getOutlineRadius`) */
+  uOutlineRadius: UniformSpec('i'),
   uOcclusionColor: UniformSpec('v3'),
   uTransparentBackground: UniformSpec('b'),
 
   dOcclusionEnable: DefineSpec('boolean'),
   dOutlineEnable: DefineSpec('boolean'),
-  dOutlineScale: DefineSpec('number'),
   dTransparentOutline: DefineSpec('boolean'),
 };
 export const ComposeShaderCode = ShaderCode('illumination-compose');
@@ -1182,7 +1183,7 @@ function getComposeRenderable(
 
     dOcclusionEnable: ValueCell.create(false),
     dOutlineEnable: ValueCell.create(false),
-    dOutlineScale: ValueCell.create(1),
+    uOutlineRadius: ValueCell.create(0),
     dTransparentOutline: ValueCell.create(transparentOutline),
   };
 

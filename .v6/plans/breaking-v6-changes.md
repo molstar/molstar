@@ -571,7 +571,13 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
 `DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, how far the glow reaches in heights of the image (default 0.035, at most 0.25;
 `radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
-default taken), `knee` is new and `strength` goes to 5. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
+default taken), `knee` is new and `strength` goes to 5. The outlines', depth of field's and SSAO's sizes are in heights
+of the image too, their old values dropped and the defaults (master's look at 1080 pixels) taken: `OutlineParams.scale`
+(CSS pixels) is `width` (default 0.001, at most 0.005; at least a pixel, at most 33), `DofParams.blurSize` and
+`blurSpread` (taps in CSS pixels, their spacing) are `blurReach` (how far the blur reaches, default 0.004, at most
+0.15), `SsaoParams.blurKernelSize` (taps of the occlusion's texels) is `blurReach` (default 0.013, at most 32 of its
+texels); `MaxBlurKernelSize` is `MaxBlurReach`, and the defines `dOutlineScale`, `dBlurSize` and
+`dOcclusionKernelSize` (with SSAO's `uKernel`) are the uniforms `uOutlineRadius`, `uBlurSamples` and `uBlurTexels`. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
 and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
 are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.

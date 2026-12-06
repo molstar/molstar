@@ -69,9 +69,14 @@ void main(void) {
 
     float sum = 0.0;
     float kernelSum = 0.0;
-    const int halfKernelSize = dOcclusionKernelSize / 2;
-    // only if kernelSize is odd
-    for (int i = -halfKernelSize; i <= halfKernelSize; i++) {
+    // \`uBlurTexels\` a side, a Gaussian of a third of its size; the loop's bound a constant (WebGL1)
+    const int MaxBlurReach = 32; // the passes' params' \`MaxBlurReach\`
+    int h = uBlurTexels;
+    float sigma = float(2 * h + 1) / 3.0;
+    float invTwoSigmaSq = 1.0 / (2.0 * sigma * sigma);
+    for (int j = 0; j <= 2 * MaxBlurReach; j++) {
+        if (j > 2 * h) break;
+        int i = j - h;
         // no taps beyond \`uBlurMaxDistance\` in view space (single scale: the occlusion's detail is of a fixed size)
         // nor beyond \`uBlurMaxTexels\` (multi-scale: of a size on screen)
         if (abs(float(i)) > 1.0 && (abs(float(i)) * pixelSize > uBlurMaxDistance || abs(float(i)) > uBlurMaxTexels)) continue;
@@ -94,7 +99,7 @@ void main(void) {
             continue;
         }
 
-        float kernel = uKernel[int(abs(float(i)))]; // abs is not defined for int in webgl1
+        float kernel = exp(-float(i * i) * invTwoSigmaSq);
         float sampleValue = unpackRGToUnitInterval(sampleSsaoDepth.xy);
 
         sum += kernel * sampleValue;

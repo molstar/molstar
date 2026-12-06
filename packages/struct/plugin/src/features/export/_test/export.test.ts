@@ -139,9 +139,10 @@ describe('tiles: past the render target, known before any render', () => {
   it('an effect reaching past what a tile can overlap and reading no context is turned off for the render', async () => {
     const q = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 256 } } } });
     try {
-      // depth of field at its widest (155 px) past what a tile of 256 can overlap (96), reading no context
+      // depth of field at its widest (0.15 heights: 154 px of 1024) past what a tile of 256 can overlap (96), reading no
+      // context
       await q.run('canvas.set', {
-        look: { occlusion: { on: false }, depthOfField: { on: true, params: { blurSize: 32, blurSpread: 10 } } },
+        look: { occlusion: { on: false }, depthOfField: { on: true, params: { blurReach: 0.15 } } },
       });
       const r = resolved(q, { size: { width: 1024, height: 1024 } });
       expect(r).toMatchObject({ ok: true, value: { off: ['dof'] } });
@@ -292,22 +293,23 @@ describe('one image path: export.image and StructView.image', () => {
     });
   });
 
-  it('a tiled render reports each tile ("Rendering 4 of 16 tiles") and warns once of what it turned off', async () => {
+  it('a tiled render reports each tile ("Rendering 4 of 49 tiles") and warns once of what it turned off', async () => {
     const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake, 256).host);
-    // depth of field at its widest (155 px) past what a tile of 256 can overlap (96), reading no context
-    await p.run('canvas.set', { look: { depthOfField: { on: true, params: { blurSize: 32, blurSpread: 10 } } } });
+    // depth of field at its widest (0.15 heights: 105 px of 700) past what a tile of 256 can overlap (96), reading no
+    // context
+    await p.run('canvas.set', { look: { depthOfField: { on: true, params: { blurReach: 0.15 } } } });
     const progress: string[] = [];
     const r = await p.plugin.commands.run(
       'export.image',
-      { size: { width: 300, height: 300 }, format: 'rgba' },
+      { size: { width: 700, height: 700 }, format: 'rgba' },
       {
         onProgress: (e) => progress.push(e.label ?? ''),
       },
     );
     expect(r.ok).toBe(true);
     expect(fake.calls.at(-1)?.tiles).toBeGreaterThan(1);
-    expect(progress).toContain('Rendering 4 of 16 tiles');
+    expect(progress).toContain('Rendering 4 of 49 tiles');
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.export.effects-off')).toHaveLength(1);
     expect(fake.props.at(-1)).toMatchObject({ postprocessing: { dof: { name: 'off' } } });
     await p.run('canvas.set', { look: { depthOfField: { on: false } } });

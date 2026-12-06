@@ -204,7 +204,7 @@ async function applyStyle(plugin: PluginContext, style: StyleName) {
               pp.outline.name === 'on'
                 ? pp.outline.params
                 : {
-                    scale: 1,
+                    width: 0.001,
                     color: Color(0x000000),
                     threshold: 0.33,
                     includeTransparent: true,
@@ -219,7 +219,7 @@ async function applyStyle(plugin: PluginContext, style: StyleName) {
                     multiScale: { name: 'off', params: {} },
                     radius: 5,
                     bias: 0.8,
-                    blurKernelSize: 15,
+                    blurReach: 0.0065,
                     blurDepthBias: 0.5,
                     samples: 32,
                     resolutionScale: 1,

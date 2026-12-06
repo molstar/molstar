@@ -1,0 +1,57 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { describe, expect, it } from 'vitest';
+import {
+  DofParams,
+  getDofSamples,
+  getOutlineRadius,
+  getSsaoBlurTexels,
+  MaxBlurReach,
+  MaxDofSamples,
+  MaxOutlineRadius,
+  OutlineParams,
+  SsaoParams,
+} from '../params.js';
+
+// sizes in heights of the image (graphics spec, effects.md §1): the defaults draw master's look at 1080 pixels, the
+// same share of a larger or smaller image
+describe('effect sizes in heights of the image', () => {
+  it("outlines: a pixel wide at 1080 (master's scale 1), wider with the image, at least a pixel", () => {
+    const { width } = PD.getDefaultValues(OutlineParams);
+    expect(getOutlineRadius(width, 1080)).toBe(0);
+    // master's scale 1 at a pixel ratio of 2: radius 1
+    expect(getOutlineRadius(width, 2160)).toBe(1);
+    expect(getOutlineRadius(width, 4320)).toBe(3);
+    expect(getOutlineRadius(width, 200)).toBe(0);
+    expect(getOutlineRadius(1, 100000)).toBe(MaxOutlineRadius);
+  });
+
+  it("depth of field: master's 9 samples a pixel apart at 1080, spread past its samples", () => {
+    const { blurReach } = PD.getDefaultValues(DofParams);
+    const at1080 = getDofSamples(blurReach, 1080);
+    expect(at1080.samples).toBe(4);
+    expect(at1080.spread).toBeCloseTo(1.08, 5);
+    // the same share of a 4K image: twice the pixels
+    expect(getDofSamples(blurReach, 2160).samples * getDofSamples(blurReach, 2160).spread).toBeCloseTo(8.64, 5);
+    // past the samples, the spread reaches it
+    const large = getDofSamples(0.1, 2160);
+    expect(large.samples).toBe(MaxDofSamples);
+    expect(large.samples * large.spread).toBeCloseTo(216, 5);
+    expect(getDofSamples(0, 1080)).toEqual({ samples: 0, spread: 0 });
+  });
+
+  it("occlusion's blur: master's 15 taps at half resolution at 1080, in the pass's texels, cut past its maximum", () => {
+    const { blurReach } = PD.getDefaultValues(SsaoParams);
+    expect(getSsaoBlurTexels(blurReach, 1080, 0.5)).toBe(7);
+    // a pixel ratio of 2: the occlusion at a quarter, the same texels
+    expect(getSsaoBlurTexels(blurReach, 2160, 0.25)).toBe(7);
+    expect(getSsaoBlurTexels(blurReach, 4320, 0.5)).toBe(28);
+    expect(getSsaoBlurTexels(blurReach, 16384, 0.5)).toBe(MaxBlurReach);
+    expect(getSsaoBlurTexels(0, 1080, 0.5)).toBe(0);
+  });
+});

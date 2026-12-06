@@ -365,7 +365,7 @@ export const STYLIZED_POSTPROCESSING: Partial<PostprocessingProps> = {
       multiScale: { name: 'off', params: {} },
       radius: 5,
       bias: 0.8,
-      blurKernelSize: 15,
+      blurReach: 0.0065,
       blurDepthBias: 0.5,
       resolutionScale: 1,
       color: ColorNames.black,
@@ -375,7 +375,7 @@ export const STYLIZED_POSTPROCESSING: Partial<PostprocessingProps> = {
   outline: {
     name: 'on' as const,
     params: {
-      scale: 1,
+      width: 0.001,
       threshold: 0.95,
       color: ColorNames.black,
       includeTransparent: true,

@@ -17,6 +17,7 @@ import {
   updateOcclusionUpsample,
 } from '../passes/ssao.js';
 import { ImageTiles } from '../passes/image-tiles.js';
+import { getSsaoBlurTexels } from '../passes/params.js';
 import type { ComposeProducer } from './compose.js';
 import { type ReachView, texelReach } from './reach.js';
 import { OcclusionParam, type OcclusionProps, isSsaoEnabled, isTransparentSsaoEnabled } from './params.js';
@@ -42,6 +43,11 @@ function sampleReach(p: SsaoProps, view: ReachView) {
   );
 }
 
+/** The blur's taps a side (`getSsaoBlurTexels`, its size by the frame's height) and the upsampling's, at scale `s` */
+function blurReach(p: SsaoProps, s: number, frameHeight: number) {
+  return texelReach(getSsaoBlurTexels(p.blurReach, frameHeight, s) + 1, 1 / s);
+}
+
 /**
  * Screen-space ambient occlusion (SSAO), darkening the scene in the compose program before fog. Under illumination
  * (its opaque occlusion traced) of the transparent layer only, drawn with the input
@@ -64,15 +70,15 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
     if (props.name !== 'on') return 0;
     const p = props.params;
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / view.pixelRatio));
-    return texelReach(sampleReach(p, view) * (1 + 1 / 32)) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+    return texelReach(sampleReach(p, view) * (1 + 1 / 32)) + blurReach(p, s, view.frameHeight);
   },
   // the samples past a tile read the context's depth levels: the near ones (the full depth, finer than the context,
   // `SsaoLevelTexels`), the blur and the upsampling stay in the tile
-  contextReach: (props, { pixelRatio }) => {
+  contextReach: (props, { pixelRatio, frameHeight }) => {
     if (props.name !== 'on') return 0;
     const p = props.params;
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
-    return texelReach(2 * SsaoLevelTexels, 1 / s) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+    return texelReach(2 * SsaoLevelTexels, 1 / s) + blurReach(p, s, frameHeight);
   },
   // its samples past the frame read the context's guard band
   guardReach: (props, view) => (props.name === 'on' ? texelReach(sampleReach(props.params, view)) : 0),

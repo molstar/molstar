@@ -50,8 +50,16 @@ export const CasParams = {
 export type CasProps = PD.Values<typeof CasParams>;
 
 export const DofParams = {
-  blurSize: PD.Numeric(9, { min: 1, max: 32, step: 1 }),
-  blurSpread: PD.Numeric(1.0, { min: 0.0, max: 10.0, step: 0.1 }),
+  // not master's `blurSize` and `blurSpread` (taps in CSS pixels and their spacing): a size of the image (graphics
+  // spec, effects.md §1), their saved values dropped and the default taken
+  blurReach: PD.Numeric(
+    0.004,
+    { min: 0, max: 0.15, step: 0.0005 },
+    {
+      description:
+        'How far the out-of-focus blur reaches, in heights of the image (0.004: about 4 pixels at 1080 pixels)',
+    },
+  ),
   inFocus: PD.Numeric(
     0.0,
     { min: -5000.0, max: 5000.0, step: 1.0 },
@@ -130,7 +138,43 @@ export type GlowLightProps = PD.Values<typeof GlowLightParams>;
 /** max. array lengths in uniform blocks, see `SsaoParams` */
 export const MaxSamples = 256;
 
-export const MaxBlurKernelSize = 25;
+/**
+ * The occlusion's blur at most this many of its texels a side (`SsaoParams.blurReach`): its loop's bound in the shaders
+ * (`ssao-blur`); past it the blur is cut
+ */
+export const MaxBlurReach = 32;
+
+/**
+ * The occlusion's blur (`SsaoParams.blurReach`, in heights of the frame `frameHeight`, device pixels) in texels of
+ * `1 / scale` pixels a side: whole texels (the blur reads its texels, nearest), at most `MaxBlurReach`
+ */
+export function getSsaoBlurTexels(blurReach: number, frameHeight: number, scale: number) {
+  return Math.min(MaxBlurReach, Math.max(0, Math.round(blurReach * frameHeight * scale)));
+}
+
+/** The outlines' radius past their 1-pixel edges at most this many pixels: its loops' bound in the compose shaders */
+export const MaxOutlineRadius = 16;
+
+/**
+ * The outlines' width (`OutlineParams.width`, in heights of the frame `frameHeight`, device pixels) as the radius in
+ * pixels the compose program widens their edges by: at least a pixel wide (0), at most `MaxOutlineRadius`
+ */
+export function getOutlineRadius(width: number, frameHeight: number) {
+  return Math.min(MaxOutlineRadius, Math.max(1, Math.round(width * frameHeight)) - 1);
+}
+
+/** Depth of field's blur at most this many samples a side, a row's or column's `2n + 1`: its loops' bound */
+export const MaxDofSamples = 16;
+
+/**
+ * Depth of field's blur (`DofParams.blurReach`, in heights of the frame `frameHeight`, device pixels): `samples` a side,
+ * a pixel apart (`spread`, in pixels) up to `MaxDofSamples`, then spread to reach it
+ */
+export function getDofSamples(blurReach: number, frameHeight: number) {
+  const reach = Math.max(0, blurReach * frameHeight);
+  const samples = Math.min(MaxDofSamples, Math.round(reach));
+  return { samples, spread: samples > 0 ? reach / samples : 0 };
+}
 
 /** multi-scale SSAO's params, see `SsaoParams.multiScale` */
 export const SsaoMultiScaleParams = {
@@ -167,7 +211,16 @@ export const SsaoParams = {
     { description: 'Final occlusion radius is 2^x', hideIf: (p) => p?.multiScale.name === 'on' },
   ),
   bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
-  blurKernelSize: PD.Numeric(15, { min: 1, max: MaxBlurKernelSize, step: 2 }),
+  // not master's `blurKernelSize` (taps of the occlusion's texels): a size of the image (graphics spec, effects.md §1)
+  blurReach: PD.Numeric(
+    0.013,
+    { min: 0, max: 0.05, step: 0.001 },
+    {
+      description:
+        'How far the blur of the occlusion reaches, in heights of the image (0.013: about 14 pixels at 1080 pixels); ' +
+        `at most ${MaxBlurReach} of the occlusion's texels`,
+    },
+  ),
   blurDepthBias: PD.Numeric(
     0.5,
     { min: 0, max: 1, step: 0.01 },
@@ -193,7 +246,16 @@ export const SsaoParams = {
 export type SsaoProps = PD.Values<typeof SsaoParams>;
 
 export const OutlineParams = {
-  scale: PD.Numeric(1, { min: 1, max: 5, step: 1 }),
+  // not master's `scale` (CSS pixels): a size of the image (graphics spec, effects.md §1)
+  width: PD.Numeric(
+    0.001,
+    { min: 0, max: 0.005, step: 0.0005 },
+    {
+      description:
+        'Width of the outline in heights of the image (0.001: a pixel at 1080 pixels); at least a pixel, at most ' +
+        `${2 * MaxOutlineRadius + 1} pixels`,
+    },
+  ),
   threshold: PD.Numeric(0.33, { min: 0.01, max: 1, step: 0.01 }),
   color: PD.Color(Color(0x000000)),
   includeTransparent: PD.Boolean(true, { description: 'Whether to show outline for transparent objects' }),

@@ -501,7 +501,7 @@ describe('compute wgsl', () => {
     [
       'illumination-compose',
       illumination_compose_wgsl,
-      { dOrthographic: 1, dOutlineEnable: true, dOutlineScale: 2, dTransparentOutline: true, dBlendTransparency: true },
+      { dOrthographic: 1, dOutlineEnable: true, dTransparentOutline: true, dBlendTransparency: true },
     ],
     ['illumination-multi-sample-compose', multi_sample_compose_wgsl, {}],
     ['multi-sample-compose', multi_sample_compose_wgsl, {}],
@@ -532,13 +532,13 @@ describe('compute wgsl', () => {
     [
       'postprocessing',
       postprocessing_wgsl,
-      { dOrthographic: 1, dOutlineEnable: true, dOutlineScale: 2, dShadowEnable: true, dBlendTransparency: true },
+      { dOrthographic: 1, dOutlineEnable: true, dShadowEnable: true, dBlendTransparency: true },
     ],
     ['outlines', outlines_wgsl, { dOrthographic: 0, dTransparentOutline: true }],
     ['outlines', outlines_wgsl, { dOrthographic: 1 }],
     ['shadows', shadows_wgsl, { dOrthographic: 0, dSteps: 8, dLightCount: 2 }],
     ['shadows', shadows_wgsl, { dOrthographic: 1, dSteps: 8, dLightCount: 0 }],
-    ['dof', dof_wgsl, { dOrthographic: 0, dBlurSize: 9 }],
+    ['dof', dof_wgsl, { dOrthographic: 0 }],
     [
       'fxaa',
       fxaa_wgsl,

@@ -286,7 +286,10 @@ describe.skipIf(!WebGPU.module)('the overlay layer on WebGPU', () => {
       const front = Vec3.scale(Vec3(), Vec3.normalize(Vec3(), Vec3.sub(Vec3(), position, target)), 4);
       ball.setState({ transform: Mat4.fromTranslation(Mat4(), front) });
       canvas.update(ball);
-      const dof = { dof: { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurSize: 16, PPM: 1 } } } as const;
+      // a blur of 0.06 heights: about 8 pixels a side of 128
+      const dof = {
+        dof: { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurReach: 0.06, PPM: 1 } },
+      } as const;
       const soft = async () => softWidth(await image(true, dof as Partial<PostprocessingProps>));
 
       const blurred = await soft();

@@ -15,7 +15,7 @@ export interface ReachView {
    * on screen at its widest; 0 where unknown (a reach in world units counts nothing)
    */
   readonly ppu: number;
-  /** The device's pixels per CSS pixel: effects sized in CSS pixels (an outline's scale) scale by it */
+  /** The device's pixels per CSS pixel: effects sized in CSS pixels (occlusion's resolution) scale by it */
   readonly pixelRatio: number;
   readonly frameWidth: number;
   readonly frameHeight: number;

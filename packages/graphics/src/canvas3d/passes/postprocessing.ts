@@ -90,6 +90,8 @@ export const PostprocessingSchema = {
   uFogFar: UniformSpec('f'),
   uFogColor: UniformSpec('v3'),
   uOutlineColor: UniformSpec('v3'),
+  /** the outlines' edges widened by this many pixels (`getOutlineRadius`) */
+  uOutlineRadius: UniformSpec('i'),
   uOcclusionColor: UniformSpec('v3'),
   uTransparentBackground: UniformSpec('b'),
 
@@ -107,7 +109,6 @@ export const PostprocessingSchema = {
   dShadowEnable: DefineSpec('boolean'),
 
   dOutlineEnable: DefineSpec('boolean'),
-  dOutlineScale: DefineSpec('number'),
   dTransparentOutline: DefineSpec('boolean'),
 };
 export const PostprocessingShaderCode = ShaderCode('postprocessing');
@@ -173,7 +174,7 @@ function getPostprocessingRenderable(
     dShadowEnable: ValueCell.create(false),
 
     dOutlineEnable: ValueCell.create(false),
-    dOutlineScale: ValueCell.create(1),
+    uOutlineRadius: ValueCell.create(0),
     dTransparentOutline: ValueCell.create(transparentOutline),
   };
 

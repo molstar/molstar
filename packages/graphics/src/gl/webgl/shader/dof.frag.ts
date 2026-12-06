@@ -75,10 +75,13 @@ vec4 getWeightedColor(const in vec2 uv) {
     return vec4(texture2D(tColor, bounded(uv)).rgb * coc, coc);
 }
 
-// the offset of sample i of a row or column, in texels, centered (texel centers for odd sizes, not their edges, where
-// rounding picks a neighbour)
+// the samples a side a uniform (\`uBlurSamples\`: they follow the frame's height), the loops' bound a constant (WebGL1:
+// \`MaxDofSamples\`, the passes' params)
+const int MaxDofSamples = 16;
+
+// the offset of sample i of a row or column, in texels, centered
 float sampleOffset(const in int i) {
-    return float(i) - float(dBlurSize - 1) / 2.0;
+    return float(i - uBlurSamples) * uBlurSpread;
 }
 
 // Box blur weighted by the circle of confusion: weighted color sums (rgb) and weights (a). The weights are per sample,
@@ -87,17 +90,21 @@ vec4 getBlurSums(const in vec2 coords) {
     vec2 texelSize = vec2(1.0 / uTexSize.x, 1.0 / uTexSize.y);
     vec4 sums = vec4(0.0);
     #if defined(dDofPass_horizontal)
-        for (int x = 0; x < int(dBlurSize); x++) {
-            sums += getWeightedColor(coords + vec2(sampleOffset(x), 0.0) * texelSize * uBlurSpread);
+        for (int x = 0; x <= 2 * MaxDofSamples; x++) {
+            if (x > 2 * uBlurSamples) break;
+            sums += getWeightedColor(coords + vec2(sampleOffset(x), 0.0) * texelSize);
         }
     #elif defined(dDofPass_vertical)
-        for (int y = 0; y < int(dBlurSize); y++) {
-            sums += texture2D(tBlur, bounded(coords + vec2(0.0, sampleOffset(y)) * texelSize * uBlurSpread));
+        for (int y = 0; y <= 2 * MaxDofSamples; y++) {
+            if (y > 2 * uBlurSamples) break;
+            sums += texture2D(tBlur, bounded(coords + vec2(0.0, sampleOffset(y)) * texelSize));
         }
     #else
-        for (int x = 0; x < int(dBlurSize); x++) {
-            for (int y = 0; y < int(dBlurSize); y++) {
-                sums += getWeightedColor(coords + vec2(sampleOffset(x), sampleOffset(y)) * texelSize * uBlurSpread);
+        for (int x = 0; x <= 2 * MaxDofSamples; x++) {
+            if (x > 2 * uBlurSamples) break;
+            for (int y = 0; y <= 2 * MaxDofSamples; y++) {
+                if (y > 2 * uBlurSamples) break;
+                sums += getWeightedColor(coords + vec2(sampleOffset(x), sampleOffset(y)) * texelSize);
             }
         }
     #endif

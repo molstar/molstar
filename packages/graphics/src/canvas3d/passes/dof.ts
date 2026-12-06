@@ -15,13 +15,13 @@ import type { ClearValues } from '@molstar/graphics/gl/render-state';
 import { type Texture, createNullTexture } from '@molstar/graphics/gl/texture';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import type { Viewport } from '../camera/util.js';
+import { Viewport } from '../camera/util.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
 import type { Sphere3D } from '@molstar/core/math/geometry';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
-import { DofParams, type DofProps } from './params.js';
+import { DofParams, type DofProps, getDofSamples } from './params.js';
 import { isDofEnabled } from '../effects/params.js';
 // its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
 import './programs/dof.glsl-programs.js';
@@ -30,9 +30,10 @@ import './programs/dof.wgsl-programs.js';
 export { DofParams, type DofProps };
 
 const OpaqueBlack: ClearValues = { color: [0, 0, 0, 1] };
+/** scratch for `Camera.getFrame` */
+const tmpFrame = Viewport.zero();
 
 export class DofPass {
-  private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
     return isDofEnabled(props);
   }
@@ -45,12 +46,12 @@ export class DofPass {
   private readonly renderables: DofRenderable[];
 
   constructor(targets: PassTargets, width: number, height: number) {
-    const graphics = (this.graphics = targets.graphics);
+    const { graphics } = targets;
 
     const nullTexture = createNullTexture();
     // the target's size, not the null texture's: `setSize` updates it only when the size changes
     const size = [width, height] as const;
-    // the blur separates (its weights are per sample): 2 x blurSize samples instead of blurSize^2, where the sums of
+    // the blur separates (its weights are per sample): 2n samples instead of n^2, where the sums of
     // the rows can be kept in half floats
     if (graphics.capabilities.halfFloatRenderTarget) {
       this.blurTarget = targets.createRenderTarget(width, height, 'none', 'fp16', 'nearest');
@@ -131,11 +132,11 @@ export class DofPass {
     ValueCell.updateIfChanged(renderable.values.uFar, camera.far);
     ValueCell.updateIfChanged(renderable.values.dOrthographic, orthographic);
 
-    const blurSize = Math.round(props.blurSize * this.graphics.pixelRatio);
-    if (renderable.values.dBlurSize.ref.value !== blurSize) {
-      ValueCell.update(renderable.values.dBlurSize, blurSize);
-      needsUpdate = true;
-    }
+    // by the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's (graphics spec, effects.md §2);
+    // uniforms, not a define: they follow the frame's height, and a resize recompiles nothing
+    const { samples, spread } = getDofSamples(props.blurReach, Camera.getFrame(tmpFrame, camera).height);
+    ValueCell.updateIfChanged(renderable.values.uBlurSamples, samples);
+    ValueCell.updateIfChanged(renderable.values.uBlurSpread, spread);
 
     const worldCenter = props.center === 'scene-center' ? sphere.center : camera.state.target;
     const distance = Vec3.distance(camera.state.position, worldCenter);
@@ -147,7 +148,6 @@ export class DofPass {
     Vec3.transformMat4(center, worldCenter, camera.view);
     ValueCell.update(renderable.values.uCenter, center);
 
-    ValueCell.updateIfChanged(renderable.values.uBlurSpread, props.blurSpread);
     ValueCell.updateIfChanged(renderable.values.uPPM, props.PPM * camera.scale);
 
     if (needsUpdate) {
@@ -190,7 +190,9 @@ export const DofSchema = {
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
 
-  dBlurSize: DefineSpec('number'),
+  /** the blur's samples a side (`getDofSamples`), at most `MaxDofSamples`: the shaders' loops' bound */
+  uBlurSamples: UniformSpec('i'),
+  /** the samples' spacing in pixels */
   uBlurSpread: UniformSpec('f'),
   uInFocus: UniformSpec('f'),
   uPPM: UniformSpec('f'),
@@ -226,8 +228,8 @@ function getDofRenderable(
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
 
-    dBlurSize: ValueCell.create(5),
-    uBlurSpread: ValueCell.create(300.0),
+    uBlurSamples: ValueCell.create(0),
+    uBlurSpread: ValueCell.create(1),
     uInFocus: ValueCell.create(20.0),
     uPPM: ValueCell.create(20.0),
   };
