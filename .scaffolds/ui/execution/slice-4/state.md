@@ -12,7 +12,7 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## Next
 
-1. The play in the stories and Struct\*'s viewer; GATE 2's sheet.
+1. GATE 2's answers (`gate-2.md`, six questions); then FIXES.
 
 ## Blockers and open questions
 
