@@ -309,7 +309,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     expect(rows('layers')).toEqual(['Fold', 'Remove from layout', 'Reset layout']);
     // a chosen view: its layout rows
     expect(rows('notes')).toEqual(
-      expect.arrayContaining(['Fold', 'Float', 'Dock right', 'Beside the main view', 'Remove from layout']),
+      expect.arrayContaining(['Fold', 'Move to', 'Float', 'Dock right', 'Remove from layout']),
     );
     // locked: no layout row, no reset (folding and hiding are visibility); a chosen view says why, one greyed row
     m.shell.locked.set(true);

@@ -291,7 +291,7 @@ describe('the main area’s region', () => {
     m.dispose();
   });
 
-  it('the pane menu: maximize, float, close; a view elsewhere offers the main view', () => {
+  it('the pane menu: maximize, float, close; a view elsewhere offers Move to', () => {
     // every view movable: the menus' layout rows show (docking L1)
     const m = mountShell(views(), { moves: 'all' });
     m.shell.show('home');
@@ -301,10 +301,10 @@ describe('the main area’s region', () => {
     right.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     flush();
     const labels = () => [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map((r) => r.textContent);
-    expect(labels()).toContain('Beside the main view');
-    [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')]
-      .find((r) => r.textContent === 'Beside the main view')!
-      .click();
+    // the placements on the stage are Move to's rows (move-to.test.tsx); placed beside, it is a pane
+    expect(labels()).toContain('Move to');
+    key(document.activeElement!, 'Escape');
+    m.shell.place('home', 'beside', 'right', { by: 'person' });
     flush();
     expect(pane(m, 'home')).not.toBeNull();
     m.frame('home')!

@@ -13,6 +13,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { DockZone } from './dock-targets.js';
 import { findGroup, findView, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+import { PlacementRows, placementRows } from './placement-items.js';
 
 /** The places read for one view, when a menu opened. */
 export interface MoveToRead {
@@ -155,9 +156,25 @@ export function moveToZone(
   return undefined;
 }
 
+/** A Beside the content row: the person's `place` at its side, greyed with the view's reason when it refuses it. */
+function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: ContextMenuItem): ContextMenuItem {
+  if (z.target.kind !== 'region' || r.disabled) return r;
+  const side = z.target.side;
+  const refused = shell.placements.refusal(ref, 'beside', side);
+  if (refused) return { ...r, disabled: refused, onActive: undefined };
+  return {
+    ...r,
+    run: () => {
+      const done = shell.place(ref, 'beside', side, { by: 'person' });
+      hosts.get(shell)?.moved(ref, done.ok ? shell.labels.moved(shell.paneTitle(ref).value, z.label) : done.reason);
+    },
+  };
+}
+
 /**
  * Move to › (docking L5): the shell's edges, the rail, each group (Join Notes; Beside Notes › its four splits; Out of its
- * group › for the view's own), Beside the content › its four sides, Window. Every row a drag's zone, its words the drag's;
+ * group › for the view's own), Beside the content › its four sides, Replace the content, Over the content (shell §2.1,
+ * Placements), Window. Every row a drag's zone, its words the drag's (the placements' their own);
  * one a lock forbids greyed with its reason, one that changes nothing not listed. None for a view the person may not move
  * (a fixed one, a locked layout), and none where no frame shows. Read when the menu is built (when it opens).
  */
@@ -223,17 +240,26 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
       run: () => {},
     });
   });
+  // The placements on the stage (shell §2.1, Placements): Beside the content › its sides, each a `place` (its share of
+  // the free rectangle; a side the view refuses greyed with its reason), then Replace and Over the content.
   const content = offered.filter((z) => z.target.kind === 'region');
   if (content.length) {
     items.push({
       id: 'move:content',
       label: t.moveBesideContent,
       separated: true,
-      items: rows(content),
+      items: content.map((z) => besideRow(shell, ref, z, row(z, n++))),
       run: () => {},
     });
   }
+  const now = shell.placements.placementOf(ref);
+  const stage = placementRows(
+    shell,
+    ref,
+    PlacementRows.filter((r) => (r.placement === 'replace' || r.placement === 'over') && r.placement !== now),
+  ).map((r, k): ContextMenuItem => ({ ...r, checked: undefined, separated: k === 0 && !content.length }));
+  items.push(...stage);
   const window = offered.find((z) => z.target.kind === 'float');
-  if (window) items.push({ ...row(window, n++), separated: !content.length });
+  if (window) items.push({ ...row(window, n++), separated: !content.length && !stage.length });
   return items.length ? { id: 'move-to', label: t.moveTo, icon: 'move-3d', items, run: () => {} } : undefined;
 }

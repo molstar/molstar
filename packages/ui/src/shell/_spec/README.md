@@ -474,8 +474,10 @@ into the other):
   remount, its chrome its own; a press or the focus in it makes it the active pane.
 - **Menus**: a pane's (`paneMenu`, its header's right-click): Maximize or Show every pane, Split right and below (a
   group of several), onto or off the top (by the `top` option), Arrange as a grid, Float, Dock right (any view: into
-  `RightGroup`), Close. A view elsewhere adds Beside, Below, Above the main view, Over the main view's top. A layout row
-  shows only where the person may move the view (§2, chosen views and locks), Arrange as a grid not while locked.
+  `RightGroup`), Close. A view elsewhere has the placements in Move to (Beside the content › its sides, Replace the
+  content, Over the content: Placements, below) and, while the `top` option overlays, Over the main view's top (the
+  `top` home's row, until bands take its place). A layout row shows only where the person may move the view (§2, chosen
+  views and locks), Arrange as a grid not while locked.
 - **What the base leaves to the app** (the shell and the stage are a base an app composes, not an app): the rail
   toggle's mark (`railToggleIcon`, default the app's Home icon, §1), the shell's active-pane mark (`paneMark`, off by
   default; the app names the panes that are peers), the stage's empty mark (`Stage`'s `emptyMark`, none by default;
@@ -950,10 +952,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `badged(title, count)`.
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,
   `float`, `splitBelow`, `splitRight`, `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`,
-  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `besideMain`, `belowMain`,
-  `aboveMain`, `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11):
-  `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"),
-  `moveOutOfGroup`, `moveBesideContent`.
+  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `aboveMain`, `overMainTop`,
+  `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`, `layoutsMenu`,
+  `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`,
+  `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
   `placeViewTitle`, `placedMessage(title, where)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`,

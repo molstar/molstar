@@ -72,6 +72,8 @@ describe('Move to: the rows', () => {
       '  Split right of the content',
       '  Above the content',
       '  Below the content',
+      'Replace the content',
+      'Over the content',
       'Window',
     ]);
     // a rail button's view: the left group is a join, its own group "Out of its group"
@@ -82,6 +84,29 @@ describe('Move to: the rows', () => {
       '  Below Files',
       'Out of its group',
     ]);
+  });
+
+  it('holds the placements on the stage: Beside the content › a place (its share), Replace and Over; a refusal greyed', () => {
+    const m = mount(
+      { moves: 'all' },
+      { files: { placements: { sides: ['right'], refuse: { over: 'Files is busy' } } } },
+    );
+    const files = moveTo(m, 'files')!.items!;
+    expect(find(files, 'Over the content').disabled).toBe('Files is busy');
+    expect(find(files, 'Split left of the content').disabled).toBe(m.shell.labels.notAtSide('Files', 'left'));
+    find(files, 'Split right of the content').run();
+    flush();
+    expect(m.shell.placements.placed('files')).toEqual({ placement: 'beside', side: 'right' });
+    expect(groupOf(m, 'files').size).toBe(Math.round(0.4 * m.shell.free.value.width));
+    // its own placement is no place to move to
+    find(moveTo(m, 'files')!.items, 'Replace the content').run();
+    flush();
+    expect(m.shell.placements.placementOf('files')).toBe('replace');
+    expect(find(moveTo(m, 'files')!.items, 'Replace the content')).toBeUndefined();
+    // the separate stage rows are gone from the view's menu
+    expect(viewMenu(m.shell, 'notes').map((i) => i.id)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^stage-(right|below|above)$/)]),
+    );
   });
 
   it('is in ⋯, a tab’s menu, a rail button’s, a pane’s; at the menu of every frame', () => {
