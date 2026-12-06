@@ -1199,18 +1199,18 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2), made
-once (its actions keyed by id, its words followed in place: a new pick keeps the focus): the summary's words with its
-count (a press focuses the selection: `focus.set`), its ✕ (Clear, `selection.clear`), Color (the panel at Color:
-`view.show-section`, the one exception to the command-menu rule), Show as (the panel at its Show as card), Hide
-(`representation.hide`), then ⋯, the selection's menu (its `selection` route, Menus: Focus, Make a component…, Measure…,
-Clip… open their section in the panel, an extension's `summary-menu` rows, More in Selection). No Narrow to: no command
-narrows the selection to a kind. A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`)
-in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a
-button with its icon, the time a band at its foot, held while the pointer or the focus is on it,
-`SelectionBarModel.holdRestore`). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select
-atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they
-act on ("Color the 1 residue …; leaves 1 volume cell as is").
+The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
+elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
+focus and an open menu): the summary as a menu button (its caption the count; its menu the `selection` route, Menus:
+Focus, Make a component…, Measure…, Clip… open their section in the panel, More in Selection), then Color (the panel at
+Color: `view.show-section`, the one exception to the command-menu rule), Show as (the command menu on
+`representation.set` with the selection as its target), Hide (`representation.hide`), Clear (the focus is the toolbar's
+Clear focus: Stage). A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`) in its place
+for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a button with its
+icon, the time a band at its foot, held while the pointer or the focus is on it, `SelectionBarModel.holdRestore`).
+Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the selection is 1 volume
+cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color the 1 residue …; leaves
+1 volume cell as is").
 
 ### Tools
 
@@ -1228,11 +1228,11 @@ and its focus and selection rung (EC-345; Command menu › Escape's one order).
 ### Menus
 
 The stage's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
-`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection` (the bar's ⋯),
-each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). No row is cut under
-More… (`mostRows` unbounded: the atom menu has nine rows before an extension's); a selected thing's menu is its own (no
-`inSelection`). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind is known
-only after `scene.pick` answers; its gesture is the canvas's own (below).
+`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection` (the bar's
+summary menu), each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). No row
+is cut under More… (`mostRows` unbounded: the atom menu has nine rows before an extension's); a selected thing's menu is
+its own (no `inSelection`). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind
+is known only after `scene.pick` answers; its gesture is the canvas's own (below).
 
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu

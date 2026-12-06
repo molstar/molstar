@@ -14,13 +14,18 @@
 // and `selection` (the bar's), each its `SelectionBarModel` rows. All state is `SelectionBarModel`'s.
 
 import { derive } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
 import { ContextMenus } from '@molstar/ui/components/context-menu/routes';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import type { CommandItem } from '@molstar/ui/commands/items';
+import {
+  Toolbar,
+  type ToolbarGroup,
+  type ToolbarItem,
+  type ToolbarMenuRow,
+} from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, longPress, Show } from '@molstar/ui/dom';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { SelectionBar } from '@molstar/ui/status/selection-bar';
 import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
 import { ClipDrawLayer } from './clip-draw-layer.js';
@@ -31,55 +36,64 @@ import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
 import { SelectionBarModel } from './selection-bar.js';
 
-/**
- * The bar (ui's `SelectionBar`, status §2): the selection's words with its count (a press focuses it), its ✕, Color,
- * Show as and Hide (greyed with why over other kinds only, their tip saying what they act on beside them), ⋯ for the
- * selection's menu (its route, context-menu §3). Made once: its actions keyed by id, its words followed in place, so a
- * new pick keeps the focus. No Narrow to: no command narrows the selection to a kind.
- */
-function Bar(props: { model: SelectionBarModel; menus: ContextMenus<StageMenuTarget>; root: HTMLElement }) {
-  const { model, menus, root } = props;
-  const summary = model.summary;
-  const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
-  // how many are selected (the bar's hidden at 0): the atoms and the other kinds' nodes
-  const count = derive(summary, (v) => (v.empty ? 0 : Math.max(1, v.count.atoms + v.nodes.length)));
-  // what reads atoms: greyed with why over other kinds only, its tip saying what it acts on beside them
-  const actions = derive(model.atoms, (a): readonly CommandItem[] => {
-    const item = (id: string, icon: IconName, title: string, run: () => void): CommandItem => ({
-      id,
-      label: title,
-      icon,
-      ...(a.uses ? { hint: `${title} ${a.uses}` } : {}),
-      ...(a.disabled ? { disabled: a.disabled } : {}),
-      run,
-    });
-    return [
-      item('color', 'palette', 'Color', () => void model.color()),
-      item('show-as', 'shapes', 'Show as', () => void model.showAs()),
-      item('hide', 'eye-off', 'Hide', () => void model.hide()),
-    ];
-  });
-  return (
-    <SelectionBar
-      count={count}
-      label={label}
-      focus={() => void model.focus()}
-      clear={() => void model.clear()}
-      actions={actions}
-      onMore={(anchor) => void openRouteMenu(root, menus, SelectionTarget, { below: anchor })}
-    />
-  );
-}
+/** A context menu's rows as a toolbar menu's (the bar's summary menu). */
+const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
+  items.map((i) => ({
+    id: i.id,
+    label: i.label,
+    ...(i.icon ? { icon: i.icon } : {}),
+    ...(i.disabled ? { disabled: i.disabled } : {}),
+    run: () => i.run(),
+  }));
 
-/** The bar's slot: the bar while something is selected, Restore in its place after a clear. */
-function BarSlot(props: { model: SelectionBarModel; menus: ContextMenus<StageMenuTarget>; root: HTMLElement }) {
-  const { model } = props;
+/**
+ * The bar: the summary as a menu, then Color, Show as, Hide, Clear (the focus is the toolbar's Clear focus). Made once:
+ * its items keyed by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
+ */
+function SelectionBar(props: { model: SelectionBarModel; menus: ContextMenus<StageMenuTarget> }) {
+  const { model, menus } = props;
+  const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
+  // what reads atoms: greyed with why over other kinds only, its title saying what it acts on beside them
+  const atomsItem = (id: string, icon: IconName, title: string, run: () => void): ToolbarItem => ({
+    id,
+    icon,
+    title,
+    face: derive(model.atoms, (a) => ({ icon, title: a.uses ? `${title} ${a.uses}` : title })),
+    disabled: derive(model.atoms, (a) => a.disabled ?? false),
+    run,
+  });
+  const groups: ToolbarGroup[] = [
+    {
+      id: 'summary',
+      label: 'The selection',
+      items: [
+        {
+          id: 'summary',
+          icon: 'mouse-pointer-click',
+          title: 'The selection',
+          face: derive(label, (l) => ({ icon: 'mouse-pointer-click' as const, title: `${l} selected` })),
+          caption: label,
+          menu: derive(label, () => rowsOf(menus.rows('selection', SelectionTarget))),
+        },
+      ],
+    },
+    {
+      id: 'actions',
+      label: 'On the selection',
+      items: [
+        atomsItem('color', 'palette', 'Color', () => void model.color()),
+        atomsItem('show-as', 'shapes', 'Show as', () => void model.showAs()),
+        atomsItem('hide', 'eye-off', 'Hide', () => void model.hide()),
+        { id: 'clear', icon: 'x', title: 'Clear the selection', run: () => void model.clear() },
+      ],
+    },
+  ];
   return (
     <div data-selection-bar="">
       <Show when={derive(model.state, (s) => s?.kind)}>
         {(kind) =>
           kind === 'bar' ? (
-            <Bar {...props} />
+            <Toolbar groups={groups} elevated grouping="separators" menuSide="above" aria-label="Selection" />
           ) : (
             // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a ring around it held on hover
             // and focus
@@ -202,7 +216,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
   const menus = stageMenus(model, copy);
   return {
     menus,
-    row: { selection: () => <BarSlot model={model} menus={menus} root={viewer.root} /> },
+    row: { selection: () => <SelectionBar model={model} menus={menus} /> },
     overlay: () => (
       <>
         {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}

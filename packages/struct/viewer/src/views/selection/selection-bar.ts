@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (its words
-// focus it, Clear, Color, Show as, Hide, the selection's menu), "Selection cleared" with Restore in its place after a clear (a toast,
+// The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
+// summary as a menu, Color, Show as, Hide, Clear), "Selection cleared" with Restore in its place after a clear (a toast,
 // its time held on hover and focus), the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry
 // runs its command; the views draw.
 
@@ -22,9 +22,6 @@ import {
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import { hexOf as hex } from '../volume/volume-words.js';
-
-/** What the bar reads of the selection's summary. */
-export type SelectionSummaryLike = StructPlugin['models']['selection']['summary']['value'];
 
 /** What the bar shows: the selection's actions, Restore after a clear, or nothing. */
 export type BarState = { readonly kind: 'bar'; readonly label: string } | { readonly kind: 'restore' } | undefined;
@@ -60,8 +57,6 @@ export class SelectionBarModel {
   #timers: NonNullable<SelectionBarHost['timers']>;
   #now: () => number;
   readonly state: ReadonlyState<BarState>;
-  /** The selection's summary (any kind): the bar's words and its count. */
-  readonly summary: ReadonlyState<SelectionSummaryLike>;
   /** How long Restore stays after a clear (ms): its toast's band drains over it (styles §8.5). */
   readonly restoreMs: number;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
@@ -77,7 +72,6 @@ export class SelectionBarModel {
     this.#host = host;
     const { plugin } = host;
     const summary = plugin.models.selection.summary;
-    this.summary = summary;
     const timers = host.timers ?? {
       setTimeout: (f, ms) => setTimeout(f, ms),
       clearTimeout: (id) => clearTimeout(id as never),
@@ -141,8 +135,6 @@ export class SelectionBarModel {
   /** Show as: the Selection panel at its Show as card (as Color opens Color's), not the command menu. */
   showAs = () => this.#run('view.show-section', { view: SelectionView, section: 'show-as' });
   hide = () => this.#run('representation.hide', { target: 'selection' });
-  /** A press on the bar's words: the camera to the selection (the menu's Focus). */
-  focus = () => this.#run('focus.set', { target: 'selection' });
   clear = () => this.#run('selection.clear');
   /**
    * The pointer or the focus on Restore's toast (true) holds its time; leaving (false) runs the rest (styles §8.5, the
@@ -178,7 +170,7 @@ export class SelectionBarModel {
     return undefined;
   };
 
-  /** The selection's menu (the bar's ⋯): Focus, then rows that open their section in Selection, then More in Selection. */
+  /** The summary's menu on the bar: Focus, then rows that open their section in Selection, then More in Selection. */
   menu(): ContextMenuItem[] {
     const section = (id: string, label: string, s: string, icon: ContextMenuItem['icon']): ContextMenuItem => ({
       id,
