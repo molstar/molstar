@@ -46,11 +46,11 @@ comments cite its sections (`tree §3`).
   listener seeing it once, and the tree and its rows read it as the row moved to's (`TreeNavigation.keyRow`; a row's
   keys are the tree's to call, not each row's own listener), Tab lands it and moves on from it; a pointer press, a focus
   from elsewhere or a focus leaving the tree drops it (the frame never pulls the focus back); the focus put back on the
-  row it was on (that row made again for a new record) keeps it. The tree uses roving `tabindex` (no
-  `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's, `hovered`). Measured in
-  `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at most a plain button's
-  plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within the key, once a key,
-  then the key hid the tip.
+  row itself it was on (that row made again for a new record) keeps it, a focus on a control in that row drops it. The
+  tree uses roving `tabindex` (no `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's,
+  `hovered`). Measured in `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at
+  most a plain button's plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within
+  the key, once a key, then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
   `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes

@@ -305,11 +305,13 @@ export class TreeNavigation<R> {
 
   readonly #onFocusIn = (e: FocusEvent): void => {
     const tree = e.currentTarget as HTMLElement;
-    // A focus from elsewhere (a press, a host's own) before a move landed drops the move; the focus put back on the row
-    // it was on (that row made again for a new record, the tree's own refocus) keeps it.
+    // A focus from elsewhere (a press, a host's own, a control in the row) before a move landed drops the move; the focus
+    // put back on the row it was on, the treeitem itself (that row made again for a new record, the tree's own
+    // refocus), keeps it.
     if (this.#want !== undefined && !this.#landing && !this.#parking) {
       const on = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]');
-      if (!on || !tree.contains(on) || on.dataset.treeKey !== this.#active) this.#drop();
+      const kept = !!on && tree.contains(on) && on.dataset.treeKey === this.#active && e.target === target(on);
+      if (!kept) this.#drop();
     }
     if (e.target === tree) {
       // Tab into the tree with no active row on screen: the active row, else the picked one, else the first.

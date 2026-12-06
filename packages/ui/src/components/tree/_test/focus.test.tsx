@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 /** A tree of `n` rows in a view `layers`, in a window; every row's label cut (its box narrower than its text). */
-async function mount(n = 30, onPick?: (row: Row) => void) {
+async function mount(n = 30, onPick?: (row: Row) => void, trailing = false) {
   const rows = state<readonly Row[]>(Array.from({ length: n }, (_, i) => ({ id: `r${i}` })));
   const def = {
     id: 'layers',
@@ -58,7 +58,12 @@ async function mount(n = 30, onPick?: (row: Row) => void) {
         level={() => 0}
         aria-label="Layers"
         onPick={onPick}
-        render={(r) => ({ label: `Item ${r.id} with a label longer than its row` })}
+        render={(r) => ({
+          label: `Item ${r.id} with a label longer than its row`,
+          trailing: trailing ? (
+            <button type="button" aria-label={`Act on ${r.id}`} onClick={(e: MouseEvent) => e.stopPropagation()} />
+          ) : undefined,
+        })}
       />
     )),
   };
@@ -319,5 +324,18 @@ describe('a row’s focus', () => {
     t.send(' ');
     expect(seen).toEqual(['capture  ', 'bubble  ']);
     expect(picked).toEqual(['r2', 'r3']);
+  });
+
+  it('the app’s focus on a control in the row before the frame drops the move: the control keeps it', async () => {
+    const t = await mount(30, undefined, true);
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    t.send('ArrowDown');
+    const act = t.item('r0').querySelector<HTMLElement>('[aria-label="Act on r0"]')!;
+    act.focus();
+    flush();
+    await runFrames();
+    expect(document.activeElement).toBe(act);
   });
 });
