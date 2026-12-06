@@ -27,7 +27,7 @@ import { keyHint } from '../../commands/keys.js';
 import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
-import { Floating } from '../select/select.js';
+import { Floating } from '../select/floating.js';
 import { classes } from './_generated/toolbar.module.css.js';
 
 // A toolbar (styles §4.1, Toolbars): groups of square icon buttons, each group a block of its own (a surface), the gaps

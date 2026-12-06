@@ -20,6 +20,7 @@ import { ActionFooter } from '../../action-footer/action-footer.js';
 import { ActionToolbar } from '../../button/button.js';
 import { Swatches } from '../../swatches/swatches.js';
 import { Segmented } from '../segmented.js';
+import { selectLoader } from '../select-load.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -77,7 +78,8 @@ describe('a section’s body is one inset', () => {
     expect(segment).not.toContain('max-width: 50%');
   });
 
-  it('the widest segment’s content is measured into the well (`evenColumns`, as `Choices`)', () => {
+  it('the widest segment’s content is measured into the well (`evenColumns`, as `Choices`)', async () => {
+    await selectLoader.load();
     const box = document.createElement('div');
     document.body.append(box);
     const observed: Element[] = [];
@@ -118,11 +120,14 @@ describe('a section’s body is one inset', () => {
       expect(well.style.getPropertyValue('--msui-segmented-min')).toBe('121px');
       // the line (2 × 121) past the strip's width makes it narrow; room again makes it a strip again
       const strip = well.parentElement!;
-      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 200 });
+      const frame = () => new Promise((r) => setTimeout(r, 50));
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 200 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
+      await frame();
       expect(strip.hasAttribute('data-narrow')).toBe(true);
-      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 260 });
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: 260 });
       for (const fn of callbacks) fn([], {} as ResizeObserver);
+      await frame();
       expect(strip.hasAttribute('data-narrow')).toBe(false);
     } finally {
       globalThis.ResizeObserver = Was;

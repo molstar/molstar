@@ -7,14 +7,24 @@
  */
 
 import { derive, isState, State } from '@molstar/core/reactive';
-import { getScope, type MaybeReactive, runInScope, setAttr, toStream, uniqueId } from '../../dom/index.js';
+import {
+  cancelFrameCallback,
+  getScope,
+  type MaybeReactive,
+  onCleanup,
+  requestFrameCallback,
+  runInScope,
+  setAttr,
+  toStream,
+  uniqueId,
+} from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
 import { evenColumns } from '../choices/even-columns.js';
 import { radioGroup } from '../choices/radio-group.js';
 import { Icon, type IconName } from '../icon/icon.js';
-import { Select } from '../select/select.js';
 import { classes } from './_generated/segmented.module.css.js';
+import { selectLoader } from './select-load.js';
 
 export interface SegmentedOption<T> {
   value: T;
@@ -59,12 +69,14 @@ export interface SegmentedProps<T> {
 }
 
 /**
- * Whether a well's one line of segments fits its strip (styles §5, strips in a narrow container): the width is what its
- * container gives the strip (a block's), else its one line's (a row's item, a corner), so a strip of content width always
- * fits. Past it the strip is narrow: `narrow` says so (the strip falls back to a `Select`). The well keeps its place
- * (hidden), so the width read does not change with the answer.
+ * Whether a well's one line of segments fits its own width (styles §5, a strip in a narrow container): the well is what
+ * the container gives the strip inside its padding (a block's), else its one line's (a row's item, a corner), so a strip
+ * of content width always fits. Past it the strip is narrow: `narrow` says so (the strip falls back to a `Select`).
+ * Nothing is decided at no width (a hidden strip). The select's module loads when the line comes within a tenth of the
+ * width, and the strip is narrow only once it is there. The well keeps its place (hidden), so the width read does not
+ * change with the answer.
  */
-function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow: boolean) => void) {
+function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow: boolean) => void, loaded: () => void) {
   const segments = well.children.length;
   const style = getComputedStyle(well);
   // a column: the measured widest content, a square segment at least (its height)
@@ -73,14 +85,18 @@ function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow:
     Number.parseFloat(well.style.getPropertyValue('--msui-segmented-min')) || 0,
     first?.getBoundingClientRect().height ?? 0,
   );
-  if (!segments || !(column > 0)) return;
+  const width = well.clientWidth;
+  if (!segments || !(column > 0) || !(width > 0)) return;
   const pads = Number.parseFloat(style.paddingInlineStart) + Number.parseFloat(style.paddingInlineEnd);
   const line = segments * column + (pads || 0);
   const is = root.hasAttribute('data-narrow');
   // a hysteresis of a pixel: rounding must not flip it at the edge; a toolbar's strip is one line by its role
-  if (root.parentElement?.getAttribute('role') === 'toolbar') narrow(false);
-  else if (!is && root.clientWidth + 1 < line) narrow(true);
-  else if (is && root.clientWidth >= line + 1) narrow(false);
+  if (root.parentElement?.getAttribute('role') === 'toolbar') return narrow(false);
+  if (!selectLoader.module && width < line * 1.1) selectLoader.load().then(loaded, () => {});
+  if (!is && width + 1 < line) {
+    // until the select is there the strip stays as it is; the load measures again
+    if (selectLoader.module) narrow(true);
+  } else if (is && width >= line + 1) narrow(false);
 }
 
 /**
@@ -143,7 +159,10 @@ export function Segmented<T>(props: SegmentedProps<T>) {
   const well = (
     <div
       ref={(el: HTMLElement) =>
-        evenColumns(el, buttons, '--msui-segmented-min', (w) => narrowWhenNeeded(root, w, setNarrow))
+        evenColumns(el, buttons, '--msui-segmented-min', (w) => {
+          measure = () => narrowWhenNeeded(root, w, setNarrow, () => root.isConnected && measure?.());
+          measure();
+        })
       }
       class={classes.well}
       role="radiogroup"
@@ -166,11 +185,22 @@ export function Segmented<T>(props: SegmentedProps<T>) {
 
   // The fallback: a `Select` of the options (by index), made the first time the strip is narrow.
   let fallback: HTMLElement | undefined;
+  let measure: (() => void) | undefined;
+  // The swap changes the observed well's height: made in the next frame, never inside the observer's callback (a loop).
+  let swap = 0;
+  onCleanup(() => cancelFrameCallback(swap));
   const setNarrow = (narrow: boolean) => {
-    if (root.hasAttribute('data-narrow') === narrow) return;
+    cancelFrameCallback(swap);
+    swap = requestFrameCallback(() => {
+      if (root.isConnected) apply(narrow);
+    });
+  };
+  const apply = (narrow: boolean) => {
+    const loaded = selectLoader.module;
+    if (root.hasAttribute('data-narrow') === narrow || (narrow && !loaded)) return;
     const inWell = well.contains(document.activeElement);
     const inSelect = !!fallback?.contains(document.activeElement);
-    if (narrow && !fallback) {
+    if (narrow && loaded && !fallback) {
       const index = derive(value, (v) => String(options.findIndex((o) => Object.is(o.value, v))));
       const reasons: Record<string, string> = {};
       options.forEach((o, i) => {
@@ -181,7 +211,7 @@ export function Segmented<T>(props: SegmentedProps<T>) {
         () =>
           (
             <span class={classes.fallback}>
-              <Select
+              <loaded.Select
                 options={options.map((o, i) => [String(i), o.label] as const)}
                 value={index}
                 onChange={(v) => pick(Number(v))}

@@ -1,0 +1,189 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The floating layer, apart from the select that most uses it: a part that only floats (a popover, a toolbar's menu)
+// loads it without the select's list and field.
+
+import { type Child, isInside, observeResize, on } from '../../dom/index.js';
+import { classes } from './_generated/select.module.css.js';
+
+/** What a list's keys move through (an option that can be picked, a group's head). */
+export const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-group-head]';
+
+/**
+ * What floats over the layout in the top layer (a manual popover), so no panel's clipping or fade cuts it, at least as
+ * wide as its anchor; it follows the anchor as things scroll or resize. `below` (default): under the anchor (above it
+ * when there is no room below). `over`: a select's options over their field, the current option (`aria-selected`)
+ * centered on the anchor so its text lies on the field's (the option rows write at the control inset, as the field);
+ * set once, when it opens: it then keeps that place by the anchor (a fold opened in it grows it downward). `above`:
+ * over the anchor (under it when there is no room above). `left`, `right`: beside the anchor (a toolbar's menu, a
+ * submenu), flipped to the other side where it would leave the window; not widened to the anchor.
+ */
+export function Floating(props: {
+  anchor: HTMLElement;
+  children: Child;
+  /**
+   * Its edge that lines up with the anchor's: `start` (left, or top beside it; the default) or `end` (a menu from a
+   * button at the right).
+   */
+  align?: 'start' | 'end';
+  placement?: 'below' | 'over' | 'above' | 'left' | 'right';
+  /** Its distance from the anchor, px (default 2): `below`, `above`, `left`, `right`. */
+  gap?: number;
+  /**
+   * How far its aligned edge lies past the anchor's, outward, px (default 0): a menu whose rows' icons line up with
+   * the button's (the menu's padding).
+   */
+  shift?: number;
+  /**
+   * The column it belongs to (`below`, `above`): it takes the column's left edge and width instead of lining up with
+   * the anchor, so a panel opened from a header covers its panel and nothing past it.
+   */
+  column?: HTMLElement;
+}) {
+  const placement = props.placement ?? 'below';
+  const beside = placement === 'left' || placement === 'right';
+  const gap = props.gap ?? 2;
+  const shift = props.shift ?? 0;
+  const el = (
+    <div
+      class={classes.floating}
+      attr:popover="manual"
+      data-placement={placement}
+      data-column={props.column ? '' : undefined}
+    >
+      {props.children}
+    </div>
+  ) as HTMLElement;
+  anchors.set(el, props.anchor);
+  // At least as wide as the anchor, as wide as its options need: written only when the anchor's width changes, so a
+  // scroll or resize reads the layout once and then writes (no layout forced after a write).
+  let minWidth = -1;
+  let columnWidth = -1;
+  // `over`: its top from the anchor's, measured once on opening.
+  let overOffset: number | undefined;
+  const place = () => {
+    const r = props.anchor.getBoundingClientRect();
+    const column = !beside && props.column?.isConnected ? props.column.getBoundingClientRect() : undefined;
+    if (column && column.width !== columnWidth) {
+      columnWidth = column.width;
+      el.style.width = `${column.width}px`;
+    } else if (!column && !beside && r.width !== minWidth) {
+      minWidth = r.width;
+      el.style.minWidth = `${r.width}px`;
+    }
+    const h = el.offsetHeight;
+    const w = el.offsetWidth;
+    let top: number;
+    let left: number;
+    let side = 'over';
+    if (beside) {
+      // Its side, or the other where it would leave the window and the other has more room.
+      const right = window.innerWidth - r.right;
+      const onRight = placement === 'right' ? right >= w + 8 || right >= r.left : !(r.left >= w + 8 || r.left >= right);
+      left = onRight ? r.right + gap : r.left - gap - w;
+      side = onRight ? 'right' : 'left';
+      top = props.align === 'end' ? r.bottom - h + shift : r.top - shift;
+    } else {
+      if (placement === 'over') {
+        if (overOffset === undefined) overOffset = measureOver(el, r);
+        top = r.top + overOffset;
+      } else {
+        const below = window.innerHeight - r.bottom;
+        const fitsBelow = below >= h + 8 || below >= r.top;
+        const fitsAbove = r.top >= h + 8 || r.top >= below;
+        const under = placement === 'above' ? !fitsAbove : fitsBelow;
+        top = under ? r.bottom + gap : r.top - h - gap;
+        side = under ? 'below' : 'above';
+      }
+      left = column ? column.left : props.align === 'end' ? r.right - w + shift : r.left - shift;
+    }
+    // The side it took (a flip counts), for its entrance (styles §7.1); written when it changes.
+    if (el.dataset.side !== side) el.dataset.side = side;
+    // Its anchor scrolled out of the window (a long page): hidden until the anchor is back, never kept on screen
+    // without it (the clamp below would pin it to the window's edge, over unrelated content).
+    // A box with no layout (an anchor not laid out, jsdom) says nothing about where it is.
+    const away =
+      (r.width > 0 || r.height > 0) &&
+      (r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth);
+    if (el.hidden !== away) el.hidden = away;
+    // Kept on screen: one that grew past the bottom (a submenu opened in place) moves up, over its anchor if it must.
+    el.style.left = `${Math.max(8, Math.min(left, window.innerWidth - 8 - w))}px`;
+    el.style.top = `${Math.max(4, Math.min(top, window.innerHeight - 8 - h))}px`;
+  };
+  // A scroll of its own list does not move the anchor (the listener captures every element's scroll).
+  const onScroll = (e: Event) => {
+    if (!isInside(e, el)) place();
+  };
+  queueMicrotask(() => {
+    if (!el.isConnected) return;
+    el.showPopover?.();
+    place();
+    // The list focused its current option while still hidden (that does nothing): now that it shows, again.
+    (
+      el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])') ??
+      el.querySelector<HTMLElement>(Navigable) ??
+      el.querySelector<HTMLElement>('[role="listbox"][tabindex]')
+    )?.focus({ preventScroll: true });
+  });
+  on(window, 'scroll', onScroll, { capture: true });
+  on(window, 'resize', place);
+  // Its content grew or shrank (a menu's entry opened its sub-entries), or its anchor or column did (a panel resized: it
+  // is never wider than its column): placed again, after that layout.
+  const resized = observeResize(el, () => {
+    if (el.isConnected) place();
+  });
+  resized?.observe(props.anchor);
+  if (props.column) resized?.observe(props.column);
+  return el;
+}
+
+/** Each floating layer's anchor. */
+const anchors = new WeakMap<Element, HTMLElement>();
+
+/** The anchor of the `Floating` that `el` is in, if any. */
+export function floatingAnchor(el: Element): HTMLElement | undefined {
+  const layer = el.closest('[popover]');
+  return layer ? anchors.get(layer) : undefined;
+}
+
+/**
+ * Where an `over` list goes, from its anchor's top: the current option (else the first) scrolled to the middle of its
+ * list, then centered on the anchor. Read once, on opening (the layout of a list just shown).
+ */
+function measureOver(el: HTMLElement, anchor: DOMRect): number {
+  const option =
+    el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[role=option]');
+  if (!option) return anchor.height + 2;
+  // Its scrolling viewport (a long list): the option in its middle, as far as the list scrolls.
+  let viewport: HTMLElement | undefined;
+  for (let p = option.parentElement; p && p !== el; p = p.parentElement) {
+    if (p.scrollHeight > p.clientHeight + 1) {
+      viewport = p;
+      const vr = p.getBoundingClientRect();
+      const or = option.getBoundingClientRect();
+      p.scrollTop += or.top - vr.top - (vr.height - or.height) / 2;
+      break;
+    }
+  }
+  const o = option.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  let offset = anchor.height / 2 - (o.top - r.top + o.height / 2);
+  // Past the window's edge: the list scrolls instead, as far as it can, so the option stays on the field (`place`
+  // keeps it on screen, and what the scroll could not take moves it off the field).
+  if (viewport) {
+    const top = anchor.top + offset;
+    const excess = top < 4 ? top - 4 : Math.max(0, top + r.height - (window.innerHeight - 8));
+    if (excess !== 0) {
+      const before = viewport.scrollTop;
+      viewport.scrollTop = before - excess;
+      offset += viewport.scrollTop - before;
+    }
+  }
+  return offset;
+}
