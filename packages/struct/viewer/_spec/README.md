@@ -227,8 +227,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Menu rows** (`atom-menu`, `summary-menu`, `node-menu`; `menuRows`): a label, an icon, a `command` run with
   `args(on)` as the person's, `when(on)` on the target (`{ target }`: the atom's, the selection) or the node
   (`{ node }`), with `plugin` (the viewer's: a `when` reads its models); left out when its command is not composed. The
-  atom menu's after its own rows (Copy address), the selection summary's before More in Selection, a node's after its
-  own; the first separated.
+  atom menu's after its own rows (Copy address; past nine, under More…: Selection › Menus), the selection summary's
+  before More in Selection, a node's after its own; the first separated.
 
 ## Stage
 
@@ -1232,10 +1232,15 @@ and its focus and selection rung (EC-345; Command menu › Escape's one order).
 
 The stage's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
 `views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection` (the bar's
-summary menu), each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). No row
-is cut under More… (`mostRows` unbounded: the atom menu has nine rows before an extension's); a selected thing's menu is
-its own (no `inSelection`). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind
-is known only after `scene.pick` answers; its gesture is the canvas's own (below).
+summary menu), each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). At
+most nine rows show, the rest under More… (ui's default cut: the atom menu's nine rows, an extension's after them under
+More…). A thing in the selection opens the selection's menu (`inSelection`: `SelectionBarModel.holds`, the pick has an
+atom in the selection; `selectionKind` `selection`), so a row acts on the set: titled in the bar's words ("5 residues"),
+its rows `selectionMenu` (Focus, Color…, Show as…, Hide, then the summary's after its Focus), each on
+`target: 'selection'`; the bar's summary menu is the same route on the selection itself (`menu`: Color, Show as and Hide
+are the bar's buttons). Why: the authors, with GATE 2's answer: Color… and Show as… on a selected range acted on the one
+residue (menus and selection, M1). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the
+canvas's kind is known only after `scene.pick` answers; its gesture is the canvas's own (below).
 
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
@@ -1243,12 +1248,13 @@ suppressed on the canvas either way; `contextmenu` at the press, macOS, waits fo
 off the canvas is forgotten; the menu's first row takes the focus on every path), or a press held on touch
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
-something, the atom menu, titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings
-(`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here (the atom under the
-pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else the tool on at its
-last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where there is one); on
-nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide legends or Show
-legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
+something in the selection, the selection's menu (above); on something else, the atom menu, titled by its label (the
+route's `title`): Select, Add to selection, Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per
+color, `picture`), Show as…, Measure from here (the atom under the pointer, picked again at `element`: the next pick of
+the measurement running, its kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy
+address (`targets.print`, the clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select
+all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`), Screenshot (`view.export`).
+Each row runs its command.
 
 ## Looks
 
