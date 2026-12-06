@@ -37,6 +37,8 @@ into it.
 - **A look correction takes the narrowest token**; a shared token changes only with its uses listed.
 - **A lane that stops without a report**: the orchestrator reads its worktree before resending.
 - **Nothing app-shaped in the package**.
+- **No network**: a lane never starts Storybook or a dev server (Storybook's update check reached the network in LIST);
+  a look a lane needs is asked of the orchestrator, who plays it in the preview.
 
 ## Checks
 

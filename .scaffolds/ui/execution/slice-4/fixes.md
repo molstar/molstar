@@ -2,6 +2,8 @@
 
 ## Open
 
+- LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
+  the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
 
 ## Carried
 
