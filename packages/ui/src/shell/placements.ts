@@ -24,7 +24,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import type { StagePlacement } from './shell-types.js';
+import { type StagePlacement, viewIdOf } from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -123,16 +123,19 @@ export class StagePlacements {
 
   constructor(shell: ShellModel) {
     this.#shell = shell;
-    // The `over` view placed in the layout again (shown, put back, an undo, a restore) or unregistered: no longer over.
+    // The `over` view placed in the layout again (shown, put back, an undo, a restore): no longer over.
     listen(shell.layout, () => {
       const l = shell.layout.value;
       const o = this.#over.value;
       if (o && findView(l, o) && !l.hidden.includes(o)) this.#over.set(undefined);
     });
-    listen(shell.views, () => {
+    // unregistered, or flagged off (`visible` false: absent, shell §2): no longer over
+    const gone = () => {
       const o = this.#over.value;
-      if (o && !shell.view(o)) this.#over.set(undefined);
-    });
+      if (o && (!shell.view(o) || shell.absent.value.has(viewIdOf(o)))) this.#over.set(undefined);
+    };
+    listen(shell.views, gone);
+    listen(shell.absent, gone);
     listen(shell.area, () => this.#measured(shell.area.value.width));
   }
 

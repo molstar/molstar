@@ -278,3 +278,15 @@ describe('refusals', () => {
     expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
   });
 });
+
+describe('review fixes', () => {
+  it('a view flagged off while over the content is no longer over', () => {
+    const shown = new State(true);
+    const s = new ShellModel({ moves: 'all' });
+    s.registerViews([view('chart', { home: 'stage', visible: shown })]);
+    s.place('chart', 'over');
+    shown.set(false);
+    expect(s.placements.over.value).toBeUndefined();
+    expect(s.placements.placementOf('chart')).toBe('off');
+  });
+});
