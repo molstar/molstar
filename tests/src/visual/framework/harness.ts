@@ -295,6 +295,9 @@ export async function renderTest(
   // would draw at the time the last case's tick left, another on each page (a WebGPU case's reference a webgl2 page's)
   const t0 = now();
   canvas3d.resetTime(t0);
+  // the camera's world scale (XR's) unscaled: a case's interaction may leave it set (a scaled camera's picks and culling
+  // in the scaled world), the cases of a page share the canvas
+  canvas3d.camera.scale = 1;
   canvas3d.tick(t0, { manualDraw: true });
 
   const p = getTestCanvasProps(test);
