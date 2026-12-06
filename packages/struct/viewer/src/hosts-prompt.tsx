@@ -38,6 +38,8 @@ export function hostsPromptGroups(
           id: 'allow',
           icon: 'shield',
           caption: `Allow once: ${request.summary}`,
+          // what the person allows: read whole, never cut (a cut caption is whole only on hover, never on touch)
+          captionWhole: true,
           title: `Allow these hosts for this file, once: ${request.summary}`,
           run: () => answer(request.id, 'allow'),
         },
