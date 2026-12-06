@@ -368,6 +368,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
    * segments it has yet to make
    */
   let updateDepth = 0;
+  /** destroyed while it updated: reset once the update ends (its segments then what it made, each disposed once) */
+  let destroyPending = false;
   let pendingState: Partial<StructureRepresentationState> | undefined;
   let pendingCurrent: StructureRepresentationState | undefined;
   /**
@@ -1555,6 +1557,11 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
         await update(ctx, theme, props, structure, groups);
       } finally {
         updateDepth -= 1;
+        if (updateDepth === 0 && destroyPending) {
+          destroyPending = false;
+          pendingState = undefined;
+          reset();
+        }
         // the state set while it updated, on what it made (or kept, where it ended early)
         if (updateDepth === 0 && pendingState) {
           const next = pendingState;
@@ -1677,7 +1684,9 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       }
     },
     destroy() {
-      reset();
+      // an update running: its geometries still being made, the segments it replaces still its own
+      if (updateDepth > 0) destroyPending = true;
+      else reset();
     },
   };
   return visual;

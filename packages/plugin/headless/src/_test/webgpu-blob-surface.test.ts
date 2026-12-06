@@ -20,6 +20,8 @@ import type { TimerResult } from '@molstar/graphics/gl/timer';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { getBlobShMaxDegree } from '@molstar/graphics/gl/compute/blob-surface';
+import { releaseScratchBuffers, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import { UnitsRepresentation } from '@molstar/graphics/repr/structure/units-representation';
 import {
   BlobSurfaceMeshParams,
@@ -281,6 +283,7 @@ const defaults = (overrides: Partial<Props>): Props => ({
 });
 
 const Sh6 = { name: 'sphericalHarmonics', params: { degree: 6, regularization: 0.05 } } as const;
+const Sh8 = { name: 'sphericalHarmonics', params: { degree: 8, regularization: 0.05 } } as const;
 const Sh4 = { name: 'sphericalHarmonics', params: { degree: 4, regularization: 0.05 } } as const;
 
 describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
@@ -308,6 +311,19 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
       }
     });
   }
+
+  // past the registered kernels' degree 6, kernels generated for it where the device's workgroup memory holds its
+  // normal equations (degree 8 in 32 KiB)
+  it("extracts a structure's surface as the CPU's marching cubes: 1cbs, spherical harmonics of degree 8", async (ctx) => {
+    const { plugin, graphics, structure } = await load1cbs();
+    try {
+      if (getBlobShMaxDegree(graphics.compute!) < 8) ctx.skip();
+      const props = defaults({ blobMethod: { name: 'grid', params: {} }, blobShape: Sh8 });
+      expectCpuSurface(await compare(graphics, structure, props), 0.95);
+    } finally {
+      plugin.dispose();
+    }
+  });
 
   // its clustering's, fits' and field's passes timed in a group of their own, the marching cubes' in theirs; where the
   // device has timestamp queries (the timer's source)
@@ -349,6 +365,55 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
     } finally {
       setTimingMode(false);
       log.mockRestore();
+      plugin.dispose();
+    }
+  });
+
+  // radii and offset 0: blobs of one atom, or of collinear or coplanar atoms, have a zero semi-axis; the CPU's `q`
+  // there is not finite and they add nothing, the GPU's skip them too (no NaN in the field, no vertex of one)
+  it('leaves out blobs with a zero semi-axis, as the CPU', async () => {
+    const { plugin, graphics, structure } = await load1cbs();
+    try {
+      const size = { ...physicalSize(structure), size: () => 0 };
+      for (const blobShape of [{ name: 'ellipsoid', params: {} } as const, Sh4]) {
+        const props = defaults({ blobSize: 3, radiusOffset: 0, blobShape });
+        const c = await compare(graphics, structure, props, undefined, size);
+        expect(c.errors).toEqual([]);
+        const { vertices, vertexCount } = (await c.mesh.arena.read(graphics.compute!, c.mesh.vertexCount))!;
+        for (let i = 0; i < 4 * vertexCount; ++i) expect(Number.isFinite(vertices[i])).toBe(true);
+        // the ellipsoids' as the CPU's; spherical harmonics of radii 0 a few triangles apart: the CPU's radius table
+        // (rows by the blob's size), radii near the clamp making the density steep (the GPU's from the coefficients)
+        if (blobShape.name === 'ellipsoid') expect(c.gpuTriangles).toBe(c.cpuTriangles);
+      }
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  // the clustering's buffers (grown to the largest stack) released once no stack ran for a while, as scratch buffers
+  it('releases its clustering buffers once idle', async () => {
+    const { plugin, graphics, structure } = await load1cbs();
+    // the release armed after the extraction: faked from before it
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const compute = graphics.compute!;
+      const theme = { size: physicalSize(structure) } as Theme;
+      const mesh = await createStructureBlobSurfaceTextureMesh(
+        { runtime: SyncRuntimeContext, graphics },
+        structure,
+        theme,
+        defaults({}),
+      );
+      await mesh.arena.extracted;
+      await graphics.resources.pending.whenReady();
+      // the scratch buffers released first: what drops after is the clustering's
+      releaseScratchBuffers(compute);
+      const held = compute.getStorageBufferByteCount();
+      vi.advanceTimersByTime(ScratchIdleMs + 100);
+      // at least its atoms' (16 B each)
+      expect(held - compute.getStorageBufferByteCount()).toBeGreaterThanOrEqual(16 * structure.elementCount);
+    } finally {
+      vi.useRealTimers();
       plugin.dispose();
     }
   });
@@ -508,11 +573,14 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
       // batched at the scale of a few dozen groups and more
       expect(reason(unit, {}, 40)).toBeUndefined();
       expect(reason(unit, { tryUseGpu: false }, 40)).toMatch(/tryUseGpu/);
-      // spherical harmonics up to degree 6, regularized
+      // spherical harmonics up to the device's degree (6 at least), regularized
       expect(reason(unit, { blobShape: Sh6 }, 40)).toBeUndefined();
       const sh = (degree: number, regularization: number) =>
         ({ name: 'sphericalHarmonics', params: { degree, regularization } }) as const;
-      expect(reason(unit, { blobShape: sh(7, 0.05) }, 40)).toMatch(/degree past 6/);
+      const maxDegree = getBlobShMaxDegree(graphics.compute!);
+      expect(maxDegree).toBeGreaterThanOrEqual(6);
+      expect(reason(unit, { blobShape: sh(maxDegree, 0.05) }, 40)).toBeUndefined();
+      expect(reason(unit, { blobShape: sh(maxDegree + 1, 0.05) }, 40)).toMatch(`degree past ${maxDegree}`);
       expect(reason(unit, { blobShape: sh(4, 0) }, 40)).toMatch(/unregularized/);
       expect(reason(unit, { includeParent: true }, 40)).toMatch(/includeParent/);
       expect(getBlobSurfaceGpuFallbackReason(unit, props, undefined, 40)).toMatch(/no graphics/);

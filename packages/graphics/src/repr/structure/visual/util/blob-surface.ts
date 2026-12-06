@@ -137,22 +137,32 @@ export type BlobDensityData = BlobSurfaceData & { readonly maxAtomRadius: number
 const BlobOvershootPerSize = 0.2;
 
 /**
+ * Overlapping blobs counted by the bounding sphere's reach (`getBlobSurfaceBoundingSphere`): measured, about 5 near the
+ * surface of a large `radiusOffset`
+ */
+const BlobOverlapCount = 8;
+
+/**
  * The bounding sphere of a blob surface by its atoms' boundary `sphere` and the props alone, not its blobs, the same on
- * the CPU and the GPU: grown by the atoms' largest radius and `radiusOffset` (a blob's semi-axes add their mean), and
- * by the larger of the overshoot of blobs of a few atoms (`BlobOvershootPerSize`) and a cell of the grid at
- * `resolution` (the marching cubes' vertices). A heuristic: measured over 7 k surfaces (1crn to 4v6x and 3j3q, the
- * methods and shapes, `blobSize` 4 to 60, `smoothness` 1 to 3), one surface past it by 0.01 Å; a blob's largest
+ * the CPU and the GPU: grown by the atoms' largest radius and `radiusOffset` (a blob's semi-axes add their mean)
+ * times the reach of overlapping blobs, and by the larger of the overshoot of blobs of a few atoms
+ * (`BlobOvershootPerSize`) and a cell of the grid at `resolution` (the marching cubes' vertices). Each blob adds
+ * `exp(-smoothness q)` against the level `exp(-smoothness)`: where k overlap evenly, the surface is at
+ * `q = 1 + ln k / smoothness`, `sqrt(q)` times the semi-axes, 2 at most (the cutoff `q <= 4`). A heuristic: measured
+ * over 7 k surfaces (1crn to 4v6x and 3j3q, the methods and shapes, `blobSize` 4 to 60, `smoothness` 1 to 3), one
+ * past it by 0.01 Å, and `radiusOffset` 10 at `blobSize` 8 to 30, `smoothness` 1 to 3, inside; a blob's largest
  * semi-axis on top of the atoms' sphere instead counted a blob as large as its unit twice
  */
 export function getBlobSurfaceBoundingSphere(
   out: Sphere3D,
   sphere: Sphere3D,
   maxAtomRadius: number,
-  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset'>,
+  props: Pick<BlobDensityProps, 'blobSize' | 'radiusOffset' | 'smoothness'>,
   resolution: number,
 ) {
+  const reach = Math.min(2, Math.sqrt(1 + Math.log(BlobOverlapCount) / props.smoothness));
   const margin = Math.max(resolution, BlobOvershootPerSize * props.blobSize);
-  return Sphere3D.expand(out, sphere, maxAtomRadius + props.radiusOffset + margin);
+  return Sphere3D.expand(out, sphere, reach * (maxAtomRadius + props.radiusOffset) + margin);
 }
 
 /**

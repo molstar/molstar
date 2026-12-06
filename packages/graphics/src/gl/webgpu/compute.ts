@@ -652,6 +652,7 @@ export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContex
   const transient = createTransientRing(env);
   return {
     maxStorageBufferSize: Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize),
+    maxWorkgroupStorageSize: limits.maxComputeWorkgroupStorageSize,
     getStorageBufferByteCount: () => env.storageBufferBytes,
     isKernelSupported: (code, schema) =>
       getKernelSource(code) !== undefined &&

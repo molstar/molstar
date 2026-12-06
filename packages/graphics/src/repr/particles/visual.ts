@@ -170,6 +170,8 @@ export function ParticleVisual<G extends Geometry, P extends ParticleParams & Ge
 
   let geometry: G;
   let geometryVersion = -1;
+  /** destroyed: a geometry made after it (an update pending then) disposed, not taken */
+  let destroyed = false;
   let locationIt: LocationIterator;
   let positionIt: LocationIterator;
 
@@ -389,11 +391,15 @@ export function ParticleVisual<G extends Geometry, P extends ParticleParams & Ge
       prepareUpdate(theme, props, particleKey?.particles || currentParticles, ctx.graphics);
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newParticles, newTheme, newProps, geometry);
-        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) =>
-          update(g),
-        );
+        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
+          // its pages (a GPU surface's) returned, also where made into the geometry `destroy` disposed
+          if (destroyed) return dispose?.(g);
+          update(g);
+        });
       }
-      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => update());
+      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => {
+        if (!destroyed) update();
+      });
     },
     getLoci(pickingId: PickingId) {
       if (!renderObject) return EmptyLoci;
@@ -454,6 +460,7 @@ export function ParticleVisual<G extends Geometry, P extends ParticleParams & Ge
       Visual.setThemeStrength(renderObject, strength);
     },
     destroy() {
+      destroyed = true;
       dispose?.(geometry);
       if (renderObject) {
         renderObject.state.disposed = true;

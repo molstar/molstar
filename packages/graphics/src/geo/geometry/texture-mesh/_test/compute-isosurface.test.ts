@@ -80,7 +80,7 @@ function fakeExtractions(compute: ComputeContext, triangleCapacity = 1 << 20) {
     };
   };
   /** the count of the `i`th extraction, `missingPages` of its pages not available (`arenaFull`: for want of free pages) */
-  const resolve = async (i: number, drawn: number, missingPages = 0, arenaFull = false) => {
+  const resolve = async (i: number, drawn: number, missingPages = 0, arenaFull = false, inputIncomplete = false) => {
     const vertices = Math.ceil(drawn / 6);
     const pageBytes = IsosurfacePageSize * IsosurfaceVertexBytes;
     pending[i]({
@@ -91,6 +91,7 @@ function fakeExtractions(compute: ComputeContext, triangleCapacity = 1 << 20) {
       missingPages,
       pageBytes,
       arenaFull,
+      inputIncomplete,
     });
     // the readback's handling: reservations in turn (a promise chain) before an extraction again
     await setImmediate(); // node's: the fake timers below never hold it
@@ -228,6 +229,21 @@ describe('compute isosurface draws', () => {
     await vi.runAllTimersAsync();
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatch(/^Not enough GPU memory: 2 surfaces drawn incomplete/);
+  });
+
+  it('reports a surface whose field stays incomplete after the extractions again', async () => {
+    vi.useFakeTimers();
+    const graphics = fakeGraphics();
+    const reports: string[] = [];
+    graphics.resources.outOfMemory.subscribe((m) => reports.push(m));
+    const x = fakeExtractions(graphics.compute);
+    await computeTextureMeshIsosurface(graphics, x.extract, 1, Sphere3D(), undefined, 3000);
+    // its field short of a capacity each time: the first and two again
+    for (let i = 0; i < 3; ++i) await x.resolve(i, 2400, 0, false, true);
+    expect(x.calls()).toBe(3);
+    await vi.runAllTimersAsync();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatch(/^1 surface drawn incomplete: its field/);
   });
 
   it('draws an empty surface directly, with no vertices', async () => {

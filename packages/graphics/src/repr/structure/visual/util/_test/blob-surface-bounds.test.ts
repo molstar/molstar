@@ -88,8 +88,11 @@ describe('getBlobSurfaceBoundingSphere', () => {
     expect(mesh.vertexCount).toBeGreaterThan(0);
     expect(maxAtomRadius).toBe(1.7);
     expect(farthest(mesh, sphere)).toBeLessThanOrEqual(sphere.radius);
-    // the atoms' radius and a blob size's fifth past them, not the blob's semi-axis (about the ball's radius)
-    expect(sphere.radius - boundary.radius).toBeCloseTo(1.7 + 0.2 * 30, 5);
+    // the atoms' radius by the overlapping blobs' reach and a blob size's fifth past them, not the blob's semi-axis
+    // (about the ball's radius)
+    const { smoothness } = DefaultBlobDensityProps;
+    const reach = Math.min(2, Math.sqrt(1 + Math.log(8) / smoothness));
+    expect(sphere.radius - boundary.radius).toBeCloseTo(reach * 1.7 + 0.2 * 30, 5);
   });
 
   for (const [name, atoms, props] of [
@@ -103,6 +106,15 @@ describe('getBlobSurfaceBoundingSphere', () => {
       ball(300, Vec3.create(-20, 0, 0), ball(200, Vec3.create(25, 5, 0), [])),
       { blobMethod: Grid, blobSize: 10, radiusOffset: 3, smoothness: 3 },
     ],
+    // a large radius offset at a small blob size: overlapping blobs reach past each one's own extent
+    ...([1, 1.5] as const).map(
+      (smoothness) =>
+        [
+          `a large radius offset, smoothness ${smoothness}`,
+          ball(2000, Vec3(), []),
+          { blobMethod: Grid, blobSize: 8, radiusOffset: 10, smoothness },
+        ] as const,
+    ),
     // the measured worst: blobs of two atoms overshoot them (a semi-axis of sqrt(3) times their half-distance)
     [
       'a sparse unit of two-atom blobs, a fine grid',

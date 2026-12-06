@@ -220,50 +220,54 @@ export async function calcMolecularSurface(
   let segEndIv = new Int32Array(0);
   let segments = 0;
 
-  function pushSegment(st: number, en: number, sIv: number, eIv: number) {
-    segStart[segments] = st;
-    segEnd[segments] = en;
-    segStartIv[segments] = sIv;
-    segEndIv[segments] = eIv;
-    ++segments;
-  }
-
-  /** the segments sorted by start (all but the one or two appended are) and overlapping or touching ones merged */
-  function foldSegments() {
-    for (let i = 1; i < segments; ++i) {
-      const st = segStart[i],
-        en = segEnd[i],
-        sIv = segStartIv[i],
-        eIv = segEndIv[i];
-      let j = i;
-      while (j > 0 && segStart[j - 1] > st) {
-        segStart[j] = segStart[j - 1];
-        segEnd[j] = segEnd[j - 1];
-        segStartIv[j] = segStartIv[j - 1];
-        segEndIv[j] = segEndIv[j - 1];
-        --j;
+  /**
+   * `[st, en]` folded into the segments (sorted by start, overlapping or touching ones merged): placed after those of
+   * a smaller or equal start, merged with the one before where it reaches it and with those after it reaches, as a sort
+   * by start and a merge of all would (an end from the interval that reaches further, the earlier one's on a tie). A
+   * circle's segments are few: shifts, not a search
+   */
+  function insertSegment(st: number, en: number, sIv: number, eIv: number) {
+    let c = segments;
+    while (c > 0 && segStart[c - 1] > st) --c;
+    if (c > 0 && st <= segEnd[c - 1]) {
+      // into the one before
+      c -= 1;
+      if (en > segEnd[c]) {
+        segEnd[c] = en;
+        segEndIv[c] = eIv;
       }
-      segStart[j] = st;
-      segEnd[j] = en;
-      segStartIv[j] = sIv;
-      segEndIv[j] = eIv;
-    }
-    let w = 0;
-    for (let r = 0; r < segments; ++r) {
-      if (w > 0 && segStart[r] <= segEnd[w - 1]) {
-        if (segEnd[r] > segEnd[w - 1]) {
-          segEnd[w - 1] = segEnd[r];
-          segEndIv[w - 1] = segEndIv[r];
-        }
-      } else {
-        segStart[w] = segStart[r];
-        segEnd[w] = segEnd[r];
-        segStartIv[w] = segStartIv[r];
-        segEndIv[w] = segEndIv[r];
-        ++w;
+    } else {
+      for (let i = segments; i > c; --i) {
+        segStart[i] = segStart[i - 1];
+        segEnd[i] = segEnd[i - 1];
+        segStartIv[i] = segStartIv[i - 1];
+        segEndIv[i] = segEndIv[i - 1];
       }
+      segStart[c] = st;
+      segEnd[c] = en;
+      segStartIv[c] = sIv;
+      segEndIv[c] = eIv;
+      ++segments;
     }
-    segments = w;
+    // those after it reaches merged into it
+    let r = c + 1;
+    while (r < segments && segStart[r] <= segEnd[c]) {
+      if (segEnd[r] > segEnd[c]) {
+        segEnd[c] = segEnd[r];
+        segEndIv[c] = segEndIv[r];
+      }
+      ++r;
+    }
+    const removed = r - c - 1;
+    if (removed > 0) {
+      for (let i = c + 1; i + removed < segments; ++i) {
+        segStart[i] = segStart[i + removed];
+        segEnd[i] = segEnd[i + removed];
+        segStartIv[i] = segStartIv[i + removed];
+        segEndIv[i] = segEndIv[i + removed];
+      }
+      segments -= removed;
+    }
   }
   /** The intervals' ends as unit vectors in the circle's frame */
   let ivSx = new Float64Array(0);
@@ -506,11 +510,19 @@ export async function calcMolecularSurface(
     }
   }
 
-  /** The arcs found: a, b, idA, idB, start angle, span (sized by the atoms in `projectCircles`) */
-  let arcList = new Float64Array(0);
+  /**
+   * The arcs found: a, b, idA, idB (`arcIndices`), start angle, span (`arcAngles`; sized by the atoms in
+   * `projectCircles`). Indices apart from the angles: 32 B an arc, not 48 as all in f64
+   */
+  let arcIndices = new Int32Array(0);
+  let arcAngles = new Float64Array(0);
   let arcCount = 0;
-  /** The SAS intersection points found: direction in their circle's frame (x, y), a, b, k, idA, idB, idK */
-  let pointList = new Float64Array(0);
+  /**
+   * The SAS intersection points found: direction in their circle's frame (x, y: `pointDirs`), a, b, k, idA, idB, idK
+   * (`pointIndices`): 40 B a point, not 64
+   */
+  let pointIndices = new Int32Array(0);
+  let pointDirs = new Float64Array(0);
   let pointCount = 0;
   /**
    * Atoms with an exposed arc, and atoms with a circle (a neighbour neither inside nor holding them), by resolved index
@@ -520,37 +532,45 @@ export async function calcMolecularSurface(
   let hasCircle = new Uint8Array(0);
 
   function recordArc(a: number, b: number, idA: number, idB: number, t0: number, span: number) {
-    if (6 * (arcCount + 1) > arcList.length) {
-      const grown = new Float64Array(2 * arcList.length);
-      grown.set(arcList);
-      arcList = grown;
+    if (2 * (arcCount + 1) > arcAngles.length) {
+      const indices = new Int32Array(2 * arcIndices.length);
+      indices.set(arcIndices);
+      arcIndices = indices;
+      const angles = new Float64Array(2 * arcAngles.length);
+      angles.set(arcAngles);
+      arcAngles = angles;
     }
-    const o = 6 * arcCount++;
-    arcList[o] = a;
-    arcList[o + 1] = b;
-    arcList[o + 2] = idA;
-    arcList[o + 3] = idB;
-    arcList[o + 4] = t0;
-    arcList[o + 5] = span;
+    const o = 4 * arcCount;
+    arcIndices[o] = a;
+    arcIndices[o + 1] = b;
+    arcIndices[o + 2] = idA;
+    arcIndices[o + 3] = idB;
+    arcAngles[2 * arcCount] = t0;
+    arcAngles[2 * arcCount + 1] = span;
+    ++arcCount;
     exposed[a - indexBase] = 1;
     exposed[b - indexBase] = 1;
   }
 
   function recordPoint(dx: number, dy: number, a: number, b: number, k: number, idA: number, idB: number, idK: number) {
-    if (8 * (pointCount + 1) > pointList.length) {
-      const grown = new Float64Array(2 * pointList.length);
-      grown.set(pointList);
-      pointList = grown;
+    if (2 * (pointCount + 1) > pointDirs.length) {
+      const indices = new Int32Array(2 * pointIndices.length);
+      indices.set(pointIndices);
+      pointIndices = indices;
+      const dirs = new Float64Array(2 * pointDirs.length);
+      dirs.set(pointDirs);
+      pointDirs = dirs;
     }
-    const o = 8 * pointCount++;
-    pointList[o] = dx;
-    pointList[o + 1] = dy;
-    pointList[o + 2] = a;
-    pointList[o + 3] = b;
-    pointList[o + 4] = k;
-    pointList[o + 5] = idA;
-    pointList[o + 6] = idB;
-    pointList[o + 7] = idK;
+    const o = 6 * pointCount;
+    pointIndices[o] = a;
+    pointIndices[o + 1] = b;
+    pointIndices[o + 2] = k;
+    pointIndices[o + 3] = idA;
+    pointIndices[o + 4] = idB;
+    pointIndices[o + 5] = idK;
+    pointDirs[2 * pointCount] = dx;
+    pointDirs[2 * pointCount + 1] = dy;
+    ++pointCount;
   }
 
   function projectCirclesRange(begI: number, endI: number) {
@@ -984,13 +1004,12 @@ export async function calcMolecularSurface(
         // folded in, cut at 4
         const pe = ps + len;
         if (pe > 4) {
-          pushSegment(ps, 4, count, -1);
-          pushSegment(0, pe - 4, -1, count);
+          insertSegment(ps, 4, count, -1);
+          insertSegment(0, pe - 4, -1, count);
         } else {
-          pushSegment(ps, pe, count, count);
+          insertSegment(ps, pe, count, count);
         }
         ++count;
-        foldSegments();
         // covered all round: buried
         if (segments === 1 && segStart[0] <= 0 && segEnd[0] >= 4) {
           lastCover = j;
@@ -1037,8 +1056,11 @@ export async function calcMolecularSurface(
     exposed = new Uint8Array(OrderedSet.end(indices) - indexBase);
     hasCircle = new Uint8Array(OrderedSet.end(indices) - indexBase);
     // a few arcs and points an atom, grown as needed: a small unit's lists small
-    arcList = new Float64Array(6 * Math.min(1024, 8 * n + 8));
-    pointList = new Float64Array(8 * Math.min(1024, 8 * n + 8));
+    const listCapacity = Math.min(1024, 8 * n + 8);
+    arcIndices = new Int32Array(4 * listCapacity);
+    arcAngles = new Float64Array(2 * listCapacity);
+    pointIndices = new Int32Array(6 * listCapacity);
+    pointDirs = new Float64Array(2 * listCapacity);
     for (let i = 0; i < n; i += updateChunk) {
       projectCirclesRange(i, Math.min(i + updateChunk, n));
 
@@ -1055,22 +1077,23 @@ export async function calcMolecularSurface(
     for (let i = 0; i < total; i += chunk) {
       for (let j = i, jl = Math.min(total, i + chunk); j < jl; ++j) {
         if (j < arcCount) {
-          const o = 6 * j;
-          if (circleFrame(arcList[o], arcList[o + 1])) {
-            scatterArc(arcList[o + 4], arcList[o + 5], arcList[o + 2], arcList[o + 3]);
+          const o = 4 * j;
+          if (circleFrame(arcIndices[o], arcIndices[o + 1])) {
+            scatterArc(arcAngles[2 * j], arcAngles[2 * j + 1], arcIndices[o + 2], arcIndices[o + 3]);
           }
         } else {
-          const o = 8 * (j - arcCount);
-          if (circleFrame(pointList[o + 2], pointList[o + 3])) {
+          const p = j - arcCount;
+          const o = 6 * p;
+          if (circleFrame(pointIndices[o], pointIndices[o + 1])) {
             scatterVertex(
-              pointList[o],
-              pointList[o + 1],
-              pointList[o + 2],
-              pointList[o + 3],
-              pointList[o + 4],
-              pointList[o + 5],
-              pointList[o + 6],
-              pointList[o + 7],
+              pointDirs[2 * p],
+              pointDirs[2 * p + 1],
+              pointIndices[o],
+              pointIndices[o + 1],
+              pointIndices[o + 2],
+              pointIndices[o + 3],
+              pointIndices[o + 4],
+              pointIndices[o + 5],
             );
           }
         }
@@ -1270,12 +1293,12 @@ export async function calcMolecularSurface(
     // exposed arcs: the distance to the arc within the cylinder between the atoms' planes, beyond its span to the
     // nearer end (the in-arc test as `scatterArc`'s)
     for (let i = 0; i < arcCount; ++i) {
-      const o = 6 * i;
-      const a = arcList[o],
-        b = arcList[o + 1];
+      const o = 4 * i;
+      const a = arcIndices[o],
+        b = arcIndices[o + 1];
       if (!circleFrame(a, b)) continue;
-      const t0 = arcList[o + 4],
-        span = arcList[o + 5];
+      const t0 = arcAngles[2 * i],
+        span = arcAngles[2 * i + 1];
       const full = span >= TwoPi,
         small = span <= Math.PI;
       const s0x = Math.cos(t0),
@@ -1381,13 +1404,13 @@ export async function calcMolecularSurface(
     };
     const pointBallSq = (hi + boxR) * (hi + boxR);
     for (let i = 0; i < pointCount; ++i) {
-      const o = 8 * i;
-      const a = pointList[o + 2],
-        b = pointList[o + 3],
-        k = pointList[o + 4];
+      const o = 6 * i;
+      const a = pointIndices[o],
+        b = pointIndices[o + 1],
+        k = pointIndices[o + 2];
       if (!circleFrame(a, b)) continue;
-      const ct = pointList[o] * crc,
-        st = pointList[o + 1] * crc;
+      const ct = pointDirs[2 * i] * crc,
+        st = pointDirs[2 * i + 1] * crc;
       const vx = cmx + ct * c1x + st * c2x,
         vy = cmy + ct * c1y + st * c2y,
         vz = cmz + ct * c1z + st * c2z;

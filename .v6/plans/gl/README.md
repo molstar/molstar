@@ -264,6 +264,12 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   preset (an app adds its own), as an extension on the screen-effect API (time, pointer and camera inputs; GLSL on
   WebGL, WGSL on WebGPU), with generic additions in graphics: underlay effects, the pointer in `EffectView`, runtime
   programs with a compile status, and output-only frames that keep the scene's image and accumulation.
+- [idle-shader-precompile.md](idle-shader-precompile.md): planned: the likely next programs, pipelines and kernels
+  (the current props' toggles, layers of the drawn objects, representations not drawn yet, GPU surface kernels)
+  compiled in idle time, bounded, in a background lane that never holds a frame and yields to what frames need.
+- [gpu-surfaces-review.md](gpu-surfaces-review.md): done: follow-ups from the review of the GPU surfaces (a
+  molecular surface too large for the GPU left empty, the blob bounding sphere by smoothness, the blob GPU buffers and
+  limits, incomplete fields reported, NaN blobs, a destroyed visual's pending geometry, CPU time and memory).
 - [material-layers.md](material-layers.md): planned (from modular-passes): material layers as registered kinds (a
   `LayerKind` descriptor, the schema cells, accessors and `Visual.setLayer` generated from it) replacing the per-layer
   API across graphics, repr, the plugin, MVS and Prism; then transmission per group as a kind.
@@ -278,7 +284,7 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [gpu-molecular-surface.md](gpu-molecular-surface.md): in progress (the exact SES field on the CPU done, replacing the sampled one): the SES as an exact field on the GPU (Quan & Stamm: the distance to the SAS's complement from faces, edges and vertices; SAS circles and vertices built by compute kernels as in Plateau-Holleville et al. 2024) into the compute marching cubes; the molecular skin surface by a per-voxel convex QP without a Delaunay complex; an exact CPU field as fallback and reference.
 
 - [gpu-blob-surface.md](gpu-blob-surface.md): done: blob surfaces on WebGPU: the grouping (grid seeds, Lloyd passes,
-  `emeans`), the ellipsoid and spherical-harmonics fits (up to degree 6), the field in bricks and the compute marching
+  `emeans`), the ellipsoid and spherical-harmonics fits (up to the device's degree: 6 to 10), the field in bricks and the compute marching
   cubes, nothing read back; units batched, the grid kept across changes of the props. 3j3q a unit each: 205 ms against
   0.55 s on the CPU, spherical harmonics of degree 6 0.37 s against 2.92 s (the CPU's own 4.15 s to 2.92 s, the NPC's
   21.8 s to 10.1 s); the NPC's small units stay on the CPU.

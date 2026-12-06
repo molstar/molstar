@@ -170,6 +170,8 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
 
   let geometry: G;
   let geometryVersion = -1;
+  /** destroyed: a geometry made after it (an update pending then) disposed, not taken */
+  let destroyed = false;
   let locationIt: LocationIterator;
   let positionIt: LocationIterator;
 
@@ -394,11 +396,14 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newStructure, newTheme, newProps, geometry);
         return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
+          // its pages (a GPU surface's) returned, also where made into the geometry `destroy` disposed
+          if (destroyed) return dispose?.(g);
           update(g);
           finalize(ctx);
         });
       }
       return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => {
+        if (destroyed) return;
         update();
         finalize(ctx);
       });
@@ -466,6 +471,7 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
       Visual.setThemeStrength(renderObject, strength);
     },
     destroy() {
+      destroyed = true;
       dispose?.(geometry);
       if (renderObject) {
         releaseGpuMeshVertices(renderObject.values);
