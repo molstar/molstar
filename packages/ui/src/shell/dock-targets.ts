@@ -340,8 +340,12 @@ export function dockTargets(
   edgeZones();
   contentZones();
   if (boxes.avoid)
-    clearGuides(zones, boxes.avoid, boxes.shell, (o) =>
-      o === 'content' ? boxes.content : boxes.groups.find((g) => g.id === o)?.box,
+    clearGuides(
+      zones,
+      boxes.avoid,
+      boxes.shell,
+      (o) => (o === 'content' ? boxes.content : boxes.groups.find((g) => g.id === o)?.box),
+      (x, y) => compassAt(zones, x, y),
     );
   return zones;
 

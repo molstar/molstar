@@ -40,3 +40,20 @@ describe('clearShift', () => {
     expect(clearShift([R(0, 0, 32, 32)], [R(-10, -10, 900, 700)], Area)).toBeUndefined();
   });
 });
+
+describe('clearShift: past several controls', () => {
+  it('three chips 8 px apart in a row: past the last one, not onto the next', () => {
+    const chips = [R(300, 556, 60, 36), R(368, 556, 60, 36), R(436, 556, 60, 36)];
+    const guide = R(384, 560, 32, 32);
+    const s = clearShift([guide], chips, R(0, 0, 1000, 600), 'x')!;
+    expect(s).toBeDefined();
+    const g = R(guide.x + s.dx, guide.y, 32, 32);
+    for (const c of chips) expect(g.x + 32 <= c.x - ClearGapPx || g.x >= c.x + c.width + ClearGapPx).toBe(true);
+  });
+
+  it('both axes together: a corner that only a diagonal shift clears', () => {
+    const wall = [R(100, 100, 100, 20), R(100, 124, 20, 100)];
+    const s = clearShift([R(110, 110, 32, 32)], wall, R(0, 0, 400, 400))!;
+    expect(s).toBeDefined();
+  });
+});
