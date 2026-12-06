@@ -21,6 +21,7 @@ import {
   rememberFocus,
   Show,
   trapTab,
+  watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { type ViewRef } from './layout.js';
@@ -112,6 +113,26 @@ export function KeptFrame(props: {
       body={body}
     />
   );
+}
+
+/**
+ * A `returnFocus` whose place is drawn only after the part hides (dom §7: a folded band's button, the controls' toggle):
+ * the focus goes to the part's nearest focusable ancestor meanwhile, then, once `source` changes, to `target()`.
+ */
+export function focusOnceDrawn(
+  source: ReadonlyState<unknown>,
+  target: () => HTMLElement | null | undefined,
+): () => undefined {
+  let pending = false;
+  watch([source], () => {
+    if (!pending) return;
+    pending = false;
+    target()?.focus({ preventScroll: true });
+  });
+  return () => {
+    pending = true;
+    return undefined;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -34,7 +34,7 @@ import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-
 import { relayHover } from '../stage/hover-label.js';
 import { UnmeasuredArea } from './shell-types.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
-import { KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
 import type { ViewBodies } from './view-bodies.js';
 
@@ -193,8 +193,6 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const mode = derive(box, (b) => b?.mode ?? 'over');
   const title = shell.paneTitle(ref);
   const shown = new State(false);
-  // The focus that was in its body as it folded: given to its folded button when the corner stack has drawn it.
-  let toFolded = false;
   // where its fold and menu sit: the view's offset from the band's end corner (shell §2.1, Bands)
   const endAt = shell.view(ref)?.band?.end;
   const el = (
@@ -211,12 +209,15 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
           placement="band"
           head="none"
           open={derive(box, (b) => !!b)}
-          // folded with the focus in it: to its folded button (dom §7), once the corner stack draws it (below; it is
-          // drawn after the body hides, the focus on the nearest focusable ancestor meanwhile)
-          returnFocus={() => {
-            toFolded = true;
-            return undefined;
-          }}
+          // folded with the focus in it (dom §7): to its folded button once drawn, wherever its stack is (the app's place
+          // too), else its stack's "N more" it is behind; with no stack (a pane maximized over the content), the main area
+          returnFocus={focusOnceDrawn(box, () => {
+            const root = el.getRootNode() as ParentNode;
+            return box.value
+              ? null
+              : (root.querySelector<HTMLElement>(`[data-band-ref="${CSS.escape(ref)}"] button`) ??
+                  root.querySelector<HTMLElement>('[data-band-stack] [aria-expanded]'));
+          })}
         />
       </div>
       <Show when={derive(mode, (m) => m === 'over')}>
@@ -226,14 +227,6 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       <BandEnd shell={shell} ref={ref} box={box} shown={shown} />
     </section>
   ) as HTMLElement;
-  watch([box], () => {
-    if (!toFolded) return;
-    toFolded = false;
-    if (!box.value)
-      el.closest('[data-msui-shell]')
-        ?.querySelector<HTMLElement>(`[data-band-ref="${CSS.escape(ref)}"] button`)
-        ?.focus({ preventScroll: true });
-  });
   // Hover from a band (shell §2.1, Bands; stage §2, the relay): the pointer over it drives the content's stage's hover
   // label, as the content's own hover does; the stage found as the pointer comes (it is the app's, made after the shell)
   let relay: { stage: Element; stop: () => void } | undefined;

@@ -21,35 +21,57 @@ afterEach(() => {
   m = undefined;
 });
 
-it('a key in a band’s body folds it: the focus on its folded button (dom §7)', () => {
+/** Bands along the top whose bodies' Escape folds them; `track` among them. */
+function mountBands(refs: string[]) {
   let shell!: ShellModel;
   m = mountShell(
-    [
-      probeView('track', {
-        region: { size: 60 },
+    refs.map((id) =>
+      probeView(id, {
+        region: { size: 40 },
         moves: true,
         // A view whose own key folds its band (an app's "Done").
         render: domView(() => (
           <button
             type="button"
-            data-done=""
-            onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && shell.bands.fold('track', true)}
+            data-done={id}
+            onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && shell.bands.fold(id, true)}
           >
             Done
           </button>
         )),
       }),
-    ],
+    ),
     { moves: 'all' },
   );
   shell = m.shell;
   shell.setArea(800, 400);
-  shell.place('track', 'band', 'top');
+  for (const id of refs) shell.place(id, 'band', 'top');
   flush();
-  const done = m.q<HTMLElement>('[data-done]')!;
+  return m;
+}
+
+const foldByKey = (m: Mounted, id: string) => {
+  const done = m.q<HTMLElement>(`[data-done="${id}"]`)!;
   done.focus();
   key(done, 'Escape');
+};
+
+it('a key in a band’s body folds it: the focus on its folded button (dom §7)', () => {
+  const m = mountBands(['track']);
+  foldByKey(m, 'track');
   const folded = m.q<HTMLElement>('[data-band-fold="unfold"][data-band-ref="track"] button');
   expect(folded).not.toBeNull();
   expect(document.activeElement).toBe(folded);
+});
+
+it('its folded button behind the stack’s “N more”: the focus on “N more”, never an ancestor (dom §7)', () => {
+  const m = mountBands(['a', 'b', 'track']);
+  m.shell.bands.fold('a', true);
+  m.shell.bands.fold('b', true);
+  flush();
+  foldByKey(m, 'track');
+  expect(m.q('[data-band-ref="track"]')).toBeNull();
+  const more = m.q<HTMLElement>('[data-band-stack] [aria-expanded]');
+  expect(more).not.toBeNull();
+  expect(document.activeElement).toBe(more);
 });
