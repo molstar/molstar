@@ -35,6 +35,8 @@ function element(key?: string) {
     querySelector: () => null,
     getAttribute: () => null,
     contains: () => false,
+    // a row leaving (the tree disposed) asks where the focus is: nowhere here
+    getRootNode: () => ({ activeElement: null }),
     focus: () => {
       el.focused++;
     },
