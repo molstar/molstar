@@ -90,6 +90,18 @@ describe('VirtualList selection', () => {
     t.dispose();
   });
 
+  it("a Shift press on a row selects no text (the browser's extend of the text selection not done); a plain one does", () => {
+    const t = mount();
+    const down = (k: string, init: MouseEventInit = {}) => {
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...init });
+      (t.row(k).querySelector('[data-tip-part]') ?? t.row(k)).dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(down('a')).toBe(false);
+    expect(down('c', { shiftKey: true })).toBe(true);
+    t.dispose();
+  });
+
   it('Mod+A selects the shown rows; Escape clears, then goes on', () => {
     const t = mount();
     expect(t.key({ key: 'a', ctrlKey: true }).defaultPrevented).toBe(true);

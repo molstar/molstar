@@ -192,7 +192,13 @@ export function VirtualList<T, K = unknown>(props: {
         style={{ transform: derive(range, (r) => `translateY(${r.first * r.rh}px)`) }}
         ref={(el: HTMLElement) => {
           windowEl = el;
-          if (selection) on<MouseEvent>(el, 'click', press(el));
+          if (selection) {
+            on<MouseEvent>(el, 'click', press(el));
+            // a Shift press extends the selection, not the page's text (selection §1): no text selected on its rows
+            on<MouseEvent>(el, 'mousedown', (e) => {
+              if (e.shiftKey && e.button === 0) e.preventDefault();
+            });
+          }
           // The rows' height: the window's over the rows made (not the rows planned: `For` time-slices new rows, and
           // a window with fewer than planned would read short), from the observer's entry (after layout, nothing read).
           observeResize(el, (entries) => {
