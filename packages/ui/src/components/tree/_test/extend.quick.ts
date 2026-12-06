@@ -104,6 +104,8 @@ it('Shift+↓ on a tree, its frame included', ({ task }) => {
     const at = i & 1;
     e.key = at ? 'ArrowUp' : 'ArrowDown';
     e.target = rows[at];
+    // a new key each step (a key taken is left: `defaultPrevented`)
+    e.defaultPrevented = false;
     capture(e);
     bubble(e);
     tick?.(0);
