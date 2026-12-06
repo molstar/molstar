@@ -162,4 +162,15 @@ describe('Tree drawing', () => {
     expect(t.tree.hasAttribute('data-pressed')).toBe(true);
     t.dispose();
   });
+  it('a press released outside the tree ends there: a later Tab rings the last member, the ring shown', () => {
+    const t = mount(['d']);
+    t.before.focus();
+    // pressed in the tree, released outside it, no focus moved
+    t.tree.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    t.tree.focus();
+    expect(t.focused()).toBe('d');
+    expect(t.tree.hasAttribute('data-pressed')).toBe(false);
+    t.dispose();
+  });
 });

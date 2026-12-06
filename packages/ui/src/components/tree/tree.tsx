@@ -640,11 +640,15 @@ export function Tree<R>(props: TreeProps<R>) {
           e.stopPropagation();
         });
         on(el, 'pointerdown', press);
-        on(el, 'pointerup', () => {
+        // a press ends wherever it is released (outside the tree too), or when the focus leaves the tree: a later Tab
+        // is a Tab again
+        const released = () => {
           pressing = false;
-        });
-        on(el, 'pointercancel', () => {
-          pressing = false;
+        };
+        on(el.ownerDocument, 'pointerup', released, { capture: true });
+        on(el.ownerDocument, 'pointercancel', released, { capture: true });
+        on<FocusEvent>(el, 'focusout', (e) => {
+          if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
         });
         on(el, 'focusin', enter);
         if (props.hovered) {
