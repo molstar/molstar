@@ -184,3 +184,6 @@ Seq\*'s menus and keys.
 
 ROWS, LEGEND and LIST after Gate 0; TREE, PLAYBACK and FORMS after GATE 1; DOM, CARRIED after stage 2's merges; WORDS
 after stage 3's; FIXES after GATE 2.
+
+Re-planned 2026-12-06: Gate 0 agreed, its nine questions as recommended (the authors: "Yes, as recommended"); the
+allocation guard's exit cut (question 7); C2's, C4's, C11's and C13's adoption filed in Struct\*'s TODO (question 3).

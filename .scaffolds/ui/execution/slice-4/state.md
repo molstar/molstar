@@ -4,19 +4,19 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. The plan is drafted; Gate 0 asked.
+slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. Gate 0 agreed (2026-12-06, as recommended).
 
 ## In progress
 
-- Gate 0: nine questions (`plan.md`).
+- ROWS, LEGEND and LIST side by side.
 
 ## Next
 
-1. Gate 0's answers into the plan; ROWS, LEGEND and LIST's briefs; their lanes.
+1. Review and merge ROWS, LEGEND and LIST; GATE 1 on LEGEND's and LIST's API; TREE, PLAYBACK and FORMS.
 
 ## Blockers and open questions
 
-- Gate 0.
+- None.
 
 ## Verify
 

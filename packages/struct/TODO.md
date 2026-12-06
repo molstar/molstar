@@ -149,3 +149,7 @@
   menu's title words ("ASP 194 label 173 Chain A …"), the command search's matches on scattered letters ("color" finding
   "Build a chemical component's …"), a scene node's Focus (Polymer zooming deep, Cartoon with none): for the authors.
   `scene-view-actions` › the inspector's representative saw 3 renders for 1 once in a full quick run: watched.
+- **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
+  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
+  opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
+  (`markChanged`, a dot on a view's rail button while something changed out of sight).

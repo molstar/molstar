@@ -1,7 +1,7 @@
 # Checklist: slice-4
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its nine questions answered
+- [x] GATE 0: the plan agreed, its nine questions answered (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended")
 
 <!-- Stage 1: the new APIs and the rows -->
 - [ ] **ROWS** (`briefs/rows.md`, strong) C1 cut text in the rows, the toolbar, the selection bar; C7 `data-*`; C12 `Meter`, a toolbar's caption and badge, `StepCard`'s `textSize`
@@ -16,7 +16,7 @@
 
 <!-- Stage 3: the runtime and the carried items -->
 - [ ] **DOM** (`briefs/dom.md`, strong) C10 `Kept`, the shell's frames on it; C13 `markChanged`
-- [ ] **CARRIED** (`briefs/carried.md`, fast) C9 reproduced first; the announcement test on fake timers; Gate 0 question 7
+- [ ] **CARRIED** (`briefs/carried.md`, fast) C9 reproduced first; the announcement test on fake timers
 
 <!-- Stage 4: the words -->
 - [ ] **WORDS** (`briefs/words.md`, fast) C14 the specs' examples generic; the status line's app words

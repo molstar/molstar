@@ -9,6 +9,8 @@
   waits 0.8 s on real time: CARRIED, fake timers.
 - From slice-3: app words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues",
   `Cancel Loading 1tqn`): WORDS.
-- From slice-2 and slice-3: the allocation guard exiting 0 on a row moved within its tolerance: Gate 0 question 7.
 
 ## Fixed
+
+- The allocation guard's exit on a row moved within its tolerance (carried from slice-2): cut by the authors, 2026-12-06
+  (Gate 0 question 7: "Yes, as recommended"); the lanes name every moved row.
