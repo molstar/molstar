@@ -104,8 +104,9 @@ export interface ToolbarItem {
    */
   menu?: readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
   /**
-   * A small icon on the button's corner, in the button's color: a setting the button works at (the picking level on a
-   * select button). On a button with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's
+   * A small icon on the corner of the button's icon, in the button's color: a setting the button works at (a level a
+   * mode works at); with a `caption` too, the caption stays clear of it and the button stays one item (one stop of the
+   * toolbar's Tab, its `title` its one accessible name, the caption and the badge hidden from a reader). On a button with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's
    * does, a mouse click on it runs the button's action (the menu opens on hover).
    */
   badge?: IconRef | ReadonlyState<IconRef | undefined>;
@@ -361,7 +362,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const visible = isState(item.visible) ? (item.visible as ReadonlyState<boolean>) : undefined;
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
   // The icon: fixed, or the face's (replaced when its name changes).
-  const slot = (<span class={classes.face}>{face ? null : <Icon name={item.icon} />}</span>) as HTMLElement;
+  const slot = (<span class={classes.glyph}>{face ? null : <Icon name={item.icon} />}</span>) as HTMLElement;
   let shownIcon: IconRef | undefined;
   // A press held on a button with an action and a menu opens the menu; the click that ends it then does not run.
   let held = false;
@@ -455,13 +456,17 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           : undefined
       }
     >
-      {slot}
+      {/* the badge on the icon's corner, so a caption beside or under the icon stays clear of it: one item */}
+      <span class={classes.face}>
+        {slot}
+        {badgeSlot ?? null}
+      </span>
       {item.caption ? (
         <span class={classes.caption} aria-hidden="true" data-tip-part="">
           {item.caption}
         </span>
       ) : null}
-      {badgeSlot ?? (hasMenu ? <span class={classes.mark} data-toolbar-mark="" aria-hidden="true" /> : null)}
+      {!badgeSlot && hasMenu ? <span class={classes.mark} data-toolbar-mark="" aria-hidden="true" /> : null}
     </button>
   ) as HTMLButtonElement;
   ctx.items.set(button, item);

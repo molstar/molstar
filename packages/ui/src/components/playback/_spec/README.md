@@ -64,8 +64,10 @@ story's scenes, a structure's models, a spin) is the app's.
   §8.3). **Its slots**: `step`, the host's row in place of the controls under the title (a playback bar, `inline`), at
   the card's inset; `footer`, the host's row under the description (an audio bar), a hairline above it, never in the
   text; `title: false` leaves the title to the frame around it (a shell card's header says the step) and the heading
-  rule then is the frame's. `maxImageHeight` bounds the description's images (Markdown §4). Why slots: a story card
-  holds the app's bar and player, and the card keeps its order (title, step row, text, footer) for every host.
+  rule then is the frame's. `maxImageHeight` bounds the description's images (Markdown §4). `textSize` is the
+  description's: `sm`, the UI's 12/16 (default), or `md`, reading text at 14/20 for a card read for itself, markdown
+  (its `size`) and plain text alike (styles §10, small parts). Why slots: a story card holds the app's bar and player,
+  and the card keeps its order (title, step row, text, footer) for every host.
 - **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
   of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never

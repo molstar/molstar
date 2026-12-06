@@ -863,3 +863,61 @@ describe('a press on a submenu row (as a context menu’s flyout)', () => {
     }
   });
 });
+
+describe('Toolbar: a caption and a badge as one item', () => {
+  for (const captions of ['beside', 'below'] as const) {
+    it(`${captions}: one button, one Tab stop, its title its one name; the badge on the icon's corner, clear of the caption`, () => {
+      const t = mount({
+        captions,
+        groups: [
+          {
+            id: 'g',
+            items: [
+              { id: 'pick', icon: 'mouse-pointer-2', title: 'Pick', caption: '12 picked', badge: 'box', run: vi.fn() },
+              { id: 'next', icon: 'rotate-3d', title: 'Next', run: vi.fn() },
+            ],
+          },
+        ],
+      });
+      flush();
+      const [pick, next] = t.buttons();
+      // one item: the caption and the badge are parts of the button, hidden from a reader; the title names it
+      expect(t.buttons()).toHaveLength(2);
+      expect(pick.getAttribute('aria-label')).toBe('Pick');
+      const caption = pick.querySelector<HTMLElement>('.msui-toolbar-caption')!;
+      const badge = pick.querySelector<HTMLElement>('[data-toolbar-badge]')!;
+      expect(caption.textContent).toBe('12 picked');
+      expect(caption.getAttribute('aria-hidden')).toBe('true');
+      expect(badge.getAttribute('aria-hidden')).toBe('true');
+      expect(badge.querySelector('svg')).not.toBeNull();
+      // nothing in it takes the focus of its own
+      expect(pick.querySelectorAll('button, [tabindex]')).toHaveLength(0);
+      // one Tab stop: the toolbar's roving one, the arrows to the next item, not into a part
+      expect(t.buttons().filter((b) => b.tabIndex === 0)).toEqual([pick]);
+      pick.focus();
+      key(pick, 'ArrowRight');
+      expect(document.activeElement).toBe(next);
+      // the badge sits on the icon's corner (in the icon's box), the caption after the icon, outside it
+      const face = badge.parentElement!;
+      expect(face.className).toBe('msui-toolbar-face');
+      expect(face.contains(caption)).toBe(false);
+      expect(face.querySelector('.msui-toolbar-glyph svg')).not.toBeNull();
+      t.dispose();
+    });
+  }
+
+  it('its face changing keeps the badge (the icon is replaced, not the badge)', () => {
+    const face = new State<ToolbarFace>({ icon: 'rotate-3d', title: 'Rotate' });
+    const t = mount({
+      groups: [{ id: 'g', items: [{ id: 'a', icon: 'rotate-3d', title: 'Rotate', face, badge: 'box', caption: 'x' }] }],
+    });
+    flush();
+    face.set({ icon: 'mouse-pointer-2', title: 'Pick' });
+    flush();
+    const [a] = t.buttons();
+    expect(a.getAttribute('aria-label')).toBe('Pick');
+    expect(a.querySelector('[data-toolbar-badge] svg')).not.toBeNull();
+    expect(a.querySelectorAll('.msui-toolbar-glyph svg')).toHaveLength(1);
+    t.dispose();
+  });
+});

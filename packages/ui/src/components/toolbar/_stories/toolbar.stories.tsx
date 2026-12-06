@@ -409,3 +409,45 @@ export const Pill: StoryObj = {
       </ThemePair>
     )),
 };
+
+/**
+ * A caption and a badge as one item: the badge on the icon's corner, the caption beside it (a row) or under it (a
+ * column), clear of the badge. One Tab stop, the title its name; a caption past 240px fades and the button's tip says
+ * it whole before the title. Light and dark.
+ */
+export const CaptionAndBadge: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => {
+          const groups = (long: boolean): ToolbarGroup[] => [
+            {
+              id: 'g',
+              label: 'Pick',
+              items: [
+                {
+                  id: 'pick',
+                  icon: 'mouse-pointer-click',
+                  title: 'Pick',
+                  caption: long ? '12 picked across three long-named groups of items' : '12 picked',
+                  badge: 'box',
+                  run() {},
+                },
+                { id: 'spin', icon: 'rotate-3d', title: 'Spin', run() {} },
+              ],
+            },
+          ];
+          return (
+            <div
+              ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+              style="display: grid; gap: var(--msui-space-3); justify-items: start;"
+            >
+              <Toolbar groups={groups(false)} aria-label="Beside" />
+              <Toolbar groups={groups(true)} aria-label="Beside, long" />
+              <Toolbar groups={groups(false)} orientation="vertical" aria-label="Below" />
+            </div>
+          );
+        }}
+      </ThemePair>
+    )),
+};
