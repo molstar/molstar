@@ -12,7 +12,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
 | `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
-| `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                                                                                                          |
+| `layout.ts`         | `PanePlaces`: the panes' places and the kept layout, the shell's `keepLayout` over `layoutStore` (Layout)                                                                                                               |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
 | `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                               |
@@ -155,7 +155,7 @@ are `config.<area>.<item>` (plugin › Configuration).
   while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its
   id is in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
   `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
-  over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating` (420 × 480, 12 px in),
+  over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`), `stagePane.floating` (420 × 480, 12 px in),
   drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
   shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
   panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
@@ -171,14 +171,14 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
-- **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
-  plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
-  before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
-  session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
-  from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
-  `settings.set` into other tests' recorded runs on a slow machine. Not the shell's `keepLayout` (ui shell §2,
-  Persistence) while that one runs on its own timer: the viewer's write runs on `StructViewerOptions.timers`. A new
-  floating pane's corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **The kept layout** (`PanePlaces`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
+  plugin's `layout` store (`layoutStore`): the shell's `save()` and each pane's place (docked or floating, its box),
+  written by `settings.set` the keeper's 150 ms after the last layout write, on `StructViewerOptions.timers`; read back
+  at creation (restored before the parts register, so they land where the person left them). Embedded keeps nothing
+  (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what
+  waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
+  outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
+  corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
 
 ## Places
 

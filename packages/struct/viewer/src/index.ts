@@ -15,7 +15,7 @@ export {
   type ViewCommandHost,
 } from './commands.js';
 export { type EngineXr, type ViewerXr, withXr, XrPort } from './xr.js';
-export { LayoutKeeper, type PanePlace } from './layout.js';
+export { layoutStore, type PanePlace, PanePlaces, type PanePlacesOptions } from './layout.js';
 export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
 export { composePlaces, menuRows, partIdsOf, placeEntries, type ResolvedPlaces, resolvePlaces } from './places.js';
 export {

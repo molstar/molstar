@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The kept layout (viewer › Layout): the shell's layout and each stage pane's place (docked or
-// floating, and its floating box) in the plugin's `layout` store, written by `settings.set` a moment after the person
-// stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
-// snapshot; an embedded viewer keeps nothing (F-SHELL-10).
+// The kept layout (viewer › Layout): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
+// plugin's `layout` store: the shell's layout and each stage pane's place (docked or floating, and its floating box),
+// written by `settings.set` the keeper's debounce after the last layout write (on the viewer's timers), read back when
+// the viewer is made. Never in a session or a snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
 import {
   type AreaCorner,
@@ -17,6 +17,7 @@ import {
   findView,
   freeCorner,
 } from '@molstar/ui/shell/layout';
+import { type LayoutKeeper, type LayoutPort, keepLayout, type KeepTimers } from '@molstar/ui/shell/keep';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import { UnmeasuredArea } from '@molstar/ui/shell/shell-types';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -34,49 +35,74 @@ interface Kept {
   readonly panes?: Readonly<Record<string, PanePlace>>;
 }
 
-export const LayoutDebounceMs = 150;
-
-export interface LayoutKeeperOptions {
+export interface PanePlacesOptions {
   /** Keep nothing (embedded). */
   readonly ephemeral?: boolean;
   readonly floating?: { readonly width: number; readonly height: number; readonly inset: number };
-  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  /** The timers the keeper's debounce runs on (a test's fake ones; default the global ones). */
+  readonly timers?: KeepTimers;
   /** The stage's corners something already shows in (the legends' top right, viewer › Stage). */
   readonly occupied?: () => readonly AreaCorner[];
   /** Px the bands over the canvas take at the main area's top (viewer › Stage, Bands): a pane opens below them. */
   readonly top?: () => number;
 }
 
-/** Reads the kept layout into the shell, writes the shell's and the panes' back; pops panes out and docks them. */
-export class LayoutKeeper {
-  readonly #plugin: StructPlugin;
-  readonly #shell: ShellModel;
-  readonly #options: LayoutKeeperOptions;
-  readonly #panes = new Map<string, PanePlace>();
-  readonly #stop: () => void;
-  #timer: unknown;
-  #restoring = false;
+/**
+ * The port of the `layout` store (ui shell §2, Persistence: the keeper): the shell's layout read from its `shell`,
+ * written with the panes' places beside it as the person's `settings.set` (theme, playback and the rest kept).
+ */
+export function layoutStore(plugin: StructPlugin, panes: () => Readonly<Record<string, PanePlace>>): LayoutPort {
+  return {
+    read: () => (plugin.models.settings.group('layout').value as Kept).shell,
+    async write(shell) {
+      const values: Kept = { shell, panes: panes() };
+      await plugin.commands.run('settings.set', { area: 'layout', values }, { origin: 'person' });
+    },
+  };
+}
 
-  constructor(plugin: StructPlugin, shell: ShellModel, options: LayoutKeeperOptions = {}) {
-    this.#plugin = plugin;
+/**
+ * The stage panes' places and the kept layout: the shell's keeper over the `layout` store (restored when made, before
+ * the views register), each pane's place written beside it; pops panes out and docks them.
+ */
+export class PanePlaces {
+  readonly #shell: ShellModel;
+  readonly #options: PanePlacesOptions;
+  readonly #panes = new Map<string, PanePlace>();
+  readonly #keeper: LayoutKeeper | undefined;
+  readonly #stop: () => void;
+
+  constructor(plugin: StructPlugin, shell: ShellModel, options: PanePlacesOptions = {}) {
     this.#shell = shell;
     this.#options = options;
-    const kept = this.#kept();
+    const kept = plugin.models.settings.group('layout').value as Kept;
     for (const [id, p] of Object.entries(kept.panes ?? {})) this.#panes.set(id, p);
-    if (!options.ephemeral && kept.shell !== undefined) {
-      this.#restoring = true;
-      shell.restore(kept.shell);
-      this.#restoring = false;
-    }
+    this.#keeper = options.ephemeral
+      ? undefined
+      : keepLayout(
+          shell,
+          layoutStore(plugin, () => this.#places()),
+          options.timers ? { timers: options.timers } : {},
+        );
     const sub = shell.layout.subscribe((l) => {
       this.#afterReset(l);
-      this.#changed();
+      this.#follow(l);
     });
     this.#stop = () => sub.unsubscribe();
   }
 
-  #kept(): Kept {
-    return this.#plugin.models.settings.group('layout').value as Kept;
+  /** A floating pane's box follows the person's moves of its window (kept when it docks). */
+  #follow(l: ShellLayout): void {
+    for (const w of l.windows) {
+      for (const ref of w.group.views)
+        if (this.#panes.get(ref)?.floating) this.#panes.set(ref, { floating: true, rect: w.rect });
+    }
+  }
+
+  /** The panes' places as written. */
+  #places(): Readonly<Record<string, PanePlace>> {
+    this.#follow(this.#shell.layout.value);
+    return Object.fromEntries(this.#panes);
   }
 
   /** A pane's kept place, if any. */
@@ -94,7 +120,6 @@ export class LayoutKeeper {
     // one move (the shell's `move`): out of the panel or its last window into a window at its box
     if (this.#shell.move(id, { kind: 'float', rect })) this.#shell.show(id);
     this.#panes.set(id, { floating: true, rect });
-    this.#changed();
   }
 
   /** A new pane's box: in a free corner of the canvas below the bands over it (their divider never over the pane). */
@@ -134,7 +159,6 @@ export class LayoutKeeper {
     this.#shell.dock(id);
     this.#shell.show(id);
     this.#panes.set(id, { floating: false, ...(this.#panes.get(id)?.rect ? { rect: this.#panes.get(id)!.rect } : {}) });
-    this.#changed();
   }
 
   /** Opens a pane where the person left it. */
@@ -147,12 +171,11 @@ export class LayoutKeeper {
   /**
    * Every pane's kept place forgotten (each opens at the spec's place again): a reset of the layout (`view.reset-layout`)
    * that ran. Kept aside until the next layout change: the layout back at `before` (the reset undone) brings them back,
-   * any other change drops them.
+   * any other change drops them. The reset's layout write has the keeper's write waiting: the places go with it.
    */
   forget(before: ShellLayout): void {
     this.#forgotten = { panes: new Map(this.#panes), before, reset: this.#shell.layout.value };
     this.#panes.clear();
-    this.#changed();
   }
 
   /** The places a reset forgot, while it may still be undone. */
@@ -173,50 +196,18 @@ export class LayoutKeeper {
     return !!findView(l, id) && !l.hidden.includes(id);
   }
 
-  #changed(): void {
-    if (this.#restoring || this.#options.ephemeral) return;
-    // a floating pane's box follows the person's moves
-    for (const w of this.#shell.layout.value.windows) {
-      for (const ref of w.group.views)
-        if (this.#panes.get(ref)?.floating) this.#panes.set(ref, { floating: true, rect: w.rect });
-    }
-    const timers = this.#options.timers ?? globalTimers;
-    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
-    this.#timer = timers.setTimeout(() => {
-      this.#timer = undefined;
-      void this.flush();
-    }, LayoutDebounceMs);
-  }
-
-  /** Whether a write waits for its debounce. */
+  /** Whether a write waits for the keeper's debounce. */
   get pending(): boolean {
-    return this.#timer !== undefined;
+    return this.#keeper?.pending ?? false;
   }
 
-  /** The pending write, written now; nothing when none waits (the viewer's `settle`). */
-  async settle(): Promise<void> {
-    if (this.#timer !== undefined) await this.flush();
-  }
-
-  /** Writes what is pending now (a test, or before disposal). */
-  async flush(): Promise<void> {
-    if (this.#options.ephemeral) return;
-    const timers = this.#options.timers ?? globalTimers;
-    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
-    this.#timer = undefined;
-    const values: Kept = { shell: this.#shell.save(), panes: Object.fromEntries(this.#panes) };
-    await this.#plugin.commands.run('settings.set', { area: 'layout', values }, { origin: 'person' });
+  /** Writes what waits now and waits for the writes in flight (the viewer's `settle`, before its disposal). */
+  flush(): Promise<void> {
+    return this.#keeper?.flush() ?? Promise.resolve();
   }
 
   dispose(): void {
     this.#stop();
-    const timers = this.#options.timers ?? globalTimers;
-    if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
-    this.#timer = undefined;
+    this.#keeper?.dispose();
   }
 }
-
-const globalTimers = {
-  setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
-  clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
-};

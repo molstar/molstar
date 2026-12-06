@@ -33,7 +33,7 @@ import {
 import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
 import { viewerExtension } from './commands.js';
-import { LayoutKeeper } from './layout.js';
+import { PanePlaces } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
 import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
@@ -75,7 +75,7 @@ export interface StructViewerOptions {
    * unless the plugin has a view already. None: no canvas (a test, a host that attaches its own).
    */
   readonly canvasHost?: (element: HTMLElement, device: DomCanvasOptions) => CanvasHost;
-  /** The timers the status's fade, the tasks' wait and the layout's write run on (a test's fake ones). */
+  /** The timers the status's fade, the tasks' wait, the layout's and the bands' writes run on (a test's fake ones). */
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
 
@@ -203,7 +203,7 @@ export async function createStructViewer(
     // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
     // person left them).
     const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
-    const keeper = new LayoutKeeper(plugin, shell, {
+    const keeper = new PanePlaces(plugin, shell, {
       ephemeral: embedded,
       floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
       occupied: () => (topRight() ? ['top-right'] : []),
@@ -251,7 +251,7 @@ export async function createStructViewer(
       run,
       settle: async () => {
         await plugin.settle();
-        await keeper.settle();
+        await keeper.flush();
       },
       dispose: async () => {
         await keeper.flush();
