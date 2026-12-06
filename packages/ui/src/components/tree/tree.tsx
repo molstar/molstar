@@ -732,6 +732,14 @@ export function Tree<R>(props: TreeProps<R>) {
           const onRow = e.target instanceof Element && !!e.target.closest('[data-tree-key]');
           pressTop = onRow && !ending ? viewport?.scrollTop : undefined;
         });
+        // a Shift press on a row extends the selection, not the page's text (tree §1): the browser's own extend of
+        // the text selection on Shift+mousedown is not done (the row's click still focuses it)
+        on<MouseEvent>(el, 'mousedown', (e) => {
+          if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
+          // on the row itself or its words, not a control in it (a field keeps its caret, a button its focus)
+          const row = e.target.closest('[role="treeitem"]');
+          if (row && e.target.closest(RowControls) === row) e.preventDefault();
+        });
         // the browser's focus on the press may scroll its row into view (tree §1, `keepScroll`)
         on(el, 'focusin', () => keepScroll());
         // a press ends wherever it is released (outside the tree too), or when the focus leaves the tree: a later Tab

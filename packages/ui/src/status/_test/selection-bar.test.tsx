@@ -17,7 +17,8 @@ import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
 import { KeyPlatform } from '../../commands/keys.js';
 import { axeViolations } from '../../testing/axe.js';
-import { SelectionBench } from '../_stories/selection-bar.stories.js';
+import { SelectionBench } from '../_stories/selection-bench.js';
+import * as Stories from '../_stories/selection-bar.stories.js';
 
 // The selection bar (status §2): the count in words, a press focuses, ✕ clears, Narrow to per kind, the app's actions
 // with their reasons, ⋯ for the selection's menu; nothing while nothing is selected.
@@ -345,5 +346,157 @@ describe('SelectionBar', () => {
     } finally {
       KeyPlatform.mac = mac;
     }
+  });
+
+  it('one line short of room: the actions drop their words first (icon only), the words with the count stay whole; with room again they come back', async () => {
+    // a ResizeObserver told by hand (jsdom has none): `grow(box)` tells the observers of that box only
+    const observed = new Map<Element, (() => void)[]>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private fn: () => void) {}
+        observe(el: Element) {
+          observed.set(el, [...(observed.get(el) ?? []), this.fn]);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const act = (id: string, label: string, icon?: 'palette' | 'eye-off'): CommandItem => ({
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      hint: `${label} the selection`,
+      run: () => {},
+    });
+    const actions = new State<readonly CommandItem[]>([
+      act('color', 'Color', 'palette'),
+      act('hide', 'Hide', 'eye-off'),
+      act('apply', 'Apply'),
+    ]);
+    // a stage's layout: a container whose width changes, a slot inside it sized to its content (a stage's row), the bar
+    const container = document.createElement('div');
+    const slot = document.createElement('div');
+    container.append(slot);
+    document.body.append(container);
+    render(
+      () => (
+        <SelectionBar
+          count={new State(49)}
+          label={new State('49 files')}
+          clear={() => {}}
+          actions={actions}
+          onMore={() => {}}
+        />
+      ),
+      slot,
+    );
+    flush();
+    const el = bar(slot)!;
+    // laid out by hand: 8 px a character plus 16, an icon button 24; the words shrink, nothing else does; the slot as
+    // wide as the bar wants, at most the container
+    let room = 300;
+    const compact = () => el.hasAttribute('data-compact');
+    const button = (b: HTMLElement) => {
+      const words = b.textContent ?? '';
+      if (b.dataset.part === 'focus') return 0;
+      if (b.dataset.part === 'more' || !words) return 24;
+      return compact() && b.hasAttribute('data-has-icon') ? 24 : 24 + 8 * words.length;
+    };
+    const text = el.querySelector<HTMLElement>('[data-part="focus"] span')!;
+    const natural = () => 16 + 8 * text.textContent!.length;
+    const fixed = () => [...el.querySelectorAll<HTMLElement>(':scope > button')].reduce((w, b) => w + button(b), 0);
+    const width = () => Math.min(room, fixed() + natural());
+    let slotWas = width();
+    Object.defineProperty(el, 'clientWidth', { configurable: true, get: width });
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => Math.max(width(), fixed()) });
+    Object.defineProperty(text, 'scrollWidth', { configurable: true, get: natural });
+    Object.defineProperty(text, 'clientWidth', {
+      configurable: true,
+      get: () => Math.min(natural(), Math.max(0, width() - fixed())),
+    });
+    /** The container's width changes: its observers told, and the slot's when its own width changed. */
+    const resize = async (to: number) => {
+      room = to;
+      for (const fn of observed.get(container) ?? []) fn();
+      if (width() !== slotWas) for (const fn of observed.get(slot) ?? []) fn();
+      // the re-fit waits for the page's frame
+      await new Promise((r) => setTimeout(r, 40));
+      flush();
+      slotWas = width();
+    };
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    // the old order cut the words here ("49 fi…": 80 px wanted, 68 left beside the actions' words)
+    expect(compact()).toBe(true);
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    slotWas = width();
+    const named = (n: string) => el.querySelector<HTMLElement>(`button[aria-label="${n}"]`)!;
+    // icon only: the label kept as its name and its tip; an action without an icon keeps its words
+    expect(named('Color').hasAttribute('data-has-icon')).toBe(true);
+    expect(named('Color').getAttribute('data-tip')).toBe('Color');
+    expect(named('Hide').getAttribute('data-tip')).toBe('Hide');
+    expect(named('Apply').hasAttribute('data-has-icon')).toBe(false);
+    // the container wider: the slot (sized to the bar) does not change, the room above it does: the words come back
+    await resize(500);
+    expect(compact()).toBe(false);
+    expect(named('Color').getAttribute('data-tip')).toBe('Color the selection');
+    // the words would cut even icon only: still icon only, the words cut by their flex
+    await resize(140);
+    expect(compact()).toBe(true);
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+  });
+
+  it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../selection-bar.module.css'), 'utf8');
+    expect(css).toMatch(/\.bar\[data-compact\] \.action\[data-has-icon\] \{[^}]*& \.label \{\s*display: none;/);
+    expect(css).toMatch(/\.more \{[^}]*flex: none;/);
+  });
+
+  // a story's hint promises only what it binds
+  describe('the stories bind what their hints say', () => {
+    /** A story drawn into the page (its root renders once connected). */
+    const draw = async (name: keyof typeof Stories) => {
+      const el = (Stories[name] as { render: () => HTMLElement }).render();
+      document.body.append(el);
+      await Promise.resolve();
+      flush();
+      return el;
+    };
+
+    it('Default: the bar’s ✕ by keyboard gives the focus back to the list', async () => {
+      const el = await draw('Default');
+      const x = el.querySelector<HTMLElement>('[data-selection-bar] [aria-label="Clear the selection"]')!;
+      // the first of the theme pair: its bar's ✕ and its list
+      const list = el.querySelector('[role=listbox]');
+      x.focus();
+      x.click();
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(list);
+    });
+
+    it('Mixed kinds: starts where its hint says (2 files, 2 folders), a Narrow to per kind', async () => {
+      const el = await draw('MixedKinds');
+      const first = el.querySelector('[data-selection-bar]')!;
+      expect(first.querySelector('[data-part="focus"]')?.textContent).toBe('4 selected: 2 files, 2 folders');
+      expect([...first.querySelectorAll('[data-narrow]')].map((b) => b.getAttribute('data-narrow'))).toEqual([
+        'file',
+        'folder',
+      ]);
+      expect(el.textContent).toContain('4 selected: 2 files, 2 folders');
+    });
+
+    it('Narrow: ⋯ opens the selection’s menu', async () => {
+      const el = await draw('Narrow');
+      const more = el.querySelector<HTMLElement>('[aria-label="More for the selection"]')!;
+      more.click();
+      flush();
+      expect(document.querySelector('[role=menu]')).not.toBeNull();
+      document
+        .querySelector('[role=menu]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
   });
 });

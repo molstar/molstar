@@ -32,6 +32,13 @@ code's comments.
   `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
   as another choice, and a reason seen is a step the person can take (video export's Story: add a step).
 
+- **A text field commits on `change`** (blur; Enter in one line): what is typed before is a draft. **A draft owns
+  Escape**: it puts the committed value back and keeps the focus, the field claiming the key while the draft is open
+  (`data-msui-escape="own"`, shell §4), so an overlay or the Escape ladder waits for the next one; with no draft Escape
+  is not the field's (the ladder hears it); mid-composition it is the IME's. The field's own listener (not the runtime's
+  delegated one) takes it, so no listener between the field and the document (an app's Escape order on its root) hears
+  it: one Escape does one thing. Why: an Escape backs out one layer, and a draft is the nearest (an Escape kept the
+  typed text and the focus, and nothing backed out).
 - **A row's edit has a phase** (`FieldBinding.gesture`, the form's `gesture(path)`; a binding made from another passes
   its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
   frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on

@@ -45,6 +45,7 @@ export const Loaded: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
+            canvasLabel="Stand-in view"
             canvas={<DemoCanvas stage={stage} />}
             status={<StatusLine status={status} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
@@ -239,6 +240,7 @@ export const StatusAndChips: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
+            canvasLabel="Stand-in view"
             canvas={<DemoCanvas stage={stage} />}
             lead={
               <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-1)">

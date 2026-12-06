@@ -259,4 +259,35 @@ describe('selectionOfOne', () => {
     expect(picked.value).toBe('a');
     dispose();
   });
+
+  it("a Shift press on a row selects no text (the browser's extend of the text selection not done); a plain one does", () => {
+    const t = mount();
+    const down = (id: string, init: MouseEventInit = {}) => {
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...init });
+      t.item(id).querySelector('*')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(down('b')).toBe(false);
+    expect(down('d', { shiftKey: true })).toBe(true);
+    // a control in a row keeps its own press (a field its caret and Shift selection, a button its focus)
+    const field = document.createElement('input');
+    t.item('c').append(field);
+    const inField = new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true });
+    field.dispatchEvent(inField);
+    expect(inField.defaultPrevented).toBe(false);
+    // a selection of one too
+    t.dispose();
+    const picked = state<string | undefined>(undefined);
+    const one = mount({
+      selection: selectionOfOne(picked, {
+        rows: () => ids,
+        pick: (k) => picked.set(k),
+        unpick: () => picked.set(undefined),
+      }),
+    });
+    const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true });
+    one.item('c').dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    one.dispose();
+  });
 });

@@ -34,6 +34,10 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
   select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
   the keymap's (commands §6.1), repeated until `commands/keys` exports it.
+- **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
+  a primary Shift+mousedown on a row itself or its words (a control in a row, a field or a button, keeps its own press:
+  its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click still
+  focuses it (the tree's). Why: Shift+click ranged the rows and highlighted their words too.
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.

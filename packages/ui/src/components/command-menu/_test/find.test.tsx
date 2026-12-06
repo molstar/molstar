@@ -13,7 +13,7 @@ import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
 import { KeyPlatform } from '../../../commands/keys.js';
-import { FindStage } from '../_stories/find.stories.js';
+import { FindStage } from '../_stories/find-stage.js';
 
 // Find in the command menu (commands §5.6): a mode by a prefix or opened for it; the query in its own box, its hint or
 // parse error under it; answers under a caption per source or group with counts, Show all past eight; a pick, a row's

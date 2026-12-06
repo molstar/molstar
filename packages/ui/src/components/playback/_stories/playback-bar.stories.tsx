@@ -229,6 +229,7 @@ function StageWithBar(props: { width?: string; height?: string }) {
     <StageBox width={props.width} height={props.height}>
       <Stage
         model={stage}
+        canvasLabel="Stand-in view"
         canvas={<DemoCanvas stage={stage} />}
         status={<StatusLine status={status} />}
         lead={<PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} foldable label="Story" />}

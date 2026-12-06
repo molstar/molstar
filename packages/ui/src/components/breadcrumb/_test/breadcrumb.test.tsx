@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { Breadcrumb, type BreadcrumbStep, cutToFit } from '../breadcrumb.js';
-import { CrumbBench } from '../_stories/breadcrumb.stories.js';
+import { CrumbBench } from '../_stories/crumb-bench.js';
 
 // The breadcrumb (breadcrumb §1): a nav of buttons, the last the current page, a chevron between; cut from the middle
 // behind an ellipsis whose menu lists the hidden steps when it does not fit; the whole label on hover.
@@ -133,6 +133,67 @@ describe('Breadcrumb', () => {
     expect(host.querySelector('nav [aria-current]')?.textContent).toBe('material-shaders.ts');
     await key('ArrowDown');
     expect(steps().at(-1)).toBe('function compileShader');
+  });
+
+  it('keeps the focus: a pressed step that stays keeps its element; a focused step removed gives it to the new last', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(() => <CrumbBench width={560} />, host);
+    await Promise.resolve();
+    flush();
+    const step = (label: string) =>
+      [...host.querySelectorAll<HTMLButtonElement>('nav button')].find((b) => b.textContent === label)!;
+    const steps = () => [...host.querySelectorAll('nav button')].map((b) => b.textContent);
+    const press = async (b: HTMLButtonElement) => {
+      // a click focuses the button (where the browser does), Enter clicks the focused one: both a press on it
+      b.focus();
+      b.click();
+      await Promise.resolve();
+      flush();
+    };
+    const key = async (k: string) => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }),
+      );
+      await Promise.resolve();
+      flush();
+    };
+    // a middle step pressed: the steps after it go, it stays (the same element) with the focus
+    const file = step('material-shaders.ts');
+    await press(file);
+    expect(steps().at(-1)).toBe('material-shaders.ts');
+    expect(step('material-shaders.ts')).toBe(file);
+    expect(document.activeElement).toBe(file);
+    // ⌥↓ then narrows from there (the key reaches the bench's keymap from the focused step)
+    await key('ArrowDown');
+    expect(steps().at(-1)).toBe('function compileShader');
+    expect(document.activeElement).toBe(file);
+    // by Enter on another step (a key's click): the same
+    const folder = step('source');
+    await press(folder);
+    expect(steps()).toEqual(['Workspace', 'source']);
+    expect(document.activeElement).toBe(folder);
+    // ⌥↑ widening removes the focused last step: the focus to the new last step, never the body
+    await key('ArrowUp');
+    expect(steps()).toEqual(['Workspace']);
+    expect(document.activeElement).toBe(step('Workspace'));
+    await key('ArrowDown');
+    expect(steps()).toEqual(['Workspace', 'source']);
+  });
+
+  it('a focused step that moves (the steps reordered) keeps the focus', async () => {
+    const steps = new State<readonly BreadcrumbStep[]>(Path.slice(0, 3));
+    const t = mount(steps);
+    await Promise.resolve();
+    const step = (label: string) =>
+      [...t.nav.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === label)!;
+    const chain = step('Chain A');
+    chain.focus();
+    steps.set([Path[2], Path[0], Path[1]]);
+    flush();
+    expect(t.labels()).toEqual(['Chain A', 'Scene', 'Model 1']);
+    expect(step('Chain A')).toBe(chain);
+    expect(document.activeElement).toBe(chain);
   });
 
   it('a step never shrinks (the overflow cuts the line), the last alone may', () => {

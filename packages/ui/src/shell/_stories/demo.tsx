@@ -391,6 +391,7 @@ function DemoStage(props: {
   return (
     <Stage
       model={stage}
+      canvasLabel="Stand-in view"
       emptyMark={GlassEmptyMark}
       canvas={
         <Show

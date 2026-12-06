@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
+import { Stage } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
 import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 
@@ -419,6 +421,108 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     flush();
     expect(host.querySelector('[data-kind="info"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="Dismiss"]')).toBeNull();
+    status.retire();
+  });
+
+  it("a keyboard ✕ keeps the focus: to the line's returnFocus, else its next focusable part, never the body", async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    document.body.append(canvas);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(host.querySelector('[data-kind]')).toBeNull();
+    expect(document.activeElement).toBe(canvas);
+    // an action that dismisses the message keeps it too
+    status.post('Removed 3 items', 'success', { actions: [{ label: 'Undo', run: () => {} }] });
+    flush();
+    const undo = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Undo')!;
+    undo.focus();
+    undo.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(canvas);
+    status.retire();
+  });
+
+  it("without returnFocus a ✕ gives the focus to the line's next part (a task's Cancel)", async () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    status.putTask({ id: 't', label: 'Loading the file', abort: () => {} });
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel Loading the file');
+    status.retire();
+  });
+
+  it("in a stage, with no returnFocus: the ✕ gives the focus to the stage's canvas box", async () => {
+    const status = new StatusModel();
+    const stage = new StageModel({ empty: false });
+    const host = mount(() => (
+      <Stage model={stage} canvas={<div />} canvasLabel="Stand-in view" status={<StatusLine status={status} />} />
+    ));
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(host.querySelector('[data-msui-stage-canvas]'));
+    status.retire();
+    stage.dispose();
+  });
+
+  it("a message replaced while its action has the focus (a Retry failing anew): the new message's action takes it", async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    document.body.append(canvas);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    const fail = (attempt: number) =>
+      status.post(`Failed (attempt ${attempt})`, 'error', {
+        actions: [{ label: 'Retry', run: () => fail(attempt + 1) }],
+      });
+    fail(1);
+    flush();
+    const retry = () => [...host.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Retry')!;
+    const first = retry();
+    first.focus();
+    first.click();
+    flush();
+    await Promise.resolve();
+    expect(host.querySelector('[data-kind="error"]')?.textContent).toContain('Failed (attempt 2)');
+    expect(retry()).not.toBe(first);
+    expect(document.activeElement).toBe(retry());
+    status.retire();
+  });
+
+  it('a focus moved elsewhere before the message goes stays there', async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    const other = document.createElement('button');
+    document.body.append(canvas, other);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    (host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement).focus();
+    other.focus();
+    status.dismiss(status.current.value!.id);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(other);
     status.retire();
   });
 

@@ -9,6 +9,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
+import { escapeLadder } from '../../../commands/escape.js';
 import { flushFrame, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { ParamsForm } from '../params-form.js';
@@ -240,5 +241,68 @@ describe('vector and matrix cells', () => {
     await flush();
     // Row 1, column 2: stored by columns.
     expect(values(form).m[4]).toBe(0.5);
+  });
+
+  it('a text field: Escape on a draft puts the committed value back and keeps the focus; with none the ladder hears it', async () => {
+    const form = new ParamsFormModel({ name: PD.Text('Item 1') });
+    const container = mount(form);
+    await flush();
+    const runs: string[] = [];
+    const ladder = escapeLadder(container, [
+      { id: 'selection', active: () => true, run: () => runs.push('selection') },
+    ]);
+    const field = container.querySelector<HTMLInputElement>('input:not([type])')!;
+    field.focus();
+    const escape = (composing = false) => {
+      const e = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        isComposing: composing,
+      });
+      field.dispatchEvent(e);
+      return e;
+    };
+    // a draft: typed, not committed
+    field.value = 'Item 1 copy';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(field.getAttribute('data-msui-escape')).toBe('own');
+    // mid-composition the Escape is the IME's: the draft stays
+    escape(true);
+    expect(field.value).toBe('Item 1 copy');
+    expect(escape().defaultPrevented).toBe(true);
+    expect(field.value).toBe('Item 1');
+    expect(form.values.value.name).toBe('Item 1');
+    expect(document.activeElement).toBe(field);
+    expect(field.hasAttribute('data-msui-escape')).toBe(false);
+    expect(runs).toEqual([]);
+    // no draft: not the field's, the ladder hears it
+    escape();
+    expect(runs).toEqual(['selection']);
+    // a commit (change: blur, Enter) still sets it, and leaves no draft
+    type(field, 'Item 2');
+    expect(form.values.value.name).toBe('Item 2');
+    expect(field.hasAttribute('data-msui-escape')).toBe(false);
+    escape();
+    expect(field.value).toBe('Item 2');
+    expect(runs).toEqual(['selection', 'selection']);
+    ladder.dispose();
+  });
+
+  it("a text field's Escape on a draft is taken before a listener between it and the document hears it", async () => {
+    const form = new ParamsFormModel({ name: PD.Text('Item 1') });
+    const container = mount(form);
+    await flush();
+    // an app's Escape order on its root, which runs a rung for an Escape no one prevented
+    const heard: boolean[] = [];
+    container.addEventListener('keydown', (e) => heard.push(e.defaultPrevented));
+    const field = container.querySelector<HTMLInputElement>('input:not([type])')!;
+    field.focus();
+    field.value = 'Item 1 copy';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(field.value).toBe('Item 1');
+    // taken and stopped at the field: the root's listener never hears it, so it runs no second thing
+    expect(heard).toEqual([]);
   });
 });
