@@ -11,7 +11,7 @@
 // in front), paused meanwhile, resumed when it shows; and where the focus goes when it hides (dom §7).
 
 import { batch } from '@molstar/core/reactive';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { domView, flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup } from '../layout.js';
@@ -26,12 +26,6 @@ afterEach(() => {
   m = undefined;
   document.body.innerHTML = '';
 });
-
-// the focus's move is a rare path, loaded on the first fold (shell §3.2): its module imported, then the DOM
-const loaded = async () => {
-  await vi.dynamicImportSettled();
-  flush();
-};
 
 const input = (ref: string) => m!.q<HTMLInputElement>(`[data-input="${ref}"]`)!;
 
@@ -132,7 +126,7 @@ describe('a kept frame (shell §3.1)', () => {
     expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Fold Notes"]'));
   });
 
-  it('a column folded whole by its header’s fold: the focus on the button that brings it back (dom §7)', async () => {
+  it('a column folded whole by its header’s fold: the focus on the button that brings it back (dom §7)', () => {
     m = mountShell([
       probeView('home', { place: 'head', order: 0 }),
       probeView('layers', { order: 1 }),
@@ -147,7 +141,6 @@ describe('a kept frame (shell §3.1)', () => {
     key(fold, 'Enter');
     fold.click();
     flush();
-    await loaded();
     expect(m.rail()!.contains(document.activeElement)).toBe(true);
     expect((document.activeElement as HTMLElement).dataset.ref).toBe('layers');
     // a press on the left column's fold: to its strip, the focus on its view's button there
@@ -155,12 +148,11 @@ describe('a kept frame (shell §3.1)', () => {
     left.focus();
     left.click();
     flush();
-    await loaded();
     expect((document.activeElement as HTMLElement).hasAttribute('data-edge-button')).toBe(true);
     expect((document.activeElement as HTMLElement).dataset.ref).toBe('files');
   });
 
-  it('a column folded into a rail out of room: its view’s button under More, the focus on More (dom §7)', async () => {
+  it('a column folded into a rail out of room: its view’s button under More, the focus on More (dom §7)', () => {
     const ro = stubResizeObserver();
     m = mountShell([
       probeView('home', { place: 'head', order: 0 }),
@@ -175,11 +167,10 @@ describe('a kept frame (shell §3.1)', () => {
     key(fold, 'Enter');
     fold.click();
     flush();
-    await loaded();
-    expect(document.activeElement).toBe(m.q('nav button[aria-label="More"]'));
+    expect(document.activeElement).toBe(m.q('nav [data-rail-more]'));
   });
 
-  it('with the rail hidden: the left column to its strip’s button, the bottom to its handle, never the page', async () => {
+  it('with the rail hidden: the left column to its strip’s button, the bottom to its handle, never the page', () => {
     m = mountShell([
       probeView('home', { place: 'head', order: 0 }),
       probeView('files', { home: 'left', order: 0 }),
@@ -194,7 +185,6 @@ describe('a kept frame (shell §3.1)', () => {
     key(left, 'Enter');
     left.click();
     flush();
-    await loaded();
     expect((document.activeElement as HTMLElement).dataset.ref).toBe('files');
     expect((document.activeElement as HTMLElement).hasAttribute('data-edge-button')).toBe(true);
     const bottom = m.frame('out')!.querySelector<HTMLElement>('[data-fold]')!;
@@ -202,12 +192,11 @@ describe('a kept frame (shell §3.1)', () => {
     key(bottom, 'Enter');
     bottom.click();
     flush();
-    await loaded();
     expect((document.activeElement as HTMLElement).hasAttribute('data-bottom-fold')).toBe(true);
     expect(m.rail()?.contains(document.activeElement) ?? false).toBe(false);
   });
 
-  it('the bottom group folded by its header’s fold: the focus on its fold button (dom §7)', async () => {
+  it('the bottom group folded by its header’s fold: the focus on its fold button (dom §7)', () => {
     m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('out', { home: 'bottom', order: 0 })]);
     m.shell.show('out');
     flush();
@@ -216,7 +205,6 @@ describe('a kept frame (shell §3.1)', () => {
     key(fold, 'Enter');
     fold.click();
     flush();
-    await loaded();
     expect((document.activeElement as HTMLElement).hasAttribute('data-bottom-fold')).toBe(true);
   });
 
