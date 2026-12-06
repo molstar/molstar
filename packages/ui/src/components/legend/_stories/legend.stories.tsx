@@ -8,9 +8,11 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, story, ThemePair } from '../../../_stories/support.js';
+import { onCleanup } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { Segmented } from '../../segmented/segmented.js';
 import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { Segmented } from '../../segmented/segmented.js';
+import { installTooltips } from '../../tooltip/tooltip.js';
 import { Legend, type LegendItem, type LegendRamp } from '../legend.js';
 
 const meta: Meta = { title: 'Components/Legend' };
@@ -34,6 +36,9 @@ const ramp: LegendRamp = {
   ],
 };
 
+// The tooltip layer, as a viewer installs it: a cut label (or title) shows whole on hover (legend §2).
+const withTooltips = (el: HTMLElement) => onCleanup(installTooltips(el));
+
 // The canvas carries the ink: a theme (`data-msui-theme`) and its base color, as a viewer sets them over its canvas.
 const canvas = (background: string) =>
   `display: grid; gap: var(--msui-space-4); width: 240px; color: var(--msui-text); padding: var(--msui-space-4); background: ${background}; --msui-bg: ${background};`;
@@ -43,7 +48,7 @@ const On = (theme: 'light' | 'dark', background: string): StoryObj => ({
     story(() => {
       const shown = state<readonly LegendItem[]>(items);
       return (
-        <div data-msui-theme={theme} style={canvas(background)}>
+        <div data-msui-theme={theme} style={canvas(background)} ref={withTooltips}>
           <Legend title="Land cover" items={shown} />
           <Legend ramps={[ramp]} />
         </div>
@@ -119,8 +124,10 @@ function ActingLegend(props: { items: readonly LegendItem[] }) {
 export const Acting: StoryObj = {
   render: () =>
     story(() => (
-      <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);">
-        <Note>Hover an entry for its ⋯; Tab in, then ↑ ↓, Enter, Space, Shift+F10.</Note>
+      <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);" ref={withTooltips}>
+        <Note>
+          Hover an entry for its ⋯, a cut label for its whole text; Tab in, then ↑ ↓, Enter, Space, Shift+F10.
+        </Note>
         <ThemePair>
           {() => (
             <>

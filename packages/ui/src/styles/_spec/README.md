@@ -234,8 +234,12 @@ Things that belong together visually share a column; each column is a token, so 
   option and one row.
   - **Lazy**: the select's module loads (`select-load.ts`, one load shared by every strip) when the line comes within a
     tenth of the width, and the strip is narrow only once it is there; until then it stays as it is and the arrival
-    measures again. A failed load is tried again once in the next frame, then at the next measure. A strip that left the
-    document while it loaded is left alone. Why: a strip that always fits never pays for the select.
+    measures again. A line past the well before the select takes its place (the load, the swap's frame) is clipped to
+    the well (`data-narrow-pending`), never drawn past its box; the swap, or the line fitting again, takes it off. A
+    failed load is tried again once in the next frame, then at the next measure; the retry failing too takes the clip
+    off (no select is coming until then: the strip is not kept cut, nor its focus ring), the next measure clipping again
+    while it loads. A strip that left the document while it loaded is left alone. Why: a strip that always fits never
+    pays for the select, and a cold first paint never spills the strip over its neighbours.
   - **The swap is in the next frame**, never in the observer's callback (it changes the observed well's height, a
     resize-observer loop). A measure that answers as the strip already stands drops a swap still waiting (a width that
     came back inside the frame); one disposed or removed before the frame never swaps.
@@ -595,6 +599,11 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   words, " · ", the title (`titleWithCut`). Never over a native `title` the element has, or that an element under the
   pointer inside it has (a summary's in a cut header). Why: a name is data a person needs whole, and a tip over text
   that is whole only repeats it; a native `title` shows always, ignores the group and is not the package's look.
+  - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
+    fade and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
+    what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
+    Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
+    touch screen never shows.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

@@ -465,9 +465,13 @@ export function Tree<R>(props: TreeProps<R>) {
     if (motion !== m) return;
     motion = undefined;
     for (const a of m.anims) a.cancel();
-    // The block's rows (an opening's) go back among the others; a closing's leave with the layout.
+    // The block's rows (an opening's, a closing's played back) go back among the others; a closing's leave with the
+    // layout. The tree's own move, as the move in (`take`): a focused row keeps the focus (dom §7), Chrome blurring it.
+    const focused = m.block.find((el) => focusIn(el));
+    const was = focused && focusIn(focused);
     nav.own(() => {
       for (const el of m.block) if (el.isConnected) content!.append(el);
+      if (focused && was && !focusIn(focused)) refocus(focused, was);
     });
     m.wrap.remove();
     layout();

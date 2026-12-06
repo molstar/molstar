@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
@@ -263,6 +263,50 @@ describe('Tree', () => {
     t.press('b');
     expect(t.shown()).toEqual(expect.arrayContaining(['a1', 'a2', 'a3', 'b1']));
     expect(t.expanded.value).toEqual(new Set(['a', 'b']));
+    t.dispose();
+  });
+
+  it('a focused row keeps the focus as a closing fold moves it into its clip and, toggled back, out again', async () => {
+    const t = mount({ motion: true, open: ['a'] });
+    t.item('a2')!.focus();
+    // Chrome blurs a focused element it moves (a `blur`, a `focusout` with no related target, the focus to the page):
+    // as it does here, on every move of a node holding the focus
+    const insert = Node.prototype.insertBefore;
+    const append = Element.prototype.append;
+    const blurIfFocused = (n: unknown) => {
+      const a = document.activeElement;
+      if (n instanceof Node && a instanceof HTMLElement && a !== document.body && n.contains(a)) a.blur();
+    };
+    Node.prototype.insertBefore = function <T extends Node>(this: Node, n: T, ref: Node | null): T {
+      blurIfFocused(n);
+      return insert.call(this, n, ref) as T;
+    };
+    Element.prototype.append = function (this: Element, ...ns: (Node | string)[]) {
+      for (const n of ns) blurIfFocused(n);
+      return append.apply(this, ns);
+    };
+    onTestFinished(() => {
+      Node.prototype.insertBefore = insert;
+      Element.prototype.append = append;
+    });
+    t.press('a');
+    const row = t.item('a2')!.closest<HTMLElement>('[data-tree-key]')!;
+    const content = t.item('a')!.closest('[data-tree-key]')!.parentElement;
+    // in the closing fold's clip, the focus kept
+    expect(row.parentElement).not.toBe(content);
+    expect(document.activeElement).toBe(t.item('a2'));
+    // toggled back mid-fold: when it ends, the rows go back among the others, the focus kept (dom §7)
+    t.press('a');
+    FakeAnimation.all[0].finish();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'c']);
+    expect(t.item('a2')!.closest('[data-tree-key]')!.parentElement).toBe(content);
+    expect(document.activeElement).toBe(t.item('a2'));
+    // a key from there moves on from the kept row
+    t.item('a2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    flush();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.activeElement?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey).toBe('a3');
     t.dispose();
   });
 

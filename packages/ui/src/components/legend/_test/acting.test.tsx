@@ -12,7 +12,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { installMenuPress, openMenuBelow } from '../../context-menu/context-menu.js';
+import { classes } from '../_generated/legend.module.css.js';
 import { Legend, type LegendItem, type LegendMenuOpen, type LegendProps } from '../legend.js';
+import { applyLegendSheet } from './sheet.js';
 
 // A legend that acts (legend §1): an eye per entry, the label a button that selects, a ⋯ and a right-click for the
 // entry's menu, a header under the title; the entries one Tab stop with their keys; entries changing under an open menu
@@ -89,6 +91,42 @@ describe('Legend, an entry that acts', () => {
     expect(eye.getAttribute('aria-pressed')).toBe('true');
     // a hidden entry's eye is a state of the entry: it shows while idle
     expect(eye.hasAttribute('data-row-state')).toBe(true);
+  });
+
+  it('a hidden entry’s mark and label in the muted ink, over the selected one’s accent; a shown one’s in its own', () => {
+    const t = mount();
+    const remove = applyLegendSheet();
+    try {
+      const parts = (label: string) => {
+        const e = t.entry(label);
+        const mark = e.querySelector<HTMLElement>(`.${classes.mark}`)!;
+        return {
+          label: getComputedStyle(e.querySelector<HTMLElement>(`.${classes.label}`)!).color,
+          slot: getComputedStyle(mark.parentElement!).color,
+          mark: getComputedStyle(mark).getPropertyValue('--msui-legend-color').trim(),
+        };
+      };
+      const muted = 'var(--msui-text-muted)';
+      t.selected.set('b');
+      flush();
+      expect(parts('Beta').label).not.toBe(muted);
+      expect(parts('Beta').mark).not.toBe(muted);
+      t.eye('Beta').click();
+      flush();
+      expect(t.entry('Beta').hasAttribute('data-legend-hidden')).toBe(true);
+      expect(parts('Beta')).toEqual({ label: muted, slot: muted, mark: muted });
+      // the shown entries keep their ink and their color (on the slot, the mark's by inheritance)
+      expect(parts('Alpha').label).not.toBe(muted);
+      expect(
+        t.entry('Alpha').querySelector<HTMLElement>(`.${classes.slot}`)!.style.getPropertyValue('--msui-legend-color'),
+      ).toBe('#e1405f');
+      t.eye('Beta').click();
+      flush();
+      expect(t.entry('Beta').hasAttribute('data-legend-hidden')).toBe(false);
+      expect(parts('Beta').label).not.toBe(muted);
+    } finally {
+      remove();
+    }
   });
 
   it('the label a button that selects; the selected entry is current', () => {

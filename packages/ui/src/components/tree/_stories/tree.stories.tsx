@@ -210,7 +210,11 @@ function CascadeDemo() {
   );
   return (
     <div style="display: grid; gap: var(--msui-space-2);">
-      <div class="msui-surface" style="display: flex; width: 280px; height: 240px; padding: var(--msui-space-1);">
+      {/* as tall as every row open (the tree's rows, its padding under the last, the box's own): no row cut */}
+      <div
+        class="msui-surface"
+        style={`display: flex; width: 280px; height: calc(${all.length} * var(--msui-row) + var(--msui-space-2) + 2 * var(--msui-space-1)); padding: var(--msui-space-1);`}
+      >
         <Tree
           rows={rows}
           rowKey={(r) => r.id}

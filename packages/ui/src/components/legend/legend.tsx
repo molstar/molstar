@@ -198,12 +198,12 @@ export function Legend(props: LegendProps) {
 
   const entry = (item: LegendItem) => {
     const id = idOf(item);
+    // the color on the slot, inherited by the mark, so a hidden entry's rule can set the mark's own (legend §1)
     const mark = (
-      <span class={classes.slot} aria-hidden="true">
+      <span class={classes.slot} aria-hidden="true" style={{ '--msui-legend-color': item.color ?? undefined }}>
         <span
           class={`${classes.mark} ${classes[item.glyph ?? 'swatch']}`}
           classList={{ [classes.none]: item.color === null }}
-          style={{ '--msui-legend-color': item.color ?? undefined }}
         />
       </span>
     );
@@ -225,6 +225,7 @@ export function Legend(props: LegendProps) {
         aria-label={item.label}
         aria-current={selected ? derive(selected, (s) => (s ? 'true' : undefined)) : undefined}
         data-legend-entry=""
+        data-legend-hidden={hidden ? derive(hidden, (h) => (h ? '' : undefined)) : undefined}
         onKeyDown={(e: KeyboardEvent) => keys(item, e)}
         onFocusIn={(e: FocusEvent) => {
           // a control inside focused (by a press: they are out of the Tab order) gives the focus to its entry, so the

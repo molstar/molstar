@@ -62,7 +62,7 @@ describe('Legend, a key', () => {
       classes.swatch,
     ]);
     expect(marks.map((m) => m.classList.contains(classes.none))).toEqual([false, false, false, true]);
-    expect(marks[0].style.getPropertyValue('--msui-legend-color')).toBe('#e1405f');
+    expect(marks[0].parentElement!.style.getPropertyValue('--msui-legend-color')).toBe('#e1405f');
     const bar = t.legend.querySelector<HTMLElement>(`.${classes.bar}`)!;
     expect(bar.getAttribute('role')).toBe('img');
     expect(bar.getAttribute('aria-label')).toBe('Low to High');

@@ -170,6 +170,14 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   background: var(--msui-legend-color, transparent);
 }
 
+.msui-legend-acting[data-legend-hidden] > :is(.msui-legend-slot, .msui-legend-label) {
+  color: var(--msui-text-muted);
+}
+
+.msui-legend-acting[data-legend-hidden] .msui-legend-mark {
+  --msui-legend-color: var(--msui-text-muted);
+}
+
 .msui-legend-swatch {
   border-radius: var(--msui-radius-sm);
   width: 12px;

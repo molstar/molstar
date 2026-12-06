@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import * as Stories from '../_stories/legend.stories.js';
@@ -55,5 +55,28 @@ describe('Legend stories', () => {
     menu!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(document.activeElement).toBe(entries[0]);
     expect(await axeViolations(el)).toBe('');
+  });
+
+  it('a cut label shows whole on hover: the stories install the tooltip layer (legend §2)', async () => {
+    for (const name of ['Acting', 'Light'] as const) {
+      const el = await draw(name);
+      const tips = el.querySelectorAll<HTMLElement>('[role="tooltip"]');
+      expect(tips).toHaveLength(1);
+      // jsdom lays nothing out: the label's box says it is cut (its text wider than its room)
+      const label = el.querySelector<HTMLElement>('[aria-label="Legend"] [data-tip-overflow]')!;
+      Object.defineProperty(label, 'scrollWidth', { configurable: true, value: 300 });
+      Object.defineProperty(label, 'clientWidth', { configurable: true, value: 120 });
+      vi.useFakeTimers();
+      try {
+        label.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        vi.advanceTimersByTime(1000);
+        expect(tips[0].hidden).toBe(false);
+        expect(tips[0].textContent).toBe(label.textContent);
+        label.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+      } finally {
+        vi.useRealTimers();
+      }
+      el.remove();
+    }
   });
 });

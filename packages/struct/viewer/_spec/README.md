@@ -324,7 +324,10 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
-  replaces. None without the prompt's model (headless and embedded refuse per read).
+  replaces. Allow once's caption is kept whole (the toolbar's `captionWhole`: never cut, wrapping in the room the bottom
+  row gives it on a narrow stage), every other caption cut at 240 px. Why: the hosts are what the person allows, read
+  before the press, and a cut caption's tip shows only on hover, never on a touch screen. None without the prompt's
+  model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. Its
@@ -1582,8 +1585,9 @@ command run as the person's.
   folds were the cells', and a session keeps them.
 - **The toolbar**: the filter (a plain text over label, transformer and ref, ignoring case: the matches and the cells
   above them, shown open, the folds untouched; nothing matching says so with Clear), the failed count (shown while any
-  failed; a press picks the next failed cell). No Add under the root and no root row (the author: "the root will always
-  get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
+  failed; a press picks the next failed cell; its `data-state-tree-failed` draws it in the danger ink, as a failed row's
+  mark: the page's rule, `Button` passing `data-*`). No Add under the root and no root row (the author: "the root will
+  always get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
 - **"…"** (a row's, the column's, a right-click; read as it opens: `state.applicable`): v5's actions that apply (each
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column

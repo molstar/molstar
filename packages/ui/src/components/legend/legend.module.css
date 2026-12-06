@@ -167,6 +167,16 @@
   background: var(--msui-legend-color, transparent);
 }
 
+/* A hidden entry (its eye hides it, legend §1): its mark and label in the muted ink, as a hidden layer reads; over the
+   selected one's accent. The mark's own color over the one its slot passes it, a "no color" mark quiet in the same ink. */
+.acting[data-legend-hidden] > :is(.slot, .label) {
+  color: var(--msui-text-muted);
+}
+
+.acting[data-legend-hidden] .mark {
+  --msui-legend-color: var(--msui-text-muted);
+}
+
 .swatch {
   width: 12px;
   height: 12px;
