@@ -48,8 +48,9 @@ domBaseline();
 // jsdom's parser refuses the nested rules of `@molstar/ui`'s stylesheets whose selector does not begin with `&`
 // (`[data-x] > &`, `.a:hover &`: valid CSS nesting, read by every browser) and applies no rule inside a layer. The
 // registry's sheet (it starts with its layer order) is written flat for jsdom where a `<style>` takes it, so the
-// computed styles hold every rule and the parser has nothing to refuse; the shipped CSS is unchanged. Once per
-// environment: the prototype is the worker's, kept across files.
+// computed styles hold every rule and the parser has nothing to refuse; the shipped CSS is unchanged. Only the
+// `textContent` setter is wrapped (what the registry writes): `innerHTML`, an appended text node and `replaceSync` of a
+// constructed sheet bypass it. Once per environment: the prototype is the worker's, kept across files.
 const UiSheetsFlattened = Symbol.for('molstar.test.uiSheetsFlattened');
 if (typeof HTMLStyleElement !== 'undefined') {
   const proto = HTMLStyleElement.prototype as unknown as Record<symbol, boolean>;
