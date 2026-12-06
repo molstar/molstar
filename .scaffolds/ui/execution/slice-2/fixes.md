@@ -15,6 +15,10 @@
   the rest last, Struct\* drops it), an id listed twice (refused, taken once), an override of an unknown id (ignored,
   refused); Struct\*'s kept, a test each. **GATE 2**: one rule, or two.
 
+- **A view's toolbar item does nothing when its default placement is refused** (the orchestrator's play of
+  Shell/Placements at GATE 2): Properties refuses `beside`, and `lastOf` falls back to `beside`, so a press is a silent
+  refusal. The press takes the view's first placement it allows (else says the reason). **FIXES.**
+
 ## Fixed
 
 - Layouts marks the current layout; a window's keyboard step and hint; narrow widths' tabs; dark colours (CARRIED,

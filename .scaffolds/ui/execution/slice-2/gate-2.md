@@ -10,6 +10,12 @@ Storybook (`packages/ui`): Shell/Docking (Docking, AllFolded, SplitPane), Shell/
 Stage/Slots, Stage/ToolbarLine; the Crowded story at 800. Struct\*'s viewer (`apps/struct-viewer`): the sequence band,
 the floating pane, Reset layout and its undo (mod+alt+Z), a panel that fails to load.
 
+## Played by the orchestrator (1440 and 800, light and dark)
+
+Shell/Placements (Chart beside right, the content's share following), Shell/Bands (Stacked, Chrome and fold),
+Stage/ToolbarLine (light and dark), Stage/Slots narrow in dark (each slot cut, "4 more"): as designed. One bug: a
+view's toolbar item whose default placement is refused does nothing on a press (Properties); a FIXES item.
+
 ## Questions
 
 1. **The default docking** (Gate 0's question 5): the shell's default stays `beside`, or moves to `over` now that the
