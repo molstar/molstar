@@ -109,6 +109,10 @@ export const Timeline: StoryObj = {
             labels={ModelLabels}
           />
         </PlaybackDeck>
+        <Heading>No clock yet: one line in the row's place</Heading>
+        <PlaybackDeck>
+          <TimelineRow model={undefined} label="Simulation" icon="orbit" />
+        </PlaybackDeck>
       </Backdrop>
     )),
 };

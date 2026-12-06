@@ -217,7 +217,7 @@ describe('the timeline row', () => {
     flush();
     expect(t.time!.value).toBe(1.5);
     expect(scrubber.getAttribute('aria-valuetext')).toBe('1.5 s of 4.0 s');
-    expect(m.container.textContent).toContain('1.5 / 4.0 s');
+    expect(m.container.textContent).toContain('1.5 s / 4.0 s');
     // Back to a value it sought before, after the model moved: sought again.
     t.seek(3);
     scrubber.value = '1.5';
@@ -235,7 +235,7 @@ describe('the timeline row', () => {
       frame: 'Model',
       previousFrame: 'Previous model',
       nextFrame: 'Next model',
-      countedValue: (i: number, n: number) => `model ${i} of ${n}`,
+      countedValue: (i: string, n: string) => `model ${i} of ${n}`,
     };
     const m = mount(() => <TimelineRow model={t} labels={labels} />);
     const scrubber = m.container.querySelector<HTMLInputElement>('input[type=range]')!;
@@ -323,7 +323,7 @@ describe('the rows’ names and words', () => {
       pause: 'Anhalten',
       mute: 'Stumm',
       time: 'Zeit',
-      timedValue: (t: string, d: string) => `${t} s von ${d} s`,
+      timedValue: (t: string, d: string) => `${t} von ${d}`,
       durationless: 'Lauf',
       status: (n: string) => `${n}: Zustand`,
       paused: (ran: string) => `angehalten bei ${ran}`,

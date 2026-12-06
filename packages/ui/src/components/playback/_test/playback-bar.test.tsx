@@ -92,6 +92,17 @@ describe('the playback bar', () => {
     expect(s.sequence.playing.value).toBe(false);
   });
 
+  it('writes every time through the app’s `format`: the part, the tooltip, the said value', () => {
+    const s = story();
+    s.goTo(1);
+    const format = (t: number) => `${(t * 100).toFixed(0)} ps`;
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} format={format} />);
+    expect(m.container.textContent).toContain('0 ps / 200 ps');
+    expect(m.scrubber()!.getAttribute('aria-valuetext')).toBe('0 ps of 200 ps');
+    const c = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} format={format} layout="compact" />);
+    expect(c.scrubber()!.getAttribute('data-tip')).toBe('0 ps / 200 ps');
+  });
+
   it('a step without a clip shows nothing of one (the default); kept, the part is disabled with why', () => {
     const plain = story();
     const p = mount(() => <PlaybackBar sequence={plain.sequence} clip={plain.clip} foldable />);
@@ -122,7 +133,7 @@ describe('the playback bar', () => {
     scrub(input, '0.5');
     expect(s.clip.time.value).toBe(0.5);
     expect(input.getAttribute('aria-valuetext')).toBe('0.5 s of 2.0 s');
-    expect(m.container.textContent).toContain('0.5 / 2.0 s');
+    expect(m.container.textContent).toContain('0.5 s / 2.0 s');
     m.button('Play the animation from here')!.click();
     flush();
     expect(s.clip.playing.value).toBe(true);
@@ -164,13 +175,17 @@ describe('the playback bar', () => {
     expect(m.container.querySelector('[aria-label=Loops]')).toBeNull();
     layout.set('full');
     flush();
-    expect(m.container.textContent).toContain('0.0 / 4.0 s');
+    expect(m.container.textContent).toContain('0.0 s / 4.0 s');
   });
 
   it('frames: the scrubber goes over the frames, said as people count', () => {
     const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
     const m = mount(() => (
-      <PlaybackBar sequence={frames} frames labels={{ frame: 'Model', countedValue: (f, n) => `model ${f} of ${n}` }} />
+      <PlaybackBar
+        sequence={frames}
+        frames
+        labels={{ frame: 'Model', countedValue: (f: string, n: string) => `model ${f} of ${n}` }}
+      />
     ));
     const input = m.scrubber()!;
     expect(input.getAttribute('aria-label')).toBe('Model');
@@ -180,6 +195,17 @@ describe('the playback bar', () => {
     expect(input.getAttribute('aria-valuetext')).toBe('model 7 of 10');
     m.button('Next frame')!.click();
     expect(frames.index.value).toBe(7);
+  });
+
+  it('frames: the position is said and shown through the app’s `format`', () => {
+    const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
+    const m = mount(() => (
+      <PlaybackBar sequence={frames} frames format={(p, unit) => (unit === 'frames' ? `#${p}` : '')} />
+    ));
+    const input = m.scrubber()!;
+    scrub(input, '2');
+    expect(input.getAttribute('aria-valuetext')).toBe('frame #3 of #10');
+    expect(input.getAttribute('data-tip')).toBe('frame #3 of #10');
   });
 
   it('frames: a drag stops what plays (the person took over)', () => {
@@ -203,7 +229,7 @@ describe('the playback bar', () => {
     expect(input.getAttribute('aria-valuetext')).toBe('0.0 s of 4.0 s, looping');
     layout.set('compact');
     flush();
-    expect(input.getAttribute('data-tip')).toBe('0.0 / 4.0 s, looping');
+    expect(input.getAttribute('data-tip')).toBe('0.0 s / 4.0 s, looping');
   });
 
   it('the position is focusable (its tip the title) and a polite live region saying the step and its title', () => {
