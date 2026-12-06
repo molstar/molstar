@@ -8,8 +8,10 @@ about checked rows are here; the rest is in the code's comments and the styles s
 ## 1. Checked rows
 
 - **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
-  its end, focused first when the menu opens. Every row of the level keeps the check's slot, so the labels hold one
-  column. Why: a choice reads as one list.
+  its end, focused first when the menu opens (a flyout too, from → or a press; none chosen: the first usable row), and
+  so in a toolbar's menu opened from the keyboard or a press (not by hover: the focus stays where it was). Every row of
+  the level keeps the check's slot, so the labels hold one column. Why: a choice reads as one list, and the person
+  starts from what is chosen.
 - **An on-off row** (`toggle: true`, `checked` its state): `menuitemcheckbox`, a check at its end when on, not the
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
   toggle (Scene's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.

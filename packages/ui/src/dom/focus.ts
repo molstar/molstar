@@ -88,13 +88,18 @@ export function menuItems(menu: Element): HTMLElement[] {
 const usable = (i: Element) => i.getAttribute('aria-disabled') !== 'true';
 
 /**
- * Focuses a menu's first usable item (or its checked one, `checked`), else its first; true when there was one. Opening
- * on a usable item: Enter there runs something.
+ * Focuses a menu's first usable item (or, `checked`, the chosen one of a choice: a usable `menuitemradio` checked; a
+ * toggle on is no choice), else its first; true when there was one. Opening on a usable item: Enter there runs
+ * something.
  */
 export function focusFirstItem(menu: Element, checked = false): boolean {
   const items = menuItems(menu);
   const item =
-    (checked ? items.find((i) => i.getAttribute('aria-checked') === 'true') : undefined) ??
+    (checked
+      ? items.find(
+          (i) => i.getAttribute('role') === 'menuitemradio' && i.getAttribute('aria-checked') === 'true' && usable(i),
+        )
+      : undefined) ??
     items.find(usable) ??
     items[0];
   item?.focus();

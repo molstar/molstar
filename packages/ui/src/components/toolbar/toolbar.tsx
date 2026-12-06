@@ -179,7 +179,10 @@ const MenuPad = 4;
 interface OpenMenu {
   readonly item: ToolbarItem;
   readonly button: HTMLElement;
-  /** Opened from the keyboard: the focus goes to its first item. */
+  /**
+   * Opened from the keyboard or by a press (not by hover): the focus goes into it, on the chosen row of a choice, else
+   * its first usable row (`focusFirstItem`).
+   */
   readonly focus: boolean;
   /** Opened by a tap: the button's own action is its first row. */
   readonly touch: boolean;
@@ -207,8 +210,8 @@ class ToolbarMenus {
     this.keep();
     const current = this.open.value;
     if (current?.item === item && current.button === button) {
-      // Open already (by hover): from the keyboard, into it.
-      if (focus && this.menu) focusFirstItem(this.menu);
+      // Open already (by hover): from the keyboard or a press, into it.
+      if (focus && this.menu) focusFirstItem(this.menu, true);
       return;
     }
     this.open.set({ item, button, focus, touch });
@@ -341,7 +344,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     hasMenu && item.run
       ? restartable(() => {
           held = true;
-          menus.show(item, button, false, ctx.pointer !== 'mouse');
+          menus.show(item, button, true, ctx.pointer !== 'mouse');
         })
       : undefined;
   const badge = item.badge;
@@ -388,17 +391,17 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
           if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
             if (expanded!.value && !fromKeys) menus.hide();
-            else menus.show(item, button, fromKeys, tap && !!item.run);
+            else menus.show(item, button, true, tap && !!item.run);
             return;
           }
           // A tap: no hover to show the menu, so the tap opens it (or closes it).
           if (tap && !fromKeys) {
             if (expanded!.value) menus.hide();
-            else menus.show(item, button, false, !!item.run);
+            else menus.show(item, button, true, !!item.run);
             return;
           }
-          // A button that only holds a menu opens it (from the keyboard, at its first item).
-          if (!item.run) return menus.show(item, button, fromKeys);
+          // A button that only holds a menu opens it, the focus in it (a press as the keyboard: at its chosen row).
+          if (!item.run) return menus.show(item, button, true);
         }
         menus.hide();
         item.run?.(button);
@@ -523,7 +526,7 @@ function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: Toolbar
     </Floating>
   );
   // After the floating shows (its own microtask, queued as it was made): the focus into the menu.
-  if (open.focus) queueMicrotask(() => first && focusFirstItem(first));
+  if (open.focus) queueMicrotask(() => first && focusFirstItem(first, true));
   // A press outside it and its button, Escape (in it, on its button) or Tab closes it, the focus back on the button
   // (dismiss.ts); a submenu takes its own Escape first.
   dismissable({ layer: () => el, anchor: button, tab: true, close: () => menus.hide(), refocus: () => button });
@@ -560,7 +563,7 @@ function MenuLevel(props: {
   let subMenu: HTMLElement | undefined;
   const openSub = (row: ToolbarMenuRow, el: HTMLElement, focus: boolean) => {
     if (sub.value?.row === row) {
-      if (focus && subMenu) focusFirstItem(subMenu);
+      if (focus && subMenu) focusFirstItem(subMenu, true);
       return;
     }
     sub.set({ row, el, focus });
@@ -665,7 +668,7 @@ function MenuLevel(props: {
             close: (reason) => (reason === 'tab' ? menus.hide() : back()),
             refocus: (reason) => (reason === 'tab' ? menus.open.value?.button : undefined),
           });
-          if (s.focus) queueMicrotask(() => subMenu && focusFirstItem(subMenu));
+          if (s.focus) queueMicrotask(() => subMenu && focusFirstItem(subMenu, true));
           return floating;
         }}
       </Show>

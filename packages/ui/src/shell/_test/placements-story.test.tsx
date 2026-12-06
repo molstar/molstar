@@ -127,6 +127,21 @@ describe('the Placements story', () => {
     await microtasks();
   });
 
+  it('the item’s menu opens with the focus on the placement it has (its checked row), from ↓', async () => {
+    const m = mount();
+    choose(m, 'Place Chart', 'Beside the content, left');
+    expect(readout(m, 'chart')).toBe('chart beside left');
+    const button = item(m, 'Place Chart');
+    button.focus();
+    key(button, 'ArrowDown');
+    await microtasks();
+    flush();
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.textContent?.trim()).toBe('Beside the content, left');
+    expect(focused.getAttribute('role')).toBe('menuitemradio');
+    expect(focused.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('replace takes the content away; over dims it; a second over ends the first; Escape removes over', () => {
     const m = mount();
     choose(m, 'Place Chart', 'Replace the content');

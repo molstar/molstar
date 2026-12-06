@@ -8,7 +8,7 @@
  */
 
 import { setImmediate } from 'node:timers/promises';
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { showPopovers } from '../../../testing/popovers.js';
 import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
@@ -695,5 +695,78 @@ describe('Toolbar: runtime', () => {
     } finally {
       listeners.stop();
     }
+  });
+});
+
+describe('a choice menu opens with the focus on its checked row (from the keyboard or a press; none checked: the first)', () => {
+  const choice = (checked?: 'atom' | 'residue'): ToolbarMenuRow[] => [
+    { id: 'atom', label: 'Atom', group: 'level', choice: true, pressed: new State(checked === 'atom'), run: vi.fn() },
+    {
+      id: 'residue',
+      label: 'Residue',
+      group: 'level',
+      choice: true,
+      pressed: new State(checked === 'residue'),
+      run: vi.fn(),
+    },
+    { id: 'more', label: 'More', group: 'other', run: vi.fn() },
+  ];
+  const label = () => document.activeElement?.textContent;
+
+  it('↓ on the button: the checked row', async () => {
+    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    expect(label()).toBe('Residue');
+    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('a press on a button that only holds the menu, or on the corner mark: the checked row', async () => {
+    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    expect(label()).toBe('Residue');
+    key(document.activeElement!, 'Escape');
+    flush();
+    const run = vi.fn();
+    const u = mount({ groups: groups({ select: { run, menu: choice('residue') } }) });
+    u.button('Select')
+      .querySelector('[data-toolbar-mark]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+    expect(label()).toBe('Residue');
+  });
+
+  it('none checked: the first; a toggle on is not a choice (the first all the same)', async () => {
+    const t = mount({ groups: groups({ select: { menu: choice() } }) });
+    t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(label()).toBe('Atom');
+    key(document.activeElement!, 'Escape');
+    flush();
+    const toggles: ToolbarMenuRow[] = [
+      { id: 'grid', label: 'Grid', pressed: new State(false), run: vi.fn() },
+      { id: 'snap', label: 'Snap', pressed: new State(true), run: vi.fn() },
+    ];
+    const u = mount({ groups: groups({ select: { menu: toggles } }) });
+    const select = u.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    expect(label()).toBe('Grid');
+  });
+
+  it('opened by hover (a mouse passing): the focus stays where it was', async () => {
+    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    const rotate = t.button('Rotate');
+    rotate.focus();
+    over(t.button('Select'));
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    expect(document.activeElement).toBe(rotate);
   });
 });

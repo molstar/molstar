@@ -353,6 +353,36 @@ describe('a submenu (a flyout)', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  it('a choice in a flyout opens with the focus on its chosen row (→ or a press); none chosen: the first', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const sub = (chosen?: string) => ({
+      id: 'color',
+      label: 'Color',
+      run: vi.fn(),
+      items: ['pLDDT', 'chain', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+    });
+    const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
+      root.innerHTML = '';
+      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'hide', label: 'Hide', run: vi.fn() }, sub(chosen)]);
+      const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+      color.focus();
+      if (by === 'key') key(color, 'ArrowRight');
+      else color.click();
+      return document.activeElement?.textContent;
+    };
+    expect(flyout('chain')).toBe('chain');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    expect(flyout('element', 'press')).toBe('element');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    expect(flyout(undefined)).toBe('pLDDT');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    root.remove();
+  });
+
   it('a press in the flyout is not outside; a press outside closes all', () => {
     const { menus, color, closed } = setup();
     color.click();
