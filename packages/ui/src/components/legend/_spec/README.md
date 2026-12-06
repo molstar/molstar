@@ -43,13 +43,18 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
   px ring in the color: a boundary, an unfilled class) and `hatched` (the color's diagonal stripes, edged in it: "not
   stated", a value no source gives). A `null` color is the quiet ink (an empty mark; an outline's or hatching's ink).
   Why a pattern for "not stated": a lighter fill reads as one more class.
-- **Width** between `--msui-legend-min` (180 px) and `--msui-legend-max` (240 px), read with those defaults (a host sets
-  either: a narrow slot, a form's full width). A legend in a host's subgrid takes the grid's width (a subgrid ignores
-  its own bounds). Why: a label and its mark read at every width, and a long label is cut rather than widening the
-  legend over the canvas.
-- **Height** bounded by its slot (`max-block-size: 100%`), scrolling past it; its box takes the pointer
-  (`pointer-events: auto`: it may sit on a layer that takes none). A unit of padding inside the scroller, given back by
-  a negative margin, keeps its title's and entries' focus rings whole; its footprint and its text's place are unchanged.
+- **A plain legend is sized and takes the pointer as its host says** (a key: none of `shown`, `selected`, `menu`,
+  `header`): its content's width, no height bound, no scroller (so no Tab stop of its own), only its title taking the
+  pointer. Why: a key over a canvas leaves the canvas its hover and picks; the host knows its slot.
+- **An acting legend** (any of them) is bounded: its **width** between `--msui-legend-min` (180 px) and
+  `--msui-legend-max` (240 px), read with those defaults (a host sets either: a narrow slot, a form's full width); its
+  **height** by `--msui-legend-max-height`, default `100%` of its slot, which bounds it only where the slot has a height
+  (a corner of auto height over a canvas grows with it: the host sets the token), scrolling past it. A legend in a
+  host's subgrid takes the grid's width (a subgrid ignores its own bounds). Its controls take the pointer (the entries,
+  for their right-click too; the header; the title), its box the host's way. A unit of padding inside the scroller,
+  given back by a negative margin, keeps its title's and entries' focus rings whole; its footprint and its text's place
+  are unchanged. Why: a label and its mark read at every width, a long label cut rather than widening the legend over
+  the canvas, and many entries scroll rather than run off the slot.
 - **A cut label** fades at its end and shows its whole text on hover (`data-tip-overflow`: the tooltip layer, only while
   cut); the title too.
 
@@ -58,5 +63,6 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
 | Item                                     | Default      | Why                                      | Alternatives |
 | ---------------------------------------- | ------------ | ---------------------------------------- | ------------ |
 | `--msui-legend-min`, `--msui-legend-max` | 180, 240 px  | a label and its mark at every width      | any px       |
+| `--msui-legend-max-height`               | 100%         | the slot's height, where it has one      | any length   |
 | Acting props                             | none (a key) | most legends only say what a color means | the app's    |
 | The ⋯ and a shown entry's eye            | on hover     | a legend reads as its key when idle      | none         |

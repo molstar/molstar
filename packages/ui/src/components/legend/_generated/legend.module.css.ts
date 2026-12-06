@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'acting': 'msui-legend-acting',
+  'acts': 'msui-legend-acts',
   'bar': 'msui-legend-bar',
   'caption': 'msui-legend-caption',
   'dot': 'msui-legend-dot',
@@ -37,18 +38,21 @@ export const classes = {
 defineStyles('components/legend/legend.module.css', `@layer msui.components {
 .msui-legend-legend {
   gap: var(--msui-space-1);
-  min-inline-size: var(--msui-legend-min, 180px);
-  max-inline-size: var(--msui-legend-max, 240px);
-  overscroll-behavior: contain;
-  pointer-events: auto;
-  box-sizing: content-box;
-  max-block-size: 100%;
-  padding: var(--msui-space-1);
-  margin: calc(-1 * var(--msui-space-1));
+  min-width: 0;
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
   flex-direction: column;
   display: flex;
+}
+
+.msui-legend-acts {
+  min-inline-size: var(--msui-legend-min, 180px);
+  max-inline-size: var(--msui-legend-max, 240px);
+  max-block-size: var(--msui-legend-max-height, 100%);
+  overscroll-behavior: contain;
+  box-sizing: content-box;
+  padding: var(--msui-space-1);
+  margin: calc(-1 * var(--msui-space-1));
   overflow: hidden auto;
 }
 
@@ -116,6 +120,7 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 .msui-legend-header {
   min-width: 0;
   color: var(--msui-text-muted);
+  pointer-events: auto;
 }
 
 .msui-legend-acting {

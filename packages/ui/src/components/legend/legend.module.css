@@ -5,29 +5,33 @@
  */
 
 /* Transparent: the text color is the surrounding one, so it reads on a light or a dark canvas. Lines are the UI's 12/16
-   (styles §2); items stack a unit apart (styles §3). */
-/* Its width between `--msui-legend-min` (180) and `--msui-legend-max` (240): a label and its mark read at every width,
-   and a long label is cut (whole on hover) rather than widening it over the canvas; a host sets either token (a narrow
-   slot, a form's full width). Its height bounded by its slot, scrolling past it, its own box taking the pointer (a
-   card a person reads and scrolls, on a layer that may take none). A legend in a host's subgrid (a form's columns)
-   takes the grid's width: a subgrid ignores its own bounds. legend §2. */
+   (styles §2); items stack a unit apart (styles §3). A plain legend (a key) is sized and takes the pointer as its host
+   says: only its title takes it (legend §2). */
 .legend {
   display: flex;
   flex-direction: column;
   gap: var(--msui-space-1);
+  min-width: 0;
+  color: var(--msui-text);
+  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+}
+
+/* A legend that acts (legend §2): its width between `--msui-legend-min` (180) and `--msui-legend-max` (240), a long
+   label cut (whole on hover) rather than widening it over the canvas; a host sets either token. Its height bounded by
+   `--msui-legend-max-height`, default its slot's (only a slot with a height bounds it), scrolling past it. Its
+   controls take the pointer (the entries, the header, the title), the rest is the host's. A legend in a host's subgrid
+   takes the grid's width: a subgrid ignores its own bounds. */
+.acts {
   min-inline-size: var(--msui-legend-min, 180px);
   max-inline-size: var(--msui-legend-max, 240px);
-  max-block-size: 100%;
+  max-block-size: var(--msui-legend-max-height, 100%);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  pointer-events: auto;
   /* A unit of room inside the scroller for the focus rings of its title and entries, given back by the margin: its
      footprint and its text's place stay where they were (the bounds are its content's: content-box). */
   box-sizing: content-box;
   padding: var(--msui-space-1);
   margin: calc(-1 * var(--msui-space-1));
-  color: var(--msui-text);
-  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
 
 /* The title folds the legend to it and unfolds it (a button: it takes the pointer where the legend sits on a layer
@@ -103,6 +107,7 @@
 .header {
   min-width: 0;
   color: var(--msui-text-muted);
+  pointer-events: auto;
 }
 
 /* An entry that acts (legend §1): its mark, its label, then its ⋯ and its eye at its end. It takes the pointer (the

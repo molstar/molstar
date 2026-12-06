@@ -17,16 +17,16 @@ const meta: Meta = { title: 'Components/Legend' };
 export default meta;
 
 const items: LegendItem[] = [
-  { label: 'Helix', color: '#e1405f' },
-  { label: 'Strand', color: '#f2b53a', glyph: 'dot' },
-  { label: 'Coil', color: '#8a93a3', glyph: 'line' },
-  { label: 'Not modeled', color: null },
+  { label: 'Forest', color: '#2f8f4e' },
+  { label: 'Town', color: '#f2b53a', glyph: 'dot' },
+  { label: 'Road', color: '#8a93a3', glyph: 'line' },
+  { label: 'Not mapped', color: null },
 ];
 
 const ramp: LegendRamp = {
-  caption: 'Hydrophobicity',
-  lo: 'Polar',
-  hi: 'Hydrophobic',
+  caption: 'Elevation',
+  lo: 'Low',
+  hi: 'High',
   stops: [
     { t: 0, color: '#2c7bb6' },
     { t: 0.5, color: '#ffffbf' },
@@ -44,7 +44,7 @@ const On = (theme: 'light' | 'dark', background: string): StoryObj => ({
       const shown = state<readonly LegendItem[]>(items);
       return (
         <div data-msui-theme={theme} style={canvas(background)}>
-          <Legend title="Secondary structure" items={shown} />
+          <Legend title="Land cover" items={shown} />
           <Legend ramps={[ramp]} />
         </div>
       );

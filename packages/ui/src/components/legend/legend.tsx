@@ -112,6 +112,8 @@ export function Legend(props: LegendProps) {
   const ramps = props.ramps ?? [];
   const eye = props.shown !== undefined && props.toggle !== undefined;
   const acts = eye || props.select !== undefined || props.menu !== undefined;
+  // bounded and scrolling (legend §2): a legend that acts or has a header; a plain one is sized as its host says
+  const bounded = acts || props.header !== undefined;
   let root: HTMLElement | undefined;
 
   // The entries as they are now, and the menu open on one of them (its entry's id and place, its close).
@@ -271,7 +273,7 @@ export function Legend(props: LegendProps) {
 
   return (
     <div
-      class={props.class ? `${classes.legend} ${props.class}` : classes.legend}
+      class={[classes.legend, bounded ? classes.acts : '', props.class ?? ''].filter(Boolean).join(' ')}
       role="group"
       aria-label="Legend"
       data-folded={derive(folded, (f) => (f ? '' : undefined))}

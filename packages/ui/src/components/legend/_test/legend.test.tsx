@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { classes } from '../_generated/legend.module.css.js';
 import { Legend, type LegendItem, type LegendProps, type LegendRamp } from '../legend.js';
+import { applyLegendSheet } from './sheet.js';
 
 // The legend as a key (legend §1): a title that folds it, an entry per item (a mark and its label), a ramp per scale.
 
@@ -114,5 +115,31 @@ describe('Legend, a key', () => {
     }
     // only the title is a control
     expect(t.legend.querySelectorAll('button')).toHaveLength(1);
+  });
+
+  it('a plain legend is sized and takes the pointer as its host says: no bounds, no scroller, no Tab stop of its own', () => {
+    const remove = applyLegendSheet();
+    try {
+      // a host as a corner over a canvas: it takes no pointer, its height fixed
+      const slot = document.createElement('div');
+      slot.style.pointerEvents = 'none';
+      slot.style.height = '100px';
+      document.body.append(slot);
+      render(() => <Legend items={Items} ramps={[Ramp]} />, slot);
+      const legend = slot.querySelector<HTMLElement>('[aria-label="Legend"]')!;
+      const style = getComputedStyle(legend);
+      expect(style.pointerEvents).toBe('none');
+      // jsdom's initial values (none set)
+      expect(['', 'auto']).toContain(style.getPropertyValue('min-inline-size'));
+      expect(['', 'none']).toContain(style.getPropertyValue('max-inline-size'));
+      expect(['', 'none']).toContain(style.getPropertyValue('max-block-size'));
+      expect(['', 'visible']).toContain(style.getPropertyValue('overflow'));
+      expect(style.minWidth).toBe('0px');
+      expect(legend.hasAttribute('tabindex')).toBe(false);
+      for (const e of legend.querySelectorAll<HTMLElement>(`.${classes.item}`))
+        expect(getComputedStyle(e).pointerEvents).toBe('none');
+    } finally {
+      remove();
+    }
   });
 });

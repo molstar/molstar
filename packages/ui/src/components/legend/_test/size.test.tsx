@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { classes } from '../_generated/legend.module.css.js';
 import { Legend, type LegendItem } from '../legend.js';
+import { applyLegendSheet } from './sheet.js';
 
 // The legend's marks and size (legend §2): the outline and hatched glyphs; a width between its two tokens, its height
 // bounded by its slot and scrolling past it; a cut label whole on hover.
@@ -49,14 +50,42 @@ describe('Legend, its marks and size', () => {
     expect(css.indexOf('\n.outline {')).toBeGreaterThan(css.indexOf('\n.none {'));
   });
 
-  it('its width between --msui-legend-min (180) and --msui-legend-max (240), its height its slot’s, scrolling past it', () => {
-    const legend = rule('.legend');
-    expect(legend).toMatch(/min-inline-size: var\(--msui-legend-min, 180px\);/);
-    expect(legend).toMatch(/max-inline-size: var\(--msui-legend-max, 240px\);/);
-    expect(legend).toMatch(/max-block-size: 100%;/);
-    expect(legend).toMatch(/overflow: hidden auto;/);
-    // the box scrolls on a layer that takes no pointer
-    expect(legend).toMatch(/pointer-events: auto;/);
+  it('an acting legend: its width between its two tokens, its height bounded by its slot, scrolling past it; its controls take the pointer', () => {
+    const remove = applyLegendSheet();
+    try {
+      // a host as a corner over a canvas: it takes no pointer, its height fixed
+      const slot = document.createElement('div');
+      slot.style.pointerEvents = 'none';
+      slot.style.height = '100px';
+      document.body.append(slot);
+      render(
+        () => (
+          <Legend
+            title="Kinds"
+            header={<span>Colored by kind</span>}
+            items={[{ id: 'a', label: 'Alpha', color: '#000' }]}
+            selected={new State<string | undefined>(undefined)}
+            select={() => {}}
+          />
+        ),
+        slot,
+      );
+      const legend = slot.querySelector<HTMLElement>('[aria-label="Legend"]')!;
+      const style = getComputedStyle(legend);
+      expect(style.getPropertyValue('min-inline-size')).toBe('var(--msui-legend-min, 180px)');
+      expect(style.getPropertyValue('max-inline-size')).toBe('var(--msui-legend-max, 240px)');
+      expect(style.getPropertyValue('max-block-size')).toBe('var(--msui-legend-max-height, 100%)');
+      expect(style.getPropertyValue('overflow')).toBe('hidden auto');
+      // the box is the host's; its entries, header and title take the pointer
+      expect(style.pointerEvents).toBe('none');
+      expect(getComputedStyle(legend.querySelector('[data-legend-entry]')!).pointerEvents).toBe('auto');
+      expect(getComputedStyle(legend.querySelector(`.${classes.header}`)!).pointerEvents).toBe('auto');
+      expect(getComputedStyle(legend.querySelector(`.${classes.title}`)!).pointerEvents).toBe('auto');
+      // a scroller with its entries one Tab stop: no stop of its own
+      expect(legend.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      remove();
+    }
   });
 
   it('an entry’s label, cut, shows its whole text on hover (plain, and the selecting button)', () => {
