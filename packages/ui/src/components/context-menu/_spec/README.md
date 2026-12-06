@@ -3,7 +3,7 @@
 `openContextMenu`, `openMenuBeside`, `openMenuBelow` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point,
 beside a button (a rail's) or under one inside its panel (a toolbar's: its start edge on the button's, mirrored in RTL),
 with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu
-by its kind: `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.tsx`), §3.
+by its kind: `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3.
 Only the rules below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
 ## 1. Checked rows

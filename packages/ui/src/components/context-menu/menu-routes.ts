@@ -1,5 +1,3 @@
-/** @jsxImportSource @molstar/ui/dom */
-
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -88,7 +86,9 @@ function openAt<T>(
   const opts = {
     pointer: !options.keyboard,
     ...(menu.title ? { title: menu.title } : {}),
-    ...(path ? { titleTools: () => [stepButton(menus, path, -1, go), stepButton(menus, path, 1, go)] } : {}),
+    ...(path
+      ? { titleTools: () => [stepButton(root, menus, path, -1, go), stepButton(root, menus, path, 1, go)] }
+      : {}),
   };
   const close =
     'below' in at
@@ -126,34 +126,38 @@ function stepTarget<T>(path: MenuPath<T>, d: -1 | 1): T | undefined {
  * empty slot of its width (the title's words keep their place).
  */
 function stepButton<T>(
+  root: HTMLElement,
   menus: ContextMenus<T>,
   path: MenuPath<T>,
   d: -1 | 1,
   go: (d: -1 | 1, keyboard: boolean) => void,
 ) {
   const step = path.steps[path.at + d];
-  if (!step || !stepTarget(path, d)) return <span class={classes.step} aria-hidden="true" />;
+  const doc = root.ownerDocument;
+  if (!step || !stepTarget(path, d)) {
+    const slot = doc.createElement('span');
+    slot.className = classes.step;
+    slot.setAttribute('aria-hidden', 'true');
+    return slot;
+  }
   const level = path.levelLabel ? path.levelLabel(step.level) : String(step.level);
   const key = keyHint(StepKeys[d]);
   const name = d < 0 ? menus.labels.widen(level, key) : menus.labels.narrow(level, key);
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      class={classes.step}
-      data-step={d < 0 ? 'widen' : 'narrow'}
-      aria-label={name}
-      aria-keyshortcuts={d < 0 ? 'Alt+ArrowUp' : 'Alt+ArrowDown'}
-      data-tip={name}
-      onClick={(e: MouseEvent) => {
-        e.stopPropagation();
-        go(d, e.detail === 0);
-      }}
-    >
-      <Icon name={d < 0 ? 'chevron-up' : 'chevron-down'} />
-    </button>
-  );
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.tabIndex = -1;
+  button.className = classes.step;
+  button.setAttribute('role', 'menuitem');
+  button.dataset.step = d < 0 ? 'widen' : 'narrow';
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-keyshortcuts', d < 0 ? 'Alt+ArrowUp' : 'Alt+ArrowDown');
+  button.dataset.tip = name;
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    go(d, e.detail === 0);
+  });
+  button.append(Icon({ name: d < 0 ? 'chevron-up' : 'chevron-down' }));
+  return button;
 }
 
 /** What an event landed on: the thing, and the element a key's menu opens under. */
