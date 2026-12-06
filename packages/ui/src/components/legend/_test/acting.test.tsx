@@ -220,6 +220,22 @@ describe('Legend, entries changing under an open menu', () => {
     expect(document.activeElement?.textContent).toBe('Kinds');
   });
 
+  it('the same entry (its object replaced: its element drawn again) takes the focus the menu could not give back', async () => {
+    const t = withMenu();
+    flush();
+    const before = t.entry('Beta');
+    before.focus();
+    key(before, 'ContextMenu');
+    // replaced and moved first: found by its id, not its old place
+    t.items.set([{ ...Items[1] }, Items[0], Items[2]]);
+    flush();
+    await Promise.resolve();
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(before.isConnected).toBe(false);
+    expect(document.activeElement).toBe(t.entry('Beta'));
+    expect(document.activeElement).not.toBe(before);
+  });
+
   it('a menu closed before the entries change leaves the focus where it is', async () => {
     const t = withMenu();
     flush();
