@@ -43,7 +43,7 @@ const Canvas3DPresets = {
           name: 'on',
           params: {
             width: 0.001,
-            threshold: 0.33,
+            depthGap: 0.015,
             color: Color(0x000000),
             includeTransparent: true,
           },

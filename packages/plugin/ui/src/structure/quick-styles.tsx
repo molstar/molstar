@@ -206,7 +206,7 @@ async function applyStyle(plugin: PluginContext, style: StyleName) {
                 : {
                     width: 0.001,
                     color: Color(0x000000),
-                    threshold: 0.33,
+                    depthGap: 0.015,
                     includeTransparent: true,
                   },
           },

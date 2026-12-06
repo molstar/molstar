@@ -54,7 +54,7 @@ export interface QuickStyle {
 }
 
 /** v5's illustrative outline and occlusion, when not on already. */
-const Outline = { width: 0.001, color: 0x000000, threshold: 0.33, includeTransparent: true };
+const Outline = { width: 0.001, color: 0x000000, depthGap: 0.015, includeTransparent: true };
 const Occlusion = {
   multiScale: { name: 'off', params: {} },
   radius: 5,

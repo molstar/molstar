@@ -47,7 +47,8 @@
   in tiles; the size fields say so, and Struct\*'s summary shows the tile count.
 - The outlines' width, depth of field's blur and occlusion's blur are sizes in heights of the image, like bloom's
   reach: an image of any size (a preview, the canvas, a tiled export) draws the same look, where they were pixels.
-  Outlines `scale` is `width`, depth of field's `blurSize` and `blurSpread` are `blurReach`, occlusion's
+  Outlines `scale` is `width` and `threshold` is `depthGap` (the least depth step outlined, so that a larger image
+  outlines no smaller gaps), depth of field's `blurSize` and `blurSpread` are `blurReach`, occlusion's
   `blurKernelSize` is `blurReach`; saved values of the old params are dropped and the defaults (the old look at 1080
   pixels) taken. On the canvas an outline gets thinner as the window gets shorter, at least a pixel wide; resizing
   recompiles no shader.

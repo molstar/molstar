@@ -376,7 +376,7 @@ export const STYLIZED_POSTPROCESSING: Partial<PostprocessingProps> = {
     name: 'on' as const,
     params: {
       width: 0.001,
-      threshold: 0.95,
+      depthGap: 0.044,
       color: ColorNames.black,
       includeTransparent: true,
     },

@@ -31,6 +31,12 @@ describe('effect sizes in heights of the image', () => {
     expect(getOutlineRadius(1, 100000)).toBe(MaxOutlineRadius);
   });
 
+  it("outlines: the least gap outlined, of the image's height at its depth, master's at 1080 (50 × 0.33 widths)", () => {
+    const { depthGap } = PD.getDefaultValues(OutlineParams);
+    // `OutlinePass`: the gap in pixels' widths at its depth, the frame's height of them the image's
+    expect(Math.abs(depthGap * 1080 - 50 * 0.33) / (50 * 0.33)).toBeLessThan(0.02);
+  });
+
   it("depth of field: master's 9 samples a pixel apart at 1080, spread past its samples", () => {
     const { blurReach } = PD.getDefaultValues(DofParams);
     const at1080 = getDofSamples(blurReach, 1080);

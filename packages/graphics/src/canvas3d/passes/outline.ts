@@ -35,7 +35,6 @@ export { OutlineParams, type OutlineProps };
 const tmpFrame = Viewport.zero();
 
 export class OutlinePass {
-  private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
     return isOutlineEnabled(props);
   }
@@ -50,7 +49,7 @@ export class OutlinePass {
     depthTextureTransparent: Texture,
     depthTextureOpaque: Texture,
   ) {
-    const graphics = (this.graphics = targets.graphics);
+    const { graphics } = targets;
     this.target = targets.createRenderTarget(width, height, 'none');
     this.renderable = getOutlinesRenderable(graphics, depthTextureOpaque, depthTextureTransparent, true);
   }
@@ -86,8 +85,10 @@ export class OutlinePass {
 
     const transparentOutline = props.includeTransparent ?? true;
     // by the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's (graphics spec, effects.md §2)
-    const outlineRadius = getOutlineRadius(props.width, Camera.getFrame(tmpFrame, camera).height);
-    const outlineThreshold = 50 * props.threshold * this.graphics.pixelRatio;
+    const frameHeight = Camera.getFrame(tmpFrame, camera).height;
+    const outlineRadius = getOutlineRadius(props.width, frameHeight);
+    // the gap in pixels' widths at its depth (the shaders' unit): the image's height at that depth is `frameHeight` of them
+    const outlineThreshold = props.depthGap * frameHeight;
 
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);

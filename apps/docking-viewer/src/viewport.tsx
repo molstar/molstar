@@ -55,7 +55,7 @@ function occlusionStyle(plugin: PluginContext) {
           name: 'on',
           params: {
             width: 0.001,
-            threshold: 0.33,
+            depthGap: 0.015,
             color: Color(0x0000),
             includeTransparent: true,
           },

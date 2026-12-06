@@ -256,7 +256,16 @@ export const OutlineParams = {
         `${2 * MaxOutlineRadius + 1} pixels`,
     },
   ),
-  threshold: PD.Numeric(0.33, { min: 0.01, max: 1, step: 0.01 }),
+  // not master's `threshold` (CSS pixels' widths): a size of the image, the smallest gap outlined the same in any image
+  depthGap: PD.Numeric(
+    0.015,
+    { min: 0, max: 0.05, step: 0.0005 },
+    {
+      description:
+        'The least depth step outlined as an edge, in heights of the image at its depth (0.015: about 16 pixels wide ' +
+        'at 1080 pixels)',
+    },
+  ),
   color: PD.Color(Color(0x000000)),
   includeTransparent: PD.Boolean(true, { description: 'Whether to show outline for transparent objects' }),
 };

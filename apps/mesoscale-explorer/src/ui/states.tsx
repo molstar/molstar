@@ -114,7 +114,7 @@ function adjustPluginProps(ctx: PluginContext) {
         name: 'on',
         params: {
           width: 0.001,
-          threshold: 0.15,
+          depthGap: 0.007,
           color: Color(0x000000),
           includeTransparent: false,
         },
@@ -827,7 +827,7 @@ export class MesoQuickStyles extends PluginUIComponent {
           name: 'on',
           params: {
             width: 0.001,
-            threshold: 0.15,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },
@@ -931,7 +931,7 @@ export class MesoQuickStyles extends PluginUIComponent {
           name: 'on',
           params: {
             width: 0.001,
-            threshold: 0.15,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },
@@ -990,7 +990,7 @@ export class MesoQuickStyles extends PluginUIComponent {
           name: 'on',
           params: {
             width: 0.001,
-            threshold: 0.15,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },
