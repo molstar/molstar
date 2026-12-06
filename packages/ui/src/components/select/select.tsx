@@ -22,9 +22,10 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
+import type { ListSelection } from '../../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
-import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
+import { dismissable, EscapeClaim, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
@@ -168,8 +169,17 @@ export function SelectButton(props: {
  */
 export function OptionList(props: {
   options: readonly SelectOption[];
-  value: ReadonlyState<string | undefined>;
-  onPick(value: string): void;
+  /** The current option (one picked); none with `selection`. */
+  value?: ReadonlyState<string | undefined>;
+  /** A press on an option, Enter: the list closes on it (one picked); none with `selection`. */
+  onPick?(value: string): void;
+  /**
+   * A list of many (styles §10): the options' members drawn and picked through the grammar (selection §1, as a tree's
+   * rows: tree §1), the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
+   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A and Escape `fromKey`. While there are
+   * members, Escape clears them (the list claims it, dismiss.ts' `data-msui-escape`); with none, it closes the list.
+   */
+  selection?: ListSelection<string>;
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
@@ -187,10 +197,11 @@ export function OptionList(props: {
   /** A long list's search field's placeholder (`SelectProps.search`); its name adds the list's. */
   search?: string;
 }) {
-  // The current value when opened: its group starts open, its option takes the focus.
-  const current = props.value.value;
+  const many = props.selection;
+  // The current value when opened (with many, the last member): its group starts open, its option takes the focus.
+  const current = many ? lastOf(many.value.value) : props.value?.value;
   // The marked option: one selector over the value, so a change rewrites two options, not all.
-  const selected = new KeyedSelector(props.value);
+  const selected = props.value && !many ? new KeyedSelector(props.value) : undefined;
   // Each option's button by its value (the render order is the loose options, then each group's).
   const buttons = new Map<string, HTMLButtonElement>();
   const anchor = () => props.anchor ?? floatingAnchor(list);
@@ -198,7 +209,7 @@ export function OptionList(props: {
   const back = () => props.refocus?.() ?? anchor();
   const pick = (value: string) => {
     const at = back();
-    props.onPick(value);
+    props.onPick?.(value);
     refocusFrom(list, at);
   };
   // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
@@ -235,8 +246,10 @@ export function OptionList(props: {
         onMouseDown={(e: MouseEvent) => {
           if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
         }}
-        onClick={() => {
-          if (button.getAttribute('aria-disabled') !== 'true') pick(value);
+        onClick={(e: MouseEvent) => {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          if (many) many.fromPointer(e, value);
+          else pick(value);
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
@@ -244,8 +257,13 @@ export function OptionList(props: {
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
-    const on = selected.key(value);
-    watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    if (many) {
+      const members = many.value;
+      watch([members], () => setAttr(button, 'aria-selected', String(members.value.has(value))));
+    } else if (selected) {
+      const on = selected.key(value);
+      watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    }
     if (searchable)
       watch([query], () => (button.hidden = !matches(label, groupName, query.value.trim().toLowerCase())));
     buttons.set(value, button);
@@ -353,6 +371,7 @@ export function OptionList(props: {
       chain={!props.floating}
       role="listbox"
       aria-label={props['aria-label']}
+      aria-multiselectable={many ? 'true' : undefined}
     >
       {loose.map(option)}
       {[...groups].map(([name, options]) => group(name, options))}
@@ -367,7 +386,16 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  if (many) {
+    // Escape is the selection's while it has members (it clears them), the list's (it closes) once empty (keys K2)
+    watch([many.value], () => setAttr(list, EscapeClaim, many.value.value.size ? 'own' : false));
+  }
   on<KeyboardEvent>(list, 'keydown', (e) => {
+    if (many?.fromKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const all = navigable();
     const at = activeElement(list) as HTMLElement;
     const i = all.indexOf(at);
@@ -415,6 +443,13 @@ export function OptionList(props: {
       : {}),
   });
   return list;
+}
+
+/** The last member of a selection (the last added), if any. */
+function lastOf<K>(keys: ReadonlySet<K>): K | undefined {
+  let last: K | undefined;
+  for (const k of keys) last = k;
+  return last;
 }
 
 /** The select's words (the app's): a long list's search field (`SelectProps.search` takes another). */

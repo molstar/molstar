@@ -47,6 +47,16 @@ defineStyles('components/virtual-list/virtual-list.module.css', `@layer msui.com
   inset: 0 0 auto;
 }
 
+.msui-virtual-list-window > [aria-selected="true"]:has( + [aria-selected="true"]) {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.msui-virtual-list-window > [aria-selected="true"] + [aria-selected="true"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
 .msui-virtual-list-row {
   contain: layout style;
   background-color: var(--msui-virtual-bg, var(--msui-surface));

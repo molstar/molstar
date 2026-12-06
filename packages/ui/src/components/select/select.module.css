@@ -149,6 +149,35 @@
   }
 }
 
+/* A list of many (`OptionList`'s `selection`): a member takes the selected fill and nothing else, as a tree's row (tree
+   §1, styles §8.5): no accent text, no check; members next to each other one block (the corners square where they
+   meet). The focus is a ring inside the focused option, which a member's fill would hide as a hover fill. */
+[aria-multiselectable="true"] .option {
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+  }
+
+  &[aria-selected="true"]:has(+ .option[aria-selected="true"]) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  &[aria-selected="true"] + .option[aria-selected="true"] {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
+  & > .check {
+    display: none;
+  }
+}
+
 .optionLabel {
   min-width: 0;
 }
