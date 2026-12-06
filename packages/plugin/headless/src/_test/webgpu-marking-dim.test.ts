@@ -10,7 +10,7 @@ import { MarkerAction } from '@molstar/core/util/marker-action';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { createWebGPUPlugin } from './webgpu-plugin.js';
+import { createWebGPUPlugin, whenReadyWithin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** two chains of a grid of atoms, side by side: an object each, chain A on the left */
@@ -80,7 +80,7 @@ describe.skipIf(!WebGPU.module)('dimming by the marking pass on WebGPU', () => {
       const frame = async () => {
         canvas.requestDraw();
         canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-        await canvas.graphics.resources.pending.whenReady();
+        await whenReadyWithin(canvas.graphics, 'a frame');
         return (await (canvas.graphics as WebGPUContext).readDrawingBuffer()).data;
       };
       canvas.commit(true);
