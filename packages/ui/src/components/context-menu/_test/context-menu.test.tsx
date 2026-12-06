@@ -279,6 +279,38 @@ describe('openMenuBeside', () => {
   });
 });
 
+describe('the theme of where a menu opens from (context-menu §5)', () => {
+  it('a menu and its flyout take the anchor’s theme, else `from`’s; neither: none of their own', () => {
+    const root = document.createElement('div');
+    root.setAttribute('data-msui-theme', 'light');
+    document.body.append(root);
+    const part = document.createElement('div');
+    part.setAttribute('data-msui-theme', 'dark');
+    const tool = document.createElement('button');
+    part.append(tool);
+    root.append(part);
+    const items: ContextMenuItem[] = [
+      { id: 'sub', label: 'More', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
+    ];
+    let close = openMenuBelow(root, tool, items);
+    const level = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    // its flyout too (→ on its row)
+    level()[0]
+      .querySelector('[role="menuitem"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(level()).toHaveLength(2);
+    expect(level()[1].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items, undefined, { from: tool });
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items);
+    expect(level()[0].hasAttribute('data-msui-theme')).toBe(false);
+    close();
+  });
+});
+
 describe('a submenu (a flyout)', () => {
   const setup = () => {
     const root = document.createElement('div');

@@ -33,6 +33,8 @@ export interface OpenRouteOptions {
   readonly own?: boolean;
   /** The menu closed (not when it re-opens for another step of its path). */
   readonly onClose?: () => void;
+  /** The element it opens from, its theme the menu's (context-menu §5); default the element of `{ below }`, `{ above }`. */
+  readonly from?: Element;
 }
 
 /** The route menu open now: a menu closing after another opened leaves the other (context-menu §3). */
@@ -95,8 +97,10 @@ function openAt<T>(
     return to !== undefined && !!menus.resolve(to, true);
   };
   const open = { [-1]: can(-1), 1: can(1) };
+  const from = options.from ?? ('below' in at ? at.below : 'above' in at ? at.above : undefined);
   const opts = {
     pointer: !options.keyboard,
+    ...(from ? { from } : {}),
     ...(menu.title ? { title: menu.title } : {}),
     ...(path
       ? {
@@ -239,11 +243,11 @@ export function installMenuRoutes<T>(
       if (timer !== undefined) {
         stop();
         held = true;
-        openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY });
+        openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY }, { from: found.anchor });
         return;
       }
       if (held || panned) return;
-      openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY });
+      openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY }, { from: found.anchor });
     }),
     on<KeyboardEvent>(el, 'keydown', (e) => {
       if (e.defaultPrevented || e.isComposing) return;
@@ -255,7 +259,7 @@ export function installMenuRoutes<T>(
       e.preventDefault();
       const r = found.anchor.getBoundingClientRect();
       // the menu takes the focus as it opens: the `contextmenu` the browser sends after the key is the menu's own
-      openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true });
+      openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true, from: found.anchor });
     }),
     on<PointerEvent>(el, 'pointerdown', (e) => {
       if (timer !== undefined && e.pointerId !== holder) return stop();
@@ -274,7 +278,7 @@ export function installMenuRoutes<T>(
       holder = e.pointerId;
       timer = DomHost.setTimeout(() => {
         timer = undefined;
-        if (openRouteMenu(root(), menus, found.target, start)) held = true;
+        if (openRouteMenu(root(), menus, found.target, start, { from: found.anchor })) held = true;
       }, holdMs);
     }),
     on<PointerEvent>(el, 'pointermove', (e) => {

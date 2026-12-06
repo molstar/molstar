@@ -72,6 +72,11 @@ function setup(options: MenuRoutesOptions = {}, selected: ReadonlySet<string> = 
   return { root, list, menus, ran, rowEl, legend: list.lastElementChild as HTMLElement };
 }
 
+const setupMenus = () => {
+  const m = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+  m.route('file', { rows: (t) => [row(`open ${t.id}`)] });
+  return m;
+};
 const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
 const labels = () =>
   [...(menus()[0]?.querySelectorAll('[role^="menuitem"]:not([data-step])') ?? [])].map((r) => r.textContent);
@@ -93,6 +98,22 @@ describe('installMenuRoutes', () => {
     expect(labels()).toEqual(['open a.txt', 'rename']);
     right(rowEl('docs'));
     expect(labels()).toEqual(['new file in docs']);
+  });
+
+  it('the menu takes the theme of what it opens from: a row in a dark part of a light page, and from the keys', () => {
+    const { root, list, rowEl } = setup();
+    root.setAttribute('data-msui-theme', 'light');
+    list.setAttribute('data-msui-theme', 'dark');
+    right(rowEl('a.txt'));
+    expect(menus()[0].getAttribute('data-msui-theme')).toBe('dark');
+    rowEl('b.txt').dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0].getAttribute('data-msui-theme')).toBe('dark');
+    // under or over an element: that element's
+    const other = document.createElement('button');
+    root.append(other);
+    openRouteMenu(root, setupMenus(), { kind: 'file', id: 'a.txt' }, { above: other });
+    expect(menus()[0].getAttribute('data-msui-theme')).toBe('light');
   });
 
   it('nothing under the pointer: the browser keeps its own menu', () => {

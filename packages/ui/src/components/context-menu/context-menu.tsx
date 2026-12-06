@@ -86,6 +86,12 @@ export interface ContextMenuOptions {
    * the menu: closing it on the press, then reopening on the click, kept it open).
    */
   readonly anchor?: Element;
+  /**
+   * The element it opens from (a row, a canvas, a bar's button): its theme (`closest('[data-msui-theme]')`) is the
+   * menu's and its flyouts', so a menu opened from a dark part of a light page draws dark. Default: `anchor`; neither:
+   * the theme of where it is put.
+   */
+  readonly from?: Element;
 }
 
 /** The default rest, ms. */
@@ -298,6 +304,9 @@ function openMenu(
   const restore = rememberFocus();
   // where its levels go: `root`, or a wrapper outside the ancestor that would make its `fixed` offset (`mountFor`)
   const { mount, unmount } = mountFor(root);
+  // the theme of what it opens from, on each level (context-menu §5), as the dock's preview takes the canvas's
+  const theme =
+    (options.from ?? options.anchor)?.closest('[data-msui-theme]')?.getAttribute('data-msui-theme') ?? undefined;
   // The open flyouts: `flyouts[d]` hangs from a row of level `d` (the menu is level 0).
   const flyouts: Flyout[] = [];
   let timer: unknown;
@@ -396,6 +405,7 @@ function openMenu(
       <div
         class={classes.menu}
         role="menu"
+        data-msui-theme={theme}
         data-icons={icons ? '' : undefined}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented) return;
