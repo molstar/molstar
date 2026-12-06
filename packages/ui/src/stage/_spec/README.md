@@ -9,7 +9,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | File                                                 | What                                                                                             |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2) |
-| `stage-model.ts`                                     | `StageModel` and the hover label's types (§1)                                                    |
+| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1), `StageOverlayBox`, `bottomLift` (§2)                 |
 | `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)       |
 | `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                               |
 | `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                |
@@ -133,6 +133,15 @@ spec's sections (`stage §2`). The code is the truth for how.
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **Overlay boxes** (`StageModel.setOverlayBox(id, box | undefined)`, `overlayBoxes`;
+  `StageOverlayBox { x, y, width, height }`, px from the stage's top left): what the app draws over the canvas itself (a
+  scale bar, axes). The bottom row (the status and its notices, the row's bars, the toolbar) never covers one, at every
+  width, compact included: the view measures its parts once a frame after a change (a box, the size, the row's slots,
+  the row's own size) and moves the whole row up by the least lift that puts every part above each box under it, a unit
+  clear (`bottomLift`, DOM-free; `--msui-stage-clear-lift`, the lead's line ending above it too). A part beside a box,
+  or above it, needs none. Why: the stage does not know what the canvas draws; the app names it, and a notice moved up a
+  line at a narrow stage lay over the scale bar (gate 2). The app keeps a box current as it redraws (an equal box set
+  anew changes nothing).
 - **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
   `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
   what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.

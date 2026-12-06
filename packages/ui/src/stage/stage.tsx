@@ -10,6 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import {
   activity,
   bind,
+  DomHost,
   type Child,
   type MaybeReactive,
   observeResize,
@@ -28,7 +29,7 @@ import { classes } from './_generated/stage.module.css.js';
 import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from './hover-label.js';
-import type { StageModel } from './stage-model.js';
+import { bottomLift, type StageModel, type StageRect } from './stage-model.js';
 
 /**
  * What covers the stage (px, stage §2): its four edges (the content's rectangle inside it), and the bottom edge from its
@@ -377,10 +378,54 @@ export function Stage(props: StageProps) {
   observeResize(bottom, (entries) => {
     const r = entries[entries.length - 1]?.contentRect;
     const h = r ? Math.round(r.height) : 0;
+    // its parts may have moved over an overlay box (a notice came)
+    refit();
     if (h === bottomHeight) return;
     bottomHeight = h;
     setStyle(root, '--msui-stage-bottom-height', `${h}px`);
   });
+  // The overlay boxes (stage §2): the bottom row moves up clear of what the app draws over the canvas. Its parts
+  // measured once a frame after a change (a box, the size, the row's slots, the row's own size), each as laid out
+  // without the lift, and the least lift written (`--msui-stage-clear-lift`).
+  let lift = 0;
+  let fitting = false;
+  const fit = () => {
+    fitting = false;
+    const boxes = model.overlayBoxes.value;
+    let next = 0;
+    if (boxes.length) {
+      const s = root.getBoundingClientRect();
+      const parts: StageRect[] = [];
+      // the status's and the chips' content, the row's slots, the toolbar (not the hover label: it comes and goes)
+      const [status, chips] = [...bottom.children];
+      const tools = bottom.querySelector(`.${classes.tools}`);
+      const row = bottom.querySelector('[data-msui-stage-row]');
+      const els = [...(status?.children ?? []), ...(chips?.children ?? []), ...(row?.children ?? [])];
+      if (tools) els.push(tools);
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        // in the stage's coordinates, where the part sits with no lift
+        parts.push({
+          left: r.left - s.left,
+          right: r.right - s.left,
+          top: r.top - s.top + lift,
+          bottom: r.bottom - s.top + lift,
+        });
+      }
+      next = Math.ceil(bottomLift(parts, boxes));
+    }
+    if (next === lift) return;
+    lift = next;
+    setStyle(root, '--msui-stage-clear-lift', lift ? `${lift}px` : null);
+  };
+  const refit = () => {
+    if (fitting) return;
+    fitting = true;
+    DomHost.requestAnimationFrame(fit);
+  };
+  bind(model.overlayBoxes, refit);
+  bind(model.size, refit);
+  bind(model.row, refit);
   if (band) {
     observeResize(band.firstElementChild ?? band, (entries) => {
       const r = entries[entries.length - 1]?.contentRect;
