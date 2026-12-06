@@ -24,9 +24,8 @@
 <!-- Last stage: use, measure, finalize -->
 - [x] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch) (agreed 2026-12-06 as recommended; `gate-2.md`)
 - [x] **FIXES** `fixes.md`'s open items after GATE 2 (`a6f718839`)
-- [x] the novice pass, its bugs reproduced and placed (`642df1abb`)
 - [x] **FIXES-2-STRUCT** (`briefs/fixes-2-struct.md`) the novice pass's viewer bugs (`e6887c8f5`)
 - [ ] **FIXES-2-UI** (`briefs/fixes-2-ui.md`) the novice pass's package bugs
-- [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
+- [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (`642df1abb`)
 - [ ] **The measurements**: the shell and stage views, headless models and commands alone not grown, a grouped list's scroll, a tree row's focus
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan
