@@ -371,6 +371,37 @@ describe('in the selection: the atom under the pointer', () => {
   });
 });
 
+describe('the selection’s menu from the keyboard, and its first focus', () => {
+  const focused = () =>
+    (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]')?.textContent?.trim();
+
+  it('the menu key (and Shift+F10) on a selected thing opens the selection’s menu where the browser says', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    expect(menuKey(6, 8)).toBe(false);
+    await settle();
+    const [menu] = menus();
+    expect(menus()).toHaveLength(1);
+    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(placeOf(menu)).toBe('translate(6px, 8px)');
+  });
+
+  it('rings its first row, Focus: right-click and the menu key', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    for (const open of [() => rightClick(10, 10), () => menuKey(10, 10)]) {
+      open();
+      await settle();
+      expect(menus()).toHaveLength(1);
+      expect(focused()).toBe('Focus');
+      closeMenus();
+      await settle();
+    }
+  });
+});
+
 describe('nine rows at most', () => {
   it('an extension’s tenth row on the atom menu goes under More…', () => {
     const ext = { id: 'ext.ping', label: 'Ping', run() {} };
