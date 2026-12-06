@@ -12,7 +12,16 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, markTonesOf, PP } from './look.js';
+import {
+  type CanvasLook,
+  type CanvasLookPatch,
+  IlluminationLook,
+  type LookEffect,
+  type LookEffectSection,
+  LookEffectIds,
+  markTonesOf,
+  PP,
+} from './look.js';
 
 type Group = PD.Group<any>;
 const C = Canvas3DParams as Record<string, PD.Any>;
@@ -40,17 +49,7 @@ export const CanvasLookSections = [
 export type CanvasLookSection = (typeof CanvasLookSections)[number];
 
 /** An effect section's one param: the engine's on/off mapped param. */
-const Effects = {
-  occlusion: 'occlusion',
-  shadow: 'shadow',
-  outline: 'outline',
-  depthOfField: 'dof',
-  bloom: 'bloom',
-  glowLight: 'glowLight',
-  toneMapping: 'toneMapping',
-} as const;
-type EffectSection = keyof typeof Effects;
-const isEffect = (s: string): s is EffectSection => s in Effects;
+const isEffect = (s: string): s is LookEffectSection => s in LookEffectIds;
 
 const MarkingKeys = [
   'highlightColor',

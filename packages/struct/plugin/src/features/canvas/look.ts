@@ -201,6 +201,18 @@ export const CanvasPropSides = {
   xr: D,
 } as const satisfies { readonly [K in keyof Canvas3DProps]: PropSide | Readonly<Record<string, PropSide>> };
 
+/** The look's effect sections by the effect's id (its key in the canvas's post-processing props). */
+export const LookEffectIds = {
+  occlusion: 'occlusion',
+  shadow: 'shadow',
+  outline: 'outline',
+  depthOfField: 'dof',
+  bloom: 'bloom',
+  glowLight: 'glowLight',
+  toneMapping: 'toneMapping',
+} as const;
+export type LookEffectSection = keyof typeof LookEffectIds;
+
 export type Mapped = { readonly name: string; readonly params: Readonly<Record<string, unknown>> };
 
 /** The 'on' params' defaults of a mapped engine param (what an effect turned on without params gets). */

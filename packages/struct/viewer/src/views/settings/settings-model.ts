@@ -8,7 +8,9 @@
 // The Settings view's model (viewer › Settings), with no DOM: the preferences as grouped forms by intent (Appearance
 // over the `layout` area; Camera controls, Performance, Advanced over the device's), the behaviors from `behavior.list` grouped by
 // category through the generic `behavior.*` commands, the Storage view over `storage.*`, and one search over all of
-// them. Every edit is a command run as the person's.
+// them. Every edit is a command run as the person's. The device's rows are what the canvas draws (`canvas-drawn.ts`):
+// a pass it does not compose hidden, what the device cannot draw disabled with why, the display range in effect said;
+// the groups made again where their rows change.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -21,6 +23,7 @@ import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
+import { deviceParamsOf, disableDevice, drawnParamsKey } from '../looks/canvas-drawn.js';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -144,7 +147,7 @@ function behaviorTakes(t: string, group: BehaviorGroup, i: BehaviorInfo) {
 export class SettingsViewModel {
   /** The search text: every group, behavior and stored row filtered by it. */
   readonly query = new State('');
-  readonly groups: readonly SettingsFormGroup[];
+  readonly #groups: State<readonly SettingsFormGroup[]>;
   readonly #behaviors = new State<readonly BehaviorGroup[]>([]);
   readonly behaviors: ReadonlyState<readonly BehaviorGroup[]> = this.#behaviors.asReadonly;
   /** What this viewer keeps (`storage.list`); `none`: it keeps nothing between visits. */
@@ -181,15 +184,37 @@ export class SettingsViewModel {
       },
     });
     const all = DeviceParams as unknown as PD.Params;
-    const deviceForms = DeviceSettingsGroups.map(([id, title, keys]) => {
-      const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
-      const values = deviceValues(device.value);
-      const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
+    const drawn = plugin.models.canvas.drawn;
+    const deviceGroups = () =>
+      DeviceSettingsGroups.map(([id, title, keys]) => {
+        const params = deviceParamsOf(Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params, drawn.value);
+        const values = deviceValues(device.value);
+        const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
+          transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
+        });
+        disableDevice(form, drawn.value);
+        return { id, title, area: 'device' as const, form, keys };
       });
-      return { id, title, area: 'device' as const, form, keys };
-    });
-    this.groups = [{ id: 'appearance', title: 'Appearance', area: 'layout', form: appearance }, ...deviceForms];
+    let deviceForms = deviceGroups();
+    const groups = () => [
+      { id: 'appearance', title: 'Appearance', area: 'layout' as const, form: appearance },
+      ...deviceForms,
+    ];
+    this.#groups = new State<readonly SettingsFormGroup[]>(groups());
+    // what the canvas draws followed: the device's groups made again where their rows change, their reasons set again
+    let drawnKey = drawnParamsKey(drawn.value);
+    this.#subs.push(
+      drawn.subscribe((d) => {
+        const key = drawnParamsKey(d);
+        if (key === drawnKey) {
+          for (const g of deviceForms) disableDevice(g.form, d);
+          return;
+        }
+        drawnKey = key;
+        deviceForms = deviceGroups();
+        this.#groups.set(groups());
+      }),
+    );
     // Forget everything's question does not outlive a change of the search
     this.#subs.push(this.query.subscribe(() => this.confirming.set(false)));
     // the forms follow what changed elsewhere (a host, another tab, Forget)
@@ -236,6 +261,16 @@ export class SettingsViewModel {
     this.behaviorsShown = derive([this.query, this.behaviors, plugin.models.behaviors], (t, groups) =>
       groups.some((g) => g.rows.value.some((r) => behaviorTakes(t, g, r.info.value))),
     );
+  }
+
+  /** The preferences' groups: Appearance, then the device's (made again as what the canvas draws changes them). */
+  get groups(): readonly SettingsFormGroup[] {
+    return this.#groups.value;
+  }
+
+  /** `groups`, followed: what a view draws. */
+  get groupList(): ReadonlyState<readonly SettingsFormGroup[]> {
+    return this.#groups.asReadonly;
   }
 
   /** A behavior's row, made once and kept (its switch follows the list). */

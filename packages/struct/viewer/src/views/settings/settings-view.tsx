@@ -14,7 +14,7 @@
 // `canvas` (the canvas toolbar's Canvas settings) or a canvas section, it shows the canvas's part. A chunk of its own
 // (`settings-tab.ts`).
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
@@ -294,10 +294,23 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
   });
   onCleanup(() => focus.unsubscribe());
   const searching = derive(model.query, (q) => q.trim().length > 0);
-  const prefsShown = derive(
-    [searching, ...model.groups.map((g) => model.groupSearch(g)), model.behaviorsShown, model.storageShown],
-    (on, ...rest) => !on || rest.some((r) => (typeof r === 'boolean' ? r : !r || r.any)),
+  // the groups followed (made again as what the canvas draws changes their rows)
+  const prefsShown = toState(
+    model.groupList.pipe(
+      switchMap((groups) =>
+        derive(
+          [searching, ...groups.map((g) => model.groupSearch(g)), model.behaviorsShown, model.storageShown],
+          (on, ...rest) => !on || rest.some((r) => (typeof r === 'boolean' ? r : !r || r.any)),
+        ),
+      ),
+    ),
+    true,
   );
+  const canvasPart = canvasShown(canvas, model.query);
+  onCleanup(() => {
+    prefsShown.dispose();
+    canvasPart.dispose();
+  });
   return (
     <ViewStack>
       <ViewToolbar label="Settings">
@@ -315,7 +328,7 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
             id="canvas"
             title="Canvas"
             note="Part of the scene: undone step by step, saved in snapshots and sessions."
-            shown={canvasShown(canvas, model.query)}
+            shown={canvasPart}
           />
         </div>
         <CanvasSections ctx={ctx} model={canvas} query={model.query} opened={opened} />
@@ -325,9 +338,8 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
           note="Yours: kept between visits, never in a snapshot or a session."
           shown={prefsShown}
         />
-        {model.groups.map((g) => (
-          <SettingsSection model={model} group={g} />
-        ))}
+        {/* by the group itself: a device group is made again when what the canvas draws changes its rows */}
+        <For each={model.groupList}>{(g) => <SettingsSection model={model} group={g} />}</For>
         <Behaviors model={model} say={say} />
         <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />
         <Storage model={model} say={say} />

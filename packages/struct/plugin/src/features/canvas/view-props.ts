@@ -14,9 +14,14 @@ import {
   type Canvas3DContext,
   Canvas3DParams,
   type Canvas3DProps,
+  getPostprocessingParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import { describeDisplayRange } from '@molstar/graphics/canvas3d/light-mode';
+import { PassKinds, type PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
+import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { DeviceSettings } from './device.js';
+import type { CanvasDrawn } from './model.js';
 import {
   type CanvasLook,
   type CanvasLookPatch,
@@ -200,4 +205,27 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     pointer: { ...p.pointer, ...(d.pointer as object) },
     xr: { ...p.xr, ...(d.xrView as object) },
   });
+}
+
+/**
+ * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the
+ * engine's lists stay empty for a canvas attached to it), what the device cannot draw of them, the order param of the
+ * output chain's effects it lists, and the display range in effect for the one asked (`asked`, the device's).
+ */
+export function drawnOf(
+  canvas3d: Canvas3D,
+  context: Canvas3DContext | undefined,
+  asked: DeviceSettings['displayRange'],
+): CanvasDrawn {
+  const list = (canvas3d as Partial<Pick<Canvas3D, 'effects'>>).effects;
+  const set = (context as { passes?: { set?: PassRegistry } } | undefined)?.passes?.set;
+  const graphics = (canvas3d as Partial<Pick<Canvas3D, 'graphics'>>).graphics;
+  const order = list?.screen.length ? getPostprocessingParams(list).priority : undefined;
+  return {
+    effects: list ? list.ids : [],
+    passes: set ? PassKinds.filter((k) => set.has(k)) : [],
+    unsupported: graphics ? getUnsupportedReasons(graphics, list?.all ?? [], set) : {},
+    ...(order ? { order } : {}),
+    displayRange: describeDisplayRange(asked, context),
+  };
 }

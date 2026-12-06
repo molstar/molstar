@@ -163,6 +163,8 @@ describe('domCanvasHost', () => {
       expect(canvas3d.effects.has('outline')).toBe(true);
       expect(canvas3d.props.postprocessing.occlusion.name).toBe('on');
       expect(canvas3d.props.postprocessing.outline.name).toBe('on');
+      expect(plugin.models.canvas.drawn.value?.effects).toEqual(expect.arrayContaining(['occlusion', 'outline']));
+      expect(plugin.models.canvas.drawn.value?.passes).toContain('illumination');
     } finally {
       await plugin.dispose();
     }

@@ -7,8 +7,8 @@
 // The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
 // with the commit effect, a checkpoint level, the session's `look` per view), the background shown over it
 // (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off, never over a set
-// one), the device's settings (the `device` area of `plugin.models.settings`). Commands write the model; the model
-// writes each attached view.
+// one), the device's settings (the `device` area of `plugin.models.settings`), what the attached canvas draws
+// (`models.canvas.drawn`). Commands write the model; the model writes each attached view.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
@@ -31,7 +31,7 @@ import {
 } from './look.js';
 import { CanvasModel } from './model.js';
 
-export { CanvasModel } from './model.js';
+export { type CanvasDrawn, CanvasModel } from './model.js';
 export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
 export type { DeviceSettings } from './device.js';
 
@@ -248,7 +248,34 @@ export const CanvasFeature: StructFeature = {
           applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
         );
     };
+    // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in effect):
+    // made again as they change (plugin › Canvas › Look and device)
+    let drawnView: unknown;
+    const refreshDrawn = () => {
+      const v = ctx.views.value[0];
+      drawnView = v;
+      if (!v) return model.setDrawn(undefined);
+      void viewProps(({ drawnOf }) => {
+        if (drawnView === v) model.setDrawn(drawnOf(v.canvas.canvas3d, v.canvas.context, device().displayRange));
+      });
+    };
+    let drawnSubs: { unsubscribe(): void }[] = [];
+    const followDrawn = () => {
+      for (const s of drawnSubs) s.unsubscribe();
+      drawnSubs = [];
+      const v = ctx.views.value[0];
+      if (v) {
+        const effects = (v.canvas.canvas3d as { effects?: { changed: Subscribable } }).effects;
+        const context = v.canvas.context as { passes?: { set?: { changed: Subscribable } }; changed?: Subscribable };
+        for (const s of [effects?.changed, context?.passes?.set?.changed, context?.changed])
+          if (s) drawnSubs.push(s.subscribe(refreshDrawn));
+      }
+      refreshDrawn();
+    };
     const offs: (() => void)[] = [
+      () => {
+        for (const s of drawnSubs) s.unsubscribe();
+      },
       ctx.settle.add({
         collect: (out) => {
           if (pending) out.push({ kind: 'lazy', label: 'canvas: the look written to the view' });
@@ -270,6 +297,7 @@ export const CanvasFeature: StructFeature = {
           applyDeviceNow();
           draw();
         }
+        if (views[0] !== drawnView) followDrawn();
         attached = views.length;
       }),
     );
@@ -278,6 +306,8 @@ export const CanvasFeature: StructFeature = {
     // background stays the model's (plugin › Canvas › Look and device)
     sub(
       ctx.canvasEvents.subscribe((e) => {
+        // a new graphics context (another backend, a restore) draws what its device can
+        if (e.kind === 'backend' || e.kind === 'context-restored') refreshDrawn();
         if (e.kind !== 'settings' || !engine.canvas3d) return;
         const now = model.committedLook(DefaultView).value;
         const read = lookOf(engine.canvas3d.props);
@@ -344,6 +374,8 @@ export const CanvasFeature: StructFeature = {
     };
   },
 };
+
+type Subscribable = { subscribe(f: () => void): { unsubscribe(): void } };
 
 /** A look by section (a session of this plugin), not an engine props object (an older or translated one). */
 function isLook(v: unknown): v is CanvasLookPatch {
