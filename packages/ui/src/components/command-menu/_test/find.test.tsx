@@ -8,10 +8,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from '../../../dom/index.js';
+import { flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
+import { KeyPlatform } from '../../../commands/keys.js';
+import { FindStage } from '../_stories/find.stories.js';
 
 // Find in the command menu (commands §5.6): a mode by a prefix or opened for it; the query in its own box, its hint or
 // parse error under it; answers under a caption per source or group with counts, Show all past eight; a pick, a row's
@@ -98,12 +100,17 @@ describe('find in the command menu', () => {
     expect(t.input().getAttribute('aria-label')).toBe('Command');
   });
 
-  it('a parse error under the box, and no search', () => {
+  it('a parse error under the box, and no search; nothing found said', () => {
     const t = open();
     t.type('/(al');
     expect(t.note()?.textContent).toBe('Unclosed (');
     expect(t.note()?.hasAttribute('data-error')).toBe(true);
     expect(t.options()).toHaveLength(0);
+    // fine again: the hint back; nothing found said
+    t.type('/zzzz');
+    expect(t.note()?.hasAttribute('data-error')).toBe(false);
+    expect(t.note()?.textContent).toBe('A file’s name');
+    expect(t.status()).toBe('Nothing found.');
   });
 
   it('searches once a frame after the keys, says Searching… until the async source answers', async () => {
@@ -227,5 +234,40 @@ describe('find in the command menu', () => {
     expect(t.input().getAttribute('aria-describedby')).toBe(t.note()?.id);
     expect(t.container.querySelector('[data-caption]')?.getAttribute('role')).toBe('presentation');
     expect(await axeViolations(t.container)).toBe('');
+  });
+
+  it('the story: ⌘/Ctrl+P through the manager’s keymap opens find in every source', async () => {
+    const mac = KeyPlatform.mac;
+    KeyPlatform.mac = false;
+    try {
+      const host = document.createElement('div');
+      document.body.append(host);
+      render(() => <FindStage />, host);
+      const stage = host.querySelector<HTMLElement>('[tabindex="0"]')!;
+      const e = new KeyboardEvent('keydown', {
+        key: 'p',
+        code: 'KeyP',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      stage.dispatchEvent(e);
+      await vi.advanceTimersByTimeAsync(0);
+      flush();
+      expect(e.defaultPrevented).toBe(true);
+      const input = host.querySelector<HTMLInputElement>('input[role=combobox]')!;
+      expect(input.getAttribute('aria-label')).toBe('Find');
+      input.value = 'main';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(300);
+      flush();
+      expect([...host.querySelectorAll('[data-caption]')].map((c) => c.textContent)).toEqual([
+        'Files1',
+        'Functions2',
+        'Types1',
+      ]);
+    } finally {
+      KeyPlatform.mac = mac;
+    }
   });
 });

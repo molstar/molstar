@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { Breadcrumb, type BreadcrumbStep, cutToFit } from '../breadcrumb.js';
+import { CrumbBench } from '../_stories/breadcrumb.stories.js';
 
 // The breadcrumb (breadcrumb §1): a nav of buttons, the last the current page, a chevron between; cut from the middle
 // behind an ellipsis whose menu lists the hidden steps when it does not fit; the whole label on hover.
@@ -109,5 +110,26 @@ describe('Breadcrumb', () => {
     expect(tried).toEqual(['0+0', '3+1', '2+2', '2+3']);
     expect(cut).toEqual({ from: 2, n: 3 });
     expect(cutToFit(2, () => false)).toEqual({ from: 0, n: 0 });
+  });
+
+  it('the story: ⌥↑ and ⌥↓ through the manager’s keymap widen and narrow the path it shows', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(() => <CrumbBench width={560} />, host);
+    const bench = host.firstElementChild as HTMLElement;
+    const steps = () => [...host.querySelectorAll('nav button')].map((b) => b.textContent);
+    const key = async (k: string) => {
+      bench.dispatchEvent(new KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      flush();
+    };
+    await Promise.resolve();
+    expect(steps().at(-1)).toBe('line 214');
+    await key('ArrowUp');
+    await key('ArrowUp');
+    expect(steps().at(-1)).toBe('material-shaders.ts');
+    expect(host.querySelector('nav [aria-current]')?.textContent).toBe('material-shaders.ts');
+    await key('ArrowDown');
+    expect(steps().at(-1)).toBe('function compileShader');
   });
 });

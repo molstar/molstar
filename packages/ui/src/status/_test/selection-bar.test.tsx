@@ -15,6 +15,9 @@ import type { CommandItem } from '../../commands/items.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
+import { KeyPlatform } from '../../commands/keys.js';
+import { axeViolations } from '../../testing/axe.js';
+import { SelectionBench } from '../_stories/selection-bar.stories.js';
 
 // The selection bar (status §2): the count in words, a press focuses, ✕ clears, Narrow to per kind, the app's actions
 // with their reasons, ⋯ for the selection's menu; nothing while nothing is selected.
@@ -141,5 +144,46 @@ describe('SelectionBar', () => {
     expect(rule('.words')).toMatch(/flex: 0 1 auto/);
     expect(rule('.more')).toMatch(/flex: none/);
     expect(rule('.text')).toMatch(/text-overflow: ellipsis/);
+  });
+
+  it('no axe violation', async () => {
+    const { host } = mount(() => (
+      <SelectionBar count={new State(2)} clear={() => {}} focus={() => {}} onMore={() => {}} />
+    ));
+    expect(await axeViolations(host)).toBe('');
+  });
+
+  it('the story: picks through the list’s grammar, the actions through the manager’s keymap', async () => {
+    const mac = KeyPlatform.mac;
+    KeyPlatform.mac = false;
+    try {
+      const { host } = mount(() => <SelectionBench words narrow />);
+      const bench = host.firstElementChild as HTMLElement;
+      const key = (k: string, init: KeyboardEventInit = {}) => {
+        bench.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+        flush();
+      };
+      const words = () => bar(host)?.querySelector('[data-part="focus"]')?.textContent;
+      expect(words()).toBe('2 files');
+      // two picked: Compare runs on Alt+C (the keymap's)
+      key('c', { altKey: true, code: 'KeyC' });
+      await Promise.resolve();
+      flush();
+      expect(host.textContent).toContain('Compare: README.md, notes.txt');
+      // Ctrl+A (the list's grammar): a mixed set, Narrow to per kind
+      key('a', { ctrlKey: true, code: 'KeyA' });
+      expect(words()).toBe('6 selected: 4 files, 2 folders');
+      expect([...bar(host)!.querySelectorAll('[data-narrow]')].map((b) => b.textContent)).toEqual([
+        'Narrow to files4',
+        'Narrow to folders2',
+      ]);
+      press(bar(host)!.querySelector('[data-narrow="folder"]'));
+      expect(words()).toBe('2 folders');
+      // Escape clears: no bar
+      key('Escape');
+      expect(bar(host)).toBeNull();
+    } finally {
+      KeyPlatform.mac = mac;
+    }
   });
 });
