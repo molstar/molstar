@@ -52,7 +52,7 @@ with one call.
   `contentRect`; `CornerStack` with "N more" and "Fewer".
 - `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and
   `overridden`; `ShellSection.count` and `SectionList`'s empty line.
-- Struct\*'s viewer on `keepLayout`, the shared bands (its own `bands.ts` gone), the ordered contributions where it
+- Struct\*'s viewer on `keepLayout` (its port the plugin's `layout` preference store, never a session or a snapshot), the shared bands (its own `bands.ts` gone), the ordered contributions where it
   orders its own; its look unchanged except where a design says; its apps and Seq\* green.
 - slice-1's carried items: Layouts › marks the current layout; a window's keyboard move has its step and hint; narrow
   widths keep the content its least and no tab cut against ✕; the stage's ink and the preview's wash in dark.
@@ -125,7 +125,7 @@ with one call.
 |---|---|---|---|
 | the shell view, loaded first | `pnpm -C packages/ui size` | 252 kB now; re-set from the design at the first drawing lane's merge (B2) | 2 |
 | a drag's frame | `dock-drag.quick.ts` (`test:perf`) | 0 B warm | each lane that touches the drag |
-| the free rectangle on an unrelated frame | a `*.quick.ts` beside the drag's | 0 B warm, no write | 1 |
+| the free rectangle on an unrelated frame | a `*.quick.ts` beside the drag's | 0 B warm on a frame that writes no layout; on a splitter frame (a layout write, about 4.6 kB) the free rectangle adds ≤ 0.2 kB (GATE 1) | 1 |
 | the quick lane | `pnpm test:unit packages/ui` | grown only by the new tests' share; no test over a second | each merge |
 
 ## Order and parallelism

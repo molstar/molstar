@@ -201,26 +201,31 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
 
 ### D9. Keeping the layout and its contributions
 
-- **The keeper** (`keepLayout(shell, store, { debounceMs })`, `shell/keep.ts`): `store` is a port
+- **The keeper** (`keepLayout(shell, store, { debounceMs, onError })`, `shell/keep.ts`): `store` is a port
   (`{ read(): unknown; write(value: unknown): void | Promise<void> }`); the keeper restores from it once, writes
-  `shell.save()` `debounceMs` (default 150) after the last layout write, and has `pending`, `flush()` and `dispose()`.
-  Why: every app wrote the same debounce around `save`.
+  `shell.save()` `debounceMs` (default 150) after the last layout write, and has `pending`, `flush()` and `dispose()`;
+  a read or write of the port that throws or rejects goes to `onError`, said and not lost, and the next layout write
+  tries again. Why: every app wrote the same debounce around `save`. The layout is a preference of the person, not part of
+  what they view: the port is the app's preference storage, never a saved session or snapshot of the content. Why: a
+  shared session opens in the receiver's own layout.
 - **A window's place is kept** (`ShellLayout.places?: Record<ref, Rect>`): a view's last window rectangle, saved with
-  the layout (not only this session, shell › 2 Window geometry), unless `remember` is false. **A free corner**
+  the layout (not only for this visit, shell › 2 Window geometry), unless `remember` is false. **A free corner**
   (`freeCorner(area, size, occupied, { inset, top })`, `layout.ts`): the first corner, top right then top left, bottom
   left, bottom right, that no occupied corner takes, under a top inset (a band). Window placement with no kept place
-  uses it when the app gives `occupied`.
+  uses it when the app gives `occupied` (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is
+  dropped and the layout kept: a window's place is secondary to the layout.
 - **A conditional view gives way to the one before**: when the active view of a group becomes absent (`visible` false),
   the group shows the view it showed before it that is still there (a short history per group, kept for the session),
   else its first; a folded group stays folded.
 - **A lazy view** (`lazyView(load, { what, labels })`, `shell/view-frame.tsx`): a renderer loaded on its first show; a
   failed load draws one line in the view ("<what> could not load", `ShellLabels.loadFailed`) with a Retry, and the app
   goes on.
-- **Ordered contributions** (`ordered(entries, order, { rest: '...' })`, `overridden(entries, overrides)`,
+- **Ordered contributions** (`ordered(entries, order, { rest: RestMarker })`, `overridden(entries, overrides)`,
   `shell/contributions.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
   or a second rest marker refused with a reason; an override `null` removes an entry, an object patches it keeping its
-  id. For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
-  (`data/util/`); none orders by an id list with a rest marker today.
+  id, and an override of an unknown id is ignored (a part registered late, D7, may be overridden before it exists). For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
+  (`data/util/`); none orders by an id list with a rest marker today: both stay in the
+  shell until a second package needs them, then are proposed to core.
 
 ### D10. Bands: a part laid along an edge of the content
 

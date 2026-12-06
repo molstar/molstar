@@ -4,7 +4,8 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-Gate 0 agreed (2026-12-06, as recommended). slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
+Gate 0 agreed (2026-12-06, as recommended). MAIN and KEEPER merged; GATE 1 agreed (2026-12-06, as recommended).
+slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
@@ -12,8 +13,8 @@ Gate 0 agreed (2026-12-06, as recommended). slice-1 closed 2026-12-06; its carri
 
 ## Next
 
-1. MAIN and KEEPER run; each reviewed before its merge.
-2. GATE 1: the model's API sheet.
+1. PLACEMENTS and CHROME run together; each reviewed before its merge; the shell view's bound set at the first merge.
+2. BANDS after PLACEMENTS.
 
 ## Blockers and open questions
 

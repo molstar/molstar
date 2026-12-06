@@ -37,6 +37,13 @@ Play: Storybook › Shell/Docking › Docking and AllFolded (`beside` and `over`
    budget "0 B warm" holds for the dock drag's frame, not for a frame that writes the layout. **Recommended**: the
    measurement's row says so: the free rectangle adds no more than 0.2 kB to a layout write.
 
+## Answered
+
+2026-12-06, the authors: "Yes, as recommended". All six as recommended: D9 gains `onError`, `windowCorners`,
+`RestMarker`, `overridden`'s rule for an unknown id, the dropped `places` entry and where `ordered` lives; the
+measurement's row reads as question 6; the region in `over` is PLACEMENTS' first item. Asked beside the gate: the
+layout is never in a session or snapshot (D9, the plan's STRUCT line).
+
 ## Then
 
 PLACEMENTS and CHROME together; BANDS after PLACEMENTS.

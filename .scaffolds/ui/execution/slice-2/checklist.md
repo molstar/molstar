@@ -6,7 +6,7 @@
 <!-- Stage 1: the model -->
 - [x] **MAIN** (`briefs/main.md`, strong) `docking` beside or over, `free`, `freeInsets`, `contentRect`, `focusOnPress`, the ground, `over`'s pointer rule; the `Docking` story (`592ff6d92`)
 - [x] **KEEPER** (`briefs/keeper.md`, fast) `keepLayout`, kept window places and `freeCorner`, a conditional view giving way, `lazyView`, `ordered` and `overridden`, `ShellSection.count` (`f18006f32`)
-- [ ] GATE 1: the model's API read against D1 and D9
+- [x] GATE 1: the model's API read against D1 and D9 (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; `gate-1.md`)
 
 <!-- Stage 2: what is drawn -->
 - [ ] **PLACEMENTS** (`briefs/placements.md`, strong) `place` and its refusals, `view.place`, `over` and Escape, motion, `PaneLinks`, `placementItem`, `paneToggle`; the `stage-*` rows into Move to
