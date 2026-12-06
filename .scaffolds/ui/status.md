@@ -15,12 +15,12 @@ components, each specified in its `_spec/`. The designs for its next steps are a
 
 ## Open
 
-- `slice-2` (the main area and the stage): built and its gates agreed; its FINALIZE waits on the fold-back's decision
-  (`execution/slice-2/foldback.md`).
+- `slice-3` (menus, selection, keys): its plan drafted, Gate 0 asked (`execution/slice-3/`).
 
 `foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)); `slice-1` closed
-2026-12-06 ([its record](records/slice-1/2026-12-06-the-layout.md)).
+2026-12-06 ([its record](records/slice-1/2026-12-06-the-layout.md)); `slice-2` closed 2026-12-06
+([its record](records/slice-2/2026-12-06-the-main-area-and-the-stage.md)).
 
 ## Next
 
-Slice-2's close, then slice-3 (menus, selection, keys), slice-4 (components).
+slice-3's Gate 0, then its lanes; slice-4 (components).

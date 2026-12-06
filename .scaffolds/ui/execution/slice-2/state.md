@@ -9,12 +9,11 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- FINALIZE: reconciled (the checks clean, `fixes.md` placed, the status); the fold-back drafted (`foldback.md`), the
-  authors' decision asked.
+- Nothing: FINALIZE done; the fold-back merged (B1–B7, the authors: "Merge all seven").
 
 ## Next
 
-1. The fold-back applied as decided; the gate once more; the record; slice-3's plan.
+1. slice-3's plan (`execution/slice-3/`).
 
 ## Blockers and open questions
 
@@ -25,3 +24,5 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-06: records/slice-2/2026-12-06-the-main-area-and-the-stage.md

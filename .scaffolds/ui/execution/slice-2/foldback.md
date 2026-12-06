@@ -103,7 +103,7 @@ pass saw: the look of a shared part inside the app that composes it.
 
 ## Decided by the authors
 
-Decided by the author, 2026-12-06: "Merge all seven".
+Decided by the author, 2026-12-06: merged: "Merge all seven" (B1–B7).
 
 Applied:
 
