@@ -105,3 +105,17 @@ nine bugs jsdom could not.
 
 ## Decided by the authors
 
+Decided by the author, 2026-12-07: merged: "Yes, as recommended"
+
+Applied:
+
+- B1: the instance's principles ({#name-holds-words}); the axe helper's rule and the dom spec's line are slice-5's
+  first item (code, so a lane's).
+- B2: the instance's principles ({#one-list-grammar}); the shared test table is slice-5's item, with `Tree` and
+  `VirtualList` taking Shift+↑↓ through `extendFrom` (question 3).
+- B3: `_method/loop.md`, Gates (the sizes: never met by loading late what the first interaction needs); the instance's
+  principles ({#budget-not-deferral}).
+- B4: `_method/plan.md`, Measurements (a raise names the figure it counts from).
+- B5: `_method/brief.md`, Items (a real-layout item names its browser case); `_method/loop.md`, Gates (the orchestrator
+  runs them).
+- Question 2: Molecular Surface's quick Size row hidden while only its mesh draws: slice-5, Struct\*.

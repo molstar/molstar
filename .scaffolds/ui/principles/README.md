@@ -71,6 +71,15 @@ applies them.
 - **A removal says where the focus goes** {#focus-after-removal}: a part that removes the focused element gives the
   focus to a named place, never the page, and its test reads `activeElement` (dom § 7). Why: six parts dropped the
   focus to the page in slice-3, each found by use.
+- **A name holds its visible words** {#name-holds-words}: a control that shows words is named with them (a caption,
+  a value, a speed), checked by the package's axe helper. Why: three parts built by three lanes named controls without
+  their visible words, each past its review (slice-4).
+- **One grammar, every list** {#one-list-grammar}: the selection grammar's keys and pointer rules are one test table
+  run against every list part; a list opting out of a row names it. Why: a list shipped without Shift+arrows, and two
+  others lack it too (slice-4).
+- **A budget is never met by deferring the first interaction** {#budget-not-deferral}: past a size budget, only rare
+  paths load on first use; a name, the focus's place or a key's action never does, and the budget is asked. Why: a
+  trim made names and a fold's focus arrive a tick late (slice-4).
 - **Composers stay green**: every step keeps Struct\*'s and Seq\*'s viewers, their stories and their apps passing
   (`pnpm test:unit packages/ui packages/struct packages/seq`, their builds). Why: the package is under every app; a
   change that only its own tests see is not done.

@@ -81,7 +81,9 @@ loop's).>
      lane that grows the number. A bundle's budget is set from its design (the mock's parts) at the design gate, or
      re-set, measured, at the first drawing lane's merge; never carried from a guess made before the design (a +8 kB
      guess met +60 kB). A budget names what it counts (a call's arguments, a result the caller keeps), so the API the
-     design agreed can meet it (slice-3: "0 B a row" for an extend whose ids array is its argument). -->
+     design agreed can meet it (slice-3: "0 B a row" for an extend whose ids array is its argument), and a raise names
+     the figure it counts from, the work's start kept beside it (slice-4: two raises counted from a later figure than
+     the table's). -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|

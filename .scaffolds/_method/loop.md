@@ -192,10 +192,14 @@ At every `GATE` in `checklist.md`:
 - the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
   regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded
-  only where it is rare, then raised with its cause. Timing and allocation bounds are hard: never loosened to land a
+  only where it is rare, then raised with its cause; never met by loading late what the first interaction needs (a
+  control's name, the focus's place, what a key does), which is asked of the author (slice-4: a trim made both arrive
+  a tick late, reverted). Timing and allocation bounds are hard: never loosened to land a
   lane;
 - a check a lane found red at its base gets an owner here (`fixes.md` or the fix point's brief), never only a followup;
 - drawing checked against the data in every view the stage touched;
+- the real-layout cases the briefs named (cut text, sticky heads, a part within its box, the focus in a frame), run by
+  the orchestrator in the browser tier: jsdom has no boxes (slice-4: nine bugs on green jsdom tests);
 - the interaction matrix's cells the stage fills: a cell built (a test names its gesture), or "no, because" stated;
 - the gaps and drift notes raised since the last gate, each a yes or no with a recommendation;
 - **the shared parts played inside each app that composes them** (the look gate, before the sheet goes to the
