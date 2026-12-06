@@ -16,6 +16,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                    |
 | `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                     |
 | `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                        |
+| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                   |
 | `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                 |
 | `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                  |
 | `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                   |
@@ -108,12 +109,19 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
   `pointer-events`, the hover label's, the status line's, wins whatever the order the styles load in): the canvas under
   it stays the app's everywhere the chrome draws nothing.
-- **The band** is a slot over the canvas (a docked band is the shell's: a pane above the stage, shell §2.1; which one,
-  or both, is the app's choice (the shell's `top` option), and the shell hands the overlay's view to this slot): its
-  backdrop is the canvas color, fading out below its content over `--msui-stage-band-fade` (24), the faded part letting
-  the pointer through. The chrome below it starts at `--msui-stage-top-inset`, the band's content height measured by one
-  `ResizeObserver` into `topInset` (the app frames its scene below it). Hidden (`showBand(false)`): paused and inert
-  (`activity`), `topInset` 0.
+- **The band** is a slot over the canvas (`top`, the app's own): its backdrop is the canvas color, fading out below its
+  content over `--msui-stage-band-fade` (24), the faded part letting the pointer through. The chrome below it starts at
+  `--msui-stage-top-inset`, the band's content height measured by one `ResizeObserver` into `topInset` (the app frames
+  its scene below it). Hidden (`showBand(false)`): paused and inert (`activity`), `topInset` 0.
+- **The shell's bands** (shell §2.1, Bands) are not in this slot: a layer of the shell's main area over the region (z 1,
+  under the windows), outside the stage's element. Over the content a band's backdrop is the stage's color at 70 %
+  (`--msui-stage-color`, the one the main area paints), fading past its inner edge over `--msui-stage-band-fade` (where
+  the app sets it on the main area or above; else 8, `--msui-space-2`), the faded part taking no pointer; pushing it,
+  the band is opaque in that color, a hairline on its inner edge. The content's pane insets carry the bands over it
+  (shell §2.1), so a stage given them (`insets`) keeps its chrome past them. Their hover drives this stage's label
+  through the relay (below); a folded band's button is a part of a `CornerStack` (below) the shell places at the
+  content's share's corner, `--msui-stage-edge` in. Why: a band at any edge, over or pushing, is the layout's; the stage
+  keeps its chrome and its colour the same.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
   unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
   bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text

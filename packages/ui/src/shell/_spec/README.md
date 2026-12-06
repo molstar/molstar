@@ -5,68 +5,70 @@ docks them around the main area, floats them as windows, or shows them in a laye
 and its reasons; how a view's content is laid out is the foundations' (`styles §8`). Code comments cite its sections
 (`shell §2`). The code is the truth for how.
 
-| File                                  | What                                                                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `layout.ts`                           | the layout's public names, re-exported from the files below (§2)                                                                  |
-| `layout-types.ts`                     | `ShellLayout`, its nodes, `Rect`, the sizes and `defaultLayout` (§2)                                                              |
-| `layout-tree.ts`                      | pure helpers on nodes: `containsLeaf`, `stacked0`, `isGridShape` (§2)                                                             |
-| `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                     |
-| `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                        |
-| `layout-ops.ts`                       | the operations: `moveView`, `moveToEdge`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                  |
-| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `splitsOutside`, `hoistEdges`, `withEdge` (§2)                              |
-| `layout-move.ts`                      | `moveTarget`, `moveGroup`: one checked operation for every move (§2)                                                              |
-| `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                       |
-| `folds.ts`                            | `foldPlace`, `isFolded`, `foldGroup`, `unfoldGroup`, `restGroup`, `wakeGroup`: what a fold folds, the fold operations (§2)        |
-| `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                       |
-| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `freeCorner`, `placeWindow`: window geometry (§2)                                                      |
-| `keep.ts`                             | `keepLayout`: the keeper, a debounced save to the app's store (§2, Persistence)                                                   |
-| `give-way.ts`                         | `giveWay`: a group whose active view went absent shows the one before it (§2, Visible flags)                                      |
-| `contributions.ts`                    | `ordered`, `overridden`: an id list with a rest marker, overrides by id (§2, Contributions)                                       |
-| `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                         |
-| `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                          |
-| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)                |
-| `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                        |
-| `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                          |
-| `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                                |
-| `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                      |
-| `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3)   |
-| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                               |
-| `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size and the layout (§2.1, Docking) |
-| `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                  |
-| `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                         |
-| `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                              |
-| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                    |
-| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                               |
-| `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                              |
-| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                |
-| `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements)                        |
-| `placement-items.ts`                  | `placementRows`, `placementItem`, `paneToggle`: the placements as menu rows and toolbar items (§2.1, Placements)                  |
-| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                   |
-| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                            |
-| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                   |
-| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                         |
-| `docking-view.ts`                     | `overMain`, `followFree`, `focusOnPress`: the main area under the parts in `over`, its insets, the press's focus (§2.1, Docking)  |
-| `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                        |
-| `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                           |
-| `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                              |
-| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)          |
-| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                         |
-| `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                         |
-| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                        |
-| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                               |
-| `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                   |
-| `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                 |
-| `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                        |
-| `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                             |
-| `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                              |
-| `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                          |
-| `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                         |
-| `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                    |
-| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                           |
-| `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                  |
-| `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                              |
-| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                |
-| `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)       |
+| File                                  | What                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout.ts`                           | the layout's public names, re-exported from the files below (§2)                                                                             |
+| `layout-types.ts`                     | `ShellLayout`, its nodes, `Rect`, the sizes and `defaultLayout` (§2)                                                                         |
+| `layout-tree.ts`                      | pure helpers on nodes: `containsLeaf`, `stacked0`, `isGridShape` (§2)                                                                        |
+| `layout-index.ts`                     | `layoutIndex` and the lookups on it (`findView`, `mainNode`, `nodeOf` …) (§2)                                                                |
+| `layout-normalize.ts`                 | `normalize`: the invariants every operation ends with (§2)                                                                                   |
+| `layout-ops.ts`                       | the operations: `moveView`, `moveToEdge`, `removeView`, `resizeNode`, `arrangeGrid` … (§2, §2.1)                                             |
+| `layout-edges.ts`                     | the edge containers: `edgeNodes`, `edgeOf`, `homeOf`, `splitsOutside`, `hoistEdges`, `withEdge` (§2)                                         |
+| `layout-move.ts`                      | `moveTarget`, `moveGroup`: one checked operation for every move (§2)                                                                         |
+| `move-rules.ts`                       | `ViewMoves`, `MoveRules`, `Refusal`, `moveRefusal`: what a move may do (§2)                                                                  |
+| `folds.ts`                            | `foldPlace`, `isFolded`, `foldGroup`, `unfoldGroup`, `restGroup`, `wakeGroup`: what a fold folds, the fold operations (§2)                   |
+| `layout-persist.ts`                   | `validateLayout`: a stored layout back (§2)                                                                                                  |
+| `layout-geometry.ts`                  | `clampRect`, `cornerRect`, `freeCorner`, `placeWindow`: window geometry (§2)                                                                 |
+| `keep.ts`                             | `keepLayout`: the keeper, a debounced save to the app's store (§2, Persistence)                                                              |
+| `give-way.ts`                         | `giveWay`: a group whose active view went absent shows the one before it (§2, Visible flags)                                                 |
+| `contributions.ts`                    | `ordered`, `overridden`: an id list with a rest marker, overrides by id (§2, Contributions)                                                  |
+| `shell-model.ts`                      | `ShellModel`: the layout, navigation, persistence, composing the collaborators below (§2)                                                    |
+| `shell-moves.ts`                      | `ShellMoves`, `dockTarget`: the moves, the close rule, a view shown (§2)                                                                     |
+| `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)                           |
+| `shell-types.ts`                      | the model's types (`ShellViewDef`, `PanePort`, `ShowOptions` …), `viewRef`, `viewIdOf`, `keyOf` (§2, §2.1)                                   |
+| `shell-labels.ts`                     | `ShellLabels`, `DefaultShellLabels` (§6)                                                                                                     |
+| `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                                           |
+| `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                                 |
+| `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3)              |
+| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                                          |
+| `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size, the layout and the bands (§2.1, Docking) |
+| `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                             |
+| `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
+| `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                         |
+| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                               |
+| `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                          |
+| `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                                         |
+| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                           |
+| `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements)                                   |
+| `placement-items.ts`                  | `placementRows`, `placementItem`, `paneToggle`: the placements as menu rows and toolbar items (§2.1, Placements)                             |
+| `bands.ts`                            | `ShellBands` (`shell.bands`), `bandGeometry`, `bandCap`: the bands' geometry, size, mode, order and folds (§2.1, Bands)                      |
+| `band-view.tsx`                       | `BandsLayer`, `bandMenu`, `followBands`: the bands drawn, their resize bar, end, menu and folded stack (§2.1, Bands)                         |
+| `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                              |
+| `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                                       |
+| `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                              |
+| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                                    |
+| `docking-view.ts`                     | `overMain`, `followFree`, `focusOnPress`: the main area under the parts in `over`, its insets, the press's focus (§2.1, Docking)             |
+| `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                                   |
+| `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                                      |
+| `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                                         |
+| `region-view.tsx`                     | `Region`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                   |
+| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                    |
+| `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                    |
+| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                                   |
+| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                          |
+| `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                              |
+| `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                            |
+| `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                                   |
+| `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                                        |
+| `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                                         |
+| `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                     |
+| `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                                    |
+| `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                               |
+| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                                      |
+| `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                             |
+| `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                                         |
+| `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                           |
+| `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)                  |
 
 ## 1. Principles
 
@@ -208,7 +210,7 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   side of the shell (an edge container, a new group in it when it is there; the bottom one joined), at
   `ShellOptions.sizes` (left and right `DefaultColumnSize` 340, bottom `DefaultBottomSize` 180, any px down to
   `MinPaneSize`; clamped as any docked size, so the main area keeps `MinMainSize`), any other beside the main area, on
-  its right. `float`: a window, at `show`. `stage`, `top`: the main area's region, at `show` (§2.1). `card`, `page`,
+  its right. `float`: a window, at `show`. `stage`, `band`: the main area's region, at `show` (§2.1). `card`, `page`,
   `modal`: a layer (§3), not in the layout. `show`'s `target` places it elsewhere for this once. Placing is not opening:
   a group keeps showing what it showed, folded or not. **A view registered after mount** goes to its home the same way
   and changes nothing else: the group's active view stays, a folded group stays folded (its edge, the rail or its button
@@ -242,9 +244,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   kept, its hidden ones hidden, refused onto itself. The model's `move` and `moveGroup` write it through the one layout
   write and answer the refusal; `dock`, `float`, `split`, `merge`, `splitBelow`, `moveInColumn` build a target and go
   through it (`dock` into a group that is not there makes it, with its id, `placeAtHome`); `show`'s `target` is a move
-  too (refused, the view shows where it is or at home). `toTop` is a placement (the overlay is no drop target), checked
-  as a move into the region. Why: a drag, a menu row, a command and an app's call end in one checked operation on one
-  value.
+  too (refused, the view shows where it is or at home). A band (§2.1, Bands) is a target too (`{ kind: 'band', edge }`),
+  checked as a move into the region. Why: a drag, a menu row, a command and an app's call end in one checked operation
+  on one value.
 - **Chosen views and locks** (`move-rules.ts`, `person-acts.ts`): `ShellOptions.moves` (`chosen`, the default: a view
   moves by the person only when it opts in; `all`: every view); `ShellViewDef.moves` (`true`, or an object that opts in
   too and says where the view may not go: `float`, `region`, `docked` false; `join: false`, it stands alone: never
@@ -282,9 +284,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   view (card, page, modal) is no placed view: its ✕ stays. Why: a view the app cannot do without (Struct\*'s Home) must
   not leave by a stray click, while the app still decides; the rule is `PersonActs.closeRefusal`, with the moves'
   (`person-acts.ts`). A view moved by the person has its new place as its home: its place in the layout is it. An
-  instance, and a view whose home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their
-  home: the app placed them, and a band's body goes with it); an on-demand view keeps its rule (below). Why: a view
-  closed in one place came back and in another was lost for good.
+  instance, and a view whose home places it at `show` (`float`, `stage`, `band`), leave the layout (shown again, at
+  their home: the app placed them); a `band` view in its band is hidden there instead (its edge, mode and kept size kept
+  for Put back; with `remember: false` it leaves); an on-demand view keeps its rule (below). Why: a view closed in one
+  place came back and in another was lost for good.
 - **Every layout write** (`#setLayout`, one place) keeps what refers to the layout true in the same batch: the windows
   fitted (each at least its views' `minSize`, inside the main area); the maximize and the active pane (§2.1); what was
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
@@ -470,6 +473,73 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
   Why: the shell knows panes, not what they show.
 
+**Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
+part of the stage rather than a panel beside it (a track over a scene, a ruler, a colour bar).
+
+- **A placement**: `place(ref, 'band', edge)` (`top` | `bottom` | `left` | `right`; default the view's first edge), a
+  move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
+  (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
+  (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
+  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view with
+  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good. Placed `over`, it
+  stays hidden in its band; placed `replace`, it leaves for a pane and its band is kept: placed `off` it goes back there
+  (hidden), laid at that edge again its mode and kept size come back.
+- **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
+  goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer,
+  past a band of its own mode only (pushing bands lie nearer the edge than those over the content, whatever the order),
+  and Nearer the edge shows only where it can (`bands.nearest`).
+- **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
+  `bands.setMode`): `over` lies on the content, its backdrop the content's colour at 70 % (`--msui-stage-color`) fading
+  past its inner edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; `push` is a pane at that
+  edge, opaque in the content's colour, a hairline on its inner edge, the content's own box inset by it, never a pane
+  beside it (`--msui-shell-push-*` on the main area, the content's margins: in `beside` the pushing insets, in `over`
+  the bands' inner edges from the main area's). Where they lie is the model's (`bands.geometry`, `band-view.tsx` draws
+  it): along the content's own box (the docked rectangle less the panes beside the content), in both dockings, so a band
+  never covers a pane beside the content; the pushing bands first from its edges (nearer the edge than the bands over
+  the content), then the bands over the content from what they leave; at an edge in their order; top and bottom the
+  box's whole width, the sides the height between. `contentRect` is that box less the bands that show (folded or hidden:
+  none); the free rectangle (`free`, `freeInsets`) is the docked one less their insets. The shell's own layers keep to
+  the docked parts (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under
+  the view) and so are its bands and their stack, back when it ends. A layout write that moves no band computes no
+  geometry (`_test/free.quick.ts`).
+- **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
+  own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
+  `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole
+  main area along it (not of what other bands leave; `bands.capOf`), the rest scrolling inside it. A drag on its inner
+  edge (a `separator`, the arrows by 16 px, 64 with Shift) sets a size the person keeps (`bands.setSize`: from one 24 px
+  line, `MinBandSize`, up to the cap; written once a frame, the gesture one undo step); a double-click fits it again
+  (`bands.fit`: a view that fits itself does, `setFitter`, else the kept size is forgotten). `resize(band's id, px)`
+  keeps a size too.
+- **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
+  the bottom end upright) its title, its menu (⋯, `layoutMenu`) and its fold (`foldBand`), shown while the pointer is
+  over the band or the focus is in it (`data-shown`), in the tab order. Its menu (`bandMenu`, on ⋯, a right-click
+  anywhere on it, Shift+F10 or the menu key with the focus in it): Fold; Over the content or Pushing it (a choice,
+  `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
+  (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
+  rows only where the person may move it.
+- **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
+  step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
+  (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
+  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the content's share
+  (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over
+  every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
+  order. Never gone: a folded band always has its button (past `max`, behind "N more"). With `band.foldTo: 'app'` the
+  shell draws no stack: the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right
+  column, so the buttons never lie over that column.
+- **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
+  it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
+  instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
+- **By drag and Move to**: the content's compass has an outer guide at each edge, a band there (its pictogram a strip
+  and the content's dashed edge, "Band at the top"; greyed with its reason where refused), and Move to a row for each
+  band edge (§3.10).
+- **Hover from a band**: the pointer over a band drives the hover label of the content's stage (`relayHover`, stage §2,
+  The relay; the stage found in the main area as the pointer comes, made again when it changed), so what the band points
+  at is labelled where the content's own hover is.
+- **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
+  person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
+  band of a wrong shape refuses the layout (`validateLayout`); a stored size under one line is one line (`normalize`),
+  one past the cap draws at the cap.
+
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):
 
@@ -496,8 +566,8 @@ into the other):
   (any state of an id). A shared toolbar acts on `panes.active.value` and posts its result with the pane as the
   message's scope (status §1). The shell never stores a pane's content.
 - **Layout**: `MainNode.root?`, the region's tree: groups and splits around the one `content` leaf (`ContentNode`, the
-  app's `main` render). No tree: the content alone. `MainNode.top?`: the group overlaid on the content's top
-  (`TopGroup`). `mainNode`, `inRegion(group)`, `regionHas(node)`.
+  app's `main` render). No tree: the content alone. `MainNode.bands?`: the bands (below, Bands). `mainNode`,
+  `inRegion(group)` (a band's group too), `regionHas(node)`.
 - **Invariants** (`normalize`, the main area's rule one level down): exactly one `content` in a region with a tree, none
   outside it, put back at the left when lost; the node holding it takes the rest; a tree that is only the content is
   none; panes are at least `MinPaneSize` (64: a strip above the content is a few rows, not a panel).
@@ -509,37 +579,35 @@ into the other):
 - **Canvas views** (`ShellViewDef.canvas`): a canvas, not a panel: alone in its pane it has no header (the frame is
   named by its title); with tabs, its tabs. One canvas a stage view or viewports of one canvas is the app's choice (a
   page has about 16 WebGL contexts); the shell only gives each its body and size.
-- **Homes**: `stage` (beside the content: `region.side`, default right, `region.size`) and `top` (the shell's `top`
-  option, `TopMode`: `split`, the default, above the content, `region.size` or `DefaultTopSize`, 96 px; `overlay`, the
-  top group; `both`, the top group, "Above the main view" offered too). Placed at `show`, not at registration. A view's
-  region fields are one object (`region`), apart from where it goes (`home`) and what it is (`canvas`).
-- **The top overlay**: the app places it (`main`'s `top`: a stage's band slot, `<Stage top={top()} …/>`); its view shows
-  its body there, no header (tabs when several).
+- **Homes**: `stage` (beside the content: `region.side`, default right, `region.size`) and `band` (at its first edge:
+  Bands, below; `region.size` its size before it measures its content). Placed at `show`, not at registration. A view's
+  region fields are one object (`region`), apart from where it goes (`home`) and what it is (`canvas`). The content's
+  top is a band's, never a home of its own: a view along the content is a band at the top. Why: one way to lie along the
+  content, at any edge, over or pushing, rather than a top slot the app placed and a split.
 - **Operations**: `split(ref, side, of = 'content', size?)` (beside the content, a region group, or a view's pane; a
-  placed view moves, from the right column, a window, another pane); `toTop(ref)`; `maximize(pane)`,
-  `toggleMaximize(pane)`, `maximized`: one pane alone in the main area, Escape back; a region pane (`content` or a view
-  in a region group: the others away and paused; maximizing a group's other tab shows it), or a window's view (out of
-  its window over the main area, `MaximizedHost`, its body kept and back in its window after; the other windows inert
-  and paused); nothing for a view that is no such pane (docked beside the main area, on the top). The shell's chrome
-  stays: maximize is the pane's, expand the shell's (§3.9). Panes show and hide at once, no slide (the slide is a
-  panel's, folding beside the main area; panes sliding out in turn drew every layout between). It ends at any layout
-  write that leaves it no such pane (closed, docked out of the main area, restored without it), that moves it between a
-  window and the region (floated, docked), when a view is shown or moved into the region outside its group (it would
-  stay hidden behind it; the top overlay on a maximized content shows), and on reset. `activePane`, `setActivePane` (the
-  pane last pressed or focused, in the region, on its top or in a window; `paneNode` maps a region pane to its node):
-  back to `content` at the write its ref stops being a pane (closed, docked out of the main area). Both follow a tab
-  switch in their group (the view it shows now): they name what shows. Commands: `view.maximize-pane` (enabled with
-  several panes or the active one in a window), `view.close-pane`, `view.grid-panes` (the active pane).
-- **Close**: a view closed in the region or on its top is hidden in its pane (a hidden place, no pane: §2, close); a
-  `stage` or `top` view closed anywhere leaves the layout, shown again at its home.
+  placed view moves, from the right column, a window, another pane); `maximize(pane)`, `toggleMaximize(pane)`,
+  `maximized`: one pane alone in the main area, Escape back; a region pane (`content` or a view in a region group: the
+  others away and paused; maximizing a group's other tab shows it), or a window's view (out of its window over the main
+  area, `MaximizedHost`, its body kept and back in its window after; the other windows inert and paused); nothing for a
+  view that is no such pane (docked beside the main area, a band). The shell's chrome stays: maximize is the pane's,
+  expand the shell's (§3.9). Panes show and hide at once, no slide (the slide is a panel's, folding beside the main
+  area; panes sliding out in turn drew every layout between). It ends at any layout write that leaves it no such pane
+  (closed, docked out of the main area, restored without it), that moves it between a window and the region (floated,
+  docked), when a view is shown or moved into the region outside its group (it would stay hidden behind it; a band over
+  a maximized content shows), and on reset. `activePane`, `setActivePane` (the pane last pressed or focused, in the
+  region or in a window; `paneNode` maps a region pane to its node): back to `content` at the write its ref stops being
+  a pane (closed, docked out of the main area). Both follow a tab switch in their group (the view it shows now): they
+  name what shows. Commands: `view.maximize-pane` (enabled with several panes or the active one in a window),
+  `view.close-pane`, `view.grid-panes` (the active pane).
+- **Close**: a view closed in the region or a band is hidden in its place (a hidden place, no pane: §2, close); a
+  `stage` view closed anywhere, or a `band` view out of its band, leaves the layout, shown again at its home.
 - **Windows** may hold a stage view (a detached 3D window): its body moves between the window and the region without a
   remount, its chrome its own; a press or the focus in it makes it the active pane.
 - **Menus**: a pane's (`paneMenu`, its header's right-click): Maximize or Show every pane, Split right and below (a
-  group of several), onto or off the top (by the `top` option), Arrange as a grid, Float, Dock right (any view: into
-  `RightGroup`), Close. A view elsewhere has the placements in Move to (Beside the content › its sides, Replace the
-  content, Over the content: Placements, below) and, while the `top` option overlays, Over the main view's top (the
-  `top` home's row, until bands take its place). A layout row shows only where the person may move the view (§2, chosen
-  views and locks), Arrange as a grid not while locked.
+  group of several), Arrange as a grid, Float, Dock right (any view: into `RightGroup`), Close. A view elsewhere has the
+  placements in Move to (Beside the content › its sides, a band at each edge, Replace the content, Over the content:
+  Placements, below). A band's menu is its own (`bandMenu`, Bands). A layout row shows only where the person may move
+  the view (§2, chosen views and locks), Arrange as a grid not while locked.
 - **What the base leaves to the app** (the shell and the stage are a base an app composes, not an app): the rail
   toggle's mark (`railToggleIcon`, default the app's Home icon, §1), the shell's active-pane mark (`paneMark`, off by
   default; the app names the panes that are peers), the stage's empty mark (`Stage`'s `emptyMark`, none by default;
@@ -709,12 +777,14 @@ keeps its state (a canvas is not rebuilt).
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
   narrower shell, or a stored size, gives way the same, and what gave way comes back as the shell widens (and is what
   `save` writes); the person's resize is the size from then on. Why: a moment's narrow width (a page still laying out)
-  left a panel at its least size for good.
+  left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on its inner edge) is a
+  splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap (`bands.capOf`), the
+  kept size its band's; a double-click fits it again (`bands.fit`).
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
-  (`setFitter`: the viewer's sequence band, back to what its content wants) does it; else the node takes the size the
-  view measures (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
-  along the axis: a side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows
-  rather than cuts), clamped as a resize.
+  (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
+  (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a
+  side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows rather than
+  cuts), clamped as a resize.
 
 ### 3.4 Windows
 
@@ -798,9 +868,9 @@ keeps its state (a canvas is not rebuilt).
   buttons (a touch target; icon and label). The sheet shows the card, else the view picked last (from the bar or More,
   by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
   closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
-  rest are under More. The main area's region and top stay as they are: their views are never in the sheet (a body is in
-  one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`, an
-  app's "hide the controls") hides the sheet and its bar too, and the rail's toggle in the main area's corner brings
+  rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body is
+  in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`,
+  an app's "hide the controls") hides the sheet and its bar too, and the rail's toggle in the main area's corner brings
   them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
@@ -882,7 +952,10 @@ person's.
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
-  splits refused), the content's compass (four `region` sides and Window, a window at the pointer), the three edge
+  splits refused), the content's compass (four `region` sides and Window, a window at the pointer; for a view's drag,
+  its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no area,
+  its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge the
+  view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three edge
   guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one under
   the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its strip's)
   and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or not). A
@@ -926,8 +999,9 @@ person's.
   lists its presets again then (`CommandDefinition.presetsChanged`, `moveToReady`) and runs after it (`moveToPending`),
   so `viewMenu` stays a function of the shell; none where no frame shows (compact, headless). A folded group (no box) is
   listed too (Join X, Beside X ›: `DockGroupBox.unboxed`, `DockZone.unboxed`), without a preview; the move unfolds it.
-  Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer
-  the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
+  The band edges are rows of their own after Beside the content (an edge refused greyed with its reason; the band's own
+  edge, unchanged, not listed). Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines,
+  guides or ghost, the pointer the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
@@ -1015,14 +1089,15 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `badged(title, count)`.
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`, `resetPosition`,
   `float`, `splitBelow`, `splitRight`, `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`,
-  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `aboveMain`, `overMainTop`,
-  `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`, `layoutsMenu`,
-  `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`,
-  `moveBesideContent`.
+  `removeFromLayout`, `putBack(title)`, `hiddenMessage(title)`, `putBackMenu`, `hideRail`, `maximize`, `showEveryPane`,
+  `arrangeGrid`, `closePane`; the layout rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking
+  L5): `moveTo`, `moveBeside(title)` ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
-  `placeViewTitle`, `placedMessage(title, where)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`,
-  `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
+  an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
+  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes
+  (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

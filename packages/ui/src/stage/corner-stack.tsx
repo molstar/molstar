@@ -10,7 +10,7 @@ import { derive, isState, type ReadonlyState, State } from '@molstar/core/reacti
 import { Button } from '../components/button/button.js';
 import { type Child, effect, For, type MaybeReactive, onCleanup, Show } from '../dom/index.js';
 import { classes } from './_generated/corner-stack.module.css.js';
-import { DefaultStageLabels, type StageLabels } from './stage.js';
+import { DefaultStageLabels, type StageLabels } from './stage-labels.js';
 
 // A corner stack (stage §2): what parts of an app contribute to a corner, after the corner's own chrome, at most `max`
 // shown, the rest behind "N more" and back with "Fewer". A corner never covers the content.

@@ -14,7 +14,7 @@ import { splitsOutside } from './layout-edges.js';
 import { type MoveRules, moveRefusal, NoRules, type Refusal } from './move-rules.js';
 
 /**
- * Whether a target's group or node is in the layout (the content and the edges always are: they are made), and a split
+ * Whether a target's group or node is in the layout (the content, the edges and a band's edge always are: they are made), and a split
  * there stays inside the edge containers (`splitsOutside`).
  */
 function targetThere(layout: ShellLayout, target: DockTarget): boolean {

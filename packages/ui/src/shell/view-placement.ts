@@ -8,17 +8,16 @@ import {
   clampRect,
   DefaultBottomSize,
   DefaultColumnSize,
-  DefaultTopSize,
   DefaultWindowSize,
   findGroup,
   findView,
   type Home,
   moveToEdge,
-  moveToTop,
   moveView,
   RightGroup,
   type Rect,
   type ShellLayout,
+  type Side,
   setFold,
   setGroupState,
   setHidden,
@@ -28,22 +27,21 @@ import {
   freeCorner,
 } from './layout.js';
 import {
+  DefaultBandEdges,
   isLayerHome,
   isShownHome,
   type ShellMode,
   type ShellOptions,
   type ShellViewDef,
-  type TopMode,
   UnmeasuredArea,
   type WindowCorners,
 } from './shell-types.js';
 
-/** What placing a view reads of the model: the view registry, the edge containers' sizes and the `top` option. */
+/** What placing a view reads of the model: the view registry and the edge containers' sizes. */
 export interface PlacementHost {
   view(id: string): ShellViewDef | undefined;
   /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
   readonly sizes: Readonly<Record<Home, number>>;
-  readonly top: TopMode;
   /** Where a window with no kept place opens (`ShellOptions.windowCorners`). */
   readonly corners?: WindowCorners;
 }
@@ -58,7 +56,6 @@ export function placementOf(view: PlacementHost['view'], options: ShellOptions):
       right: sizes?.right ?? DefaultColumnSize,
       bottom: sizes?.bottom ?? DefaultBottomSize,
     },
-    top: options.top ?? 'split',
     corners: options.windowCorners,
   };
 }
@@ -86,7 +83,7 @@ export function placeMissing(host: PlacementHost, layout: ShellLayout, defs: rea
 }
 
 /**
- * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` or `top` home is
+ * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` or `band` home is
  * the main area's region), at its order; a group that is not there is made: `left`, `right` and `bottom` at their side
  * of the shell (shell §2, homes), any other beside the main area, on its right.
  */
@@ -98,7 +95,9 @@ export function placeAtHome(
   activate: boolean,
   into?: string,
 ): ShellLayout {
-  if (into === undefined && (def.home === 'stage' || def.home === 'top')) return placeInStage(host, layout, ref, def);
+  if (into === undefined && (def.home === 'stage' || def.home === 'band')) {
+    return placeInStage(layout, ref, def);
+  }
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup);
   const place = findGroup(layout, home);
   let l: ShellLayout;
@@ -129,15 +128,15 @@ export function placeAtHome(
   return l;
 }
 
-/** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or on its top. */
-function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
-  const size = def.region?.size;
-  if (def.home === 'top') {
-    return host.top === 'split'
-      ? moveView(layout, ref, { kind: 'region', side: 'top', size: size ?? DefaultTopSize })
-      : moveToTop(layout, ref);
-  }
-  return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size });
+/** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or a band at its first edge. */
+function placeInStage(layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+  if (def.home === 'band') return moveView(layout, ref, { kind: 'band', edge: bandEdge(def) });
+  return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size: def.region?.size });
+}
+
+/** The edge a band of `def` lies at first (`placements.edges`; shell §2.1, Bands). */
+export function bandEdge(def: ShellViewDef): Side {
+  return (def.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
 }
 
 /**

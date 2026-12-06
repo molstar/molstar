@@ -7,19 +7,20 @@
 // The invariants of a layout (shell §2): `normalize`, which every operation ends with. Split from `layout.ts`, which re-exports it all.
 
 import {
+  type BandNode,
   type ContentNode,
   DefaultGroupSize,
   type GroupNode,
   type LayoutNode,
   LayoutVersion,
   type MainNode,
+  MinBandSize,
   MinGroupSize,
   MinPaneSize,
   MinWindow,
   type Rect,
   type ShellLayout,
   type SplitNode,
-  TopGroup,
   type ViewRef,
   type WindowNode,
 } from './layout-types.js';
@@ -135,13 +136,30 @@ export function normalize(layout: ShellLayout): ShellLayout {
     counts.content = outer;
     // The content alone is no tree.
     if (root?.kind === 'content') root = undefined;
-    // The top group: its own id, no size.
-    const t =
-      m.top &&
-      (m.top.id === TopGroup && m.top.size === undefined ? m.top : { ...m.top, id: TopGroup, size: undefined });
-    const top = t && group(t);
-    if (root === m.root && top === m.top && !hasUndefined(m)) return m;
-    return clean({ kind: 'main' as const, id: 'main' as const, root, top });
+    const bands = m.bands && bandList(m.bands);
+    if (root === m.root && bands === m.bands && !hasUndefined(m)) return m;
+    return clean({ kind: 'main' as const, id: 'main' as const, root, bands });
+  };
+  /**
+   * The bands (shell §2.1, Bands), each a group of one view (its first that no other place has) at an edge, no fold of
+   * a group's (`folded` is the band's own); none: no list. The same array when every band is kept.
+   */
+  const bandList = (list: readonly BandNode[]): readonly BandNode[] | undefined => {
+    let out: BandNode[] | undefined;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      // one view, no group fold, a kept size of one line at least (a stored one may be anything)
+      const small = b.size !== undefined && !(b.size >= MinBandSize);
+      const one =
+        b.views.length > 1 || b.fold || small
+          ? { ...b, views: b.views.slice(0, 1), fold: undefined, size: small ? MinBandSize : b.size }
+          : b;
+      const k = group(one) as BandNode | undefined;
+      if (k !== b && !out) out = list.slice(0, i);
+      if (out && k) out.push(k);
+    }
+    const kept = out ?? list;
+    return kept.length ? kept : undefined;
   };
   let root = node(layout.root, 'main');
   if (counts.main === 0) root = withLeaf(root, mainArea({ kind: 'main', id: 'main' }), ids, freshId);

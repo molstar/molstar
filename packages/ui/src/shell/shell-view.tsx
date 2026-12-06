@@ -28,7 +28,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { followPlacements, Region, TopOverlay, MaximizedHost, OverHost } from './region-view.js';
+import { followPlacements, Region, MaximizedHost, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
@@ -39,6 +39,11 @@ import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import { overRung } from './placements.js';
+import { BandsLayer, followBands } from './band-view.js';
+
+// the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
+export { FoldedBands } from './band-view.js';
+import type { CornerPart } from '../stage/corner-stack.js';
 
 /**
  * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
@@ -52,12 +57,8 @@ export interface ShellBusy {
 
 export interface ShellViewProps {
   readonly shell: ShellModel;
-  /**
-   * The app's main view (a canvas, a document): rendered once, kept across modes. `top` is the views overlaid on its top
-   * (shell §2.1), for the app to place (a stage's band slot: `<Stage top={top()} …/>`).
-   */
+  /** The app's main view (a canvas, a document): rendered once, kept across modes. */
   readonly main: (ctx: {
-    top: () => Child;
     /** The app's content as a pane (shell §2.1): its status, its insets, its title. */
     pane: PanePort;
   }) => Child;
@@ -67,6 +68,11 @@ export interface ShellViewProps {
    * its own slots too: which chrome goes where is the app's.
    */
   readonly over?: { readonly status?: () => Child; readonly corner?: () => Child };
+  /**
+   * The app's own parts in the folded bands' corner stack (shell §2.1, Bands; `ShellOptions.band.foldTo`), after the
+   * folded bands' buttons, in their order.
+   */
+  readonly bandCorner?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
   /** While set, a scrim and its card hold the app. */
   readonly busy?: ReadonlyState<ShellBusy | undefined>;
   /** Files dropped anywhere on the shell; without it, no drop overlay (it says `labels.dropFiles`). */
@@ -132,12 +138,10 @@ export function ShellView(props: ShellViewProps) {
     main: mainArea,
   });
   onCleanup(() => bodies.dispose());
-  // The app's main view: made once, moved between the desktop and compact layouts (its state, a canvas, kept); its
-  // top overlay is the app's to place (shell §2.1).
+  // The app's main view: made once, moved between the desktop and compact layouts (its state, a canvas, kept).
   const mainContent = (
     <div class={classes.mainContent}>
       {props.main({
-        top: () => <TopOverlay shell={shell} bodies={bodies} />,
         pane: shell.panePort('content'),
       })}
     </div>
@@ -145,6 +149,9 @@ export function ShellView(props: ShellViewProps) {
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
+  // The bands along the content's edges (shell §2.1, Bands), over the region.
+  mainArea.append((<BandsLayer shell={shell} bodies={bodies} parts={props.bandCorner} />) as Node);
+  followBands(shell, mainArea);
   // A view placed over the content (shell §2.1, Placements).
   mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);
   followPlacements(shell, mainArea);

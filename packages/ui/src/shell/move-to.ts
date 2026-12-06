@@ -96,7 +96,9 @@ const idOf = (z: DockZone): string => {
         ? `edge:${t.home}`
         : t.kind === 'region'
           ? `region:${t.side}`
-          : t.kind;
+          : t.kind === 'band'
+            ? `band:${t.edge}`
+            : t.kind;
 };
 
 /** A place `view.move` offers: by its target's id, its words made unique ("Join Notes", "Join Notes (2)"). */
@@ -173,8 +175,8 @@ function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: ContextMenuI
 
 /**
  * Move to › (docking L5): the shell's edges, the rail, each group (Join Notes; Beside Notes › its four splits; Out of its
- * group › for the view's own), Beside the content › its four sides, Replace the content, Over the content (shell §2.1,
- * Placements), Window. Every row a drag's zone, its words the drag's (the placements' their own);
+ * group › for the view's own), Beside the content › its four sides, a band at each edge, Replace the content, Over the
+ * content (shell §2.1, Placements), Window. Every row a drag's zone, its words the drag's (the placements' their own);
  * one a lock forbids greyed with its reason, one that changes nothing not listed. None for a view the person may not move
  * (a fixed one, a locked layout), and none where no frame shows. Read when the menu is built (when it opens).
  */
@@ -252,12 +254,17 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
       run: () => {},
     });
   }
+  // A band at each edge (shell §2.1, Bands): the compass's outer guides, a refused edge greyed with its reason.
+  const bands = offered.filter((z) => z.target.kind === 'band');
+  rows(bands).forEach((r, k) => items.push({ ...r, separated: k === 0 && !content.length }));
   const now = shell.placements.placementOf(ref);
   const stage = placementRows(
     shell,
     ref,
     PlacementRows.filter((r) => (r.placement === 'replace' || r.placement === 'over') && r.placement !== now),
-  ).map((r, k): ContextMenuItem => ({ ...r, checked: undefined, separated: k === 0 && !content.length }));
+  ).map(
+    (r, k): ContextMenuItem => ({ ...r, checked: undefined, separated: k === 0 && !content.length && !bands.length }),
+  );
   items.push(...stage);
   const window = offered.find((z) => z.target.kind === 'float');
   if (window) items.push({ ...row(window, n++), separated: !content.length && !stage.length });

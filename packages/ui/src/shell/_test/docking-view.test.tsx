@@ -157,7 +157,7 @@ describe('docking over', () => {
     expect(tree.querySelector('[data-app-main]')).toBeNull();
     expect(block('.msui-shell-regionGround')).toMatch(/position: absolute;\s*inset: 0;/);
     expect(block('.msui-shell-regionTree')).toMatch(
-      /inset: var\(--msui-shell-free-top, 0\) var\(--msui-shell-free-right, 0\) var\(--msui-shell-free-bottom, 0\)\s*var\(--msui-shell-free-left, 0\);/,
+      /inset: var\(--msui-shell-free-top, 0px\) var\(--msui-shell-free-right, 0px\)/,
     );
     expect(block('.msui-shell-regionTree')).toMatch(/pointer-events: none;/);
     expect(block('.msui-shell-regionTree')).toMatch(

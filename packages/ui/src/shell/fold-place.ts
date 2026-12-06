@@ -77,9 +77,7 @@ export function withoutStrayFolds(layout: ShellLayout): ShellLayout {
       return rest;
     }
     if (n.kind === 'split') return { ...n, children: n.children.map(map) };
-    if (n.kind === 'main' && (n.root || n.top)) {
-      return { ...n, ...(n.root ? { root: map(n.root) } : {}), ...(n.top ? { top: map(n.top) as GroupNode } : {}) };
-    }
+    if (n.kind === 'main' && n.root) return { ...n, root: map(n.root) };
     return n;
   };
   return { ...layout, root: map(layout.root) };

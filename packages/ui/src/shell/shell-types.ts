@@ -9,15 +9,15 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
+import type { BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
 /**
- * Where a view shows (shell §3; it may look different in each): `stage`, a pane of the main area's region; `top`,
- * overlaid on the content's top (shell §2.1).
+ * Where a view shows (shell §3; it may look different in each): `stage`, a pane of the main area's region; `band`,
+ * along an edge of the content (shell §2.1).
  */
-export type ViewPlacement = 'docked' | 'window' | 'card' | 'page' | 'modal' | 'sheet' | 'stage' | 'top';
+export type ViewPlacement = 'docked' | 'window' | 'card' | 'page' | 'modal' | 'sheet' | 'stage' | 'band';
 
 /** What a view is rendered with. */
 export interface ShellViewContext {
@@ -39,25 +39,48 @@ export interface ShellViewContext {
 
 /**
  * Where a view goes when it is first shown (shell §2): a docked group, a window, one of the shell's layers, or the main
- * area's region (`stage`: beside the app's content; `top`: on the content's top, overlaid or split by the shell's `top`
- * option; shell §2.1).
+ * area's region (`stage`: beside the app's content; `band`: a band at its first edge, `placements.edges`; shell §2.1).
  */
-export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'top';
+export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' | 'page' | 'modal' | 'stage' | 'band';
 
 /** A side of a node in the main area's region. */
 export type StageSide = Side;
 
-/** Where a view is placed on the stage (shell §2.1, Placements): instead of the content, beside it, over it, or not. */
-export type StagePlacement = 'replace' | 'beside' | 'over' | 'off';
+/**
+ * Where a view is placed on the stage (shell §2.1, Placements): instead of the content, beside it, over it, along one of
+ * its edges (a band), or not.
+ */
+export type StagePlacement = 'replace' | 'beside' | 'over' | 'band' | 'off';
 
 /**
  * Where a view may be placed on the stage (shell §2.1, Placements): `sides`, where it may lie beside the content (the
- * first the default; none: every side); `refuse`, a placement it cannot take now, with the reason in the app's words
- * (a state followed: a reason that comes and goes greys a row and gives it back).
+ * first the default; none: every side); `edges`, where it may lie as a band (the first the default; default the top
+ * and the bottom), `offEdge` why not at the others (the app's words; default `ShellLabels.notAtEdge`); `refuse`, a
+ * placement it cannot take now, with the reason in the app's words (a state followed: a reason that comes and goes
+ * greys a row and gives it back).
  */
 export interface ViewPlacements {
   readonly sides?: readonly StageSide[];
+  readonly edges?: readonly StageSide[];
+  readonly offEdge?: MaybeReactive<string | undefined>;
   readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+}
+
+/** The edges a band lies at when its view names none (`ViewPlacements.edges`; shell §2.1, Bands). */
+export const DefaultBandEdges: readonly StageSide[] = ['top', 'bottom'];
+
+/** A corner of the content (the folded bands' stack, `ShellOptions.band.foldTo`; shell §2.1, Bands). */
+export type ContentCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/** How the app lays its bands (`ShellOptions.band`; shell §2.1, Bands). */
+export interface BandOptions {
+  /** The most of the main area a band takes across its edge (default `BandMaxShare`, 0.4); past it, it scrolls. */
+  readonly maxShare?: number;
+  /**
+   * The corner the folded bands' buttons stack in (default `top-right`), before the app's own parts there; `app`: the
+   * shell draws no stack, the app places `FoldedBands` (in its stage's top-right column, say).
+   */
+  readonly foldTo?: ContentCorner | 'app';
 }
 
 /**
@@ -84,6 +107,11 @@ export interface PaneStatus {
 export interface PaneInsets {
   readonly bottomLeft: number;
   readonly bottomRight: number;
+  /** What the bands over the content cover of its edges (the content's pane only; shell §2.1, Bands). */
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+  readonly left?: number;
 }
 
 export const NoInsets: PaneInsets = { bottomLeft: 0, bottomRight: 0 };
@@ -112,12 +140,6 @@ export interface PanePort {
   float(): void;
   close(): void;
 }
-
-/**
- * Where a `top` view goes (shell §2.1): overlaid on the content's top (the app places it: a stage's band slot), above
- * the content in a split of its own, or either (both offered).
- */
-export type TopMode = 'overlay' | 'split' | 'both';
 
 /** A view contributed by the app or an extension (shell §2: what a tab, a card, a dialog or a page is). */
 export interface ShellViewDef {
@@ -162,11 +184,13 @@ export interface ShellViewDef {
   readonly home?: ViewHome;
   /**
    * Its place in the main area's region, for `home: 'stage'` (`side` of the app's content, default right; `size` px,
-   * default `DefaultGroupSize`) and `home: 'top'` in a split (`size`, default `DefaultTopSize`; shell §2.1).
+   * default `DefaultGroupSize`) and `home: 'band'` (`size`: its size before it measures its content; shell §2.1, Bands).
    */
   readonly region?: { readonly side?: StageSide; readonly size?: number };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
   readonly placements?: ViewPlacements;
+  /** As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks. */
+  readonly band?: { readonly mode?: BandMode };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
   /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
@@ -305,8 +329,8 @@ export interface ShellOptions {
    * `DefaultColumnSize`, 340), the bottom group's height (default `DefaultBottomSize`, 180).
    */
   readonly sizes?: { readonly left?: number; readonly right?: number; readonly bottom?: number };
-  /** Where a `top` view goes (shell §2.1): `split` (default; above the content), `overlay` (on its top), or `both`. */
-  readonly top?: TopMode;
+  /** How bands lie (shell §2.1, Bands): their most share of the main area, the corner their folded buttons stack in. */
+  readonly band?: BandOptions;
   /** The shell's words (shell §6): the app's replace the defaults (`DefaultShellLabels`, English) by name. */
   readonly labels?: Partial<ShellLabels>;
   /**
@@ -394,5 +418,5 @@ export function keyOf(ref: ViewRef): string | undefined {
 }
 
 export const isLayerHome = (home: ViewHome | undefined) => home === 'card' || home === 'page' || home === 'modal';
-/** A home that places a view when it is shown, not when it is registered: a window, the main area's region. */
-export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'top';
+/** A home that places a view when it is shown, not when it is registered: a window, the main area's region, a band. */
+export const isShownHome = (home: ViewHome | undefined) => home === 'float' || home === 'stage' || home === 'band';

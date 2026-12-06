@@ -14,12 +14,12 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { chordMatches, isMac } from '@molstar/ui/commands/keys';
-import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
+import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
-import { ShellView } from '@molstar/ui/shell/shell-view';
+import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
@@ -155,7 +155,8 @@ export async function createStructViewer(
     defineViewerStyles();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
-    const shell = new ShellModel({ mode, compactWidth });
+    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it
+    const shell = new ShellModel({ mode, compactWidth, band: { foldTo: 'app' } });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -200,14 +201,15 @@ export async function createStructViewer(
       ephemeral: embedded,
       floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
       occupied: () => (topRight() ? ['top-right'] : []),
-      // the bands over the canvas (`stage-top` parts) shown now: a floating pane opens below them
+      // the bands over the canvas (`stage-top` parts) drawn now: a floating pane opens below the lowest of them, as the
+      // shell lays them (folded: none; its capped or fitted size)
       top: () => {
-        const groups = new Map<string, number>();
-        for (const t of places.tops) {
-          const g = findView(shell.layout.value, t.id)?.group;
-          if (g?.size !== undefined) groups.set(g.id, g.size);
+        let bottom = 0;
+        for (const b of shell.bands.geometry.value.boxes) {
+          if (b.edge === 'top' && places.tops.some((t) => t.id === b.ref))
+            bottom = Math.max(bottom, b.rect.y + b.rect.height);
         }
-        return [...groups.values()].reduce((a, b) => a + b, 0);
+        return bottom;
       },
       ...(options.timers ? { timers: options.timers } : {}),
     });
@@ -327,13 +329,15 @@ export async function createStructViewer(
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
+      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
           title: t.label,
           icon: t.icon,
-          home: 'top',
+          home: 'band',
+          band: { mode: 'over' },
+          placements: { edges: ['top'] },
           removable: false,
           canvas: true,
           remember: false,
@@ -486,12 +490,11 @@ export async function createStructViewer(
     undo.push(() => hosts.dispose());
     // a corner's overlays before its "N more": `overlay.maxPerCorner`, one on a narrow stage (viewer › Places)
     const overlayMax = derive(stage.compact, (narrow) => (narrow ? 1 : (spec.overlay?.maxPerCorner ?? 2)));
-    const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
+    const main = (m: { pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
         stage={stage}
         toolbar={toolbar}
-        top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
@@ -503,7 +506,7 @@ export async function createStructViewer(
         storyOpen={storyOpen}
         row={{ ...chrome.row, ...frames.row, ...hosts.row }}
         framesLead={frames.lead}
-        topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
+        topRight={[<FoldedBands shell={shell} />, <StageLooks plugin={plugin} spec={spec.legends} />]}
         corners={(corner) =>
           places.overlays.some((p) => p.corner === corner) ? (
             <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />

@@ -10,6 +10,15 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'badge': 'msui-shell-badge',
+  'band': 'msui-shell-band',
+  'bandBody': 'msui-shell-bandBody',
+  'bandButton': 'msui-shell-bandButton',
+  'bandEnd': 'msui-shell-bandEnd',
+  'bandFade': 'msui-shell-bandFade',
+  'bandResize': 'msui-shell-bandResize',
+  'bandStack': 'msui-shell-bandStack',
+  'bandTitle': 'msui-shell-bandTitle',
+  'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
   'busyCard': 'msui-shell-busyCard',
@@ -64,7 +73,6 @@ export const classes = {
   'splitter': 'msui-shell-splitter',
   'tab': 'msui-shell-tab',
   'tabs': 'msui-shell-tabs',
-  'topOverlay': 'msui-shell-topOverlay',
   'tree': 'msui-shell-tree',
   'window': 'msui-shell-window',
   'windowTabs': 'msui-shell-windowTabs',
@@ -258,8 +266,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-regionTree {
-  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
-    var(--msui-shell-free-left, 0);
+  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
+    var(--msui-shell-free-left, 0px);
   pointer-events: none;
   position: absolute;
 
@@ -276,9 +284,11 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-mainContent {
-  flex: auto;
   min-width: 0;
   min-height: 0;
+  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
+  flex: auto;
   display: flex;
   position: relative;
 
@@ -379,10 +389,211 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-shell-topOverlay {
-  flex-direction: column;
+.msui-shell-bands {
+  z-index: 1;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-shell-band {
+  --msui-band-ground: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%, transparent);
+  background: var(--msui-band-ground);
+  pointer-events: auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
+  position: absolute;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-mode="push"] {
+    --msui-band-ground: var(--msui-stage-color, var(--msui-surface));
+  }
+
+  &[data-mode="push"][data-edge="top"] {
+    box-shadow: inset 0 -1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="bottom"] {
+    box-shadow: inset 0 1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="left"] {
+    box-shadow: inset -1px 0 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-line);
+  }
+}
+
+.msui-shell-bandBody {
+  overscroll-behavior: contain;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+
+  [data-edge="top"] > &, [data-edge="bottom"] > & {
+    overflow-x: hidden;
+
+    & > * {
+      height: max-content;
+    }
+  }
+
+  [data-edge="left"] > &, [data-edge="right"] > & {
+    overflow-y: hidden;
+
+    & > * {
+      width: max-content;
+      height: 100%;
+    }
+  }
+}
+
+.msui-shell-bandEnd {
+  z-index: 2;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: 100%;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-band-ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  display: flex;
+  position: absolute;
+
+  &[data-shown], &:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  [data-edge="top"] > &, [data-edge="bottom"] > & {
+    top: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > &, [data-edge="right"] > & {
+    flex-direction: column-reverse;
+    bottom: 0;
+    right: 0;
+  }
+}
+
+.msui-shell-bandTitle {
+  min-width: 0;
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+
+  [data-edge="left"] > .msui-shell-bandEnd > &, [data-edge="right"] > .msui-shell-bandEnd > & {
+    display: none;
+  }
+}
+
+.msui-shell-bandStack {
+  z-index: 3;
+  pointer-events: none;
+  max-width: 50%;
+  position: absolute;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-shell-bandButton {
+  background: var(--msui-surface-raised);
+  box-shadow: 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+}
+
+.msui-shell-bandResize {
+  z-index: 1;
+  touch-action: none;
+  position: absolute;
+
+  [data-edge="top"] > & {
+    cursor: ns-resize;
+    height: 6px;
+    bottom: -3px;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="bottom"] > & {
+    cursor: ns-resize;
+    height: 6px;
+    top: -3px;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > & {
+    cursor: ew-resize;
+    width: 6px;
+    top: 0;
+    bottom: 0;
+    right: -3px;
+  }
+
+  [data-edge="right"] > & {
+    cursor: ew-resize;
+    width: 6px;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+  }
+
+  &:focus-visible, &[data-dragging] {
+    background: var(--msui-accent);
+  }
+}
+
+.msui-shell-bandFade {
+  --msui-band-fade: var(--msui-stage-band-fade, var(--msui-space-2));
+  pointer-events: none;
+  position: absolute;
+
+  [data-edge="top"] > & {
+    height: var(--msui-band-fade);
+    background: linear-gradient(to bottom, var(--msui-band-ground), transparent);
+    top: 100%;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="bottom"] > & {
+    height: var(--msui-band-fade);
+    background: linear-gradient(to top, var(--msui-band-ground), transparent);
+    bottom: 100%;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > & {
+    width: var(--msui-band-fade);
+    background: linear-gradient(to right, var(--msui-band-ground), transparent);
+    top: 0;
+    bottom: 0;
+    left: 100%;
+  }
+
+  [data-edge="right"] > & {
+    width: var(--msui-band-fade);
+    background: linear-gradient(to left, var(--msui-band-ground), transparent);
+    top: 0;
+    bottom: 0;
+    right: 100%;
+  }
 }
 
 .msui-shell-railToggle {

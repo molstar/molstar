@@ -100,6 +100,20 @@ export interface ShellLabels {
   readonly placeOver: string;
   readonly placeOff: string;
   readonly notAtSide: (title: string, side: Side) => string;
+  /**
+   * A band (shell §2.1, Bands): its row ("Band at the top": Move to, `view.place`, the drag's guide), an edge a view
+   * does not take, its menu (Over the content or Pushing it, Move to another edge, Nearer the edge), its fold's button
+   * ("Fold Track", "Unfold Track") and its edge's resize bar.
+   */
+  readonly placeBand: (edge: Side) => string;
+  readonly notAtEdge: (title: string, edge: Side) => string;
+  readonly bandOver: string;
+  readonly bandPush: string;
+  readonly bandEdge: (edge: Side) => string;
+  readonly bandNearer: string;
+  readonly foldBand: (title: string) => string;
+  readonly unfoldBand: (title: string) => string;
+  readonly resizeBand: (title: string) => string;
   readonly placeViewTitle: string;
   readonly placedMessage: (title: string, where: string) => string;
   /** A view's toolbar item's menu button (`placementItem`): "Place Chart". */
@@ -112,8 +126,6 @@ export interface ShellLabels {
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
-  readonly aboveMain: string;
-  readonly overMainTop: string;
   readonly maximize: string;
   readonly showEveryPane: string;
   readonly arrangeGrid: string;
@@ -257,6 +269,15 @@ export const DefaultShellLabels: ShellLabels = {
   placeOver: 'Over the content',
   placeOff: 'Off',
   notAtSide: (title, side) => `${title} does not sit at the ${side}`,
+  placeBand: (edge) => `Band at the ${edge}`,
+  notAtEdge: (title, edge) => `${title} does not lie at the ${edge}`,
+  bandOver: 'Over the content',
+  bandPush: 'Pushing it',
+  bandEdge: (edge) => `${edge[0].toUpperCase()}${edge.slice(1)}`,
+  bandNearer: 'Nearer the edge',
+  foldBand: (title) => `Fold ${title}`,
+  unfoldBand: (title) => `Unfold ${title}`,
+  resizeBand: (title) => `Resize ${title}`,
   placeViewTitle: 'Place a view on the stage',
   placedMessage: (title, where) => `${title}: ${where}`,
   placeView: (title) => `Place ${title}`,
@@ -266,8 +287,6 @@ export const DefaultShellLabels: ShellLabels = {
   linkedWith: (titles) => `Linked with ${titles}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
-  aboveMain: 'Above the main view',
-  overMainTop: 'Over the main view’s top',
   maximize: 'Maximize',
   showEveryPane: 'Show every pane',
   arrangeGrid: 'Arrange as a grid',

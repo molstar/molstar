@@ -226,8 +226,8 @@
 
 .regionTree {
   position: absolute;
-  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
-    var(--msui-shell-free-left, 0);
+  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
+    var(--msui-shell-free-left, 0px);
   pointer-events: none;
 
   & .group,
@@ -245,12 +245,16 @@
 
 /* The app's content: its pane of the region (the whole main area while nothing is docked beside it). Dimmed while a
    view is over it (shell §2.1, Placements: `--msui-stage-over-dim`, 0.6), readable under the view. */
+/* Inside the pushing bands (`--msui-shell-push-*`, shell §2.1, Bands): the content's own box ends where they begin, the
+   panes beside it untouched. */
 .mainContent {
   position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
 
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, 0.6);
@@ -359,11 +363,232 @@
   flex: none;
 }
 
-/* The top overlay (shell §2.1): its view as tall as its content, where the app places it (a stage's band slot). */
-.topOverlay {
+/* The bands (shell §2.1, Bands): a layer in the main area's px over the region, under a view over the content and the
+   windows; only the bands take the pointer. */
+.bands {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* A band at its box (the model's): over the content, its backdrop the content's colour at 70 %, fading past its inner
+   edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; pushing it, a pane in the content's colour
+   with a hairline on its inner edge. */
+.band {
+  --msui-band-ground: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%, transparent);
+  position: absolute;
   display: flex;
-  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  background: var(--msui-band-ground);
+  pointer-events: auto;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-mode="push"] {
+    --msui-band-ground: var(--msui-stage-color, var(--msui-surface));
+  }
+
+  &[data-mode="push"][data-edge="top"] {
+    box-shadow: inset 0 -1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="bottom"] {
+    box-shadow: inset 0 1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="left"] {
+    box-shadow: inset -1px 0 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-line);
+  }
+}
+
+/* Its body: the view's, scrolling along the band's axis once its content is larger than the band (its size at most
+   `band.maxShare` of the main area). The view takes its content's extent across the edge (measured: the fit), the
+   whole band along it. */
+.bandBody {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  [data-edge="top"] > &,
+  [data-edge="bottom"] > & {
+    overflow-x: hidden;
+
+    & > * {
+      height: max-content;
+    }
+  }
+
+  [data-edge="left"] > &,
+  [data-edge="right"] > & {
+    overflow-y: hidden;
+
+    & > * {
+      width: max-content;
+      height: 100%;
+    }
+  }
+}
+
+/* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band
+   or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
+.bandEnd {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: 100%;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-band-ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  &[data-shown],
+  &:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  [data-edge="top"] > &,
+  [data-edge="bottom"] > & {
+    top: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > &,
+  [data-edge="right"] > & {
+    right: 0;
+    bottom: 0;
+    flex-direction: column-reverse;
+  }
+}
+
+.bandTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  [data-edge="left"] > .bandEnd > &,
+  [data-edge="right"] > .bandEnd > & {
+    display: none;
+  }
+}
+
+/* The folded bands' corner stack: at the app's corner of the free rectangle (the view's px), over every band and its
+   fade; its buttons 24 px, raised as the stage's pills. */
+.bandStack {
+  position: absolute;
+  z-index: 3;
+  max-width: 50%;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.bandButton {
+  background: var(--msui-surface-raised);
+  box-shadow:
+    0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+}
+
+/* Its inner edge: a drag keeps a size, the arrows step it, a double-click fits it again; 6 px along the edge. */
+.bandResize {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+
+  [data-edge="top"] > & {
+    right: 0;
+    bottom: -3px;
+    left: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  [data-edge="bottom"] > & {
+    top: -3px;
+    right: 0;
+    left: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  [data-edge="left"] > & {
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  [data-edge="right"] > & {
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  &:focus-visible,
+  &[data-dragging] {
+    background: var(--msui-accent);
+  }
+}
+
+.bandFade {
+  --msui-band-fade: var(--msui-stage-band-fade, var(--msui-space-2));
+  position: absolute;
+  pointer-events: none;
+
+  [data-edge="top"] > & {
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--msui-band-fade);
+    background: linear-gradient(to bottom, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="bottom"] > & {
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: var(--msui-band-fade);
+    background: linear-gradient(to top, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="left"] > & {
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: var(--msui-band-fade);
+    background: linear-gradient(to right, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="right"] > & {
+    top: 0;
+    right: 100%;
+    bottom: 0;
+    width: var(--msui-band-fade);
+    background: linear-gradient(to left, var(--msui-band-ground), transparent);
+  }
 }
 
 /* The rail's toggle (the Mol* star): the main area's top right corner, a rail button. */

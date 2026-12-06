@@ -91,7 +91,7 @@ describe('dockTargets', () => {
   it('offers each kind: the compasses, the edges, the strips, the rail, the content', () => {
     const { zones } = zonesOf(files);
     const kinds = new Set(zones.map((z) => z.target.kind));
-    expect([...kinds].sort()).toEqual(['edge', 'float', 'region', 'split', 'tab']);
+    expect([...kinds].sort()).toEqual(['band', 'edge', 'float', 'region', 'split', 'tab']);
     // The rail group's compass: four splits and the join.
     expect(zones.filter((z) => z.owner === railGroup(layout().l)!.id && z.guide).length).toBe(5);
     expect(zones.filter((z) => z.pictogram === 'rail').length).toBe(1);
@@ -240,6 +240,41 @@ describe('dockTargets', () => {
     const { zones } = zonesOf(files);
     // the content's centre guide, not a group's
     expect(at(zones, 430, 300).pictogram).toBe('window');
+  });
+});
+
+describe('dockTargets: the bands (shell §3.10)', () => {
+  it('a view’s drag: the content compass’s outer guide at each edge, a guide only; a refused edge greyed with its reason', () => {
+    const { shell, l, left } = layout();
+    const zones = dockTargets(l, files, boxes(l, left), {
+      title: (r) => shell.view(r)?.title ?? r,
+      bandRefusal: (r, edge) => (edge === 'left' ? `${r} not left` : undefined),
+    });
+    const bands = zones.filter((z) => z.target.kind === 'band');
+    expect(bands.map((z) => z.pictogram)).toEqual(['band-left', 'band-right', 'band-top', 'band-bottom']);
+    expect(bands.map((z) => z.label)).toEqual([
+      'Band at the left',
+      'Band at the right',
+      'Band at the top',
+      'Band at the bottom',
+    ]);
+    // two steps from the content's centre (430 × 300); no area
+    const top = bands.find((z) => z.target.kind === 'band' && z.target.edge === 'top')!;
+    expect(centre(top.guide!)).toEqual([430, 300 - 2 * step]);
+    for (const z of bands) expect(z.hit.width).toBe(0);
+    // its preview: a strip along that edge of the content (the default size, under the cap)
+    expect(top.preview).toEqual(R(240, 0, 380, 96));
+    const leftBand = bands[0];
+    expect(leftBand.refused).toBe('notAtEdge');
+    expect(leftBand.reason).toBe('files not left');
+    expect(leftBand.preview).toEqual(R(240, 0, 96, 600));
+    expect(hitZone(zones, ...centre(top.guide!))).toBe(zones.indexOf(top));
+  });
+
+  it('a group’s drag offers no band (a band holds one view)', () => {
+    const { zones } = zonesOf({ kind: 'group', id: layout().left });
+    expect(zones.some((z) => z.target.kind === 'region')).toBe(true);
+    expect(zones.some((z) => z.target.kind === 'band')).toBe(false);
   });
 });
 

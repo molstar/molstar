@@ -7,6 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import {
   DefaultSplitSize,
+  bandOf,
   type DockTarget,
   findGroup,
   findView,
@@ -18,7 +19,6 @@ import {
   moveInColumnTarget,
   moveRefusal,
   moveTarget,
-  moveToTop,
   moveView,
   raiseWindow,
   type Rect,
@@ -33,8 +33,8 @@ import {
   type ViewRef,
 } from './layout.js';
 import { foldPlace, unfoldColumn, unfoldGroup } from './folds.js';
-import { newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
-import { isLayerHome, isShownHome, type ShellViewDef, type ShowOptions } from './shell-types.js';
+import { bandEdge, newWindowRect, type PlacementHost, placeAtHome, type WindowHost } from './view-placement.js';
+import { isLayerHome, isShownHome, type ShellMode, type ShellViewDef, type ShowOptions } from './shell-types.js';
 
 /** What the moves read of the model and do to it. */
 export interface MovesHost {
@@ -43,7 +43,9 @@ export interface MovesHost {
   setLayout(layout: ShellLayout, reveal?: ViewRef): void;
   view(id: string): ShellViewDef | undefined;
   readonly placement: PlacementHost;
-  windowHost(): WindowHost;
+  /** What a new window's rectangle reads of the main area: its size and the mode (`ShellChrome`'s states). */
+  readonly area: ReadonlyState<{ readonly width: number; readonly height: number }>;
+  readonly mode: ReadonlyState<ShellMode>;
   /** Each view's last window rectangle this session (a view docked from a window keeps it for its next float). */
   readonly lastRects: Map<ViewRef, Rect>;
   /** Whether a view shows in its strip (`ShellModel.shows`). */
@@ -66,11 +68,18 @@ export class ShellMoves {
     this.#host = host;
   }
 
+  /** What a new window's rectangle reads, as it is now. */
+  #windowHost(): WindowHost {
+    const h = this.#host;
+    return { area: h.area.value, lastRects: h.lastRects, mode: h.mode.value, layout: h.layout.value };
+  }
+
   /**
    * Closes a placed view where it is (shell §2, close; docking L2, one close rule): hidden in its place, kept (a group,
    * the rail's too, an edge container, the region, a window); `show` puts it back there. An instance, and a view whose
-   * home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their home: the app placed
-   * them, and a band's body goes with it); an on-demand view keeps its rule (`#hide`).
+   * home places it at `show` (`float`, `stage`), leave the layout (shown again, at their home: the app placed them); a
+   * band-home view in its band stays, hidden in place with its edge, mode and kept size (Put back returns it: shell
+   * §2.1, Bands), unless it is not remembered (`remember: false`: it leaves); an on-demand view keeps its rule (`#hide`).
    */
   close(ref: ViewRef): void {
     const h = this.#host;
@@ -80,7 +89,9 @@ export class ShellMoves {
     const def = h.view(ref);
     if (place.window) h.lastRects.set(ref, place.window.rect);
     // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
-    if (def && (def.instances === 'many' || isShownHome(def.home))) return h.setLayout(removeView(l, ref));
+    const inBand = def?.home === 'band' && def.remember !== false && !!bandOf(l, ref);
+    const leaves = isShownHome(def?.home) && !inBand;
+    if (def && (def.instances === 'many' || leaves)) return h.setLayout(removeView(l, ref));
     h.setLayout(this.#hide(l, ref, def));
   }
 
@@ -131,7 +142,7 @@ export class ShellMoves {
       const moved = moveTarget(l, ref, options.target, rules);
       l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(h.placement, l, ref, def, true);
     } else if (def.home === 'float') {
-      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(h.windowHost(), ref, def, options.anchorRect) });
+      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(), ref, def, options.anchorRect) });
     } else {
       l = placeAtHome(h.placement, l, ref, def, true);
     }
@@ -177,7 +188,7 @@ export class ShellMoves {
         ref,
         {
           kind: 'float',
-          rect: newWindowRect(this.#host.windowHost(), ref, def, anchorRect, this.#host.placement.corners),
+          rect: newWindowRect(this.#windowHost(), ref, def, anchorRect, this.#host.placement.corners),
         },
         rules,
       );
@@ -235,14 +246,6 @@ export class ShellMoves {
     const target = moveInColumnTarget(this.#host.layout.value, ref, dir);
     if (target) this.move(ref, target, rules);
   }
-
-  /** Overlaid on the top of the main area's content (shell §2.1): a placement, checked as a move into the region. */
-  toTop(ref: ViewRef, rules: MoveRules): void {
-    const h = this.#host;
-    const l = h.layout.value;
-    if (moveRefusal(l, [ref], { kind: 'region', side: 'top' }, rules, findView(l, ref)?.group.id)) return;
-    h.setLayout(moveToTop(l, ref), ref);
-  }
 }
 
 /**
@@ -256,9 +259,8 @@ export function dockTarget(
   view: (id: string) => ShellViewDef | undefined,
   into?: string,
 ): DockTarget {
-  if (into === undefined && (def.home === 'stage' || def.home === 'top')) {
-    return { kind: 'region', side: def.home === 'top' ? 'top' : (def.region?.side ?? 'right') };
-  }
+  if (into === undefined && def.home === 'band') return { kind: 'band', edge: bandEdge(def) };
+  if (into === undefined && def.home === 'stage') return { kind: 'region', side: def.region?.side ?? 'right' };
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : 'right');
   const group = findGroup(layout, home);
   if (group && !group.window) {

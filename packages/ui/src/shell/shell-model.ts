@@ -31,10 +31,11 @@ import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
-import { type PlacementHost, placeMissing, placementOf, type WindowHost } from './view-placement.js';
+import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
+import { ShellBands } from './bands.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import { hasShown } from './view-helpers.js';
@@ -56,7 +57,6 @@ import {
   type ShellViewDef,
   type ShowOptions,
   type StageSide,
-  type TopMode,
   viewIdOf,
   viewRef,
 } from './shell-types.js';
@@ -80,7 +80,6 @@ export {
   type ShellViewDef,
   type ShowOptions,
   type StageSide,
-  type TopMode,
   UnmeasuredArea,
   type ViewHome,
   type ViewPlacement,
@@ -110,6 +109,8 @@ export class ShellModel {
   readonly #acts: PersonActs;
   /** The views placed on the stage (shell §2.1, `placements.ts`): `over`, the last placements, the motion. */
   readonly placements: StagePlacements;
+  /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
+  readonly bands: ShellBands;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -118,7 +119,6 @@ export class ShellModel {
   readonly #activePane: State<string>;
   /** The sizes of what is docked and of the region (`region-sizing.ts`). */
   readonly #sizing: RegionSizing;
-  readonly #top: TopMode;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
@@ -159,7 +159,6 @@ export class ShellModel {
       this.labels.fullscreenUnavailable,
       (id) => this.view(id),
     );
-    this.#top = options.top ?? 'split';
     this.#placement = placementOf((id) => this.view(id), options);
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
@@ -192,8 +191,9 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
-    const f = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
+    const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
+    this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
     this.#store = new LayoutStore(
       {
         layout: this.#layout,
@@ -232,7 +232,8 @@ export class ShellModel {
       setLayout: (l, reveal) => this.#setLayout(l, reveal),
       view: (id) => this.view(id),
       placement: this.#placement,
-      windowHost: () => this.#windowHost(),
+      area: this.#chrome.areaState,
+      mode: this.#chrome.modeState,
       lastRects: this.#lastRects,
       shows: (ref) => this.shows(ref),
       showPanes: () => {
@@ -245,6 +246,7 @@ export class ShellModel {
       this.#panes.forget(ref);
       this.#viewState.forget(ref);
     });
+    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -337,12 +339,6 @@ export class ShellModel {
 
   setSectionOpen(view: string, section: string, open: boolean): void {
     this.#registry.setSectionOpen(view, section, open);
-  }
-
-  /** What a new window's rectangle reads, as it is now. */
-  #windowHost(): WindowHost {
-    const { areaState: area, modeState: mode } = this.#chrome;
-    return { area: area.value, lastRects: this.#lastRects, mode: mode.value, layout: this.#layout.value };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -458,7 +454,7 @@ export class ShellModel {
     this.show(viewIdOf(ref), { key: keyOf(ref), ...(unfolds ? options : undefined) });
   }
 
-  // Folds (shell §2, `folds.ts`): pure on the layout, through the one write; who acts is the caller's.
+  /** A write of a pure layout operation (folds, `folds.ts`; bands) through the one write; who acts is the caller's. */
   #fold(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
     this.#act(options, () => this.#setLayout(op(this.#layout.value)));
   }
@@ -559,16 +555,6 @@ export class ShellModel {
     this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
   }
 
-  /** `ref` overlaid on the top of the main area's content (shell §2.1): the app places it (a stage's band slot). */
-  toTop(ref: ViewRef, options?: ActOptions): void {
-    this.#act(options, (rules) => this.#moves.toTop(ref, rules));
-  }
-
-  /** The shell's `top` option: where a `top` view goes. */
-  get top(): TopMode {
-    return this.#top;
-  }
-
   /** The pane shown alone in the main area (its id: `content` or a view's ref; shell §2.1); undefined: every pane. */
   get maximized(): ReadonlyState<string | undefined> {
     return this.#maximized.asReadonly;
@@ -652,10 +638,10 @@ export class ShellModel {
 
   /**
    * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
-   * does it; else the node takes `measured` (`fitSize`), clamped as a resize.
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize. Whether either did.
    */
-  fit(nodeId: string, measured?: number, options?: ActOptions): void {
-    this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
+  fit(nodeId: string, measured?: number, options?: ActOptions): boolean {
+    return !!this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
   }
 
   /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */

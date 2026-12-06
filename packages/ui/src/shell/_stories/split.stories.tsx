@@ -13,8 +13,8 @@ import type { ShellModel } from '../shell-model.js';
 import { DemoShell, type DemoOptions } from './demo.js';
 
 // The split stage (shell §2.1): the main area is a region of panes around the app's stage, in the shell's one layout.
-// A stage is a view (`canvas: true`): beside the app's, below it, in a window; a sequence docks above or over its top; a
-// panel docks beside it. Right-click a pane's header (a panel's, or a stage's tab) for its menu; the ⋯ menu of a view
+// A stage is a view (`canvas: true`): beside the app's, below it, in a window; a sequence lies as a band along its top;
+// a panel docks beside it. Right-click a pane's header (a panel's, or a stage's tab) for its menu; the ⋯ menu of a view
 // in the right column offers the stage.
 
 const meta: Meta = { title: 'Stage/Split', parameters: { layout: 'fullscreen' } };
@@ -52,11 +52,16 @@ export const Grid = splitStory({
   },
 });
 
-/** The sequence docked above the stage (the shell's `top: 'split'`): a pane of its own, resizable. */
-export const SequenceDocked = splitStory({ setup: (s) => s.show('sequence') });
+/** The sequence as a band over the stage's top (shell §2.1, Bands): the canvas running under it, its size its content's. */
+export const SequenceBand = splitStory({ setup: (s) => s.show('sequence') });
 
-/** The sequence over the stage's top (`top: 'overlay'`): in the stage's band slot, the canvas running under it. */
-export const SequenceOverlay = splitStory({ top: 'overlay', setup: (s) => s.show('sequence') });
+/** The sequence as a band pushing the stage (its menu: Pushing it): the region inset by it. */
+export const SequencePushing = splitStory({
+  setup: (s) => {
+    s.show('sequence');
+    s.bands.setMode('sequence', 'push');
+  },
+});
 
 /** A panel beside the stage, and the right column as it was. */
 export const PanelBeside = splitStory({

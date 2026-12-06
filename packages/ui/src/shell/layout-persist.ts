@@ -7,7 +7,7 @@
 // Stored layouts (shell §2, persistence): `validateLayout`. Split from `layout.ts`, which re-exports it all.
 
 import {
-  type GroupNode,
+  type BandNode,
   type LayoutNode,
   LayoutVersion,
   type Rect,
@@ -71,9 +71,10 @@ function validNode(v: unknown, depth: number): LayoutNode | undefined {
   if (size !== undefined && !isNumber(size)) return undefined;
   if (v.kind === 'main') {
     const root = v.root === undefined ? undefined : validNode(v.root, depth + 1);
-    const top = v.top === undefined ? undefined : validNode(v.top, depth + 1);
-    if ((v.root !== undefined && !root) || (v.top !== undefined && top?.kind !== 'group')) return undefined;
-    return clean({ kind: 'main' as const, id: 'main' as const, root, top: top as GroupNode | undefined });
+    if (v.root !== undefined && !root) return undefined;
+    const bands = v.bands === undefined ? undefined : validBands(v.bands, depth + 1);
+    if (v.bands !== undefined && !bands) return undefined;
+    return clean({ kind: 'main' as const, id: 'main' as const, root, bands });
   }
   if (v.kind === 'content') return { kind: 'content', id: 'content' };
   if (typeof v.id !== 'string') return undefined;
@@ -96,6 +97,24 @@ function validNode(v: unknown, depth: number): LayoutNode | undefined {
     return clean({ kind: 'split' as const, id: v.id, dir: v.dir as 'row' | 'column', children, size, grid });
   }
   return undefined;
+}
+
+const Edges: readonly unknown[] = ['top', 'bottom', 'left', 'right'];
+
+/** Stored bands (shell §2.1, Bands): each a group with its edge, its mode and whether it is folded; else undefined. */
+function validBands(v: unknown, depth: number): BandNode[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: BandNode[] = [];
+  for (const b of v) {
+    const g = validNode(b, depth);
+    if (g?.kind !== 'group' || !isObject(b) || !Edges.includes(b.edge)) return undefined;
+    const { mode, folded } = b;
+    if ((mode !== undefined && mode !== 'over' && mode !== 'push') || (folded !== undefined && folded !== true)) {
+      return undefined;
+    }
+    out.push(clean({ ...g, edge: b.edge as BandNode['edge'], mode, folded }) as BandNode);
+  }
+  return out;
 }
 
 function isNumber(v: unknown): v is number {

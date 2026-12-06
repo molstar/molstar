@@ -164,6 +164,29 @@ describe('the stage pane', () => {
     expect([inset, 1000 - width - inset]).toContain(r.x);
   });
 
+  it('a floating pane opens below the band as drawn: its capped size, none when folded', async () => {
+    const m = await mount([pane('ext.pane.dist', 'Distances'), pane('ext.pane.pae', 'PAE')]);
+    const shell = m.viewer.shell;
+    await plugin.settle();
+    await microtasks();
+    const group = findView(shell.layout.value, 'core.top.sequence')!.group;
+    const { inset } = DefaultStagePaneBox;
+    // a kept size past the cap draws at the cap (a tall stage: the pane fits below it)
+    shell.setArea(1000, 1400);
+    shell.resize(group.id, 5000);
+    const cap = shell.bands.capOf('core.top.sequence');
+    expect(shell.bands.boxOf('core.top.sequence')?.size).toBe(cap);
+    await run('view.open', { view: 'dist' });
+    await run('view.pop-out', { pane: 'dist' });
+    const at = (id: string) => shell.layout.value.windows.find((w) => w.group.views.includes(id))!.rect;
+    expect(at('ext.pane.dist').y).toBe(cap + inset);
+    // folded: it takes no room
+    shell.bands.fold('core.top.sequence', true);
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    expect(at('ext.pane.pae').y).toBe(inset);
+  });
+
   it('EC-359: a floating pane is kept inside the stage when the stage shrinks', async () => {
     const m = await mount([pane('ext.pane.pae', 'PAE')]);
     const shell = m.viewer.shell;

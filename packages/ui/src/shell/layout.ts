@@ -17,6 +17,8 @@ export {
   type GroupFold,
   type GroupNode,
   type MainNode,
+  type BandMode,
+  type BandNode,
   type ContentNode,
   type SplitNode,
   type LayoutNode,
@@ -24,7 +26,6 @@ export {
   type WindowNode,
   type ShellLayout,
   RightGroup,
-  TopGroup,
   MinGroupSize,
   MinPaneSize,
   MinMainSize,
@@ -36,8 +37,10 @@ export {
   type Side,
   type DockTarget,
   DefaultSplitSize,
-  DefaultTopSize,
   DefaultWindowSize,
+  MinBandSize,
+  BandMaxShare,
+  DefaultBandSize,
   MinWindow,
   defaultLayout,
 } from './layout-types.js';
@@ -59,6 +62,9 @@ export {
   railGroup,
   rightColumn,
   containsMain,
+  isBand,
+  bandOf,
+  bandsOf,
 } from './layout-index.js';
 export { normalize } from './layout-normalize.js';
 export { type EdgeNodes, edgeNodes, edgeOf, homeOf, bottomGroup } from './layout-edges.js';
@@ -66,7 +72,6 @@ export {
   removeView,
   moveView,
   moveToEdge,
-  moveToTop,
   viewOpen,
   selectView,
   setGroupState,
@@ -84,6 +89,8 @@ export {
   columnOf,
   setHidden,
   setRail,
+  setBand,
+  bandNearer,
 } from './layout-ops.js';
 export { validateLayout } from './layout-persist.js';
 export { moveTarget, moveGroup } from './layout-move.js';

@@ -375,7 +375,6 @@ function DemoStage(props: {
   toolbars: DemoToolbars;
   /** Its status line's scope: its pane's messages, and with `rest` the rest (the one line that takes it). */
   rest?: boolean;
-  top?: () => Child;
   colors?: readonly string[];
   /** The toolbar only while the pane is active, hovered or focused (its port's status: the stage decides). */
   activeOnly?: boolean;
@@ -392,7 +391,6 @@ function DemoStage(props: {
     <Stage
       model={stage}
       emptyMark={GlassEmptyMark}
-      top={props.top?.()}
       canvas={
         <Show
           when={stage.empty}
@@ -423,8 +421,8 @@ const PaneColors: readonly (readonly string[])[] = [
 ];
 
 /**
- * The demo's stage views (shell §2.1): a stage beside the app's (`stage`, one a key, its own model), a sequence for the
- * top (overlaid or split by the shell's option), a panel for a pane beside the stage.
+ * The demo's stage views (shell §2.1): a stage beside the app's (`stage`, one a key, its own model), a sequence for a
+ * band along the stage's top (shell §2.1, Bands), a panel for a pane beside the stage.
  */
 function stageViews(
   shell: ShellModel,
@@ -468,7 +466,7 @@ function stageViews(
       id: 'sequence',
       title: 'Sequence',
       icon: 'panel-top',
-      home: 'top',
+      home: 'band',
       fill: true,
       render: domView(() => <BandPlaceholder rows={2} length={160} selection={[11, 18]} />),
     },
@@ -614,7 +612,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     >
       <ShellView
         shell={shell}
-        main={({ top, pane }) => {
+        main={({ pane }) => {
           // The app's content as a pane: its title to the layout, its stage to the app's map.
           onCleanup(pane.setTitle('Stage A'));
           onCleanup(panes.set('content', { stage, title: 'Stage A' }));
@@ -627,7 +625,6 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
               toolbars={toolbars}
               port={pane}
               rest={toolbars === 'pane'}
-              top={top}
               activeOnly={o.activeOnly}
             />
           );
