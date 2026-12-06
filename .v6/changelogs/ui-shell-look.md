@@ -50,3 +50,8 @@
 - `ShellOptions.docking: 'over'` lays the main area under the docked parts, so a scene keeps its size as parts open or
   fold; `ShellModel.free`, `freeInsets` and `contentRect` say the part no docked part covers; `focusOnPress` (on in
   `over`) focuses the content's group on a press it does not take.
+- `ShellModel.place(ref, placement, side?)` shows a view beside the content, over it or in its place, or takes it off;
+  a view can refuse a placement with its reason (`ShellViewDef.placements`), shown greyed in `view.place` and Move
+  to, which now holds the placements; Escape removes a view over the content; `PaneLinks` marks panes kept in step;
+  `placementItem` and `paneToggle` make toolbar items for a view. In `over`, panes beside the content stay inside the
+  free rectangle.

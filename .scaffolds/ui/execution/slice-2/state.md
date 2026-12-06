@@ -9,12 +9,12 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- PLACEMENTS (`ui/placements`) and CHROME (`ui/chrome`), launched 2026-12-06
+- CHROME (`ui/chrome`): its review's fixes; PLACEMENTS merged (`cf61f2432`)
 
 ## Next
 
 1. PLACEMENTS and CHROME run together; each reviewed before its merge; the shell view's bound set at the first merge.
-2. BANDS after PLACEMENTS.
+2. BANDS now (PLACEMENTS merged), merging CHROME's branch if still unmerged.
 
 ## Blockers and open questions
 
