@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { chordId, fieldKeepsChord, formatChord, keyHint, keyShortcutOf, parseChord } from '../keys.js';
+import { ariaKeyShortcut, chordId, fieldKeepsChord, formatChord, keyHint, keyShortcutOf, parseChord } from '../keys.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, KeyChord } from '../types.js';
 
@@ -335,7 +335,12 @@ describe('keyShortcutOf: a key hint as shown, in aria-keyshortcuts’ syntax', (
     expect(keyShortcutOf('⌃⌥↑')).toBe('Control+Alt+ArrowUp');
     expect(keyShortcutOf('Ctrl+Shift+Z')).toBe('Control+Shift+Z');
     expect(keyShortcutOf('Alt+↑')).toBe('Alt+ArrowUp');
-    expect(keyShortcutOf('Ctrl++')).toBe('Control++');
+    // `+` separates keys in aria-keyshortcuts: the plus key is `Plus`
+    expect(keyShortcutOf('Ctrl++')).toBe('Control+Plus');
+    expect(keyShortcutOf('⌘+')).toBe('Meta+Plus');
+    expect(ariaKeyShortcut({ key: '+', mod: true }, false)).toBe('Control+Plus');
+    expect(ariaKeyShortcut({ key: '+', mod: true }, true)).toBe('Meta+Plus');
+    expect(ariaKeyShortcut({ key: 'z', mod: true, shift: true }, true)).toBe('Meta+Shift+Z');
     expect(keyShortcutOf('Ctrl+F2')).toBe('Control+F2');
     expect(keyShortcutOf('Shift+Tab')).toBe('Shift+Tab');
     for (const mac of [true, false]) {

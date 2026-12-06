@@ -118,6 +118,8 @@ export function keyHint(text: string, mac = isMac()): string {
 
 /** ARIA's names of the keys `Named` shows as symbols (`aria-keyshortcuts` uses `KeyboardEvent.key`). */
 const AriaNamed: Readonly<Record<string, string>> = {
+  // `+` separates keys in `aria-keyshortcuts`: the plus key is named
+  '+': 'Plus',
   arrowup: 'ArrowUp',
   arrowdown: 'ArrowDown',
   arrowleft: 'ArrowLeft',
@@ -131,7 +133,7 @@ const AriaNamed: Readonly<Record<string, string>> = {
 
 /**
  * A chord in `aria-keyshortcuts`' syntax for this platform: `Meta+Shift+Z` on macOS, `Control+Shift+Z` elsewhere
- * (modifiers first, the key last).
+ * (modifiers first, the key last; the plus key `Plus`, as `+` separates keys).
  */
 export function ariaKeyShortcut(chord: KeyChord, mac = isMac()): string {
   const keys: string[] = [];
@@ -161,6 +163,7 @@ const AriaOfShown: Readonly<Record<string, string>> = {
   end: 'End',
   pageup: 'PageUp',
   pagedown: 'PageDown',
+  '+': 'Plus',
 };
 
 /**
@@ -184,7 +187,7 @@ export function keyShortcutOf(text: string): string | undefined {
     const key = keyOf(mac[2]);
     return key && [...[...mac[1]].map((m) => MacModifiers[m]), key].join('+');
   }
-  // elsewhere: modifiers joined by `+`, then the key (`Ctrl+Shift+Z`, `Ctrl++`)
+  // elsewhere: modifiers joined by `+`, then the key (`Ctrl+Shift+Z`, `Ctrl++`: the plus key, `Control+Plus`)
   const plus = t.endsWith('++');
   const parts = (plus ? t.slice(0, -2) : t).split('+');
   const last = plus ? '+' : parts.pop()!;
