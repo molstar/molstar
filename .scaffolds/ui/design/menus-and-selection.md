@@ -80,7 +80,9 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 count (`count: ReadonlyState<number>`, `label: ReadonlyState<string>`), a press on it runs the app's `focus`, its ✕
 `clear`; for a set of several kinds, a **Narrow to** button per kind with its count (`kinds?: ReadonlyState<{ id;
 label; count }[]>`, `narrow(id)`); then the app's first actions (`actions?`, command rows with reasons) and ⋯ for the
-selection's menu (M1). One line; its words yield by cutting (shell D6). `StatusChip` stays for one item.
+selection's menu (M1). One line; short of room, its actions drop their words first (icon only, the label kept as
+the accessible name and tip), then its words cut (shell D6): the words carry the count. `StatusChip` stays for one
+item.
 
 ### M4. Find in the command menu
 

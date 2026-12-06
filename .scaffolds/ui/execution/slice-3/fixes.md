@@ -5,13 +5,13 @@
 
 ## Carried
 
+- Filed in `packages/struct/TODO.md` (Viewer followups, at FINALIZE): the five Struct\* items below and the novice
+  pass's for its authors (menu titles' words, the command search's matches, a node's Focus, a remove notice's time).
 - Struct\*'s Snapshots view tests build one scenario across a describe (`{ shuffle: false }`, each test on the rows the
   ones before made): run alone a test fails (FIXES-STRUCT-2's review): a followup for Struct\*'s tests, each its own
   fixture.
 - The scale bar's box copies graphics' scale-line geometry (its margin, tick height, label gap): graphics could export
   it (a followup for graphics).
-- The shared status line's ✕ on a message with actions (FIXES-UI): after a keyboard dismiss the focus falls to the page
-  (the same gap FIXES-STRUCT-2's review found in Struct\*'s notices): the novice pass checks it, FIXES-2 places it.
 
 - Struct\*'s scene search: Escape with the search empty closes it and ends the tool in one press (its close does not
   claim the key, `scene-view.tsx`), and the focus falls to the page (played after FIXES-2-ESCAPE; Struct\*'s before): a
@@ -28,6 +28,8 @@
 
 ## Fixed
 
+- The shared status line's ✕ after a keyboard dismiss leaving the focus on the page: FIXES-2-UI (`f048eb3aa`, a stage's
+  canvas when the app passes no `returnFocus`).
 - A search field's Escape with text in Struct\*'s viewer clears the text only (decided by the authors, "Just clear the
   text"); the next ends the tool: FIXES-2-ESCAPE (`58bbf3c1c`; played in the viewer with Measure on).
 

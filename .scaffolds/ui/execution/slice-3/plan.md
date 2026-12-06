@@ -183,3 +183,7 @@ Re-planned 2026-12-06: Gate 0 agreed, its eight questions as recommended (the au
 Re-planned 2026-12-06: GATE 1 agreed as recommended (the authors: "Yes, as recommended"); `headless models` re-set at 220 kB and `commands alone` at 193 kB (217.1 and 189.8 measured after KEYS: K1–K3's API in the public entry), every later brief running `size`.
 
 Re-planned 2026-12-06: the shell view's bound re-set at MENUS' merge, the first drawing lane (Gate 0 question 7): 264.5 kB measured, 291 kB; `commands alone` unchanged by the drawing lanes, kept at 193 kB.
+
+Re-planned 2026-12-06 (FINALIZE): a selection's extend budget reads "one `set` call; nothing a row but the ids array the
+port receives (8 B a row)": the array is the call's argument (800 044 B over 100k rows, its own work 44 B); "0 B a
+row" could not count it.
