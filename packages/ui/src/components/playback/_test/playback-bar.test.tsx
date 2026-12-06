@@ -7,10 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
+import { generatedCss } from '../../../testing/sheet.js';
 import { ReferenceStory } from '../bar-model.js';
 import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
 import { Stepper } from '../stepper-model.js';
@@ -121,6 +123,41 @@ describe('the playback bar', () => {
     flush();
     expect(group.hasAttribute('aria-disabled')).toBe(false);
     expect(m.scrubber()!.disabled).toBe(false);
+  });
+
+  it('disabled with why: each control of the part gives the reason as its tip and description, in the disabled ink', () => {
+    const s = story({ keepClip: true, loopToggle: true });
+    const m = mount(() => <PlaybackBar sequence={s.sequence} clip={s.clip} />);
+    const group = m.container.querySelector<HTMLElement>('[aria-label=Animation]')!;
+    const reason = 'No animation in this step';
+    const controls = [...group.querySelectorAll<HTMLElement>('button, input')];
+    expect(controls.length).toBe(3);
+    for (const c of controls) {
+      // never its enabled tip ("Overview", the step's title; "Play the animation from here")
+      expect(c.getAttribute('data-tip')).toBe(reason);
+      expect(c.getAttribute('aria-description')).toBe(reason);
+    }
+    const buttons = controls.filter((c) => c instanceof HTMLButtonElement);
+    // greyed but focusable (`aria-disabled`), a press does nothing
+    for (const b of buttons) expect(b.getAttribute('aria-disabled')).toBe('true');
+    buttons.at(-1)!.click();
+    flush();
+    expect(s.clip.playing.value).toBe(false);
+    // the disabled ink: the bar's buttons' rule (nested, so read from the source: jsdom applies no nested rule)
+    const css = generatedCss(path.resolve(import.meta.dirname, '../_generated/playback.module.css.ts'));
+    const bar = css.slice(css.indexOf('.msui-playback-playbackBar {'));
+    const ink = bar.slice(bar.indexOf('&[aria-disabled="true"] {'));
+    expect(ink.slice(0, ink.indexOf('}'))).toMatch(/color: var\(--msui-text-subtle\);\s*opacity: 0?\.4;/);
+    expect(bar).toContain('&:hover:not(:disabled, [aria-disabled="true"])');
+    // with an animation: the enabled tips back, no reason
+    s.goTo(1);
+    flush();
+    const play = m.button('Play the animation from here')!;
+    expect(play.getAttribute('data-tip')).toBe('Play the animation from here');
+    expect(play.hasAttribute('aria-description')).toBe(false);
+    expect(play.hasAttribute('aria-disabled')).toBe(false);
+    expect(m.scrubber()!.getAttribute('data-tip')).toBe('Opening');
+    expect(m.scrubber()!.hasAttribute('aria-description')).toBe(false);
   });
 
   it('scrubs the clip once a frame, says the time; the button plays, pauses and replays', () => {

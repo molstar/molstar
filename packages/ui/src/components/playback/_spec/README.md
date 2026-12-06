@@ -117,8 +117,12 @@ story's scenes, a structure's models, a spin) is the app's.
   glyph (`rotate-ccw`) for both, never the sequence's ▶: two plays told apart by place, glyph and name.
 - **Shown** (`playbackBarShown`) with more than one step or a clip's part; the sequence's group from two steps. The
   clip's part shows with a clip; a step without one shows nothing of it, unless `reserve` (a host's choice: another step
-  has one): then disabled with why (`labels.noAnimation`). Why nothing by default: what does not play has no controls;
-  the bar grows from its start, so the step buttons stay put.
+  has one): then disabled with why (`labels.noAnimation`): the group and each control in it give the reason as their tip
+  and description, never a control's enabled tip (the step's title, what a press does); its buttons greyed but focusable
+  (`Button`'s `reason`) in the toolbar's disabled ink (subtle text, dimmed: subtle is a few percent from the bar's
+  muted), the scrubber `disabled`. Why nothing by default: what does not play has no controls; the bar grows from its
+  start, so the step buttons stay put. Why each control: a tip on the control under the pointer is read before the
+  group's, and a disabled control's own tip said what it would do.
 - **The fold** (`foldable`): the clip's part folds behind the animation's control (`film`, a disclosure:
   `aria-expanded`, `aria-controls` the part; one name, `labels.animationScrubber`, its tooltip what a press does; the
   part opens sideways, `Show`'s `reveal`), so folded the bar is its step controls and that control, as wide as its

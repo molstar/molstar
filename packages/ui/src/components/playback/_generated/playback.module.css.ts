@@ -499,8 +499,13 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled), &[aria-pressed="true"], &[aria-expanded="true"] {
+    &:hover:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"] {
       color: var(--msui-text);
+    }
+
+    &[aria-disabled="true"] {
+      color: var(--msui-text-subtle);
+      opacity: .4;
     }
   }
 }
