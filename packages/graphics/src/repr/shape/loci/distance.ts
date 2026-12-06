@@ -9,6 +9,7 @@ import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 import { Loci } from '@molstar/model/model/loci';
 import type { RuntimeContext } from '@molstar/core/task';
 import { Lines } from '@molstar/graphics/geo/geometry/lines/lines';
+import { SizeUnitParam } from '@molstar/graphics/geo/geometry/size-unit';
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ColorNames } from '@molstar/core/util/color/names';
@@ -35,9 +36,10 @@ const SharedParams = {
 const LineParams = {
   ...Lines.Params,
   ...SharedParams,
-  lineSizeAttenuation: PD.Boolean(true),
+  lineSizeUnit: SizeUnitParam('line', 'angstrom'),
   linesColor: PD.Color(ColorNames.lightgreen, { isEssential: true }),
-  linesSize: PD.Numeric(0.075, { min: 0.01, max: 5, step: 0.01 }),
+  // in Å (the old look of 0.075 attenuated at 45°: × 2.07)
+  linesSize: PD.Numeric(0.15, { min: 0.01, max: 5, step: 0.01 }),
   dashLength: PD.Numeric(0.2, { min: 0.01, max: 0.2, step: 0.01 }),
 };
 type LineParams = typeof LineParams;

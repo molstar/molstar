@@ -328,7 +328,7 @@ describe('quad wgsl', () => {
     [
       'points',
       points_wgsl,
-      { ...base, dGeometryType: 'points', dPointStyle: 'fuzzy', dPointSizeAttenuation: true, dSizeType: 'texture' },
+      { ...base, dGeometryType: 'points', dPointStyle: 'fuzzy', dPointSizeUnit: 'angstrom', dSizeType: 'texture' },
     ],
     ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dRenderVariant: 'pick' }],
     ['points', points_wgsl, { ...base, dGeometryType: 'points', dRenderVariant: 'pick', dPointStyle: 'circle' }],
@@ -348,7 +348,7 @@ describe('quad wgsl', () => {
     ['points', points_wgsl, { ...base, dGeometryType: 'points', dRenderVariant: 'marking', dPointStyle: 'fuzzy' }],
     ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dRenderVariant: 'colorWboit' }],
     ['cylinders', cylinders_wgsl, { ...base, dGeometryType: 'cylinders', dRenderVariant: 'colorDpoit' }],
-    ['lines', lines_wgsl, { ...base, dGeometryType: 'lines', dLineSizeAttenuation: true }],
+    ['lines', lines_wgsl, { ...base, dGeometryType: 'lines', dLineSizeUnit: 'angstrom' }],
     ['lines', lines_wgsl, { ...base, dGeometryType: 'lines', dRenderVariant: 'pick' }],
     ['lines', lines_wgsl, { ...base, dGeometryType: 'lines', dRenderVariant: 'colorWboit' }],
     ['text', text_wgsl, { ...base, dGeometryType: 'text' }],

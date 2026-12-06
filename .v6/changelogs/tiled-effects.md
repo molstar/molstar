@@ -57,6 +57,11 @@
 - Lines and points sized in pixels (without size attenuation) take the share of an image they take on the canvas: an
   export twice the canvas's height draws them twice as many pixels wide (was as many: half as thick in the image), as
   the axes and the scale line; the levels of detail by size on screen follow.
+- [Breaking] Lines and points take a size unit: `lineSizeAttenuation` and `pointSizeAttenuation` are `lineSizeUnit`
+  and `pointSizeUnit`, pixels (the default) or Å. A size in Å is a length in the scene, projected as everything else
+  (the same share of the image on any display, in orthographic projection too), where the attenuated size was neither
+  Å nor pixels. Saved attenuation flags are dropped; the measurements' line widths and particle fibers' size have
+  defaults that keep their look.
 - Occlusion's radius is a length in Å (`radius`, an exponent of 2, is `distance`, default 32 Å; multi-scale
   `baseRadius` is `baseDistance`, default 4 Å), on a logarithmic slider; saved sessions' and MVS files' values are converted on load. Depth of field's `PPM` is named `focusRange` (the depth of the sharp region, in Å; old values kept). A number param can ask for a logarithmic slider (`PD.Numeric`'s `scale: 'log'`), which the
   classic UI's, @molstar/ui's params form and command menu sliders follow.

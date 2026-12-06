@@ -555,7 +555,7 @@ describe('GizmoController', () => {
     const lines = fake.added.find((r) => r.renderObjects[0].type === 'lines')!;
     const handles = fake.added.find((r) => r.renderObjects[0].type === 'mesh')!;
     expect(lines.state.layer).toBe('overlay');
-    expect(lines.props.lineSizeAttenuation).toBe(false);
+    expect(lines.props.lineSizeUnit).toBe('pixel');
 
     // a pick on a line is the handle's
     const loci = lines.getLoci({ objectId: lines.renderObjects[0].id, groupId: 1, instanceId: 0 }) as ShapeGroup.Loci;
@@ -648,7 +648,7 @@ describe('GizmoController', () => {
     });
     await settle();
     const points = fake.added.find((r) => r.renderObjects[0].type === 'points')!;
-    expect(points.props.pointSizeAttenuation).toBe(false);
+    expect(points.props.pointSizeUnit).toBe('pixel');
     expect(points.props.pointStyle).toBe('circle');
     const loci = points.getLoci({ objectId: points.renderObjects[0].id, groupId: 2, instanceId: 0 }) as ShapeGroup.Loci;
     const handles = fake.added.find((r) => r.renderObjects[0].type === 'mesh')!;
@@ -680,7 +680,7 @@ describe('GizmoController', () => {
     expect(drawn.props.pointRingWidth).toBe(0.2);
     expect(drawn.props.pointDepthOffset).toBe(20);
     expect(drawn.props.pointFront).toBe(false);
-    expect(drawn.props.pointSizeAttenuation).toBe(false);
+    expect(drawn.props.pointSizeUnit).toBe('pixel');
     c.dispose();
   });
 

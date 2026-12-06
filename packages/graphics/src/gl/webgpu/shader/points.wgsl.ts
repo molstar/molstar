@@ -69,9 +69,12 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     ${assign_size_wgsl}
 
     let viewport = uGlobal.uViewport;
-    #if defined(dPointSizeAttenuation)
-        // attenuated by the frame's height, not the target's: a tile of an image draws as the frame (uFrameRect)
-        var pointSize = size * uGlobal.uPixelRatio * ((uGlobal.uFrameRect.w / 2.0) / -mvPosition.z) * 5.0;
+    #if defined(dPointSizeUnit_angstrom)
+        // Å: the pixels an Å spans at the point's depth (the projection's y scale over half the viewport's height, by
+        // the depth under a perspective: an orthographic projection's [2][3] is 0); a tile's projection and viewport
+        // give the frame's
+        var pointSize = size * uGlobal.uProjection[1][1] * viewport.w * 0.5
+            / select(-mvPosition.z, 1.0, uGlobal.uProjection[2][3] == 0.0);
     #else
         var pointSize = size * uGlobal.uPixelRatio;
     #endif

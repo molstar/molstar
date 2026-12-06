@@ -143,8 +143,10 @@ void main(){
 
     // calculate linewidth
     float linewidth;
-    #ifdef dLineSizeAttenuation
-        linewidth = size * uPixelRatio * ((uFrameRect.w / 2.0) / -start.z) * 5.0;
+    #if defined(dLineSizeUnit_angstrom)
+        // Å: the pixels an Å spans at the start's depth (the projection's y scale over half the viewport's height, by
+        // the depth under a perspective); a tile's projection and viewport give the frame's
+        linewidth = size * uProjection[1][1] * uViewport.w * 0.5 / (perspective ? -start.z : 1.0);
     #else
         linewidth = size * uPixelRatio;
     #endif

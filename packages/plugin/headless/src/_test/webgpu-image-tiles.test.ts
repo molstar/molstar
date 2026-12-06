@@ -242,11 +242,11 @@ const Cases: Case[] = [
   {
     name: 'points, size attenuation',
     // sized by the frame's height (`uFrameRect`), not the tile's
-    repr: { type: 'point', typeParams: { pointSizeAttenuation: true, sizeFactor: 3 } },
+    repr: { type: 'point', typeParams: { pointSizeUnit: 'angstrom', sizeFactor: 6 } },
   },
   {
     name: 'lines, size attenuation',
-    repr: { type: 'line', typeParams: { lineSizeAttenuation: true, sizeFactor: 3 } },
+    repr: { type: 'line', typeParams: { lineSizeUnit: 'angstrom', sizeFactor: 6 } },
   },
   {
     // its dither in the frame's pixels: without, about 36k pixels a level off

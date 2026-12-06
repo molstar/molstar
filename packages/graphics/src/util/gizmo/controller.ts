@@ -683,7 +683,7 @@ export class GizmoController<T> {
         return draw(Mesh.Utils, g, 1, { screenSize, ignoreLight: !part.lit, ...(drawn ? { emissive: glow } : {}) });
       // the thin parts, as wide on screen at any zoom
       case 'lines':
-        return draw(Lines.Utils, g, lineWidth, { ...glowing, sizeFactor: 1, lineSizeAttenuation: false });
+        return draw(Lines.Utils, g, lineWidth, { ...glowing, sizeFactor: 1, lineSizeUnit: 'pixel' });
       // knobs, circles and discs facing the camera, as large on screen at any zoom
       case 'points': {
         const p = part.point;
@@ -691,7 +691,7 @@ export class GizmoController<T> {
         return draw(Points.Utils, g, p ? 2 * p.radius * perUnit : pointSize, {
           ...glowing,
           sizeFactor: 1,
-          pointSizeAttenuation: false,
+          pointSizeUnit: 'pixel',
           pointStyle: p?.style ?? 'circle',
           pointRingWidth: p?.ringWidth ?? 1,
           pointDepthOffset: (p?.depth ?? 0) * perUnit,
@@ -827,7 +827,7 @@ export class GizmoController<T> {
       getShape,
       Lines.Utils,
       this.#guideFrame(d),
-      { sizeFactor: 1, lineSizeAttenuation: false },
+      { sizeFactor: 1, lineSizeUnit: 'pixel' },
       { layer: 'overlay', pickable: false },
     );
   }

@@ -27,8 +27,8 @@ define: a resize then recompiles nothing.
 Not effects: the screen layer's overlays (the camera helper's axes, the scale line) are UI, sized in CSS pixels; an
 image draws them at the share of it they take on the canvas (`ScreenHelper.pixelScale`: the image's height over the
 canvas's, set by `ImagePass`), so an export looks like the canvas, larger. The scene's sizes in CSS pixels (lines and
-points without size attenuation, the levels of detail by size on screen) are drawn by the same scale: the passes set the
-renderer's pixel ratio to `ScreenHelper.pixelRatio`.
+points sized in pixels: `lineSizeUnit`, `pointSizeUnit`; the levels of detail by size on screen) are drawn by the same
+scale: the passes set the renderer's pixel ratio to `ScreenHelper.pixelRatio`.
 
 Quality settings (sample counts, iterations, the resolution an effect is computed at) may be the implementation's, but
 change only how faithfully the look is drawn, never its size or strength.

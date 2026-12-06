@@ -35,7 +35,7 @@ const v3unitZ = Vec3.unitZ;
 
 export const ElementCrossParams = {
   ...UnitsLinesParams,
-  lineSizeAttenuation: PD.Boolean(false),
+  lineSizeUnit: Lines.Params.lineSizeUnit,
   ignoreHydrogens: PD.Boolean(false),
   ignoreHydrogensVariant: PD.Select('all', PD.arrayToOptions(['all', 'non-polar'] as const)),
   traceOnly: PD.Boolean(false),
@@ -211,7 +211,7 @@ export function createStructureElementCross(
 
 export const StructureElementCrossParams = {
   ...ComplexLinesParams,
-  lineSizeAttenuation: PD.Boolean(false),
+  lineSizeUnit: Lines.Params.lineSizeUnit,
   ignoreHydrogens: PD.Boolean(false),
   ignoreHydrogensVariant: PD.Select('all', PD.arrayToOptions(['all', 'non-polar'] as const)),
   traceOnly: PD.Boolean(false),

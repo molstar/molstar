@@ -369,6 +369,9 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
   return errors;
 }
 
+/** The pixels an Å spans at 20 Å from the camera on a canvas of the default height, at 45° */
+const AngstromPixels = DefaultTestSize.height / 2 / (20 * Math.tan(Math.PI / 8));
+
 /** The most pixels unlike the background (the top-left corner's) in one column, between rows `y0` and `y1` */
 function tallestColumn(image: ImageData, y0: number, y1: number) {
   const { data, width } = image;
@@ -600,7 +603,7 @@ export const GeometryCases: VisualTestCase[] = [
     view: ObliqueView,
     scene: async () => [
       await shapeRepr('points', pointSphere(400, 4), {
-        props: { pointStyle: 'circle', sizeFactor: 2, pointSizeAttenuation: true },
+        props: { pointStyle: 'circle', sizeFactor: 4, pointSizeUnit: 'angstrom' },
       }),
     ],
   },
@@ -720,6 +723,40 @@ export const GeometryCases: VisualTestCase[] = [
         if (Math.abs(point - 12 * imageScale) > 1)
           errors.push(`the point ${point} pixels high, not ${12 * imageScale}`);
         if (Math.abs(line - 6 * imageScale) > 1) errors.push(`the line ${line} pixels wide, not ${6 * imageScale}`);
+        return errors;
+      },
+    }),
+  ),
+  ...(['perspective', 'orthographic'] as const).map(
+    (mode): VisualTestCase => ({
+      id: `geometry/pixel-sizes/angstrom-${mode}`,
+      description: `Sizes in Å (${mode}, an image twice the canvas): a square point 1 Å high (red) and a line 0.5 Å wide (blue) at 20 Å from the camera, as many pixels as an Å spans there (45°: ${(2 * AngstromPixels).toFixed(1)} in the image).`,
+      imageScale: 2,
+      canvasProps: { camera: { mode } },
+      camera: {
+        target: Vec3.create(0, 0, 0),
+        position: Vec3.create(0, 0, 20),
+        up: Vec3.create(0, 1, 0),
+        radius: 5,
+        radiusMax: 5,
+      },
+      scene: async () => [
+        await shapeRepr('point', singlePoint(0, 2, 0), {
+          colors: [Color(0xe41a1c)],
+          props: { pointStyle: 'square', sizeFactor: 1, pointSizeUnit: 'angstrom' },
+        }),
+        await shapeRepr('line', singleLine(Vec3.create(-3, -2, 0), Vec3.create(3, -2, 0)), {
+          colors: [Color(0x377eb8)],
+          props: { sizeFactor: 0.5, lineSizeUnit: 'angstrom' },
+        }),
+      ],
+      checkImage: (image) => {
+        const errors: string[] = [];
+        const point = tallestColumn(image, 0, image.height >> 1);
+        const line = tallestColumn(image, image.height >> 1, image.height);
+        const [p, l] = [2 * AngstromPixels, AngstromPixels];
+        if (Math.abs(point - p) > 1.5) errors.push(`the point ${point} pixels high, not ${p.toFixed(1)}`);
+        if (Math.abs(line - l) > 1.5) errors.push(`the line ${line} pixels wide, not ${l.toFixed(1)}`);
         return errors;
       },
     }),

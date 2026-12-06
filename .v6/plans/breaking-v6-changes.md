@@ -1782,3 +1782,15 @@ list and stored thresholds are ignored.
 traces at the quality its iteration sets, never adapted to the frame time (`ImagePass` renders at `targetFps` 0), so
 that a tiled image traces the same samples in every tile and equals the whole one. Code setting it drops it; a stored
 value is ignored.
+
+## Line and point size unit
+
+`Lines.Params.lineSizeAttenuation` and `Points.Params.pointSizeAttenuation` (booleans) are `lineSizeUnit` and
+`pointSizeUnit` (`'pixel'`, the default, or `'angstrom'`; `SizeUnitParam` in `geo/geometry/size-unit`), the defines
+`dLineSizeAttenuation` and `dPointSizeAttenuation` are `dLineSizeUnit` and `dPointSizeUnit` (strings). An attenuated
+size was `size × pixelRatio × (frameHeight / 2) / depth × 5` pixels: neither Å nor pixels (twice the share of the image
+on a 2× display, the field of view not in it, changing with the distance in orthographic projection). In Å a size is
+projected as a sphere's radius is. Code setting `lineSizeAttenuation: true` sets `lineSizeUnit: 'angstrom'` and about
+twice the size (2.07: the old look at 45° and a pixel ratio of 1); saved booleans are dropped (no exact conversion) and
+the defaults taken. The defaults that were attenuated keep their look so: the distance measurement's `linesSize` 0.15
+(was 0.075), the angle's and dihedral's 0.08 (was 0.04), particle fibers' `sizeFactor` 1 (was 0.5).

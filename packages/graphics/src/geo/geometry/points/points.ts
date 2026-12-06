@@ -11,6 +11,7 @@ import type { GeometryUtils } from '../geometry.js';
 import { createColors } from '../color-data.js';
 import { createMarkers } from '../marker-data.js';
 import { createSizes, getMaxSize } from '../size-data.js';
+import { SizeUnitParam } from '../size-unit.js';
 import type { TransformData } from '../transform-data.js';
 import type { LocationIterator } from '../../util/location-iterator.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -137,7 +138,7 @@ export namespace Points {
   export const Params = {
     ...BaseGeometry.Params,
     sizeFactor: PD.Numeric(3, { min: 0, max: 10, step: 0.1 }),
-    pointSizeAttenuation: PD.Boolean(false),
+    pointSizeUnit: SizeUnitParam('point'),
     pointStyle: PD.Select('square', PD.objectToOptions(StyleTypes)),
     /** A ring point's ring: its width as a fraction of the radius (1 the full disk) */
     pointRingWidth: PD.Numeric(
@@ -260,7 +261,7 @@ export namespace Points {
       ...BaseGeometry.createPropValues(props),
       uLodStride: ValueCell.create(1),
       uSizeFactor: ValueCell.create(props.sizeFactor),
-      dPointSizeAttenuation: ValueCell.create(props.pointSizeAttenuation),
+      dPointSizeUnit: ValueCell.create(props.pointSizeUnit),
       dPointStyle: ValueCell.create(props.pointStyle),
       uPointRingWidth: ValueCell.create(props.pointRingWidth),
       uPointDepthOffset: ValueCell.create(props.pointDepthOffset),
@@ -284,7 +285,7 @@ export namespace Points {
   function updateValues(values: PointsValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.uSizeFactor, props.sizeFactor);
-    ValueCell.updateIfChanged(values.dPointSizeAttenuation, props.pointSizeAttenuation);
+    ValueCell.updateIfChanged(values.dPointSizeUnit, props.pointSizeUnit);
     ValueCell.updateIfChanged(values.dPointStyle, props.pointStyle);
     ValueCell.updateIfChanged(values.dPointFront, props.pointFront);
     ValueCell.updateIfChanged(values.uPointRingWidth, props.pointRingWidth);
