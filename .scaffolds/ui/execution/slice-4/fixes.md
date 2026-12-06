@@ -2,6 +2,13 @@
 
 ## Open
 
+- LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
+  the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
+
+## Done
+
+Fixed by FIXES (`a6f718839`), each with a test or a checked story:
+
 - A narrow strip shows its full line past its box for the moment before its select loads (GATE 2 question 6): kept
   clipped while pending.
 - The cascading eye's story cuts its last row (GATE 2 question 6).
@@ -17,8 +24,6 @@
 - An opened row's chevron in `GroupedList` stays pointing to the side (`aria-expanded` true; played before GATE 1): FIXES.
 - The legend's story installs no tooltip layer, so a cut entry's whole text cannot be seen there (played before GATE 1):
   FIXES.
-- LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
-  the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
 
 ## Carried
 

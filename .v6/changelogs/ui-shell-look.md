@@ -153,3 +153,6 @@
 - Struct\*: a representation switched to another type (the inspector's strip, its form, `representation.update`) takes
   the new type's own size theme where the old type's default stood (a spacefill's physical, a cartoon's uniform), as
   Show as draws it; a size theme chosen on purpose stays.
+- A hidden legend entry reads muted; `GroupedList`'s chevron turns by its own row; a narrow `Segmented` strip stays
+  inside its box while its select loads; a tree keeps the focus on rows a fold moves back; `ToolbarItem.captionWhole`
+  keeps a caption whole, wrapping in a narrow slot. Struct\*: the unknown-hosts prompt's Allow once caption is never cut.

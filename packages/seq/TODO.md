@@ -478,6 +478,11 @@ extension kinds.
 - **A legend issue in every ring story**: "The legend Chromosomes lists the hashed values painted in view" (info); a
   showcase should settle clean.
 
+- **A flaky stem-menu test**: `genome-ring/_test/stem-menu.test.ts` ("a secondary click on a stem …", line 59) failed
+  once in a full quick run (2026-12-06) and passes alone: `open()` does not await the example's bands
+  (`awaitOpens`, `bandsLanded`, as the test at line 171 does), so a loaded run can move the layout between
+  `strongestStem` and the hit-test.
+
 ## The Genomes dataset (GX, 2026-11-23)
 
 - **Two BGZF/TBI writers**: `examples/src/genomes/generate/bgzf.ts` nearly copies

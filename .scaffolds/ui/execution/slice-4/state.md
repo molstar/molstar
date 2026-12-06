@@ -8,11 +8,11 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## In progress
 
-- Stages 2–4 merged: TREE, PLAYBACK, FORMS; DOM, CARRIED; WORDS.
+- Every lane merged, GATE 2 agreed, FIXES merged.
 
 ## Next
 
-1. GATE 2's answers (`gate-2.md`, six questions); then FIXES.
+1. `origin/master` merged in; then the novice pass, the measurements, FINALIZE.
 
 ## Blockers and open questions
 
