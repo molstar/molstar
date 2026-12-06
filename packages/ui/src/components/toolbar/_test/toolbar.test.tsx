@@ -770,3 +770,60 @@ describe('a choice menu opens with the focus on its checked row (from the keyboa
     expect(document.activeElement).toBe(rotate);
   });
 });
+
+describe('a second press closes a menu its press opened (a mouse click, `detail: 1`)', () => {
+  const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+  it('a button that only holds the menu: open, the focus in; again, closed, the focus back on the button', async () => {
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    click(select);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    expect(t.menu()!.contains(document.activeElement)).toBe(true);
+    click(select);
+    await settle();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('shown by hover, the first press enters it, the second closes it', async () => {
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    over(select);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    click(select);
+    await settle();
+    expect(t.menu()!.contains(document.activeElement)).toBe(true);
+    click(select);
+    await settle();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('the corner mark of a button with its own action: open, then closed, the focus back, the action never run', async () => {
+    const run = vi.fn();
+    const t = mount({ groups: groups({ select: { run } }) });
+    const select = t.button('Select');
+    const mark = select.querySelector('[data-toolbar-mark]')!;
+    click(mark);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    click(mark);
+    await settle();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+    // shown by hover first: the mark's press enters it, the next closes it
+    over(select);
+    await settle();
+    click(mark);
+    await settle();
+    expect(t.menu()!.contains(document.activeElement)).toBe(true);
+    click(mark);
+    await settle();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+    expect(run).not.toHaveBeenCalled();
+  });
+});

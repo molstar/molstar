@@ -206,15 +206,34 @@ class ToolbarMenus {
     this.timer = restartable(() => this.hide());
   }
 
+  /** The open menu was opened (or entered) from the keyboard or a press, not only shown by hover. */
+  private entered = false;
+
   show(item: ToolbarItem, button: HTMLElement, focus: boolean, touch = false) {
     this.keep();
     const current = this.open.value;
     if (current?.item === item && current.button === button) {
       // Open already (by hover): from the keyboard or a press, into it.
       if (focus && this.menu) focusFirstItem(this.menu, true);
+      this.entered ||= focus;
       return;
     }
+    this.entered = focus;
     this.open.set({ item, button, focus, touch });
+  }
+
+  /**
+   * A press on the button (or its mark): a menu it opened or entered before closes, the focus back on the button; one
+   * only shown by hover, or none, opens with the focus in it.
+   */
+  press(item: ToolbarItem, button: HTMLElement, touch = false) {
+    const current = this.open.value;
+    if (current?.item === item && current.button === button && this.entered) {
+      this.hide();
+      button.focus({ preventScroll: true });
+      return;
+    }
+    this.show(item, button, true, touch);
   }
 
   keep() {
@@ -227,6 +246,7 @@ class ToolbarMenus {
 
   hide() {
     this.keep();
+    this.entered = false;
     if (this.open.value) this.open.set(undefined);
   }
 
@@ -390,8 +410,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           // doesn't always accept the click", the badge being a good part of the icon).
           const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
           if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
-            if (expanded!.value && !fromKeys) menus.hide();
-            else menus.show(item, button, true, tap && !!item.run);
+            if (fromKeys) menus.show(item, button, true, tap && !!item.run);
+            else menus.press(item, button, tap && !!item.run);
             return;
           }
           // A tap: no hover to show the menu, so the tap opens it (or closes it).
@@ -400,8 +420,9 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
             else menus.show(item, button, true, !!item.run);
             return;
           }
-          // A button that only holds a menu opens it, the focus in it (a press as the keyboard: at its chosen row).
-          if (!item.run) return menus.show(item, button, true);
+          // A button that only holds a menu opens it, the focus in it (a press as the keyboard: at its chosen row); a
+          // second press closes it
+          if (!item.run) return fromKeys ? menus.show(item, button, true) : menus.press(item, button);
         }
         menus.hide();
         item.run?.(button);
