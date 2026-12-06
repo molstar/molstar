@@ -8,6 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
+import { ordered, overridden } from '@molstar/ui/shell/contributions';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -135,6 +136,30 @@ describe('createStructViewer', () => {
     ]);
     expect(r.tabs.at(-1)?.label).toBe('Docs');
     expect(() => resolvePlaces({ ...d, cards: ['...', '...'] })).toThrow(/more than once/);
+  });
+
+  it("the shell's ordered under the lists, where its rules differ: a list without '...' keeps only what it names; an id named twice once", () => {
+    const d = DefaultStructViewerSpec();
+    const tabs = (order: string[]) => resolvePlaces({ ...d, tabs: order }).tabs.map((t) => t.id);
+    // the shell's `ordered` puts the parts a list leaves out last; the viewer's lists leave them out
+    const entries = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(ordered(entries, ['b'])).toEqual({ entries: [{ id: 'b' }, { id: 'a' }, { id: 'c' }] });
+    expect(tabs(['core.tab.scene', 'core.tab.home'])).toEqual(['core.tab.scene', 'core.tab.home']);
+    // the shell's refuses an id listed twice; the viewer's list takes it once
+    expect(ordered(entries, ['a', 'a'])).toMatchObject({ refused: expect.any(String) });
+    expect(tabs(['core.tab.home', 'core.tab.home'])).toEqual(['core.tab.home']);
+    // the shell's refusals as the viewer's codes
+    expect(() => resolvePlaces({ ...d, toolbar: ['core.toolbar.nope'] })).toThrow(
+      expect.objectContaining({ code: 'struct.viewer.unknown-part', data: { id: 'core.toolbar.nope' } }),
+    );
+    expect(() => resolvePlaces({ ...d, tabs: ['...', 'core.tab.home', '...'] })).toThrow(
+      expect.objectContaining({ code: 'struct.viewer.order-rest-twice' }),
+    );
+    // an override of an id no part has: the shell's ignores it, the viewer refuses it (EC-221)
+    expect(overridden(entries, { z: null })).toEqual({ entries });
+    expect(() => resolvePlaces({ ...d, overrides: { 'core.tab.nope': null } })).toThrow(
+      expect.objectContaining({ code: 'struct.viewer.unknown-override' }),
+    );
   });
 
   it('a second viewer over one plugin fails with its code, the first untouched', async () => {

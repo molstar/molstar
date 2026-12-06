@@ -13,6 +13,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import { codedError } from '@molstar/struct-plugin';
+import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/shell/contributions';
 import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
 import { type PlaceEntry, PlacesModel } from '@molstar/struct-plugin/extensions/places';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -72,29 +73,27 @@ function fail(code: string, message: string, id: string): never {
   throw codedError(code, message, undefined, undefined, { id });
 }
 
-/** `entries` in the order `order` names them, `'...'` standing for the rest; ids `removed` skipped. */
+/**
+ * `entries` in the order `order` names them, `'...'` standing for the rest: the shell's `ordered` (ui shell §2,
+ * Contributions), its refusals as `struct.viewer.*` codes; ids `removed` skipped, an id named twice taken once. A list
+ * without `'...'` keeps only the parts it names (viewer › Composition), where the shell's puts the others last.
+ */
 function ordered<T extends { readonly id: string }>(
   entries: readonly T[],
   order: PlaceOrder | undefined,
   removed: ReadonlySet<string>,
   list: string,
-): T[] {
-  const list_ = order ?? ['...'];
-  if (list_.filter((x) => x === '...').length > 1)
-    fail('struct.viewer.order-rest-twice', `"${list}" lists '...' more than once.`, '...');
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const named = new Set<string>();
-  for (const id of list_) {
-    if (id === '...' || removed.has(id)) continue;
-    if (!byId.has(id)) fail('struct.viewer.unknown-part', `"${list}" names '${id}', which no place contributes.`, id);
-    named.add(id);
+): readonly T[] {
+  const ids = order ?? [RestMarker];
+  const kept = ids.filter((id, i) => id === RestMarker || (!removed.has(id) && ids.indexOf(id) === i));
+  const r = orderedBy(entries, kept);
+  if (r.refused !== undefined) {
+    if (kept.filter((x) => x === RestMarker).length > 1)
+      fail('struct.viewer.order-rest-twice', `"${list}" lists '...' more than once.`, RestMarker);
+    const id = kept.find((x) => x !== RestMarker && !entries.some((e) => e.id === x)) ?? '';
+    fail('struct.viewer.unknown-part', `"${list}" names '${id}', which no place contributes.`, id);
   }
-  const out: T[] = [];
-  for (const id of list_) {
-    if (id === '...') out.push(...entries.filter((e) => !named.has(e.id)));
-    else if (!removed.has(id)) out.push(byId.get(id)!);
-  }
-  return out;
+  return kept.includes(RestMarker) ? r.entries : r.entries.filter((e) => kept.includes(e.id));
 }
 
 type ViewerPart = NonNullable<StructViewerSpec['extensions']>[number];
@@ -107,13 +106,17 @@ const stubRows = (e: LazyStructViewerExtension) =>
 const stubParts = (e: LazyStructViewerExtension) =>
   e.stub.places.filter((p): p is PlaceContribution => p.place !== 'scene-other-row');
 
-/** An override applied: removed (`null`, undefined), patched (its `id` and `place` kept), or as it is. */
+/**
+ * An override applied: the shell's `overridden` (ui shell §2, Contributions: `null` removes, an object patches), the
+ * part's `place` kept as its `id` is. An override of an id no part has is refused before (`unknown-override`).
+ */
 function overridden<P extends { readonly id: string; readonly place: string }>(
   p: P,
   overrides: Readonly<Record<string, null | object>>,
 ): P | undefined {
-  const o = overrides[p.id];
-  return o === null ? undefined : o ? ({ ...p, ...o, id: p.id, place: p.place } as P) : p;
+  const r = overriddenBy([p], overrides as Readonly<Record<string, null | Partial<P>>>);
+  const q = 'entries' in r ? r.entries[0] : undefined;
+  return q && q.place !== p.place ? { ...q, place: p.place } : q;
 }
 
 /**

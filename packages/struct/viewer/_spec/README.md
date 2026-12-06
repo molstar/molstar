@@ -52,9 +52,11 @@ like any other; what it needs that the root lacks is the plugin's to add.
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
-  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default is a fresh
-  value.
+  places' order, at most one; a list without it keeps only the parts it names, where the shell's `ordered` puts the
+  others last; an id named twice counts once), `overrides` by part id (`null` removes, an object patches; the shell's
+  `ordered` and `overridden` under both, ui shell §2 Contributions, their refusals the codes below), `layout`, `theme`,
+  `splash`, `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default
+  is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.compose.duplicate-id` (the places
