@@ -672,10 +672,17 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
       const extract = (target: Parameters<typeof extractIsosurface>[6]) =>
         extractIsosurface(limited, input, dim, n - 50, Mat4.identity(), false, target);
       const sphere = Sphere3D.create(Vec3.create(n / 2, n / 2, n / 2), n);
-      const reported = new Promise<string>((resolve) => {
+      // the reports until they count both surfaces: one, or one each where the second's extraction outlasts the
+      // report's delay (a software Vulkan)
+      const reported = new Promise<string[]>((resolve) => {
+        const messages: string[] = [];
+        let surfaces = 0;
         const sub = graphics.resources.outOfMemory.subscribe((m) => {
+          messages.push(m);
+          surfaces += Number(/^Not enough GPU memory: (\d+) surfaces? drawn incomplete/.exec(m)?.[1] ?? 0);
+          if (surfaces < 2) return;
           sub.unsubscribe();
-          resolve(m);
+          resolve(messages);
         });
       });
       // two spheres of 94 K triangles: each extracted again into the largest range free of the triangle buffer at the
@@ -689,7 +696,8 @@ describe.skipIf(!WebGPU.module)('chunked isosurfaces on WebGPU', () => {
         expect(mesh.arena.get(limited)!.triangleCapacity).toBe(64 * 1024);
         expect(mesh.arena.readCount).toBe(3 * 64 * 1024);
       }
-      expect(await reported).toMatch(/^Not enough GPU memory: 2 surfaces drawn incomplete.*the GPU has no memory/);
+      for (const m of await reported)
+        expect(m).toMatch(/^Not enough GPU memory: .* drawn incomplete.*the GPU has no memory/);
       TextureMesh.destroy(a);
       TextureMesh.destroy(b);
     });

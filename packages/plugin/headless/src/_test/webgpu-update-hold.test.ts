@@ -75,6 +75,8 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
 
   it('wait for the work pending once prepared, not for work started after (a playing trajectory reading back)', async () => {
     const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 });
+    // settled after the test: pending on the worker's shared context, it held the next plugin's wait for it
+    let settleRead = () => {};
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
@@ -104,7 +106,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
         .commit();
       // the pipelines the update needs, then work that does not settle while the hold lasts (each frame's reads)
       const prepared = pending.whenSettled();
-      pending.track(new Promise(() => {}), 'a read of every frame');
+      pending.track(new Promise<void>((resolve) => (settleRead = resolve)), 'a read of every frame');
       const drawnBefore = drawn;
       frame();
       expect(drawn).toBe(drawnBefore);
@@ -116,6 +118,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       expect(drawn).toBeGreaterThan(drawnBefore);
       sub.unsubscribe();
     } finally {
+      settleRead();
       plugin.dispose();
     }
   }, 60_000);
