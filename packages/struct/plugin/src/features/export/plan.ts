@@ -46,12 +46,10 @@ export interface ImageRequest {
    */
   headroom?: number;
   /**
-   * The path tracer, when the look's illumination is on (v5's screenshot options): `extraIterations` doubles its
-   * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`),
-   * `targetIterationTimeMs` the time an iteration may take (100–3,000; unused: an image traces at the quality its
-   * iteration sets).
+   * The path tracer, when the look's illumination is on (v5's screenshot option): `extraIterations` doubles its
+   * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`).
    */
-  illumination?: { extraIterations?: number; targetIterationTimeMs?: number };
+  illumination?: { extraIterations?: number };
   signal?: AbortSignal;
 }
 
@@ -113,14 +111,6 @@ const refusal = (code: string, message: string, field: string, data: object): Co
   field,
   data,
 });
-
-/**
- * The effects of the look a tiled render cannot draw: none (illumination tiles, its paths past a tile reading the
- * frame's context; an effect reaching past what a tile can overlap at a zoom is `gridOf`'s `off`)
- */
-export function untileableOf(_look: CanvasLook): string[] {
-  return [];
-}
 
 /** Illumination's reach (the engine's `illuminationReach`), where the look's is on */
 function illuminationOf(look: CanvasLook, ppu: number) {
@@ -292,9 +282,8 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
       );
   }
   const grid = gridOf(w, h, env);
-  const off = grid.tiles > 1 ? [...untileableOf(env.look), ...grid.off] : [];
-  if (off.length && env.config.export.tile.untileable === 'refuse')
-    return refusal('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`, 'size', { off });
+  // what reaches past a tile's overlap at this zoom and reads no context: turned off for the render, one warning
+  const off = grid.tiles > 1 ? grid.off : [];
   return { width: w, height: h, tiles: grid.tiles, off, bytes: peakBytes(w, h, req, grid) };
 }
 

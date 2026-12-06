@@ -31,5 +31,8 @@
   longer side; occlusion and shadows reaching farther read the frame's context's depth there.
 - Illumination renders in tiled images (no longer turned off or refused; Struct\*: no longer `untileable`): its noise
   is the frame's, its rays past a tile read the frame's context (its depth, colour, normals and thickness), and an
-  image traces at the quality its iteration sets, never adapted to the frame time (`targetFps`; v5's screenshot
-  `targetIterationTimeMs` no longer has an effect), so that every tile traces the same samples.
+  image traces at the quality its iteration sets, never adapted to the frame time (`targetFps`; the screenshot's
+  `targetIterationTimeMs` is removed), so that every tile traces the same samples.
+- Struct\*: `config.export.tile.untileable` and the `struct.export.untileable` refusal are removed: every effect tiles,
+  and one reaching past what a tile can overlap without reading the frame's context (depth of field at its widest on a
+  small target) is turned off for that render with one warning, as before.

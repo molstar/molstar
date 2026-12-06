@@ -549,16 +549,6 @@ export class ImagePass {
   }
 
   /**
-   * The effects on in `props` that cannot render as tiles (none: every effect tiles with an overlap of its reach,
-   * `tileReach`, past it reading the frame's context); a tiled render turns them off or refuses
-   */
-  static untileable(_props: Pick<ImageProps, 'illumination'>): 'illumination'[] {
-    // illumination tiles: its quality fixed by the iteration (`illuminationProps`), its rays past the tile reading the
-    // frame's context (`tileReach`)
-    return [];
-  }
-
-  /**
    * The background colour (0xRRGGBB) as an opaque image of `width` × `height` (rgba bytes) has it: its four corners'
    * where they agree within `tolerance` levels, else `fallback` (the renderer's background colour). Tone mapping and
    * the output step leave a background a value other than the one set, which a crop to what is drawn compares against
@@ -571,11 +561,6 @@ export class ImagePass {
       for (let k = 0; k < 3; ++k) if (Math.abs(data[p + k] - data[o + k]) > tolerance) return fallback;
     }
     return (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
-  }
-
-  /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
-  untileableEffects() {
-    return ImagePass.untileable(this.props);
   }
 
   /**
@@ -676,8 +661,8 @@ export class ImagePass {
    * The frame of `width` × `height` as pixels (`ImagePixels`): rendered whole, or past the render target's limit
    * (`options.maxTargetSize`) as tiles, each a sub-frustum of the one camera with an overlap (`options.overlap`) for
    * screen-space effects, stitched without seams. Read through a copy on the GPU (`readImage`), so whatever the type
-   * of the rendered image (8-bit or half-float, the HDR colour chain). Effects that cannot tile
-   * (`ImagePass.untileable`) are the caller's to turn off.
+   * of the rendered image (8-bit or half-float, the HDR colour chain). Every effect tiles (`tileReach`); one whose
+   * reach passes what a tile can overlap and that reads no context is cut there, the caller's to turn off.
    */
   async getPixels(
     runtime: RuntimeContext,

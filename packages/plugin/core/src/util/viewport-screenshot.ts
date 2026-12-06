@@ -111,7 +111,6 @@ export class ViewportScreenshotHelper extends PluginComponent {
       scale: { ...CameraHelperParams.scale, label: 'Scale Line' },
       illumination: PD.Group({
         extraIterations: PD.Numeric(1, { min: 0, max: 5, step: 1 }),
-        targetIterationTimeMs: PD.Numeric(300, { min: 100, max: 3000, step: 10 }),
       }),
     };
   }
@@ -199,14 +198,14 @@ export class ViewportScreenshotHelper extends PluginComponent {
   private getIlluminationProps(isPreview: boolean) {
     const c = this.plugin.canvas3d!;
     const giProps = c.props.illumination;
-    const { extraIterations, targetIterationTimeMs } = this.values.illumination;
+    // an image traces at the quality its iteration sets, never adapted to the frame time (`ImagePass`)
+    const { extraIterations } = this.values.illumination;
     return {
       ...giProps,
       enabled: isPreview ? false : giProps.enabled,
       maxIterations: Math.ceil(
         Math.log2(Math.pow(2, giProps.maxIterations + extraIterations) * giProps.rendersPerFrame[1]),
       ),
-      targetFps: 1000 / targetIterationTimeMs,
       denoiseThreshold: [giProps.denoiseThreshold[0], giProps.denoiseThreshold[0]],
       rendersPerFrame: [1, 1],
     } as IlluminationProps;

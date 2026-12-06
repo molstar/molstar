@@ -226,7 +226,6 @@ describe("a tile's camera: a sub-frustum of the frame's (`Camera.Crop`)", () => 
 describe('what tiles', () => {
   it("every pass tiles, overlapping by its reach: the scene passes' largest and the chain added", () => {
     const props = PD.getDefaultValues(ImageParams);
-    expect(ImagePass.untileable(props)).toEqual([]);
     const on = {
       ...props,
       postprocessing: {
@@ -241,7 +240,6 @@ describe('what tiles', () => {
         sharpening: { name: 'on', params: {} },
       },
     } as unknown as typeof props;
-    expect(ImagePass.untileable({ ...on, illumination: { ...props.illumination, enabled: true } })).toEqual([]);
     const view = { ppu: 10, pixelRatio: 1, frameWidth: 1000, frameHeight: 1000 };
     const { reaches, overlap } = ImagePass.tileReach(on, DefaultCanvasEffects, view);
     expect(reaches).toEqual({

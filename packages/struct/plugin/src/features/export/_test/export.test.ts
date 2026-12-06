@@ -133,21 +133,15 @@ describe('tiles: past the render target, known before any render', () => {
     }
   });
 
-  it('with `config.export.tile.untileable: refuse` such a request is invalid', async () => {
-    const q = await sceneTestPlugin({
-      config: { export: { tile: { maxTargetPx: 256, untileable: 'refuse' } } },
-    });
+  it('an effect reaching past what a tile can overlap and reading no context is turned off for the render', async () => {
+    const q = await sceneTestPlugin({ config: { export: { tile: { maxTargetPx: 256 } } } });
     try {
       // depth of field at its widest (155 px) past what a tile of 256 can overlap (96), reading no context
       await q.run('canvas.set', {
         look: { occlusion: { on: false }, depthOfField: { on: true, params: { blurSize: 32, blurSpread: 10 } } },
       });
       const r = resolved(q, { size: { width: 1024, height: 1024 } });
-      expect(r).toMatchObject({
-        ok: false,
-        code: 'invalid',
-        detail: { code: 'struct.export.untileable', data: { off: ['dof'] } },
-      });
+      expect(r).toMatchObject({ ok: true, value: { off: ['dof'] } });
     } finally {
       await q.dispose();
     }
@@ -221,11 +215,11 @@ describe('one image path: export.image and StructView.image', () => {
     expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 100, y: 0, width: 100, height: 100 });
   });
 
-  it("the path tracer's options (v5's): extra iterations over the canvas's, the iteration's target time; else the config's", async () => {
+  it("the path tracer's option (v5's): extra iterations over the canvas's; else the config's", async () => {
     const fake = fakeImagePass();
     const standIn = withImagePass(standInCanvasHost(), fake);
     await p.plugin.attachCanvas(standIn.host);
-    const ill = () => fake.props.at(-1)!.illumination as { maxIterations: number; targetFps: number };
+    const ill = () => fake.props.at(-1)!.illumination as { maxIterations: number };
     await p.run('export.image', { size: { width: 64, height: 48 }, format: 'rgba' });
     // `config.illumination.exportIterations`: 128, the pass's log2
     expect(ill().maxIterations).toBe(7);
@@ -233,10 +227,9 @@ describe('one image path: export.image and StructView.image', () => {
     await p.run('export.image', {
       size: { width: 64, height: 48 },
       format: 'rgba',
-      illumination: { extraIterations: 2, targetIterationTimeMs: 500 },
+      illumination: { extraIterations: 2 },
     });
     expect(ill().maxIterations).toBe(Math.ceil(Math.log2(2 ** (own.maxIterations + 2) * own.rendersPerFrame[1])));
-    expect(ill().targetFps).toBe(2);
   });
 
   it('a crop box reads only its part of the frame; auto crops to the content box', async () => {
@@ -297,8 +290,10 @@ describe('one image path: export.image and StructView.image', () => {
   });
 
   it('a tiled render reports each tile ("Rendering 4 of 16 tiles") and warns once of what it turned off', async () => {
-    const fake = fakeImagePass({ untileable: ['bloom'] });
+    const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake, 256).host);
+    // depth of field at its widest (155 px) past what a tile of 256 can overlap (96), reading no context
+    await p.run('canvas.set', { look: { depthOfField: { on: true, params: { blurSize: 32, blurSpread: 10 } } } });
     const progress: string[] = [];
     const r = await p.plugin.commands.run(
       'export.image',
@@ -311,7 +306,8 @@ describe('one image path: export.image and StructView.image', () => {
     expect(fake.calls.at(-1)?.tiles).toBeGreaterThan(1);
     expect(progress).toContain('Rendering 4 of 16 tiles');
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.export.effects-off')).toHaveLength(1);
-    expect(fake.props.at(-1)).toMatchObject({ postprocessing: { bloom: { name: 'off' } } });
+    expect(fake.props.at(-1)).toMatchObject({ postprocessing: { dof: { name: 'off' } } });
+    await p.run('canvas.set', { look: { depthOfField: { on: false } } });
   });
 
   it("JPEG and WebP encode at v5's quality, 0.9, unless the request gives one", async () => {

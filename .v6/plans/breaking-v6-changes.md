@@ -1754,3 +1754,10 @@ resolution (16 CSS pixels, at least 8 SSAO texels), the largest is `reach` viewp
 `levels` sets `baseRadius` (the smallest radius's exponent) and `spacing` (the exponents' step); the old default list
 is `baseRadius: 2, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
 list and stored thresholds are ignored.
+
+## Screenshot iteration time
+
+`ViewportScreenshotHelper`'s `illumination.targetIterationTimeMs` is gone (`extraIterations` stays). An image render
+traces at the quality its iteration sets, never adapted to the frame time (`ImagePass` renders at `targetFps` 0), so
+that a tiled image traces the same samples in every tile and equals the whole one. Code setting it drops it; a stored
+value is ignored.

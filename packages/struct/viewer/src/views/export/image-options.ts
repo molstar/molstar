@@ -176,7 +176,8 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
     scale: PD.Boolean(false, { label: 'Scale' }),
     legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
     name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
-    // v5's path tracer options, for an image with the look's illumination on
+    // v5's path tracer option, for an image with the look's illumination on (its iteration time retired: an image
+    // traces at the quality its iteration sets)
     extraIterations: PD.Numeric(
       1,
       { min: 0, max: 5, step: 1 },
@@ -184,11 +185,6 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
         label: 'Extra iterations',
         description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
       },
-    ),
-    targetIterationTimeMs: PD.Numeric(
-      300,
-      { min: 100, max: 3000, step: 10 },
-      { label: 'Iteration time (ms)', description: 'How long an iteration of the path tracer may take' },
     ),
   };
 }

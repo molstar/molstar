@@ -107,16 +107,17 @@ const V5Screenshot: Record<string, () => void | Promise<void>> = {
     expect(Object.keys((DeviceParams.cameraHelper as { params: object }).params)).toContain('scale');
   },
   illumination: async () => {
-    // v5's extra iterations and iteration time of the path tracer: the image's, sent with the look's illumination on
+    // v5's extra iterations of the path tracer: the image's, sent with the look's illumination on (its iteration time
+    // retired: an image traces at the quality its iteration sets)
     const m = image();
     m.form.set('extraIterations', 3);
-    m.form.set('targetIterationTimeMs', 500);
     expect(m.request.value.illumination).toBeUndefined();
     await plugin.commands.run('canvas.set', { look: { illumination: { on: true } } } as never);
     try {
-      expect(m.request.value.illumination).toEqual({ extraIterations: 3, targetIterationTimeMs: 500 });
+      expect(m.request.value.illumination).toEqual({ extraIterations: 3 });
       await m.render();
-      expect((fake.props.at(-1)!.illumination as { targetFps: number }).targetFps).toBe(2);
+      const own = fake.props.at(-1)!.illumination as { maxIterations: number };
+      expect(own.maxIterations).toBeGreaterThan(0);
     } finally {
       await plugin.commands.run('canvas.set', { look: { illumination: { on: false } } } as never);
     }

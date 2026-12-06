@@ -294,8 +294,6 @@ Left:
 
 - The context at a half: its coarser input is the whole difference. A larger overlap (paths kept in the tile) costs
   tiles where each traces every iteration (48 at 240²: 64 tiles for 9).
-- v5's screenshot `targetIterationTimeMs` (plugin core, Struct\*'s request) no longer has an effect in an image: keep
-  it adaptive for a whole image (tiled and whole then differ), or retire the option.
 
 ### 6b. The guard band, optional, for every effect
 
@@ -339,6 +337,17 @@ Left:
 - `ImagePass.untileable`/`untileableEffects`, Struct\*'s `struct.export.untileable` and `struct.export.effects-off`,
   `config.export.tile.untileable`; the multi-scale occlusion stop-gap in Struct\*'s export plan. Public API: in
   `breaking-v6-changes.md`. Spec (Struct\* Tiles, graphics passes), docs (image export), changelog entry.
+
+Done:
+
+- `ImagePass.untileable` and `untileableEffects` removed (v6-only API); `getPixels` cuts the reach of an effect that
+  reads no context at what a tile can overlap, the caller's to turn off.
+- Struct\*: `config.export.tile.untileable`, the `struct.export.untileable` refusal and `untileableOf` removed; what
+  reaches past a tile's overlap and reads no context at that zoom (`gridOf`'s `off`: depth of field at its widest on a
+  small target) is still turned off for the render with one warning (`struct.export.effects-off`). The multi-scale
+  occlusion stop-gap went with step 5.
+- v5's screenshot `targetIterationTimeMs` retired (`ViewportScreenshotHelper`, Struct\*'s request and image panel): an
+  image traces at the quality its iteration sets. In `breaking-v6-changes.md` (Screenshot iteration time).
 
 ## Decisions
 

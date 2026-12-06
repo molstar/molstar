@@ -142,8 +142,8 @@ export class ExportImageModel {
   readonly scale = new State(false);
   readonly legend = new State(false);
   readonly name = new State('');
-  /** v5's path tracer options, sent with the look's illumination on. */
-  readonly illumination = new State({ extraIterations: 1, targetIterationTimeMs: 300 });
+  /** v5's path tracer option, sent with the look's illumination on. */
+  readonly illumination = new State({ extraIterations: 1 });
   /**
    * v5's Auto-crop switch: on, every render crops to its content (the box shown follows it); on for a new export (the
    * author's default, viewer › Export). Set through `setAutoCrop`.
@@ -489,7 +489,7 @@ export class ExportImageModel {
     this.scale.set(v.scale);
     this.legend.set(v.legend);
     this.name.set(v.name);
-    this.illumination.set({ extraIterations: v.extraIterations, targetIterationTimeMs: v.targetIterationTimeMs });
+    this.illumination.set({ extraIterations: v.extraIterations });
   }
 
   /** The smallest crop a side, as fractions of the frame: `config.export.crop.minPx` of its pixels. */

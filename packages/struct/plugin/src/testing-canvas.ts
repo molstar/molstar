@@ -173,7 +173,6 @@ export const pixelAt = (x: number, y: number) => [(x * 7) & 255, (y * 13) & 255,
 export function fakeImagePass(
   options: {
     maxRenderbufferSize?: number;
-    untileable?: string[];
     hold?: Promise<void>;
     /** The HDR image's content (`getHdrImagePixels`), a multiple of its standard color; none: no half-float images. */
     hdr?: number;
@@ -185,7 +184,6 @@ export function fakeImagePass(
   const drawnOn: { background?: () => number } = {};
   const pass = {
     setProps: (p: Record<string, unknown>) => props.push(p),
-    untileableEffects: () => options.untileable ?? [],
     updateBackground: async () => {},
     async getPixels(_runtime: unknown, width: number, height: number, o?: ImagePixelsOptions) {
       if (options.hold) await options.hold;

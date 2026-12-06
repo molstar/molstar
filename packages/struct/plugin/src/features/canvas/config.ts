@@ -54,8 +54,6 @@ export interface CanvasConfig {
     readonly tile: {
       /** The overlap of tiles, a floor: each effect's own kernel when wider. */
       readonly overlapPx: number;
-      /** A tiled render with an effect that cannot tile: `off` (the effect off, one warning) or `refuse`. */
-      readonly untileable: 'off' | 'refuse';
       /** A cap on the render target's side below the device's (0: the device's); what the tiled tests set. */
       readonly maxTargetPx: number;
     };
@@ -90,7 +88,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
         dpi: 300,
         guardBand: 'off',
       },
-      tile: { overlapPx: 64, untileable: 'off', maxTargetPx: 0 },
+      tile: { overlapPx: 64, maxTargetPx: 0 },
       crop: { minPx: 32, autoMargin: 0.05 },
       queue: 'wait',
     },

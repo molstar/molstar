@@ -166,11 +166,6 @@ export const CanvasCodes = {
     message: 'A crop is a box inside the frame, at least {minPx} px a side',
     when: '`export.image`: crop',
   },
-  'struct.export.untileable': {
-    class: 'invalid',
-    message: 'A tiled image cannot draw {off}',
-    when: '`export.image`: tiled, refuse',
-  },
   'struct.export.busy': {
     class: 'blocked',
     message: 'An image is being exported',
