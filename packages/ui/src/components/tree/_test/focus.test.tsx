@@ -88,7 +88,14 @@ async function mount(n = 30, onPick?: (row: Row) => void) {
     await runFrames();
     cut();
   };
-  return { shell: m.shell, tree, item, cut, focused, tip, key };
+  /** A key sent to the focused element, no frame run. */
+  const send = (k: string) => {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(e);
+    flush();
+    return e;
+  };
+  return { shell: m.shell, rows, tree, item, cut, focused, tip, key, send };
 }
 
 describe('a row’s focus', () => {
@@ -224,5 +231,20 @@ describe('a row’s focus', () => {
     expect(t.focused()).toBe('r5');
     await runFrames();
     expect(t.focused()).toBe('r5');
+  });
+
+  it('a move survives its row made again before the frame (a new record under its key)', async () => {
+    const t = await mount();
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    t.send('ArrowDown');
+    // the app writes a new record for the focused row: the tree makes it again and puts the focus back on it
+    t.rows.set(t.rows.value.map((r) => (r.id === 'r0' ? { id: 'r0' } : r)));
+    flush();
+    await microtasks();
+    expect(t.focused()).toBe('r0');
+    await runFrames();
+    expect(t.focused()).toBe('r1');
   });
 });

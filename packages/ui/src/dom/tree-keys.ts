@@ -60,7 +60,10 @@ export class TreeNavigation<R> {
   /** The row a key moved to, not yet landed (`inFrame`), and its frame callback. */
   #want: number | undefined;
   #frame: number | undefined;
-  /** Landing now: the focus it moves is the move's own. */
+  /**
+   * Landing now, or the navigation's own refocus after a row left (`#leave`): the focus it moves is not one from
+   * elsewhere, and keeps a move not landed.
+   */
   #landing = false;
   /** A key `#onKeyFirst` handled: the bubbling handler leaves it. */
   #taken: KeyboardEvent | undefined;
@@ -253,25 +256,35 @@ export class TreeNavigation<R> {
     // back to it, or to the row now in its place, once the list has settled (the new element is in the DOM).
     DomHost.queueMicrotask(() => {
       if ((tree.getRootNode() as Document | ShadowRoot).activeElement !== tree) return;
-      const at = this.#indexOf(key);
-      if (at >= 0) {
-        target(this.#elements.get(key))?.focus({ preventScroll: true });
-        return;
+      const landing = this.#landing;
+      this.#landing = true;
+      try {
+        const at = this.#indexOf(key);
+        if (at >= 0) {
+          target(this.#elements.get(key))?.focus({ preventScroll: true });
+          return;
+        }
+        const rows = this.#o.rows();
+        if (!rows.length) return;
+        const i = Math.min(this.#index, rows.length - 1);
+        const next = this.#o.key(rows[i]);
+        this.#index = i;
+        this.#setActive(next);
+        this.#focusActive();
+      } finally {
+        this.#landing = landing;
       }
-      const rows = this.#o.rows();
-      if (!rows.length) return;
-      const i = Math.min(this.#index, rows.length - 1);
-      const next = this.#o.key(rows[i]);
-      this.#index = i;
-      this.#setActive(next);
-      this.#focusActive();
     });
   }
 
   readonly #onFocusIn = (e: FocusEvent): void => {
-    // A focus from elsewhere (a press, a host's own) before a move landed: the move is dropped.
-    if (!this.#landing && !this.#parking) this.#drop();
     const tree = e.currentTarget as HTMLElement;
+    // A focus from elsewhere (a press, a host's own) before a move landed drops the move; the focus put back on the row
+    // it was on (that row made again for a new record, the tree's own refocus) keeps it.
+    if (this.#want !== undefined && !this.#landing && !this.#parking) {
+      const on = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]');
+      if (!on || !tree.contains(on) || on.dataset.treeKey !== this.#active) this.#drop();
+    }
     if (e.target === tree) {
       // Tab into the tree with no active row on screen: the active row, else the picked one, else the first.
       if (this.#parking || (e.relatedTarget instanceof Node && tree.contains(e.relatedTarget))) return;
