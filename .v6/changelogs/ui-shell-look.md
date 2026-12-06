@@ -64,3 +64,7 @@
 - Layouts marks the layout applied until the person edits it; a window moved by keys steps 8 px (Shift 32) and says
   so; at narrow widths a tab's title ends in an ellipsis with its ✕ whole; the drop preview's wash is a light tint on
   any canvas. `keepLayout` waits on the timers it is given.
+- Struct\* viewer: its tabs give way by the shell's history, its order lists and overrides use the shell's `ordered`
+  and `overridden`, its lazy panels show the shell's "could not load" line with Retry, its sequence band's fit, cap,
+  kept size and hover relay are the shell's bands', and Back, Reset layout and Undo layout are the shell's commands (a
+  reset can be undone, the panes' places with it).

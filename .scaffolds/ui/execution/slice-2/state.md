@@ -9,9 +9,8 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- STRUCT (`ui/struct`) under review; its keeper move (item 1) a follow-up lane from `ui/scaffold` after its merge (a
-  merge of `ui/scaffold` into the lane branch was refused by the permission system). PLACEMENTS, CHROME, BANDS,
-  CARRIED (`28ecac5a8`) merged.
+- STRUCT's keeper move (item 1) on `ui/struct-keep`, from the STRUCT merge (a merge of `ui/scaffold` into the lane
+  branch was refused by the permission system). PLACEMENTS, CHROME, BANDS, CARRIED, STRUCT (`782abea81`) merged.
 
 ## Next
 
