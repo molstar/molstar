@@ -616,8 +616,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
-    the helper reports a throw). An icon-only control (an SVG, a name of its own) shows no words: not checked. Why:
-    names without their words passed reviews and were found only by use.
+    the helper reports a throw). A toggle (a checkbox, a switch, a menu checkbox or radio), which axe leaves incomplete
+    (its words perhaps its value), is reported as a mismatch: a toggle here says its state by `aria-checked`. Not read
+    by the check, so by review: an icon-only control (an SVG, a name of its own) shows no words; text axe deems not
+    human-readable, in the shown words or the name: one character that is not a digit (`?`, `×`), only symbols,
+    punctuation or emoji (`→`, `…`), `aa` and `abc`. Why: names without their words passed reviews and were found only
+    by use.
   - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a key it lists
     in `aria-keyshortcuts` (a caption `⌘K` or `Ctrl+K`: `keyShortcutOf`), named by its title alone. Why: a key is
     pressed, not read; the shortcut says it, and a voice user says it as the key press it is.

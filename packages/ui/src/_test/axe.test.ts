@@ -54,6 +54,17 @@ describe('axeViolations: a name holds the visible words', () => {
     expect(await axeViolations(keyed('Find Ctrl+K', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
   });
 
+  it('reports a toggle (a menu checkbox, a switch) showing words its name lacks, which axe leaves incomplete', async () => {
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<div role="menu"><div role="menuitemcheckbox" tabindex="-1" aria-checked="true" aria-label="Show annotations">Labels</div></div>';
+    document.body.append(host);
+    expect(await axeViolations(host)).toMatch(/^label-content-name-mismatch: .*\n.*Show annotations/);
+    host.innerHTML =
+      '<button type="button" role="switch" aria-checked="false" aria-label="Show labels, annotations">Labels</button>';
+    expect(await axeViolations(host)).toBe('');
+  });
+
   it('never turns the rule off for a caller', async () => {
     await expect(axeViolations(button('Speed', '2×'), ['label-content-name-mismatch'])).rejects.toThrow(
       /label-content-name-mismatch/,

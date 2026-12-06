@@ -36,21 +36,28 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
       elementRef: true,
     }),
   );
-  const violations = r.violations
-    .map((v) => (v.id === On[0] ? { ...v, nodes: v.nodes.filter((n) => !showsItsShortcut(n.element)) } : v))
-    .filter((v) => v.nodes.length);
+  const nodes = (results: axe.Result[], keep: (v: axe.Result, n: axe.NodeResult) => boolean, help = (h: string) => h) =>
+    results
+      .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
+      .filter((v) => v.nodes.length);
+  const named = (v: axe.Result, n: axe.NodeResult) => v.id !== On[0] || !showsItsShortcut(n.element);
+  const violations = nodes(r.violations, named);
+  // axe leaves a toggle's mismatch (a checkbox, a switch, a menu checkbox: `valueTextRoles`) incomplete, its words
+  // perhaps its value; a toggle here says its state by `aria-checked`, so the words it shows are its name's
+  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText) && named(v, n));
   // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
-  const failed = r.incomplete
-    .map((v) => ({
-      ...v,
-      nodes: v.nodes.filter((n) => n.none.concat(n.all, n.any).some((c) => c.id === 'error-occurred')),
-    }))
-    .filter((v) => v.nodes.length)
-    .map((v) => ({ ...v, help: `axe failed to check it: ${v.help}` }));
-  return [...violations, ...failed]
+  const failed = nodes(
+    r.incomplete,
+    (_, n) => checks(n).some((c) => c.id === 'error-occurred'),
+    (h) => `axe failed to check it: ${h}`,
+  );
+  return [...violations, ...toggles, ...failed]
     .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`)
     .join('\n');
 }
+
+const checks = (n: axe.NodeResult) => [...n.none, ...n.all, ...n.any];
+const isValueText = (c: axe.CheckResult) => (c.data as { messageKey?: string } | null)?.messageKey === 'valueText';
 
 /**
  * The listed exception to a name holding the visible words (styles §10): a control that shows only a key (`⌘K`,
