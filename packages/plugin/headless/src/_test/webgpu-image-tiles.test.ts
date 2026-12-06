@@ -147,7 +147,7 @@ const Cases: Case[] = [
     levels: [2, "past the tile its samples read the context's levels, sampled at its texels' centers"],
   },
   {
-    // its reach (2^radius projected, its blur) within the overlap: what differs is keyed to the tile
+    // its reach (its distance projected, its blur) within the overlap: what differs is keyed to the tile
     name: 'occlusion, small radius',
     postprocessing: on('occlusion', { distance: 2, blurReach: 0.015 }),
   },
@@ -446,8 +446,8 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
         const { position, target } = canvas.camera.state;
         canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, 0.22) });
         canvas.commit(true);
-        // `k`: the sizes in heights of the frame (the outlines' width, the blurs' reach) scaled to the same pixels in a
-        // frame `1 / k` as high
+        // `k`: the sizes in heights of the frame (the outlines' width and depth gap, the blurs' reach) scaled to the
+        // same pixels in a frame `1 / k` as high
         const props = (guardBand: typeof auto | typeof off, k = 1) => {
           const pp = PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...e.postprocessing });
           return {
@@ -455,7 +455,9 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
             postprocessing: {
               ...pp,
               outline:
-                pp.outline.name === 'on' ? sized(pp.outline, { width: pp.outline.params.width * k }) : pp.outline,
+                pp.outline.name === 'on'
+                  ? sized(pp.outline, { width: pp.outline.params.width * k, depthGap: pp.outline.params.depthGap * k })
+                  : pp.outline,
               dof: pp.dof.name === 'on' ? sized(pp.dof, { blurReach: pp.dof.params.blurReach * k }) : pp.dof,
               occlusion:
                 pp.occlusion.name === 'on'
