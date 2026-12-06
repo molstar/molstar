@@ -169,6 +169,27 @@ describe('the shell', () => {
     expect(shell.hiddenViews.value.filter((id) => !shell.view(id)?.onDemand)).toHaveLength(0);
   });
 
+  it("view.back and view.reset-layout are the shell's: its titles and icons; a reset the shell's layout undo takes back", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const shell = m.viewer.shell;
+    const labels = shell.labels;
+    expect(plugin.commands.get('view.back')).toMatchObject({ title: labels.backTitle, icon: 'chevron-left' });
+    expect(plugin.commands.get('view.reset-layout')).toMatchObject({
+      title: labels.resetLayoutTitle,
+      icon: 'list-restart',
+    });
+    shell.close('core.tab.snapshots');
+    const r = await plugin.commands.run('view.reset-layout', {}, { origin: 'person' });
+    expect(r).toMatchObject({ ok: true, message: labels.layoutResetMessage });
+    expect(shell.hiddenViews.value).not.toContain('core.tab.snapshots');
+    // the person's reset is one layout step back (ui shell §2, Resets)
+    expect(shell.undoLayout()).toBe(true);
+    expect(shell.hiddenViews.value).toContain('core.tab.snapshots');
+    // nothing to go back to: refused with its reason, the command's `when`
+    expect(plugin.commands.get('view.back')!.when?.({} as never)).toBe(labels.noBack);
+  });
+
   it('F-SHELL-6: every side panel docks as Scene does: on the rail while open, another panel over it keeps it, ✕ back', async () => {
     const m = await mountViewer(plugin);
     close = m.close;

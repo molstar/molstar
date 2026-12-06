@@ -9,8 +9,14 @@
 // mounts them on its plugin as an extension (`viewer`) when it is created and removes them with it; a headless plugin
 // has none. Effect `view`: never an undo step.
 
-import { codedError, type StructCommand, type StructExtension } from '@molstar/struct-plugin';
+import {
+  codedError,
+  type StructCommand,
+  type StructCommandContext,
+  type StructExtension,
+} from '@molstar/struct-plugin';
 import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
+import { shellCommands } from '@molstar/ui/shell/shell-commands';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { UiTheme } from './spec.js';
 import type { ViewerXr } from './xr.js';
@@ -81,8 +87,8 @@ export interface ViewCommandHost {
   isPane(id: string): boolean;
   popOut(id: string): void;
   dock(id: string): void;
-  /** The default layout, the panes' kept places forgotten. */
-  resetLayout(): void;
+  /** The panes' kept places forgotten (a reset of the layout: each opens at the spec's place again). */
+  forgetPlaces(): void;
   nextTheme(): Promise<UiTheme>;
   /** Shows or hides the legends (toggles without `show`); whether they show now. */
   legends(show?: boolean): Promise<boolean>;
@@ -128,6 +134,21 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
     return id;
   };
   const cmd = <P extends object>(c: StructCommand<P>) => c as unknown as StructCommand;
+  // the shell's own commands where they are the viewer's (ui shell §3.9): its titles, icons and rules, in the viewer's
+  // category, `view` runs; `before` runs first (the viewer's part of it)
+  const shared = new Map(shellCommands<StructCommandContext>(shell).map((c) => [c.id, c]));
+  const fromShell = (id: string, before?: () => void): StructCommand => {
+    const { view: _, dryRun: __, effect: ___, run, ...c } = shared.get(id)!;
+    return {
+      ...c,
+      category: Category,
+      effect: 'view',
+      async run(args, ctx, signal, options) {
+        before?.();
+        return run(args as Readonly<Record<string, unknown>>, ctx, signal, options);
+      },
+    };
+  };
   return [
     cmd<{ view: string; section?: string; context?: object }>({
       id: 'view.open',
@@ -199,18 +220,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         return {};
       },
     }),
-    {
-      id: 'view.back',
-      title: t.backTitle,
-      category: Category,
-      effect: 'view',
-      icon: 'chevron-left',
-      when: () => (shell.backTarget(shell.card.value) ? true : t.noBack),
-      async run() {
-        shell.back();
-        return {};
-      },
-    },
+    fromShell('view.back'),
     cmd<{ pane: string }>({
       id: 'view.close',
       title: 'Close a view',
@@ -265,17 +275,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         return {};
       },
     }),
-    {
-      id: 'view.reset-layout',
-      title: t.resetLayoutTitle,
-      category: Category,
-      effect: 'view',
-      icon: 'list-restart',
-      async run() {
-        host.resetLayout();
-        return { message: t.layoutResetMessage };
-      },
-    },
+    // the shell's default, undoable by the shell's layout undo; the panes' kept places forgotten with it
+    fromShell('view.reset-layout', () => host.forgetPlaces()),
     cmd<{ on?: boolean }>({
       id: 'view.show-tabs',
       title: t.toggleRailTitle,

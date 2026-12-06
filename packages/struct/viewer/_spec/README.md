@@ -135,10 +135,13 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.set-layout`, `view.xr`,
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
-  `viewerSpec.legends.show`); effect `view`, never a step). They are the page's: the viewer mounts them on its plugin as
-  the `viewer` extension and removes them with itself, so a headless plugin has none. A view is named by its part id or
-  its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`, one several parts end in
-  `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same.
+  `viewerSpec.legends.show`); effect `view`, never a step). `view.back` and `view.reset-layout` are the shell's own
+  (`shellCommands`, ui shell §3.9: their titles, icons and rules; a person's reset one step of the shell's layout undo,
+  the panes' kept places forgotten with it); `view.expand` and `view.fullscreen` stay the viewer's while the shell's
+  take no `on`. They are the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them
+  with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an unknown
+  one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a
+  host's rail, a key and ours do the same.
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk

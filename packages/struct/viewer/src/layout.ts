@@ -123,10 +123,9 @@ export class LayoutKeeper {
     else this.#shell.show(id);
   }
 
-  /** Reset layout: every pane's kept place forgotten (each opens at the spec's place again), the shell's default. */
-  reset(): void {
+  /** Every pane's kept place forgotten (each opens at the spec's place again): a reset of the layout (`view.reset-layout`). */
+  forget(): void {
     this.#panes.clear();
-    this.#shell.resetLayout();
     this.#changed();
   }
 

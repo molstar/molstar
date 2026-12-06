@@ -428,7 +428,7 @@ export async function createStructViewer(
         isPane: (id) => panes.isPane(id),
         popOut: (id) => panes.popOut(id),
         dock: (id) => panes.dock(id),
-        resetLayout: () => keeper.reset(),
+        forgetPlaces: () => keeper.forget(),
         async legends(show) {
           const next = show ?? !legendsOn.value;
           await setLegendsShown(plugin, next);
