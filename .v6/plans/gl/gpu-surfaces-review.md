@@ -2,51 +2,52 @@
 
 ## Status
 
-- **Current**: all done; after them the spherical harmonics' degree from the device: the fit's layout in a neutral
-  module (`compute/blob-sh-layout.ts`), `getBlobShMaxDegree` from `ComputeContext.maxWorkgroupStorageSize` (8 in
-  32 KiB, 10 in 48 KiB), kernels compiled per degree past 6 registered with the others (the default ones' WGSL
-  unchanged); 1cbs at degree 8 as the CPU's on Dawn. Measured on Dawn (its adapter's 32 KiB: degree 8), 4v6x as one
-  surface, after the first: ellipsoids and degree 2 about 3 ms, 4 15 ms, 6 45 ms, 7 85 ms, 8 160 ms (about twice a
-  degree past 6); 3j3q as one surface: ellipsoids 35 ms, degree 2 50 ms, 4 93 ms, 6 345 ms, 8 past the device's brick
-  slots (its blobs' reach larger: the CPU's then, by the limit error). Not taken: kernels compiled for each degree up
-  to 6 (degree 2 and 4 as fast as with the default ones, only their compiles added), a smaller tile for degree 9 in
-  32 KiB (twice degree 8's time, its grids past the slots sooner).
-  9: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
-  (`getBlobShFitLayout`, `BlobShFitMaxDegree`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7
-  past 16,384); the blob surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not
-  measured as a cost). 8: a plain unstrided field (floodfilled, a custom `get`) read through `get` directly again
-  (`getRow`, `interpolate`), `value` / `load` for bricked fields only; a 160³ gyroid through a custom `get` (ms, the
-  base / before / now): 200 / 248 / 205, with ids 199 / 255 / 211; a banded 10k-atom surface 368 / 364, the same mesh.
-  7: the covered intervals merged as they are found (`insertSegment`: a
-  sorted insert, merged with its neighbours), not sorted and folded per circle; the arcs' and points' indices in
-  `Int32Array`s, their angles and directions kept in f64 (32 and 40 B, was 48 and 64; f32 angles would change the
-  field). The field bit-identical. A 20k-atom globule (ms, the sampled field at 36 / the exact before / now): probe 1.4
-  at 8: 986 / 1282 / 1187; at 3: 1123 / 1506 / 1427; at 1.3: 1869 / 2144 / 2036; at 0.5: 3855 / 5198 / 5021; probe 0
-  at 1: 640 / 338 / 331; probe 5 at 1: 17020 / 14313 / 12132. What remains at coarse resolutions is the circles' exact
-  classification; at fine ones `scatterArc` (3.1 s at 0.5): the cost of the exact field. A
-  field kept whole on the CPU (the Gaussian density, a floodfilled molecular surface) at most 1e8 cells
-  (`getDenseFieldResolution`, at any quality): a sparse structure's box at auto quality's resolution no longer takes
-  GBs; the GPU Gaussian textures stay bounded by the device's limits. 6: a units, complex or particles visual disposes a geometry made after its `destroy`;
-  `UnitsRepresentation.destroy` during an update destroys the visuals it places afterwards and ends it before merging
-  again; a merged visual destroyed during its update resets once the update ends (its segments then the update's, each
-  disposed once). Tested by geometries held past the destroy, per group and merged. 1: a field still incomplete
-  after the extractions again reported on its own
-  (`reportIncompleteSurface`'s `inputIncomplete`), no unfit marking (the next update sizes the field by its needs). 5:
-  the GPU field skips a blob with a zero semi-axis (ellipsoids: the CPU's triangles exactly) or a zero radius
-  (spherical harmonics); spherical harmonics of radii 0 a few triangles apart from the CPU's (1cbs: 3068 against
+- **Current**: all done. From the review of the GPU surfaces (the exact molecular surface, sparse band grids,
+  isosurface wireframes, blob surfaces on WebGPU), after the merge: no wrong geometry or holes found; failure handling,
+  memory and CPU performance. Each item was checked against the code; corrections to the review are noted. Paths are
+  relative to `packages/graphics/src` unless they start with `packages/`.
+- **1**: a field still incomplete after the extractions again reported on its own (`reportIncompleteSurface`'s
+  `inputIncomplete`), no unfit marking (the next update sizes the field by its needs).
+- **2**: a representation checks its visuals' choice again once an update settles or fails (`selectVisual`),
+  recreating a visual once as the other variant; `gpuUnfit` keeps the element count that failed.
+- **3**: the margin's atom radius and `radiusOffset` times `min(2, sqrt(1 + ln 8 / smoothness))`; a 6000-atom ball at
+  `blobSize` 8 to 30, `radiusOffset` 0 to 10, `smoothness` 1 to 3 inside by 0.85 Å or more.
+- **4**: the clustering's buffers released once idle (`ScratchIdleMs`), a fallback reason and the stacks' chunks by
+  their size (`getBlobClusteringBytes`), the first grid checked again with the gathered radii, a surface past the
+  limits marked unfit (`BlobSurfaceGpuLimitError`) and recreated as the CPU's.
+- **5**: the GPU field skips a blob with a zero semi-axis (ellipsoids: the CPU's triangles exactly) or a zero radius
+  (spherical harmonics). Spherical harmonics of radii 0 a few triangles apart from the CPU's (1cbs: 3068 against
   3000): the CPU's radius table (`buildRadiusLUT`, rows by the blob's reach in cells, 9 at the smallest), not the GPU
   (its radius from the coefficients per cell): the table at 30 rows 3056, at 120 and 480 3060, the rest the CPU's
-  `fastAcos` / `fastAtan2`; radii near the `1e-3` clamp make `q` steep. Kept: the table's size is the CPU's speed. 2: a representation checks its visuals' choice again once an update settles or
-  fails (`selectVisual`), recreating a visual once as the other variant; `gpuUnfit` keeps the element count that
-  failed. 3: the margin's atom radius and `radiusOffset` times `min(2, sqrt(1 + ln 8 / smoothness))`; a 6000-atom ball
-  at `blobSize` 8 to 30, `radiusOffset` 0 to 10, `smoothness` 1 to 3 inside by 0.85 Å or more. 4: the clustering's
-  buffers released once idle (`ScratchIdleMs`), a fallback reason and the stacks' chunks by their size
-  (`getBlobClusteringBytes`), the first grid checked again with the gathered radii, a surface past the limits marked
-  unfit (`BlobSurfaceGpuLimitError`) and recreated as the CPU's. From the review of the GPU surfaces (the exact
-  molecular surface, sparse band grids, isosurface wireframes, blob surfaces on WebGPU), after the merge: no wrong
-  geometry or holes found; failure handling, memory and CPU performance. Each item was checked against the code;
-  corrections to the review are noted. Paths are relative to `packages/graphics/src` unless they start with
-  `packages/`.
+  `fastAcos` / `fastAtan2`; radii near the `1e-3` clamp make `q` steep. Kept: the table's size is the CPU's speed.
+- **6**: a units, complex or particles visual disposes a geometry made after its `destroy`;
+  `UnitsRepresentation.destroy` during an update destroys the visuals it places afterwards and ends it before merging
+  again; a merged visual destroyed during its update resets once the update ends (its segments then the update's, each
+  disposed once). Tested by geometries held past the destroy, per group and merged.
+- **7**: the covered intervals merged as they are found (`insertSegment`: a sorted insert, merged with its
+  neighbours), not sorted and folded per circle; the arcs' and points' indices in `Int32Array`s, their angles and
+  directions kept in f64 (32 and 40 B, was 48 and 64; f32 angles would change the field). The field bit-identical. A
+  20k-atom globule (ms, the sampled field at 36 / the exact before / now): probe 1.4 at 8: 986 / 1282 / 1187; at 3:
+  1123 / 1506 / 1427; at 1.3: 1869 / 2144 / 2036; at 0.5: 3855 / 5198 / 5021; probe 0 at 1: 640 / 338 / 331; probe 5
+  at 1: 17020 / 14313 / 12132. What remains at coarse resolutions is the circles' exact classification; at fine ones
+  `scatterArc` (3.1 s at 0.5): the cost of the exact field. A field kept whole on the CPU (the Gaussian density, a
+  floodfilled molecular surface) at most 1e8 cells (`getDenseFieldResolution`, at any quality): a sparse structure's
+  box at auto quality's resolution no longer takes GBs; the GPU Gaussian textures stay bounded by the device's limits.
+- **8**: a plain unstrided field (floodfilled, a custom `get`) read through `get` directly again (`getRow`,
+  `interpolate`), `value` / `load` for bricked fields only; a 160³ gyroid through a custom `get` (ms, the base / before
+  / now): 200 / 248 / 205, with ids 199 / 255 / 211; a banded 10k-atom surface 368 / 364, the same mesh.
+- **9**: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
+  (`getBlobShFitLayout`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7 past 16,384); the blob
+  surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not measured as a cost).
+- **After them, the spherical harmonics' degree from the device**: the fit's layout in a neutral module
+  (`compute/blob-sh-layout.ts`), `getBlobShMaxDegree` from `ComputeContext.maxWorkgroupStorageSize` (8 in 32 KiB, 10
+  in 48 KiB), kernels compiled per degree past 6 registered with the others (the default ones' WGSL unchanged); 1cbs
+  at degree 8 as the CPU's on Dawn. Measured on Dawn (its adapter's 32 KiB: degree 8), 4v6x as one surface, after the
+  first: ellipsoids and degree 2 about 3 ms, 4 15 ms, 6 45 ms, 7 85 ms, 8 160 ms (about twice a degree past 6); 3j3q
+  as one surface: ellipsoids 35 ms, degree 2 50 ms, 4 93 ms, 6 345 ms, 8 past the device's brick slots (its blobs'
+  reach larger: the CPU's then, by the limit error). Not taken: kernels compiled for each degree up to 6 (degree 2 and
+  4 as fast as with the default ones, only their compiles added), a smaller tile for degree 9 in 32 KiB (twice degree
+  8's time, its grids past the slots sooner).
 
 ## 1. An incomplete input field drawn silently
 
