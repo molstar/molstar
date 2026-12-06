@@ -45,6 +45,11 @@ stories (Tree/Selection, Status/Selection bar, Command menu/Find, Breadcrumb, Co
 
 ## Answered
 
+2026-12-06, the authors: "ok". All seven as recommended: the shared bar's gaps fixed in the package, then Struct\*'s bar
+on it (1, 2); the shared field rule keeps Mod+Shift+V, then Struct\* takes it (3); nine rows in the atom menu (4); one
+menu a page and the canvas's own gestures as built (5, 6); the look items fixed (7). Reported with the answer: with a
+range selected, the atom menu's Color… and Show as… act on the one residue under the pointer, not the selection.
+
 ## Then
 
 FIXES (the answers' items), the novice pass, the measurements, FINALIZE.

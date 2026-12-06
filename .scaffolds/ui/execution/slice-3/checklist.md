@@ -18,7 +18,7 @@
 - [x] **CARRIED** (`briefs/carried.md`, fast) a band dragged by its title; a guide over the stage's tool button at 800 px (`b8e550ea9`; a band has no title, so by its fold)
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer, keys and touch)
+- [x] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer, keys and touch) (agreed 2026-12-06 as recommended, the authors: "ok"; `gate-2.md`)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell view and commands alone (bounds set at the first drawing lane's merge), a selection's extend, a keydown with contexts
