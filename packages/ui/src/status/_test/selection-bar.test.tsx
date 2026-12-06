@@ -455,7 +455,12 @@ describe('SelectionBar', () => {
   it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
     const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/selection-bar.module.css.ts'));
     try {
-      const act = (id: string, label: string, icon?: string): CommandItem => ({ id, label, ...(icon ? { icon } : {}), run: () => {} });
+      const act = (id: string, label: string, icon?: string): CommandItem => ({
+        id,
+        label,
+        ...(icon ? { icon } : {}),
+        run: () => {},
+      });
       const { host } = mount(() => (
         <SelectionBar
           count={new State(2)}

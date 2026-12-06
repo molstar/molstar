@@ -87,7 +87,9 @@ describe('StatusLine', () => {
   });
 
   it('the toast and the selection bar’s Restore: the time a ring around the first action, held while hovered; no bar', () => {
-    const removeSheet = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'));
+    const removeSheet = applyGeneratedSheet(
+      path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'),
+    );
     const status = new StatusModel({ fadeMs: 1000 });
     const held: boolean[] = [];
     const host = mount(() => (

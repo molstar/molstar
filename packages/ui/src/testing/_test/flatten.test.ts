@@ -43,15 +43,21 @@ describe('flattenSheet', () => {
   });
 
   it('unwraps layers, whose rules jsdom does not apply, and drops a layer-order statement', () => {
-    expect(squash(flattenSheet('@layer x, y; @layer x { .a { top: 0; & .b { left: 0; } } } @layer y { .c { top: 1; } }'))).toBe(
-      '.a {top: 0;} .a .b {left: 0;} .c {top: 1;}',
-    );
+    expect(
+      squash(flattenSheet('@layer x, y; @layer x { .a { top: 0; & .b { left: 0; } } } @layer y { .c { top: 1; } }')),
+    ).toBe('.a {top: 0;} .a .b {left: 0;} .c {top: 1;}');
   });
 
   it('keeps an at-rule around the rules it holds, and a nested one around the rule it sits in', () => {
     expect(
-      squash(flattenSheet('@media (min-width: 1px) { .a { top: 0; } } .b { top: 1; @media (hover: hover) { top: 2; &:hover { top: 3; } } }')),
-    ).toBe('@media (min-width: 1px) { .a {top: 0;} } .b {top: 1;} @media (hover: hover) { .b {top: 2;} .b:hover {top: 3;} }');
+      squash(
+        flattenSheet(
+          '@media (min-width: 1px) { .a { top: 0; } } .b { top: 1; @media (hover: hover) { top: 2; &:hover { top: 3; } } }',
+        ),
+      ),
+    ).toBe(
+      '@media (min-width: 1px) { .a {top: 0;} } .b {top: 1;} @media (hover: hover) { .b {top: 2;} .b:hover {top: 3;} }',
+    );
   });
 
   it('leaves keyframes and their steps as they are', () => {

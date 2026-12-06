@@ -61,7 +61,10 @@ if (typeof HTMLStyleElement !== 'undefined') {
       enumerable: own.enumerable,
       get: own.get,
       set(this: HTMLStyleElement, value: string | null) {
-        own.set!.call(this, typeof value === 'string' && value.startsWith('@layer msui.reset') ? flattenSheet(value) : value);
+        own.set!.call(
+          this,
+          typeof value === 'string' && value.startsWith('@layer msui.reset') ? flattenSheet(value) : value,
+        );
       },
     });
   }

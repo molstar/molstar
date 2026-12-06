@@ -32,7 +32,9 @@ describe('the registry’s sheet in jsdom', () => {
     host.append(flash);
     document.body.append(host);
     // the rule `[data-flash="often"] > &`, nested in the flash's own: it selects the flash in this host
-    const selecting = rules().filter((r) => r.selectorText.startsWith('[data-flash="often"]') && flash.matches(r.selectorText));
+    const selecting = rules().filter(
+      (r) => r.selectorText.startsWith('[data-flash="often"]') && flash.matches(r.selectorText),
+    );
     expect(selecting).toHaveLength(1);
     expect(selecting[0].style.getPropertyValue('animation')).toContain('flash-often');
     expect(spy.mock.calls.map(String).filter((m) => m.includes('Could not parse CSS stylesheet'))).toEqual([]);
