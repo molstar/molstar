@@ -573,7 +573,8 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
 default taken), `knee` is new and `strength` goes to 5. The outlines', depth of field's and SSAO's sizes are in heights
 of the image too, their old values dropped and the defaults (master's look at 1080 pixels) taken: `OutlineParams.scale`
-(CSS pixels) is `width` (default 0.001, at most 0.005; at least a pixel, at most 33) and `threshold` (a depth step in
+(CSS pixels) is `width` (default 0.001, at most 0.01; drawn the odd number of pixels nearest it, 1 to 33: the old `scale`
+`s` was `2s − 1` pixels wide) and `threshold` (a depth step in
 CSS pixels' widths) is `depthGap` (the least depth step outlined, in heights of the image at its depth, default 0.015), `DofParams.blurSize` and
 `blurSpread` (taps in CSS pixels, their spacing) are `blurReach` (how far the blur reaches, default 0.004, at most
 0.15), `SsaoParams.blurKernelSize` (taps of the occlusion's texels) is `blurReach` (default 0.013, at most 32 of its

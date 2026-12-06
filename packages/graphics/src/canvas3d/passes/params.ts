@@ -157,10 +157,11 @@ export const MaxOutlineRadius = 16;
 
 /**
  * The outlines' width (`OutlineParams.width`, in heights of the frame `frameHeight`, device pixels) as the radius in
- * pixels the compose program widens their edges by: at least a pixel wide (0), at most `MaxOutlineRadius`
+ * pixels the compose program widens their 1-pixel edges by: `2r + 1` pixels wide, the odd width nearest it (at least a
+ * pixel), at most `MaxOutlineRadius`
  */
 export function getOutlineRadius(width: number, frameHeight: number) {
-  return Math.min(MaxOutlineRadius, Math.max(1, Math.round(width * frameHeight)) - 1);
+  return Math.min(MaxOutlineRadius, Math.max(0, Math.round((width * frameHeight - 1) / 2)));
 }
 
 /** Depth of field's blur at most this many samples a side, a row's or column's `2n + 1`: its loops' bound */
@@ -249,11 +250,11 @@ export const OutlineParams = {
   // not master's `scale` (CSS pixels): a size of the image (graphics spec, effects.md §1)
   width: PD.Numeric(
     0.001,
-    { min: 0, max: 0.005, step: 0.0005 },
+    { min: 0, max: 0.01, step: 0.0005 },
     {
       description:
-        'Width of the outline in heights of the image (0.001: a pixel at 1080 pixels); at least a pixel, at most ' +
-        `${2 * MaxOutlineRadius + 1} pixels`,
+        'Width of the outline in heights of the image (0.001: a pixel at 1080 pixels), drawn the odd number of ' +
+        `pixels nearest it: at least one, at most ${2 * MaxOutlineRadius + 1}`,
     },
   ),
   // not master's `threshold` (CSS pixels' widths): a size of the image, the smallest gap outlined the same in any image

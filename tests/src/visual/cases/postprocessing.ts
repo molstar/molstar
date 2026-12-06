@@ -618,11 +618,11 @@ export const PostprocessingCases: VisualTestCase[] = [
     ...StereoCapture,
   },
   {
-    // 0.015 of 192 pixels: 3 pixels wide
-    ...pp('stereo/outline-thick', { outline: { name: 'on', params: { ...outline, width: 0.015 } } }),
+    // 0.026 of 192 pixels: 5 pixels wide
+    ...pp('stereo/outline-thick', { outline: { name: 'on', params: { ...outline, width: 0.026 } } }),
     canvasProps: {
       camera: { stereo: Stereo },
-      postprocessing: { outline: { name: 'on', params: { ...outline, width: 0.015 } } },
+      postprocessing: { outline: { name: 'on', params: { ...outline, width: 0.026 } } },
     },
     ...StereoCapture,
   },

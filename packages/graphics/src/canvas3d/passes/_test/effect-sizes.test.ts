@@ -24,9 +24,12 @@ describe('effect sizes in heights of the image', () => {
   it("outlines: a pixel wide at 1080 (master's scale 1), wider with the image, at least a pixel", () => {
     const { width } = PD.getDefaultValues(OutlineParams);
     expect(getOutlineRadius(width, 1080)).toBe(0);
-    // master's scale 1 at a pixel ratio of 2: radius 1
+    // 2.16 pixels: 3 wide, the nearest odd width (a pixel's edges widened by r a side: 2r + 1)
     expect(getOutlineRadius(width, 2160)).toBe(1);
-    expect(getOutlineRadius(width, 4320)).toBe(3);
+    // 4.32 pixels: 5 wide
+    expect(getOutlineRadius(width, 4320)).toBe(2);
+    expect(getOutlineRadius(3 / 1080, 1080)).toBe(1);
+    expect(getOutlineRadius(5 / 1080, 1080)).toBe(2);
     expect(getOutlineRadius(width, 200)).toBe(0);
     expect(getOutlineRadius(1, 100000)).toBe(MaxOutlineRadius);
   });

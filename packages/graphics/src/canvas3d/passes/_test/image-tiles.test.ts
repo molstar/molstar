@@ -267,7 +267,7 @@ describe('what tiles', () => {
         dof: { name: 'on', params: { blurReach: 0.004 } },
         occlusion: { name: 'on', params: { ...ssaoOn, radius: 5, blurReach: 0.04, resolutionScale: 0.5 } },
         shadow: { name: 'on', params: { maxDistance: 3 } },
-        outline: { name: 'on', params: { width: 0.003 } },
+        outline: { name: 'on', params: { width: 0.005 } },
         antialiasing: { name: 'fxaa', params: { iterations: 12 } },
         sharpening: { name: 'on', params: {} },
       },
