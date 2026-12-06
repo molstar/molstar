@@ -1,0 +1,14 @@
+# Fixes: slice-4's small findings
+
+## Open
+
+
+## Carried
+
+- From slice-3: the command menu's announcement test (`command-menu/_test/a11y.test.tsx`, "says what a search found")
+  waits 0.8 s on real time: CARRIED, fake timers.
+- From slice-3: app words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues",
+  `Cancel Loading 1tqn`): WORDS.
+- From slice-2 and slice-3: the allocation guard exiting 0 on a row moved within its tolerance: Gate 0 question 7.
+
+## Fixed

@@ -17,7 +17,7 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Open
 
-- `slice-4` (components): its plan to draft.
+- `slice-4` (components): its plan drafted, Gate 0 asked (`execution/slice-4/`).
 
 `foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)); `slice-1` closed
 2026-12-06 ([its record](records/slice-1/2026-12-06-the-layout.md)); `slice-2` closed 2026-12-06
@@ -26,4 +26,4 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Next
 
-slice-4 (components): its plan, then its Gate 0.
+slice-4's Gate 0, then its lanes.
