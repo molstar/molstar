@@ -2,6 +2,9 @@
 
 ## Open
 
+- An opened row's chevron in `GroupedList` stays pointing to the side (`aria-expanded` true; played before GATE 1): FIXES.
+- The legend's story installs no tooltip layer, so a cut entry's whole text cannot be seen there (played before GATE 1):
+  FIXES.
 - LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
   the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
 

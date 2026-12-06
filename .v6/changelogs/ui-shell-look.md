@@ -133,3 +133,6 @@
   a toolbar's captions, a selection bar's words; never over a native title, never twice. `Button`, `OverlayButton` and
   `ActionToolbar` items pass `data-*` attributes; `Meter`; a toolbar button's badge sits on its icon, clear of its
   caption; `StepCard`'s `textSize`.
+- `GroupedList` (`components/list/grouped-list`): groups that fold under their heads (a label, a count), rows that open
+  a body in place (one at a time, or `openMany`), the selection grammar, virtualized with sticky heads and the tree's
+  keys; `listWindow` takes row offsets for rows of different heights.
