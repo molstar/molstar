@@ -6,8 +6,8 @@
 
 // The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
 // summary as a menu, Color, Show as, Hide, Clear), "Selection cleared" with Restore in its place after a clear (a toast,
-// its time held on hover and focus), the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry
-// runs its command; the views draw.
+// its time held on hover and focus), the tool's hint while a tool is on, the atom menu, the selection's menu on a thing in
+// it and the canvas menu. Every entry runs its command; the views draw.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -195,6 +195,83 @@ export class SelectionBarModel {
     ];
   }
 
+  /** Color…: a swatch per color, `representation.color` on the target (an atom's, the selection). */
+  #colorRow(target: TargetInput): ContextMenuItem {
+    return {
+      id: 'color',
+      label: 'Color…',
+      icon: 'palette',
+      items: LayerColors.map(([color, label]) => ({
+        id: `c${color}`,
+        label,
+        picture: { color: hex(color) },
+        run: () => void this.#run('representation.color', { target, color }),
+      })),
+      run() {},
+    };
+  }
+
+  /** Show as…: a row per representation type, `representation.set` on the target. */
+  #showAsRow(target: TargetInput): ContextMenuItem {
+    return {
+      id: 'show-as',
+      label: 'Show as…',
+      icon: 'shapes',
+      items: ShowTypes.map(([type, label]) => ({
+        id: type,
+        label,
+        run: () => void this.#run('representation.set', { target, type }),
+      })),
+      run() {},
+    };
+  }
+
+  /**
+   * Whether a thing (a pick's target) has atoms in the selection: a right-click on it opens the selection's menu
+   * (viewer › Selection › Menus). Any atom in common counts (a residue of a selected range, a selected atom's residue);
+   * a target that resolves to no structure (a volume's, a shape's) is not in it.
+   */
+  holds(target: Target): boolean {
+    const { plugin } = this.#host;
+    if (plugin.models.selection.summary.value.empty) return false;
+    try {
+      const both = plugin.targets.resolve({
+        ...(target.structures ? { structures: target.structures } : {}),
+        select: { combine: 'intersect', of: [target.select, { selection: true }] },
+      });
+      return both.count.atoms > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The selection in the bar's words ("3 residues"): the selection's menu's title. */
+  get label(): string {
+    return this.#host.plugin.models.selection.summary.value.label;
+  }
+
+  /**
+   * The selection's menu on a thing in it (viewer › Selection › Menus, context-menu §3 `inSelection`): every row acts on
+   * the set (`target: 'selection'`): Focus, Color…, Show as…, Hide, then the summary's rows after its Focus.
+   */
+  selectionMenu(): ContextMenuItem[] {
+    const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
+    const [focus, ...rest] = this.menu();
+    const rows: (ContextMenuItem | false)[] = [
+      focus,
+      has('representation.color') && this.#colorRow('selection'),
+      has('representation.set') && this.#showAsRow('selection'),
+      has('representation.hide') && {
+        id: 'hide',
+        label: 'Hide',
+        icon: 'eye-off',
+        run: () => void this.hide(),
+      },
+      ...rest,
+    ];
+    return rows.filter((r): r is ContextMenuItem => !!r);
+  }
+
   /**
    * The atom menu (right-click on an atom or residue, a long press on touch; ux-principles' matrix): Select, Add to
    * selection, Focus, Show surroundings, Color…, Show as…, Measure from here (its `atom`: the pick at the measure
@@ -224,29 +301,8 @@ export class SelectionBarModel {
         icon: 'locate',
         run: run('focus.set', { target, frame: false }),
       },
-      has('representation.color') && {
-        id: 'color',
-        label: 'Color…',
-        icon: 'palette',
-        items: LayerColors.map(([color, label]) => ({
-          id: `c${color}`,
-          label,
-          picture: { color: hex(color) },
-          run: run('representation.color', { target, color }),
-        })),
-        run() {},
-      },
-      has('representation.set') && {
-        id: 'show-as',
-        label: 'Show as…',
-        icon: 'shapes',
-        items: ShowTypes.map(([type, label]) => ({
-          id: type,
-          label,
-          run: run('representation.set', { target, type }),
-        })),
-        run() {},
-      },
+      has('representation.color') && this.#colorRow(target),
+      has('representation.set') && this.#showAsRow(target),
       has('tool.set') &&
         has('measurement.start') &&
         atom !== undefined && {

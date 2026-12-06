@@ -10,7 +10,7 @@
 // bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
 // gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's
 // right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
-// label) or the canvas menu. The menus are routes by kind on ui's `ContextMenus` (context-menu §3): `atom`, `canvas`
+// label), the selection's menu on a thing in the selection, or the canvas menu. The menus are routes by kind on ui's `ContextMenus` (context-menu §3): `atom`, `canvas`
 // and `selection` (the bar's), each its `SelectionBarModel` rows. All state is `SelectionBarModel`'s.
 
 import { derive } from '@molstar/core/reactive';
@@ -125,12 +125,17 @@ const SelectionTarget: StageMenuTarget = { kind: 'selection' };
 
 /**
  * The stage's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's menu.
- * No row is cut under More…: the atom menu's nine rows and an extension's after them show as they did (the cut is a
- * GATE question, not this move's). A selected thing's menu is its own (no `inSelection`): as before, a right-click on a
- * selected atom opens the atom menu.
+ * A right-click on a thing in the selection (`inSelection`: `SelectionBarModel.holds`) opens the selection's menu, titled
+ * in the bar's words, its rows on the set (`selectionMenu`); the bar's summary menu is the same route on the selection
+ * itself (`menu`: its Color, Show as and Hide are the bar's buttons). No row is cut under More….
  */
 export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
-  const menus = new ContextMenus<StageMenuTarget>({ kindOf: (t) => t.kind, mostRows: Number.POSITIVE_INFINITY });
+  const menus = new ContextMenus<StageMenuTarget>({
+    kindOf: (t) => t.kind,
+    inSelection: (t) => t.kind === 'atom' && model.holds(t.target),
+    selectionKind: 'selection',
+    mostRows: Number.POSITIVE_INFINITY,
+  });
   menus.route('atom', {
     rows: (t) =>
       t.kind === 'atom'
@@ -139,7 +144,10 @@ export function stageMenus(model: SelectionBarModel, copy?: (text: string) => vo
     title: (t) => (t.kind === 'atom' ? t.label : undefined),
   });
   menus.route('canvas', { rows: () => model.canvasMenu() });
-  menus.route('selection', { rows: () => model.menu() });
+  menus.route('selection', {
+    rows: (t) => (t.kind === 'selection' ? model.menu() : model.selectionMenu()),
+    title: (t) => (t.kind === 'atom' ? model.label : undefined),
+  });
   return menus;
 }
 
