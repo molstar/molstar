@@ -19,7 +19,7 @@
 - [x] **CARRIED** (`briefs/carried.md`, fast) C9 reproduced first; the announcement test on fake timers (`69a427462`)
 
 <!-- Stage 4: the words -->
-- [ ] **WORDS** (`briefs/words.md`, fast) C14 the specs' examples generic; the status line's app words
+- [x] **WORDS** (`briefs/words.md`, fast) C14 the specs' examples generic; the status line's app words (`8d3803f19`)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)

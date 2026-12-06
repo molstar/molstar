@@ -8,11 +8,11 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## In progress
 
-- Stages 2 and 3 merged: TREE, PLAYBACK, FORMS; DOM, CARRIED.
+- Stages 2–4 merged: TREE, PLAYBACK, FORMS; DOM, CARRIED; WORDS.
 
 ## Next
 
-1. WORDS's brief and lane (stage 4); then GATE 2.
+1. The play in the stories and Struct\*'s viewer; GATE 2's sheet.
 
 ## Blockers and open questions
 
