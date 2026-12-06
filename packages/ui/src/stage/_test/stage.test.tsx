@@ -10,8 +10,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
-import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axeViolations } from '../../testing/axe.js';
 import { type Child, DomHost, flush, render, ViewScope } from '../../dom/index.js';
 import { fakeContext, stubPath2D } from '../../components/logo/_test/fake-canvas.js';
 import { classes } from '../_generated/stage.module.css.js';
@@ -474,32 +474,17 @@ beforeEach(() => {
 // axe over the stage's states: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no
 // painted colors) and the page-level rules (the stage is mounted in a bare container).
 const Off = [
-  'color-contrast',
   'color-contrast-enhanced',
-  'target-size',
   'scrollable-region-focusable',
   'document-title',
   'html-has-lang',
   'html-lang-valid',
   'landmark-one-main',
   'page-has-heading-one',
-  'region',
   'bypass',
 ];
 
-async function violations(root: Element): Promise<string> {
-  const rules: axe.RuleObject = {};
-  for (const id of Off) rules[id] = { enabled: false };
-  const r = await axe.run(root, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-    rules,
-    iframes: false,
-    resultTypes: ['violations'],
-  });
-  return r.violations
-    .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html.slice(0, 140)}`).join('\n')}`)
-    .join('\n');
-}
+const violations = (root: Element) => axeViolations(root, Off);
 
 describe('the stage is accessible (axe)', () => {
   const tools = () => (

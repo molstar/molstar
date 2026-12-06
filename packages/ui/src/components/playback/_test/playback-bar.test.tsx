@@ -289,6 +289,9 @@ describe('the playback bar', () => {
     const m = mount(() => <PlaybackBar sequence={{ ...s.sequence, titles }} label="Story" />);
     const position = m.container.querySelector<HTMLButtonElement>('button[data-position-list]')!;
     expect(position.textContent).toBe('3 / 48');
+    // its name holds the words it shows, then what a press does (styles §10, a name holds the visible words)
+    expect(position.getAttribute('aria-label')).toBe('3 / 48, Step 3: go to a step');
+    expect(await axeViolations(m.container)).toBe('');
     expect(position.getAttribute('aria-expanded')).toBe('false');
     position.click();
     flush();

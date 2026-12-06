@@ -18,6 +18,7 @@ import { Markdown } from '../markdown/markdown.js';
 import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
+import { captionName } from '../toolbar/caption-name.js';
 import { classes } from './_generated/playback.module.css.js';
 import {
   type ClipModel,
@@ -194,6 +195,9 @@ function StepperBar(props: {
     position?.focus();
   };
   const several = derive(model.count, (c) => c > 1);
+  const shown = derive([model.index, model.count], (i, c) => `${i < 0 ? '–' : i + 1} / ${c}`);
+  // the position's name: the words it shows, then the step (styles §10, a name holds the visible words)
+  const named = derive([label, model.title, shown], (l, t, p) => captionName(labels.stepPosition(l, t), p).name);
   return (
     <>
       <div class={classes.bar} role="group" aria-label={label}>
@@ -215,14 +219,14 @@ function StepperBar(props: {
                     type="button"
                     class={classes.position}
                     aria-expanded={listOpen}
-                    aria-label={derive([label, model.title], labels.stepPosition)}
+                    aria-label={named}
                     data-tip={derive([label, model.title], (l, t) => t ?? labels.noStep(l))}
                     ref={(el: HTMLElement) => {
                       position = el;
                     }}
                     onClick={() => listOpen.set(!listOpen.value)}
                   >
-                    {derive([model.index, model.count], (i, c) => `${i < 0 ? '–' : i + 1} / ${c}`)}
+                    {shown}
                   </button>
                 )}
               </Show>
@@ -592,7 +596,8 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
       variant="ghost"
       class={classes.barPosition}
       aria-expanded={open}
-      aria-label={derive(tip, (t) => labels.goToStep(t))}
+      // the words it shows, then what a press does (styles §10, a name holds the visible words)
+      aria-label={derive([tip, position], (t, p) => captionName(labels.goToStep(t), p).name)}
       title={tip}
       onClick={() => open.set(!open.value)}
     >

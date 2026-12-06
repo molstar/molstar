@@ -186,6 +186,8 @@ its sections (`dom §2.2`). The code is the truth for how.
   (`keepFocus` for an item in a roving group); never the page. Its test reads `document.activeElement` after a keyboard
   press. Why: a selection bar's and a status line's ✕, two notices' Dismiss, a list's Remove and a breadcrumb step each
   left the focus on `body`, where the app's keys go unheard.
+- **A name holds the visible words** (WCAG 2.5.3): a control's accessible name holds the words it shows, first; the
+  rule, its check (`axeViolations`' `label-content-name-mismatch`) and its exceptions are styles §10's.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `itemControls: 'out'` takes the controls inside an item out of the Tab order; `keepFocus` gives
