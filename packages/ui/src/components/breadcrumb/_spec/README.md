@@ -13,11 +13,13 @@ a document). Code comments cite its sections (`breadcrumb §1`).
   calls the app's `go(step)`; the last is the current one (`aria-current="page"`, the text's ink; the others muted). A
   chevron between steps, hidden from readers. Buttons a row high (24 px, `--msui-row`). Why the app's `go`: where a step
   leads (a pick at that depth, a place) is the app's; the breadcrumb only says which was pressed.
-- **One line that cuts**: it never wraps (`overflow: clip`). A step's label is cut with an ellipsis and is whole on
-  hover (`data-tip`). When the line does not fit, steps are hidden from the middle behind an ellipsis button (`…`, named
-  `labels.more(n)`, the hidden labels on hover) whose menu (`openContextMenu`) lists them; a pick there calls `go`. The
-  first and the last steps always show. Why the middle: the root says where the path starts and the last where it is;
-  the steps between are what a person needs least at a glance.
+- **One line that cuts**: it never wraps (`overflow: clip`). A step keeps its width (`flex: none`), so the line
+  overflows and the overflow is what cuts it; only the last step shrinks, its label cut with an ellipsis; every label is
+  whole on hover (`data-tip`). Why: steps that shrank on their own read "…" each before any was hidden. When the line
+  does not fit, steps are hidden from the middle behind an ellipsis button (`…`, named `labels.more(n)`, the hidden
+  labels on hover) whose menu (`openContextMenu`) lists them; a pick there calls `go`. The first and the last steps
+  always show. Why the middle: the root says where the path starts and the last where it is; the steps between are what
+  a person needs least at a glance.
 - **Words** through `labels` (`BreadcrumbLabels`: `path`, the nav's name; `more(n)`), `DefaultBreadcrumbLabels` English.
 
 ## 2. Fitting

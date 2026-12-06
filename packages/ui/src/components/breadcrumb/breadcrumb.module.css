@@ -18,11 +18,12 @@
   white-space: nowrap;
 }
 
+/* A step keeps its width: the line overflows, and the overflow is what cuts it from the middle (breadcrumb §2); a
+   step that shrank on its own would read "…" before any step was hidden. */
 .step {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
-  min-width: 0;
   height: var(--msui-row);
   padding: 0 var(--msui-space-1);
   border: 0;
@@ -48,6 +49,12 @@
   &[aria-current] {
     color: var(--msui-text);
   }
+}
+
+/* The last step alone may shrink, its label cut (what is left when every middle step is hidden). */
+.step:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* The ellipsis: never shrinks. */

@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
@@ -131,5 +133,20 @@ describe('Breadcrumb', () => {
     expect(host.querySelector('nav [aria-current]')?.textContent).toBe('material-shaders.ts');
     await key('ArrowDown');
     expect(steps().at(-1)).toBe('function compileShader');
+  });
+
+  it('a step never shrinks (the overflow cuts the line), the last alone may', () => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../breadcrumb.module.css'), 'utf8');
+    // a selector's own top-level rule, its nested rules left out
+    const rule = (sel: string) => {
+      const at = css.indexOf(`\n${sel} {`);
+      const body = at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
+      return body.replace(/\n {2}[&.[][^{]*\{[^}]*\}/g, '');
+    };
+    expect(rule('.step')).toMatch(/\n {2}flex: none;/);
+    expect(rule('.step')).not.toMatch(/min-width: 0/);
+    expect(rule('.step:last-child')).toMatch(/flex: 0 1 auto;/);
+    expect(rule('.step:last-child')).toMatch(/min-width: 0;/);
+    expect(rule('.more')).toMatch(/flex: none;/);
   });
 });

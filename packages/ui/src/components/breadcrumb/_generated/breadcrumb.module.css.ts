@@ -29,7 +29,6 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
 }
 
 .msui-breadcrumb-step {
-  min-width: 0;
   height: var(--msui-row);
   padding: 0 var(--msui-space-1);
   border-radius: var(--msui-radius-md);
@@ -40,7 +39,7 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
   cursor: pointer;
   background: none;
   border: 0;
-  flex: 0 auto;
+  flex: none;
   align-items: center;
   display: inline-flex;
 
@@ -57,6 +56,11 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
   &[aria-current] {
     color: var(--msui-text);
   }
+}
+
+.msui-breadcrumb-step:last-child {
+  flex: 0 auto;
+  min-width: 0;
 }
 
 .msui-breadcrumb-more {
