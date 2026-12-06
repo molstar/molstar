@@ -156,3 +156,5 @@
 - A hidden legend entry reads muted; `GroupedList`'s chevron turns by its own row; a narrow `Segmented` strip stays
   inside its box while its select loads; a tree keeps the focus on rows a fold moves back; `ToolbarItem.captionWhole`
   keeps a caption whole, wrapping in a narrow slot. Struct\*: the unknown-hosts prompt's Allow once caption is never cut.
+- Struct\*: the inspector's quick section shows a type's rows as it has them after a type picked before it loaded, so an
+  undo back to it no longer changes them; the hosts prompt's Allow once is named by its caption once.
