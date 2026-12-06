@@ -124,6 +124,17 @@ describe('PickPath', () => {
     expect(p.level).toBe('file');
   });
 
+  it('an explicit step: an integer clamped into the path; a non-integer refused, the pick unchanged', () => {
+    const p = new PickPath({ levels: Levels });
+    p.pick(path, { at: 9 });
+    expect(p.at).toBe(3);
+    p.pick(path, { at: -2 });
+    expect(p.at).toBe(0);
+    expect(() => p.pick(path, { at: Number.NaN })).toThrow(/at/);
+    expect(() => p.pick(path, { at: 1.5 })).toThrow(/at/);
+    expect(p.at).toBe(0);
+  });
+
   it('tells its value on each move, and never writes a selection (it holds none)', () => {
     const p = new PickPath({ levels: Levels });
     const seen: number[] = [];

@@ -50,8 +50,11 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   level the next pick lands on, within the levels. Why: Blender's and Figma's selection depth; depth by repeated clicks
   was slow and could not go back up.
 - **`pick(steps, { at?, metric? })`** lands on `at` if given, else on `auto(metric)`'s level for a measure, else on the
-  current level; a path not that deep lands on its deepest step above it. The level becomes the step's, so the next pick
-  lands at the depth the person left. `clear()` drops the pick and keeps the level.
+  current level; a path not that deep lands on its deepest step above it. An explicit `at` is an integer, clamped into
+  the path (past the end, the last step; below zero, the root); a non-integer (`NaN`, 1.5) is refused with an error and
+  the pick is unchanged. Why: a step index off by one from a shorter path is ordinary, a `NaN` is a bug to surface. The
+  level becomes the step's, so the next pick lands at the depth the person left. `clear()` drops the pick and keeps the
+  level.
 - **It never writes a selection**: it holds none; `value` (a `ReadonlyState`, told on a pick, a clear, a move taken) is
   read by the app, which writes its selection from `step` through its own command. Why: one owner of the selection (§1).
 

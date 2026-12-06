@@ -71,14 +71,17 @@ export class PickPath<L> {
 
   /**
    * A pick: `steps` from the root, landing on `at` if given, else on the level `auto(metric)` gives for a `metric`,
-   * else on the current level; a path not that deep lands on its deepest step above it.
+   * else on the current level; a path not that deep lands on its deepest step above it. An integer `at` is clamped
+   * into the path; a non-integer throws.
    */
   pick(steps: readonly PickStep<L>[], options?: { at?: number; metric?: number }): void {
+    let at = options?.at;
+    // An integer is clamped into the path; anything else is a caller's error (selection §2).
+    if (at !== undefined && !Number.isInteger(at)) throw new Error(`PickPath: at ${at} is not an integer`);
     if (!steps.length) {
       this.clear();
       return;
     }
-    let at = options?.at;
     if (at === undefined) {
       // An `auto` level outside the levels is ignored: the current level stays (selection §2).
       const auto = options?.metric !== undefined && this.#auto ? this.#auto(options.metric) : undefined;
