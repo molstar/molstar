@@ -763,12 +763,14 @@ keeps its state (a canvas is not rebuilt).
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
   narrower shell, or a stored size, gives way the same, and what gave way comes back as the shell widens (and is what
   `save` writes); the person's resize is the size from then on. Why: a moment's narrow width (a page still laying out)
-  left a panel at its least size for good.
+  left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on its inner edge) is a
+  splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap (`bands.capOf`), the
+  kept size its band's; a double-click fits it again (`bands.fit`).
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
-  (`setFitter`: the viewer's sequence band, back to what its content wants) does it; else the node takes the size the
-  view measures (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by
-  along the axis: a side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows
-  rather than cuts), clamped as a resize.
+  (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
+  (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a
+  side panel wide enough for its labels, never narrower than `DefaultColumnSize`: a form there reflows rather than
+  cuts), clamped as a resize.
 
 ### 3.4 Windows
 
