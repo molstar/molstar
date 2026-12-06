@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
@@ -30,6 +30,7 @@ import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
+import { RowHover } from './hover.js';
 
 export { type Fold, foldOf } from './fold.js';
 
@@ -79,6 +80,11 @@ export interface TreeProps<R> {
    * `fromKey` on the tree. One picked row is a selection of one (`selectionOfOne`).
    */
   readonly selection?: ListSelection<string>;
+  /**
+   * The hovered row, the app's (tree §1): the tree writes the row under the pointer (delegated, only when it changes)
+   * and lights the row it names (a hover elsewhere: the canvas's) with the hover step.
+   */
+  readonly hovered?: State<string | undefined>;
   /** At most one row is picked (`selectionOfOne`): `aria-multiselectable` false. Default: many. */
   readonly single?: boolean;
   /**
@@ -386,7 +392,20 @@ export function Tree<R>(props: TreeProps<R>) {
   const keep = (next: Map<string, Entry<R>>) => {
     for (const [key, entry] of entries) if (next.get(key) !== entry) drop(entry);
     entries = next;
+    lightHover();
   };
+
+  // --- The hovered row (tree §1): the one `hovered` names lit, set on its element in place (no row made again) ---
+  let lit: Element | undefined;
+  function lightHover() {
+    const key = props.hovered?.value;
+    const el = (key === undefined ? undefined : entries.get(key)?.el.firstElementChild) ?? undefined;
+    if (el === lit) return;
+    lit?.removeAttribute('data-hover');
+    el?.setAttribute('data-hover', '');
+    lit = el;
+  }
+  if (props.hovered) bind(props.hovered, () => lightHover());
 
   /**
    * The window laid out as the list is (no fold playing). Not re-entered: a row being made can change what the list
@@ -627,6 +646,11 @@ export function Tree<R>(props: TreeProps<R>) {
           pressing = false;
         });
         on(el, 'focusin', enter);
+        if (props.hovered) {
+          const hover = new RowHover(props.hovered);
+          on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
+          on(el, 'pointerleave', () => hover.leave());
+        }
         nav.tree(el);
         layout();
       }}

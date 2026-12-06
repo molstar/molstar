@@ -69,7 +69,7 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 .msui-tree-item {
   cursor: default;
 
-  &:hover, &[data-lit] {
+  &:hover, &[data-lit], &[data-hover] {
     background: var(--msui-control-hover);
   }
 
