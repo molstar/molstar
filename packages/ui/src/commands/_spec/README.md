@@ -609,12 +609,13 @@ public: two apps had copies.
 
 `KeysModel(manager, { labels?, edits? })` (DOM-free): `listed` (commands with a key, those the person remapped or
 cleared, the one being recorded), `areas` (the listed ones the search takes, by category, key scope and context, in the
-order of their first command), `inContexts` (a key listed once: by a global command, the contexts' commands on its key,
-listed under it; none while changing keys, when every command has its row), `query` and `matches(text)` (the search),
-`conflicts`, `keyless`; `setEditing`, `record(id, mode?)` (`change` replaces the command's keys, `add` adds one),
-`recorded(chord)`, `cancel`, `clear`, `reset`, `resetAll`, and `said`: what the last change did (with what a new key now
-shares), in `KeysLabels`' words. The same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a
-live region is told and says it again (Reset all twice). Why a model: an agent or a test changes keys as the view does.
+order of their first command), `inContexts` (a key listed once: by a global command, the contexts' commands on one of
+its keys, listed under it by that key only, the command's other keys left in its own row, `shownKeys(c)`; none while
+changing keys, when every command has its row), `query` and `matches(text)` (the search), `conflicts`, `keyless`;
+`setEditing`, `record(id, mode?)` (`change` replaces the command's keys, `add` adds one), `recorded(chord)`, `cancel`,
+`clear`, `reset`, `resetAll`, and `said`: what the last change did (with what a new key now shares), in `KeysLabels`'
+words. The same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region is told and
+says it again (Reset all twice). Why a model: an agent or a test changes keys as the view does.
 
 - **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
   `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app
@@ -637,14 +638,15 @@ first, the app's `intro` (shown while the search is blank, or as `introMatches` 
 the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
 area's caption with its scope ("Camera · on the canvas") or its context ("Recording · in Recording"), each key a cap,
 "or" between several; a global command's row names the contexts' commands on its key ("Play · in Recording: Mark the
-take"), each context by `manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app
-registers (`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables
-and groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with
-Clear the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no
-chord: it leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live
-region. "Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a
-key is taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its
-own (a view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
+take"), the shared key named when the row has others (none of them implied to work in the context), each context by
+`manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app registers
+(`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
+groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
+the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
+leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region.
+"Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
+taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
+view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
 `keys.query`).
 
 ## 7. Menus and buttons by command id

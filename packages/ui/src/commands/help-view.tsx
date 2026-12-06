@@ -13,7 +13,7 @@ import { Select } from '../components/select/select.js';
 import { type Child, For, Show, timeout } from '../dom/index.js';
 import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
 import { classes } from './_generated/help-view.module.css.js';
-import { chordFromEvent, chordKeys } from './keys.js';
+import { chordFromEvent, chordId, chordKeys } from './keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
 import type { CommandDefinition, KeyChord } from './types.js';
 
@@ -339,8 +339,9 @@ function CommandKeys(props: {
 }) {
   const { model, command: c, labels: l } = props;
   const keymap = model.manager.keymap;
-  const state = derive([keymap.layers, model.remapped], (_, remapped) => ({
-    chords: model.manager.shortcuts(c),
+  // its own keys: those listed under another command are not (commands §6.6)
+  const state = derive([keymap.layers, model.remapped, model.inContexts], (_, remapped) => ({
+    chords: model.shownKeys(c),
     remapped: remapped.has(c.id),
   }));
   const chords = derive(state, (s) => (s.chords.length ? s.chords : undefined));
@@ -354,11 +355,22 @@ function CommandKeys(props: {
         <Show when={under}>
           {(list) => (
             <>
-              {list.map((x) => (
-                <span class={classes.or} data-help-in-context={x.context}>
-                  {` · ${l.inContext(contexts.contextTitle(x.context))}: ${x.command.title}`}
-                </span>
-              ))}
+              {list.map((x) => {
+                // the key named when the row has others: none of them is implied to work in the context
+                const own = model.shownKeys(c);
+                const named = own.length > 1 || (own.length === 1 && chordId(own[0]) !== chordId(x.chord));
+                return (
+                  <span class={classes.or} data-help-in-context={x.context}>
+                    {` · ${l.inContext(contexts.contextTitle(x.context))}: ${x.command.title}`}
+                    {named ? (
+                      <>
+                        {' '}
+                        <Keys input={chordKeys(x.chord)} />
+                      </>
+                    ) : null}
+                  </span>
+                );
+              })}
             </>
           )}
         </Show>

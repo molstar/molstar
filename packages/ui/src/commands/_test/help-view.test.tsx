@@ -363,4 +363,33 @@ describe('the help view', () => {
     flush();
     expect(p.container.querySelector('[aria-label="Contexts"]')).toBeNull();
   });
+
+  it('folds a context’s command under the shared key only; its other keys stay in its own row', () => {
+    const p = setup();
+    p.manager.register([
+      { id: 'play', title: 'Play', category: 'Playback', shortcut: { key: ' ' }, run: () => ({}) },
+      { id: 'pause', title: 'Pause', category: 'Playback', shortcut: { key: 'p' }, run: () => ({}) },
+      { id: 'rec.mark', title: 'Mark', category: 'Recording', context: 'recording', run: () => ({}) },
+    ]);
+    p.manager.keymap.setApp({ 'rec.mark': [{ key: ' ' }, { key: 'm' }], pause: [{ key: 'p' }, { key: 'k' }] });
+    flush();
+    expect(p.row('Play · in recording: Mark')).toBeTruthy();
+    // M is listed, in Mark's own row (Space not again)
+    const mark = p.row('Mark');
+    expect(mark?.querySelector('dd')?.textContent).toBe('M');
+    // a global command with other keys names the shared one: K is not implied to mark
+    p.manager.register([
+      {
+        id: 'rec.cut',
+        title: 'Cut the take',
+        category: 'Recording',
+        context: 'recording',
+        shortcut: { key: 'k' },
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const pause = [...p.commands().querySelectorAll('[data-help-command="pause"] [data-help-in-context]')];
+    expect(pause.map((n) => n.textContent)).toEqual([' · in recording: Cut the take K']);
+  });
 });

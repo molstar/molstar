@@ -104,13 +104,21 @@ export interface KeyArea<Ctx> {
   readonly commands: readonly CommandDefinition<Ctx>[];
 }
 
-/** A context's command Help lists under the command that has its key elsewhere (commands §6.6). */
+/** A context's command Help lists under the command that has its key elsewhere, by that key (commands §6.6). */
 export interface KeyInContext<Ctx> {
   readonly context: string;
   readonly command: CommandDefinition<Ctx>;
+  /** The key they share: only this one is listed under it; the command's other keys stay in its own row. */
+  readonly chord: KeyChord;
 }
 
-const NoneInContexts: ReadonlyMap<string, readonly KeyInContext<any>[]> = new Map();
+interface Folds<Ctx> {
+  readonly under: ReadonlyMap<string, readonly KeyInContext<Ctx>[]>;
+  /** By a folded command's id, the ids of its keys listed under another. */
+  readonly keys: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+const NoFolds: Folds<any> = { under: new Map(), keys: new Map() };
 
 export interface KeysModelOptions {
   readonly labels?: Partial<KeysLabels>;
@@ -178,14 +186,16 @@ export class KeysModel<Ctx> {
   readonly listed: ReadonlyState<readonly CommandDefinition<Ctx>[]>;
   /**
    * The listed commands the search takes, by area, scope and context, in the order of their first command; a context's
-   * command listed under another (`inContexts`) is not in them.
+   * command whose every key is listed under another (`inContexts`) is not in them.
    */
   readonly areas: ReadonlyState<readonly KeyArea<Ctx>[]>;
   /**
-   * A key listed once (commands §6.6): by a global command's id, the contexts' commands on its key, listed under it
-   * ("Space: Play · in Recording: Mark the take"). None while changing keys: every command has its own row then.
+   * A key listed once (commands §6.6): by a global command's id, the contexts' commands on one of its keys, listed under
+   * it ("Space: Play · in Recording: Mark the take"), by that key only. None while changing keys: every command has its
+   * own row then.
    */
   readonly inContexts: ReadonlyState<ReadonlyMap<string, readonly KeyInContext<Ctx>[]>>;
+  readonly #folds: ReadonlyState<Folds<Ctx>>;
   /** Commands on one key in one scope (commands §6.4), the one that runs first. */
   readonly conflicts: ReadonlyState<readonly KeyConflict<Ctx>[]>;
   /** Keys a scoped command takes inside its scope before the global ones on them (commands §6.4): said, not conflicts. */
@@ -210,33 +220,39 @@ export class KeysModel<Ctx> {
     const scopeOf = (c: CommandDefinition<Ctx>) =>
       edits.scopeOf?.(c.id) ?? (c.scope && c.scope !== 'global' ? c.scope : 'global');
     // the contexts' titles too: a row names them
-    this.inContexts = derive([this.listed, this.#editing, manager.contexts.registered], (list, editing) => {
-      if (editing || !list.some((c) => c.context)) return NoneInContexts;
+    this.#folds = derive([this.listed, this.#editing, manager.contexts.registered], (list, editing): Folds<Ctx> => {
+      if (editing || !list.some((c) => c.context)) return NoFolds;
       const hosts = new Map<string, CommandDefinition<Ctx>>();
       for (const c of list)
         if (!c.context && scopeOf(c) === 'global')
           for (const k of manager.shortcuts(c)) if (!hosts.has(chordId(k))) hosts.set(chordId(k), c);
-      const out = new Map<string, KeyInContext<Ctx>[]>();
+      const under = new Map<string, KeyInContext<Ctx>[]>();
+      const keys = new Map<string, Set<string>>();
       for (const c of list) {
         if (!c.context || scopeOf(c) !== 'global') continue;
-        const host = manager
-          .shortcuts(c)
-          .map((k) => hosts.get(chordId(k)))
-          .find((h) => !!h);
-        if (!host) continue;
-        const at = out.get(host.id);
-        if (at) at.push({ context: c.context, command: c });
-        else out.set(host.id, [{ context: c.context, command: c }]);
+        for (const chord of manager.shortcuts(c)) {
+          const id = chordId(chord);
+          const host = hosts.get(id);
+          if (!host || host === c) continue;
+          const x = { context: c.context, command: c, chord };
+          const at = under.get(host.id);
+          if (at) at.push(x);
+          else under.set(host.id, [x]);
+          const k = keys.get(c.id);
+          if (k) k.add(id);
+          else keys.set(c.id, new Set([id]));
+        }
       }
-      return out;
+      return { under, keys };
     });
-    this.areas = derive([this.listed, this.query, this.recording, this.inContexts], (list, q, rec, inContexts) => {
-      const folded = new Set<CommandDefinition<Ctx>>();
-      for (const under of inContexts.values()) for (const x of under) folded.add(x.command);
+    this.inContexts = derive(this.#folds, (f) => f.under);
+    this.areas = derive([this.listed, this.query, this.recording, this.#folds], (list, q, rec, folds) => {
+      const inContexts = folds.under;
       const takes = (c: CommandDefinition<Ctx>) => searchTakes(keySearchText(c, manager.shortcuts(c)), q);
       const by = new Map<string, KeyArea<Ctx> & { commands: CommandDefinition<Ctx>[] }>();
       for (const c of list) {
-        if (folded.has(c)) continue;
+        // every key listed under another: no row of its own
+        if (folds.keys.has(c.id) && this.shownKeys(c).length === 0) continue;
         if (c.id !== rec && !takes(c) && !inContexts.get(c.id)?.some((x) => takes(x.command))) continue;
         const scope = scopeOf(c);
         const id = c.context ? `${c.category} ${scope} ${c.context}` : `${c.category} ${scope}`;
@@ -259,6 +275,13 @@ export class KeysModel<Ctx> {
 
   get manager(): CommandManager<Ctx> {
     return this.#manager;
+  }
+
+  /** The keys a command's own row lists: its keys but those listed under another command (`inContexts`). */
+  shownKeys(c: CommandDefinition<Ctx>): readonly KeyChord[] {
+    const all = this.#manager.shortcuts(c);
+    const folded = this.#folds.value.keys.get(c.id);
+    return folded ? all.filter((k) => !folded.has(chordId(k))) : all;
   }
   /** Changing keys: each listed command offers Change, Add, Clear and Reset. */
   get editing(): ReadonlyState<boolean> {
