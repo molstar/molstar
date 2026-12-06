@@ -21,7 +21,7 @@ import { state } from '../../../state.js';
 import { SelectionBar } from '../../../status/selection-bar.js';
 import { Toolbar } from '../../toolbar/toolbar.js';
 import { Tree } from '../../tree/tree.js';
-import { installTooltips } from '../tooltip.js';
+import { installTooltips, titleWithCut } from '../tooltip.js';
 
 const generated = (dir: string, file: string) =>
   readFileSync(path.resolve(import.meta.dirname, '../../..', dir, '_generated', file), 'utf8');
@@ -343,5 +343,33 @@ describe('a row reads its own parts', () => {
     box(caption, 80, 40);
     hover(caption);
     expect(shown()).toBe('3 more · Open');
+  });
+});
+
+describe('a cut caption and its title never say a word twice (titleWithCut)', () => {
+  it('the title alone when it says every cut word in its own way', () => {
+    expect(titleWithCut('Allow these hosts for this file, once: a.org, b.org', 'Allow once: a.org, b.org')).toBe(
+      'Allow these hosts for this file, once: a.org, b.org',
+    );
+  });
+  it('the cut words alone when the title adds nothing to them', () => {
+    expect(titleWithCut('Frames', '12 of 240 frames')).toBe('12 of 240 frames');
+  });
+  it('else the cut words, then the title; nothing cut, the title', () => {
+    expect(titleWithCut('Focus the selection', '4 files in a folder')).toBe(
+      '4 files in a folder · Focus the selection',
+    );
+    expect(titleWithCut('Open', '')).toBe('Open');
+  });
+  it('on a button: the title in other words with every cut word is the tip alone', () => {
+    const host = mount(() => (
+      <button type="button" data-tip="Allow these hosts for this file, once: a.org, b.org">
+        <span data-tip-part="">Allow once: a.org, b.org</span>
+      </button>
+    ));
+    const words = host.querySelector('span')!;
+    box(words, 300, 240);
+    hover(words);
+    expect(shown()).toBe('Allow these hosts for this file, once: a.org, b.org');
   });
 });

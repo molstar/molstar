@@ -36,12 +36,12 @@ function groupOf(el: HTMLElement): Element | undefined {
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
  * long label, faded at its end), whole: wrapped, never cut by the tip's own one line; never over a native `title` the
  * element has. A titled element's own words (`data-tip-part` inside a `data-tip`: a toolbar button's caption) are said
- * whole before its title, " · " between, only while cut and only when the title does not already say them.
+ * whole with its title only while cut, never a word twice (`titleWithCut`: the title alone when it says them, else the
+ * words, " · ", the title when it adds to them).
  * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted,
- * joined by " · ")
- * while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside the row, outside
- * its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's height and its
- * parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
+ * joined by " · ") while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside
+ * the row, outside its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's
+ * height and its parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
  * there is room there, else the side with more room (toward the content a panel sits beside); none where neither has
  * room (a card over the panel would cover the next rows).
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
@@ -97,15 +97,15 @@ export function installTooltips(root: HTMLElement): () => void {
   const place = (el: HTMLElement) => {
     const row = el.dataset.tipRow !== undefined;
     const title = el.dataset.tip;
-    // A titled control's own words cut inside it (its parts): said whole before its title, while cut.
-    const words = title === undefined || row ? '' : cutWords(el, title);
+    // A titled control's own words cut inside it (its parts): said whole with its title, while cut, never twice.
+    const text = title === undefined || row ? title : titleWithCut(title, cutWords(el));
     if (row) fillRow(tip, el);
-    else tip.textContent = title === undefined ? (el.textContent ?? '') : words ? `${words} · ${title}` : title;
+    else tip.textContent = text ?? el.textContent ?? '';
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
     // A cut element's own text (`data-tip-overflow`) is shown whole: it wraps, never cut again (stage §2, whole on hover)
-    tip.dataset.kind = row ? 'row' : title === undefined || words ? 'overflow' : '';
+    tip.dataset.kind = row ? 'row' : title === undefined || text !== title ? 'overflow' : '';
     tip.style.paddingBlock = '';
     reveal();
     // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
@@ -291,14 +291,31 @@ function cutOff(el: HTMLElement): boolean {
   return partsOf(el).some(cut);
 }
 
-/** A titled anchor's words cut inside it (its parts, whole, joined by " · "), but those its title already says. */
-function cutWords(el: HTMLElement, title: string): string {
+/** A titled anchor's words cut inside it (its parts, whole, joined by " · "); empty while none is cut. */
+function cutWords(el: HTMLElement): string {
   const words: string[] = [];
   for (const part of partsOf(el)) {
     const text = part.textContent?.trim();
-    if (text && cut(part) && !title.includes(text)) words.push(text);
+    if (text && cut(part)) words.push(text);
   }
   return words.join(' · ');
+}
+
+/** The words of a text, by letters and digits, case aside. */
+const wordsOf = (text: string) => new Set(text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/**
+ * A titled control's tip with its cut words, never saying one twice: the title alone when it has every word of them (it
+ * says them, in its own way), the cut words alone when they have every word of the title, else the cut words, " · ",
+ * the title.
+ */
+export function titleWithCut(title: string, words: string): string {
+  if (!words) return title;
+  const inTitle = wordsOf(title);
+  const inWords = wordsOf(words);
+  if ([...inWords].every((w) => inTitle.has(w))) return title;
+  if ([...inTitle].every((w) => inWords.has(w))) return words;
+  return `${words} · ${title}`;
 }
 
 /**

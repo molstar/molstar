@@ -569,10 +569,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
   value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
-  inside a `data-tip`: a toolbar button's caption, past 240px; a selection bar's words, whose title says what a press
-  does) before its title, " · " between, unless the title already says them. Never over a native `title` the element
-  has. Why: a name is data a person needs whole, and a tip over text that is whole only repeats it; a native `title`
-  shows always, ignores the group and is not the package's look.
+  inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
+  no title tip; a selection bar's words, whose title says what a press does) with its title, never a word twice: the
+  title alone when it has every cut word, the cut words alone when they have every word of the title, else the cut
+  words, " · ", the title (`titleWithCut`). Never over a native `title` the element has. Why: a name is data a person
+  needs whole, and a tip over text that is whole only repeats it; a native `title` shows always, ignores the group and
+  is not the package's look.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A
