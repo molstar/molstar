@@ -569,11 +569,12 @@ place; a key pressed over a panel still means the mode's. Why no expression lang
 expression is the command's own `when`.
 
 **Resolution**, among the commands on one key: element scopes nearest first, then contexts as `active` lists them,
-global last, then the first registered. The first that can run takes it. A context's command that cannot run stops
-there, refused (a chord taken, `blocked`; a plain key left), unless it `yields` (then the next one is tried); a scoped
-or global one always hands on, and none taking it, the nearest is refused. The status says only what ran. Why yield off
-by default: a context's key silently running the global one surprises. Why scopes always hand on: a scoped command that
-cannot run never swallows the global one. A context left while its key is held changes nothing until the next keydown.
+global last, then the first registered. The first that can run takes it. A context's command that cannot run holds its
+rank unless it `yields`: no later rank takes the key, but another command of its context that can run does; none can, it
+is refused (a chord taken, `blocked`; a plain key left); a scoped or global one always hands on, and none taking it, the
+nearest is refused. The status says only what ran. Why yield off by default: a context's key silently running the global
+one surprises. Why scopes always hand on: a scoped command that cannot run never swallows the global one. A context left
+while its key is held changes nothing until the next keydown.
 
 ### 6.3 The keymap
 

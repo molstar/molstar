@@ -38,7 +38,10 @@ export interface KeymapLayers {
   readonly user: KeyBindings;
 }
 
-/** Commands on one key in one scope and context: only the first that can run takes it. */
+/**
+ * Commands on one key in one scope and context: the first registered that can run takes it (a refusing one before it
+ * hands on to it); refused only when none can run (commands §6.2, §6.4).
+ */
 export interface KeyConflict<Ctx> {
   chord: KeyChord;
   scope: string;
@@ -336,8 +339,9 @@ export class KeyIndex<Ctx> {
    * only ⌘/Ctrl chords without Alt and keeps its editing chords, `fieldKeepsChord`; a control that steps with arrows
    * keeps plain keys), whose scope is around it and whose context is active: element scopes nearest first, then the
    * contexts as `active` lists them (the last entered first), global last, then the first registered. The first that can
-   * run takes it; one that cannot stops there (refused) unless it `yields`; a scoped or global one always hands on.
-   * None stopping, the nearest (refused). The hit is the index's own entry: a keydown allocates nothing.
+   * run takes it. A context's command that cannot run (and does not `yields`) holds its rank: one of a later rank never
+   * takes the key, but another of its own rank that can run does; none can, it is refused. A scoped or global one always
+   * hands on. None taking it, the nearest (refused). The hit is the index's own entry: a keydown allocates nothing.
    */
   find(
     commands: readonly CommandDefinition<Ctx>[],
@@ -361,8 +365,10 @@ export class KeyIndex<Ctx> {
     const owns = !typing && usesKeys(target);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;
-    let stop: KeyEntry<Ctx> | undefined;
-    let stopRank = 0;
+    let runnable: KeyEntry<Ctx> | undefined;
+    let runnableRank = 0;
+    let refused: KeyEntry<Ctx> | undefined;
+    let refusedRank = 0;
     for (let pass = 0; pass < 2; pass++) {
       const bucket = pass === 0 ? first : second;
       if (!bucket) continue;
@@ -377,15 +383,24 @@ export class KeyIndex<Ctx> {
           hit = at;
           hitRank = rank;
         }
-        if (stop && !before(rank, at, stopRank, stop)) continue;
-        // A context's command that cannot run stops the walk (refused) unless it yields (commands §6.2).
-        if (!blocked(at.command) || (at.context !== undefined && at.scope === 'global' && !at.command.yields)) {
-          stop = at;
-          stopRank = rank;
+        // the walk's whole rank is read: a refusing command never hides a runnable one of its rank (commands §6.2)
+        if (runnable && !before(rank, at, runnableRank, runnable)) continue;
+        if (!blocked(at.command)) {
+          runnable = at;
+          runnableRank = rank;
+        } else if (
+          at.context !== undefined &&
+          at.scope === 'global' &&
+          !at.command.yields &&
+          (!refused || before(rank, at, refusedRank, refused))
+        ) {
+          refused = at;
+          refusedRank = rank;
         }
       }
     }
-    return stop ?? hit;
+    if (runnable && (!refused || runnableRank <= refusedRank)) return runnable;
+    return refused ?? hit;
   }
 }
 

@@ -142,4 +142,28 @@ describe('key contexts', () => {
     expect(ran).toEqual(['panel.space']);
     expect((await press(' ')).ran).toEqual(['rec.mark']);
   });
+
+  it('inside one context, a refusing command hands the key to a runnable one of the same context', async () => {
+    const { m, context, press } = setup();
+    const ran: string[] = [];
+    m.register([
+      {
+        id: 'rec.forward.alt',
+        title: 'Forward always',
+        category: 'Test',
+        shortcut: { key: 'ArrowRight' },
+        context: 'recording',
+        run: () => {
+          ran.push('rec.forward.alt');
+          return {};
+        },
+      },
+    ]);
+    m.contexts.enter('recording');
+    // rec.forward (registered first) refuses without a take: the second of its context runs, not the global next
+    expect((await press('ArrowRight')).took).toBe(true);
+    expect(ran).toEqual(['rec.forward.alt']);
+    context.set({ hasTake: true, hasItem: false });
+    expect((await press('ArrowRight')).ran).toEqual(['rec.forward']);
+  });
 });
