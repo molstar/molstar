@@ -184,9 +184,9 @@ export function clampRegion(l: ShellLayout, area: Area, prefer?: string): ShellL
 
 /**
  * The docked sizes of the columns beside the main area kept within the shell's width (shell §3.3, Splitters): the
- * columns on the path from the root to the main area (`eachColumn`: the side columns, a group beside the main area;
- * folded too, so one unfolded fits), the rail and the main area's least size (`MinMainSize`) fit; the largest gives
- * way first, to its least. What gave way is kept (`#wantedSizes`) and given back first as the shell widens. Nothing
+ * columns on the path from the root to the main area (`eachColumn`: the side columns, folded too, so one unfolded
+ * fits; a group beside the main area while a view of it shows), the rail and the main area's least size
+ * (`MinMainSize`) fit; the largest gives way first, to its least. What gave way is kept (`#wantedSizes`) and given back first as the shell widens. Nothing
  * while the width is not known.
  */
 export function clampSizes(
@@ -199,7 +199,9 @@ export function clampSizes(
   const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
   const sizedOf = (n: ShellLayout) => {
     const out: (GroupNode | SplitNode)[] = [];
-    eachColumn(n, groupShows, (c) => {
+    eachColumn(n, groupShows, (c, side, takes) => {
+      // a column beside the main area whose views are all hidden takes no width (a side column folded keeps its size)
+      if (!side && takes === 'none') return;
       if ((c.kind === 'group' || c.kind === 'split') && c.size !== undefined) out.push(c);
     });
     return out;

@@ -179,3 +179,15 @@ describe('the crowded rule after a layout replaced', () => {
     expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
   });
 });
+
+describe('the docked sizes’ clamp', () => {
+  it('a column beside the main area whose views are all hidden takes no width', () => {
+    const s = crowded('over', 1440);
+    third(s);
+    s.close('outline', { by: 'person' });
+    expect(findView(s.layout.value, 'outline')).toBeDefined();
+    s.setWidth(900);
+    const l = s.layout.value;
+    expect(sizeOf(l, 'files') + sizeOf(l, 'notes')).toBe(900 - RailWidth - MinMainSize);
+  });
+});

@@ -791,11 +791,11 @@ keeps its state (a canvas is not rebuilt).
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
   narrower shell, or a stored size, gives way the same (the columns on the path from the root to the main area: the side
-  columns and a group beside the main area, folded ones too, the largest first), and what gave way comes back as the
-  shell widens (and is what `save` writes); the person's resize is the size from then on. Why: a moment's narrow width
-  (a page still laying out) left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on
-  its inner edge) is a splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap
-  (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
+  columns, folded ones too, and a group beside the main area while a view of it shows; the largest first), and what gave
+  way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then on. Why: a
+  moment's narrow width (a page still laying out) left a panel at its least size for good. **A band's resize bar**
+  (`[data-band-resize]`, on its inner edge) is a splitter of its own (§2.1, Bands): the same drag and arrows, from
+  `MinBandSize` up to its cap (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
 - **The crowded rule** (`crowded.ts`, in the one write path: `RegionSizing`): when even the least sizes of the columns
   that take their size (`MinGroupSize` each, a folded left column its edge, the rail) leave the main area under
   `MinMainSize`, the side column opened last folds (its edge or the rail shows its views' buttons); one that opened in
