@@ -11,9 +11,10 @@
 //
 //   node packages/ui/_measure/sizes.mjs [--top 8] [--only commands.ts]
 //
-// Bounds (struct slice-1 SIZES, 2026-11-25): the sizes measured then (minified) with about 10 % room. The shell view's (the
-// lazy-drag lane): its chunks loaded first, 229.2 kB measured, with about 10 % room; the drag's chunk is listed apart. They count the
-// models' own code and what it imports from `@molstar/core` (reactive, param-definition): a host without the plugin pays it.
+// Bounds: each the size measured (minified) when its parts were last added, with room for what is planned. The shell
+// view's: its chunks loaded first (264.5 kB with the context menus by kind), about 10 % room; the drag's chunk is listed
+// apart. The models' counts include what they import from `@molstar/core` (reactive, param-definition): a host without
+// the plugin pays it.
 
 import { build } from 'esbuild';
 import { dirname, join } from 'node:path';
@@ -31,7 +32,7 @@ const AllCases = [
   { name: 'headless models', entry: 'models.ts', target: 220_000 },
   { name: 'commands alone', entry: 'commands.ts', target: 193_000 },
   // the shell view without its drag (its bound about 10 % over the view with placements, 240 kB): the drag's chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
-  { name: 'shell view', entry: 'shell-view.ts', target: 264_000, lazy: true },
+  { name: 'shell view', entry: 'shell-view.ts', target: 291_000, lazy: true },
   // the stage and its chrome (its bound about 10 % over the stage with the toolbar line and corner stacks, 205 kB)
   { name: 'stage view', entry: 'stage-view.ts', target: 225_000 },
 ];

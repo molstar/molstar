@@ -9,9 +9,9 @@
 - [x] GATE 1: the models' API read against M2, M5, K1–K3 (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; `gate-1.md`)
 
 <!-- Stage 2: what is drawn -->
-- [ ] **MENUS** (`briefs/menus.md`, strong) `ContextMenus`, `installMenuRoutes`, the title row's steps, the selection's menu, More…, the hold, `RowMore`; submenus on the side with room
+- [x] **MENUS** (`briefs/menus.md`, strong) `ContextMenus`, `installMenuRoutes`, the title row's steps, the selection's menu, More…, the hold, `RowMore`; submenus on the side with room (`9f5dee4d2`)
 - [ ] **LISTS** (`briefs/lists.md`, strong) `Tree`'s `selection` and `hovered`, `VirtualList`, a multi `OptionList`; the members' drawing; `Tree`'s callers moved
-- [ ] **BAR** (`briefs/bar.md`, strong) `SelectionBar`, find sources, `Breadcrumb`; the selection mock deleted after its twins are ported
+- [x] **BAR** (`briefs/bar.md`, strong) `SelectionBar`, find sources, `Breadcrumb`; the selection mock deleted after its twins are ported (`63d15a5f9`; the mock kept until LISTS' merge: most of its cases need MENUS' and LISTS' code, deleted by the orchestrator's follow-up)
 
 <!-- Stage 3: the apps -->
 - [ ] **STRUCT** (`briefs/struct.md`, strong) the before-tests; Struct\*'s menus, picks, Escape order, chord copies and selection bar on the shared parts; `msui-list` removed, its class test

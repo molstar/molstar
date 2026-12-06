@@ -91,3 +91,11 @@
   `yields` to hand a key it cannot run to the next); Help lists a key once with each context's command. Escape is a
   ladder (`escapeLadder`), and with the focus on the page it reaches only the shell last used. `parseChord` and
   `fieldKeepsChord` are public; a text field keeps undo, redo, select all and the clipboard chords.
+- Context menus by the kind of the thing (`ContextMenus`, `installMenuRoutes`, `openRouteMenu`): one menu on every
+  surface, routes per kind with contributors, nine rows then More…, the selection's menu, widen and narrow in the title
+  row (Alt+↑ ↓), a menu from a held press (touch and pen); a row's ⋯ opens the same menu; a submenu opens on the side
+  with room, never over its parent.
+- `SelectionBar` for a stage's row slot: the selection's count in the app's words, focus, clear, Narrow to per kind,
+  the app's actions with their reasons, ⋯ for the selection's menu. Find in the command menu: sources by prefix,
+  answers grouped with counts and Show all, each source searched on its own and cancelled when the query changes.
+  `Breadcrumb`: a path's steps cut from the middle when they do not fit.

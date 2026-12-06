@@ -23,6 +23,11 @@
       "types": "./lib/components/action-footer/action-footer.d.ts",
       "import": "./lib/components/action-footer/action-footer.js"
     },
+    "./components/breadcrumb/breadcrumb": {
+      "molstar-src": "./src/components/breadcrumb/breadcrumb.tsx",
+      "types": "./lib/components/breadcrumb/breadcrumb.d.ts",
+      "import": "./lib/components/breadcrumb/breadcrumb.js"
+    },
     "./components/button/button": {
       "molstar-src": "./src/components/button/button.tsx",
       "types": "./lib/components/button/button.d.ts",
@@ -163,6 +168,7 @@
       "types": "./lib/components/params/presets.d.ts",
       "import": "./lib/components/params/presets.js"
     },
+    "./components/command-menu/find-mode": null,
     "./components/params/multi-select-dialog": null,
     "./components/params/params-changed": null,
     "./components/params/params-fields": null,
@@ -321,6 +327,11 @@
       "types": "./lib/stage/corner-stack.d.ts",
       "import": "./lib/stage/corner-stack.js"
     },
+    "./status/selection-bar": {
+      "molstar-src": "./src/status/selection-bar.tsx",
+      "types": "./lib/status/selection-bar.d.ts",
+      "import": "./lib/status/selection-bar.js"
+    },
     "./status/status-line": {
       "molstar-src": "./src/status/status-line.tsx",
       "types": "./lib/status/status-line.d.ts",
@@ -338,6 +349,8 @@
     "./commands/_test/*": null,
     "./components/action-footer/_stories/*": null,
     "./components/action-footer/_test/*": null,
+    "./components/breadcrumb/_stories/*": null,
+    "./components/breadcrumb/_test/*": null,
     "./components/button/_stories/*": null,
     "./components/button/_test/*": null,
     "./components/caption/_stories/*": null,

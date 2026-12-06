@@ -8,11 +8,11 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- MENUS, LISTS and BAR (`briefs/menus.md`, `briefs/lists.md`, `briefs/bar.md`), side by side; GATE 1 agreed.
+- LISTS' review fixes; MENUS and BAR merged.
 
 ## Next
 
-1. Review and merge the three; then STRUCT and CARRIED.
+1. LISTS merged; the selection mock deleted (a follow-up from the scaffold); STRUCT's and CARRIED's briefs.
 
 ## Blockers and open questions
 
