@@ -308,8 +308,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   opens it); `show` docks it in its group as any view (resizable, one at a time, its strip button while not hidden),
   another view shown over it keeps it there; `close` (its ✕, not a fold) hides it and its group shows the view it was
   shown over again while that one shows there (`#over`, kept for the session), else folds. The rail's menu offers no
-  Show for it. Why: a panel opened from another (Settings over a plot, a page over a list of notes) docked as a card
-  layer could not be resized, hid the panel under it, and closed when another panel opened.
+  Show for it. Why: a panel opened from another (Settings over a plot, a note's editor over a list of notes) docked as a
+  card layer could not be resized, hid the panel under it, and closed when another panel opened.
 - **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle this session
   (`remember` not false), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it),
   else cascaded from the main area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its

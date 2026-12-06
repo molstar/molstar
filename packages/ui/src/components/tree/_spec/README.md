@@ -143,4 +143,4 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   person's hand says nothing; a muted one says what happened and where.
 - **It can be dismissed**: its ⋯ › Hide takes the row out of the view; a later load asks again (the dismissal goes with
   the document it was for).
-- Two consumers, so far: assembly symmetry and the PAE (the viewer's `SceneOtherRowPart.unavailable`).
+- Two consumers, so far: an app's rows that apply only to some sources.

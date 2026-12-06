@@ -487,7 +487,7 @@ describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
           canvas={<canvas />}
           chips={<span data-row-chip="">Selection</span>}
           overlays={
-            <ToolChip tool={new State({ title: 'Measure', hint: 'Click two atoms' })} onDone={() => undefined} />
+            <ToolChip tool={new State({ title: 'Measure', hint: 'Click two points' })} onDone={() => undefined} />
           }
         />
       ),

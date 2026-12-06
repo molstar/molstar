@@ -404,8 +404,8 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
 - The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
-  view's `kind` (what the title names: "Style" under "Layer") follows it, sm, regular, muted, whole; a header under 240
-  px drops it before the title fades (the title is what the view is for).
+  view's `kind` (what the title names: "Colour" under "Appearance") follows it, sm, regular, muted, whole; a header
+  under 240 px drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
   picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
@@ -495,7 +495,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
   compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
   for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
-  read, and a list of pictures (thumbnails) needs them read; compact stays the default, one line a thing. Which view a
+  read, and a list of pictures (saved views) needs them read; compact stays the default, one line a thing. Which view a
   list shows is a per-viewer preference.
 - **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, notes, layers, an
   inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: layers, the state
