@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
+import { Stage } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
 import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 
@@ -462,6 +464,24 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     await Promise.resolve();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel Loading 1tqn');
     status.retire();
+  });
+
+  it("in a stage, with no returnFocus: the ✕ gives the focus to the stage's canvas box", async () => {
+    const status = new StatusModel();
+    const stage = new StageModel({ empty: false });
+    const host = mount(() => (
+      <Stage model={stage} canvas={<div />} canvasLabel="Stand-in view" status={<StatusLine status={status} />} />
+    ));
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(host.querySelector('[data-msui-stage-canvas]'));
+    status.retire();
+    stage.dispose();
   });
 
   it('a focus moved elsewhere before the message goes stays there', async () => {

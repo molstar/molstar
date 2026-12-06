@@ -97,8 +97,9 @@ export interface StatusLineProps {
    */
   scope?: { readonly id?: string; readonly rest?: boolean };
   /**
-   * Where the focus goes when the message goes with it (its ✕, an action that dismisses it): a stage's canvas box.
-   * None: the line's next focusable part, if any (status §2).
+   * Where the focus goes when the message goes with it (its ✕, an action that dismisses it). None: the canvas box of
+   * the stage the line is in, when it takes the focus (a stage with a `canvasLabel`), else the line's next focusable
+   * part (status §1).
    */
   returnFocus?(): HTMLElement | null | undefined;
   labels?: Partial<StatusLabels>;
@@ -162,7 +163,10 @@ export function StatusLine(props: StatusLineProps) {
               labels={labels}
             />
           ) as HTMLElement;
-          keepLineFocus(pill, () => props.returnFocus?.() ?? (line ? focusables(line)[0] : undefined));
+          keepLineFocus(
+            pill,
+            () => props.returnFocus?.() ?? (line ? (stageCanvas(line) ?? focusables(line)[0]) : undefined),
+          );
           return pill;
         }}
       </Show>
@@ -170,6 +174,12 @@ export function StatusLine(props: StatusLineProps) {
       {props.after}
     </div>
   );
+}
+
+/** The canvas box of the stage `line` is in (`data-msui-stage`, stage §2), when it takes the focus. */
+function stageCanvas(line: Element): HTMLElement | undefined {
+  const box = line.closest('[data-msui-stage]')?.querySelector<HTMLElement>('[data-msui-stage-canvas]');
+  return box && box.tabIndex >= 0 ? box : undefined;
 }
 
 /**
