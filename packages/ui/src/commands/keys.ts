@@ -257,14 +257,19 @@ export function codeKey(e: KeyEventLike, key: string): string | undefined {
  * the key by `key` first, then by `code` when the key is not a plain letter or digit.
  */
 export function chordMatches(chord: KeyChord, e: KeyEventLike, mac: boolean): boolean {
+  if (!modifiersMatch(chord, e, mac)) return false;
+  const want = chord.key.toLowerCase();
+  const key = e.key.toLowerCase();
+  return key === want || codeKey(e, key) === want;
+}
+
+/** Does the event hold the chord's modifiers (`chordMatches` without the key: the per-key index matched it)? */
+export function modifiersMatch(chord: KeyChord, e: KeyEventLike, mac: boolean): boolean {
   const mod = mac ? !!e.metaKey : !!e.ctrlKey;
   const other = mac ? !!e.ctrlKey : !!e.metaKey;
   if (!!chord.mod !== mod || other || !!chord.alt !== !!e.altKey) return false;
   // A symbol (`?` is Shift+/ on most layouts) already implies its modifiers; letters and digits match Shift strictly.
-  if (!!chord.shift !== !!e.shiftKey && (chord.shift || !isSymbolKey(chord.key))) return false;
-  const want = chord.key.toLowerCase();
-  const key = e.key.toLowerCase();
-  return key === want || codeKey(e, key) === want;
+  return !(!!chord.shift !== !!e.shiftKey && (chord.shift || !isSymbolKey(chord.key)));
 }
 
 /** Keys that are only modifiers, or that a chord cannot be (Tab moves the focus). */

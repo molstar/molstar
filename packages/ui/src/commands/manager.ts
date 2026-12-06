@@ -236,7 +236,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /** Why the command cannot run now (its `when`'s message, or the error it threw), if it cannot. */
   blocked(command: CommandDefinition<Ctx>): string | undefined {
-    return this.#refusal(command)?.message;
+    // `#refusal`'s message without its object: every keydown on a bound key asks (commands §6.1, allocates nothing)
+    try {
+      const answer = command.when?.(this.#options.context.value);
+      return answer === true || !answer ? undefined : typeof answer === 'string' ? answer : answer.message;
+    } catch (e) {
+      return errorMessage(e);
+    }
   }
 
   /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */

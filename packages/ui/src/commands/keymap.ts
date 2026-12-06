@@ -16,6 +16,7 @@ import {
   isFieldChord,
   isPlainChord,
   type KeyEventLike,
+  modifiersMatch,
   typesNothing,
   typesText,
 } from './keys.js';
@@ -277,6 +278,8 @@ export class KeyIndex<Ctx> {
   #layers: KeymapLayers | undefined;
   #byKey = new Map<string, KeyEntry<Ctx>[]>();
   #bound = new Map<string, KeyChord[]>();
+  /** Event keys in lower case, by key: a named key's `toLowerCase` is a new string at every keydown. */
+  readonly #lower = new Map<string, string>();
 
   constructor(keymap: Keymap) {
     this.#keymap = keymap;
@@ -306,10 +309,21 @@ export class KeyIndex<Ctx> {
     this.#bound = bound;
   }
 
+  #lowerOf(key: string): string {
+    let lower = this.#lower.get(key);
+    if (lower === undefined) {
+      lower = key.toLowerCase();
+      // keys are few; a layout that makes many (a dead key's results) only refills it
+      if (this.#lower.size >= 512) this.#lower.clear();
+      this.#lower.set(key, lower);
+    }
+    return lower;
+  }
+
   /** Does a chord of the app's or the person's layer match the event (its command may be one not made yet)? */
   bound(commands: readonly CommandDefinition<Ctx>[], e: KeyEventLike, mac: boolean): boolean {
     this.#at(commands);
-    const key = e.key.toLowerCase();
+    const key = this.#lowerOf(e.key);
     const code = codeKey(e, key);
     return (
       matchesAny(this.#bound.get(key), e, mac) || (code !== undefined && matchesAny(this.#bound.get(code), e, mac))
@@ -332,7 +346,7 @@ export class KeyIndex<Ctx> {
     contexts: readonly string[] = NoContexts,
   ): KeyHit<Ctx> | undefined {
     this.#at(commands);
-    const key = e.key.toLowerCase();
+    const key = this.#lowerOf(e.key);
     const code = codeKey(e, key);
     const first = this.#byKey.get(key);
     const second = code !== undefined && code !== key ? this.#byKey.get(code) : undefined;
@@ -353,7 +367,9 @@ export class KeyIndex<Ctx> {
       if (!bucket) continue;
       for (const at of bucket) {
         const { chord } = at;
-        if ((typing && !typesNothing(chord)) || (owns && isPlainChord(chord)) || !chordMatches(chord, e, mac)) continue;
+        // its key matched by the bucket (the event's key, then its code): the modifiers are left to check
+        if ((typing && !typesNothing(chord)) || (owns && isPlainChord(chord)) || !modifiersMatch(chord, e, mac))
+          continue;
         const rank = rankOf(at, path, target, contexts);
         if (rank < 0) continue;
         if (!hit || before(rank, at, hitRank, hit)) {
