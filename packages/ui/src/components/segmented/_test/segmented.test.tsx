@@ -25,10 +25,12 @@ const types: SegmentedOption<string>[] = [
   { value: 'surface', label: 'Surface', icon: 'surface' },
 ];
 
+let disposeLast: () => void = () => {};
+
 function mount(content: () => Node) {
   const container = document.createElement('div');
   document.body.append(container);
-  render(content, container);
+  disposeLast = render(content, container);
   return container;
 }
 
@@ -195,7 +197,7 @@ describe('Segmented in a narrow container (styles §5)', () => {
       for (const fn of callbacks) fn([], {} as ResizeObserver);
       if (frame) await nextFrame();
     };
-    return { container, strip, well, resize, value, onChange };
+    return { container, strip, well, resize, value, onChange, dispose: disposeLast };
   }
 
   it('keeps the label above the strip at every width, never beside it', async () => {
@@ -305,5 +307,76 @@ describe('Segmented in a narrow container (styles §5)', () => {
     await resize(100);
     expect(strip.hasAttribute('data-narrow')).toBe(false);
     expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+  });
+
+  it('drops a swap still waiting when the width comes back before the frame', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable();
+    await resize(300);
+    const radios = [...strip.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+    radios[0].focus();
+    // narrow, then wide again, both inside one frame: nothing swaps and the focus stays where it is
+    await resize(100, false);
+    await resize(300, false);
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    expect(document.activeElement).toBe(radios[0]);
+  });
+
+  it('leaves the focus where it moved before the frame, and a disposed or removed strip alone', async () => {
+    await selectLoader.load();
+    const a = narrowable();
+    const other = document.createElement('input');
+    document.body.append(other);
+    const radio = a.strip.querySelector<HTMLButtonElement>('[role=radio]')!;
+    radio.focus();
+    await a.resize(100, false);
+    other.focus();
+    await nextFrame();
+    expect(a.strip.hasAttribute('data-narrow')).toBe(true);
+    expect(document.activeElement).toBe(other);
+    const b = narrowable();
+    await b.resize(100, false);
+    b.dispose();
+    await nextFrame();
+    expect(b.strip.hasAttribute('data-narrow')).toBe(false);
+    expect(b.strip.querySelector('[aria-haspopup]')).toBeNull();
+  });
+
+  it('tries a failed load again in the next frame, once, then at the next resize', async () => {
+    selectLoader.reset();
+    const load = vi.spyOn(selectLoader, 'load');
+    load.mockRejectedValueOnce(new Error('network')).mockRejectedValueOnce(new Error('network'));
+    const { strip, resize } = narrowable();
+    await resize(100, false);
+    expect(load).toHaveBeenCalledTimes(1);
+    await nextFrame();
+    // the one retry, in the next frame
+    expect(load).toHaveBeenCalledTimes(2);
+    await nextFrame();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    // the next resize asks again (the real load now) and the strip is narrow
+    load.mockRestore();
+    await resize(100, false);
+    await nextFrame();
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+  });
+
+  it('closes an open list when the strip returns: no list outlives its select', async () => {
+    await selectLoader.load();
+    const { strip, well, resize } = narrowable();
+    await resize(100);
+    const button = strip.querySelector<HTMLButtonElement>('[aria-haspopup]')!;
+    button.click();
+    flush();
+    expect(document.querySelector('[role=option]')).not.toBeNull();
+    await resize(300);
+    flush();
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(document.querySelector('[role=option]')).toBeNull();
+    expect(well.contains(document.activeElement)).toBe(true);
   });
 });

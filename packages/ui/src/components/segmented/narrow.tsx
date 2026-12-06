@@ -18,12 +18,17 @@ import type { StripParts } from './strip.js';
 /**
  * Whether a well's one line of segments fits its own width (styles §5, a strip in a narrow container): the well is what
  * the container gives the strip inside its padding (a block's), else its one line's (a row's item, a corner), so a strip
- * of content width always fits. Past it the strip is narrow: `narrow` says so (the strip falls back to a `Select`).
- * Nothing is decided at no width (a hidden strip). The select's module loads when the line comes within a tenth of the
- * width, and the strip is narrow only once it is there. The well keeps its place (hidden), so the width read does not
- * change with the answer.
+ * of content width always fits. Returns the strip's state now: `true` when its line is past the width, `false` when it
+ * fits, nothing when nothing is decided (no width: a hidden strip). The select's module loads when the line comes within
+ * a tenth of the width (`failed` is told when that load fails), and the strip is narrow only once it is there. The well
+ * keeps its place (hidden), so the width read does not change with the answer.
  */
-function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow: boolean) => void, loaded: () => void) {
+function narrowWhenNeeded(
+  root: HTMLElement,
+  well: HTMLElement,
+  loaded: () => void,
+  failed: () => void,
+): boolean | undefined {
   const segments = well.children.length;
   const style = getComputedStyle(well);
   // a column: the measured widest content, a square segment at least (its height)
@@ -33,17 +38,17 @@ function narrowWhenNeeded(root: HTMLElement, well: HTMLElement, narrow: (narrow:
     first?.getBoundingClientRect().height ?? 0,
   );
   const width = well.clientWidth;
-  if (!segments || !(column > 0) || !(width > 0)) return;
+  if (!segments || !(column > 0) || !(width > 0)) return undefined;
   const pads = Number.parseFloat(style.paddingInlineStart) + Number.parseFloat(style.paddingInlineEnd);
   const line = segments * column + (pads || 0);
   const is = root.hasAttribute('data-narrow');
-  // a hysteresis of a pixel: rounding must not flip it at the edge; a toolbar's strip is one line by its role
-  if (root.parentElement?.getAttribute('role') === 'toolbar') return narrow(false);
-  if (!selectLoader.module && width < line * 1.1) selectLoader.load().then(loaded, () => {});
-  if (!is && width + 1 < line) {
-    // until the select is there the strip stays as it is; the load measures again
-    if (selectLoader.module) narrow(true);
-  } else if (is && width >= line + 1) narrow(false);
+  // a toolbar's strip is one line by its role
+  if (root.parentElement?.getAttribute('role') === 'toolbar') return false;
+  if (!selectLoader.module && width < line * 1.1) selectLoader.load().then(loaded, failed);
+  // a hysteresis of a pixel: rounding must not flip it at the edge; until the select is there the strip stays as it is,
+  // and the load measures again
+  if (!is) return width + 1 < line && !!selectLoader.module;
+  return !(width >= line + 1);
 }
 
 /**
@@ -58,8 +63,12 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
   // The swap changes the observed well's height: made in the next frame, never inside the observer's callback (a loop).
   let swap = 0;
   onCleanup(() => cancelFrameCallback(swap));
-  const setNarrow = (narrow: boolean) => {
+  // A measure's answer: a swap in the next frame when it differs from the strip's state, else any swap still waiting
+  // (a width that came back before the frame) is dropped.
+  const setNarrow = (narrow: boolean | undefined) => {
+    if (narrow === undefined) return;
     cancelFrameCallback(swap);
+    if (narrow === root.hasAttribute('data-narrow')) return;
     swap = requestFrameCallback(() => {
       if (root.isConnected) apply(narrow);
     });
@@ -68,7 +77,9 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
     const loaded = selectLoader.module;
     if (root.hasAttribute('data-narrow') === narrow || (narrow && !loaded)) return;
     const inWell = well.contains(document.activeElement);
-    const inSelect = !!fallback?.contains(document.activeElement);
+    // An open list is the select's too (it floats elsewhere in the document and holds the focus).
+    const open = fallback?.querySelector<HTMLElement>('[aria-expanded="true"]');
+    const inSelect = !!fallback?.contains(document.activeElement) || !!open;
     if (narrow && loaded && !fallback) {
       const index = derive(value, (v) => String(options.findIndex((o) => Object.is(o.value, v))));
       const reasons: Record<string, string> = {};
@@ -93,6 +104,8 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
       );
       root.append(fallback);
     }
+    // An open list does not outlive its select's place: closed first.
+    if (!narrow && open) open.click();
     setAttr(root, 'data-narrow', narrow);
     // The hidden part held the focus: it goes to its counterpart (a segment: the select's button; back: the picked one).
     if (narrow && inWell) fallback?.querySelector('button')?.focus();
@@ -100,8 +113,27 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
       (buttons.find((b) => b.getAttribute('aria-checked') === 'true') ?? buttons[0])?.focus();
   };
 
+  // A failed load is tried again once, in the next frame; after that at the next measure (a resize) as any.
+  let retried = false;
+  const again = () => root.isConnected && measure?.();
+  const failed = () => {
+    if (retried) return;
+    retried = true;
+    requestFrameCallback(again);
+  };
   return (w) => {
-    measure = () => narrowWhenNeeded(root, w, setNarrow, () => root.isConnected && measure?.());
+    measure = () =>
+      setNarrow(
+        narrowWhenNeeded(
+          root,
+          w,
+          () => {
+            retried = false;
+            again();
+          },
+          failed,
+        ),
+      );
     measure();
   };
 }

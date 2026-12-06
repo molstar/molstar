@@ -224,13 +224,27 @@ Things that belong together visually share a column; each column is a token, so 
   and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Choices` wraps so;
   `Segmented` never does: it is one line (`grid-auto-flow: column`).
 - **A strip in a narrow container** (`Segmented`): its label (the caption) is a row above it at every width, never
-  beside it. When its measured line (the even columns, `segmentedFits`' width in pixels a name: seven a character, a
-  side pad each) is past what its container gives it (`data-narrow` on the strip, a pixel's hysteresis) the strip is a
-  `Select` of the same options, named by the same label, the pick kept; the well stays hidden in its place, so the width
-  read is the same either way. A strip of content width (a flex row's item, a corner) is that line and never narrow; one
-  in a toolbar is one line by its role and never a select. The focus follows: a segment's to the select's button, and
-  back to the picked segment. `segmentedFits(options, iconOnly, width)` answers it for a host that knows the width. Why:
-  a strip squeezed to wraps left one choice alone on a line; a select keeps every option and one row.
+  beside it. The strip's line (the even columns, `segmentedFits`' width in pixels a name: seven a character, a side pad
+  each) is compared with the width of its well, not of the strip: the well is what the container gives it inside its
+  padding (a block's strip has some). Past it (a pixel's hysteresis) the strip is narrow (`data-narrow`) and a `Select`
+  of the same options, named by the same label, the pick kept, takes its place; the well stays hidden in its cell, so
+  the width read is the same either way. Nothing is decided at no width (a hidden strip: it builds and loads nothing). A
+  strip of content width (a flex row's item, a corner) is that line and never narrow; one in a toolbar is one line by
+  its role and never a select. Why: a strip squeezed to wraps left one choice alone on a line; a select keeps every
+  option and one row.
+  - **Lazy**: the select's module loads (`select-load.ts`, one load shared by every strip) when the line comes within a
+    tenth of the width, and the strip is narrow only once it is there; until then it stays as it is and the arrival
+    measures again. A failed load is tried again once in the next frame, then at the next measure. A strip that left the
+    document while it loaded is left alone. Why: a strip that always fits never pays for the select.
+  - **The swap is in the next frame**, never in the observer's callback (it changes the observed well's height, a
+    resize-observer loop). A measure that answers as the strip already stands drops a swap still waiting (a width that
+    came back inside the frame); one disposed or removed before the frame never swaps.
+  - **The focus follows**: a segment's to the select's button, and back to the picked segment, only when the focus is
+    there at the swap (it moved elsewhere: left alone); an open list is closed when the strip returns.
+  - **Two parts**: `SegmentedStrip` is the strip with no fallback (never a select: a strip of content width carries
+    nothing of the fallback); `narrowFallback` (`narrow.tsx`: the measure, the load, the swap, the focus) is what
+    `Segmented` hands it as its `fallback`. `segmentedFits(options, iconOnly, width)` answers whether names fit for a
+    host that knows the width.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
