@@ -367,12 +367,15 @@ export function OptionList(props: {
           search
           value={query}
           onInput={(v) => query.set(v)}
-          // Enter in the field picks the first match
-          onSubmit={() =>
-            navigable()
-              .find((b) => b.getAttribute('role') === 'option')
-              ?.click()
-          }
+          // Enter in the field picks the first match; in a list of many it toggles it (Mod's), never replacing the
+          // selection with it
+          onSubmit={() => {
+            const first = navigable().find((b) => b.getAttribute('role') === 'option');
+            if (!first) return;
+            const value = optionValues.get(first);
+            if (many && value !== undefined) many.toggle(value);
+            else first.click();
+          }}
           placeholder={props.search ?? DefaultSelectLabels.search}
           aria-label={[props.search ?? DefaultSelectLabels.search, props['aria-label']].filter(Boolean).join(' ')}
         />

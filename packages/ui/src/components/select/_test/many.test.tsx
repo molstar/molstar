@@ -162,6 +162,36 @@ describe('OptionList of many', () => {
     dispose();
   });
 
+  it('Enter in the search field toggles the first match, keeping the other members', () => {
+    const long: SelectOption[] = Array.from({ length: 14 }, (_, i) => [`o${i}`, `Option ${i}`]);
+    const selected = state<ReadonlySet<string>>(new Set(['o2']));
+    const selection: SelectionPort<string> = {
+      value: selected,
+      set: (keys) => selected.set(new Set(keys)),
+      clear: () => selected.set(new Set()),
+    };
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => <OptionList options={long} selection={selection} onClose={() => {}} aria-label="Many" />,
+      container,
+    );
+    flush();
+    const field = container.querySelector<HTMLInputElement>('input')!;
+    field.value = 'Option 5';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    const enter = () => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      flush();
+    };
+    enter();
+    expect([...selected.value]).toEqual(['o2', 'o5']);
+    enter();
+    expect([...selected.value]).toEqual(['o2']);
+    dispose();
+  });
+
   it('a member is the selected fill only (no accent, no check), neighbours one block, the focus a ring inside', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'select.module.css.ts'), 'utf8');
     const at = css.indexOf('[aria-multiselectable="true"] .msui-select-option {');
