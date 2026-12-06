@@ -9,9 +9,9 @@
 // The timeline row (playback §3): a file of its own, so a bundle whose start uses the playback bar alone does not
 // carry the row (a bundler places a module whole in the chunk the start reaches).
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive, isState, State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type Child, effect, frameState, Show } from '../../dom/index.js';
+import { type Child, effect, frameState, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -31,7 +31,7 @@ import {
 /** A timeline row's props. */
 export interface TimelineRowProps {
   /** What it plays; none (no clock yet): one line, `labels.noClock`, in the row's place, no control that cannot act. */
-  model: TimelineModel | undefined;
+  model: TimelineModel | undefined | ReadonlyState<TimelineModel | undefined>;
   /**
    * What it plays ("Spin", "Simulation"): the row's name, also shown at its start. Without one the row is named by
    * its kind (`labels.timeline`, `frames`, `durationless`) and shows no name.
@@ -55,8 +55,38 @@ export interface TimelineRowProps {
  * choices. Then the host's `actions`, last: the playback's own controls never move under the pointer.
  */
 export function TimelineRow(props: TimelineRowProps) {
+  const source = props.model;
+  if (!isState(source)) return source ? <Clocked {...props} model={source} /> : <NoClock {...props} />;
+  // A clock that comes and goes: the row and the line swap. The focus of a control the swap removes goes to the line
+  // (the row's own group, named), never the page (dom §7): whether it was inside is read before the swap writes.
+  const id = uniqueId('msui-timeline');
+  let inside = false;
+  effect(source, () => {
+    inside = !!document.activeElement?.closest(`[data-timeline="${id}"]`);
+  });
+  return (
+    <Show
+      when={source}
+      fallback={() => (
+        <NoClock
+          {...props}
+          timeline={id}
+          refocus={() => {
+            const take = inside;
+            inside = false;
+            return take;
+          }}
+        />
+      )}
+    >
+      {(model) => <Clocked {...props} model={model} timeline={id} />}
+    </Show>
+  );
+}
+
+/** A row over a clock: shown while the model has something to play. */
+function Clocked(props: TimelineRowProps & { model: TimelineModel; timeline?: string }) {
   const { model } = props;
-  if (!model) return <NoClock {...props} />;
   const kind = timelineKind(model);
   const shown =
     kind === 'durationless'
@@ -72,18 +102,29 @@ export function TimelineRow(props: TimelineRowProps) {
 }
 
 /** A row with no clock: its leading icon and one muted line, the row's own height; the row stays a row of its deck. */
-function NoClock(props: TimelineRowProps) {
+function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => boolean }) {
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.timeline);
   return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="">
+    <div
+      class={classes.bar}
+      role="group"
+      aria-label={label}
+      data-row=""
+      data-timeline={props.timeline}
+      tabIndex={-1}
+      ref={(el: HTMLElement) => {
+        // Where a removed control's focus goes (after it is in the page).
+        if (props.refocus?.()) queueMicrotask(() => el.isConnected && el.focus());
+      }}
+    >
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       <span class={classes.empty}>{labels.noClock}</span>
     </div>
   );
 }
 
-function Scrubbed(props: TimelineRowProps & { model: TimelineModel }) {
+function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: string }) {
   const { model } = props;
   const labels = labelsOf(props.labels);
   const timed = timelineKind(model) === 'timed';
@@ -111,7 +152,14 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel }) {
     model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
   return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="" data-kind={timed ? 'timed' : 'counted'}>
+    <div
+      class={classes.bar}
+      role="group"
+      aria-label={label}
+      data-row=""
+      data-timeline={props.timeline}
+      data-kind={timed ? 'timed' : 'counted'}
+    >
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : (
         <span class={classes.label} data-tip-overflow="">
@@ -159,7 +207,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel }) {
   );
 }
 
-function Durationless(props: TimelineRowProps & { model: TimelineModel }) {
+function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline?: string }) {
   const { model } = props;
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.durationless);
@@ -167,7 +215,14 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel }) {
   const position = derive(sources, () => timelinePosition(model, labels, props.format));
   const valueText = derive(sources, () => timelineValueText(model, labels, props.format));
   return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="" data-kind="durationless">
+    <div
+      class={classes.bar}
+      role="group"
+      aria-label={label}
+      data-row=""
+      data-timeline={props.timeline}
+      data-kind="durationless"
+    >
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : (
         <span class={classes.label} data-tip-overflow="">

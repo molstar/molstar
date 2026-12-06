@@ -167,3 +167,27 @@ describe('what `format` is given', () => {
     expect(given.every((p) => p >= 0 && Number.isFinite(p))).toBe(true);
   });
 });
+
+describe('a row whose clock comes and goes', () => {
+  it('swaps between its controls and its line; a removed focus goes to the row, never the page', async () => {
+    const t = new Timeline({ duration: 4 });
+    const model = new State<TimelineModel | undefined>(undefined);
+    const container = mount(() => <TimelineRow model={model} label="Simulation" />);
+    expect(container.querySelector('[data-row]')?.textContent).toBe('Nothing to play');
+    model.set(t);
+    flush();
+    expect(container.querySelector('input[type=range]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Nothing to play');
+    // The focused play button: a press (a host that unloads the clock as it is pressed) removes it.
+    const play = container.querySelector<HTMLButtonElement>('button[aria-label=Play], button[data-tip=Play]')!;
+    play.focus();
+    expect(document.activeElement).toBe(play);
+    model.set(undefined);
+    flush();
+    await Promise.resolve();
+    const row = container.querySelector<HTMLElement>('[data-row]')!;
+    expect(row.textContent).toBe('Nothing to play');
+    expect(document.activeElement).toBe(row);
+    t.dispose();
+  });
+});
