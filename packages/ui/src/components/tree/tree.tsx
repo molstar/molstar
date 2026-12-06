@@ -45,6 +45,11 @@ export interface TreeRowView {
   readonly content?: Child;
   /** Dimmed: what it stands for is hidden. */
   readonly muted?: MaybeReactive<boolean>;
+  /**
+   * Lit from elsewhere (a member of a selected parent the app reports): the hover step's fill, never an edge (tree §1,
+   * styles §8.5).
+   */
+  readonly lit?: MaybeReactive<boolean>;
   /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
   readonly busy?: boolean;
   /**
@@ -189,6 +194,37 @@ export function Tree<R>(props: TreeProps<R>) {
     selected: () => lastOf(props.selection?.value.value),
   });
 
+  // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
+  let pressing = false;
+  const press = () => {
+    pressing = true;
+    content?.setAttribute('data-pressed', '');
+  };
+  /**
+   * Tab into the tree (not a press, not a move inside it) rings the last member, when one is shown; else the
+   * navigation's own row (the active one, else the first). Taken before `TreeNavigation`'s focusin.
+   */
+  const enter = (e: FocusEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const from = e.relatedTarget;
+    if (from instanceof Node && el.contains(from)) return;
+    if (pressing) {
+      pressing = false;
+      return;
+    }
+    el.removeAttribute('data-pressed');
+    const last = lastOf(props.selection?.value.value);
+    if (last === undefined) return;
+    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+    if (at === last) return;
+    const rows = laid.value;
+    let i = 0;
+    while (i < rows.length && keyOf(rows[i]) !== last) i++;
+    if (i === rows.length) return;
+    e.stopImmediatePropagation();
+    nav.focusIndex(i);
+  };
+
   /** A press, Space or Enter on a row: the host's (`onPick`), else the selection's grammar. */
   const pick = (item: R, e: MouseEvent | KeyboardEvent) => {
     if (props.onPick) props.onPick(item, e);
@@ -226,6 +262,7 @@ export function Tree<R>(props: TreeProps<R>) {
         aria-setsize={place ? String(place[1]) : undefined}
         aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
         data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+        data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
         icon={
           open ? (
             // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
@@ -250,6 +287,13 @@ export function Tree<R>(props: TreeProps<R>) {
         trailing={v.trailing}
         content={v.content}
         onClick={(e: MouseEvent) => {
+          // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1)
+          const row = e.currentTarget as HTMLElement;
+          if (!row.contains(deepActiveElement(row.ownerDocument) ?? null)) {
+            press();
+            row.focus({ preventScroll: true });
+            pressing = false;
+          }
           if (!v.busy) pick(item, e);
         }}
         onDblClick={() => props.onActivate?.(item)}
@@ -569,12 +613,20 @@ export function Tree<R>(props: TreeProps<R>) {
         content = el;
         // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
         const selection = props.selection;
-        if (selection)
-          on<KeyboardEvent>(el, 'keydown', (e) => {
-            if (!selection.fromKey(e)) return;
-            e.preventDefault();
-            e.stopPropagation();
-          });
+        on<KeyboardEvent>(el, 'keydown', (e) => {
+          el.removeAttribute('data-pressed');
+          if (!selection?.fromKey(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        on(el, 'pointerdown', press);
+        on(el, 'pointerup', () => {
+          pressing = false;
+        });
+        on(el, 'pointercancel', () => {
+          pressing = false;
+        });
+        on(el, 'focusin', enter);
         nav.tree(el);
         layout();
       }}

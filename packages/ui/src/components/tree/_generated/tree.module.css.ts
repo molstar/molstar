@@ -69,7 +69,7 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 .msui-tree-item {
   cursor: default;
 
-  &:hover {
+  &:hover, &[data-lit] {
     background: var(--msui-control-hover);
   }
 
@@ -77,9 +77,27 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
     background: var(--msui-control-active);
   }
 
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
   &[data-muted] {
     opacity: .55;
   }
+}
+
+.msui-tree-row:has( + .msui-tree-row > .msui-tree-item[aria-selected="true"]) > .msui-tree-item[aria-selected="true"] {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.msui-tree-row:has( > .msui-tree-item[aria-selected="true"]) + .msui-tree-row > .msui-tree-item[aria-selected="true"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.msui-tree-content[data-pressed] .msui-tree-item:focus-visible {
+  outline: none;
 }
 
 .msui-tree-toggle {

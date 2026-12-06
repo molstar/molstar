@@ -64,10 +64,14 @@
   right: 0;
 }
 
+/* The selection drawn (tree §1, styles §8.5): a member takes the selected fill and nothing else (no box, no edge, no
+   border); a row lit from elsewhere (`lit`: a member of a selected parent the app reports) the hover step, never an
+   edge. The focus is a ring on the focused row only, inside it (a ring outside ran under its neighbours). */
 .item {
   cursor: default;
 
-  &:hover {
+  &:hover,
+  &[data-lit] {
     background: var(--msui-control-hover);
   }
 
@@ -75,10 +79,32 @@
     background: var(--msui-control-active);
   }
 
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
   /* What it stands for is hidden: the row dimmed, its actions too. */
   &[data-muted] {
     opacity: 0.55;
   }
+}
+
+/* Members next to each other are one block: their fills meet (rows one height, no gap), the corners square where they
+   do, so no notch or inner line shows between them. In the DOM in screen order (tree §1), so a neighbour is a sibling. */
+.row:has(+ .row > .item[aria-selected="true"]) > .item[aria-selected="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.row:has(> .item[aria-selected="true"]) + .row > .item[aria-selected="true"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* After a pointer press the ring hides (the focus stays on the pressed row, the arrows move from it); a key brings it
+   back (tree §1). */
+.content[data-pressed] .item:focus-visible {
+  outline: none;
 }
 
 .toggle {
