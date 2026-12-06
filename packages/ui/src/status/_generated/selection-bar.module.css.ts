@@ -67,11 +67,13 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
 }
 
 .msui-status-selection-bar-words {
-  flex: 0 auto;
+  flex: 0 1000 auto;
+  overflow: clip;
 }
 
 .msui-status-selection-bar-narrow {
-  flex: 0 100 auto;
+  flex: 0 auto;
+  overflow: clip;
 }
 
 .msui-status-selection-bar-more {

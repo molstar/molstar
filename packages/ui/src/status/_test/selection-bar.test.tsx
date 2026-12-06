@@ -134,14 +134,21 @@ describe('SelectionBar', () => {
     expect(bar(other.host)!.querySelector('[data-part="more"]')).toBeNull();
   });
 
-  it('one line: the bar never wraps, its words shrink first', () => {
+  it('one line: the bar never wraps; its words shrink first, then a Narrow to, which clips its count', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../selection-bar.module.css'), 'utf8');
     // a selector's own rule (the last: a shared one comes first)
     const rule = (sel: string) =>
       [...css.matchAll(new RegExp(`\\n${sel.replace('.', '\\.')} \\{([^}]*)\\}`, 'g'))].pop()?.[1] ?? '';
     expect(rule('.bar')).toMatch(/flex-wrap: nowrap/);
     expect(rule('.bar')).toMatch(/overflow: clip/);
-    expect(rule('.words')).toMatch(/flex: 0 1 auto/);
+    // the words shrink first, a Narrow to next: the words' shrink far above its
+    const shrink = (sel: string) => Number(rule(sel).match(/flex: 0 (\d+) auto/)?.[1] ?? 0);
+    expect(shrink('.words')).toBeGreaterThanOrEqual(100 * shrink('.narrow'));
+    expect(shrink('.narrow')).toBeGreaterThan(0);
+    // each clips what it holds: a shrunk Narrow to's count never draws over the next button
+    expect(rule('.words')).toMatch(/overflow: clip/);
+    expect(rule('.narrow')).toMatch(/overflow: clip/);
+    expect(rule('.count')).toMatch(/flex: none/);
     expect(rule('.more')).toMatch(/flex: none/);
     expect(rule('.text')).toMatch(/text-overflow: ellipsis/);
   });

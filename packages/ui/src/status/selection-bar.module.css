@@ -58,13 +58,17 @@
   }
 }
 
-/* The words yield first, a Narrow to next (it keeps its count). */
+/* The words yield first (a shrink a thousand times a Narrow to's: they are nearly gone before it gives a pixel), a
+   Narrow to next, its words before its count; each clips what it holds, so a count is never drawn over the next
+   button. */
 .words {
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
+  overflow: clip;
 }
 
 .narrow {
-  flex: 0 100 auto;
+  flex: 0 1 auto;
+  overflow: clip;
 }
 
 /* ⋯: square, a row high. */
