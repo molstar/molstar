@@ -327,14 +327,15 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout
   never brings back a band that should not show, and its view unmounts with its brush); its size the shell's band's (ui
   shell §2.1, Bands): what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it
-  changes and as the band comes back), at most `band.maxShare` of the main area (the least its parts' `maxShare`, the
-  shell's one for every band, default 0.4: past it the band scrolls), else `heightPx` (its `region.size`); a size the
-  person keeps (a drag on its inner edge) kept in the plugin's `layout` store (`bands.<id>`, written 400 ms after it
-  changes: `bands.ts`) and shown again at it (a band hidden and shown again, a reload). A double-click on its resize bar
-  fits it again (the shell's `bands.fit`), the kept size forgotten in the store too. Why its content's height: a fixed
-  one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many
-  tracks never take the canvas. Open: `over` lies on the canvas's top, while the author asked for a band never over the
-  structure (`push` keeps all of the canvas); which is the default is the maintainers' call.
+  changes, as the band comes back and over any other measure told to the shell, its own observer's: the part's wins), at
+  most `band.maxShare` of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4:
+  past it the band scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge)
+  kept in the plugin's `layout` store (`bands.<id>`, written 400 ms after it changes: `bands.ts`) and shown again at it
+  (a band hidden and shown again, a reload). A double-click on its resize bar fits it again (the shell's `bands.fit`),
+  the kept size forgotten in the store too. Why its content's height: a fixed one cut the band's tracks (the
+  orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
+  Open: `over` lies on the canvas's top, while the author asked for a band never over the structure (`push` keeps all of
+  the canvas); which is the default is the maintainers' call.
 
 ## Command menu
 

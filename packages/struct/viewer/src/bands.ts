@@ -43,21 +43,16 @@ export function bindBand(
     shell.show(id, { target: { kind: 'band', edge: 'top', ...(size !== undefined ? { size } : {}) } });
   };
   const subs = [part.shown(viewer).subscribe(show)];
-  // its content's height, told as it changes and as the band comes back (its view forgets it as it goes)
+  // its content's height, the one the shell fits it to (ui shell §2.1, Bands: the view's input): told as it changes, as
+  // the band comes back (its view forgets it as it goes) and over any other measure told meanwhile (the band's own
+  // observer): the part's, when it gives one, wins
   const wanted = part.contentHeight?.(viewer);
   if (wanted) {
     const tell = () => {
-      if (wanted.value !== undefined && shell.bands.boxOf(id)) shell.bands.setContent(id, wanted.value);
+      const box = shell.bands.boxOf(id);
+      if (wanted.value !== undefined && box && box.content !== wanted.value) shell.bands.setContent(id, wanted.value);
     };
-    let boxed = false;
-    subs.push(
-      wanted.subscribe(tell),
-      shell.bands.geometry.subscribe(() => {
-        const now = !!shell.bands.boxOf(id);
-        if (now && !boxed) tell();
-        boxed = now;
-      }),
-    );
+    subs.push(wanted.subscribe(tell), shell.bands.geometry.subscribe(tell));
   }
   // the size the person keeps (a drag; none once fitted again), written to the store a moment after it changes
   let timer: unknown;

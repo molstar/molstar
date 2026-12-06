@@ -272,6 +272,10 @@ describe('the band', () => {
     expect(content).toBeGreaterThanOrEqual(Math.ceil(s.y + s.height));
     // the legend off (the default): the tracks' height
     expect(drawn()).toBe(content);
+    // another measure told to the shell (its band's own observer, a page's layout): the part's height wins
+    m.viewer.shell.bands.setContent('core.top.sequence', 500);
+    await settle();
+    expect(drawn()).toBe(content);
     // on: and the legend row
     await m.viewer.run('sequence.set-legend', { visible: true });
     await settle();
