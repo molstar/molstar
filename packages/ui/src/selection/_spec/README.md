@@ -25,14 +25,15 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape
   goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
-  `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod), Mod toggles, else a click; a
-  button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is held (macOS opens its
-  context menu on it). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and Escape (no modifier). A
-  text field's keys (a text input, a textarea, a select, contenteditable; the composed path's first item across a shadow
-  root), an IME's (composing, `Process`), a repeat and a key another handler took (`defaultPrevented`) are never taken,
-  as the command manager's keys (commands §6.1). Why: the field owns its select-all and its Escape; a held key acts
-  once, and a held Escape does not run the next rung. The text-field rule is the keymap's (commands §6.1), repeated
-  until `commands/keys` exports it.
+  `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
+  selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
+  toggles, else a click; a button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is
+  held (macOS opens its context menu on it). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and
+  Escape (no modifier). A text field's keys (a text input, a textarea, a select, contenteditable; the composed path's
+  first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler took
+  (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
+  select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
+  the keymap's (commands §6.1), repeated until `commands/keys` exports it.
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.

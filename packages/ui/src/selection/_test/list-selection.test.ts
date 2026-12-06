@@ -197,14 +197,17 @@ describe('fromPointer and fromKey', () => {
     const other = mac ? { ctrlKey: true } : { metaKey: true };
     describe(mac ? 'on a Mac (Mod is ⌘)' : 'elsewhere (Mod is Ctrl)', () => {
       it('a press: plain clicks, Mod toggles, Shift extends', () => {
-        const { list, sel } = app();
+        const { list, sel, value } = app();
         expect(list.fromPointer({ button: 0 }, 'docs/notes.txt', mac)).toBe(true);
         expect(sel()).toEqual(['docs/notes.txt']);
         expect(list.fromPointer({ button: 0, ...mod }, 'docs/todo.txt', mac)).toBe(true);
         expect(sel()).toEqual(['docs/notes.txt', 'docs/todo.txt']);
         expect(list.fromPointer({ button: 0, shiftKey: true }, 'pictures/cover.png', mac)).toBe(true);
         expect(sel()).toEqual(['docs/todo.txt', 'pictures/cover.png']);
-        // Shift wins over Mod: a range from the anchor
+        // Shift wins over Mod: the range from the anchor replaces the selection (selection §1)
+        // (Finder's adding of the range is not taken: a member outside it, here another writer's, is dropped)
+        list.click('docs/todo.txt');
+        value.set(new Set(['docs/todo.txt', 'archive/draft.txt']));
         list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/plan.txt', mac);
         expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt']);
       });
