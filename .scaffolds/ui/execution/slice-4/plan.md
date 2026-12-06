@@ -187,3 +187,6 @@ after stage 3's; FIXES after GATE 2.
 
 Re-planned 2026-12-06: Gate 0 agreed, its nine questions as recommended (the authors: "Yes, as recommended"); the
 allocation guard's exit cut (question 7); C2's, C4's, C11's and C13's adoption filed in Struct\*'s TODO (question 3).
+
+Re-planned 2026-12-06: GATE 1 agreed as recommended (the authors: "Yes, as recommended"); C2 and C4 amended; TREE's
+`test:browser` tier gains a cut-text and a sticky-head case (question 6); three items to FIXES (questions 3–5).

@@ -45,3 +45,9 @@ tooltip layer, so a cut entry cannot show whole there.
 6. **A real-layout test tier**: jsdom has no layout, so cut text, sticky heads and the legend's bounds are proved on
    stubbed boxes and played by hand. TREE builds `tree-focus.browser.ts` (`test:browser`, by hand, never in CI).
    **Recommended**: TREE's browser tier also carries one case each for cut text and a sticky head, at the gate only.
+
+## Answered
+
+Agreed 2026-12-06 as recommended (the authors: "Yes, as recommended"): C2 and C4 amended in the design (questions
+1–3); FIXES carries a hidden entry's muted ink, Struct\*'s failed-cell button's spec line and its hosts prompt's caption
+kept whole; TREE's browser tier carries a cut-text and a sticky-head case.

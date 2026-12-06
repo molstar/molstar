@@ -24,18 +24,22 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - **C2. A legend that acts** (`Legend`): an entry gains `id`, and the legend `shown?: ReadonlyState<ReadonlySet<id>>`
   with `toggle?(id)` (an eye per entry: a pressed toggle, "Hide <label>" / "Show <label>"), `selected?: ReadonlyState<id
   | undefined>` with `select?(id)` (the label a button, the selected one in the accent), `menu?(id, anchor)` (a ⋯ per
-  entry and its right-click: the app's rows, menus-and-selection M1), `header?: Child` (under the title: what the
-  legend answers, a choice of question), the glyphs `outline` and `hatched` (a pattern for "not stated"), and a width
-  between `--msui-legend-min` (180) and `--msui-legend-max` (240), its height bounded by its slot and scrolling past
-  it. An entry without an eye is a plain key. A legend `_spec` is written.
+  entry and its right-click: the app's rows, menus-and-selection M1; `menu(id, anchor, { keyboard, onClose })` returns
+  the menu's close, so the legend closes it when its entries change), `header?: Child` (under the title: what the
+  legend answers, a choice of question), the glyphs `outline` and `hatched` (a pattern for "not stated"); an entry's
+  `id` defaults to its label, ids unique (a duplicate warned). An acting legend (an eye, a select, a menu or a header)
+  is between `--msui-legend-min` (180) and `--msui-legend-max` (240) wide, its height bounded by its slot and
+  scrolling past it; a plain legend keeps its own size and lets the pointer through but its title. A hidden entry's
+  mark and label are in the muted ink. An entry without an eye is a plain key. A legend `_spec` is written.
 - **C3. Timeline rows** (`TimelineRow`, `PlaybackBar`): a lane's name whole on hover (C1); the rate select never
   clipped (its list in the popover layer); positions through `format(position)` (the app's, default the number with
   its unit); an **empty state** with no clock (`labels.noClock`, one line in the row's place); `ViewRow`'s `content`
   and `PlaybackBar` within their box (the 4 px overflow fixed, a test reading the boxes).
 - **C4. A grouped list** (`GroupedList`, `components/list/`): groups with a head (a label, a count, a fold chevron as
   `Expandable`'s), folding as the tree folds (tree › 3), rows that open in place (`detail(row)`: a body under the row,
-  one open at a time by default, `openMany`), the selection grammar (menus-and-selection M2), virtualized on
-  `listWindow` with heads and rows of two heights (heads sticky while their group scrolls); keys as the tree's
+  one open at a time by default, `openMany`; a body gets its row as a state and is kept while the row's key stays),
+  the selection grammar (menus-and-selection M2), virtualized on `listWindow` taking each row's offset (heads, rows
+  and bodies of their own heights; heads sticky while their group scrolls); keys as the tree's
   (↑ ↓ Home End, → opens a head or a row, ← closes). A list `_spec` is written.
 - **C5. A tree row's focus within a frame**: profiled; the state writes the focus makes (the pane's focus and raise,
   the tooltip's keyboard show, the tree's `aria-activedescendant` and lit row) batched into one frame write

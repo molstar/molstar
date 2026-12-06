@@ -7,7 +7,7 @@
 - [x] **ROWS** (`briefs/rows.md`, strong) C1 cut text in the rows, the toolbar, the selection bar; C7 `data-*`; C12 `Meter`, a toolbar's caption and badge, `StepCard`'s `textSize` (`e5a006d00`)
 - [x] **LEGEND** (`briefs/legend.md`, strong) C2 a legend that acts; the legend `_spec` (`2de3f2137`)
 - [x] **LIST** (`briefs/list.md`, strong) C4 `GroupedList`; the list `_spec`; its quick case (`81ec06801`)
-- [ ] GATE 1: LEGEND's and LIST's API read against C2 and C4
+- [x] GATE 1: LEGEND's and LIST's API read against C2 and C4 (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; `gate-1.md`)
 
 <!-- Stage 2: the tree, playback, forms -->
 - [ ] **TREE** (`briefs/tree.md`, strong) C5 a row's focus in one frame write and its browser budget; C11 `cascadeShown`

@@ -2,6 +2,11 @@
 
 ## Open
 
+- A hidden legend entry's mark and label in the muted ink (GATE 1 question 3, decided by the authors): FIXES.
+- Struct\*'s failed-cell button drawn red by its own rule, now that `Button` passes `data-*` (GATE 1 question 4: kept
+  red): a line in Struct\*'s viewer spec, FIXES.
+- Struct\*'s hosts prompt: its "Allow once: …" caption kept whole, every other caption cut at 240 px (GATE 1 question
+  5): a way for a caption to stay whole (or wrap) in the toolbar, Struct\*'s prompt passing it, FIXES.
 - An opened row's chevron in `GroupedList` stays pointing to the side (`aria-expanded` true; played before GATE 1): FIXES.
 - The legend's story installs no tooltip layer, so a cut entry's whole text cannot be seen there (played before GATE 1):
   FIXES.
