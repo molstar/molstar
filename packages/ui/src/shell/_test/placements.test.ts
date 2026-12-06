@@ -471,4 +471,16 @@ describe('the toolbar item’s press is never silent', () => {
     s.place('fixed', 'over');
     expect(title(item)).not.toContain(s.labels.cannotRemove('Fixed'));
   });
+
+  it('the item’s greyed state follows its refusal as a state changes', () => {
+    const s = shell();
+    const no = new State<string | undefined>(undefined);
+    s.registerViews([view('doc', { home: 'stage', placements: { refuse: { beside: no, over: no, replace: no } } })]);
+    const disabled = placementItem(s, 'doc').disabled as unknown as { value: unknown };
+    expect(disabled.value).toBe(false);
+    no.set('Needs a document');
+    expect(disabled.value).toBe('Needs a document');
+    no.set(undefined);
+    expect(disabled.value).toBe(false);
+  });
 });
