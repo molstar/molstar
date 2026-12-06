@@ -290,7 +290,11 @@ export class BloomPass {
     const split = cropped && context?.tile ? getBloomTileLevels(levels, spread, context.budget) : levels;
     this.split = split;
     this.context = split < levels ? context : undefined;
-    if (this.context) this.setFrameInput(frame);
+    if (this.context) {
+      // the frame's levels cover its guard band (`FrameContext.band`): the frame extended by it
+      const b = this.context.band;
+      this.setFrameInput(Viewport.set(tmpFrame, frame.x - b, frame.y - b, frame.width + 2 * b, frame.height + 2 * b));
+    }
   }
 
   /**
@@ -406,15 +410,16 @@ export class BloomPass {
     b.quad(down, RenderState.Default);
   }
 
-  /** The frame's level `split` (`FrameDown`), sized as the whole render's of the frame */
+  /** The frame's level `i` (`FrameDown`, `FrameUp`), sized as the whole render's of the frame and its guard band */
   private frameLevel(context: FrameContext, i: number, name: string) {
-    const [w, h] = levelSize(context.frameWidth, context.frameHeight, i);
+    const b = 2 * context.band;
+    const [w, h] = levelSize(context.frameWidth + b, context.frameHeight + b, i);
     return context.target(name, w, h, getBloomTargetType(this.graphics));
   }
 
   /**
-   * Copies the tile's inner part (`FrameContext.tile`) of its level `split` (`level`) into the frame's: whole texels of
-   * it, the tiles aligned to the chain's grid (`BloomPeriod`)
+   * Copies the tile's inner part (`FrameContext.tile`, on the frame's edges with the guard band past them) of its level
+   * `split` (`level`) into the frame's: whole texels of it, the tiles aligned to the chain's grid (`BloomPeriod`)
    */
   private gather(b: PassBuilder, context: FrameContext, level: RenderTarget) {
     const { split } = this;
@@ -423,12 +428,20 @@ export class BloomPass {
       unclamped: true,
     }));
     const f = 2 ** (split + 1);
-    const W = context.frameWidth;
-    const H = context.frameHeight;
+    // in the frame extended by its guard band (`FrameContext.band`): a tile on the frame's edge keeps the band's part
+    const g = context.band;
+    const W = context.frameWidth + 2 * g;
+    const H = context.frameHeight + 2 * g;
     const fw = target.getWidth();
     const fh = target.getHeight();
-    const tile = context.tile!;
-    const outer = context.outer!;
+    const inner = context.tile!;
+    const x0b = inner.x === 0 ? 0 : inner.x + g;
+    const y0b = inner.y === 0 ? 0 : inner.y + g;
+    const x1b = inner.x + inner.width >= context.frameWidth ? W : inner.x + inner.width + g;
+    const y1b = inner.y + inner.height >= context.frameHeight ? H : inner.y + inner.height + g;
+    const tile = { x: x0b, y: y0b, width: x1b - x0b, height: y1b - y0b };
+    const o = context.outer!;
+    const outer = { x: o.x + g, y: o.y + g, width: o.width, height: o.height };
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
     // in texels of the frame's level from its first texel (the frame's top-left on WebGPU, else its bottom-left; the
     // tiles aligned from it), an edge at the frame's far edge its last texel

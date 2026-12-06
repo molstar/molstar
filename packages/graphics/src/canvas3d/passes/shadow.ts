@@ -102,14 +102,18 @@ export class ShadowPass {
     const f = Camera.getFrame(tmpFrame, camera);
     const fb = this.renderable.values.uFrameBounds;
     ValueCell.update(fb, Vec4.set(fb.ref.value, f.x / w, f.y / h, (f.x + f.width) / w, (f.y + f.height) / h));
-    // an image with its frame's context: a ray past the tile reads its depth, within the frame and its guard band (the
-    // fade at the band's edges); else what the rays read is the frame's
+    // an image with its frame's context: a ray past the tile reads its depth, within the frame and its guard band; an
+    // image rendered past the frame's edges (`Camera.Crop`'s band) reads there; the fade at the edges of what is read,
+    // else of the frame
     const crop = camera.crop;
     const context = crop?.enabled && this.frameContext?.rendered ? this.frameContext : undefined;
+    const guard = crop?.enabled ? Math.max(context?.guard ?? 0, crop.band ?? 0) : 0;
     const rb = this.renderable.values.uReadBounds;
     ValueCell.update(
       rb,
-      context && crop ? setFrameBounds(rb.ref.value, crop, w, h, context.guard) : Vec4.copy(rb.ref.value, fb.ref.value),
+      crop?.enabled && guard > 0
+        ? setFrameBounds(rb.ref.value, crop, w, h, guard)
+        : Vec4.copy(rb.ref.value, fb.ref.value),
     );
     if (this.renderable.values.dFrameContext.ref.value !== !!context) {
       ValueCell.update(this.renderable.values.dFrameContext, !!context);

@@ -419,6 +419,7 @@ export async function renderTest(
       cameraHelper: p.camera.helper as CameraHelperProps,
       // the overlay cases' representations (`cases/overlay.ts`)
       overlay: true,
+      guardBand: test.guardBand ?? { name: 'off', params: {} },
     });
     // no `updateBackground`: the render waits for the background images itself (pending work)
 

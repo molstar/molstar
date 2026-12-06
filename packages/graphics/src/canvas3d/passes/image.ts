@@ -64,6 +64,22 @@ export const ImageParams = {
   marking: PD.Group(MarkingParams),
   clipGhost: ClipGhostOptionParams,
   illumination: PD.Group(IlluminationParams),
+  guardBand: PD.MappedStatic(
+    'off',
+    {
+      off: PD.EmptyGroup(),
+      auto: PD.EmptyGroup(),
+      on: PD.Group({
+        size: PD.Numeric(0.05, { min: 0.005, max: 0.125, step: 0.005 }, { description: "Of the frame's longer side" }),
+      }),
+    },
+    {
+      description:
+        "Render past the frame's edges, so that effects reading there (occlusion, shadows, outlines, bloom, depth of " +
+        'field, antialiasing) see what lies outside the view: `auto` as far as they reach, at most an eighth of the ' +
+        "frame's longer side",
+    },
+  ),
 
   cameraHelper: PD.Group(CameraHelperParams),
   overlay: PD.Boolean(false, { description: 'Draw the overlay layer (gizmos) into the image' }),
@@ -610,6 +626,16 @@ export class ImagePass {
   ) {
     return Math.max(floor, ImagePass.tileReach(props, effects, view, scene, budget).overlap);
   }
+  /**
+   * The guard band of a `width` × `height` image (`ImageParams.guardBand`), frame pixels a side: `auto` the effects'
+   * reach (`reach`, the tiles' overlap: `tileReach`), `on` a share of the frame's longer side; at most an eighth of it
+   * (`ImageTiles.maxGuard`)
+   */
+  static guardBand(props: Pick<ImageProps, 'guardBand'>, width: number, height: number, reach: number) {
+    const b = props.guardBand;
+    const px = b.name === 'auto' ? reach : b.name === 'on' ? Math.round(b.params.size * Math.max(width, height)) : 0;
+    return Math.max(0, Math.min(px, ImageTiles.maxGuard(width, height)));
+  }
 
   /**
    * The frame of `width` × `height` as pixels (`ImagePixels`): rendered whole, or past the render target's limit
@@ -741,27 +767,36 @@ export class ImagePass {
     const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);
     // WebGL's targets count texels from their bottom-left: the tiles keep the frame's grid from its bottom
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
-    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom);
+    // the guard band (`ImageParams.guardBand`): the frame rendered past its edges, as far as the effects reach (`auto`)
+    // or a share of its longer side, at most an eighth of it; the tiles on its edges reach past it (whole: one tile)
+    // (their whole reach, not what a tile keeps of it: the same band however the frame tiles)
+    const full =
+      this.props.guardBand.name === 'auto'
+        ? ImagePass.tileReach(this.props, this.effects?.all ?? [], view, this.scene)
+        : reach;
+    const band = ImagePass.guardBand(this.props, width, height, full.overlap);
+    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom, band);
 
-    // the frame's context (`FrameContext`): its depths, rendered at a fraction of its size with a guard band, where an
-    // effect reads them past a tile or past the frame (whole or tiled, alike); bloom past the overlap gathers its
-    // coarser levels by a first pass over every tile
+    // the frame's context (`FrameContext`): its depths, rendered at a fraction of its size, where an effect reads them
+    // past a tile, or past the frame and its band with the band on (the context's own band); bloom past the overlap
+    // gathers its coarser levels by a first pass over every tile
     const tiled = grid.tiles.length > 1;
+    const guard = band > 0 ? reach.guard : 0;
     const gather = tiled && reach.context.includes('bloom');
-    const depths = reach.guard > 0 || (tiled && reach.context.some((id) => id !== 'bloom'));
+    const depths = guard > grid.band || (tiled && reach.context.some((id) => id !== 'bloom'));
 
     return this.holdingTargets(async () => {
       let context: FrameContext | undefined;
       try {
         if (depths || gather) {
           context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
-          const c = ImageTiles.context(width, height, maxSide, reach.guard);
-          context.begin(width, height, most - reach.chain, c.guard);
+          const c = ImageTiles.context(width, height, maxSide, depths ? guard : 0);
+          context.begin(width, height, most - reach.chain, c.guard, grid.band);
           if (depths) await this.renderContext(runtime, context, width, height, c.scale, c.guard, beforeRender);
           this.drawPass.frameContext = context;
         }
 
-        if (!tiled) {
+        if (!tiled && grid.band === 0) {
           await options?.onTile?.(0, 1);
           // with a context, the whole frame as a crop of itself: its passes read the context past it
           if (context) Camera.setCrop(this._crop, width, height, 0, 0);
@@ -777,7 +812,7 @@ export class ImagePass {
           for (let i = 0; i < grid.tiles.length; ++i) {
             const { inner, outer } = grid.tiles[i];
             await options?.onTile?.(i, total);
-            Camera.setCrop(this._crop, width, height, outer.x, outer.y);
+            Camera.setCrop(this._crop, width, height, outer.x, outer.y, grid.band);
             context.tile = inner;
             context.outer = outer;
             await this.renderOnly(runtime, outer.width, outer.height, beforeRender);
@@ -788,7 +823,7 @@ export class ImagePass {
         for (let i = 0; i < tiles.length; ++i) {
           const { inner, outer } = tiles[i];
           await options?.onTile?.(first + i, total);
-          Camera.setCrop(this._crop, width, height, outer.x, outer.y);
+          Camera.setCrop(this._crop, width, height, outer.x, outer.y, grid.band);
           if (context) {
             context.tile = inner;
             context.outer = outer;

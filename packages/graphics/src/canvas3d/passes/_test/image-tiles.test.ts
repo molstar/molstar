@@ -87,6 +87,52 @@ describe('the tile grid', () => {
     expect(ImageTiles.grid(100, 100, 128, 16, 64).align).toBe(1);
   });
 
+  it("renders a guard band past the frame's edges: the edge tiles' outer rects reach past it, aligned", () => {
+    // one tile where the frame fits with its band, the band rounded up to the alignment
+    const one = ImageTiles.grid(100, 80, 140, 16, 8, false, 10);
+    expect([one.tiles.length, one.band, one.align]).toEqual([1, 16, 8]);
+    expect(one.tiles[0].outer).toEqual({ x: -16, y: -16, width: 132, height: 112 });
+    expect(one.tiles[0].inner).toEqual({ x: 0, y: 0, width: 100, height: 80 });
+    // past it, tiles: the band on the frame's edges, the overlap inside, each within the target
+    for (const fromBottom of [false, true]) {
+      const g = ImageTiles.grid(400, 300, 128, 16, 8, fromBottom, 20);
+      expect(g.band).toBe(24);
+      const xs = g.tiles.map((t) => t.outer.x);
+      const ys = g.tiles.map((t) => t.outer.y);
+      expect(Math.min(...xs)).toBe(-24);
+      expect(Math.min(...ys)).toBe(-24);
+      expect(Math.max(...g.tiles.map((t) => t.outer.x + t.outer.width))).toBe(424);
+      expect(Math.max(...g.tiles.map((t) => t.outer.y + t.outer.height))).toBe(324);
+      for (const t of g.tiles) {
+        expect(Math.max(t.outer.width, t.outer.height)).toBeLessThanOrEqual(128);
+        expect(Math.abs(t.outer.x % 8)).toBe(0);
+        // the inner parts are the frame's
+        expect(t.inner.x).toBeGreaterThanOrEqual(0);
+        expect(t.inner.y).toBeGreaterThanOrEqual(0);
+      }
+      expect(g.tiles.reduce((n, t) => n + t.inner.width * t.inner.height, 0)).toBe(400 * 300);
+    }
+    // past a quarter of the target, cut to whole periods of the largest grid within it (bloom's 128 on targets of 128)
+    expect(ImageTiles.grid(256, 256, 128, 16, 128, false, 40).band).toBe(32);
+    // no band: as before
+    expect(ImageTiles.grid(100, 80, 128, 16, 8, false, 0).tiles[0].outer).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 80,
+    });
+  });
+
+  it("the guard band's width: off, the effects' reach, or a share of the longer side, at most an eighth", () => {
+    const band = (guardBand: unknown, reach = 40) =>
+      ImagePass.guardBand({ guardBand } as Parameters<typeof ImagePass.guardBand>[0], 800, 400, reach);
+    expect(band({ name: 'off', params: {} })).toBe(0);
+    expect(band({ name: 'auto', params: {} })).toBe(40);
+    expect(band({ name: 'auto', params: {} }, 500)).toBe(100);
+    expect(band({ name: 'on', params: { size: 0.05 } })).toBe(40);
+    expect(band({ name: 'on', params: { size: 0.125 } })).toBe(100);
+  });
+
   it('rounds reduced scales down to powers of two', () => {
     expect([1, 2, 0.75, 0.5, 0.3, 0.25, 0.1].map(ImageTiles.reducedScale)).toEqual([
       1, 1, 0.5, 0.5, 0.25, 0.25, 0.0625,

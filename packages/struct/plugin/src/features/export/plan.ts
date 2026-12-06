@@ -145,15 +145,17 @@ function postprocessingOf(look: CanvasLook) {
  * it, tiles overlapping by the effects' reach at the camera (the engine's `chainReach`; `config.export.tile.overlapPx`
  * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
  * context where it can (occlusion, shadows, bloom); the others cannot tile at this zoom: they are `off`, the others'
- * reach the overlap. The context's depths (`contextScale`, else 0) cover the frame and a guard band of `contextGuard`
- * frame pixels a side, read past the frame's edge, whole or tiled (`ImageTiles.context`).
+ * reach the overlap. The guard band (`config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
+ * whole reach, at most an eighth of the longer side): the frame rendered past its edges (one tile only where it fits
+ * with it), the context's depths (`contextScale`, else 0) covering `contextGuard` past them where an effect reaches
+ * farther (`ImageTiles.context`). The engine rounds the band up to its passes' grids: an estimate.
  */
 export function gridOf(w: number, h: number, env: PlanEnv) {
   const cap = env.config.export.tile.maxTargetPx;
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
-  if (!Number.isFinite(maxSide))
-    return { tiles: 1, maxSide, overlap: 0, off: [] as string[], contextScale: 0, contextGuard: 0, frameLevels: false };
+  const none = { off: [] as string[], contextScale: 0, contextGuard: 0, band: 0, frameLevels: false };
+  if (!Number.isFinite(maxSide)) return { tiles: 1, maxSide, overlap: 0, ...none };
   const c = env.camera;
   const view = {
     ppu: c ? ImageTiles.pixelsPerUnit({ ...c, frameHeight: h }) : 0,
@@ -163,7 +165,12 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   };
   const most = ImageTiles.maxOverlap(maxSide);
   const values = postprocessingOf(env.look);
-  const whole = w <= maxSide && h <= maxSide;
+  const banded = env.config.export.image.guardBand === 'auto';
+  const band = banded
+    ? Math.min(chainReach(DefaultCanvasEffects, values, view, 0).overlap, ImageTiles.maxGuard(w, h))
+    : 0;
+  const whole = w + 2 * band <= maxSide && h + 2 * band <= maxSide;
+  if (whole && !banded) return { tiles: 1, maxSide, overlap: 0, ...none };
   const off: string[] = [];
   if (!whole) {
     const first = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
@@ -172,43 +179,47 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   }
   const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
   // bloom keeps the frame's coarser levels, gathered by a first pass over the tiles; the others read its depths, as
-  // does an effect reading past the frame's edge
+  // does an effect reading past the frame's band
   const frameLevels = !whole && reach.context.includes('bloom');
-  const depths = reach.guard > 0 || (!whole && reach.context.some((id) => id !== 'bloom'));
-  const context = depths ? ImageTiles.context(w, h, maxSide, reach.guard) : { scale: 0, guard: 0 };
-  if (whole)
-    return {
-      tiles: 1,
-      maxSide,
-      overlap: 0,
-      off,
-      contextScale: context.scale,
-      contextGuard: context.guard,
-      frameLevels,
-    };
+  const guard = banded ? reach.guard : 0;
+  const depths = guard > band || (!whole && reach.context.some((id) => id !== 'bloom'));
+  const context = depths ? ImageTiles.context(w, h, maxSide, guard) : { scale: 0, guard: 0 };
+  const rest = { off, contextScale: context.scale, contextGuard: context.guard, band, frameLevels };
+  if (whole) return { tiles: 1, maxSide, overlap: 0, ...rest };
   const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, reach.overlap), most);
-  const tiles = ImageTiles.grid(w, h, maxSide, overlap).tiles.length;
-  return { tiles, maxSide, overlap, off, contextScale: context.scale, contextGuard: context.guard, frameLevels };
+  const tiles = ImageTiles.grid(w, h, maxSide, overlap, 1, false, band).tiles.length;
+  return { tiles, maxSide, overlap, ...rest };
 }
 
 /**
  * The memory the export holds at its peak, in bytes (plugin › Canvas › Image, Memory): the frame as RGBA; a tile's
- * read-back beside it when tiled, and the frame's context where an effect reads it (its two depths over the frame and
- * its guard band, 4 bytes a texel each; bloom's frame levels, at most a sixteenth of the frame's texels at 8 bytes, a
- * third more for the coarser); an auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would bring it
- * to about the frame (TODO).
+ * read-back beside it when tiled or with a guard band (the frame and its band), and the frame's context where an
+ * effect reads it (its two depths over the frame and its guard band, 4 bytes a texel each; bloom's frame levels, at
+ * most a sixteenth of the frame's texels at 8 bytes, a third more for the coarser; the band's too); an auto crop's
+ * copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would bring it to about the
+ * frame (TODO).
  */
 export function peakBytes(
   w: number,
   h: number,
   req: ImageRequest,
-  grid: { tiles: number; maxSide: number; contextScale?: number; contextGuard?: number; frameLevels?: boolean },
+  grid: {
+    tiles: number;
+    maxSide: number;
+    contextScale?: number;
+    contextGuard?: number;
+    band?: number;
+    frameLevels?: boolean;
+  },
 ) {
   const frame = w * h * 4;
   const g = 2 * (grid.contextGuard ?? 0);
   const [cw, ch] = grid.contextScale ? ImageTiles.contextSize(w + g, h + g, grid.contextScale) : [0, 0];
-  const tile = (grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0) + cw * ch * 8;
-  const frameLevels = grid.frameLevels ? Math.ceil(((w * h) / 16) * 8 * (4 / 3)) : 0;
+  // a tile's read-back (the whole frame and its band where one)
+  const b = 2 * (grid.band ?? 0);
+  const read = grid.tiles > 1 || b > 0 ? Math.min(grid.maxSide, w + b) * Math.min(grid.maxSide, h + b) * 4 : 0;
+  const tile = read + cw * ch * 8;
+  const frameLevels = grid.frameLevels ? Math.ceil((((w + b) * (h + b)) / 16) * 8 * (4 / 3)) : 0;
   const crop = req.crop === 'auto' ? frame : 0;
   const format = req.format ?? 'png';
   const rows = (w * 4 + 1) * h;

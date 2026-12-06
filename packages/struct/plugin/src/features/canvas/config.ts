@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The canvas's configuration (plugin › Canvas): `config.camera.*`, `config.canvas.*`, `config.illumination.*` and
@@ -44,6 +45,11 @@ export interface CanvasConfig {
       readonly maxPixels: number;
       /** A print size's resolution when it names none. */
       readonly dpi: number;
+      /**
+       * Render past the frame's edges, so that effects reading there see what lies outside the view (the engine's
+       * `ImageParams.guardBand`): `off`, or `auto` as far as they reach (at most an eighth of the longer side).
+       */
+      readonly guardBand: 'off' | 'auto';
     };
     readonly tile: {
       /** The overlap of tiles, a floor: each effect's own kernel when wider. */
@@ -82,6 +88,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
         sizes: { hd: [1280, 720], 'full-hd': [1920, 1080], uhd: [3840, 2160], '8k': [7680, 4320] },
         maxPixels: 8192 * 8192,
         dpi: 300,
+        guardBand: 'off',
       },
       tile: { overlapPx: 64, untileable: 'off', maxTargetPx: 0 },
       crop: { minPx: 32, autoMargin: 0.05 },

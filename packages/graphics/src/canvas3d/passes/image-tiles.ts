@@ -35,6 +35,11 @@ export interface ImageTileGrid {
    * `maxSide` cannot keep it); 1 for one tile
    */
   readonly align: number;
+  /**
+   * The guard band: frame pixels the tiles on the frame's edges render past it (`grid`'s `band`, rounded up to `align`),
+   * an outer rect reaching from `-band` to the frame's size plus `band`; 0 for none
+   */
+  readonly band: number;
   readonly tiles: readonly ImageTile[];
 }
 
@@ -147,6 +152,10 @@ export namespace ImageTiles {
    * a target's texels start: its top-left on WebGPU, its bottom-left on WebGL), widening the overlap by less than
    * `align`: a reduced target's texels are the whole frame's. Where tiles of `maxSide` cannot keep `align`, it is
    * halved.
+   *
+   * A guard band (`band` frame pixels, rounded up to `align`, so that it is the same however the frame tiles): the rendered parts on the frame's edges reach past
+   * it by the band, so that an effect reads there what lies past the frame (the frame is then one tile only where it
+   * fits with its band); the pixels kept are the frame's.
    */
   export function grid(
     width: number,
@@ -155,23 +164,35 @@ export namespace ImageTiles {
     overlap: number,
     align = 1,
     alignFromBottom = false,
+    band = 0,
   ): ImageTileGrid {
     if (!(width > 0 && height > 0)) throw new Error(`ImageTiles: a frame of ${width} × ${height}`);
-    if (width <= maxSide && height <= maxSide) {
-      const whole = { x: 0, y: 0, width, height };
-      return {
-        width,
-        height,
-        columns: 1,
-        rows: 1,
-        maxSide,
-        overlap: 0,
-        align: 1,
-        tiles: [{ column: 0, row: 0, inner: whole, outer: whole }],
-      };
+    const whole = { x: 0, y: 0, width, height };
+    if (!(band > 0) && width <= maxSide && height <= maxSide) {
+      const tiles = [{ column: 0, row: 0, inner: whole, outer: whole }];
+      return { width, height, columns: 1, rows: 1, maxSide, overlap: 0, align: 1, band: 0, tiles };
     }
-    // the steps are multiples of the alignment; a rendered part widens by less than it on each side
-    const stepFor = (a: number) => Math.floor((maxSide - 2 * overlap - 2 * (a - 1)) / a) * a;
+    // the band in whole periods of the frame's grids (`align`, not halved): the same band however the frame tiles; past
+    // a quarter of the target, cut to whole periods of the largest grid within it (the tiled image then differs from
+    // the whole one at its edges)
+    let g = band > 0 ? Math.ceil(band / Math.max(1, align)) * Math.max(1, align) : 0;
+    const cap = Math.floor(maxSide / 4);
+    if (g > cap) {
+      let q = Math.max(1, align);
+      while (q > 1 && q > cap) q /= 2;
+      g = Math.floor(cap / q) * q;
+    }
+    if (g > 0) {
+      const a = Math.max(1, align);
+      if (width + 2 * g <= maxSide && height + 2 * g <= maxSide) {
+        const outer = { x: -g, y: -g, width: width + 2 * g, height: height + 2 * g };
+        const tiles = [{ column: 0, row: 0, inner: whole, outer }];
+        return { width, height, columns: 1, rows: 1, maxSide, overlap: 0, align: a, band: g, tiles };
+      }
+    }
+    // the steps are multiples of the alignment; a rendered part widens by less than it on each side (by the band on the
+    // frame's edges)
+    const stepFor = (a: number) => Math.floor((maxSide - 2 * Math.max(overlap, g) - 2 * (a - 1)) / a) * a;
     let a = Math.max(1, align);
     let step = stepFor(a);
     while (a > 1 && step < a) {
@@ -189,10 +210,11 @@ export namespace ImageTiles {
         const y = row * step;
         const w = Math.min(step, width - x);
         const h = Math.min(step, height - y);
-        const ox = Math.max(0, Math.floor((x - overlap) / a) * a);
-        const oy = Math.max(0, Math.floor((y - overlap) / a) * a);
-        const ox1 = Math.min(width, Math.ceil((x + w + overlap) / a) * a);
-        const oy1 = Math.min(height, Math.ceil((y + h + overlap) / a) * a);
+        // on the frame's edges, the band past it; else the overlap, within the frame and its band
+        const ox = x === 0 ? -g : Math.max(-g, Math.floor((x - overlap) / a) * a);
+        const oy = y === 0 ? -g : Math.max(-g, Math.floor((y - overlap) / a) * a);
+        const ox1 = x + w >= width ? width + g : Math.min(width + g, Math.ceil((x + w + overlap) / a) * a);
+        const oy1 = y + h >= height ? height + g : Math.min(height + g, Math.ceil((y + h + overlap) / a) * a);
         const iy = alignFromBottom ? height - y - h : y;
         const oyTop = alignFromBottom ? height - oy1 : oy;
         tiles.push({
@@ -204,7 +226,7 @@ export namespace ImageTiles {
       }
     }
     if (alignFromBottom) tiles.sort((p, q) => p.row - q.row || p.column - q.column);
-    return { width, height, columns, rows, maxSide, overlap, align: a, tiles };
+    return { width, height, columns, rows, maxSide, overlap, align: a, band: g, tiles };
   }
 
   /** The part of `a` inside `b`, undefined when they do not meet */

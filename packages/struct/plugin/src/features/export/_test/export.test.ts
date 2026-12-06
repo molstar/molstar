@@ -114,6 +114,23 @@ describe('tiles: past the render target, known before any render', () => {
     await t.run('canvas.set', { look: { illumination: { on: false } } });
   });
 
+  it('with `config.export.image.guardBand: auto` the frame renders past its edges: a frame fitting a target tiles once its band does not', async () => {
+    const q = await sceneTestPlugin({
+      config: { export: { tile: { maxTargetPx: 4096 }, image: { guardBand: 'auto' } } },
+    });
+    try {
+      await q.run('canvas.set', { look: { occlusion: { on: false }, outline: { on: true } } });
+      // the frame and its band read back beside the frame
+      const fits = resolved(q, { size: { width: 2048, height: 2048 }, format: 'rgba' });
+      expect(fits).toMatchObject({ ok: true, value: { tiles: 1 } });
+      expect((fits.ok && (fits.value as ExportPlan).bytes)!).toBeGreaterThan(2048 * 2048 * 4 * 2);
+      const edge = resolved(q, { size: { width: 4096, height: 4096 }, format: 'rgba' });
+      expect(edge).toMatchObject({ ok: true, value: { tiles: 4 } });
+    } finally {
+      await q.dispose();
+    }
+  });
+
   it('with `config.export.tile.untileable: refuse` such a request is invalid', async () => {
     const q = await sceneTestPlugin({
       config: { export: { tile: { maxTargetPx: 4096, untileable: 'refuse' } } },

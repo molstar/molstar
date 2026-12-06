@@ -105,6 +105,8 @@ interface Case {
   readonly line?: readonly [pixels: number, why: string];
   /** the background's colour (default white) */
   readonly background?: number;
+  /** the guard band on (`ImageParams.guardBand`, `auto`): the tiles on the frame's edges render past it */
+  readonly guardBand?: boolean;
 }
 
 const Cases: Case[] = [
@@ -195,6 +197,33 @@ const Cases: Case[] = [
     repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
     postprocessing: on('bloom', { mode: 'emissive', strength: 2, reach: 0.25 }),
   },
+  // the guard band: the tiles on the frame's edges render past it as the whole image does
+  {
+    name: 'occlusion, guard band',
+    postprocessing: on('occlusion'),
+    size: [480, 256],
+    guardBand: true,
+    levels: [2, "past the tile its samples read the context's levels, sampled at its texels' centers"],
+  },
+  {
+    name: 'shadow, past the tile, guard band',
+    postprocessing: on('shadow', { steps: 32, maxDistance: 40 }),
+    line: [8, "a ray's hit tested against the context's coarser depth, along a shadow's edge"],
+    guardBand: true,
+  },
+  { name: 'outline, guard band', postprocessing: on('outline'), guardBand: true },
+  { name: 'depth of field, guard band', postprocessing: on('dof'), guardBand: true },
+  {
+    // its frame's levels cover the band: the tiles on the frame's edges gather its part; the band in bloom's period
+    // (128), at most a quarter of the target: targets of 512 (the frame and its band past one)
+    name: 'bloom, emissive, largest reach, guard band',
+    size: [480, 512],
+    background: 0x000000,
+    repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
+    postprocessing: on('bloom', { mode: 'emissive', strength: 2, reach: 0.25 }),
+    guardBand: true,
+    line: [6, "a silhouette pixel flipping under the tile's projection glows: a blob of a few pixels"],
+  },
   {
     // its reach (two levels) within the overlap
     name: 'bloom, short reach',
@@ -245,6 +274,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       multiSample: { ...pass.props.multiSample, mode: 'off' },
       postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...c.postprocessing }),
       illumination: { ...pass.props.illumination, enabled: false },
+      guardBand: { name: c.guardBand ? 'auto' : 'off', params: {} },
     });
     await pass.updateBackground();
     const [size, target] = c.size ?? [Size, TileTarget];
@@ -259,7 +289,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       const { whole, tiled, d } = await render(c);
       const size = c.size?.[0] ?? Size;
       if (Measure)
-        process.stderr.write(`tiles ${c.name}: ${JSON.stringify({ ...d, tiles: tiled.grid.tiles.length, overlap: tiled.grid.overlap })}
+        process.stderr.write(`tiles ${c.name}: ${JSON.stringify({ ...d, tiles: tiled.grid.tiles.length, overlap: tiled.grid.overlap, band: [whole.grid.band, tiled.grid.band, tiled.grid.align] })}
 `);
       expect(tiled.grid.tiles.length).toBeGreaterThan(1);
       expect(whole.grid.tiles.length).toBe(1);
@@ -270,15 +300,19 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     });
   }
 
-  // past the frame's edge, occlusion's samples and the shadows' rays read the frame's context's guard band: a whole
-  // image of `Edge`² zoomed in (1CBS past every edge) as the middle of a frame `Band` pixels larger a side, at the same
-  // pixels an Å; the guard band at most an eighth of the frame (`ImageTiles.maxGuard`: 60)
+  // the guard band (`ImageParams.guardBand`): a whole image of `Edge`² zoomed in (1CBS past every edge) with its band on
+  // as the middle of a frame `Band` pixels larger a side at the same pixels an Å, closer than with it off; the band at
+  // most an eighth of the frame (`ImageTiles.maxGuard`: 60). Not bloom: its reach a share of the frame's height
   const Edge = 480;
   const Band = 120;
-  // `most`: the pixels off by more than 8 levels (without the band about 120 and 23000; with it what reaches past it)
+  const auto = { name: 'auto', params: {} } as const;
+  const off = { name: 'off', params: {} } as const;
+  // `most`: the pixels off by more than 8 levels with the band on (what reaches past it; without: 569, 25466, 13, 103)
   const Edges = [
-    { name: 'occlusion', postprocessing: on('occlusion'), most: 60 },
+    { name: 'occlusion', postprocessing: on('occlusion'), most: 40 },
     { name: 'shadow', postprocessing: on('shadow', { steps: 32, maxDistance: 20 }), most: 8000 },
+    { name: 'outline', postprocessing: on('outline'), most: 0 },
+    { name: 'depth of field', postprocessing: on('dof'), most: 0 },
   ];
   for (const e of Edges) {
     it(`${e.name} past the frame's edge reads its guard band`, async () => {
@@ -292,13 +326,18 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
         const { position, target } = canvas.camera.state;
         canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, 0.22) });
         canvas.commit(true);
-        pass.setProps({
-          multiSample: { ...pass.props.multiSample, mode: 'off' },
+        const props = (guardBand: typeof auto | typeof off) => ({
+          multiSample: { ...pass.props.multiSample, mode: 'off' as const },
           postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...e.postprocessing }),
           illumination: { ...pass.props.illumination, enabled: false },
+          guardBand,
         });
+        pass.setProps(props(off));
         await pass.updateBackground();
+        const plain = await pass.getPixels(SyncRuntimeContext, Edge, Edge);
+        pass.setProps(props(auto));
         const whole = await pass.getPixels(SyncRuntimeContext, Edge, Edge);
+        expect(whole.grid.band).toBeGreaterThan(0);
         // the same focal length in pixels: the field of view of the larger frame
         const { fov } = canvas.camera.state;
         canvas.camera.setState({ fov: 2 * Math.atan((Math.tan(fov / 2) * (Edge + 2 * Band)) / Edge) });
@@ -306,11 +345,14 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
         const region = { x: Band, y: Band, width: Edge, height: Edge };
         const larger = await pass.getPixels(SyncRuntimeContext, Edge + 2 * Band, Edge + 2 * Band, { region });
         const d = compare(whole.data, larger.data, Edge, 8);
+        const without = compare(plain.data, larger.data, Edge, 8);
         if (Measure)
-          process.stderr.write(`edges ${e.name}: ${JSON.stringify(d)}
+          process.stderr.write(`edges ${e.name}: ${JSON.stringify({ band: whole.grid.band, ...d, without })}
 `);
         expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(e.most);
+        expect(d.pixels, JSON.stringify({ d, without })).toBeLessThan(without.pixels);
       } finally {
+        pass.setProps({ guardBand: off });
         canvas.camera.setState(camera);
         canvas.commit(true);
       }

@@ -444,9 +444,10 @@ export class SsaoPass {
       ValueCell.updateIfChanged(cv.uContextLevelShift, Math.round(Math.log2(context.scale / s)));
       const fb = this.renderable.values.uFrameBounds;
       ValueCell.update(fb, setFrameBounds(fb.ref.value, crop, w, h));
-      // the samples clamped to the frame and its guard band, past the frame read from the context
+      // the samples clamped to the frame and its guard band (the context's, or the image's rendered past the frame's
+      // edges: `Camera.Crop`'s band), past the tile read from the context
       const rb = this.renderable.values.uReadBounds;
-      ValueCell.update(rb, setFrameBounds(rb.ref.value, crop, w, h, context.guard));
+      ValueCell.update(rb, setFrameBounds(rb.ref.value, crop, w, h, Math.max(context.guard, crop.band ?? 0)));
     }
 
     ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uNear, camera.near);

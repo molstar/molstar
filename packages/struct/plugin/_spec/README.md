@@ -1330,7 +1330,7 @@ doubt), and the core's defaults never name an extension.
 | `config.camera.transition.durationMs`, `easing`                                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                                                                                           |
 | `config.canvas.lookDefaults`                                                             | `'engine'` (or a look patch)                                                                                                                                                                |
 | `config.illumination.exportIterations`                                                   | 128                                                                                                                                                                                         |
-| `config.export.image.sizes`, `maxPixels`, `dpi`                                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                                                                                              |
+| `config.export.image.sizes`, `maxPixels`, `dpi`, `guardBand`                             | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300; `'off'`                                                                                                                                     |
 | `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`                              | 64 (a floor); `'off'`; 0 (the device's)                                                                                                                                                     |
 | `config.export.crop.minPx`, `autoMargin`, `config.export.queue`                          | 32; 0.05 of the content box a side; `'wait'`                                                                                                                                                |
 | `config.security.host`                                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                                                                                    |
@@ -2531,7 +2531,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   rendered once at a power-of-two fraction, its depths, counted in the memory estimate); one that cannot does not tile
   at that zoom, nor does illumination: `untileable: 'off'` turns them off for that render with one warning
   (`struct.export.effects-off`); `refuse` fails the request (`struct.export.untileable`). The grid is known when the
-  frame resolves.
+  frame resolves. `config.export.image.guardBand: 'auto'` renders past the frame's edges as far as the effects reach
+  (the engine's `ImageParams.guardBand`, at most an eighth of the longer side), so that its edges are shaded by what
+  lies outside the view: the frame one tile only where it fits with its band, the band counted in the estimate.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
   shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,

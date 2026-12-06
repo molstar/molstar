@@ -53,11 +53,18 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   one computation, but for the context's texels being rendered at its scale rather than taken from the frame's; a far
   sample reading a level, not the full depth, is what makes the context's coarser depth the same input. Shadows: a ray's
   step past the tile reads the context's depth (`contextReach` 1).
-- **A guard band past the frame**: the context covers the frame and a band past its edges (`ImageTiles.context`, the
-  effects' `guardReach`, `chainReach`'s `guard`; at most an eighth of the longer side, in whole context texels), read
-  where SSAO's samples and the shadows' rays leave the frame (`uReadBounds`, the shadows' fade at its edges); a whole
-  image with such an effect renders the context too. Why: past the edge the effect otherwise reads the edge's depth
-  clamped, or nothing (occlusion and shadows lost where a caster lies outside the view).
+- **A guard band past the frame, optional** (`ImageParams.guardBand`: `off` by default, `auto` the effects' whole reach,
+  `on` a share of the longer side; at most an eighth of it, `ImageTiles.maxGuard`, rounded up to the frame's grids'
+  period, `align`, so that it is the same however the frame tiles; past a quarter of the target cut to the largest grid
+  within it, a tiled image then differing at its edges): the frame rendered past its edges at full resolution, its
+  pixels the frame's (`ImageTiles.grid`'s `band`: the tiles on its edges reach past it, the whole frame one tile only
+  where it fits with it; `Camera.Crop`'s `band`). Every effect with a reach reads real pixels there; bloom's frame
+  levels cover it (`FrameContext.band`). Past the band, SSAO's samples and the shadows' rays read the context's depths
+  (`ImageTiles.context`, the effects' `guardReach`, `chainReach`'s `guard`; `uReadBounds`, the shadows' fade at its
+  edges). Off: what reads past the frame clamps at its edge, as the canvas does. Why: an effect reading past the edge
+  otherwise sees the edge's depth or nothing (occlusion and shadows lost where a caster lies outside the view, no glow
+  or blur from there); optional, because it costs pixels (a band of an eighth: +56% of a square frame) and the canvas
+  has none.
 - **Gathered from the tiles**: bloom past the overlap draws in the tile the levels whose reach fits the budget the
   output chain leaves (`getBloomTileLevels`); a first pass over every tile copies its inner part of the next level into
   a frame-wide level kept with the context (`FrameContext.gathering`, `target`), the chain from it runs once on the

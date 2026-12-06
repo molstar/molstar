@@ -72,6 +72,7 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
     clipGhost: p.clipGhost,
     dpoitIterations: p.dpoitIterations,
     volumeResolutionScale: p.volumeResolutionScale,
+    guardBand: { name: env.config.export.image.guardBand, params: {} },
     illumination: {
       ...p.illumination,
       enabled: p.illumination.enabled && !off.includes('illumination'),

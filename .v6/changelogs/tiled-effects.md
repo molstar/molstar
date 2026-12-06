@@ -25,6 +25,7 @@
   gathers the frame's coarser levels, the tiles then render again reading them.
 - Shadows reaching past what a tile can overlap render tiled images without seams: a ray past its tile reads the
   frame's context's depth.
-- Images (whole or tiled) with occlusion or shadows read depth past the frame's edge: the frame's context renders a
-  guard band around it (up to an eighth of its longer side), so that the edges are shaded as the inside, by what lies
-  just outside the view.
+- Images (whole or tiled) can render past the frame's edges (`ImageParams.guardBand`, off by default; Struct\*:
+  `config.export.image.guardBand`), so that occlusion, shadows, outlines, bloom, depth of field and antialiasing shade
+  the edges by what lies just outside the view: `auto` as far as the effects reach, at most an eighth of the frame's
+  longer side; occlusion and shadows reaching farther read the frame's context's depth there.

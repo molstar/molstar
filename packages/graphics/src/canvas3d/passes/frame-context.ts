@@ -78,6 +78,11 @@ export class FrameContext {
    * frame reads there (SSAO's samples, the shadows' rays), a tile and the whole frame alike
    */
   guard = 0;
+  /**
+   * The image's guard band (`ImageTiles.grid`'s `band`), frame pixels a side the tiles on the frame's edges render past
+   * it: bloom's frame levels cover it
+   */
+  band = 0;
   /** whether the frame's depths are rendered (`plan`): SSAO reads them past a tile */
   rendered = false;
   /**
@@ -123,11 +128,12 @@ export class FrameContext {
   }
 
   /** Starts an image of `width` × `height`: nothing rendered, gathered or done for it yet */
-  begin(width: number, height: number, budget: number, guard = 0) {
+  begin(width: number, height: number, budget: number, guard = 0, band = 0) {
     this.frameWidth = width;
     this.frameHeight = height;
     this.budget = budget;
     this.guard = guard;
+    this.band = band;
     this.rendered = false;
     this.gathering = false;
     this.tile = undefined;

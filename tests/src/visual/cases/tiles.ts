@@ -57,6 +57,11 @@ function tiles(id: string, canvasProps: PartialCanvas3DProps = {}, extra?: Parti
   };
 }
 
+/** A tiles case with the guard band on (`ImageParams.guardBand`: `auto`) */
+function banded(id: string, canvasProps: PartialCanvas3DProps): VisualTestCase {
+  return tiles(`guard-band/${id}`, canvasProps, { guardBand: { name: 'auto', params: {} } });
+}
+
 const pp = (postprocessing: PartialCanvas3DProps['postprocessing']) => ({ postprocessing });
 
 export const TileCases: VisualTestCase[] = [
@@ -93,4 +98,9 @@ export const TileCases: VisualTestCase[] = [
   // the dither of a gradient, and the output step's in linear light, at the frame's pixel
   tiles('gradient', pp({ background: { variant: { name: 'horizontalGradient', params: {} } } as never })),
   tiles('linear-light', { renderer: { colorSpace: 'linear' } }),
+  // the guard band: the frame rendered past its edges as far as the effects reach, the tiles on its edges too
+  banded('occlusion', pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5 } } })),
+  banded('shadow', pp({ shadow: { name: 'on', params: { ...PD.getDefaultValues(ShadowParams), steps: 16 } } })),
+  banded('outline', pp({ outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) } })),
+  banded('dof', pp({ dof: { name: 'on', params: PD.getDefaultValues(DofParams) } })),
 ];

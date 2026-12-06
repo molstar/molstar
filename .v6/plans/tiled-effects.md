@@ -222,8 +222,8 @@ Done (the context, SSAO's far samples, the depth pyramid):
 - The guard band, whole and tiled: the context covers the frame and a band past its edges (`ImageTiles.context`: the
   effects' `guardReach`, `chainReach`'s `guard`, at most an eighth of the longer side, `maxGuard`, in whole context
   texels; the scale the largest fitting both), so that SSAO's samples and the shadows' rays past the frame's edge read
-  real depth, not the edge's clamped. A whole image with an effect reading past its edge renders the context too (the
-  frame a crop of itself). Struct\*'s plan counts it for a single tile (`contextGuard`).
+  real depth, not the edge's clamped. With the guard band on (step 6b) only, past the frame's rendered band; a whole
+  image then renders the context too (the frame a crop of itself). Struct\*'s plan counts it (`contextGuard`).
 
 Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
 
@@ -271,34 +271,39 @@ Left:
 ### 6b. The guard band, optional, for every effect
 
 An effect reading past the frame's edge sees nothing there (the edge's depth clamped, a ray counted lit, no glow from
-outside), so a whole image's edges differ from the same view inside a larger frame. In the tree now (step 5, not
-committed): the context's depth past the frame for SSAO and shadows only, always on where they are. Instead an image
-option, off by default (the image then matches the canvas, which has no band, at no cost), covering every effect.
+outside), so a whole image's edges differ from the same view inside a larger frame.
 
-- **The option**: `ImageParams.guardBand`, `off` (default) or `on` with its width (`auto`: the effects' reach,
-  `chainReach`'s overlap; or a fraction of the frame's longer side, capped at an eighth: `ImageTiles.maxGuard`). Struct\*:
-  an export setting (`config.export.image.guardBand`, the image panel's More), counted in `peakBytes`.
-- **Overscan, the general mechanism**: the frame rendered as if a band `g` larger a side, at full resolution, its middle
-  read. In the tile grid this is the outer rects of the edge tiles reaching past the frame by `g` (they stop at the
-  frame today); a whole image is the one-tile case, its outer rect the frame plus the band (`Camera.setCrop` with a
-  negative offset; the target `(W + 2g) × (H + 2g)`, past the device's side it tiles). Every effect with a reach is
-  then exact past the edge: SSAO, shadows, outlines, marking, FXAA/SMAA/CAS, depth of field, bloom (its levels the
-  enlarged frame's: `Camera.getFrame` the frame plus the band, so whole and tiled keep one chain), the glow light,
-  illumination's denoise. Frame coordinates (`uFrameRect`, dithers, noise) stay the frame's: the band's pixels take
-  negative and past-the-size coordinates, no pattern moves.
-- **The context's band, past the overscan**: what reaches past `g` (SSAO's far samples, long shadow rays, illumination's
-  rays) reads the context's depth there, as past a tile (`guardReach`, `uReadBounds`, `ImageTiles.context` as in the
-  tree). Only with the option on; off, `uReadBounds` is the frame and reads clamp at its edge as the canvas does.
-- **Equivalence**: on, a whole image equals the middle of a frame `g` larger a side at the same pixels an Å (the Dawn
-  edge test, per effect, extended from occlusion and shadows to outlines, bloom, DOF, FXAA); a tiled image with the band
-  equals the whole one with it (the tile cases again with the option on). Off: today's cases unchanged.
-- **Cost**: overscan adds `2g(W + H) + 4g²` pixels to every effect (a band of an eighth: +56% of a square frame), and
-  bloom's levels grow with it; the context's band adds the context's render where one is not rendered anyway.
-- **Order**: the option and the overscan for whole images; the edge tiles' outer rects; bloom's frame with the band; the
-  context's band gated by the option; Struct\*'s setting and `peakBytes`; spec (`effects.md`), docs, changelog.
-- **Open**: whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs
-  every frame, so likely not); whether `auto` should cap below an eighth for bloom's largest reach (a quarter of the
-  height).
+Done:
+
+- `ImageParams.guardBand`: `off` (default: the image matches the canvas, no cost), `auto` (the effects' whole reach,
+  `tileReach` without a budget, so the same however the frame tiles), `on` with `size` a share of the longer side; at
+  most an eighth of it (`ImageTiles.maxGuard`, `ImagePass.guardBand`).
+- Overscan: `ImageTiles.grid`'s `band`, rounded up to the requested `align` (not the halved one: whole and tiled the
+  same band); the edge tiles' outer rects reach past the frame by it, the whole frame one tile where it fits with it
+  (`2·max(overlap, band)` in a tile's step). A band past a quarter of the target is cut to whole periods of the largest
+  grid within it (no failure; the tiled image then differs at its edges). `Camera.Crop`'s `band` tells the passes: the shadows' read bounds and fade
+  at the band's edges, SSAO's clamp the larger of the band and the context's. Frame coordinates stay the frame's.
+- The context's band only with the option on, and only where an effect reaches past the overscan
+  (`guard > band`).
+- Bloom's frame levels cover the frame and its band (`FrameContext.band`): sized as the extended frame, an edge tile
+  gathering the band's part, the tiles reading them by the extended frame's uv.
+- Struct\*: `config.export.image.guardBand` (`off`, `auto`), the pass's `guardBand`; `gridOf` the band (the whole
+  reach, capped), one tile only where the frame fits with it, `peakBytes` the band's read-back and levels.
+
+Measured on Dawn (pixels past 8 levels against the middle of a frame 120 px larger a side, 480², 1CBS past every edge;
+the band off → on): occlusion 569 → 4 (band 64), shadows at 20 Å 25466 → 5863 (60; what is left reaches past the
+cap), outlines 13 → 0, depth of field 103 → 0. Tiled with the band equals whole with it within the bar (occlusion,
+shadows past the tile, outlines, depth of field; bloom at its largest reach: a silhouette pixel's blob, a line of 5,
+on targets of 512: its band in bloom's period, 128). The visual `tiles/guard-band/` cases (occlusion, shadows,
+outlines, depth of field) within the bar on WebGL2, WebGL1 and WebGPU.
+
+Left:
+
+- The image panel's control in Struct\*'s viewer (the config only today).
+- Whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs every
+  frame, so likely not).
+- Bloom's band in its period (128) is twice the cap at 480², and past a quarter of a target of 384 or less (cut there):
+  whether `auto` should round down where that overshoots.
 
 ### 7. Removals
 
