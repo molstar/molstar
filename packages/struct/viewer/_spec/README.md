@@ -324,9 +324,10 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
-  replaces. Allow once's caption is kept whole (the toolbar's `captionWhole`: never cut, at any length), every other
-  caption cut at 240 px. Why: the hosts are what the person allows, read before the press, and a cut caption's tip shows
-  only on hover, never on a touch screen. None without the prompt's model (headless and embedded refuse per read).
+  replaces. Allow once's caption is kept whole (the toolbar's `captionWhole`: never cut, wrapping in the room the bottom
+  row gives it on a narrow stage), every other caption cut at 240 px. Why: the hosts are what the person allows, read
+  before the press, and a cut caption's tip shows only on hover, never on a touch screen. None without the prompt's
+  model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. Its

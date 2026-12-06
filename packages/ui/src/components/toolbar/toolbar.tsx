@@ -89,9 +89,10 @@ export interface ToolbarItem {
    */
   caption?: string | ReadonlyState<string>;
   /**
-   * The caption never cut: its whole text on one line at any length, past 240px too, no fade and no tip for it (styles
-   * §10, a caption kept whole). For words the person reads to act on the button, which a tip on hover never shows on a
-   * touch screen (what a press agrees to); the bar is as wide as they are, the host gives it the room.
+   * The caption never cut (styles §10, a caption kept whole): no 240px bound, no fade and no tip for it; it takes the
+   * room the bar is given and wraps onto as many lines as it needs, the button shrinking with that room and growing in
+   * height, never past it. For words the person reads to act on the button (what a press agrees to), which a tip on
+   * hover never shows on a touch screen.
    */
   captionWhole?: boolean;
   /** A toggle: `aria-pressed`, shown pressed while true. */

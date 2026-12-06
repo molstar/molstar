@@ -195,10 +195,25 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   overflow: hidden;
 }
 
+.msui-toolbar-toolbar .msui-toolbar-button[data-caption-whole] {
+  height: auto;
+  min-height: var(--msui-header);
+  white-space: normal;
+  flex: 0 auto;
+}
+
 .msui-toolbar-button[data-caption-whole] > .msui-toolbar-caption {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
   max-width: none;
   animation: none;
   mask-image: none;
+}
+
+.msui-toolbar-toolbar:has(.msui-toolbar-button[data-caption-whole]), .msui-toolbar-group:has( > .msui-toolbar-button[data-caption-whole]) {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .msui-toolbar-mark {

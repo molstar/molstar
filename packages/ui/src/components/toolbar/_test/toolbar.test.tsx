@@ -12,11 +12,13 @@ import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { applyGeneratedSheet } from '../../../testing/sheet.js';
+import { applyGeneratedSheet, jsdomSheetText } from '../../../testing/sheet.js';
 import { type ToolbarFace } from '../toolbar.js';
 import { groups, key, mount, toolbarFixtures } from './toolbar-kit.js';
 
 toolbarFixtures();
+
+const toolbarModule = path.resolve(import.meta.dirname, '../_generated/toolbar.module.css.ts');
 
 describe('Toolbar: the toolbar pattern', () => {
   it('is one Tab stop; the arrows along it move between buttons across blocks, wrapping; Home and End jump', () => {
@@ -104,9 +106,9 @@ describe('Toolbar: a caption that changes', () => {
 });
 
 describe('Toolbar: a caption kept whole (styles §10)', () => {
-  it('an item’s caption can say it is never cut: its whole text past 240px, no fade, no tip for it; every other cut', () => {
+  it('an item’s caption can say it is never cut: it wraps in the room its bar is given, no fade, no tip; every other cut', () => {
     const long = 'A caption far longer than the bar’s 240 pixels allow before it cuts the rest of these words off';
-    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/toolbar.module.css.ts'));
+    const remove = applyGeneratedSheet(toolbarModule);
     try {
       const t = mount({
         captions: 'beside',
@@ -131,6 +133,23 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
       expect(caption(whole).getPropertyValue('mask-image')).toBe('none');
       expect(caption(cut).maxWidth).toBe('calc(60 * var(--msui-unit))');
       expect(caption(cut).getPropertyValue('mask-image')).toMatch(/^linear-gradient/);
+      // never past the room the bar is given: the button shrinks with it, the caption wraps onto the lines it needs
+      const button = getComputedStyle(whole);
+      expect(button.flexShrink).toBe('1');
+      expect(button.whiteSpace).toBe('normal');
+      expect(button.height).toBe('auto');
+      expect(caption(whole).whiteSpace).toBe('normal');
+      expect(caption(whole).getPropertyValue('overflow-wrap')).toBe('anywhere');
+      // the other stays one line, its button a header high and not shrinking
+      expect(getComputedStyle(cut).flexShrink).toBe('0');
+      expect(caption(cut).whiteSpace).toBe('nowrap');
+      // what holds it shrinks too, down to its content's least (`:has`, read from the generated rules)
+      const css = jsdomSheetText(toolbarModule);
+      const holds = css.slice(css.indexOf('.msui-toolbar-toolbar:has(.msui-toolbar-button[data-caption-whole])'));
+      expect(holds).toMatch(/^[^{]*\.msui-toolbar-group:has\( ?> \.msui-toolbar-button\[data-caption-whole\]\) \{/);
+      const body = holds.slice(holds.indexOf('{'), holds.indexOf('}'));
+      expect(body).toContain('min-width: 0');
+      expect(body).toContain('flex-shrink: 1');
       // never cut, so no tip says it whole: on a menu button (no title tip) none either
       expect(menu.hasAttribute('data-tip-overflow')).toBe(false);
       expect(whole.getAttribute('data-tip')).toBe('Agree');

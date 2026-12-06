@@ -192,11 +192,30 @@
   animation-timeline: scroll(self inline);
 }
 
-/* A caption kept whole (`captionWhole`, styles §10): never cut, its whole text on one line at any length. */
+/* A caption kept whole (`captionWhole`, styles §10): never cut and never past the room its bar is given. Its button
+   shrinks with that room (at least a square button's width; its height grows from a header's, over a caption below's
+   fixed one) and the caption wraps onto as many lines as it needs: the icon and every word stay inside a narrow slot. */
+.toolbar .button[data-caption-whole] {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: var(--msui-header);
+  white-space: normal;
+}
+
 .button[data-caption-whole] > .caption {
   max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
   mask-image: none;
   animation: none;
+}
+
+/* What holds it shrinks too (a group, the bar), down to its content's least (the longest unbreakable part). */
+.toolbar:has(.button[data-caption-whole]),
+.group:has(> .button[data-caption-whole]) {
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 /* A button with a menu: a small corner mark in place of a tooltip. A press on it opens the menu (a button with its
