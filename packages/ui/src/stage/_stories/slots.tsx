@@ -10,6 +10,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { type Child, effect, onCleanup } from '../../dom/index.js';
+import { type CornerPart, CornerStack } from '../corner-stack.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { DemoCanvas } from './demo.js';
@@ -39,12 +40,26 @@ export function SlotPill(props: { id: keyof typeof SlotText | string; text?: str
   );
 }
 
-/** The slots' story: a stage of `width` px (a slider), every slot filled; `rows` the bottom row's two slots. */
-export function SlotsDemo(props: { width?: number; topRight?: Child; corner?: Child; height?: number }) {
+/** The top-right corner's parts: five, two shown (one while compact). */
+export const stackParts: readonly CornerPart[] = [
+  { id: 'scale', label: 'Scale 1 : 2' },
+  { id: 'key', label: 'Key: 4 colours' },
+  { id: 'compass', label: 'Compass' },
+  { id: 'counter', label: '12 shapes' },
+  { id: 'legend', label: 'Legend' },
+].map((p) => ({ id: p.id, view: () => <SlotPill id={p.id} text={p.label} /> }));
+
+/**
+ * The slots' story: a stage of `width` px (a slider; the stage told its size, so compact follows it with or without
+ * layout), every slot filled, a corner stack at the top right; `rows` the bottom row's two slots.
+ */
+export function SlotsDemo(props: { width?: number; corner?: Child; height?: number }) {
   const width = new State(props.width ?? 720);
+  const height = props.height ?? 360;
   const rows = new State(true);
   const stage = new StageModel({ empty: false, background: 'var(--msui-surface-sunken)' });
   onCleanup(() => stage.dispose());
+  effect(width, (w) => stage.setSize(w, height));
   const show = (r: boolean) => {
     stage.showInRow('rowA', r);
     stage.showInRow('rowB', r);
@@ -76,7 +91,7 @@ export function SlotsDemo(props: { width?: number; topRight?: Child; corner?: Ch
           position: 'relative',
           display: 'flex',
           width: derive(width, (w) => `${w}px`),
-          height: `${props.height ?? 360}px`,
+          height: `${height}px`,
           borderRadius: 'var(--msui-radius-md)',
           overflow: 'hidden',
           boxShadow: 'inset 0 0 0 1px var(--msui-line)',
@@ -91,7 +106,7 @@ export function SlotsDemo(props: { width?: number; topRight?: Child; corner?: Ch
           status={<SlotPill id="status" />}
           row={{ rowA: () => <SlotPill id="rowA" />, rowB: () => <SlotPill id="rowB" /> }}
           corner={props.corner ?? <SlotPill id="corner" />}
-          topRight={props.topRight}
+          topRight={<CornerStack parts={stackParts} max={derive(stage.compact, (c) => (c ? 1 : 2))} />}
         />
       </div>
     </div>

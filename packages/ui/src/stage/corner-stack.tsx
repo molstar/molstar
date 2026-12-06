@@ -1,0 +1,114 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Button } from '../components/button/button.js';
+import { type Child, For, type MaybeReactive, Show } from '../dom/index.js';
+import { classes } from './_generated/corner-stack.module.css.js';
+import { DefaultStageLabels, type StageLabels } from './stage.js';
+
+// A corner stack (stage §2): what parts of an app contribute to a corner, after the corner's own chrome, at most `max`
+// shown, the rest behind "N more" and back with "Fewer". A corner never covers the content.
+
+/** A part contributed to a corner (a legend, a folded band's button). */
+export interface CornerPart {
+  readonly id: string;
+  /** Made when it shows, disposed when it goes. */
+  readonly view: () => Child;
+  /** Whether it counts now (default always): a part that does not is neither shown nor counted in "N more". */
+  readonly when?: ReadonlyState<boolean>;
+}
+
+/** The corner a stack is in: its own chrome on the corner's edge, the parts away from it, "N more" at the end. */
+export type StageCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/** How many parts a corner shows before "N more" (`CornerStackProps.max`'s default). */
+export const CornerStackMax = 2;
+
+export interface CornerStackProps {
+  /** The parts, in order: the first `max` that count show. */
+  parts: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
+  /** The corner's own chrome, first; never counted, never hidden. */
+  own?: Child;
+  /** At most this many parts shown (default `CornerStackMax`, 2; a state: the app gives 1 while compact). */
+  max?: MaybeReactive<number>;
+  /** Default `top-right`. */
+  corner?: StageCorner;
+  labels?: Partial<StageLabels>;
+}
+
+const Always = new State(true);
+
+const sameParts = (a: readonly CornerPart[], b: readonly CornerPart[]) =>
+  a.length === b.length && a.every((p, i) => p === b[i]);
+
+/** The parts that count now: each one's `when`, followed. */
+function counting(parts: readonly CornerPart[]): ReadonlyState<readonly CornerPart[]> {
+  if (!parts.length) return new State<readonly CornerPart[]>([]);
+  return derive(
+    parts.map((p) => p.when ?? Always),
+    (...on) => parts.filter((_, i) => on[i]),
+    sameParts,
+  );
+}
+
+const valueState = (v: MaybeReactive<number> | undefined): ReadonlyState<number> => {
+  if (v === undefined) return new State(CornerStackMax);
+  if (typeof v === 'number') return new State(v);
+  if (isState(v)) return v as ReadonlyState<number>;
+  if ('asReadonly' in (v as object)) return (v as { asReadonly: ReadonlyState<number> }).asReadonly;
+  throw new Error('CornerStack: `max` is a number or a state');
+};
+
+/**
+ * A corner stack (stage §2), for a corner's slot (`topRight`, `corner`, `lead`): the corner's own chrome, then the parts
+ * that count (`when`), at most `max` of them, the rest behind a ghost "N more" button (`StageLabels.more`) at the
+ * stack's end that shows them all, and back with "Fewer". A part is made when it shows and disposed when it goes.
+ */
+export function CornerStack(props: CornerStackProps) {
+  const labels = { ...DefaultStageLabels, ...props.labels };
+  const parts = isState(props.parts)
+    ? (props.parts as ReadonlyState<readonly CornerPart[]>)
+    : new State(props.parts as readonly CornerPart[]);
+  const max = valueState(props.max);
+  const open = new State(false);
+  const counted = derive(parts, counting);
+  return (
+    <div class={classes.stack} data-msui-corner-stack="" data-corner={props.corner ?? 'top-right'}>
+      {props.own === undefined ? null : <div class={classes.own}>{props.own}</div>}
+      <Show when={counted}>
+        {(now) => {
+          const shown = derive([now, max, open], (list, m, o) => (o ? list : list.slice(0, Math.max(0, m))), sameParts);
+          const button = derive([now, max, open], (list, m, o) => {
+            const hidden = list.length - Math.max(0, m);
+            if (hidden <= 0) return '';
+            return o ? labels.fewer : labels.more(hidden);
+          });
+          return [
+            <For each={shown} by={(p) => p.id}>
+              {(p) => (
+                <div class={classes.part} data-stack-part={p.id}>
+                  {p.view()}
+                </div>
+              )}
+            </For>,
+            <Show when={button}>
+              {(label) => (
+                <div class={classes.more}>
+                  <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => open.set(!open.value)}>
+                    {label}
+                  </Button>
+                </div>
+              )}
+            </Show>,
+          ];
+        }}
+      </Show>
+    </div>
+  );
+}

@@ -1,0 +1,31 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A corner stack (stage §2): one column, the corner's own chrome on the corner's edge, the parts away from it, "N more"
+   at the end; each its own width, against the corner's side. The gaps take no pointer. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--msui-space-1);
+  pointer-events: none;
+
+  &[data-corner$="left"] {
+    align-items: flex-start;
+  }
+
+  &[data-corner^="bottom"] {
+    flex-direction: column-reverse;
+  }
+}
+
+.own,
+.part,
+.more {
+  display: flex;
+  max-width: 100%;
+  pointer-events: auto;
+}
