@@ -55,6 +55,12 @@
   border-start-end-radius: 0;
 }
 
+/* A row lit from elsewhere (`data-lit`: a hover on the canvas, a member of a selected parent the app reports) takes
+   the hover step, never an edge; a member keeps its selected fill (tree §1's drawing). */
+.window > [data-lit]:not([aria-selected="true"]) {
+  background: var(--msui-control-hover);
+}
+
 /* A row of a `RecycledList`: placed by its own transform (its index × the row height); a recycled one is moved, never
    made again. Opaque like `.window`: the content's skeleton shows only at a place no slot has reached yet (a fast scroll
    uncovering more than a task's slice makes), the same bars as the keyed list's. */

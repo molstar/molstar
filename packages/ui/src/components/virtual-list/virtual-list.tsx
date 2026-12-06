@@ -51,7 +51,8 @@ export function VirtualList<T, K = unknown>(props: {
   /**
    * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
    * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
-   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. A row `aria-disabled` takes no press.
+   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. A row `aria-disabled` takes no press; a
+   * row `data-lit` (lit from elsewhere: a hover on the canvas) takes the hover step.
    */
   selection?: ListSelection<K>;
   /** A row's height (px) until the first rows lay out (default 24, `--msui-row`); measured from then on. */

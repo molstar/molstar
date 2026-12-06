@@ -117,5 +117,9 @@ describe('VirtualList selection', () => {
     const above = block('.msui-virtual-list-window > [aria-selected="true"] + [aria-selected="true"]');
     expect(above).toContain('border-start-start-radius: 0');
     expect(above).toContain('border-start-end-radius: 0');
+    // a row lit from elsewhere: the hover step, a member keeping its fill
+    expect(block('.msui-virtual-list-window > [data-lit]:not([aria-selected="true"])')).toContain(
+      'background: var(--msui-control-hover)',
+    );
   });
 });

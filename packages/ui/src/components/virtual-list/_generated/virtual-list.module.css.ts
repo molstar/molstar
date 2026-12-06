@@ -57,6 +57,10 @@ defineStyles('components/virtual-list/virtual-list.module.css', `@layer msui.com
   border-start-end-radius: 0;
 }
 
+.msui-virtual-list-window > [data-lit]:not([aria-selected="true"]) {
+  background: var(--msui-control-hover);
+}
+
 .msui-virtual-list-row {
   contain: layout style;
   background-color: var(--msui-virtual-bg, var(--msui-surface));
