@@ -528,9 +528,10 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
     (a, b) => a.active === b.active && a.rail === b.rail && a.fold === b.fold && sameList(a.views, b.views),
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.fold}|${s.views.join(',')}`);
-  // Its body shows unless the group is folded to its header (shell §3.3); folded whole (to its edge, into the rail) the
-  // group's node hides, and pauses it.
-  const open = derive(shell.layout, (l) => !(isFolded(l, id) && foldPlace(l, id)?.kind === 'header'));
+  // Its body shows unless the group itself is folded to its header (shell §3.3, as `data-folded`); a group folded whole
+  // (to its edge, into the rail), or under a folded column, keeps its body shown while its node slides out, and the
+  // hidden node pauses it.
+  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldPlace(l, id)?.kind === 'header'));
   // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
   // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
   // else to its selected tab, else its fold button.

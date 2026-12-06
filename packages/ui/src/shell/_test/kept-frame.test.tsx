@@ -14,7 +14,7 @@ import { batch } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { domView, flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
-import { findView } from '../layout.js';
+import { findView, railGroup } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView } from './fixture.js';
 
@@ -152,5 +152,32 @@ describe('a kept frame (shell §3.1)', () => {
     done.focus();
     key(done, 'Escape');
     expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Unfold Notes"]'));
+  });
+
+  it('a column folded into the rail: its lower group’s body stays shown as the column slides out, not cut to a header', () => {
+    const { m } = mountColumn();
+    const rail = railGroup(m.shell.layout.value)!.id;
+    m.shell.toggleFold(rail);
+    flush();
+    const kept = m.frame('notes')!.querySelector<HTMLElement>('[data-msui-kept]')!;
+    expect(kept.style.display).toBe('contents');
+    expect(m.probes.notes.scope!.active).toBe(false);
+  });
+
+  it('a column that starts folded: its lower group’s body is made, paused, so it slides in whole', () => {
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('notes', { order: 2 }),
+    ]);
+    const shell = m.shell;
+    batch(() => {
+      shell.show('layers');
+      shell.splitBelow('notes');
+      shell.toggleFold(railGroup(shell.layout.value)!.id);
+    });
+    flush();
+    expect(m.probes.notes.mounts).toBe(1);
+    expect(m.probes.notes.scope!.active).toBe(false);
   });
 });
