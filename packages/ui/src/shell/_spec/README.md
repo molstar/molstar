@@ -1006,9 +1006,12 @@ person's.
   slot holds (`[data-stage-chrome] > *`: a tool's chip, the toolbar's buttons, the status, the corner) and of the folded
   bands' stack, read with the boxes; a compass (a content's or a group's: its zones as one cluster, the cross kept) is
   shifted the shortest way that clears them within its own area, an edge guide slides along its edge, the rail's slot
-  stays; a guide no shift clears stays where it is. Only guides move: hit areas and previews do not, and a guide is hit
-  before any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's
-  tool button at 800 px).
+  stays; a guide no shift clears stays where it is. The shift is searched over both axes past every control it meets; it
+  keeps each guide hit as a guide is (no point of it under an edge band, a tab strip, a window or another group's area,
+  none on an edge guide), and a compass larger than its area spills over it, inside the shell. Boxes under a window or
+  in a hidden or inert subtree are not read. Only guides move: hit areas and previews do not, and a guide is hit before
+  any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
+  button at 800 px).
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the
