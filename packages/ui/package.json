@@ -208,10 +208,25 @@
       "types": "./lib/components/scroll-area/scroll-area.d.ts",
       "import": "./lib/components/scroll-area/scroll-area.js"
     },
+    "./components/segmented/narrow": {
+      "molstar-src": "./src/components/segmented/narrow.tsx",
+      "types": "./lib/components/segmented/narrow.d.ts",
+      "import": "./lib/components/segmented/narrow.js"
+    },
     "./components/segmented/segmented": {
       "molstar-src": "./src/components/segmented/segmented.tsx",
       "types": "./lib/components/segmented/segmented.d.ts",
       "import": "./lib/components/segmented/segmented.js"
+    },
+    "./components/segmented/strip": {
+      "molstar-src": "./src/components/segmented/strip.tsx",
+      "types": "./lib/components/segmented/strip.d.ts",
+      "import": "./lib/components/segmented/strip.js"
+    },
+    "./components/select/floating": {
+      "molstar-src": "./src/components/select/floating.tsx",
+      "types": "./lib/components/select/floating.d.ts",
+      "import": "./lib/components/select/floating.js"
     },
     "./components/select/select": {
       "molstar-src": "./src/components/select/select.tsx",

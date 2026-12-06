@@ -140,3 +140,6 @@
   (default the number with its unit: "0.4 s / 2.0 s"); with no clock a row shows one line instead of dead controls, and
   its clock may be a state; the position and status shrink instead of overflowing, and a counted row's speed becomes
   its chevron at the narrowest width.
+- `Segmented`: a strip narrower than its segments becomes a `Select` of the same options (loaded when first needed),
+  its label above it; `SegmentedStrip` is the strip with no fallback; `segmentedFits` takes an optional container
+  width. Every params control is named by its row's label (pinned by a test).

@@ -12,7 +12,7 @@
 <!-- Stage 2: the tree, playback, forms -->
 - [ ] **TREE** (`briefs/tree.md`, strong) C5 a row's focus in one frame write and its browser budget; C11 `cascadeShown`
 - [x] **PLAYBACK** (`briefs/playback.md`, fast) C3 timeline rows (`3d93734c2`)
-- [ ] **FORMS** (`briefs/forms.md`, fast) C6 every control named; C8 `Segmented` narrow
+- [x] **FORMS** (`briefs/forms.md`, fast) C6 every control named; C8 `Segmented` narrow (`e7fd30635`)
 
 <!-- Stage 3: the runtime and the carried items -->
 - [ ] **DOM** (`briefs/dom.md`, strong) C10 `Kept`, the shell's frames on it; C13 `markChanged`
