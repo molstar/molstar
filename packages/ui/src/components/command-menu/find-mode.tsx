@@ -1,0 +1,371 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Find in the command menu (commands §5.6): the query in its own box, its hint or parse error under it, the answers
+// under a caption per source or group with their counts, Show all past `FindMostRows`; a row picks or opens its menu.
+
+import { derive, KeyedSelector } from '@molstar/core/reactive';
+import { effect, For, flushFrame, frameState, onCleanup, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { state } from '../../state.js';
+import { Icon } from '../icon/icon.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { classes } from './_generated/command-menu.module.css.js';
+import { classes as own } from './_generated/find.module.css.js';
+import {
+  type CommandMenuFind,
+  DefaultFindLabels,
+  type FindAnswer,
+  FindMostRows,
+  type FindResult,
+  type FindSource,
+  findSourceOf,
+  parseFind,
+} from './find.js';
+import { Footer } from './footer.js';
+import { writeSelected } from './rows.js';
+
+export interface FindModeProps {
+  find: CommandMenuFind<any>;
+  /** The text to start with (a prefix and what follows it). */
+  initial: string;
+  /** Opened for one source (its id): no prefix needed. */
+  scope?: string;
+  /** Entered by a prefix typed in the list: a text that loses it goes back to the list. */
+  byPrefix?: boolean;
+  /** Back to the list with this text (⌫ on an empty box; a prefix gone). None: opened for find alone. */
+  onBack?(text: string): void;
+  onClose(): void;
+}
+
+/** A source's group as shown: its caption's key and title, its answers. */
+interface Shown {
+  readonly key: string;
+  readonly title: string;
+  readonly source: FindSource<any>;
+  readonly answers: readonly FindAnswer[];
+}
+
+type FindRow =
+  | { kind: 'caption'; key: string; title: string; count: number }
+  | { kind: 'answer'; answer: FindAnswer; source: FindSource<any>; index: number }
+  | { kind: 'all'; key: string; count: number; index: number };
+
+const isPromise = (x: unknown): x is Promise<unknown> => !!x && typeof (x as Promise<unknown>).then === 'function';
+const isAbort = (e: unknown) => (e as { name?: string } | undefined)?.name === 'AbortError';
+
+export function FindMode(props: FindModeProps) {
+  const { find } = props;
+  const labels = { ...DefaultFindLabels, ...find.labels };
+  const sources = find.sources;
+  const text = state(props.initial);
+  // What is searched: the typed text, once a frame (dom §3, commands §5.1's filter); the box shows each key.
+  const query = frameState(props.initial);
+  const groups = state<readonly Shown[]>([]);
+  // a set has no own keys: compared by identity (the shallow default would call every set equal)
+  const expanded = state<ReadonlySet<string>>(new Set(), Object.is);
+  const highlight = state(0);
+  // The line under the box: the source's hint, or the query's parse error.
+  const note = state<{ text: string; error?: boolean }>({ text: labels.hint });
+  // The polite status: "Searching…", then what was found.
+  const spoken = state('');
+  const listId = uniqueId('msui-find-list');
+  const noteId = `${listId}-note`;
+  const optionId = (i: number) => `${listId}-${i}`;
+
+  let running: AbortController | undefined;
+  const land = (from: readonly FindSource<any>[], results: readonly FindResult[]) => {
+    const out: Shown[] = [];
+    from.forEach((source, i) => {
+      const r = results[i];
+      const list: readonly { id?: string; title?: string; answers: readonly FindAnswer[] }[] = Array.isArray(r)
+        ? r
+        : [r as Exclude<FindResult, readonly unknown[]>];
+      for (const g of list) {
+        if (!g.answers.length) continue;
+        out.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, source, answers: g.answers });
+      }
+    });
+    expanded.set(new Set());
+    highlight.set(0);
+    groups.set(out);
+    const n = out.reduce((k, g) => k + g.answers.length, 0);
+    spoken.set(n ? labels.found(n) : labels.nothing);
+  };
+  const fail = (e: unknown) => {
+    groups.set([]);
+    const message = e instanceof Error ? e.message : String(e);
+    note.set({ text: message, error: true });
+    spoken.set(message);
+  };
+  // A search for the published text: the one before aborted; a parse error searches nothing; sync answers land now,
+  // async ones after "Searching…", ignored once a newer search took over.
+  const search = (t: string) => {
+    running?.abort();
+    running = undefined;
+    const { sources: from, query: q } = parseFind(sources, t, props.scope);
+    const hint = (from.length === 1 ? from[0].hint : undefined) ?? labels.hint;
+    if (!q) {
+      groups.set([]);
+      note.set({ text: hint });
+      spoken.set('');
+      return;
+    }
+    for (const s of from) {
+      const error = s.check?.(q);
+      if (error) return fail(new Error(error));
+    }
+    note.set({ text: hint });
+    const mine = new AbortController();
+    running = mine;
+    let results: (FindResult | Promise<FindResult>)[];
+    try {
+      results = from.map((s) => s.search(q, mine.signal));
+    } catch (e) {
+      return fail(e);
+    }
+    if (!results.some(isPromise)) return land(from, results as FindResult[]);
+    spoken.set(labels.searching);
+    Promise.all(results).then(
+      (r) => {
+        if (!mine.signal.aborted) land(from, r);
+      },
+      (e) => {
+        if (!mine.signal.aborted && !isAbort(e)) fail(e);
+      },
+    );
+  };
+  effect(query, search);
+  onCleanup(() => running?.abort());
+
+  const rows = derive([groups, expanded], (gs, open) => {
+    const out: FindRow[] = [];
+    let n = 0;
+    for (const g of gs) {
+      out.push({ kind: 'caption', key: g.key, title: g.title, count: g.answers.length });
+      const all = open.has(g.key) || g.answers.length <= FindMostRows;
+      for (const answer of all ? g.answers : g.answers.slice(0, FindMostRows))
+        out.push({ kind: 'answer', answer, source: g.source, index: n++ });
+      if (!all) out.push({ kind: 'all', key: g.key, count: g.answers.length, index: n++ });
+    }
+    return out;
+  });
+  const picks = () => rows.value.filter((r): r is Exclude<FindRow, { kind: 'caption' }> => r.kind !== 'caption');
+  const highlighted = new KeyedSelector(highlight.asReadonly);
+  const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
+
+  const settle = () => {
+    if (query.latest !== query.value) flushFrame();
+  };
+  const openMenu = (row: Extract<FindRow, { kind: 'answer' }>, anchor: HTMLElement | null) => {
+    if (anchor) find.menu?.(row.answer, anchor, row.source);
+  };
+  const pick = (row: Exclude<FindRow, { kind: 'caption' }>) => {
+    if (row.kind === 'all') {
+      // the group whole; the highlight stays at its place (now the group's first row past the eight)
+      expanded.set(new Set([...expanded.value, row.key]));
+      highlight.set(row.index);
+      return;
+    }
+    find.pick(row.answer, row.source);
+    props.onClose();
+  };
+  const write = (t: string) => {
+    text.set(t);
+    if (props.byPrefix && props.onBack && !findSourceOf(sources, t)) return props.onBack(t);
+    query.offer(t);
+    highlight.set(0);
+  };
+
+  const input = (
+    <input
+      class={classes.input}
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls={listId}
+      aria-autocomplete="list"
+      aria-describedby={noteId}
+      aria-label={labels.find}
+      autocomplete="off"
+      spellcheck={false}
+      onInput={(e) => write(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        // an IME's keys compose the text: none is the list's
+        if (e.isComposing || e.key === 'Process') return;
+        settle();
+        const all = picks();
+        const n = all.length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (n) highlight.set((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const row = all[highlight.value];
+          if (row) pick(row);
+        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+          const row = all[highlight.value];
+          if (row?.kind !== 'answer' || !find.menu) return;
+          e.preventDefault();
+          openMenu(row, document.getElementById(optionId(row.index)));
+        } else if (e.key === 'Escape' && e.currentTarget.value) {
+          // the query cleared first; then Escape is the menu's
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.value = '';
+          write('');
+          settle();
+        } else if (e.key === 'Backspace' && !e.currentTarget.value && props.onBack) {
+          e.preventDefault();
+          props.onBack('');
+        }
+      }}
+    />
+  ) as HTMLInputElement;
+  input.value = props.initial;
+  queueMicrotask(() => input.focus());
+  const placeholder = derive(text, (t) => {
+    const { sources: from } = parseFind(sources, t, props.scope);
+    return from.length === 1 && sources.length > 1 ? labels.placeholderIn(from[0].title) : labels.placeholder;
+  });
+  const noteText = document.createTextNode('');
+  const spokenText = document.createTextNode('');
+  const noteEl = (
+    <p id={noteId} class={own.note}>
+      {noteText}
+    </p>
+  ) as HTMLElement;
+  watch([active, placeholder, text, note, spoken], () => {
+    setAttr(input, 'aria-activedescendant', active.value);
+    setAttr(input, 'placeholder', placeholder.value);
+    if (input.value !== text.value) input.value = text.value;
+    setText(noteText, note.value.text);
+    setAttr(noteEl, 'data-error', note.value.error ? '' : undefined);
+    setText(spokenText, spoken.value);
+  });
+
+  return (
+    <>
+      <div class={`${classes.head} ${own.box}`}>
+        <span class={classes.headSlot}>
+          <Icon name="search" />
+        </span>
+        <span class={classes.headLine}>{input}</span>
+      </div>
+      {noteEl}
+      <span class={classes.srOnly} role="status" aria-live="polite">
+        {spokenText}
+      </span>
+      <ScrollArea
+        class={classes.list}
+        contentClass={classes.listContent}
+        id={listId}
+        role="listbox"
+        aria-label={labels.answers}
+      >
+        <For each={rows}>
+          {(row) => {
+            if (row.kind === 'caption')
+              return (
+                <div class={`${classes.caption} ${own.caption}`} role="presentation" data-caption={row.key}>
+                  <span class={own.title}>{row.title}</span>
+                  <span class={own.count}>{String(row.count)}</span>
+                </div>
+              );
+            const i = row.index;
+            const el =
+              row.kind === 'all' ? (
+                <div
+                  id={optionId(i)}
+                  class={`${classes.row} ${own.all}`}
+                  role="option"
+                  data-show-all={row.key}
+                  onClick={() => pick(row)}
+                  onPointerMove={() => highlight.set(i)}
+                >
+                  <span class={classes.rowSlot} />
+                  <span class={classes.rowTitle}>{labels.showAll(row.count)}</span>
+                  <span />
+                  <span />
+                </div>
+              ) : (
+                <AnswerRow
+                  id={optionId(i)}
+                  row={row}
+                  menu={find.menu ? labels.menuFor(row.answer.label) : undefined}
+                  onPick={() => pick(row)}
+                  onHover={() => highlight.set(i)}
+                  onMenu={(anchor) => openMenu(row, anchor)}
+                />
+              );
+            const option = el as HTMLElement;
+            let was = false;
+            const selected = highlighted.key(i);
+            watch([selected], () => {
+              was = writeSelected(option, selected.value, was);
+            });
+            return option;
+          }}
+        </For>
+      </ScrollArea>
+      <Footer
+        hints={[['↑↓', 'move'], ['↵', 'pick'], ...(find.menu ? [['⇧F10', 'menu'] as const] : []), ['esc', 'clear']]}
+      />
+    </>
+  );
+}
+
+/** An answer's row: its icon, label, detail; its ⋯ (a pointer's way to its menu; the keyboard's is Shift+F10). */
+function AnswerRow(props: {
+  id: string;
+  row: Extract<FindRow, { kind: 'answer' }>;
+  /** The ⋯'s name; none: no menu. */
+  menu: string | undefined;
+  onPick(): void;
+  onHover(): void;
+  onMenu(anchor: HTMLElement): void;
+}) {
+  const { answer } = props.row;
+  return (
+    <div
+      id={props.id}
+      class={classes.row}
+      role="option"
+      data-answer={answer.id}
+      onClick={() => props.onPick()}
+      onPointerMove={() => props.onHover()}
+      onContextMenu={(e) => {
+        if (!props.menu) return;
+        e.preventDefault();
+        props.onMenu(e.currentTarget as HTMLElement);
+      }}
+    >
+      <span class={classes.rowSlot}>{answer.icon ? <Icon name={answer.icon} /> : null}</span>
+      <span class={classes.rowTitle}>{answer.label}</span>
+      <span class={classes.rowMeta} title={answer.detail || undefined}>
+        {answer.detail ?? ''}
+      </span>
+      {props.menu ? (
+        // not a button inside an option (one control a row for a reader): the keyboard opens the menu by Shift+F10
+        <span
+          class={own.more}
+          aria-hidden="true"
+          data-tip={props.menu}
+          data-find-more=""
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onMenu(e.currentTarget as HTMLElement);
+          }}
+        >
+          <Icon name="ellipsis" />
+        </span>
+      ) : (
+        <span />
+      )}
+    </div>
+  );
+}
