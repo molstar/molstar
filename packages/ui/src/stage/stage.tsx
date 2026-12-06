@@ -140,8 +140,13 @@ export interface StageProps {
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
 
-/** A slot whose items cut and are marked (stage §2): a line, and the lead (each item on its own). */
-const cuts = (el: Element) => el.classList.contains(classes.line) || el.classList.contains(classes.lead);
+/**
+ * A slot whose items cut and are marked (stage §2): a line, and the lead (each item on its own); never the toolbar slot,
+ * whose line fits rather than cuts (marked, its whole text would show as a tip over its buttons).
+ */
+const cuts = (el: Element) =>
+  (el.classList.contains(classes.line) || el.classList.contains(classes.lead)) &&
+  !el.classList.contains(classes.toolbar);
 
 /**
  * The item of a line (a slot that yields by cutting, stage §2) under `target`, marked `data-tip-overflow` unless it

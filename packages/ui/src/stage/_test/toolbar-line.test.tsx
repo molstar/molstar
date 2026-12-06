@@ -280,6 +280,16 @@ describe('the three fits', () => {
   });
 });
 
+describe('the line is never marked as cut', () => {
+  it('a pointer over the line marks neither the line nor its segments `data-tip-overflow` (it fits, it never cuts)', () => {
+    const { slot } = mount({ tools: lineTools, options: lineOptions() });
+    const pen = named(slot, 'Pen')!;
+    pen.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    slot.querySelector('[data-field]')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(slot.querySelectorAll('[data-tip-overflow]')).toHaveLength(0);
+  });
+});
+
 describe('the focus across fits', () => {
   const visibleFocus = () => {
     const a = document.activeElement as HTMLElement | null;
