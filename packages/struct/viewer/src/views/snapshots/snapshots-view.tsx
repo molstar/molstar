@@ -39,11 +39,14 @@ import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } f
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
-/** The focus in the panel, or lost on the page (a closed menu's, a removed node's): one the panel gives on. */
-function focusInPanel(panel: HTMLElement | null | undefined): boolean {
-  const doc = panel?.ownerDocument;
+/**
+ * The focus is in `el` (a row and its own controls, the Restore notice: where a closed menu gives it back), or lost on
+ * the page (a closed menu's, a removed node's): one that goes with `el`. Elsewhere it is the person's, kept.
+ */
+function focusLostOrIn(el: HTMLElement | null | undefined): boolean {
+  const doc = el?.ownerDocument;
   const active = doc && deepActiveElement(doc);
-  return !!panel && (!active || active === doc.body || panel.contains(active));
+  return !!el && (!active || active === doc.body || el.contains(active));
 }
 
 /** The list's focus: its Tab stop, else its first row, else the list itself. */
@@ -54,18 +57,20 @@ function focusList(list: HTMLElement) {
 }
 
 /**
- * A row's Remove (its "…" menu, a right-click): with the focus in the panel or its menu (gone with it: on the page),
- * the focus goes to the row now at the removed one's place, else the previous row, else the list; with no row left,
- * the notice's Restore (viewer › Snapshots, Remove). Moved on elsewhere meanwhile, it stays there.
+ * A row's Remove (its "…" menu, a right-click): with the focus in the row (itself or its ⋯, where the menu gives it
+ * back) or lost on the page, the focus goes to the row now at the removed one's place, else the previous row, else the
+ * list; with no row left, the notice's Restore (viewer › Snapshots, Remove). Elsewhere (a field, Add, the canvas), or
+ * moved there meanwhile, it stays; a failed remove moves nothing.
  */
 async function removeRow(model: SnapshotsPanelModel, key: string, from: HTMLElement) {
   const panel = from.closest<HTMLElement>('[data-snapshots-panel]');
-  const had = focusInPanel(panel);
+  const row = from.closest<HTMLElement>('[data-id]');
+  const had = focusLostOrIn(row);
   const at = model.rows.value.findIndex((r) => r.key === key);
   const r = await model.remove(key);
   if (!had || !r.ok || !panel?.isConnected) return;
   flush();
-  if (!focusInPanel(panel)) return;
+  if (!focusLostOrIn(row)) return;
   const rows = model.rows.value;
   const to = rows[Math.min(at, rows.length - 1)];
   const list = panel.querySelector<HTMLElement>('[role="listbox"]');
@@ -388,15 +393,16 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
           if (!had || !list) return;
           focusList(list);
         };
-        // Restore with the focus in the panel (or lost on the page, a press that focuses no button): the focus to
-        // the restored row, not lost with the notice
+        // Restore with the focus in the notice (or lost on the page, a press that focuses no button): the focus to
+        // the restored row, not lost with the notice; elsewhere it stays
         const restore = async () => {
           const panel = row?.closest<HTMLElement>('[data-snapshots-panel]');
-          const had = focusInPanel(panel);
+          const notice = row;
+          const had = focusLostOrIn(notice);
           const res = await model.restore();
           if (!had || !res.ok || !panel?.isConnected) return;
           flush();
-          if (!focusInPanel(panel)) return;
+          if (!focusLostOrIn(notice)) return;
           panel
             .querySelector<HTMLElement>(`[role="listbox"] [data-id="${CSS.escape(r.key)}"]`)
             ?.focus({ preventScroll: true });

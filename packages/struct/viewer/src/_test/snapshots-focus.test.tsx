@@ -13,8 +13,9 @@ import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import type { StructViewer } from '../viewer.js';
 import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
 
-// Where the focus goes after Remove from a row's "…" menu and after Restore (viewer › Snapshots, Remove): the row now
-// at the removed one's place, else the previous row, else the notice's Restore; Restore gives it to the restored row.
+// Where the focus goes after Remove from a row's "…" menu and after Restore (viewer › Snapshots, Remove): from the row
+// (or lost), the row now at the removed one's place, else the previous row, else the notice's Restore; Restore gives
+// it to the restored row; elsewhere it stays.
 // Every test starts from three steps of its own.
 
 let plugin: StructPlugin;
@@ -85,15 +86,39 @@ describe("the focus after a row's Remove and after Restore (viewer › Snapshots
     expect(focused()).toBe('c');
   });
 
-  it('by a click on "…" then on Remove, the focus on Add before: the row now in its place', async () => {
-    button(panel().querySelector('[role="toolbar"]')!, 'Add')!.focus();
-    button(row('b'), 'More for B')!.click();
+  it('by a click on "…" (the focus on it, as a press gives it) then on Remove: the row now in its place', async () => {
+    const more = button(row('b'), 'More for B')!;
+    more.focus();
+    more.click();
     flush();
     removeItem().click();
     await settle();
     expect(ids()).toEqual(['a', 'c']);
     expect(list()!.contains(document.activeElement)).toBe(true);
     expect(focused()).toBe('c');
+  });
+
+  it('the focus elsewhere in the panel stays: the editor’s Name (a right-click on another row), Add (a click on "…")', async () => {
+    row('a').click();
+    await settle();
+    const name = [...panel().querySelectorAll<HTMLInputElement>('[data-snapshots-editor] input')].find(
+      (i) => i.value === 'A',
+    )!;
+    name.focus();
+    row('b').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 4, clientY: 4 }));
+    flush();
+    removeItem().click();
+    await settle();
+    expect(ids()).toEqual(['a', 'c']);
+    expect(document.activeElement).toBe(name);
+    const add = button(panel().querySelector('[role="toolbar"]')!, 'Add')!;
+    add.focus();
+    button(row('c'), 'More for C')!.click();
+    flush();
+    removeItem().click();
+    await settle();
+    expect(ids()).toEqual(['a']);
+    expect(document.activeElement).toBe(add);
   });
 
   it('the last row removed: the previous row; the only one: the notice’s Restore', async () => {
