@@ -6,11 +6,20 @@
 
 /* The stage (stage §2, styles §8): the app's canvas, and over it one layer of chrome in the canvas's ink. The layer and
    its slots take no pointer; what is in them does. Sizes: the edge the chrome keeps from the stage's (a unit pair, 8),
-   the band's fade (24: two rows' gap, a soft edge that lets the scene through). */
+   the band's fade (24: two rows' gap, a soft edge that lets the scene through). What covers it (`insets`, stage §2):
+   its four edges (`--msui-stage-inset-*`), and its bottom edge from each corner (`--msui-stage-cover-*`); every slot
+   keeps clear of them. `--msui-stage-above`: where the chrome under the band starts. */
 .stage {
   --msui-stage-edge: var(--msui-space-2);
   --msui-stage-band-fade: var(--msui-space-5);
   --msui-stage-top-inset: 0px;
+  --msui-stage-inset-top: 0px;
+  --msui-stage-inset-right: 0px;
+  --msui-stage-inset-bottom: 0px;
+  --msui-stage-inset-left: 0px;
+  --msui-stage-cover-left: 0px;
+  --msui-stage-cover-right: 0px;
+  --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-top-inset));
 
   position: relative;
   flex: 1 1 auto;
@@ -69,9 +78,9 @@
    `--msui-stage-band-fade`; the faded part (a pseudo-element of the slot, which takes no pointer) lets it through. */
 .top {
   position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+  top: var(--msui-stage-inset-top);
+  right: var(--msui-stage-inset-right);
+  left: var(--msui-stage-inset-left);
   pointer-events: none;
 
   &::after {
@@ -94,23 +103,23 @@
 /* The top left, below the band's content. */
 .lead {
   position: absolute;
-  top: calc(var(--msui-stage-top-inset) + var(--msui-stage-edge));
-  left: var(--msui-stage-edge);
+  top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
   display: grid;
   /* Its column never past its own width (the stage's less the edges): a wide item (the playback bar) fits it. */
   grid-template-columns: minmax(0, auto);
   justify-items: start;
   gap: var(--msui-space-2);
-  max-width: calc(100% - 2 * var(--msui-stage-edge));
+  max-width: calc(100% - 2 * var(--msui-stage-edge) - var(--msui-stage-inset-left) - var(--msui-stage-inset-right));
 }
 
 /* The bottom bar: status | chips | corner, on the stage's edge; each column as wide as its content allows. */
 .bottom {
   position: absolute;
-  /* Clear of what covers the stage's bottom corners (`insets`: a shell's shared chrome over this pane). */
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right, 0px));
-  bottom: var(--msui-stage-edge);
-  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left, 0px));
+  /* Clear of what covers the stage's edges and its bottom corners (`insets`: docked parts, a shell's shared chrome). */
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
+  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "status chips corner";
@@ -209,17 +218,19 @@
   }
 }
 
+/* Anything else over the canvas: the content's rectangle (inside the insets). */
 .overlays {
   position: absolute;
-  inset: 0;
+  inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
+    var(--msui-stage-inset-left);
 }
 
 /* The top right (stage §2): one column below the band, the hover label (`top-right`) first, then the app's (legends),
    stacked: they never overlap. Each its own width, at the right edge. */
 .topRight {
   position: absolute;
-  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
-  right: var(--msui-stage-edge, var(--msui-space-2));
+  top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;

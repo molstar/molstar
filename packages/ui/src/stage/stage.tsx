@@ -30,6 +30,31 @@ import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from './hover-label.js';
 import type { StageModel } from './stage-model.js';
 
+/**
+ * What covers the stage (px, stage §2): its four edges (the content's rectangle inside it), and the bottom edge from its
+ * two corners (shared chrome over a pane); each 0 when not given.
+ */
+export interface StageInsets {
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+  readonly left?: number;
+  /** The bottom edge covered from the bottom-left corner (px wide): the bottom row starts past it. */
+  readonly bottomLeft?: number;
+  /** The bottom edge covered from the bottom-right corner (px wide): the bottom row ends before it. */
+  readonly bottomRight?: number;
+}
+
+/** The stage's insets as its custom properties, one per edge and corner (stage §2). */
+const InsetProps = [
+  ['top', '--msui-stage-inset-top'],
+  ['right', '--msui-stage-inset-right'],
+  ['bottom', '--msui-stage-inset-bottom'],
+  ['left', '--msui-stage-inset-left'],
+  ['bottomLeft', '--msui-stage-cover-left'],
+  ['bottomRight', '--msui-stage-cover-right'],
+] as const;
+
 export interface StageProps {
   model: StageModel;
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
@@ -68,10 +93,11 @@ export interface StageProps {
    */
   toolbarShown?: MaybeReactive<boolean>;
   /**
-   * What of its bottom edge something over it covers (px from each corner, stage §2): its bottom bar keeps clear (a
-   * pane under a shell's shared chrome: its pane's insets, shell §2.1). The stage does not know what covers it.
+   * What of the stage something over it covers (px, stage §2): its edges (`top`, `right`, `bottom`, `left`: docked
+   * parts over it, the content's rectangle), and of its bottom edge from each corner (`bottomLeft`, `bottomRight`: a
+   * shell's shared chrome over this pane, shell §2.1). Every slot keeps clear. The stage does not know what covers it.
    */
-  insets?: MaybeReactive<{ readonly bottomLeft: number; readonly bottomRight: number }>;
+  insets?: MaybeReactive<StageInsets>;
   /**
    * The width of the bottom centre kept clear (px, stage §2; default none): the status and the corner share the rest, so
    * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while compact.
@@ -276,9 +302,9 @@ export function Stage(props: StageProps) {
       bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
   }
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
-  bind(props.insets ?? { bottomLeft: 0, bottomRight: 0 }, (i) => {
-    setStyle(root, '--msui-stage-inset-left', `${i.bottomLeft}px`);
-    setStyle(root, '--msui-stage-inset-right', `${i.bottomRight}px`);
+  // Every slot keeps to the insets (stage §2): written as custom properties, the slots' rules add them.
+  bind(props.insets ?? {}, (i) => {
+    for (const [key, name] of InsetProps) setStyle(root, name, `${Math.max(0, i[key] ?? 0)}px`);
   });
   bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
