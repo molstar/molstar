@@ -27,6 +27,14 @@
 
 ## Carried
 
+- Struct\*'s Snapshots view tests build one scenario across a describe (`{ shuffle: false }`, each test on the rows the
+  ones before made): run alone a test fails (FIXES-STRUCT-2's review): a followup for Struct\*'s tests, each its own
+  fixture.
+- The scale bar's box copies graphics' scale-line geometry (its margin, tick height, label gap): graphics could export
+  it (a followup for graphics).
+- The shared status line's ✕ on a message with actions (FIXES-UI): after a keyboard dismiss the focus falls to the page
+  (the same gap FIXES-STRUCT-2's review found in Struct\*'s notices): the novice pass checks it, FIXES-2 places it.
+
 - The allocation guard exiting 0 on a row past its baseline (slice-2's fold-back, B5): a check to weigh; the lanes name
   every moved row meanwhile.
 
