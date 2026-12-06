@@ -152,8 +152,10 @@ export interface SelectionChrome {
   overlay(): Child;
   /** The canvas's right-click: the atom menu or the canvas menu (attached once: a new canvas moves it). */
   attach(canvas: HTMLElement): void;
-  /** Escape with a tool on: `tool.clear`; whether it took the key. */
-  escape(e: KeyboardEvent): boolean;
+  /** A tool is on: the viewer's Escape ladder's `tool` rung is active (viewer › Selection › Tools). */
+  toolOn(): boolean;
+  /** The `tool` rung: `tool.escape` (a drag in progress cancelled first, the tool ended on a second). */
+  endTool(): void;
   /** The viewer's own key (M: `tool.set` of the measure tool at its last kind, outside a text field). */
   key(e: KeyboardEvent): boolean;
   dispose(): void;
@@ -183,7 +185,8 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       row: {},
       overlay: () => null,
       attach() {},
-      escape: () => false,
+      toolOn: () => false,
+      endTool() {},
       key: () => false,
       dispose() {},
     };
@@ -221,11 +224,10 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
         <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
       </>
     ),
-    escape(e) {
-      if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
+    toolOn: () => !!plugin.models.tool.value,
+    endTool() {
       // a drag in progress is cancelled first (the tool's `escape`), the tool ends on a second
       void viewer.run('tool.escape');
-      return true;
     },
     key(e) {
       if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || inTextField(e)) return false;

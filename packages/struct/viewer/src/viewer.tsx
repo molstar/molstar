@@ -13,6 +13,7 @@
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { escapeLadder } from '@molstar/ui/commands/escape';
 import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
@@ -555,17 +556,24 @@ export async function createStructViewer(
         window.removeEventListener('blur', blur);
       });
     }
+    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the
+    // focus first (a text field, an open menu's own: they prevent it), then the shell's rungs (its own ladder, on its
+    // root inside this one: Expand, a maximized pane, a view over the content), then this ladder's rungs (ui shell §4,
+    // the Escape ladder): the tool's drag and the tool (the chrome's), then the topmost overlay (the command menu); none
+    // active, the key goes on to the keymap, whose Escape is the last rung (`focus.escape`)
+    const ladder = escapeLadder(root, [
+      { id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() },
+      { id: 'command-menu', title: 'Command menu', active: () => !!menu.opened.value, run: () => menu.close() },
+    ]);
+    undo.push(() => ladder.dispose());
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
-    // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
-    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the focus first (a text field,
-    // an open menu's own: they prevent it), then the tool's drag and the tool (the chrome's), then the topmost overlay
-    // (the command menu), then the rest of the keymap
+    // clipboard). While the menu is open its keys are its own, but the menu's key closes it. An Escape the ladder took
+    // is prevented before this hears it.
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === 'Escape' && chrome.escape(e)) return e.preventDefault();
       if (menu.opened.value) {
-        if (e.key === 'Escape' || isMenuKey(plugin, e)) {
+        if (isMenuKey(plugin, e)) {
           e.preventDefault();
           menu.close();
         }
@@ -641,8 +649,8 @@ export async function createStructViewer(
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
       if (!menu.opened.value) {
         if (chromePressed && !overCanvas()) {
-          // as the root's keys: Escape's order (the tool first), the keymap, the viewer's own
-          if ((e.key === 'Escape' && chrome.escape(e)) || plugin.commands.handleKey(e) || chrome.key(e)) {
+          // as the root's keys: the ladder (the tool first), the keymap, the viewer's own
+          if (ladder.handle(e) || plugin.commands.handleKey(e) || chrome.key(e)) {
             e.preventDefault();
             e.stopPropagation();
           }
@@ -659,9 +667,9 @@ export async function createStructViewer(
         if (!input) return;
         input.focus();
       } else if (e.key === 'Escape') {
-        // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window
+        // one press, one rung, in the ladder's order (the tool's drag and the tool, then the menu); the engine's window
         // listener (the canvas's keys, which end a tool too) never sees a press taken here
-        if (!chrome.escape(e)) menu.close();
+        if (!ladder.handle(e)) menu.close();
       } else return;
       e.preventDefault();
       e.stopPropagation();
