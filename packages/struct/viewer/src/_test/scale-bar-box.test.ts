@@ -12,6 +12,7 @@
 // stage writes (as its CSS does).
 
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { ScaleLineParams } from '@molstar/graphics/canvas3d/helper/scale-line';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { DomHost } from '@molstar/ui/dom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -30,9 +31,30 @@ describe('scaleBarBox', () => {
     expect(scaleBarBox(0, 0, { name: 'on' })).toBeUndefined();
   });
 
+  it('at least as wide as its label: the shortest line with the largest font ("5000 µm" over 40 px)', () => {
+    const min = ScaleLineParams.maxWidth.min!;
+    const big = ScaleLineParams.labelSize.max!;
+    for (const location of ['bottom-middle', 'bottom-left', 'bottom-right'] as const) {
+      const box = scaleBarBox(800, 600, { name: 'on', params: { location, maxWidth: min, labelSize: big } })!;
+      // seven characters at the font's size, half of each a bound below the widest glyphs
+      expect(box.width).toBeGreaterThanOrEqual(7 * 0.5 * big);
+      // its label centred over the line, at the line's longest and shortest
+      for (const length of [min, min / 2.5]) {
+        const lineLeft =
+          location === 'bottom-left' ? 16 : location === 'bottom-right' ? 800 - 16 - length : 400 - length / 2;
+        const centre = lineLeft + length / 2;
+        // (within the canvas: what is past its edge is cut)
+        expect(box.x).toBeLessThanOrEqual(Math.max(0, centre - (7 * 0.5 * big) / 2));
+        expect(box.x + box.width).toBeGreaterThanOrEqual(Math.min(800, centre + (7 * 0.5 * big) / 2));
+      }
+    }
+  });
+
   it('anchored where its location puts it: from a corner inward', () => {
     const box = scaleBarBox(380, 400, { name: 'on', params: { location: 'top-right', maxWidth: 100 } })!;
-    expect(box.x + box.width).toBe(380 - 16);
+    // the line's end 16 px in; its label over a short line may reach past it, never past the canvas
+    expect(box.x + box.width).toBeGreaterThanOrEqual(380 - 16);
+    expect(box.x + box.width).toBeLessThanOrEqual(380);
     expect(box.y).toBeLessThan(16);
   });
 });

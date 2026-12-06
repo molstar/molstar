@@ -303,12 +303,13 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **The scale bar** (`views/looks/scale-bar-box.ts`, `followScaleBar`): the camera helper's scale line is the engine's
   drawing inside the canvas, so its box goes to the stage (`StageModel.setOverlayBox('scale-bar', box)`, ui stage §2,
   Overlay boxes): its longest line (`maxWidth`: its length follows the zoom, its box does not), its ticks and its label
-  above it, where its `location` and offsets put it (`scaleBarBox`; the line's margin and ticks as graphics'
-  `scale-line.ts` draws them), told on each change of the stage's size, the device's `cameraHelper`, an attached view or
-  the canvas going quiet; `undefined` while it is not drawn (no view, off, the canvas under the empty mark). The bottom
-  row (the status, its notices, the row's bars, the toolbar) then lifts clear of it at every width, compact included,
-  where `reserve` is off. Why: the authors (GATE 2's look item a, "the stage keeps it clear"): at 800 px "Selection
-  cleared" lay over the 10 Å bar.
+  above it (at least its widest text, "5000 µm" at `labelSize`, centred over the line at its longest and shortest: a
+  short line's label is wider than it; within the canvas), where its `location` and offsets put it (`scaleBarBox`; the
+  line's margin and ticks as graphics' `scale-line.ts` draws them), told on each change of the stage's size, the
+  device's `cameraHelper`, an attached view or the canvas going quiet; `undefined` while it is not drawn (no view, off,
+  the canvas under the empty mark). The bottom row (the status, its notices, the row's bars, the toolbar) then lifts
+  clear of it at every width, compact included, where `reserve` is off. Why: the authors (GATE 2's look item a, "the
+  stage keeps it clear"): at 800 px "Selection cleared" lay over the 10 Å bar.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the

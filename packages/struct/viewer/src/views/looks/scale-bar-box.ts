@@ -29,11 +29,20 @@ const Margin = 16;
 const TickHeight = 6;
 const LabelGap = 3;
 const LabelLine = 1.5;
+/**
+ * The label's widest text, a bound: its longest ("5000 µm", 7 characters: `formatLength`'s 1, 2, 5 × 10ⁿ in Å, nm or
+ * µm) at a character's width of its font size, wide for the font, its outline beside it.
+ */
+const LabelChars = 7;
+const CharWidth = 0.7;
+/** The shortest line for a `maxWidth` (`niceValue`: the next 1, 2, 5 step down is at most 2.5 times less). */
+const ShortestShare = 1 / 2.5;
 
 /**
  * The box the scale line takes on a canvas of `width` × `height` CSS px (from its top left), its longest (`maxWidth`:
- * its length changes with the zoom, its box does not): the line, its ticks and its label above it, anchored as the
- * screen layer places it (`location`, its offsets). None while it is off or the canvas has no size.
+ * its length changes with the zoom, its box does not): the line, its ticks and its label above it (at least the
+ * label's widest text), anchored as the screen layer places it (`location`, its offsets). None while it is off or the
+ * canvas has no size.
  */
 export function scaleBarBox(width: number, height: number, scale: ScaleOf | undefined): StageOverlayBox | undefined {
   if (!scale || scale.name !== 'on' || !(width > 0) || !(height > 0)) return undefined;
@@ -52,11 +61,23 @@ export function scaleBarBox(width: number, height: number, scale: ScaleOf | unde
       : side.y < 0
         ? height - Margin - p.locationOffsetY
         : Margin + p.locationOffsetY;
-  // from its anchor toward the middle, or centred on it (an edge's middle)
-  const left = side.x < 0 ? x : side.x > 0 ? x - p.maxWidth : x - p.maxWidth / 2;
+  // from its anchor toward the middle, or centred on it (an edge's middle); its label centred over it, maybe wider
+  // than it (a short line, a large font): the box the line at its longest and the label at either length
+  const start = (length: number) => (side.x < 0 ? x : side.x > 0 ? x - length : x - length / 2);
+  const label = LabelChars * CharWidth * p.labelSize * (1 + 2 * p.labelOutline);
+  let left = start(p.maxWidth);
+  let right = left + p.maxWidth;
+  for (const length of [p.maxWidth, p.maxWidth * ShortestShare]) {
+    const centre = start(length) + length / 2;
+    left = Math.min(left, centre - label / 2);
+    right = Math.max(right, centre + label / 2);
+  }
+  // never past the canvas: what the engine draws there is cut
+  left = Math.max(0, left);
+  right = Math.min(width, right);
   const above = TickHeight + LabelGap + p.labelSize * LabelLine;
   const below = p.lineWidth;
-  return { x: left, y: y - above, width: p.maxWidth, height: above + below };
+  return { x: left, y: y - above, width: right - left, height: above + below };
 }
 
 /**
