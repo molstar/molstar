@@ -28,9 +28,11 @@ right); the views are standalone.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
-  stays until dismissed. The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is
-  posted here, never inline in the form it came from (the form keeps its height), so what to do about it must be here
-  too.
+  stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
+  actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
+  message with no action has none and fades. Why: an offer the person read and does not want goes at once. The detail
+  (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is posted here, never inline in the
+  form it came from (the form keeps its height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it

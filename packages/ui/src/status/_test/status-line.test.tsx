@@ -398,6 +398,30 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     expect(host.querySelector('[data-kind="error"]')?.textContent).toContain('Failed (attempt 2)');
   });
 
+  it('a message with an action has a ✕ after its actions (a press elsewhere keeps it); a plain one has none', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    status.post('Removed 3 items', 'success', { actions: [{ label: 'Undo', run: () => {} }] });
+    flush();
+    const pill = () => host.querySelector('[data-kind="success"]');
+    const buttons = [...pill()!.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent).slice(1)).toEqual(['Undo', 'Dismiss']);
+    // a click on its words opens the log, never dismisses it
+    buttons[0].click();
+    flush();
+    expect(pill()).not.toBeNull();
+    (pill()!.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement).click();
+    flush();
+    expect(pill()).toBeNull();
+    expect(status.current.value).toBeUndefined();
+    // a plain message: no ✕, it fades
+    status.post('Saved', 'info');
+    flush();
+    expect(host.querySelector('[data-kind="info"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Dismiss"]')).toBeNull();
+    status.retire();
+  });
+
   it('an error with actions still stays until dismissed', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);
