@@ -25,8 +25,8 @@ view's toolbar item whose default placement is refused does nothing on a press (
    column (its story bar, frames bar, corner parts), so the lead stacks them, each line cutting on its own.
    **Recommended**: keep the column; D6 gains it (the lead a column of lines, each cutting).
 3. **The sequence band over the structure** (BANDS): Struct\*'s spec records its author wanting the band never over
-   the structure; it lies `over` as the old top overlay did. **Recommended**: keep `over` for now (its look unchanged);
-   Struct\*'s authors move it to `push` if they want the whole canvas kept.
+   the structure; it lay `over`. **Answered** (2026-12-06, the authors, before the gate): `push`, "before it took
+   normal space ... in this case it should be taking space" (a structure's default zoom went behind the band). Done.
 4. **A band dragged by its title** (the bands mock had it; not built). **Recommended**: carried to slice-3 with the
    drag's other sources.
 5. **Three side columns at 800 px** (CARRIED): the content falls under its least when more columns are open than their

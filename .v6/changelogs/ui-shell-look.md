@@ -73,3 +73,5 @@
 - A band's end shows only its fold button and, when its menu has more rows, ⋯ (no title; Fold no longer repeated in
   the menu), placed where the view says (`ShellViewDef.band.end`); a folded band's button is drawn whole in the
   stage's top-right column.
+- Struct\* viewer: the sequence band takes its own room above the canvas again (a band that pushes), so a
+  structure's framing never goes behind it.
