@@ -1,0 +1,151 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The grammar (selection §1): one selection the app owns behind a port, a `ListSelection` per list saying what the
+// person did. Node, no DOM: the calls themselves.
+
+import { State } from '@molstar/core/reactive';
+import { describe, expect, it, vi } from 'vitest';
+import { ListSelection, type SelectionPort } from '../list-selection.js';
+
+const Files = [
+  'docs/notes.txt',
+  'docs/plan.txt',
+  'docs/todo.txt',
+  'pictures/cover.png',
+  'pictures/map.png',
+  'source/main.ts',
+  'source/util.ts',
+  'archive/draft.txt',
+];
+
+/** The app's selection: one set, its port, and the rows a list shows (a filter over them). */
+function app(rows: readonly string[] = Files) {
+  const value = new State<ReadonlySet<string>>(new Set());
+  const port: SelectionPort<string> = {
+    value,
+    set: vi.fn((keys: readonly string[]) => {
+      value.set(new Set(keys));
+    }),
+    clear: vi.fn(() => {
+      value.set(new Set());
+    }),
+  };
+  const shown = { filter: '' };
+  const list = new ListSelection({ port, rows: () => rows.filter((k) => k.includes(shown.filter)) });
+  const sel = () => [...value.value].sort();
+  return { value, port, shown, list, sel };
+}
+
+describe('ListSelection', () => {
+  it('click selects one, Mod toggles', () => {
+    const { list, sel } = app();
+    list.click('docs/notes.txt');
+    expect(sel()).toEqual(['docs/notes.txt']);
+    list.toggle('docs/plan.txt');
+    expect(sel()).toEqual(['docs/notes.txt', 'docs/plan.txt']);
+    list.toggle('docs/notes.txt');
+    expect(sel()).toEqual(['docs/plan.txt']);
+    list.click('source/main.ts');
+    expect(sel()).toEqual(['source/main.ts']);
+  });
+
+  it('click and toggle set the anchor', () => {
+    const { list } = app();
+    list.click('docs/notes.txt');
+    expect(list.anchor).toBe('docs/notes.txt');
+    list.toggle('pictures/map.png');
+    expect(list.anchor).toBe('pictures/map.png');
+  });
+
+  it('Shift selects the shown rows from the anchor, over the filter; no anchor acts as a click', () => {
+    const { list, shown, sel } = app();
+    list.extend('docs/todo.txt');
+    expect(sel()).toEqual(['docs/todo.txt']);
+    expect(list.anchor).toBe('docs/todo.txt');
+    shown.filter = 'txt';
+    list.click('docs/notes.txt');
+    list.extend('archive/draft.txt');
+    expect(sel()).toEqual(['archive/draft.txt', 'docs/notes.txt', 'docs/plan.txt', 'docs/todo.txt']);
+    expect(sel()).not.toContain('pictures/cover.png');
+  });
+
+  it('extend keeps the anchor: a second Shift ranges from the same row, either way', () => {
+    const { list, sel } = app();
+    list.click('pictures/cover.png');
+    list.extend('source/util.ts');
+    expect(sel()).toEqual(['pictures/cover.png', 'pictures/map.png', 'source/main.ts', 'source/util.ts']);
+    expect(list.anchor).toBe('pictures/cover.png');
+    list.extend('docs/plan.txt');
+    expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt', 'pictures/cover.png']);
+  });
+
+  it('extend is one set call, in the rows’ order', () => {
+    const { list, port } = app();
+    list.click('source/util.ts');
+    vi.mocked(port.set).mockClear();
+    list.extend('pictures/cover.png');
+    expect(port.set).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(port.set).mock.calls[0][0]).toEqual([
+      'pictures/cover.png',
+      'pictures/map.png',
+      'source/main.ts',
+      'source/util.ts',
+    ]);
+  });
+
+  it('an anchor filtered out makes the next Shift a click', () => {
+    const { list, shown, sel } = app();
+    list.click('pictures/map.png');
+    shown.filter = 'txt';
+    list.extend('docs/todo.txt');
+    expect(sel()).toEqual(['docs/todo.txt']);
+    expect(list.anchor).toBe('docs/todo.txt');
+  });
+
+  it('Mod+A selects the shown rows; Escape clears and then goes on', () => {
+    const { list, shown, sel, port } = app();
+    shown.filter = 'source';
+    list.all();
+    expect(sel()).toEqual(['source/main.ts', 'source/util.ts']);
+    expect(list.escape()).toBe(true);
+    expect(sel()).toEqual([]);
+    expect(port.clear).toHaveBeenCalledTimes(1);
+    // already empty: not taken, so the next rung gets it (keys K2)
+    expect(list.escape()).toBe(false);
+    expect(port.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape forgets the anchor: the next Shift acts as a click', () => {
+    const { list, sel } = app();
+    list.click('docs/notes.txt');
+    list.escape();
+    expect(list.anchor).toBeUndefined();
+    list.extend('docs/todo.txt');
+    expect(sel()).toEqual(['docs/todo.txt']);
+  });
+
+  it('the app’s selectOne replaces a click’s set', () => {
+    const { port, value } = app();
+    const selectOne = vi.fn();
+    const list = new ListSelection({ port, rows: () => Files, selectOne });
+    list.click('docs/plan.txt');
+    expect(selectOne).toHaveBeenCalledWith('docs/plan.txt');
+    expect(port.set).not.toHaveBeenCalled();
+    expect(list.anchor).toBe('docs/plan.txt');
+    // a Shift with its anchor filtered out is a click too
+    list.extend('nowhere');
+    expect(selectOne).toHaveBeenLastCalledWith('nowhere');
+    expect(value.value.size).toBe(0);
+  });
+
+  it('reads the selection the app holds: a toggle after another writer keeps that writer’s members', () => {
+    const { list, value, sel } = app();
+    value.set(new Set(['source/main.ts'])); // the canvas picked it
+    list.toggle('docs/plan.txt');
+    expect(sel()).toEqual(['docs/plan.txt', 'source/main.ts']);
+  });
+});
