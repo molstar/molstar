@@ -30,7 +30,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                                           |
 | `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                                 |
 | `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3)              |
-| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                                          |
+| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took, the crowded rule's place (§2.1, §3.3)                                |
+| `crowded.ts`                          | `CrowdedRule`, `eachColumn`, `leastWidth`: the columns beside the main area and the side column that folds when they crowd it (§3.3)         |
 | `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size, the layout and the bands (§2.1, Docking) |
 | `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                             |
 | `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
@@ -455,10 +456,16 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   and side for each view, a refused row's reason its description and its run blocked by it), and in a view's toolbar
   item.
 - **Toolbar items** (`placement-items.ts`, items only: the toolbar an app gives them to draws them):
-  `placementItem(shell, ref, labels?)`, a press toggles the view (off to its last placement, else off), pressed while
-  placed, its menu the placements as a choice (refused rows greyed; the rows made again only when a placement or a
-  reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the view shows (on screen where it
-  is, or over), a press hides it where it is or shows it back there.
+  `placementItem(shell, ref, labels?)`, a press toggles the view (placed, off; off, to its last placement when it is
+  allowed now, else to the first it allows: `beside` at its sides, its first side first, then `over`, then `replace`;
+  `placements.pressTarget`), pressed while placed; off with every placement refused, the press does nothing and the item
+  is greyed with the last placement's reason (its tip, as `view.place` greys a row; following a reason that is a state);
+  a placement refused on the way (a move the refusals could not foresee) passes to the next it allows; a press refused
+  at the end (each refused so, or `off` for a view the person may not remove) moves nothing and says why in the item's
+  tip until the layout changes, the item not greyed (its menu stays open). Why: a press never silently does nothing (a
+  view refusing `beside`, its default). Its menu the placements as a choice (refused rows greyed; the rows made again
+  only when a placement or a reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the
+  view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane. `overRung(shell)` gives the rung to an app's own Escape
@@ -786,11 +793,26 @@ keeps its state (a canvas is not rebuilt).
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
-  narrower shell, or a stored size, gives way the same, and what gave way comes back as the shell widens (and is what
-  `save` writes); the person's resize is the size from then on. Why: a moment's narrow width (a page still laying out)
-  left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on its inner edge) is a
-  splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap (`bands.capOf`), the
-  kept size its band's; a double-click fits it again (`bands.fit`).
+  narrower shell, or a stored size, gives way the same (the columns on the path from the root to the main area: the side
+  columns, folded ones too, and a group beside the main area while a view of it shows; the largest first), and what gave
+  way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then on. Why: a
+  moment's narrow width (a page still laying out) left a panel at its least size for good. **A band's resize bar**
+  (`[data-band-resize]`, on its inner edge) is a splitter of its own (§2.1, Bands): the same drag and arrows, from
+  `MinBandSize` up to its cap (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
+- **The crowded rule** (`crowded.ts`, in the one write path: `RegionSizing`): when even the least sizes of the columns
+  that take their size (`MinGroupSize` each, a folded left column its edge, the rail) leave the main area under
+  `MinMainSize`, the side column opened last folds (its edge or the rail shows its views' buttons); one that opened in
+  the same write is kept while another can fold (the person unfolding a column while crowded folds the one opened before
+  it), and a column that does not fold (a group beside the main area) is passed for the next; one the app rested takes
+  no room. Never while one column alone takes its size (narrower is compact's, §3.7), and only in the desktop mode
+  (`mode` `desktop`: not compact, below `compactWidth`, nor embedded). **Whose fold**: caused by the person's own act (a
+  third column opened at a crowded width), the person's (`by: 'person'`), part of that act's one undo step, unfolded by
+  hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's: a rest (`by: 'part'`)
+  that adds no undo step, is never saved (`save` and the undo steps keep the column open: `RegionSizing.persisted`) and
+  unfolds by itself once the width gives it room again, as a rested part wakes (§2, Folds). Why fold rather than
+  squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content is no longer the
+  centrepiece. Why the shell's own fold: a moment's narrow width (a page still laying out) must not fold a panel for
+  good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a

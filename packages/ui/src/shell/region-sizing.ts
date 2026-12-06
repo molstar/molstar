@@ -15,6 +15,7 @@ import {
   setSizes,
   type ViewRef,
 } from './layout.js';
+import { CrowdedRule } from './crowded.js';
 import { clampRegion, clampSizes } from './region-sizes.js';
 
 /** What the sizing reads of the model and does to it. */
@@ -24,6 +25,10 @@ export interface RegionSizingHost {
   readonly width: State<number>;
   readonly groupShows: (g: GroupNode) => boolean;
   setLayout(layout: ShellLayout): void;
+  /** Whether the write in flight is the person's act (the crowded rule's fold is then theirs: shell §3.3). */
+  readonly personAct: () => boolean;
+  /** Whether the shell is in its desktop mode (the crowded rule is the desktop layout's: shell §3.3, §3.7). */
+  readonly desktop: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
 }
@@ -43,6 +48,8 @@ export class RegionSizing {
   readonly #fitters = new Map<ViewRef, () => boolean>();
   /** A grid asked for before the main area had a size (`arrangeGrid`). */
   #gridPending: { columns?: number } | undefined;
+  /** The side columns in the order they opened, and the column that folds when they crowd the main area (§3.3). */
+  readonly #crowded = new CrowdedRule();
   readonly #host: RegionSizingHost;
 
   constructor(host: RegionSizingHost) {
@@ -51,23 +58,33 @@ export class RegionSizing {
 
   /** The docked sizes kept within the shell's width (`clampSizes`). */
   clampSizes(l: ShellLayout): ShellLayout {
-    return clampSizes(l, this.#host.width.value, this.#wanted);
+    return clampSizes(l, this.#host.width.value, this.#wanted, this.#host.groupShows);
   }
 
-  /** The region's panes kept within the main area (`clampRegion`): every layout write passes through it. */
+  /**
+   * Every layout write passes through it: the crowded rule (shell §3.3: a side column folds when the open columns' least
+   * sizes leave the main area under `MinMainSize`; the docked sizes clamped again when the open columns changed), then
+   * the region's panes kept within the main area (`clampRegion`).
+   */
   clampRegion(l: ShellLayout): ShellLayout {
-    return clampRegion(l, this.#host.area.value);
+    const { layout, width, groupShows } = this.#host;
+    if (!this.#host.desktop()) return clampRegion(l, this.#host.area.value);
+    const crowded = this.#crowded.apply(layout.value, l, width.value, groupShows, this.#host.personAct());
+    const sized = crowded.changed ? this.clampSizes(crowded.layout) : crowded.layout;
+    return clampRegion(sized, this.#host.area.value);
   }
 
   /** The person's sizes, not what a narrower shell made of them for now. */
   persisted(l: ShellLayout): ShellLayout {
-    return this.#wanted.size ? setSizes(l, this.#wanted) : l;
+    const open = this.#crowded.persisted(l);
+    return this.#wanted.size ? setSizes(open, this.#wanted) : open;
   }
 
   /** A layout replaced: a grid asked for before the main area was measured was the layout's being replaced. */
   reset(): void {
     this.#gridPending = undefined;
     this.#wanted.clear();
+    this.#crowded.reset();
   }
 
   arrangeGrid(columns?: number): void {
@@ -109,8 +126,11 @@ export class RegionSizing {
     if (width === this.#host.width.value) return;
     batch(() => {
       this.#host.width.set(width);
-      // A narrower shell: the docked sizes give way so the main area keeps its least width.
-      this.#host.setLayout(this.clampSizes(this.#host.layout.value));
+      // A narrower shell: a side column folds when the columns' least sizes crowd the main area (the shell's fold: no
+      // undo step, never saved, unfolded as it widens), the docked sizes give way so the main area keeps its least width.
+      const l = this.#host.layout.value;
+      const crowded = this.#host.desktop() ? this.#crowded.apply(l, l, width, this.#host.groupShows).layout : l;
+      this.#host.setLayout(this.clampSizes(crowded));
     });
   }
 

@@ -74,8 +74,9 @@ function placementSources(shell: ShellModel, ref: ViewRef): ReadonlyState<unknow
 }
 
 /**
- * A view's item for a toolbar's view segment (shell §2.1, Placements): a press toggles it (off to its last placement,
- * else off), pressed while it is placed; its menu offers the placements as a choice, a refused one greyed with its
+ * A view's item for a toolbar's view segment (shell §2.1, Placements): a press toggles it (off to its last placement
+ * when allowed now, else to the first it allows: `StagePlacements.pressTarget`; placed, off), pressed while it is placed,
+ * greyed with the reason while off with every placement refused; its menu offers the placements as a choice, a refused one greyed with its
  * reason. Every act the person's. `labels`: the words of its menu button (`placeView`), the shell's by default.
  */
 export function placementItem(
@@ -108,17 +109,46 @@ export function placementItem(
       };
     }),
   );
+  // off with every placement refused: greyed with the reason, as `view.place` greys a row
+  const disabled = derive(sources, () => {
+    if (shell.placements.placementOf(ref) !== 'off') return false;
+    const to = shell.placements.pressTarget(ref);
+    return 'reason' in to ? to.reason : false;
+  });
+  // a press refused on the way (a move the rows could not foresee, a view the person may not remove): its reason in the
+  // item's tip until the layout changes, the menu still open (a greyed item would close it)
+  const title = def ? labels.placeView(def.title) : ref;
+  const icon = def?.icon ?? 'panel-right';
+  const said = new State<{ readonly reason: string; readonly at: unknown } | undefined>(undefined);
+  // its words a text first, so the face is made again only when they change (not at every layout write)
+  const tip = derive([said, ...sources], () => {
+    const s = said.value;
+    const now = s && s.at === shell.layout.value && s.reason;
+    return now ? `${title}: ${now}` : title;
+  });
+  const face = derive(tip, (t) => ({ icon, title: t }));
+  const say = (reason: string) => said.set({ reason, at: shell.layout.value });
   return {
     id: `place:${ref}`,
-    icon: def?.icon ?? 'panel-right',
-    title: def ? labels.placeView(def.title) : ref,
+    icon,
+    title,
+    face,
     pressed: placed,
+    disabled,
     menu,
     run: () => {
-      const now = shell.placements.placed(ref);
-      const back = shell.placements.lastOf(ref);
-      if (now.placement === 'off') shell.place(ref, back.placement, back.side, { by: 'person' });
-      else shell.place(ref, 'off', undefined, { by: 'person' });
+      if (shell.placements.placementOf(ref) !== 'off') {
+        const r = shell.place(ref, 'off', undefined, { by: 'person' });
+        if (!r.ok) say(r.reason);
+        return;
+      }
+      let reason: string | undefined;
+      for (const to of shell.placements.pressTargets(ref)) {
+        const r = shell.place(ref, to.placement, to.side, { by: 'person' });
+        if (r.ok) return;
+        reason ??= r.reason;
+      }
+      if (reason) say(reason);
     },
   };
 }

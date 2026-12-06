@@ -183,10 +183,12 @@ export const AllFolded: StoryObj = {
 };
 
 /**
- * Crowded (shell §3.3): an 800 px shell in the dark theme, a left column of two tabs (one with a long title), a right column and a bottom group
- * at their default sizes. The columns give way (the largest first) so the content keeps its 240 px, the tabs' labels end
- * in an ellipsis before a ✕ is cut, the bottom group is whole. The scene is the stand-in canvas (a theme token); drag a
- * tab over the content to see the drop preview's quiet wash on dark chrome.
+ * Crowded (shell §3.3): an 800 px shell in the dark theme, a left column of two tabs (one with a long title), a right
+ * column, Outline beside the main area and a bottom group at their default sizes. Three columns at their least leave
+ * the content under its 240 px, so the crowded rule folds the side column opened last (the right one, into the rail:
+ * Unfold it there and the left one folds instead); the rest give way (the largest first) so the content keeps its
+ * 240 px, the tabs' labels end in an ellipsis before a ✕ is cut, the bottom group is whole. The scene is the stand-in
+ * canvas (a theme token); drag a tab over the content to see the drop preview's quiet wash on dark chrome.
  */
 export const Crowded: StoryObj = {
   render: () =>
@@ -198,11 +200,13 @@ export const Crowded: StoryObj = {
         sideView('properties', 'Properties', 'sliders-horizontal'),
         sideView('inspector', 'Inspector', 'list-tree'),
         sideView('notes', 'Notes', 'scroll-text', { home: 'bottom' }),
+        sideView('outline', 'Outline', 'list-tree', { home: 'left' }),
       ]);
-      shell.show('properties');
-      shell.show('inspector');
       shell.show('collections');
       shell.show('files');
+      shell.show('properties');
+      shell.show('inspector');
+      shell.move('outline', { kind: 'split', node: 'main', side: 'right' });
       return (
         <div
           data-msui-theme="dark"

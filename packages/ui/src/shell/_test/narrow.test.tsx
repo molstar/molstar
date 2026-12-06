@@ -10,7 +10,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
-import { DefaultBottomSize, DefaultColumnSize, MinGroupSize, MinMainSize, RailWidth } from '../layout.js';
+import {
+  DefaultBottomSize,
+  DefaultColumnSize,
+  edgeOf,
+  findView,
+  MinGroupSize,
+  MinMainSize,
+  RailWidth,
+} from '../layout.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
 // Narrow widths (shell §3.3, the crowded rule): at 800 px the columns and the bottom group leave the content its least
@@ -94,4 +102,27 @@ describe('narrow widths (800 px)', () => {
     expect(tab).toMatch(/&:has\( ?> \[data-badge\]\) \{\s*min-width: calc\([^;]*--msui-shell-badge/);
     expect(tab).toMatch(/& > \[data-badge\] \{\s*top: var\(--msui-space-1\);\s*right: var\(--msui-space-1\)/);
   });
+
+  it.each(['beside', 'over'] as const)(
+    'three columns: the right one folds into the rail, the content keeps its least (%s)',
+    (docking) => {
+      const m = crowded(docking);
+      m.shell.setWidth(1440);
+      m.shell.move('outline', { kind: 'split', node: 'main', side: 'right' }, { by: 'person' });
+      flush();
+      expect((edgeOf(m.shell.layout.value, 'right') as { fold?: unknown }).fold).toBeUndefined();
+      m.shell.setWidth(800);
+      flush();
+      // folded as the shell's fold (a narrower shell: a rest), its node not drawn, Notes a button in the rail
+      expect(edgeOf(m.shell.layout.value, 'right')).toMatchObject({ fold: { by: 'part' } });
+      expect(m.q('[data-node="right"]')?.getAttribute('data-shown')).toBe('false');
+      expect(sizeOf(m, 'g3')).toBe(findView(m.shell.layout.value, 'outline')!.group.size);
+      expect(m.railButton('Notes')).not.toBeNull();
+      const l = m.shell.layout.value;
+      const left = (edgeOf(l, 'left') as { size: number }).size;
+      const outline = findView(l, 'outline')!.group.size!;
+      expect(800 - RailWidth - left - outline).toBeGreaterThanOrEqual(MinMainSize);
+      expect(sizeOf(m, 'left')).toBe(left);
+    },
+  );
 });

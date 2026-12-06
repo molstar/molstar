@@ -114,6 +114,11 @@ export class PersonActs {
     };
   }
 
+  /** Whether a step of the person's is open (a write now is their act or gesture). */
+  get inStep(): boolean {
+    return this.#open > 0;
+  }
+
   get canUndo(): ReadonlyState<boolean> {
     return this.#canUndo.asReadonly;
   }
