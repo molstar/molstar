@@ -1406,7 +1406,10 @@ edits are saved, never undone (plugin › Session › Snapshots).
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`), then its ✕ ("Dismiss",
   reached by Tab: `dismissRestore`, the row and its time gone; the focus in it goes to the list's Tab stop, else the
   list); a press elsewhere on the row does nothing. Why: a notice with an action has one (ui status §1), and Restore
-  stays safe from a stray click.
+  stays safe from a stray click. The focus (`removeRow`): a row's Remove with it in the panel or the menu goes to the
+  row now at the removed one's place, else the previous row, else the list, with no row left the notice's Restore;
+  Restore gives it to the restored row; moved on elsewhere meanwhile, it stays. Why: the row and its menu go with the
+  focus, which a keyboard user would find on the page (`body`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
