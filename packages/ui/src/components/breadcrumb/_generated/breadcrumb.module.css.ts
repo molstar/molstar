@@ -21,6 +21,7 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
   --msui-icon-size: var(--msui-icon-sm);
   white-space: nowrap;
   flex-wrap: nowrap;
+  flex: auto;
   align-items: center;
   min-width: 0;
   max-width: 100%;

@@ -148,8 +148,12 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
     });
   else shown = read();
   lay({ from: 0, n: 0 });
-  // laid out once connected, and again as its width changes
-  queueMicrotask(fit);
-  observeResize(nav, () => fit());
+  // laid out once connected, and again as its width or its slot's changes (a slot that grows gives a content-sized nav
+  // room it would never see in its own size, breadcrumb §2)
+  const observer = observeResize(nav, () => fit());
+  queueMicrotask(() => {
+    if (nav.parentElement) observer?.observe(nav.parentElement);
+    fit();
+  });
   return nav;
 }

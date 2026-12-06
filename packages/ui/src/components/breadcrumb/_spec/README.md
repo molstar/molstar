@@ -28,9 +28,10 @@ a document). Code comments cite its sections (`breadcrumb §1`).
   a time (`from = 1 + ⌊(count − 2 − n) / 2⌋`), until `fits(cut)` says yes; the widest cut (all but the first and the
   last) when nothing fits; a path of two or fewer steps is never cut (their labels cut instead). `fits` lays the cut out
   and measures (`scrollWidth` against `clientWidth`, a pixel of slack).
-- **When**: once connected (a microtask after it is made), when the steps change, and when its own width changes
-  (`observeResize`). Laid out before it is connected with nothing hidden. Why measured, not estimated: labels are the
-  app's and the font is the theme's.
+- **When**: once connected (a microtask after it is made), when the steps change, and when its own width or its slot's
+  changes (`observeResize` on both). It fills its slot (`flex: 1 1 auto`, `min-width: 0`). Why the slot too: a nav sized
+  by its content never sees the room its slot gains. Laid out before it is connected with nothing hidden. Why measured,
+  not estimated: labels are the app's and the font is the theme's.
 
 ## Configuration
 

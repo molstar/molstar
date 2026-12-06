@@ -149,4 +149,35 @@ describe('Breadcrumb', () => {
     expect(rule('.step:last-child')).toMatch(/min-width: 0;/);
     expect(rule('.more')).toMatch(/flex: none;/);
   });
+
+  it('fills its slot, and fits again when the slot resizes, not only itself', async () => {
+    const observed: Element[] = [];
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: ResizeObserverCallback) {
+          callbacks.push(fn);
+        }
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    let width = 1000;
+    const t = mount(Path, 1000);
+    Object.defineProperty(t.nav, 'clientWidth', { configurable: true, get: () => width });
+    await Promise.resolve();
+    expect(observed).toEqual([t.nav, t.host]);
+    expect(t.labels()).toHaveLength(5);
+    width = 200;
+    for (const fn of callbacks) fn([], {} as ResizeObserver);
+    expect(t.labels()).toEqual(['Scene', '…', 'Atom CA']);
+    const css = readFileSync(path.resolve(import.meta.dirname, '../breadcrumb.module.css'), 'utf8');
+    const own = css.slice(css.indexOf('\n.breadcrumb {'), css.indexOf('\n}', css.indexOf('\n.breadcrumb {')));
+    expect(own).toMatch(/flex: 1 1 auto;/);
+    expect(own).toMatch(/min-width: 0;/);
+  });
 });

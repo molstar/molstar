@@ -10,6 +10,8 @@
   --msui-icon-size: var(--msui-icon-sm);
 
   display: flex;
+  /* it fills its slot in a flex line: its width is the room it has, not its content's */
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   align-items: center;
   min-width: 0;
