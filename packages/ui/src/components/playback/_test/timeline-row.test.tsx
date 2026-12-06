@@ -8,7 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoot, render } from '../../../dom/index.js';
+import { createRoot, flush, render } from '../../../dom/index.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Durationless, Timeline } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';
@@ -72,5 +72,26 @@ describe('a lane’s name', () => {
     }
     t.dispose();
     c.dispose();
+  });
+});
+
+describe('the speed choice', () => {
+  it('opens its list in the popover layer, never inside the row’s box', async () => {
+    const shown: Element[] = [];
+    // jsdom has no popover API: a stand-in records what the top layer was given.
+    HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+      shown.push(this);
+    };
+    const t = new Timeline({ duration: 4, speeds: [1, 2] });
+    const container = mount(() => <TimelineRow model={t} />);
+    container.querySelector<HTMLButtonElement>('button[aria-label="Speed"]')!.click();
+    flush();
+    await Promise.resolve();
+    const list = container.querySelector<HTMLElement>('[role=listbox]')!;
+    const layer = list.closest('[popover]');
+    expect(layer?.getAttribute('popover')).toBe('manual');
+    expect(shown).toContain(layer);
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+    t.dispose();
   });
 });
