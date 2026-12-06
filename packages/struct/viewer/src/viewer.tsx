@@ -17,7 +17,7 @@ import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -200,14 +200,15 @@ export async function createStructViewer(
       ephemeral: embedded,
       floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
       occupied: () => (topRight() ? ['top-right'] : []),
-      // the bands over the canvas (`stage-top` parts) shown now: a floating pane opens below them
+      // the bands over the canvas (`stage-top` parts) drawn now: a floating pane opens below the lowest of them, as the
+      // shell lays them (folded: none; its capped or fitted size)
       top: () => {
-        const groups = new Map<string, number>();
-        for (const t of places.tops) {
-          const g = findView(shell.layout.value, t.id)?.group;
-          if (g?.size !== undefined) groups.set(g.id, g.size);
+        let bottom = 0;
+        for (const b of shell.bands.geometry.value.boxes) {
+          if (b.edge === 'top' && places.tops.some((t) => t.id === b.ref))
+            bottom = Math.max(bottom, b.rect.y + b.rect.height);
         }
-        return [...groups.values()].reduce((a, b) => a + b, 0);
+        return bottom;
       },
       ...(options.timers ? { timers: options.timers } : {}),
     });
