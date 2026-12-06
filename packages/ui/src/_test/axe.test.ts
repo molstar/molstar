@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../testing/axe.js';
 
 // The views' axe helper (`testing/axe.ts`): a name holds the visible words (styles §10; WCAG 2.5.3, label in name), run
@@ -63,6 +63,22 @@ describe('axeViolations: a name holds the visible words', () => {
     host.innerHTML =
       '<button type="button" role="switch" aria-checked="false" aria-label="Show labels, annotations">Labels</button>';
     expect(await axeViolations(host)).toBe('');
+  });
+
+  it("gives its text canvas to axe alone: a view's canvas asked for during the run is the document's", async () => {
+    const own = {} as RenderingContext;
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(own);
+    try {
+      const run = axeViolations(button('Speed', '2×'));
+      const asked = [
+        document.createElement('canvas').getContext('2d'),
+        document.createElement('canvas').getContext('webgl2'),
+      ];
+      expect(await run).toMatch(/^label-content-name-mismatch: /);
+      expect(asked).toEqual([own, own]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('never turns the rule off for a caller', async () => {

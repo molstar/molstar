@@ -11,7 +11,7 @@ import { keyShortcutOf } from '../commands/keys.js';
 // colors) and the page-level rules (a view is mounted in a bare container); plus a name holds the visible words (styles
 // §10; WCAG 2.5.3, label in name). axe runs it under `wcag21a`; it is also enabled by id, a guard against a change of
 // its tags. The gap was jsdom's: the rule reads text through a canvas jsdom lacks, it threw, and axe files a throw as
-// incomplete, so it reported nothing. `withTextCanvas` gives it one, and a check that throws is reported.
+// incomplete, so it reported nothing. `giveTextCanvas` gives it one, and a check that throws is reported.
 
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const Off = ['color-contrast', 'region', 'target-size'];
@@ -28,14 +28,13 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
   const rules: Record<string, { enabled: boolean }> = {};
   for (const id of [...Off, ...off]) rules[id] = { enabled: false };
   for (const id of On) rules[id] = { enabled: true };
-  const r = await withTextCanvas(() =>
-    axe.run(root, {
-      runOnly: { type: 'tag', values: Tags },
-      rules,
-      resultTypes: ['violations', 'incomplete'],
-      elementRef: true,
-    }),
-  );
+  giveTextCanvas();
+  const r = await axe.run(root, {
+    runOnly: { type: 'tag', values: Tags },
+    rules,
+    resultTypes: ['violations', 'incomplete'],
+    elementRef: true,
+  });
   const nodes = (results: axe.Result[], keep: (v: axe.Result, n: axe.NodeResult) => boolean, help = (h: string) => h) =>
     results
       .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
@@ -69,36 +68,25 @@ function showsItsShortcut(el: Element | undefined): boolean {
 }
 
 /**
- * Runs `run` with a 2D canvas context where the document has none (jsdom). Why: axe reads the visible words of a name
- * through a canvas (`label-content-name-mismatch` drops an icon font's ligature, e.g. "close" drawn as ✕), and throws
- * without one. This context draws every character as ink of the same width, so no text reads as a ligature: the
- * visible words are the text, as an icon that is no text (an SVG) is none.
+ * Gives axe, for its next run, a 2D canvas context where the document has none (jsdom), in axe's own cache (the key it
+ * reads; a run clears its cache when it ends), so no view's canvas asked for during the run sees it. Why: axe reads the
+ * visible words of a name through a canvas (`label-content-name-mismatch` drops an icon font's ligature, e.g. "close"
+ * drawn as ✕), and throws without one. This context draws every character as ink of the same width, so no text reads
+ * as a ligature: the visible words are the text, as an icon that is no text (an SVG) is none.
  */
-async function withTextCanvas<T>(run: () => Promise<T>): Promise<T> {
-  const proto = globalThis.HTMLCanvasElement?.prototype;
-  if (!proto || !globalThis.navigator?.userAgent.includes('jsdom')) return run();
-  const own = proto.getContext;
-  proto.getContext = function (this: HTMLCanvasElement, id: string) {
-    if (id !== '2d') return null;
-    const canvas = this;
-    return {
-      canvas,
-      font: '',
-      textAlign: 'left',
-      textBaseline: 'top',
-      measureText: (text: string) => ({ width: 10 * [...text].length }),
-      fillText() {},
-      clearRect() {},
-      getImageData: (_x: number, _y: number, w: number, h: number) => ({
-        data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
-      }),
-    } as unknown as CanvasRenderingContext2D;
-  } as typeof proto.getContext;
-  try {
-    return await run();
-  } finally {
-    proto.getContext = own;
-  }
+function giveTextCanvas(): void {
+  if (!globalThis.navigator?.userAgent.includes('jsdom')) return;
+  const canvas = { width: 0, height: 0 };
+  const context = {
+    canvas,
+    measureText: (text: string) => ({ width: 10 * [...text].length }),
+    fillText() {},
+    clearRect() {},
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
+      data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
+    }),
+  };
+  (axe as unknown as { _cache: { set(key: string, value: unknown): void } })._cache.set('canvasContext', context);
 }
 
 /**
