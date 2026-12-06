@@ -159,7 +159,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-upper {
   top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
-  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom) + var(--msui-stage-bottom-height) + var(--msui-stage-edge));
+  bottom: calc(var(--msui-stage-edge) +
+    var(--msui-stage-inset-bottom) +
+    var(--msui-stage-bottom-height) +
+    var(--msui-stage-edge));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
   align-items: flex-start;
   gap: var(--msui-space-2);
