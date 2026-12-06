@@ -149,6 +149,25 @@ describe('Tree drawing', () => {
     t.dispose();
   });
 
+  it('the anchor carries no mark of its own: a row pressed and toggled off draws as any other row', () => {
+    const t = mount();
+    t.item('b').click();
+    t.item('b').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    flush();
+    t.item('c').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    flush();
+    expect(t.selected.value.size).toBe(0);
+    const marks = (id: string) =>
+      t
+        .item(id)
+        .getAttributeNames()
+        .filter((n) => n !== 'tabindex')
+        .sort();
+    expect(marks('b')).toEqual(marks('a'));
+    expect(t.item('b').hasAttribute('data-lit')).toBe(false);
+    t.dispose();
+  });
+
   it('a pointer press ahead of the focus is a press, not a Tab: no ring moves to the last member', () => {
     const t = mount(['e']);
     t.before.focus();
