@@ -54,6 +54,10 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   }
 }
 
+.msui-segmented-segmented[data-narrow-pending] > .msui-segmented-well {
+  overflow: hidden;
+}
+
 .msui-segmented-well, .msui-segmented-fallback {
   grid-row: var(--msui-segmented-row);
   grid-column: 1;

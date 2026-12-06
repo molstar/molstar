@@ -43,7 +43,11 @@ function narrowWhenNeeded(
   const line = segments * column + (pads || 0);
   const is = root.hasAttribute('data-narrow');
   // a toolbar's strip is one line by its role
-  if (root.parentElement?.getAttribute('role') === 'toolbar') return false;
+  const toolbar = root.parentElement?.getAttribute('role') === 'toolbar';
+  // a line past the well before the select takes its place (loading, or the swap's frame): clipped to the well, never
+  // drawn past its box (styles §5, a strip in a narrow container); the swap takes it off
+  setAttr(root, 'data-narrow-pending', !toolbar && !is && width + 1 < line);
+  if (toolbar) return false;
   if (!selectLoader.module && width < line * 1.1) selectLoader.load().then(loaded, failed);
   // a hysteresis of a pixel: rounding must not flip it at the edge; until the select is there the strip stays as it is,
   // and the load measures again
@@ -107,6 +111,7 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
     // An open list does not outlive its select's place: closed first.
     if (!narrow && open) open.click();
     setAttr(root, 'data-narrow', narrow);
+    if (narrow) setAttr(root, 'data-narrow-pending', false);
     // The hidden part held the focus: it goes to its counterpart (a segment: the select's button; back: the picked one).
     if (narrow && inWell) fallback?.querySelector('button')?.focus();
     else if (!narrow && inSelect)

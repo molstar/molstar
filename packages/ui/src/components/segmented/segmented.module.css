@@ -56,6 +56,12 @@
   }
 }
 
+/* Past the well before the select takes its place (`data-narrow-pending`: its module loading, or the swap's frame):
+   the line clipped to the well, never drawn past its box. */
+.segmented[data-narrow-pending] > .well {
+  overflow: hidden;
+}
+
 /* The well: segments as an even grid (styles §5, strips that wrap): every segment one width, at least the widest
    one's content (the script measures it, `evenColumns`: a label is never cut, styles §2). One line by default, the
    segments sharing its width: so a strip whose width is its content's (in a row, a corner, a toolbar) is that line.

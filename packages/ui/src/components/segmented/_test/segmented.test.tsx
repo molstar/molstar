@@ -7,10 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
 import { BehaviorSubject, State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { Segmented, type SegmentedOption } from '../segmented.js';
 import { selectLoader } from '../select-load.js';
 
@@ -255,16 +257,29 @@ describe('Segmented in a narrow container (styles §5)', () => {
 
   it('loads the select only near its width, and is narrow once it is there; not if the strip has left', async () => {
     selectLoader.reset();
-    const { strip, resize } = narrowable();
+    const { strip, well, resize } = narrowable();
     await resize(400);
     expect(selectLoader.loads).toBe(0);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(false);
     await resize(200, false);
-    // the module is on its way: the strip stays as it is
+    // the module is on its way: the strip stays as it is, its line clipped to the well, never past its box
     expect(selectLoader.loads).toBe(1);
     expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(true);
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/segmented.module.css.ts'));
+    try {
+      expect(getComputedStyle(well).overflow).toBe('hidden');
+    } finally {
+      remove();
+    }
     await selectLoader.load();
+    // the module there, the swap in the next frame: still clipped until it
+    await Promise.resolve();
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(true);
     await nextFrame();
     expect(strip.hasAttribute('data-narrow')).toBe(true);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(false);
     // one that left the document while the module loaded is left alone
     selectLoader.reset();
     const other = narrowable();
@@ -306,6 +321,7 @@ describe('Segmented in a narrow container (styles §5)', () => {
     expect(strip.parentElement!.getAttribute('role')).toBe('toolbar');
     await resize(100);
     expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(false);
     expect(strip.querySelector('[aria-haspopup]')).toBeNull();
   });
 
@@ -317,7 +333,10 @@ describe('Segmented in a narrow container (styles §5)', () => {
     radios[0].focus();
     // narrow, then wide again, both inside one frame: nothing swaps and the focus stays where it is
     await resize(100, false);
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(true);
     await resize(300, false);
+    // the line fits again: no longer clipped
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(false);
     await nextFrame();
     expect(strip.hasAttribute('data-narrow')).toBe(false);
     expect(strip.querySelector('[aria-haspopup]')).toBeNull();
