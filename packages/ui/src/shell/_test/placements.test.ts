@@ -8,7 +8,7 @@
 // placement and side, at most one `over` and one `replace`, the edge cases (before the area is measured, a refusal
 // changes nothing, the over view put back).
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { findView, mainNode } from '../layout.js';
 import { placementItem, placementRows } from '../placement-items.js';
@@ -324,5 +324,16 @@ describe('review fixes', () => {
     expect(s.place('chart', 'replace').ok).toBe(true);
     expect(groupOf(s, 'chart')).toMatchObject({ id: g, active: 'chart' });
     expect(s.maximized.value).toBe('chart');
+  });
+
+  it('a move refused on the way from over changes nothing: the view stays over', () => {
+    const s = shell();
+    s.place('plot', 'over');
+    const move = vi.spyOn(s, 'move').mockReturnValue({ refused: 'nowhere' });
+    expect(s.place('plot', 'beside', 'left').ok).toBe(false);
+    expect(s.placements.over.value).toBe('plot');
+    expect(s.place('plot', 'replace').ok).toBe(false);
+    expect(s.placements.over.value).toBe('plot');
+    move.mockRestore();
   });
 });

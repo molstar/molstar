@@ -238,21 +238,28 @@ export class StagePlacements {
             return undefined;
           }
           return s.close(ref, { by });
-        case 'beside':
-          if (before.placement === 'over') this.#over.set(undefined);
+        case 'beside': {
           // Its pane maximized: shown beside again (at that side already, nothing else moves).
+          if (before.placement === 'replace' && before.side === to.side) {
+            s.maximize(undefined);
+            return undefined;
+          }
+          // the move first: refused, nothing changed (over kept, the maximize too)
+          const no = this.#beside(ref, to.side!, by);
+          if (no) return no;
+          if (before.placement === 'over') this.#over.set(undefined);
           if (before.placement === 'replace') s.maximize(undefined);
-          if (before.placement === 'replace' && before.side === to.side) return undefined;
-          return this.#beside(ref, to.side!, by);
+          return undefined;
+        }
         case 'replace': {
           // At most one replace: the one before ends (closed where it is), read before this view comes in.
           const m = s.maximized.value;
           const other = m && m !== ref && this.placementOf(m) === 'replace' ? m : undefined;
-          if (before.placement === 'over') this.#over.set(undefined);
           if (before.placement === 'off' || before.placement === 'over') {
             const no = this.#beside(ref, this.#paneSide(ref) ?? this.lastBeside(ref), by);
             if (no) return no;
           }
+          if (before.placement === 'over') this.#over.set(undefined);
           if (other) s.close(other);
           s.maximize(ref);
           return undefined;
