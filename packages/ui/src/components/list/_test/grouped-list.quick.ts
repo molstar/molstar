@@ -5,23 +5,29 @@
  */
 
 // The quick allocation tier (`test:perf`) of a grouped list's scroll (list §4): a scroll frame within the window (the
-// position offered, the frame's tick, `listWindow`'s own frame and its rest re-armed, the column's window placed: the
-// whole of `listScroll`, what the list runs a frame) allocates nothing, warm. A head sticks by its style, not by a
-// frame's work; a frame that moves the window lays out rows, which is not this case.
+// position offered, the frame's tick, `listWindow`'s frame over the column's offsets and its rest re-armed: what the
+// list runs a frame) allocates nothing, warm. A head sticks by its style, not by a frame's work.
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { afterAll, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
 import { createRoot, DomHost } from '../../../dom/index.js';
+import { listWindow } from '../../virtual-list/list-window.js';
 import { ListLayout } from '../list-layout.js';
-import { listScroll } from '../scroll.js';
 
 const host = { raf: DomHost.requestAnimationFrame, set: DomHost.setTimeout, clear: DomHost.clearTimeout };
 let tick: ((t: number) => void) | undefined;
 DomHost.requestAnimationFrame = (f) => {
   tick = f;
 };
-// the rest's timer re-armed each frame: a stand-in handle (Node's timers are its own objects, not the list's)
-DomHost.setTimeout = () => 1;
+// the rest's timer re-armed each frame: a stand-in handle (Node's timers are its own objects, not the list's); before
+// the case, the last one armed kept, to bring the rest by hand
+let rest: (() => void) | undefined;
+DomHost.setTimeout = (f) => {
+  rest = f;
+  return 1;
+};
+const ignore = () => 1;
 DomHost.clearTimeout = () => {};
 afterAll(() => {
   DomHost.requestAnimationFrame = host.raf;
@@ -48,28 +54,21 @@ it('scroll frame', ({ task }) => {
     rowHeight: 24,
     detailHeight: (g, r) => 60 + ((g + r) % 7) * 8,
   });
-  let moves = 0;
   let scrolls = 0;
-  const win = createRoot(() =>
-    listScroll({
-      layout,
-      ahead: 192,
-      onScroll: () => scrolls++,
-      onMove: () => moves++,
-    }),
-  );
+  const win = createRoot(() => listWindow({ offsets: new State(layout.column()), onScroll: () => scrolls++ }));
   win.top.offer(50_000);
   runFrame();
-  const { first, last } = layout;
-  expect(layout.offsets[first]).toBeLessThan(50_000);
-  const at = moves;
+  // at rest there: a screenful each way, which a scroll of a few pixels either way stays in
+  rest?.();
+  DomHost.setTimeout = ignore;
+  const range = win.range.value;
+  expect(layout.offsets[range.first]).toBeLessThan(50_000);
   // within the window: a few pixels each frame, down and back
   const { r } = quickCase(task, 'grouped list: scroll frame', (i) => {
     win.top.offer(50_000 + (i % 40) * 3);
     runFrame();
   });
-  expect(moves).toBe(at);
   expect(scrolls).toBeGreaterThan(40);
-  expect([layout.first, layout.last]).toEqual([first, last]);
+  expect(win.range.value).toBe(range);
   expect(r.bytesPerStep).toBeLessThanOrEqual(1);
 });

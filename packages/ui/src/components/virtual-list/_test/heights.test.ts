@@ -45,3 +45,43 @@ describe('listWindow, rows of one height', () => {
     dispose();
   });
 });
+
+describe('listWindow, rows of their own heights', () => {
+  // 1000 rows, every tenth 100 px high, the others 24
+  const column = () => {
+    const o = new Float64Array(1001);
+    for (let i = 0; i < 1000; i++) o[i + 1] = o[i] + (i % 10 === 0 ? 100 : 24);
+    return o;
+  };
+
+  it('finds the window by the offsets, and brings a row into view clear of an inset at the top', () => {
+    vi.useFakeTimers();
+    const o = column();
+    const offsets = new State<ArrayLike<number>>(o);
+    let dispose!: () => void;
+    const win = createRoot((d) => {
+      dispose = d;
+      return listWindow({ offsets });
+    });
+    const shows = (top: number, view = 800) => {
+      const r = win.range.value;
+      return o[r.first] <= top && o[r.last] >= Math.min(o[1000], top + view);
+    };
+    expect(shows(0)).toBe(true);
+    win.top.offer(20_000);
+    flushFrame();
+    expect(shows(20_000)).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(shows(20_000 - 800, 3 * 800)).toBe(true);
+    // a row above: its top below a 24 px inset
+    win.handle.scrollToIndex(500, 24);
+    expect(win.top.value).toBe(o[500] - 24);
+    // a row below: its bottom at the view's
+    win.handle.scrollToIndex(900);
+    expect(win.top.value).toBe(o[901] - 800);
+    // fewer rows: the window within them
+    offsets.set(o.subarray(0, 11));
+    expect(win.range.value.last).toBeLessThanOrEqual(10);
+    dispose();
+  });
+});

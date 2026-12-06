@@ -6,8 +6,7 @@ under their heads and its rows opening a body in place. Code comments cite its s
 | File                      | What                                                                                                            |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `grouped-list.tsx`        | `GroupedList`, `GroupedListProps`, `ListGroup`, `ListRowView`, `GroupedListHandle`                              |
-| `list-layout.ts`          | `ListLayout`: the column of heads, rows and bodies, its offsets and window (DOM-free)                           |
-| `scroll.ts`               | `listScroll`: `listWindow`'s scroll lane placing the column's window                                            |
+| `list-layout.ts`          | `ListLayout`: the column of heads, rows and bodies and its offsets (DOM-free)                                   |
 | `parts.tsx`               | `ListHead`, `FoldChevron`, `foldTiming`, `HoverWriter`: a head, a fold's chevron and timing, the hover's writer |
 | `grouped-list.module.css` | the groups' placing, the sticking head, the rows' clip, members, lit and muted rows                             |
 
@@ -42,10 +41,12 @@ under their heads and its rows opening a body in place. Code comments cite its s
 - **One column of two heights and bodies** (`ListLayout`): heads, rows and open bodies in order, each its height (a
   head's and a row's measured from the first laid out, a body's measured each), their offsets a prefix sum, built on a
   change of what shows (the groups, a fold, an open row, a height), never on a scroll.
-- **Virtualized on `listWindow`'s lane** (virtual-list): its scroll position once a frame, its view height and its rest;
-  its own uniform window is not taken (the column's heights differ), the column's is: kept while what shows and eight
-  rows each way past it are made, so a scroll within it reads two offsets and returns; past that, or at rest, a
-  screenful behind and two ahead. A fold that opens makes what it uncovers below before it plays.
+- **Virtualized on `listWindow`** (virtual-list), given the column's offsets (`offsets`: each entry's top and the
+  column's height) in place of rows of one height: its window and policy are every list's (ahead of a scroll at its
+  speed, a jump, a screenful each way at rest, its margins in rows of the mean height), a row found by core's
+  `SortedArray` search. A build sets the offsets and places the window at once (`update`), so it lays out in one pass;
+  the rest window (a screenful below) makes what a fold that opens uncovers. Why not a window of its own: the policy is
+  the virtual lists', one place to tune it.
 - **A group is a box as tall as its head and rows**, placed by its top (a sticky head reads its box's place in the
   layout, which a transform leaves: under a transform the heads stuck at the scroll's offset from the column's top); its
   head first in it and sticky at the top, its rows (and bodies) in a clip under the head, each placed by its transform.
@@ -85,7 +86,7 @@ under their heads and its rows opening a body in place. Code comments cite its s
 ## 4. Performance
 
 - A scroll frame within the window allocates nothing, warm (`_test/grouped-list.quick.ts`, `test:perf`): the position
-  offered, the frame's tick, `listWindow`'s frame and its rest re-armed, the window placed. A head's sticking is the
+  offered, the frame's tick, `listWindow`'s frame over the offsets and its rest re-armed. A head's sticking is the
   style's. Why: a list of every item in a large document scrolls at the display's rate.
 
 ## Configuration

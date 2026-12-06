@@ -28,11 +28,10 @@ import { ViewRow } from '../../shell/view-frame.js';
 import { held, state } from '../../state.js';
 import type { IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
-import { DefaultRowHeight, viewHeight } from '../virtual-list/list-window.js';
+import { DefaultRowHeight, listWindow, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/grouped-list.module.css.js';
 import { FoldChevron, type FoldTiming, foldTiming, HoverWriter, ListHead, lastOf } from './parts.js';
 import { DetailEntry, HeadEntry, ListLayout, RowEntry } from './list-layout.js';
-import { listScroll } from './scroll.js';
 
 /** A group of rows (list §1): its key, the label its head shows, its rows. */
 export interface ListGroup<R> {
@@ -144,8 +143,6 @@ interface Fold {
 
 const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
 const Empty: ReadonlySet<string> = new Set();
-/** Kept made past what shows each way before the window moves: eight rows (px). */
-const Ahead = 8 * DefaultRowHeight;
 
 // Entry keys: a head's, a row's and a body's, apart from each other whatever the app's keys are.
 const headKey = (k: string) => `g:${k}`;
@@ -190,11 +187,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     ? new ListSelection<string>({ port: props.selection, rows: () => shownRows, selectOne: props.selectOne })
     : undefined;
 
-  const win = listScroll({
-    layout,
-    ahead: Ahead,
-    onScroll: () => settle(),
-    onMove: () => render(),
+  // The window: `listWindow`'s over the column's offsets (list §2), its policy every list's (ahead of a scroll at its
+  // speed, a jump, the rest). A build sets the column and renders once (`building`); a scroll that moves it renders.
+  const column = state<ArrayLike<number>>(new Float64Array(1), (a, b) => a === b);
+  let building = false;
+  const win = listWindow({ offsets: column, onScroll: () => settle() });
+  let laid: unknown;
+  bind(win.range, (r) => {
+    if (!building && r !== laid) render();
   });
 
   const nav = new TreeNavigation<string>({
@@ -250,9 +250,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     isEmpty.set(groups.length === 0);
     groupCount.set(groups.length);
+    building = true;
+    try {
+      column.set(layout.column());
+      win.update();
+    } finally {
+      building = false;
+    }
   };
-  const place = (rest: boolean, extend = 0) =>
-    layout.place(win.top.value, viewHeight(win.height.value), Ahead, rest, extend);
 
   bind(
     derive([props.groups, folded, opened], (g, f, o) => ({ g, f, o })),
@@ -271,7 +276,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         if (closeFold(ask.key)) return;
       } else if (ask && openFold(ask.key)) return;
       build();
-      place(true);
       render();
       hover?.keepIf((k) => groupOf.has(k));
     },
@@ -300,7 +304,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     if (!changed || fold) return;
     build();
-    place(true);
     render();
   });
   let measuredHead = false;
@@ -462,7 +465,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       const y = L.offsets[i] - L.offsets[L.heads[g]] - headH;
       if (e.y !== y) translate(e.el, (e.y = y));
     };
-    for (let i = L.first; i < L.last; i++) lay(i);
+    const range = win.range.value;
+    laid = range;
+    const { first, last } = range;
+    for (let i = first; i < last; i++) lay(i);
     // A focused row or body scrolled out of the window stays made where it is (its focus kept, list §3)
     if (focused !== undefined && !next.has(focused)) {
       const k = focused.charCodeAt(0) === 103 ? undefined : navIndex.get(focused);
@@ -556,21 +562,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
 
   /** Brings entry `i` into view (a row below the sticking head) and renders it before returning. */
   function scrollToEntry(i: number) {
-    const L = layout;
-    if (i < 0 || i >= L.count) return;
-    const y = L.offsets[i];
-    const h = L.offsets[i + 1] - y;
-    const view = viewHeight(win.height.value);
-    const cover = L.kinds[i] === HeadEntry ? 0 : headH;
-    let t = win.top.value;
-    if (y - cover < t) t = Math.max(0, y - cover);
-    else if (y + h > t + view) t = y + h - view;
-    if (t !== win.top.value) {
-      if (viewport) viewport.scrollTop = t;
-      win.top.offer(t);
-    }
-    flushFrame();
-    flush();
+    if (i < 0 || i >= layout.count) return;
+    win.handle.scrollToIndex(i, layout.kinds[i] === HeadEntry ? 0 : headH);
   }
 
   // --- Folds (list §1): a group's rows come out of, or go back under, its head as one block; the groups below move
@@ -611,7 +604,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     const g = groups.findIndex((x) => x.key === key);
     const r = g < 0 ? undefined : reach(g, true);
     if (!r) return false;
-    place(true, r.L);
     render();
     const b = boxes.get(key);
     if (!b) return false;
@@ -629,13 +621,11 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     build();
     if (stuck) {
       // its head stuck at the top: the list scrolls back to it, or the groups after it would jump past the view
-      place(true);
       render();
       scrollTo(y);
       return true;
     }
     if (!r || !boxes.has(key)) return false;
-    place(true);
     render(key);
     const b = boxes.get(key)!;
     const o: KeyframeAnimationOptions = { duration: r.t.duration, easing: r.t.easing };
@@ -666,7 +656,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     for (const a of f.anims) a.cancel();
     if (!relayout) return;
     build();
-    place(true);
     render();
   }
   onCleanup(() => {
@@ -759,7 +748,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       if (i < 0 || i >= L.count || L.kinds[i] !== RowEntry) return false;
       return members.has(keyOf(groups[L.group[i]].rows[L.row[i]]));
     };
-    for (let i = L.first; i < L.last; i++) {
+    const { first, last } = win.range.value;
+    for (let i = first; i < last; i++) {
       if (L.kinds[i] !== RowEntry) continue;
       const k = keyOf(groups[L.group[i]].rows[L.row[i]]);
       const item = entries.get(rowKey(k))?.el.firstElementChild;
