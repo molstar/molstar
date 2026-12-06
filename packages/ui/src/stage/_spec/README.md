@@ -107,6 +107,8 @@ spec's sections (`stage §2`). The code is the truth for how.
   focus on it runs the canvas's commands, as with the pointer over it) and `aria-keyshortcuts` those keys; its focus
   ring is inside the stage, from the keyboard only. Unlabelled, the box takes no focus (an app whose canvas names
   itself). Why: without it a keyboard never reached the canvas's keys (they ran only with the pointer over it).
+- **Marked for the shell's guides**: each slot carries `data-stage-chrome`; the docking drag reads what a slot holds
+  (`[data-stage-chrome] > *`) as boxes its guides keep clear of (shell §3.10).
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
   `pointer-events`, the hover label's, the status line's, wins whatever the order the styles load in): the canvas under
   it stays the app's everywhere the chrome draws nothing.

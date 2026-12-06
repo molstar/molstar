@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -7,7 +8,10 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, flushFrame } from '../../dom/index.js';
+import { State } from '@molstar/core/reactive';
+import { flush, flushFrame, render } from '../../dom/index.js';
+import { Stage, ToolChip } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
 import { dockLoader } from '../dock-load.js';
 import { findGroup, findView, inRegion, railGroup } from '../layout.js';
 import { Main, mountDocked } from './dock-geometry.js';
@@ -465,6 +469,202 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
     expect(groupOf(m, 'outline').views).toEqual(['notes', 'outline', 'files']);
     m.shell.undoLayout();
     expect(groupOf(m, 'files').views).toEqual(['files', 'properties']);
+  });
+});
+
+describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
+  type Box = { x: number; y: number; width: number; height: number };
+  /**
+   * A real stage in the main area: its tool chip over the canvas (top centre) and a chip of its bottom row (centred in
+   * the content), which jsdom lays out where `rects` say (client px, the fixture's shell).
+   */
+  function withStage(rects: { chip: Box; row: Box }) {
+    const m = mount();
+    const dispose = render(
+      () => (
+        <Stage
+          model={new StageModel({ empty: false })}
+          canvas={<canvas />}
+          chips={<span data-row-chip="">Selection</span>}
+          overlays={
+            <ToolChip tool={new State({ title: 'Measure', hint: 'Click two atoms' })} onDone={() => undefined} />
+          }
+        />
+      ),
+      m.main(),
+    );
+    flush();
+    const by = new Map<Element, Box>([
+      [m.q('[data-tool-chip]')!, rects.chip],
+      [m.q('[data-row-chip]')!, rects.row],
+    ]);
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    const base = spy.getMockImplementation()!;
+    spy.mockImplementation(function (this: Element) {
+      const r = by.get(this);
+      if (!r) return base.call(this);
+      return { ...r, left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } as DOMRect;
+    });
+    return { m, dispose, by };
+  }
+  const boxOf = (g: HTMLElement): Box => ({
+    x: parseFloat(g.style.left),
+    y: parseFloat(g.style.top),
+    width: parseFloat(g.style.width),
+    height: parseFloat(g.style.height),
+  });
+  const meets = (a: Box, b: Box) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const shown = (m: Mounted, name: string) =>
+    [...overlay(m).querySelectorAll<HTMLElement>(`[data-pictogram="${name}"]`)].filter((g) => !g.hidden).map(boxOf);
+  // the tool's chip at the top centre of the content (12–48), the bottom row's chip at its bottom centre
+  const Real = { chip: { x: 340, y: 12, width: 180, height: 36 }, row: { x: 360, y: 556, width: 140, height: 32 } };
+
+  it('the bottom edge guide (8 px in, at the shell’s centre) lies on the bottom row’s chip: it slides off along the edge', () => {
+    const { m, dispose } = withStage(Real);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const [edge] = shown(m, 'edge-bottom');
+    expect(meets(edge, Real.row)).toBe(false);
+    expect(edge.y).toBe(600 - 8 - 32);
+    expect(edge.x).toBeGreaterThanOrEqual(0);
+    // aimed at where it is drawn, it is the bottom edge's
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', edge.x + 16, edge.y + 16));
+    flushFrame();
+    expect(overlay(m).getAttribute('data-zone')).toBe('edge');
+    dispose();
+  });
+
+  it('the content’s compass lies clear of the tool’s chip at the top centre in this geometry: it stays', () => {
+    const { m, dispose } = withStage(Real);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    expect(shown(m, 'window')[0]).toMatchObject({ x: 430 - 16, y: 300 - 16 });
+    for (const name of ['band-top', 'top', 'left', 'right', 'bottom', 'band-bottom'])
+      for (const g of shown(m, name)) expect(meets(g, Real.chip)).toBe(false);
+    dispose();
+  });
+
+  it('a chip under a window, or hidden, is not avoided', () => {
+    const { m, dispose, by } = withStage({ ...Real, row: { x: 500, y: 556, width: 60, height: 32 } });
+    // the row chip at 500–560 is clear of the edge guide (484–516 meets it: x 500 < 516), so it slides; hide it
+    m.q('[data-row-chip]')!.closest('[data-stage-chrome]')!.setAttribute('hidden', '');
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    expect(shown(m, 'edge-bottom')[0].x).toBe(1000 / 2 - 16);
+    dispose();
+    expect(by.size).toBe(2);
+  });
+
+  it('the content’s compass on the tool’s chip (a short content): moved off, its cross kept, the drop still lands', () => {
+    // the chip lies where the content's outer top guide is drawn (centre 430, 300: the guide at y 204–236)
+    const chip = { x: 340, y: 196, width: 180, height: 48 };
+    const { m, dispose } = withStage({ ...Real, chip });
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const content = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram]')]
+      .filter((g) => !g.hidden && boxOf(g).x >= Main.x && boxOf(g).x < Main.x + Main.width)
+      .map((g) => [g.getAttribute('data-pictogram')!, boxOf(g)] as const);
+    expect(content.length).toBeGreaterThanOrEqual(9);
+    for (const [, g] of content) expect(meets(g, chip)).toBe(false);
+    const at = (name: string) => content.find(([n]) => n === name)![1];
+    expect(at('left').y).toBe(at('window').y);
+    expect(at('window').x - at('left').x).toBe(40);
+    const top = at('band-top');
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', top.x + 16, top.y + 16));
+    flushFrame();
+    up(m, tab(m, 'Files'), [top.x + 16, top.y + 16]);
+    expect(m.shell.bands.of('files')?.edge).toBe('top');
+    dispose();
+  });
+});
+
+describe('dock-drag: a band', () => {
+  /** Files as a band at the top, its end (the ⋯ and fold) at the right of the main area. */
+  function banded() {
+    const m = mount({ moves: 'all' }, { files: { placements: { edges: ['top', 'bottom'] } } });
+    m.shell.place('files', 'band', 'top');
+    flush();
+    const end = m.q<HTMLElement>('[data-band="files"] [data-band-end]')!;
+    return { m, end, fold: end.querySelector<HTMLElement>('[data-band-fold="fold"] button')! };
+  }
+
+  it('dragged by its end to a window: the same targets as a view’s; one undo step', () => {
+    const { m, end } = banded();
+    drag(m, end, [600, 10], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    up(m, end, [430, 300]);
+    expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
+    expect(m.shell.placements.placementOf('files')).not.toBe('band');
+    m.shell.undoLayout();
+    expect(m.shell.placements.placementOf('files')).toBe('band');
+  });
+
+  it('dragged by the fold button: another edge’s band; Escape cancels', () => {
+    const { m, fold } = banded();
+    drag(m, fold, [600, 10], [430, 300], false);
+    const g = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="band-bottom"]')].find((e) => !e.hidden)!;
+    const at: [number, number] = [
+      parseFloat(g.style.left) + parseFloat(g.style.width) / 2,
+      parseFloat(g.style.top) + parseFloat(g.style.height) / 2,
+    ];
+    fold.dispatchEvent(pointer('pointermove', ...at));
+    flushFrame();
+    const before = m.shell.layout.value;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(m, fold, at);
+    expect(m.shell.layout.value).toBe(before);
+    drag(m, fold, [600, 10], [430, 300], false);
+    fold.dispatchEvent(pointer('pointermove', ...at));
+    flushFrame();
+    up(m, fold, at);
+    expect(m.shell.bands.of('files')?.edge).toBe('bottom');
+  });
+
+  it('pressing ⋯ and moving 20 px opens the menu and drags nothing; released on a row, the row runs', () => {
+    const { m, end } = banded();
+    const menu = end.querySelector<HTMLElement>('[data-band-menu] button')!;
+    const before = m.shell.layout.value;
+    menu.dispatchEvent(pointer('pointerdown', 600, 10));
+    flush();
+    const row = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'),
+    ].find((r) => r.textContent?.includes('Push'))!;
+    expect(row).toBeDefined();
+    menu.dispatchEvent(pointer('pointermove', 620, 12));
+    flushFrame();
+    expect(m.q('[data-msui-dock]')?.hasAttribute('data-zone') && overlay(m).hidden === false).toBe(false);
+    row.dispatchEvent(pointer('pointerup', 620, 12));
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.layout.value).not.toBe(before);
+    expect(m.shell.bands.modeOf('files')).toBe('push');
+  });
+
+  it('locked: a touch long press on the fold says so, and the click after it does not fold', () => {
+    vi.useFakeTimers();
+    const { m, fold } = banded();
+    m.shell.locked.set(true);
+    fold.dispatchEvent(pointer('pointerdown', 600, 10, 'touch'));
+    vi.advanceTimersByTime(600);
+    expect(status(m)).toBe('The layout is locked');
+    fold.dispatchEvent(pointer('pointerup', 600, 10, 'touch'));
+    fold.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.bands.of('files')?.folded).toBeFalsy();
+    vi.useRealTimers();
+  });
+
+  it('the fold: a press moved under the slop folds; a drag released over it does not', () => {
+    const { m, fold } = banded();
+    fold.dispatchEvent(pointer('pointerdown', 600, 10));
+    fold.dispatchEvent(pointer('pointermove', 602, 11));
+    fold.dispatchEvent(pointer('pointerup', 602, 11));
+    fold.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.bands.of('files')?.folded).toBe(true);
+    m.dispose();
+    const { m: n, fold: f2 } = banded();
+    drag(n, f2, [600, 10], [430, 300], false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(n, f2, [600, 10]);
+    expect(n.shell.bands.of('files')?.folded).toBeFalsy();
   });
 });
 

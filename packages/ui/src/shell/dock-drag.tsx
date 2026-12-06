@@ -66,7 +66,7 @@ interface Waiting {
 export const DockIdleMs = 200;
 
 /** What marks a header, a tab or a button of a frame that may be pressed on to drag or to open its menu. */
-const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"]';
+const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end]';
 
 /**
  * The drag's one listener (shell §3.10): made once with the desktop layout. Returns the polite status that says where a
@@ -161,6 +161,8 @@ export function DockDrag(props: { shell: ShellModel }) {
   };
   /** A drag attempt on a locked layout (past the slop, or the long press): said once, the press over. */
   const refuseLocked = () => {
+    // the click its release brings is the attempt's, not the button's or the tab's (swallowed as a drag's is)
+    if (press) cancelled = press.pointer;
     endPress();
     say(t.layoutLocked);
   };
@@ -228,6 +230,8 @@ export function DockDrag(props: { shell: ShellModel }) {
     'pointerdown',
     (e) => {
       swallowClick = false;
+      // a press another handler took already (a menu button's) is not a drag's
+      if (e.defaultPrevented) return;
       if (dragging()) {
         // Another button or finger mid-drag cancels it.
         if (e.pointerId !== dragPointer() || e.button !== 0) cancel(true);

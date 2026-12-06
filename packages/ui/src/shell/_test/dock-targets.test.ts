@@ -340,3 +340,31 @@ describe('dockTargets: every refused zone says why', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('the guides keep clear of the stage’s chrome (docking L3)', () => {
+  const meets = (a: Rect, b: Rect) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const contentGuides = (zones: DockZone[]) => zones.filter((z) => z.owner === 'content' && z.guide);
+
+  it('a content narrower than its compass: the compass is shifted clear of the chrome, inside the shell', () => {
+    // 150 px wide (the compass is 192): the chip spans the content across its middle
+    const chip = R(300, 250, 190, 100);
+    const { zones } = zonesOf({ kind: 'view', ref: 'files' }, {}, { content: R(320, 0, 150, 600), avoid: [chip] });
+    for (const z of contentGuides(zones)) {
+      expect(meets(z.guide!, chip)).toBe(false);
+      expect(z.guide!.y).toBeGreaterThanOrEqual(0);
+      expect(z.guide!.y + z.guide!.height).toBeLessThanOrEqual(600);
+    }
+  });
+
+  it('a shifted guide that would lie over an edge band is not shifted there: every guide is hit where it is drawn', () => {
+    // the chip leaves only a shift down, which would put the outer bottom guide on the bottom edge band
+    const chip = R(240, 130, 380, 260);
+    const { zones } = zonesOf({ kind: 'view', ref: 'files' }, {}, { avoid: [chip] });
+    for (const z of contentGuides(zones)) {
+      if (z.refused) continue;
+      const g = z.guide!;
+      expect(zones[hitZone(zones, g.x + g.width / 2, g.y + g.height / 2)]).toBe(z);
+    }
+  });
+});

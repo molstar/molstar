@@ -58,6 +58,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                                   |
 | `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                          |
 | `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                              |
+| `dock-clear.ts`                       | `clearGuides`, `clearShift`: the guides moved off the stage's chrome, pure (§3.10)                                                           |
 | `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                            |
 | `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                                   |
 | `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                                        |
@@ -683,12 +684,14 @@ keeps its state (a canvas is not rebuilt).
   leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
   folding.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
-  `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a window's header (its window:
-  §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Under `locked`
-  a chosen view's press, moved past the slop (or held, on touch), starts nothing and says `layoutLocked` once in the
-  polite status; a fixed view (not chosen) says nothing: it is the app's frame. Not a header's buttons or fields. A tab,
-  a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads it. Why: titles repeat (two
-  instances, two views of one name), and a badge changes the name.
+  `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a band's end (its view: the band
+  has no header and no title, D10, so its fold and ⋯ are its handle; a click on them stays theirs, a press moved past
+  the slop drags the view to the same targets as any view's, another edge's band among them), a window's header (its
+  window: §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Under
+  `locked` a chosen view's press, moved past the slop (or held, on touch), starts nothing and says `layoutLocked` once
+  in the polite status; a fixed view (not chosen) says nothing: it is the app's frame. Not a header's buttons or fields.
+  A tab, a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads it. Why: titles
+  repeat (two instances, two views of one name), and a badge changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
   over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. A view
@@ -999,6 +1002,16 @@ person's.
   target the rules refuse is a zone with its reason (`moveTarget` asked once a zone at the start: `cannotMove`,
   `standsAlone`, `layoutLocked`, and `tooSmall`: a group under `MinGroupSize` along a split, or under 48 px wide, offers
   no split); a caret that changes nothing is not offered; a refused guide takes no area, an edge band keeps its own.
+  **The guides keep clear of the stage's chrome** (`dock-clear.ts`, `DockBoxes.avoid`): the boxes of what each stage
+  slot holds (`[data-stage-chrome] > *`: a tool's chip, the toolbar's buttons, the status, the corner) and of the folded
+  bands' stack, read with the boxes; a compass (a content's or a group's: its zones as one cluster, the cross kept) is
+  shifted the shortest way that clears them within its own area, an edge guide slides along its edge, the rail's slot
+  stays; a guide no shift clears stays where it is. The shift is searched over both axes past every control it meets; it
+  keeps each guide hit as a guide is (no point of it under an edge band, a tab strip, a window or another group's area,
+  none on an edge guide), and a compass larger than its area spills over it, inside the shell. Boxes under a window or
+  in a hidden or inert subtree are not read. Only guides move: hit areas and previews do not, and a guide is hit before
+  any area. Why: a guide drawn on a control hid it and took its press (the novice pass: a guide over the stage's tool
+  button at 800 px).
 - **The hit order** (`hitZone`, allocation-free): a guide first (an edge guide and the rail's slot always, a compass's
   only over the group whose area is under the point), then an edge band (it wins over the group under it), a tab strip,
   the innermost group's edge (a quarter of its size, 24 to 80 px), its centre; a window over the docked groups; the

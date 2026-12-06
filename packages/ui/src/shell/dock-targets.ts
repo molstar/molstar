@@ -32,6 +32,7 @@ import {
   type Side,
   type ViewRef,
 } from './layout.js';
+import { clearGuides } from './dock-clear.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 
 /** What a drag moves: a view (a tab, a header, a rail button) or a group (its header's empty part, a window's). */
@@ -71,6 +72,8 @@ export interface DockBoxes {
   readonly edges?: { readonly left?: Rect; readonly right?: Rect; readonly bottom?: Rect };
   /** The folded parts' own marks a drag unfolds by resting on (the left edge strip's groups, the bottom's button). */
   readonly folds?: readonly { readonly id: string; readonly box: Rect }[];
+  /** The stage's chrome over the content (a tool's chip, a toolbar's buttons): the guides keep clear of it (L3). */
+  readonly avoid?: readonly Rect[];
 }
 
 /**
@@ -336,6 +339,14 @@ export function dockTargets(
   }
   edgeZones();
   contentZones();
+  if (boxes.avoid)
+    clearGuides(
+      zones,
+      boxes.avoid,
+      boxes.shell,
+      (o) => (o === 'content' ? boxes.content : boxes.groups.find((g) => g.id === o)?.box),
+      (x, y) => compassAt(zones, x, y),
+    );
   return zones;
 
   /** A group with no box: its four splits and its join, as zones with no places on screen (Move to's rows). */
