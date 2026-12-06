@@ -129,3 +129,7 @@
   per entry (`menu`) and a `header`, with one Tab stop and arrows; two glyphs, `outline` and `hatched`; an acting legend
   is bounded in width (`--msui-legend-min`, `--msui-legend-max`) and scrolls past its slot's height. A legend with none
   of them draws as before.
+- Cut text shows its whole text on hover only while cut, everywhere: rows (label and description joined with " · "),
+  a toolbar's captions, a selection bar's words; never over a native title, never twice. `Button`, `OverlayButton` and
+  `ActionToolbar` items pass `data-*` attributes; `Meter`; a toolbar button's badge sits on its icon, clear of its
+  caption; `StepCard`'s `textSize`.
