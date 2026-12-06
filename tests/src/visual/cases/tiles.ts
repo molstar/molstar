@@ -40,7 +40,11 @@ import { meshPrimitives, shapeRepr } from '../scenes/primitives.js';
 const ssao = PD.getDefaultValues(SsaoParams);
 const bloom = PD.getDefaultValues(BloomParams);
 
-/** 1cbs as a cartoon in its molecular surface, half transparent */
+/**
+ * 1cbs as a cartoon in its molecular surface, half transparent; the surface on the CPU with either backend: WebGPU's
+ * compute surface is framed a fraction of a pixel apart from the CPU one (its bounding sphere the atoms' grown by the
+ * largest radius, `geometry/texture-mesh/molecular-surface-gpu`), the backends compared here by their tiles
+ */
 async function proteinScene({ graphics }: SceneContext) {
   const structure = await exampleStructure('1cbs_updated.cif');
   return [
@@ -49,7 +53,7 @@ async function proteinScene({ graphics }: SceneContext) {
       graphics,
       MolecularSurfaceRepresentationProvider,
       structure,
-      { alpha: 0.6 },
+      { alpha: 0.6, tryUseGpu: false },
       { name: 'uniform', params: { value: Color(0x88aaff) } },
     ),
   ];
