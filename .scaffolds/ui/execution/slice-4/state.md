@@ -12,7 +12,7 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## Next
 
-1. FINALIZE: reconcile, `foldback.md` with the authors' decision, the record, `state.md`'s closing line, slice-5's plan.
+1. slice-5's plan.
 
 ## Blockers and open questions
 
@@ -21,3 +21,5 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-07: records/slice-4/2026-12-07-components.md
