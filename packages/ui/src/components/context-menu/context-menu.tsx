@@ -574,8 +574,11 @@ function openMenu(
   return close;
 }
 
-/** How far the pointer moves from its press before a release over a row runs it (px): a still click does not. */
-const DragSlopPx = 4;
+/**
+ * How far the pointer moves from its press before a release over a row runs it (px): a still click does not. A held
+ * press that moves past it is a drag, not a hold (`installMenuRoutes`).
+ */
+export const DragSlopPx = 4;
 
 /** The press opening a menu now (`installMenuPress`): where it was, and its button. */
 let activePress: { readonly x: number; readonly y: number; readonly anchor: HTMLElement } | undefined;
