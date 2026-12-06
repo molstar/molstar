@@ -37,6 +37,8 @@ afterEach(async () => {
   await plugin.settle();
 });
 
+const microtask = () => new Promise<void>((r) => setImmediate(r));
+
 /** The inspector's reads settled (`scene.read-node`, then the node's next version). */
 async function read() {
   await plugin.settle();
@@ -470,6 +472,68 @@ describe('the scene inspector', () => {
     expect(updates.every((r) => r.gesture === updates.at(-1)?.gesture)).toBe(true);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     expect((plugin.models.scene.get(id) && (await readAlpha(id))) as number).toBeCloseTo(0.8);
+  });
+
+  it('a read composed under the inspector’s own edits is read again once the last of them ends (A ends, B still open: not yet)', async () => {
+    const m = make();
+    await inspectCartoon();
+    const i = m.current.value!;
+    let rereads = 0;
+    i.reread = () => rereads++;
+    type Mapped = { name: string; params: Record<string, unknown> };
+    const a = i.begin('type');
+    const b = i.begin('colorTheme');
+    a.update({ ...(a.base as Mapped), params: { ...(a.base as Mapped).params, alpha: 0.5 } });
+    expect(i.overlaid()).toBe(true);
+    // what was read is the overlay's while A and B are open: nothing read yet
+    i.readUnderOverlay();
+    expect(rereads).toBe(0);
+    await a.commit();
+    await microtask();
+    expect(rereads).toBe(0);
+    await b.cancel();
+    await microtask();
+    expect(rereads).toBe(1);
+    // no edit open, no overlay: a read under one that ended meanwhile is read again at once
+    i.readUnderOverlay();
+    expect(rereads).toBe(2);
+  });
+
+  it('the quick section is never made again under an open edit: a size factor that went while Opacity is dragged waits for its release', async () => {
+    const m = make();
+    await inspectCartoon();
+    const i = m.current.value!;
+    const first = i.quick.value!;
+    expect(Object.keys(first.params)).toEqual(['opacity', 'size']);
+    first.begin('opacity');
+    first.setAt('opacity', 60);
+    await plugin.settle();
+    const at = i.inspection;
+    const type = (at.params as { type: { name: string; params: Record<string, unknown> } }).type;
+    const { sizeFactor: _, ...rest } = type.params;
+    i.follow({ ...at, params: { ...(at.params as object), type: { ...type, params: rest } } });
+    expect(i.editing).toBe(true);
+    expect(i.quick.value).toBe(first);
+    first.commit('opacity');
+    await plugin.commands.transactions.idle();
+    await read();
+    // released: made again from what is read now (the node's own params: its size factor back)
+    expect(i.quick.value).not.toBe(first);
+    expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
+  });
+
+  it('EC-37 mid-read: the node goes while it is read; the read lands nowhere, no inspector for the removed node', async () => {
+    await load1cbs(plugin);
+    const cartoon = [...allNodes()].find((n) => n.kind === 'representation' && /cartoon/i.test(n.label))!;
+    const node = new State<ReturnType<typeof plugin.models.scene.get>>(plugin.models.scene.get(cartoon.id));
+    const m = make(() => node as never);
+    picked.set(cartoon.id);
+    // the read is in flight; the node goes before it lands
+    node.set(undefined);
+    expect(m.current.value).toBeUndefined();
+    await m.reading;
+    await read();
+    expect(m.current.value).toBeUndefined();
   });
 
   it('bug 2: the quick section follows the type: Cartoon → Ball & Stick → Cartoon, made again (Size only with a size factor; the default plugin registers no surface type)', async () => {
