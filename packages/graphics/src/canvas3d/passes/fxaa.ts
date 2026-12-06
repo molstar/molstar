@@ -21,6 +21,16 @@ import './programs/fxaa.wgsl-programs.js';
 
 export { FxaaParams, type FxaaProps };
 
+/**
+ * How far FXAA's search of an edge's ends reaches along it in `iterations` steps, in pixels: its steps' lengths as the
+ * shaders' `quality` table gives them (1 five times, 1.5, 2 four times, 4, then 8)
+ */
+export function getFxaaSearchLength(iterations: number) {
+  let length = 0;
+  for (let i = 0; i < iterations; ++i) length += i < 5 ? 1 : i === 5 ? 1.5 : i < 10 ? 2 : i < 11 ? 4 : 8;
+  return length;
+}
+
 export class FxaaPass {
   private readonly renderable: FxaaRenderable;
 

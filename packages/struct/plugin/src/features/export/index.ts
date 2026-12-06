@@ -160,6 +160,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
       : {}),
     ...(view ? { viewSize: view.size.value } : {}),
     ...(limits ? { maxTarget: Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) } : {}),
+    ...(c ? { pixelRatio: c.graphics.pixelRatio } : {}),
   };
 }
 

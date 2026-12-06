@@ -53,18 +53,6 @@ export interface TileView {
   readonly frameHeight: number;
 }
 
-/** The screen-space effects' parameters that decide how far they reach */
-export interface TileEffects {
-  readonly occlusion?: {
-    readonly radius: number;
-    readonly multiScale?: { readonly name: string };
-    readonly blurKernelSize: number;
-    readonly resolutionScale: number;
-  };
-  readonly shadow?: { readonly maxDistance: number };
-  readonly outline?: { readonly scale: number };
-}
-
 export namespace ImageTiles {
   /**
    * The scale a pass at a reduced resolution renders at: `scale` rounded down to a power of two (at most 1), so that its
@@ -84,26 +72,6 @@ export namespace ImageTiles {
     const half = Math.tan(v.fov / 2);
     const depth = v.mode === 'orthographic' ? v.distance : Math.max(v.near, v.distance - v.radius, 1e-3);
     return v.frameHeight / (2 * half * depth);
-  }
-
-  /**
-   * How far each effect on reads past a pixel, in pixels of the frame: occlusion's sample radius (2^radius) projected
-   * and its blur at its resolution, unbounded when multi-scale (its levels are chosen by their size on screen, up to
-   * `reach` frame heights: past any tile's overlap); shadow's ray march (its maximum distance) projected; outline's
-   * scale
-   */
-  export function reach(effects: TileEffects, ppu: number): { occlusion?: number; shadow?: number; outline?: number } {
-    const out: { occlusion?: number; shadow?: number; outline?: number } = {};
-    const o = effects.occlusion;
-    if (o) {
-      out.occlusion =
-        o.multiScale?.name === 'on'
-          ? Number.POSITIVE_INFINITY
-          : Math.ceil(Math.pow(2, o.radius) * ppu + o.blurKernelSize / Math.max(o.resolutionScale, 0.1));
-    }
-    if (effects.shadow) out.shadow = Math.ceil(effects.shadow.maxDistance * ppu);
-    if (effects.outline) out.outline = 4 * Math.ceil(effects.outline.scale);
-    return out;
   }
 
   /** The widest overlap a tile of `maxSide` takes: a quarter of it stays its own */

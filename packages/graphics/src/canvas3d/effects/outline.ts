@@ -19,6 +19,9 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
   param: OutlineParam,
   programs: [OutlinesShaderCode],
   isActive: (props, { ignoreOutline }) => isOutlineEnabled(props) && !ignoreOutline,
+  // the edges a pixel about each, widened by its scale in device pixels (`OutlinePass`: `round(scale * ratio) - 1`)
+  reach: (props, { pixelRatio }) =>
+    props.name === 'on' ? Math.max(1, Math.round(props.params.scale * pixelRatio)) : 0,
   create({ drawPass, placeholder, width, height }) {
     const { graphics } = drawPass.targets;
     const outline = new OutlinePass(

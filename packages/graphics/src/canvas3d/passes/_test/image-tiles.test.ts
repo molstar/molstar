@@ -12,6 +12,10 @@ import { Camera } from '../../camera.js';
 import { cameraProject, Viewport } from '../../camera/util.js';
 import { ImageParams, ImagePass } from '../image.js';
 import { type ImageRect, ImageTiles } from '../image-tiles.js';
+import { DefaultCanvasEffects } from '../../effects/default.js';
+import { SsaoParams } from '../params.js';
+
+const ssaoOn = PD.getDefaultValues(SsaoParams);
 
 describe('the tile grid', () => {
   it('is one tile, no overlap, when the frame fits the render target', () => {
@@ -174,43 +178,64 @@ describe("a tile's camera: a sub-frustum of the frame's (`Camera.Crop`)", () => 
 });
 
 describe('what tiles', () => {
-  it('bloom, depth of field and illumination cannot tile; occlusion and outline widen the overlap', () => {
+  it("only illumination cannot tile; the others overlap by their reach: the scene passes' largest and the chain added", () => {
     const props = PD.getDefaultValues(ImageParams);
-    // bloom is on by default in emissive mode: it draws only with something emissive
-    expect(ImagePass.untileable(props, { emissiveAverage: 0 })).toEqual([]);
-    expect(ImagePass.untileable(props, { emissiveAverage: 0.5 })).toEqual(['bloom']);
+    expect(ImagePass.untileable(props)).toEqual([]);
     const on = {
       ...props,
       postprocessing: {
         ...props.postprocessing,
-        bloom: { name: 'on', params: { mode: 'luminosity' } },
-        dof: { name: 'on', params: {} },
-        occlusion: { name: 'on', params: { radius: 5, blurKernelSize: 41, resolutionScale: 0.5 } },
+        enabled: true,
+        bloom: { name: 'on', params: { ...props.postprocessing.bloom.params, mode: 'luminosity' } },
+        dof: { name: 'on', params: { blurSize: 9, blurSpread: 1 } },
+        occlusion: { name: 'on', params: { ...ssaoOn, radius: 5, blurKernelSize: 41, resolutionScale: 0.5 } },
         shadow: { name: 'on', params: { maxDistance: 3 } },
         outline: { name: 'on', params: { scale: 3 } },
+        antialiasing: { name: 'fxaa', params: { iterations: 12 } },
+        sharpening: { name: 'on', params: {} },
       },
       illumination: { ...props.illumination, enabled: true },
     } as unknown as typeof props;
-    expect(ImagePass.untileable(on, { emissiveAverage: 0 })).toEqual(['bloom', 'dof', 'illumination']);
-    expect(ImagePass.tileOverlap(props, 64)).toBe(64);
-    // without a camera only the blur (41 at half resolution) and the outline's scale count
-    expect(ImagePass.tileOverlap(on, 16)).toBe(82);
-    // at 10 px a world unit occlusion's sample radius (2^5) reaches 320 px past its blur; shadow's march 30 px
-    expect(ImageTiles.reach(ImagePass.tileEffects(on), 10)).toEqual({ occlusion: 402, shadow: 30, outline: 12 });
-    expect(ImagePass.tileOverlap(on, 16, 10)).toBe(402);
-    // multi-scale levels are chosen by their size on screen, up to frame heights: no overlap holds them
+    expect(ImagePass.untileable(on)).toEqual(['illumination']);
+    const view = { ppu: 10, pixelRatio: 1, frameWidth: 1000, frameHeight: 1000 };
+    const { reaches, overlap } = ImagePass.tileReach(on, DefaultCanvasEffects, view);
+    expect(reaches).toEqual({
+      // 2^5 Å at 10 px an Å, the blur's 20 texels and the upsampling's 1 at half resolution
+      occlusion: 320 + 42,
+      // its march, 3 Å, and its filtered read
+      shadow: 31,
+      outline: 3,
+      // 5 levels (0.035 of 1000 px: 2^5.13) at a spread of 0.85: (0.85 + 3) * 2^6
+      bloom: 247,
+      // 4 texels a side, filtered
+      dof: 5,
+      // 26.5 px along an edge, and the blend
+      antialiasing: 28,
+      sharpening: 1,
+    });
+    // the scene's passes side by side (occlusion the largest), then the chain's effects one after another
+    expect(overlap).toBe(362 + 5 + 28 + 1);
+    expect(ImagePass.tileOverlap(on, DefaultCanvasEffects, view)).toBe(overlap);
+    // no camera: the reaches in world units count nothing, those in pixels do
+    expect(ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0 }).reaches.occlusion).toBe(42);
+    // the pixel ratio: the outline's scale in CSS pixels, occlusion's resolution at most theirs
+    const hiDpi = ImagePass.tileReach(on, DefaultCanvasEffects, { ...view, ppu: 0, pixelRatio: 2 }).reaches;
+    expect([hiDpi.outline, hiDpi.occlusion]).toEqual([6, 42]);
+    // multi-scale: the largest level (3 frame heights) past any overlap, but finite
     const multiScale = {
       ...on,
       postprocessing: {
         ...on.postprocessing,
         occlusion: {
           name: 'on',
-          params: { ...on.postprocessing.occlusion.params, multiScale: { name: 'on', params: { baseRadius: 2 } } },
+          params: { ...on.postprocessing.occlusion.params, multiScale: { name: 'on', params: { reach: 3 } } },
         },
       },
     } as unknown as typeof props;
-    expect(ImageTiles.reach(ImagePass.tileEffects(multiScale), 10).occlusion).toBe(Number.POSITIVE_INFINITY);
-    expect(ImagePass.tileOverlap(multiScale, 16, 0)).toBe(Number.POSITIVE_INFINITY);
+    expect(ImagePass.tileReach(multiScale, DefaultCanvasEffects, view).reaches.occlusion).toBe(3000 + 42);
+    // off: nothing reaches but the passes before the chain (the volumes' upsampling at half resolution, marking's edges)
+    const off = { ...on, postprocessing: { ...on.postprocessing, enabled: false } };
+    expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({ reaches: {}, overlap: 2 });
   });
 
   it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {

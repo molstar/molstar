@@ -35,6 +35,12 @@ export const ToneMappingSchema = {
    * clamp; encoded to sRGB, extended past 1
    */
   uExtended: UniformSpec('b'),
+  /**
+   * what a pixel's coordinates add to be the frame's (0 but in a tile of an image, `Camera.Crop`), from the top-left
+   * on WebGPU, the bottom-left on WebGL (each backend's window coordinates): the dither is the frame's, a tile dithers
+   * as the whole frame
+   */
+  uFrameOffset: UniformSpec('v2'),
 };
 
 /** The program, by name: its GLSL and WGSL registered by the program modules */
@@ -75,7 +81,10 @@ export const ToneMappingEffect: ScreenEffect<ToneMappingProps> = {
       uWhite: ValueCell.create(1),
       uInputLinear: ValueCell.create(false),
       uExtended: ValueCell.create(false),
+      uFrameOffset: ValueCell.create(Vec2()),
     };
+    // WebGL's window coordinates count from the bottom-left
+    const fromBottom = ctx.graphics.capabilities.backend !== 'webgpu';
     const renderItem = ctx.graphics.createComputeRenderItem(
       'triangles',
       ToneMappingShaderCode,
@@ -103,6 +112,14 @@ export const ToneMappingEffect: ScreenEffect<ToneMappingProps> = {
             ValueCell.updateIfChanged(values.uOperator, -1);
           }
           ValueCell.updateIfChanged(values.uInputLinear, !!io.linear);
+          // a tile's offset in its frame, in the target's pixels (the camera's viewport may be in CSS pixels)
+          const { crop, viewport } = io.camera;
+          const s = viewport.height > 0 ? io.viewport.height / viewport.height : 1;
+          const oy = crop?.enabled ? (fromBottom ? crop.fullHeight - crop.offsetY - viewport.height : crop.offsetY) : 0;
+          const fo = values.uFrameOffset.ref.value;
+          const fx = crop?.enabled ? Math.round(crop.offsetX * s) : 0;
+          const fy = Math.round(oy * s);
+          if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(values.uFrameOffset, Vec2.set(fo, fx, fy));
           updateBounds(values.uBounds, io.viewport, io.input.getWidth(), io.input.getHeight());
         }
         b.fullscreen(renderable, io.output, io.viewport, { label: 'tone-mapping' });

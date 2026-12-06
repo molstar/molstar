@@ -162,9 +162,15 @@ const Cases: Case[] = [
   },
   { name: 'depth of field', postprocessing: on('dof') },
   {
+    // its chain's levels the frame's (`Camera.getFrame`), its output dithered at the frame's pixels; its reach (61 px,
+    // an upper bound) past the overlap's cap (48), what it reads there faint
     name: 'bloom',
     postprocessing: on('bloom', { mode: 'luminosity', threshold: 0 }),
-    known: 'untileable today: its mips start at the tile',
+  },
+  {
+    // its reach (two levels) within the overlap
+    name: 'bloom, short reach',
+    postprocessing: on('bloom', { mode: 'luminosity', threshold: 0, reach: 0.02 }),
   },
 ];
 

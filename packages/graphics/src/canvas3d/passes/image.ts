@@ -43,7 +43,8 @@ import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
 import { ValueCell } from '@molstar/core/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
-import { type ImageRect, type ImageTileGrid, ImageTiles, type TileEffects } from './image-tiles.js';
+import { type ImageRect, type ImageTileGrid, ImageTiles } from './image-tiles.js';
+import { chainReach, type ReachView } from '../effects/reach.js';
 
 export const ImageParams = {
   transparentBackground: PD.Boolean(false),
@@ -511,21 +512,11 @@ export class ImagePass {
   }
 
   /**
-   * The effects on in `props` that cannot render as tiles: bloom (its mip chain spans the frame; in emissive mode only
-   * when `scene` has something emissive), depth of field (its blur over the whole frame), progressive illumination
-   * (its accumulation); a tiled render turns them off or refuses
+   * The effects on in `props` that cannot render as tiles: progressive illumination (its accumulation); a tiled render
+   * turns them off or refuses. The others tile with an overlap of their reach (`tileReach`)
    */
-  static untileable(
-    props: Pick<ImageProps, 'postprocessing' | 'illumination'>,
-    scene?: Pick<Scene, 'emissiveAverage'>,
-  ): ('bloom' | 'dof' | 'illumination')[] {
-    const out: ('bloom' | 'dof' | 'illumination')[] = [];
-    const pp = props.postprocessing;
-    const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
-    if (bloom) out.push('bloom');
-    if (pp.enabled && pp.dof.name === 'on') out.push('dof');
-    if (props.illumination.enabled) out.push('illumination');
-    return out;
+  static untileable(props: Pick<ImageProps, 'illumination'>): 'illumination'[] {
+    return props.illumination.enabled ? ['illumination'] : [];
   }
 
   /**
@@ -545,17 +536,7 @@ export class ImagePass {
 
   /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
   untileableEffects() {
-    return ImagePass.untileable(this.props, this.scene);
-  }
-
-  /** The screen-space effects on in `props`, by what decides their reach (`ImageTiles.reach`) */
-  static tileEffects(props: Pick<ImageProps, 'postprocessing'>): TileEffects {
-    const { occlusion, shadow, outline } = props.postprocessing;
-    return {
-      ...(occlusion.name === 'on' ? { occlusion: occlusion.params } : {}),
-      ...(shadow.name === 'on' ? { shadow: shadow.params } : {}),
-      ...(outline.name === 'on' ? { outline: outline.params } : {}),
-    };
+    return ImagePass.untileable(this.props);
   }
 
   /**
@@ -586,13 +567,35 @@ export class ImagePass {
   }
 
   /**
-   * The overlap tiles need for the screen-space effects on in `props`, at least `floor`, in pixels: each effect's reach
-   * (`ImageTiles.reach`) at `ppu` pixels per world unit (`ImageTiles.pixelsPerUnit`; without it, only the blur and
-   * the outline's scale count)
+   * How far the passes on in `props` read past a pixel, in frame pixels, at `view`: the effects of `effects`
+   * (`chainReach`: the compose producers side by side, the output chain's effects added), after the passes before
+   * the chain: marking's edges, the clip ghost's edges at its resolution, the direct volumes' upsampling; with `scene`,
+   * only what draws in it (volumes where it has any, bloom's emissive mode where something is emissive)
    */
-  static tileOverlap(props: Pick<ImageProps, 'postprocessing'>, floor = MinTileOverlap, ppu = 0) {
-    const r = ImageTiles.reach(ImagePass.tileEffects(props), ppu);
-    return Math.max(floor, r.occlusion ?? 0, r.shadow ?? 0, r.outline ?? 0);
+  static tileReach(
+    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
+    effects: readonly CanvasEffect[],
+    view: ReachView,
+    scene?: Scene,
+  ) {
+    let base = 0;
+    if (props.marking.enabled) base = Math.max(base, Math.ceil(props.marking.edgeScale * view.pixelRatio) + 1);
+    if (props.clipGhost.name === 'on')
+      base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
+    if (!scene || scene.volumes.renderables.length > 0)
+      base = Math.max(base, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
+    return chainReach(effects, props.postprocessing, view, base, scene);
+  }
+
+  /** The overlap tiles need for the passes on in `props` (`tileReach`), at least `floor`, in pixels */
+  static tileOverlap(
+    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
+    effects: readonly CanvasEffect[],
+    view: ReachView,
+    scene?: Scene,
+    floor = MinTileOverlap,
+  ) {
+    return Math.max(floor, ImagePass.tileReach(props, effects, view, scene).overlap);
   }
 
   /**
@@ -712,8 +715,9 @@ export class ImagePass {
       mode: s.mode,
       frameHeight: height,
     });
+    const view = { ppu, pixelRatio: this.graphics.pixelRatio, frameWidth: width, frameHeight: height };
     const overlap = Math.min(
-      options?.overlap ?? ImagePass.tileOverlap(this.props, MinTileOverlap, ppu),
+      options?.overlap ?? ImagePass.tileOverlap(this.props, this.effects?.all ?? [], view, this.scene),
       ImageTiles.maxOverlap(maxSide),
     );
     const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);

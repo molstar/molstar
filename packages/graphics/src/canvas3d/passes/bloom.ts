@@ -17,8 +17,8 @@ import type { Scene } from '@molstar/graphics/gl/scene';
 import { type Texture, createNullTexture } from '@molstar/graphics/gl/texture';
 import { Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import type { Viewport } from '../camera/util.js';
-import type { ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
+import { Camera, type ICamera } from '../camera.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { isTimingMode } from '@molstar/core/util/debug';
 import type { PostprocessingProps } from './postprocessing.js';
@@ -51,10 +51,22 @@ export function getBloomReach(reach: number, levelCount: number, height: number)
 }
 
 /**
+ * How far the chain of `levels` levels and its up spread (`getBloomReach`) reads past a pixel, in pixels of the
+ * image: each down pass to level `i` (texels of `2^(i + 1)` pixels) about a texel of it, each up pass and the
+ * composite `spread + 1` texels of the coarser level (its taps and their filtering)
+ */
+export function getBloomPixelReach(levels: number, spread: number) {
+  return Math.ceil((spread + 3) * 2 ** (levels + 1));
+}
+
+/**
  * A level's weight in the sum: five levels as bright as three.js's UnrealBloom's (its weights 1 to 0.2, summing to 3),
  * the near glow kept as the reach grows (the coarse levels add a wide, faint halo)
  */
 const LevelWeight = 0.6;
+
+/** scratch for `Camera.getFrame` */
+const tmpFrame = Viewport.zero();
 
 /**
  * The last up pass's scale of the chain's average (`getBloomReach`'s `x`): the levels' sum by `x`, not by their count,
@@ -233,8 +245,10 @@ export class BloomPass {
       this.luminosityRenderable.update();
     }
 
-    // the view's height, not the target's: a view of a part of it (a relative frame) reaches a part of its own
-    const height = Math.min(camera.viewport.height, this.luminosityTarget.getHeight());
+    // the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's: its levels and reach are of the
+    // image, a tile draws the frame's; a view of a part of the target (a relative frame) reaches a part of its own
+    const frameHeight = Camera.getFrame(tmpFrame, camera).height;
+    const height = camera.crop?.enabled ? frameHeight : Math.min(frameHeight, this.luminosityTarget.getHeight());
     this.reach = getBloomReach(props.reach, getBloomLevelCount(height), height);
     this.strength = props.strength;
   }

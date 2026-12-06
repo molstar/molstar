@@ -9,3 +9,9 @@
   0.5, was 2/3), `volumeResolutionScale` and the clip ghost's `resolution` (0.75 → 0.5), so tiling never changes the
   look.
 - Occlusion below the full resolution samples the depth at a pixel's center, no longer between pixels.
+- Bloom and depth of field render in tiled images (no longer turned off or refused); bloom's levels and reach are the
+  frame's. Only illumination, and an effect reaching past what a tile can overlap, are turned off.
+- Each effect states how far it reads past a pixel (`reach` on `ScreenEffect` and `ComposeProducer`, `chainReach`):
+  the tiles' overlap is the compose effects' largest reach plus the output chain's, screen effects of extensions
+  included.
+- The output step's dither (tone mapping) is the frame's in a tiled image, no longer the tile's.

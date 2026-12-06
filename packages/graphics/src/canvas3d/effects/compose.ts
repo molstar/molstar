@@ -17,6 +17,7 @@ import type { PassBuilder } from '../passes/pass-builder.js';
 import type { PostprocessingProps } from '../passes/postprocessing.js';
 import type { FrameProductKey } from '../passes/products.js';
 import { type CanvasEffect, type EffectHolder, listenUnlisted, unlisten } from './effect-list.js';
+import type { ReachView } from './reach.js';
 
 /**
  * A producer of the compose program (internal, not a `ScreenEffect`): its result is folded into the scene colour by
@@ -36,6 +37,11 @@ export interface ComposeProducer<V = any> {
   readonly products?: readonly FrameProductKey[];
   /** whether its product `key` is drawn with `props` in `scene` (marking's shading reads it); else where listed */
   isProductDrawn?(key: FrameProductKey, props: PostprocessingProps, scene: Scene): boolean;
+  /**
+   * how far it reads past a pixel with `props` (on), in frame pixels: what a tile of an image renders past its own part
+   * for it (`chainReach`); none where it reads only its own pixel, infinite where it reads the whole frame
+   */
+  reach?(props: V, view: ReachView): number;
   create(ctx: ComposeContext): ComposeProducerInstance<V>;
 }
 

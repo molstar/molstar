@@ -48,10 +48,9 @@ export interface RenderEnv extends PlanEnv {
 function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
   const postprocessing = { ...p.postprocessing };
-  if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
-  if (off.includes('dof')) postprocessing.dof = { name: 'off', params: {} };
-  if (off.includes('occlusion')) postprocessing.occlusion = { name: 'off', params: {} };
-  if (off.includes('shadow')) postprocessing.shadow = { name: 'off', params: {} };
+  // what cannot tile, by its post-processing id (illumination's own props aside)
+  for (const id of off)
+    if (id !== 'enabled' && id in postprocessing) (postprocessing as any)[id] = { name: 'off', params: {} };
   // the person's choice (v5's extra iterations over the canvas's, its target time) else the config's count
   const ill = req.illumination;
   const iterations =

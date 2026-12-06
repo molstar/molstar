@@ -42,6 +42,14 @@ export function getGlowLightCellLevel(radiusPixels: number) {
 }
 
 /**
+ * How far the light reaches past a pixel for a radius covering `radiusPixels` on screen, in pixels: the gather's 7x7
+ * cells about the pixel's own, four cells a side at the level the radius takes, and the half resolution's upsampling
+ */
+export function getGlowLightPixelReach(radiusPixels: number) {
+  return 4 * MinCellSize * 2 ** getGlowLightCellLevel(radiusPixels) + 2;
+}
+
+/**
  * The glow light: the light emissive objects cast on the geometry near them, in screen space from the emissive render.
  * The render reduced to cells (the emitted light, its emission-weighted distance and, with half-float cells, position,
  * premultiplied: a point light per cell), their size per frame by the radius on screen two radii in front of the

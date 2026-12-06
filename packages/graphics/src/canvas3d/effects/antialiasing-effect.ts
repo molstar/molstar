@@ -37,6 +37,8 @@ export interface AntialiasingMode<N extends AntialiasingModeName = AntialiasingM
   readonly programs: readonly ShaderCode[];
   /** its params where the value names a mode not listed (drawn by this one instead) */
   readonly defaults: AntialiasingModeParams<N>;
+  /** how far it reads past a pixel with `params`, in pixels (`ScreenEffect.reach`) */
+  reach(params: AntialiasingModeParams<N>): number;
   create(ctx: EffectContext): AntialiasingModePass<AntialiasingModeParams<N>>;
 }
 
@@ -62,6 +64,10 @@ export function createAntialiasingEffect(modes: readonly AnyAntialiasingMode[]):
     programs,
     programsFor: (props) => modeOf(props)?.programs ?? [],
     isEnabled: (props) => modeOf(props) !== undefined,
+    reach: (props) => {
+      const mode = modeOf(props) as AntialiasingMode<any> | undefined;
+      return mode ? mode.reach(mode.name === props.name ? (props as any).params : mode.defaults) : 0;
+    },
     create(ctx) {
       // each made when first drawn: the others' programs not linked
       const passes = new Map<AnyAntialiasingMode, AntialiasingModePass<any>>();

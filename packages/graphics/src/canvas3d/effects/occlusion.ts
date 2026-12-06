@@ -8,13 +8,16 @@ import { ValueCell } from '@molstar/core/util';
 import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import {
+  getMultiScaleProps,
   SsaoBlurShaderCode,
   SsaoPass,
   type SsaoProps,
   SsaoShaderCode,
   updateOcclusionUpsample,
 } from '../passes/ssao.js';
+import { ImageTiles } from '../passes/image-tiles.js';
 import type { ComposeProducer } from './compose.js';
+import { texelReach } from './reach.js';
 import { OcclusionParam, type OcclusionProps, isSsaoEnabled, isTransparentSsaoEnabled } from './params.js';
 
 export { OcclusionParam, type OcclusionProps };
@@ -34,6 +37,18 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
       : props.enabled && isSsaoEnabled(props) && isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps),
   isActive: (props, { scene, path }) =>
     isSsaoEnabled(props) && (path === 'draw' || isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps)),
+  // the samples: the radius (2^radius) projected at the nearest depth, or multi-scale, its largest level (`reach`
+  // frame heights); then the blur's half kernel and the upsampling, in the pass's texels (`SsaoPass`'s scale)
+  reach: (props, { ppu, pixelRatio, frameHeight }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const samples =
+      p.multiScale.name === 'on'
+        ? getMultiScaleProps(p.multiScale.params).reach * frameHeight
+        : Math.pow(2, p.radius) * ppu;
+    const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
+    return texelReach(samples) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+  },
   create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
     const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);

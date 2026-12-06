@@ -28,3 +28,21 @@ size (a preview, the canvas, a 4K export), where pixels and level counts scale w
 When a param's meaning changes, it gets a new name: a saved value of the old meaning is then dropped on load (an unknown
 key, `PD.normalizeParams`) and the default taken, never read as something else (bloom's `radius`, which mixed five fixed
 levels' weights, became `reach`).
+
+## 2. An image is the frame's, whole or tiled
+
+An image larger than the render target renders as tiles (`ImagePass.getPixels`: sub-frusta of the frame's camera, each
+with an overlap past its part, stitched). Each effect draws a tile as its part of the whole frame:
+
+- **Keyed to the frame**: noise, dither and patterns at the frame's pixel (`uFrameRect`, a pass's `uFrameOffset`), sizes
+  and level counts by the frame's height (`Camera.getFrame`), never the target's or the tile's.
+- **Reduced resolutions in powers of two** (`ImageTiles.reducedScale`), the tiles aligned to the coarsest grid on
+  (`ImagePass.tileAlign`): a texel covers the same frame pixels in every tile.
+- **Its reach stated**: `reach(value, view)` on the descriptor (`ScreenEffect`, `ComposeProducer`), how far it reads
+  past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size), an
+  upper bound; none for an effect reading its own pixel only. The overlap is `chainReach`: the compose producers'
+  largest (they read the scene side by side) plus the output chain's effects' sum (each reads the last's output).
+
+Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
+tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated
+by the effect, it holds for effects outside graphics too.

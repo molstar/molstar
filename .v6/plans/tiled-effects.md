@@ -1,10 +1,9 @@
 # Tiled images: every effect
 
 An image past the render target's side renders as tiles (`ImagePass.getPixels`, `ImageTiles`): sub-frusta of one camera
-(`Camera.Crop`), each with an overlap, stitched. Today bloom, depth of field and illumination are refused or turned off
-(`ImagePass.untileable`, `struct.export.untileable`, `effects-off`), multi-scale occlusion is turned off by Struct\*, and
-the effects that do tile have seams the overlap does not cover. Goal: every effect tiles, and a tiled image equals the
-same frame rendered whole.
+(`Camera.Crop`), each with an overlap, stitched. Today illumination is refused or turned off (`ImagePass.untileable`,
+`struct.export.untileable`, `effects-off`), as is an effect whose reach passes the overlap's cap (multi-scale occlusion,
+occlusion's radius close in). Goal: every effect tiles, and a tiled image equals the same frame rendered whole.
 
 ## Principle
 
@@ -29,14 +28,15 @@ of the tiled one. Three things break it today, each with its fix:
 | Outlines                 | `round(scale·pixelRatio)` + 2 (`reach` assumes `4·ceil(scale)`)                          | none                                                                                             |
 | Marking                  | `edgeScale·pixelRatio` (≤ 3·pr) + 1 + its mask AA                                        | none                                                                                             |
 | FXAA / SMAA / CAS        | ≤ 26.5 (default) / 58.5; `2·maxSearchSteps + 4`; +1                                      | none; not counted                                                                                |
-| Bloom                    | about 580, fixed (5 levels, kernels 3–11, down to W/32)                                  | mip sizes `round`ed from the tile; the mip grid starts at the tile's origin                      |
+| Bloom                    | `(spread + 3)·2^(levels+1)`: up to 7 levels by `reach` of the frame's height             | its level count by the target's height (fixed: the frame's)                                      |
 | Depth of field           | `(round(blurSize·pr)−1)/2·blurSpread`, ≤ ~155·pr                                         | none (focus from the scene and camera)                                                           |
 | Illumination             | unbounded: rays and bounces cross the frame; denoise ±6                                  | RNG on `gl_FragCoord` (WebGPU: tile height too); clamp to the tile; quality adapts to frame time |
 | Clip ghost, volumes      | `1/r`, `1/volumeResolutionScale`                                                         | `round`/`floor` grids; volume jitter hashed with the cropped projection's off-centre terms       |
 | Background               | 0                                                                                        | crop handled, except the ortho skybox (uncropped) and the gradient dither                        |
 | Lines, points (attenuated) | 0                                                                                      | sized by the renderer's `uViewport.w`: the tile's height                                         |
 | LOD fade                 | 0                                                                                        | 4×4 Bayer on `gl_FragCoord`                                                                      |
-| Output dither (on `modular-render-passes-pr`) | 0                                                                   | interleaved gradient noise on `gl_FragCoord`; WebGL and WebGPU origins differ                    |
+| Output dither            | 0                                                                                        | interleaved gradient noise on `gl_FragCoord` (fixed: the frame's pixel); the backends' origins differ |
+| Glow light               | 4 cells of `8·2^level` px (its radius on screen) + 2                                     | its cells' grid starts at the tile's origin                                                      |
 
 No pass reduces over the whole frame (no exposure or histogram); `emissiveAverage`, `opacityAverage` and the DOF focus
 are scene values, the same in every tile.
@@ -121,20 +121,43 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 
 ### 4. Reach as a pass contract
 
-- Each pass (producer, AA, marking, ghost, volume, DOF, bloom) states `reach(props, view): number` in frame pixels,
-  `view` giving pixels per world unit at the nearest depth, the pixel ratio and the frame size. `ImageTiles.reach`,
-  `TileEffects` and `ImagePass.tileEffects` go; the overlap is the **sum** along the chain in its order.
-- With steps 2–3 this makes bloom and depth of field tileable (bounded reaches): out of `untileable`.
-- **The overlap budget is an eighth of the target's side** (`maxOverlap`, three eighths today). Why: a tile's own share of
-  what it renders is `(S − 2o)² / S²`, 56% at `S/8`, 6% at `3S/8` (about 9× the renders).
-- Multi-resolution passes split by level: **a level at scale `2^−j` with `j ≥ k` (the context's, step 5) reads the
-  context; the finer levels render in the tile** and their reach counts in the overlap. Bloom: levels 0–2 (about 70 px
-  with resampling) in the tile, levels 3–4 (the bulk of its ~580 px) from the context when `k ≤ 3`; SSAO: as step 5.
-- A single-resolution pass whose reach exceeds what is left of the budget reads the context for the part past the
-  overlap (shadows, illumination's rays).
+- Done:
+  - **Each effect states its reach**: `reach(value, view)` on `ScreenEffect` and `ComposeProducer` (an antialiasing
+    mode's own), in frame pixels at `ReachView` (pixels per Å at the nearest depth, the pixel ratio, the frame's size),
+    an upper bound; none where it reads its own pixel only (tone mapping). `chainReach` (`effects/reach.ts`) sums
+    them as the frame runs them: the compose producers' largest (side by side on the scene, with the passes before the
+    chain: marking's edges, the clip ghost's, the volumes' upsampling), plus the output chain's effects' sum. With a
+    scene only what draws in it (bloom's emissive mode). `ImagePass.tileReach`/`tileOverlap` over the canvas's effect
+    list; Struct\*'s plan over the default list, from its look. `ImageTiles.reach`, `TileEffects` and
+    `ImagePass.tileEffects` removed.
+  - The reaches, from the shaders: SSAO `2^radius·ppu` (multi-scale: `reach` frame heights) + `((k−1)/2 + 1)/s`;
+    shadows `maxDistance·ppu + 1`; outlines `round(scale·pr)`; glow light 4 cells of its level + 2; bloom
+    `(spread + 3)·2^(levels+1)`; DOF `(round(blurSize·pr)−1)/2·blurSpread + 1`; FXAA its search (26.5 at 12 steps) + 1;
+    SMAA `2·maxSearchSteps + 6`; CAS 1.
+  - **Bloom and depth of field tile**: out of `untileable` (illumination alone), Struct\*'s `untileableOf` too. Bloom's
+    level count and reach by the frame's height (`Camera.getFrame`), not the tile's.
+  - **The output step's dither at the frame's pixel** (tone mapping's `uFrameOffset`): it dithered by the tile's, about
+    a quarter of the pixels a level off wherever the chain is half-float (bloom, the glow light, linear light).
+  - Struct\*: an effect reaching past the overlap's cap is turned off by its id (`passProps`), the others' reach the
+    overlap.
+- Measured (240², targets of 128): bloom 1 pixel past a level (was 29,758; its reach of 61 px past the 48 px cap, what
+  it reads there faint), bloom at a short reach 1 (92 before the dither fix), DOF and FXAA within the bar. Left as
+  known: occlusion at the defaults and multi-scale, their reach past the cap (step 5).
+- Not done here: **the budget stays three eighths** until the context frame (step 5) reads what reaches past it: an
+  eighth before that turns every reach between the two into a seam.
+- Left: the glow light's cells (`8·2^level` pixels, up to 2048) start at the tile's origin; the tiles keep its grid
+  only where `tileAlign` does by chance. Its level is a view's, not a param's: `tileAlign` needs the view.
 
 ### 5. The context frame
 
+- **The overlap budget an eighth of the target's side** (`maxOverlap`, three eighths today), with the context reading
+  past it. Why: a tile's own share of what it renders is `(S − 2o)² / S²`, 56% at `S/8`, 6% at `3S/8` (about 9× the
+  renders).
+- Multi-resolution passes split by level: **a level at scale `2^−j` with `j ≥ k` (the context's) reads the context;
+  the finer levels render in the tile** and their reach counts in the overlap. Bloom: its levels to the context's scale
+  in the tile, the coarser (the bulk of its reach) from the context; SSAO: below.
+- A single-resolution pass whose reach exceeds what is left of the budget reads the context for the part past the
+  overlap (shadows, illumination's rays).
 - When a frame tiles and some pass's reach exceeds the budget: render the whole frame once, uncropped, at the largest
   power-of-two fraction that fits the target (`2^−k`), keeping what the far reads need: depth (and its half/quarter
   levels), normals, and for illumination the shaded and colour inputs. Each tile binds it with its frame rect.
@@ -167,14 +190,7 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 
 - Reduced scales: powers of two, always, rounded down (step 3).
 - The whole render is the one-tile case: SSAO's coarse levels through the same pyramid (step 5).
-- Overlap budget: an eighth of the target; levels at or below the context's scale read the context (step 4).
+- Overlap budget: an eighth of the target; levels at or below the context's scale read the context (step 5, with the
+  context: until then three eighths).
 - Tolerance: at most 1 level for 99.9% of the pixels, a few at silhouettes, the same for the context's effects; the
   multi-resolution tradeoffs also judged by eye (step 1).
-
-## Seen in passing
-
-- `ImagePass` renders multi-sample without `forceOn`: in `temporal` mode the helper starts at sample `-2` and
-  `planTemporalMultiSample` returns at once; check whether the export forces `'on'`, else an image in temporal mode
-  draws nothing new.
-- `ImageTiles.reach` uses `resolutionScale` where the SSAO target uses `min(1, resolutionScale, 1/pixelRatio)`, and
-  outlines ignore the pixel ratio: both too short at pixel ratio > 2; both go with step 4.

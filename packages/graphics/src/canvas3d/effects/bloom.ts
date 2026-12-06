@@ -5,7 +5,15 @@
  */
 
 import { ValueCell } from '@molstar/core/util';
-import { BloomPass, DownShaderCode, LuminosityShaderCode, UpShaderCode } from '../passes/bloom.js';
+import {
+  BloomPass,
+  DownShaderCode,
+  getBloomLevelCount,
+  getBloomPixelReach,
+  getBloomReach,
+  LuminosityShaderCode,
+  UpShaderCode,
+} from '../passes/bloom.js';
 import type { ComposeProducer } from './compose.js';
 import { BloomParam, type BloomEffectProps, isBloomActive } from './params.js';
 
@@ -20,6 +28,13 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
   param: BloomParam,
   programs: [LuminosityShaderCode, DownShaderCode, UpShaderCode],
   isActive: (props, { scene }) => isBloomActive(scene, props),
+  // its chain's levels as the frame's height takes them (`BloomPass`: a tile draws the frame's)
+  reach: (props, { frameHeight }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const { levels, spread } = getBloomReach(p.reach, getBloomLevelCount(frameHeight), frameHeight);
+    return getBloomPixelReach(levels, spread);
+  },
   compositesBackground: true,
   create({ drawPass, emissive, placeholder, width, height }) {
     const bloom = new BloomPass(drawPass.targets, width, height);

@@ -1196,7 +1196,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                                | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                                                              |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels                            | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                                                      |
 | `struct.export.bad-crop`                 | invalid   | A crop is a box inside the frame, at least {minPx} px a side                          | `export.image` with a crop outside the frame or under `config.export.crop.minPx`                                                                                |
-| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                       | `export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`                                                |
+| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                       | `export.image` tiled with illumination on, or an effect reaching past a tile's overlap, and `config.export.tile.untileable`: `refuse`                           |
 | `struct.export.busy`                     | blocked   | An image is being exported                                                            | `export.image` while one runs and `config.export.queue`: `refuse`                                                                                               |
 | `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                                   | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                                                             |
 | `struct.export.no-hdr`                   | issue     | Saved as a standard JPEG: {reason}                                                    | `export.image` as JPEG HDR with nothing brighter than white, or on a device without half-float images                                                           |
@@ -2523,13 +2523,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
-  stitched; a gradient or image background spans the frame). The overlap is each effect's screen reach at the view's
-  camera (`ImageTiles.reach`: occlusion's sample radius projected at the nearest depth drawn plus its blur, unbounded
-  when multi-scale (its levels are chosen by their size on screen, up to frame heights), shadow's ray march, outline's
-  scale), at least `config.export.tile.overlapPx` (64), at most three eighths of the target. An effect that reaches
-  farther cannot tile at that zoom, nor can bloom (when it draws), depth of field and illumination: `untileable: 'off'`
-  turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the request
-  (`struct.export.untileable`). The grid is known when the frame resolves.
+  stitched; a gradient or image background spans the frame). The overlap is the effects' screen reach at the view's
+  camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels; the scene's
+  passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx` (64), at
+  most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something emissive). An
+  effect that reaches farther cannot tile at that zoom (multi-scale occlusion, its levels up to frame heights), nor can
+  illumination: `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`);
+  `refuse` fails the request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
   shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,
