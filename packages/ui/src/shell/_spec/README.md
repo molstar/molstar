@@ -526,7 +526,8 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   at is labelled where the content's own hover is.
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
-  band of a wrong shape refuses the layout (`validateLayout`).
+  band of a wrong shape refuses the layout (`validateLayout`); a stored size under one line is one line (`normalize`),
+  one past the cap draws at the cap.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):

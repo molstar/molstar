@@ -106,7 +106,8 @@ export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSo
         if (m !== mode || band.edge !== edge) continue;
         const ref = band.views[0];
         const content = src.content.get(ref) ?? def.region?.size ?? DefaultBandSize;
-        const size = Math.min(band.size ?? content, bandCap(edge, area, src.maxShare));
+        // one line at least, its cap at most (a stored size of any number: shell §2.1, Bands)
+        const size = Math.max(MinBandSize, Math.min(band.size ?? content, bandCap(edge, area, src.maxShare)));
         const { x, y, width, height } = within;
         const at = inset[edge];
         const mid = Math.max(0, height - inset.top - inset.bottom);

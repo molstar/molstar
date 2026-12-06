@@ -8,7 +8,7 @@
 // edge, and what is saved with the layout (edge, mode, kept size, folded).
 
 import { describe, expect, it } from 'vitest';
-import { bandOf, bandsOf, findGroup, validateLayout } from '../layout.js';
+import { bandOf, bandsOf, findGroup, MinBandSize, validateLayout } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { putBackMenu } from '../view-menu.js';
 
@@ -156,6 +156,24 @@ describe('saved with the layout', () => {
     expect(edges(t)).toEqual(['track@top', 'bar@right']);
     expect(t.bands.of('track')).toMatchObject({ size: 70, folded: true });
     expect(t.bands.modeOf('bar')).toBe('push');
+  });
+
+  it('a stored size of no use (negative, 0) is one line on restore; one past the cap draws at the cap', () => {
+    const s = shell();
+    s.place('track', 'band', 'top');
+    s.place('bar', 'band', 'right');
+    const saved = JSON.parse(JSON.stringify(s.save()));
+    const main = saved.root.kind === 'main' ? saved.root : saved.root.children.find((c: any) => c.kind === 'main');
+    main.bands[0] = { ...main.bands[0], size: -40 };
+    main.bands[1] = { ...main.bands[1], size: 0 };
+    const t = shell();
+    expect(t.restore(saved)).toBe(true);
+    expect(t.bands.of('track')?.size).toBe(MinBandSize);
+    expect(t.bands.of('bar')?.size).toBe(MinBandSize);
+    expect(t.bands.boxOf('track')?.size).toBe(MinBandSize);
+    main.bands[0] = { ...main.bands[0], size: 5000 };
+    expect(t.restore(saved)).toBe(true);
+    expect(t.bands.boxOf('track')?.size).toBe(t.bands.capOf('track'));
   });
 
   it('refuses a stored band of a wrong shape', () => {

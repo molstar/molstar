@@ -14,6 +14,7 @@ import {
   type LayoutNode,
   LayoutVersion,
   type MainNode,
+  MinBandSize,
   MinGroupSize,
   MinPaneSize,
   MinWindow,
@@ -147,7 +148,12 @@ export function normalize(layout: ShellLayout): ShellLayout {
     let out: BandNode[] | undefined;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
-      const one = b.views.length > 1 || b.fold ? { ...b, views: b.views.slice(0, 1), fold: undefined } : b;
+      // one view, no group fold, a kept size of one line at least (a stored one may be anything)
+      const small = b.size !== undefined && !(b.size >= MinBandSize);
+      const one =
+        b.views.length > 1 || b.fold || small
+          ? { ...b, views: b.views.slice(0, 1), fold: undefined, size: small ? MinBandSize : b.size }
+          : b;
       const k = group(one) as BandNode | undefined;
       if (k !== b && !out) out = list.slice(0, i);
       if (out && k) out.push(k);
