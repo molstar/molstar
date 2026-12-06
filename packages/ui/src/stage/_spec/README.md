@@ -70,7 +70,9 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **Corner stacks** (`CornerStack`): a corner's contributed parts (a legend, a folded band's button) after its own
   chrome (`own`), at most `max` (a value or a state, default 2: the app gives 1 while compact), the rest behind a ghost
   "N more" at the stack's end and back with "Fewer" (`StageLabels.more(n)`, `fewer`); a part's own `when` decides
-  whether it counts; a part is made when it shows and disposed when it goes; its `corner` puts its own chrome on the
+  whether it counts; a part is made when it shows and disposed when it goes (one keyed list: a change of the parts
+  around it keeps its view); "N more" and "Fewer" are one button while anything is left out, its label following (the
+  focus on it stays), and the stack does not stay open once nothing is left out; its `corner` puts its own chrome on the
   corner's edge (a bottom corner stacks upward). Why: a corner never covers the content, however many parts an app
   contributes.
 - **The relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it, a pane of
@@ -203,7 +205,11 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   free width) the view is one "View" menu (`view-menu`); compact (`StageModel.compact`), or where not even the ⋯ fits
   beside the tools and the view, the line is one menu (`one-menu`) whose face is the active tool's icon: the tools as a
   choice (the refused greyed), then the options' rows, then the view's rows. The chip never yields. The menus' rows are
-  built as a menu is about to open (the items' faces now), never while one is open.
+  built as a menu is about to open (the items' faces now), never while one is open. A fit swaps what shows, never
+  rebuilds it: every part (the tools, the options and their ⋯, the view's buttons and its menu, the one menu) stays
+  mounted, shown or hidden (and inert) in one write; a focus in a part that goes moves to what replaces it (the one
+  menu, the View menu, the tools), and the ⋯ keeps its button as its count changes. Why: a refit under the focus dropped
+  it on the page's body.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing
