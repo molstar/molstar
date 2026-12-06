@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { eachColumn } from './crowded.js';
 import {
   clampRect,
   findView,
@@ -182,21 +183,32 @@ export function clampRegion(l: ShellLayout, area: Area, prefer?: string): ShellL
 }
 
 /**
- * The docked sizes of the root row kept within the shell's width: their sum, the rail and the main area's least size
- * (`MinMainSize`) fit; the largest gives way first. What gave way is kept (`#wantedSizes`) and given back first as
- * the shell widens (shell §3.3, Splitters). Nothing while the width is not known.
+ * The docked sizes of the columns beside the main area kept within the shell's width (shell §3.3, Splitters): the
+ * columns on the path from the root to the main area (`eachColumn`: the side columns, a group beside the main area;
+ * folded too, so one unfolded fits), the rail and the main area's least size (`MinMainSize`) fit; the largest gives
+ * way first, to its least. What gave way is kept (`#wantedSizes`) and given back first as the shell widens. Nothing
+ * while the width is not known.
  */
-export function clampSizes(l: ShellLayout, width: number, wanted: Map<string, number>): ShellLayout {
+export function clampSizes(
+  l: ShellLayout,
+  width: number,
+  wanted: Map<string, number>,
+  groupShows: (g: GroupNode) => boolean,
+): ShellLayout {
   if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
   const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
-  const present = new Set(l.root.children.map((c) => c.id));
+  const sizedOf = (n: ShellLayout) => {
+    const out: (GroupNode | SplitNode)[] = [];
+    eachColumn(n, groupShows, (c) => {
+      if ((c.kind === 'group' || c.kind === 'split') && c.size !== undefined) out.push(c);
+    });
+    return out;
+  };
+  const present = new Set(sizedOf(l).map((c) => c.id));
   for (const id of [...wanted.keys()]) if (!present.has(id)) wanted.delete(id);
   let next = wanted.size ? setSizes(l, wanted) : l;
   for (let guard = 0; guard < 8; guard++) {
-    const root = next.root as SplitNode;
-    const sized = root.children.filter(
-      (c): c is GroupNode | SplitNode => (c.kind === 'group' || c.kind === 'split') && c.size !== undefined,
-    );
+    const sized = sizedOf(next);
     const total = sized.reduce((t, c) => t + (c.size ?? 0), 0);
     if (total <= room || !sized.length) break;
     const largest = sized.reduce((a, b) => ((b.size ?? 0) > (a.size ?? 0) ? b : a));
@@ -207,7 +219,6 @@ export function clampSizes(l: ShellLayout, width: number, wanted: Map<string, nu
     next = resizeNode(next, largest.id, to);
   }
   // a node back at its size has nothing more to get back
-  for (const c of (next.root as SplitNode).children)
-    if ((c.kind === 'group' || c.kind === 'split') && wanted.get(c.id) === c.size) wanted.delete(c.id);
+  for (const c of sizedOf(next)) if (wanted.get(c.id) === c.size) wanted.delete(c.id);
   return next;
 }

@@ -107,7 +107,12 @@ function headOf(c: LayoutNode | undefined, home: Home): GroupNode | undefined {
  * none of its groups is open (the right one not while the rail is hidden); the bottom unless every group that shows is
  * its folded head.
  */
-function containerShows(l: ShellLayout, c: LayoutNode, home: Home, groupShows: (g: GroupNode) => boolean): boolean {
+export function containerShows(
+  l: ShellLayout,
+  c: LayoutNode,
+  home: Home,
+  groupShows: (g: GroupNode) => boolean,
+): boolean {
   const head = headOf(c, home);
   if (home === 'bottom') return anyShownBut(c, head?.fold ? head : undefined, groupShows);
   if (home === 'right' && !l.rail) return false;
@@ -115,7 +120,7 @@ function containerShows(l: ShellLayout, c: LayoutNode, home: Home, groupShows: (
 }
 
 /** Whether a container has a group with a view that shows (its folded part draws buttons). */
-function anyShown(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
+export function anyShown(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
   return anyShownBut(n, undefined, groupShows);
 }
 

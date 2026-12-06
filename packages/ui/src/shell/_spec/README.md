@@ -30,7 +30,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `view-registry.ts`                    | `ViewRegistry`: views, sections, rail items, which are absent (§2)                                                                           |
 | `view-placement.ts`                   | `placeMissing`, `placeAtHome`, `newWindowRect`: where a view goes (§2, §2.1)                                                                 |
 | `region-sizes.ts`                     | pure functions on a layout: the region's and the docked sizes kept within the area, windows fitted, panes followed (§2.1, §3.3)              |
-| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took (§2.1, §3.3)                                                          |
+| `region-sizing.ts`                    | `RegionSizing`: resize, fit, the grid, the sizes a narrower shell took, the crowded rule's place (§2.1, §3.3)                                |
+| `crowded.ts`                          | `CrowdedRule`, `eachColumn`, `leastWidth`: the columns beside the main area and the side column that folds when they crowd it (§3.3)         |
 | `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size, the layout and the bands (§2.1, Docking) |
 | `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                             |
 | `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
@@ -789,11 +790,21 @@ keeps its state (a canvas is not rebuilt).
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a
-  narrower shell, or a stored size, gives way the same, and what gave way comes back as the shell widens (and is what
-  `save` writes); the person's resize is the size from then on. Why: a moment's narrow width (a page still laying out)
-  left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on its inner edge) is a
-  splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap (`bands.capOf`), the
-  kept size its band's; a double-click fits it again (`bands.fit`).
+  narrower shell, or a stored size, gives way the same (the columns on the path from the root to the main area: the side
+  columns and a group beside the main area, folded ones too, the largest first), and what gave way comes back as the
+  shell widens (and is what `save` writes); the person's resize is the size from then on. Why: a moment's narrow width
+  (a page still laying out) left a panel at its least size for good. **A band's resize bar** (`[data-band-resize]`, on
+  its inner edge) is a splitter of its own (§2.1, Bands): the same drag and arrows, from `MinBandSize` up to its cap
+  (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
+- **The crowded rule** (`crowded.ts`, in the one write path: `RegionSizing`): when even the least sizes of the columns
+  that take their size (`MinGroupSize` each, a folded left column its edge, the rail) leave the main area under
+  `MinMainSize`, the side column opened last folds, as the person's fold (its edge or the rail shows its views' buttons;
+  unfolded by hand only, never by a widening); one that opened in the same write is kept while another can fold (the
+  person unfolding a column while crowded folds the one opened before it), and a column that does not fold (a group
+  beside the main area) is passed for the next; one the app rested takes no room. Never while one column alone takes its
+  size (narrower is compact's, §3.7). The fold is part of the write that crowded: one undo step with the person's act
+  that caused it, none for a resize (`setWidth`). Why fold rather than squeeze: under its least a column cuts what it
+  shows, and under `MinMainSize` the content is no longer the centrepiece.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a

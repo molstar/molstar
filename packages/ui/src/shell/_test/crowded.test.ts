@@ -1,0 +1,125 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The crowded rule (shell §3.3), headless: at 800 px three columns beside the main area (the two side columns and a
+// group beside the main area) leave the content under `MinMainSize` at their least sizes, so the side column opened
+// last folds (the person's fold: its rail button or edge shows), one undo step when the person's act caused it, none
+// for a resize; widening back never unfolds it.
+
+import { describe, expect, it } from 'vitest';
+import { edgeOf, findView, MinMainSize, RailWidth, RightGroup, type ShellLayout } from '../layout.js';
+import { ShellModel, type ShellViewDef } from '../shell-model.js';
+
+const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
+  id,
+  title: id,
+  icon: 'box',
+  render: { mount: () => () => {} },
+  ...extra,
+});
+
+type Docking = 'beside' | 'over';
+
+/** Files at the left, then Notes at the right, opened in that order; Outline beside the main area (a third column). */
+function crowded(docking: Docking, width: number) {
+  const s = new ShellModel({ docking, moves: 'all' });
+  s.registerViews([
+    view('files', { home: 'left' }),
+    view('notes', { home: 'right' }),
+    view('outline', { home: 'left' }),
+    view('log', { home: 'bottom' }),
+  ]);
+  s.setWidth(width);
+  s.setArea(width - (docking === 'beside' ? RailWidth : 0), 600);
+  s.show('files');
+  s.show('notes');
+  s.show('log');
+  return s;
+}
+
+const third = (s: ShellModel) => s.move('outline', { kind: 'split', node: 'main', side: 'right' }, { by: 'person' });
+const foldOf = (l: ShellLayout, home: 'left' | 'right') => (edgeOf(l, home) as { fold?: { by: string } }).fold;
+const sizeOf = (l: ShellLayout, ref: string) => findView(l, ref)!.group.size ?? 0;
+/** The content's width: the shell less the rail and the columns that take their size (the right one folded). */
+const contentWidth = (s: ShellModel, width: number) => {
+  const l = s.layout.value;
+  const left = foldOf(l, 'left') ? 28 : sizeOf(l, 'files');
+  const right = foldOf(l, 'right') ? 0 : sizeOf(l, 'notes');
+  return width - RailWidth - left - right - sizeOf(l, 'outline');
+};
+
+describe('the crowded rule (800 px, three columns)', () => {
+  it.each(['beside', 'over'] as const)(
+    'the side column opened last folds, the content keeps its least (%s)',
+    (docking) => {
+      const s = crowded(docking, 800);
+      expect(third(s)).toBeUndefined();
+      const l = s.layout.value;
+      // Notes opened last: its column folds as the person's fold (into the rail); Files stays open
+      expect(foldOf(l, 'right')).toEqual({ by: 'person' });
+      expect(foldOf(l, 'left')).toBeUndefined();
+      expect(findView(l, 'outline')!.group.fold).toBeUndefined();
+      expect(contentWidth(s, 800)).toBeGreaterThanOrEqual(MinMainSize);
+      if (docking === 'over') expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+    },
+  );
+
+  it('the person’s act that crowded is one undo step with its fold', () => {
+    const s = crowded('over', 800);
+    const home = findView(s.layout.value, 'outline')!.group.id;
+    third(s);
+    expect(foldOf(s.layout.value, 'right')).toBeDefined();
+    expect(s.undoLayout()).toBe(true);
+    expect(findView(s.layout.value, 'outline')!.group.id).toBe(home);
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    expect(s.canUndoLayout.value).toBe(false);
+  });
+
+  it.each(['beside', 'over'] as const)(
+    'a resize to 800 folds with no undo step; back at 1440 it stays folded (%s)',
+    (docking) => {
+      const s = crowded(docking, 1440);
+      const home = findView(s.layout.value, 'outline')!.group.id;
+      third(s);
+      expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+      s.setWidth(800);
+      s.setArea(800 - (docking === 'beside' ? RailWidth : 0), 600);
+      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+      expect(contentWidth(s, 800)).toBeGreaterThanOrEqual(MinMainSize);
+      if (docking === 'over') expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+      s.setWidth(1440);
+      s.setArea(1440 - (docking === 'beside' ? RailWidth : 0), 900);
+      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+      // the resize made no step: one undo takes back the person's move, and nothing is left
+      expect(s.undoLayout()).toBe(true);
+      expect(findView(s.layout.value, 'outline')!.group.id).toBe(home);
+      expect(s.canUndoLayout.value).toBe(false);
+    },
+  );
+
+  it('unfolded by hand while crowded, the column stays open and the one opened before it folds', () => {
+    const s = crowded('over', 800);
+    third(s);
+    s.unfold(RightGroup, undefined, { by: 'person' });
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    expect(foldOf(s.layout.value, 'left')).toEqual({ by: 'person' });
+    expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+  });
+
+  it('a column the app rests is not folded by the rule; one column alone is never folded', () => {
+    const s = crowded('over', 800);
+    s.rest(RightGroup);
+    third(s);
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
+    expect(foldOf(s.layout.value, 'left')).toBeUndefined();
+    // a shell narrower than one column and the content: the column stays (compact's width, §3.7)
+    const one = new ShellModel({ docking: 'over', moves: 'all' });
+    one.registerViews([view('notes', { home: 'right' })]);
+    one.show('notes');
+    one.setWidth(400);
+    expect(foldOf(one.layout.value, 'right')).toBeUndefined();
+  });
+});
