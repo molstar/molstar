@@ -133,17 +133,19 @@ export class CrowdedRule {
     if (prev !== next && same) return { layout: next, changed: false };
     const before = prev === next ? -1 : openColumns(prev, groupShows);
     const open = openColumns(next, groupShows);
+    // opened in this write: open now and not in `prev`; the order seeded from the layout first (after a reset, the
+    // columns open before), the ones opened now last
     let fresh = 0;
     for (const side of Sides) {
       const at = this.#opened.indexOf(side);
       if (!(open & Bit[side])) {
         if (at >= 0) this.#opened.splice(at, 1);
-      } else if (at < 0 || (before >= 0 && !(before & Bit[side]))) {
+      } else if (before >= 0 && !(before & Bit[side])) {
+        fresh |= Bit[side];
         if (at >= 0) this.#opened.splice(at, 1);
-        this.#opened.push(side);
-        if (before >= 0) fresh |= Bit[side];
-      }
+      } else if (at < 0) this.#opened.push(side);
     }
+    for (const side of Sides) if (fresh & Bit[side]) this.#opened.push(side);
     let l = next;
     // the shell's folds: forgotten once someone else unfolded or refolded them; unfolded where there is room again
     for (const side of this.#squeezed) {

@@ -162,3 +162,20 @@ describe('the crowded rule is the desktop layout’s', () => {
     expect(foldOf(s.layout.value, 'right')).toBeUndefined();
   });
 });
+
+describe('the crowded rule after a layout replaced', () => {
+  it('an undo write keeps the column that opens in it; the one open before folds', () => {
+    const s = crowded('over', 1440);
+    third(s);
+    s.setWidth(800);
+    s.setArea(800, 600);
+    // the shell folded Notes' column (opened last); the person then closes Log: one step, kept with Notes open
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
+    s.close('log', { by: 'person' });
+    expect(s.undoLayout()).toBe(true);
+    // Notes' column opens in the undo's write: kept; Files', open before, folds (the shell's)
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    expect(foldOf(s.layout.value, 'left')).toEqual({ by: 'part' });
+    expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+  });
+});
