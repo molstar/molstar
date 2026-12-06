@@ -1,0 +1,80 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { Color } from '@molstar/core/util/color';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import {
+  BloomParams,
+  CasParams,
+  DofParams,
+  FxaaParams,
+  OutlineParams,
+  ShadowParams,
+  SmaaParams,
+  SsaoParams,
+} from '@molstar/graphics/canvas3d/passes/params';
+import { CartoonRepresentationProvider } from '@molstar/graphics/repr/structure/representation/cartoon';
+import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
+import type { PartialCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
+import { exampleStructure, structureRepr } from '../scenes/structure.js';
+
+// A tiled image equals the frame rendered whole, on every backend: the image of 256² rendered again as tiles of 128 a
+// side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. The effects whose reach passes
+// what a tile overlaps today (occlusion at its defaults, multi-scale) are not here: the WebGPU tiles test lists them
+
+const ssao = PD.getDefaultValues(SsaoParams);
+const bloom = PD.getDefaultValues(BloomParams);
+
+/** 1cbs as a cartoon in its molecular surface, half transparent */
+async function proteinScene({ graphics }: SceneContext) {
+  const structure = await exampleStructure('1cbs_updated.cif');
+  return [
+    await structureRepr(graphics, CartoonRepresentationProvider, structure, {}),
+    await structureRepr(
+      graphics,
+      MolecularSurfaceRepresentationProvider,
+      structure,
+      { alpha: 0.6 },
+      { name: 'uniform', params: { value: Color(0x88aaff) } },
+    ),
+  ];
+}
+
+function tiles(id: string, canvasProps: PartialCanvas3DProps = {}, extra?: Partial<VisualTestCase>): VisualTestCase {
+  return {
+    id: `tiles/${id}`,
+    canvasProps,
+    size: { width: 256, height: 256 },
+    tiled: { maxTargetSize: 128 },
+    scene: proteinScene,
+    ...extra,
+  };
+}
+
+const pp = (postprocessing: PartialCanvas3DProps['postprocessing']) => ({ postprocessing });
+
+export const TileCases: VisualTestCase[] = [
+  tiles('plain'),
+  tiles('orthographic', { camera: { mode: 'orthographic' } }),
+  // a small radius: its reach within the overlap; at half and a quarter of the resolution, the tiles on its grid
+  tiles('occlusion/small-radius', pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5 } } })),
+  tiles(
+    'occlusion/quarter-scale',
+    pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5, resolutionScale: 0.25 } } }),
+  ),
+  tiles('shadow', pp({ shadow: { name: 'on', params: { ...PD.getDefaultValues(ShadowParams), steps: 16 } } })),
+  tiles('outline', pp({ outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) } })),
+  tiles('fxaa', pp({ antialiasing: { name: 'fxaa', params: PD.getDefaultValues(FxaaParams) } })),
+  tiles('smaa', pp({ antialiasing: { name: 'smaa', params: PD.getDefaultValues(SmaaParams) } })),
+  tiles('sharpening', pp({ sharpening: { name: 'on', params: PD.getDefaultValues(CasParams) } })),
+  tiles('dof', pp({ dof: { name: 'on', params: PD.getDefaultValues(DofParams) } })),
+  // its chain's levels the frame's, its output (half-float) dithered at the frame's pixel
+  tiles('bloom', pp({ bloom: { name: 'on', params: { ...bloom, mode: 'luminosity', threshold: 0, reach: 0.02 } } })),
+  // the dither of a gradient, and the output step's in linear light, at the frame's pixel
+  tiles('gradient', pp({ background: { variant: { name: 'horizontalGradient', params: {} } } as never })),
+  tiles('linear-light', { renderer: { colorSpace: 'linear' } }),
+];

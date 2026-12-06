@@ -19,6 +19,7 @@ import { RendererCases } from './renderer.js';
 import { ShaderVariantCases } from './shader-variants.js';
 import { SphereRasterCases } from './sphere-raster.js';
 import { ThemeDataCases } from './theme-data.js';
+import { TileCases } from './tiles.js';
 import { TransparencyCases } from './transparency.js';
 
 export const AllCases: VisualTestCase[] = [
@@ -36,6 +37,7 @@ export const AllCases: VisualTestCase[] = [
   ...CompositionCases,
   ...ParticleCases,
   ...ColorSpaceCases,
+  ...TileCases,
 ];
 
 const ids = new Set<string>();

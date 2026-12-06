@@ -70,6 +70,14 @@ Measured on Dawn (`plugin/headless`, `webgpu-image-tiles.test.ts`: 1CBS at 240²
   lines and points, the ortho skybox, pixel ratio 1.5 and resolution scales below 1.
 - SMAA is not measured: its lookup textures are decoded images, Node has none (the visual tests cover it).
 
+On WebGL (and WebGPU again) in Chrome, the visual suite's `tiles/` cases (`tests/src/visual/cases/tiles.ts`): a case
+with `tiled` renders its image again in tiles (`maxTargetSize`) and fails past the same bar, or with a seam (more than 4
+pixels off on one row or column). 1CBS, a cartoon in a half-transparent surface, at 256² against tiles of 128: no
+effects (perspective, orthographic), occlusion at a small radius (full and a quarter of the resolution), shadows,
+outlines, FXAA, SMAA, sharpening, depth of field, bloom at a short reach, a gradient, linear light. All within it on
+WebGL2, WebGL1 and WebGPU; multi-scale occlusion fails it (a seam), as on Dawn. The headless WebGL harness is not
+written: headless-gl is WebGL1 only.
+
 ### 2. Frame coordinates
 
 The frame comes from `Camera.Crop` (`Camera.getFrame`); each pattern keeps its own y origin (the existing patterns

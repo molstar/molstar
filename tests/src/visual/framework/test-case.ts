@@ -83,6 +83,11 @@ export interface VisualTestCase {
   readonly imageScale?: number;
   /** Images an image pass renders before the capture, for what compiles for its target in the background */
   readonly imagePassRepeats?: number;
+  /**
+   * The image (`capture: 'image-pass'`) rendered again as tiles of at most `maxTargetSize` a side
+   * (`ImagePass.getPixels`): an error where the tiled image is not the whole one (`tiledImageErrors`)
+   */
+  readonly tiled?: { readonly maxTargetSize: number };
   /** Errors of the captured image itself, for what comparing with the reference cannot see (both alike wrong) */
   readonly checkImage?: (image: ImageData) => string[];
   /** Called once per backend; GPU resources are per context */

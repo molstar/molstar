@@ -432,6 +432,14 @@ export async function renderTest(
     const replayed = drawLists.replayed;
     const image = await imagePass.getImageData(SyncRuntimeContext, imageWidth, imageHeight);
     await context.graphics.waitForGpuCommandsComplete();
+    if (test.tiled) {
+      // a copy: an image's bytes are the pass's read buffer, which the next image reads into
+      const whole = new ImageData(new Uint8ClampedArray(image.data), image.width, image.height);
+      const tiled = await imagePass.getImageData(SyncRuntimeContext, imageWidth, imageHeight, undefined, test.tiled);
+      await context.graphics.waitForGpuCommandsComplete();
+      log.errors.push(...tiledImageErrors(whole, tiled));
+      image.data.set(whole.data);
+    }
     if (options.drawLists && drawLists.replayed === replayed)
       log.warnings.push('draw lists: the captured frame replayed nothing');
 
@@ -455,4 +463,38 @@ export async function renderTest(
     }
     canvas3d.commit(true);
   }
+}
+
+/**
+ * Where a tiled image is not the whole one (`VisualTestCase.tiled`): more than 0.1% of the pixels off by more than one
+ * level in a channel (a silhouette's coverage flips under a tile's projection: a few), or a seam (more than 4 of them
+ * on one row or column: a tile's edge)
+ */
+export function tiledImageErrors(whole: ImageData, tiled: ImageData): string[] {
+  const { width, height } = whole;
+  const a = whole.data;
+  const b = tiled.data;
+  const rows = new Uint32Array(height);
+  const cols = new Uint32Array(width);
+  let pixels = 0;
+  let max = 0;
+  for (let y = 0; y < height; ++y) {
+    for (let x = 0; x < width; ++x) {
+      const o = (y * width + x) * 4;
+      let d = 0;
+      for (let c = 0; c < 4; ++c) d = Math.max(d, Math.abs(a[o + c] - b[o + c]));
+      max = Math.max(max, d);
+      if (d > 1) {
+        ++pixels;
+        ++rows[y];
+        ++cols[x];
+      }
+    }
+  }
+  const line = Math.max(0, ...rows, ...cols);
+  const errors: string[] = [];
+  if (pixels > width * height * 0.001)
+    errors.push(`tiled: ${pixels} pixels more than a level off the whole image (max ${max})`);
+  if (line > 4) errors.push(`tiled: a seam, ${line} pixels off on one row or column`);
+  return errors;
 }
