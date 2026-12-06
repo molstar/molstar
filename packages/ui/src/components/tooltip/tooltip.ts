@@ -35,7 +35,7 @@ function groupOf(el: HTMLElement): Element | undefined {
  * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
  * long label, faded at its end), whole: wrapped, never cut by the tip's own one line; never over a native `title` the
- * element has. A titled element's own words (`data-tip-part` inside a `data-tip`: a toolbar button's caption) are said
+ * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside a `data-tip`: a toolbar button's caption) are said
  * whole with its title only while cut, never a word twice (`titleWithCut`: the title alone when it says them, else the
  * words, " · ", the title when it adds to them).
  * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted,
@@ -227,7 +227,11 @@ export function installTooltips(root: HTMLElement): () => void {
       // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
       if (target && !target.isConnected) hide();
       const el = tipOf(e);
-      if (!el || el === target) return;
+      if (!el) return;
+      // A native title from the pointer's target up to the anchor (a summary's in a cut header): the browser's tip, not
+      // a second one over it.
+      if (titledBetween(e.target as Element, el)) return hide();
+      if (el === target) return;
       // warm by where the pointer was before this move (entering the group from outside is not staying in it)
       show(el, handsOff(el), true);
     } finally {
@@ -274,6 +278,15 @@ export function installTooltips(root: HTMLElement): () => void {
  */
 function usable(el: HTMLElement | undefined): el is HTMLElement {
   return !!el && el.isConnected && (el.checkVisibility?.() ?? true) && !el.closest('[inert]');
+}
+
+/** Whether an element from `at` up to `anchor` (both included) has a native `title`. */
+function titledBetween(at: Element | null, anchor: HTMLElement): boolean {
+  for (let n = at; n; n = n.parentElement) {
+    if (n.hasAttribute('title')) return true;
+    if (n === anchor) return false;
+  }
+  return false;
 }
 
 /** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down: text that fits can read

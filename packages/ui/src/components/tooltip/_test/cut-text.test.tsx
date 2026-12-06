@@ -373,3 +373,23 @@ describe('a cut caption and its title never say a word twice (titleWithCut)', ()
     expect(shown()).toBe('Allow these hosts for this file, once: a.org, b.org');
   });
 });
+
+describe('never over a native title inside the anchor', () => {
+  it('a cut element whose child under the pointer has a title shows no tip of its own; elsewhere in it, it does', () => {
+    const host = mount(() => (
+      <span data-tip-overflow="">
+        Options <span title="Two changed: size, color">2 changed</span>
+      </span>
+    ));
+    const el = host.firstElementChild!;
+    const titled = el.querySelector('[title]')!;
+    box(el, 120, 80);
+    hover(titled);
+    expect(shown()).toBeUndefined();
+    hover(el);
+    expect(shown()).toBe('Options 2 changed');
+    // onto the titled child while shown: it ends
+    titled.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(shown()).toBeUndefined();
+  });
+});
