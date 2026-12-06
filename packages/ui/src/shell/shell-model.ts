@@ -111,7 +111,8 @@ export class ShellModel extends ShellPresentation {
   readonly placements: StagePlacements;
   /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
   readonly bands: ShellBands;
-  readonly changedViews = new ChangedViews(); // the views changed out of sight (`markChanged`, `changed-views.ts`)
+  /** The views changed out of sight (shell §3.2, `changed-views.ts`): `markChanged`'s, cleared when they show. */
+  readonly changedViews: ChangedViews;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -259,6 +260,12 @@ export class ShellModel extends ShellPresentation {
       this.#viewState.forget(ref);
     });
     this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
+    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.over.value === ref;
+    this.changedViews = new ChangedViews({
+      known: (ref) => !!this.view(ref),
+      here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || layered(ref)),
+      sources: [this.#layout, this.#views, this.card, this.page, this.modal, this.placements.over],
+    });
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */

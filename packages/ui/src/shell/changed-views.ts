@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRef } from './layout.js';
 
 const None: ReadonlySet<ViewRef> = new Set();
@@ -18,6 +18,16 @@ export class ChangedViews {
   readonly #changed = new State<ReadonlySet<ViewRef>>(None);
   readonly #shown = new Set<ViewRef>();
   readonly #marked = new Map<ViewRef, ReadonlyState<boolean>>();
+  readonly #host: ChangedViewsHost;
+
+  /**
+   * Follows `sources` (what decides whether a view is still there: the layout, the registered views, the layers): a
+   * mark whose view is no longer `here` is forgotten, so a view shown again later is not marked from before.
+   */
+  constructor(host: ChangedViewsHost) {
+    this.#host = host;
+    for (const source of host.sources) listen(source, () => this.#prune());
+  }
 
   /** The marked views. */
   get changed(): ReadonlyState<ReadonlySet<ViewRef>> {
@@ -31,10 +41,15 @@ export class ChangedViews {
     return s;
   }
 
-  /** Marks `ref`, unless it shows now or is marked already. */
+  /** Marks `ref`, unless it shows now, is marked already or is not there (an unknown view warned). */
   mark(ref: ViewRef): void {
     const c = this.#changed.value;
     if (this.#shown.has(ref) || c.has(ref)) return;
+    if (!this.#host.known(ref)) {
+      console.warn('markChanged: no view is registered under this ref; nothing is marked.', ref);
+      return;
+    }
+    if (!this.#host.here(ref)) return;
     this.#changed.set(new Set(c).add(ref));
   }
 
@@ -51,4 +66,26 @@ export class ChangedViews {
     next.delete(ref);
     this.#changed.set(next);
   }
+
+  #prune(): void {
+    const c = this.#changed.value;
+    if (c.size === 0) return;
+    let next: Set<ViewRef> | undefined;
+    for (const ref of c) {
+      if (this.#host.here(ref)) continue;
+      (next ??= new Set(c)).delete(ref);
+      this.#marked.delete(ref);
+    }
+    if (next) this.#changed.set(next);
+  }
+}
+
+/** What `ChangedViews` asks of the shell: whether a ref is a registered view, and whether it is still there. */
+export interface ChangedViewsHost {
+  /** Registered (its view's id). */
+  known(ref: ViewRef): boolean;
+  /** Registered, and in the layout, a layer or a placement over the content. */
+  here(ref: ViewRef): boolean;
+  /** What `here` reads: a change of any, the marks are checked again. */
+  readonly sources: readonly ReadonlyState<unknown>[];
 }

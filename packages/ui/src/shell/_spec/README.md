@@ -737,7 +737,9 @@ keeps its state (a canvas is not rebuilt).
   right of the view's rail button and of its tab, until the view shows; a view showing is never marked. Read in the
   button's and the tab's name (`labels.changed`: "Notes, changed"); a badge drawn over it. Whether a view shows is its
   body's activity (`ViewBodies`: in a frame that is shown and not paused), so a shell with no views drawn marks and
-  never clears. Why: a badge counts what the app counts; the mark only says "look here", and goes once looked at.
+  never clears. A mark goes with its view: unregistered, or out of the layout and every layer (an instance closed), it
+  is forgotten, so the view shown again is not marked from before; a ref that is not there is not marked (an unknown one
+  warned). Why: a badge counts what the app counts; the mark only says "look here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
