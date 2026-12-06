@@ -37,6 +37,14 @@ comments cite its sections (`tree §3`).
   the host's own where it gives `onPick` (it gets the event: Scene's second click unpicks after a wait); Mod+A and
   Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected goes on
   to the next rung (keys K2); a single pick's tree takes neither (below).
+- **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
+  moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only; so
+  what a focus sets off (the pane's focus and its window's raise, the tooltip's keyboard show of a cut row) runs once a
+  frame, and after the key: the tooltip's hide on a key no longer takes back the tip the key's own focus showed. A move
+  goes on from the row moved to; any other key lands it first and goes to that row (Enter picks the row moved to), Tab
+  lands it and moves on from it; a pointer press or a focus from elsewhere drops it. The tree uses roving `tabindex` (no
+  `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's, `hovered`). Why: a focus wrote the
+  panes' states and laid the tip out within the key, once a key, then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
   `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes

@@ -173,6 +173,8 @@ export function Tree<R>(props: TreeProps<R>) {
     scrollTo: (i) => list.handle.scrollToIndex(i),
     // Tab with no row active enters at the last member, else the first (tree §1)
     selected: () => lastOf(props.selection?.value.value),
+    // A key's move is one frame write (tree §1): what its focus sets off runs once a frame, after the key
+    inFrame: true,
   });
 
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).

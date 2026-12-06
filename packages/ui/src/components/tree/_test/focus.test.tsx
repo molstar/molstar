@@ -7,14 +7,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DomHost, domView, flush } from '../../../dom/index.js';
+import { FrameCounts } from '../../../dom/frame.js';
 import { type Mounted, microtasks, mountShell } from '../../../shell/_test/fixture.js';
 import { state } from '../../../state.js';
 import { Tree } from '../tree.js';
 
 // A row's focus (tree §1): a key moves the focus to the next row, and what follows a focus follows it: the pane it is
-// in is focused and active, its window raised. Frames are run by hand (a stub `DomHost.requestAnimationFrame`).
+// in is focused and active, its window raised, a row cut short says its whole text (the tooltip's keyboard show). A
+// key's move is one frame write: nothing is written before the frame, and a frame's moves land as one focus. Frames
+// are run by hand (a stub `DomHost.requestAnimationFrame`).
 
 interface Row {
   readonly id: string;
@@ -42,7 +45,7 @@ afterEach(() => {
 });
 
 /** A tree of `n` rows in a view `layers`, in a window; every row's label cut (its box narrower than its text). */
-async function mount(n = 30) {
+async function mount(n = 30, onPick?: (row: Row) => void) {
   const rows = state<readonly Row[]>(Array.from({ length: n }, (_, i) => ({ id: `r${i}` })));
   const def = {
     id: 'layers',
@@ -54,6 +57,7 @@ async function mount(n = 30) {
         rowKey={(r) => r.id}
         level={() => 0}
         aria-label="Layers"
+        onPick={onPick}
         render={(r) => ({ label: `Item ${r.id} with a label longer than its row` })}
       />
     )),
@@ -122,5 +126,103 @@ describe('a row’s focus', () => {
     expect(t.focused()).toBe('r29');
     await t.key('Home');
     expect(t.focused()).toBe('r0');
+  });
+
+  it('three keys before a frame write nothing until it; the frame lands one focus, on the last row moved to', async () => {
+    const t = await mount();
+    t.cut();
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    const writes: MutationRecord[] = [];
+    const seen = new MutationObserver((rs) => writes.push(...rs));
+    seen.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true });
+    onTestFinished(() => seen.disconnect());
+    let focusins = 0;
+    t.tree.addEventListener('focusin', () => focusins++);
+    const pane = vi.spyOn(t.shell, 'setPaneFocused');
+    const raise = vi.spyOn(t.shell, 'raise');
+    const asked = FrameCounts.requested;
+    for (let i = 0; i < 3; i++) {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      );
+      flush();
+    }
+    await microtasks();
+    writes.push(...seen.takeRecords());
+    // Before the frame: the focus where it was, no attribute or node written, nothing the focus sets off called
+    expect(t.focused()).toBe('r0');
+    expect(writes.filter((w) => w.target !== m!.root.querySelector('[role="tooltip"]'))).toEqual([]);
+    expect(focusins).toBe(0);
+    expect(pane).not.toHaveBeenCalled();
+    expect(FrameCounts.requested - asked).toBe(1);
+    expect(frames).toHaveLength(1);
+    await runFrames();
+    expect(t.focused()).toBe('r3');
+    expect(t.item('r3').tabIndex).toBe(0);
+    expect(t.item('r0').tabIndex).toBe(-1);
+    expect(focusins).toBe(1);
+    expect(pane).toHaveBeenCalledTimes(1);
+    expect(raise).toHaveBeenCalledTimes(1);
+    // A key back up goes from the row landed on
+    await t.key('ArrowUp');
+    expect(t.focused()).toBe('r2');
+  });
+
+  it('a row cut short says its whole text on a key’s focus, and keeps saying it after the key', async () => {
+    // jsdom matches no `:focus-visible`: the focused element is the keyboard's here
+    const matches = Element.prototype.matches;
+    Element.prototype.matches = function (this: Element, s: string) {
+      return s === ':focus-visible' ? this === document.activeElement : matches.call(this, s);
+    };
+    onTestFinished(() => {
+      Element.prototype.matches = matches;
+    });
+    const t = await mount();
+    t.cut();
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    await t.key('ArrowDown');
+    expect(t.tip()).toBe('Item r1 with a label longer than its row');
+    await t.key('ArrowDown');
+    expect(t.tip()).toBe('Item r2 with a label longer than its row');
+  });
+
+  it('a key other than a move acts on the row moved to; a press before the frame drops the move', async () => {
+    const picked: string[] = [];
+    const t = await mount(30, (r) => picked.push(r.id));
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    const send = (k: string) =>
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+      );
+    send('ArrowDown');
+    send('ArrowDown');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(enter);
+    flush();
+    // Enter lands the move at once and is the row moved to's (its pick), not the row the focus had not left
+    expect(t.focused()).toBe('r2');
+    expect(picked).toEqual(['r2']);
+    expect(enter.defaultPrevented).toBe(true);
+    await runFrames();
+    expect(t.focused()).toBe('r2');
+    // A move, then a press on another row before the frame: the press's row keeps the focus
+    send('ArrowDown');
+    t.item('r6').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    t.item('r6').focus();
+    flush();
+    await runFrames();
+    expect(t.focused()).toBe('r6');
+    // A move, then Tab before the frame: the move lands first (Tab goes on from the row moved to)
+    send('ArrowUp');
+    send('Tab');
+    expect(t.focused()).toBe('r5');
+    await runFrames();
+    expect(t.focused()).toBe('r5');
   });
 });

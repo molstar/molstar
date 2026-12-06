@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { cancelFrameCallback, requestFrameCallback } from './frame.js';
 import { DomHost } from './host.js';
 import { onCleanup } from './scope.js';
 import { on } from './scoped.js';
@@ -15,9 +16,15 @@ import { flush } from './watch.js';
 // row into view (`scrollTo`, which renders it) and focuses it. Focus roves: the active row has `tabindex="0"`, the
 // others `-1`; while the active row is not rendered (scrolled away), the tree itself is the tab stop and takes its
 // keys. A row's open state is its `aria-expanded`; its open/close button is its `[data-tree-toggle]`, its click target
-// `[data-tree-row]` (or `[data-tree-action]`).
+// `[data-tree-row]` (or `[data-tree-action]`). With `inFrame`, a key's move lands in the frame lane (dom §3): the row moved
+// to is focused in the next frame's tick, once for every move of that frame.
 
 const Item = '[role="treeitem"]';
+
+/** The keys that move the focus from row to row by the rows' model alone (no row's own state read). */
+const Moves = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+/** Keys that do nothing on their own: they wait for the key they modify. */
+const Modifiers = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 export interface TreeNavigationOptions<R> {
   /** The tree's shown rows, flattened (expanded-aware), as they are now. */
@@ -29,6 +36,13 @@ export interface TreeNavigationOptions<R> {
   scrollTo(index: number): void;
   /** The row Tab enters at when none was active yet (the picked one). */
   selected?(): string | undefined;
+  /**
+   * A key's move lands in the frame lane (dom §3): the row moved to is focused (made active, scrolled to) in the next
+   * frame's tick, the last of that frame's moves only, so what a focus sets off (the pane's focus and raise, a tooltip's
+   * keyboard show) runs once a frame, after the key's own handling. A later move goes on from the row moved to; any
+   * other key lands it first and goes to it; a pointer press or a focus from elsewhere drops it.
+   */
+  inFrame?: boolean;
 }
 
 /**
@@ -43,6 +57,13 @@ export class TreeNavigation<R> {
   /** The active row's index at its last move: where focus goes when its row leaves the list. */
   #index = 0;
   #parking = false;
+  /** The row a key moved to, not yet landed (`inFrame`), and its frame callback. */
+  #want: number | undefined;
+  #frame: number | undefined;
+  /** Landing now: the focus it moves is the move's own. */
+  #landing = false;
+  /** A key `#onKeyFirst` handled: the bubbling handler leaves it. */
+  #taken: KeyboardEvent | undefined;
 
   constructor(options: TreeNavigationOptions<R>) {
     this.#o = options;
@@ -59,8 +80,13 @@ export class TreeNavigation<R> {
     // Scoped (dom §6): detached while the tree's scope is paused, gone with it.
     on(el, 'keydown', this.#onKey);
     on(el, 'focusin', this.#onFocusIn);
+    if (this.#o.inFrame) {
+      on(el, 'keydown', this.#onKeyFirst, { capture: true });
+      on(el, 'pointerdown', this.#drop, { capture: true });
+    }
     this.#sync();
     onCleanup(() => {
+      this.#drop();
       this.#tree = undefined;
     });
   };
@@ -114,6 +140,63 @@ export class TreeNavigation<R> {
     this.#o.scrollTo(i);
     this.#focusActive();
   }
+
+  /** A key's move: focused now, or in the next frame's tick (`inFrame`), once for every move of that frame. */
+  #move(index: number): void {
+    if (!this.#o.inFrame) return this.focusIndex(index);
+    const n = this.#o.rows().length;
+    if (!n) return;
+    this.#want = Math.max(0, Math.min(n - 1, index));
+    this.#frame ??= requestFrameCallback(this.#land);
+  }
+
+  readonly #land = (): void => {
+    this.#frame = undefined;
+    const i = this.#want;
+    this.#want = undefined;
+    if (i === undefined) return;
+    this.#landing = true;
+    try {
+      this.focusIndex(i);
+    } finally {
+      this.#landing = false;
+    }
+  };
+
+  /** A move not landed yet is dropped (a pointer press, a focus from elsewhere, the tree gone). */
+  readonly #drop = (): void => {
+    this.#want = undefined;
+    if (this.#frame !== undefined) cancelFrameCallback(this.#frame);
+    this.#frame = undefined;
+  };
+
+  /**
+   * Before a key reaches its row (`inFrame`, capture): with a move not landed yet, a move goes on from the row moved to;
+   * any other key lands it now and goes to that row (a key acts on the row the person moved to, never on the one the
+   * focus has not left yet), Tab lands it and moves on from it.
+   */
+  readonly #onKeyFirst = (e: KeyboardEvent): void => {
+    const want = this.#want;
+    if (want === undefined || Modifiers.has(e.key)) return;
+    if (Moves.has(e.key)) {
+      e.preventDefault();
+      this.#taken = e;
+      const last = this.#o.rows().length - 1;
+      this.#move(e.key === 'ArrowDown' ? want + 1 : e.key === 'ArrowUp' ? want - 1 : e.key === 'Home' ? 0 : last);
+      return;
+    }
+    const from = e.target;
+    if (this.#frame !== undefined) cancelFrameCallback(this.#frame);
+    this.#land();
+    if (e.key === 'Tab') return;
+    const to = target(this.#active !== undefined ? this.#elements.get(this.#active) : undefined);
+    if (!to || to === from) return;
+    e.stopImmediatePropagation();
+    // The same key, sent to the row moved to (its handlers and the tree's read it as theirs).
+    const again = new KeyboardEvent(e.type, e);
+    to.dispatchEvent(again);
+    if (again.defaultPrevented) e.preventDefault();
+  };
 
   /** The last index first (the active row, where every arrow key starts), then its neighbors, then a scan. */
   #indexOf(key: string | undefined): number {
@@ -186,6 +269,8 @@ export class TreeNavigation<R> {
   }
 
   readonly #onFocusIn = (e: FocusEvent): void => {
+    // A focus from elsewhere (a press, a host's own) before a move landed: the move is dropped.
+    if (!this.#landing && !this.#parking) this.#drop();
     const tree = e.currentTarget as HTMLElement;
     if (e.target === tree) {
       // Tab into the tree with no active row on screen: the active row, else the picked one, else the first.
@@ -205,6 +290,10 @@ export class TreeNavigation<R> {
   };
 
   readonly #onKey = (e: KeyboardEvent): void => {
+    if (e === this.#taken) {
+      this.#taken = undefined;
+      return;
+    }
     // The rows' DOM as their state is now (a row's `aria-expanded` is read below; `watch` renders in a microtask).
     flush();
     const tree = e.currentTarget as HTMLElement;
@@ -221,7 +310,7 @@ export class TreeNavigation<R> {
       };
       if (e.key in to) {
         e.preventDefault();
-        this.focusIndex(to[e.key]);
+        this.#move(to[e.key]);
       }
       return;
     }
@@ -237,28 +326,27 @@ export class TreeNavigation<R> {
     let handled = true;
     switch (e.key) {
       case 'ArrowDown':
-        if (at + 1 < rows.length) this.focusIndex(at + 1);
+        if (at + 1 < rows.length) this.#move(at + 1);
         break;
       case 'ArrowUp':
-        if (at > 0) this.focusIndex(at - 1);
+        if (at > 0) this.#move(at - 1);
         break;
       case 'Home':
-        this.focusIndex(0);
+        this.#move(0);
         break;
       case 'End':
-        this.focusIndex(rows.length - 1);
+        this.#move(rows.length - 1);
         break;
       case 'ArrowRight':
         if (expanded === 'false') toggle?.click();
-        else if (expanded === 'true' && at + 1 < rows.length && this.#o.level(rows[at + 1]) > level)
-          this.focusIndex(at + 1);
+        else if (expanded === 'true' && at + 1 < rows.length && this.#o.level(rows[at + 1]) > level) this.#move(at + 1);
         break;
       case 'ArrowLeft':
         if (expanded === 'true') toggle?.click();
         else
           for (let i = at - 1; i >= 0; i--) {
             if (this.#o.level(rows[i]) < level) {
-              this.focusIndex(i);
+              this.#move(i);
               break;
             }
           }
