@@ -50,7 +50,10 @@ export const MixedKinds: StoryObj = {
     )),
 };
 
-/** One line on a narrow slot: the words cut first (whole on hover), the buttons never; ⋯ opens the selection's menu. */
+/**
+ * One line on a narrow slot, no actions: the words cut (whole on hover), the buttons never; ⋯ opens the selection's
+ * menu. (A bar with actions drops their words before its words cut: status §2.)
+ */
 export const Narrow: StoryObj = {
   render: () =>
     story(() => (

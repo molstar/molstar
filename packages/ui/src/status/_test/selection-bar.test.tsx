@@ -348,6 +348,94 @@ describe('SelectionBar', () => {
     }
   });
 
+  it('one line short of room: the actions drop their words first (icon only), the words with the count stay whole', async () => {
+    // the slot's ResizeObserver, called by hand (jsdom has none)
+    let resized: (() => void) | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: () => void) {
+          resized = fn;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const act = (id: string, label: string, icon?: 'palette' | 'eye-off'): CommandItem => ({
+      id,
+      label,
+      ...(icon ? { icon } : {}),
+      hint: `${label} the selection`,
+      run: () => {},
+    });
+    const actions = new State<readonly CommandItem[]>([
+      act('color', 'Color', 'palette'),
+      act('hide', 'Hide', 'eye-off'),
+      act('apply', 'Apply'),
+    ]);
+    const { host } = mount(() => (
+      <SelectionBar
+        count={new State(49)}
+        label={new State('49 residues')}
+        clear={() => {}}
+        actions={actions}
+        onMore={() => {}}
+      />
+    ));
+    const el = bar(host)!;
+    // a flex line laid out by hand: 8 px a character plus 16, an icon button 24; the words shrink, nothing else does
+    let width = 300;
+    const compact = () => el.hasAttribute('data-compact');
+    const button = (b: HTMLElement) => {
+      const words = b.textContent ?? '';
+      if (b.dataset.part === 'focus') return 0;
+      if (b.dataset.part === 'more' || !words) return 24;
+      return compact() && b.hasAttribute('data-has-icon') ? 24 : 24 + 8 * words.length;
+    };
+    const fixed = () => [...el.querySelectorAll<HTMLElement>(':scope > button')].reduce((w, b) => w + button(b), 0);
+    const text = el.querySelector<HTMLElement>('[data-part="focus"] span')!;
+    Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => width });
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => Math.max(width, fixed()) });
+    Object.defineProperty(text, 'scrollWidth', { configurable: true, get: () => 16 + 8 * text.textContent!.length });
+    Object.defineProperty(text, 'clientWidth', {
+      configurable: true,
+      get: () => Math.min(16 + 8 * text.textContent!.length, Math.max(0, width - fixed())),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    // the old order cut the words here ("49 re…": 104 px wanted, 68 left beside the actions' words)
+    expect(compact()).toBe(true);
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    const named = (n: string) => el.querySelector<HTMLElement>(`button[aria-label="${n}"]`)!;
+    // icon only: the label kept as its name and its tip; an action without an icon keeps its words
+    expect(named('Color').hasAttribute('data-has-icon')).toBe(true);
+    expect(named('Color').getAttribute('data-tip')).toBe('Color');
+    expect(named('Hide').getAttribute('data-tip')).toBe('Hide');
+    expect(named('Apply').hasAttribute('data-has-icon')).toBe(false);
+    // wider: the actions' words come back, their tip the hint again
+    width = 500;
+    resized?.();
+    await Promise.resolve();
+    flush();
+    expect(compact()).toBe(false);
+    expect(named('Color').getAttribute('data-tip')).toBe('Color the selection');
+    // the words would cut even icon only: still icon only, the words cut by their flex
+    width = 140;
+    resized?.();
+    await Promise.resolve();
+    flush();
+    expect(compact()).toBe(true);
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+  });
+
+  it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../selection-bar.module.css'), 'utf8');
+    expect(css).toMatch(/\.bar\[data-compact\] \.action\[data-has-icon\] \{[^}]*& \.label \{\s*display: none;/);
+    expect(css).toMatch(/\.more \{[^}]*flex: none;/);
+  });
+
   // B6: a story's hint promises only what it binds
   describe('the stories bind what their hints say', () => {
     /** A story drawn into the page (its root renders once connected). */

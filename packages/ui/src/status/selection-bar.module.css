@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* The selection bar (status §2): a raised surface as a chip's, one line a header high; its words cut first (an
-   ellipsis, whole on hover), then a Narrow to's; the ✕, the actions and ⋯ never shrink (shell's slots yield by
-   cutting, never by wrapping or overlapping). */
+/* The selection bar (status §2): a raised surface as a chip's, one line a header high; its actions drop their words
+   first (icon only, `data-compact`), then its words cut (an ellipsis, whole on hover), then a Narrow to's; the ✕ and ⋯
+   never shrink (shell's slots yield by cutting, never by wrapping or overlapping). */
 .bar {
   --msui-icon-size: var(--msui-icon-sm);
 
@@ -81,6 +81,25 @@
 
 .fixed {
   flex: none;
+}
+
+/* An action: its words in a span of their own, hidden while the bar is short of room (icon only, square as an icon
+   button: styles §4); an action without an icon keeps them. */
+.action {
+  justify-content: center;
+}
+
+.label {
+  display: contents;
+}
+
+.bar[data-compact] .action[data-has-icon] {
+  width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
+  padding: 0;
+
+  & .label {
+    display: none;
+  }
 }
 
 .text {

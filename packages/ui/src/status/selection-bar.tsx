@@ -14,6 +14,7 @@ import {
   DomHost,
   deepActiveElement,
   For,
+  observeResize,
   on,
   onCleanup,
   rovingFocus,
@@ -22,6 +23,7 @@ import {
   setText,
   watch,
 } from '../dom/index.js';
+import { state } from '../state.js';
 import { classes } from './_generated/selection-bar.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 
@@ -78,8 +80,8 @@ const BarItems = ':scope > button';
 
 /**
  * The selection bar (status §2), for a stage's `row` slot: the selection's words with its count (a press: `focus`), its
- * ✕, Narrow to per kind for a mixed set, the app's first actions, ⋯ for the selection's menu. One line: its words cut
- * first. A toolbar: one Tab stop, ← → (Home, End) between its buttons. Nothing is drawn while nothing is selected (the
+ * ✕, Narrow to per kind for a mixed set, the app's first actions, ⋯ for the selection's menu. One line: its actions
+ * drop their words first (icon only), then its words cut, then a Narrow to. A toolbar: one Tab stop, ← → (Home, End) between its buttons. Nothing is drawn while nothing is selected (the
  * stage's row then holds no bar).
  */
 export function SelectionBar(props: SelectionBarProps) {
@@ -118,6 +120,8 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;
   const actions = props.actions;
   const actionIds = actions ? derive(actions, (a) => a.map((x) => x.id), sameIds) : undefined;
+  // the actions icon only (status §2, One line): the first to yield, before the words that carry the count
+  const compact = state(false);
   const bar = (
     <div
       class={props.class ? `${classes.bar} ${props.class}` : classes.bar}
@@ -160,24 +164,34 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
         <For each={actionIds}>
           {(id) => {
             const item = derive(actions, (a) => a.find((x) => x.id === id));
-            return (
+            const label = derive(item, (a) => a?.label ?? '');
+            const el = (
               <Button
                 variant="ghost"
-                class={classes.fixed}
+                class={`${classes.fixed} ${classes.action}`}
                 // its icon follows the item as its label does (made once per id)
                 icon={<Show when={derive(item, (a) => a?.icon)}>{(name) => <Icon name={name} />}</Show>}
                 reason={derive(item, (a) => a?.disabled)}
+                // its name the label, also while icon only (its words hidden)
+                aria-label={label}
                 // its sentence read after its name (the reason while blocked, else the hint), the tip kept
                 aria-description={derive(item, (a) => a?.hint)}
-                title={derive(item, (a) => (a?.shortcut ? `${a.label} (${a.shortcut})` : a?.hint))}
+                // icon only, the tip says its label
+                title={derive([item, compact], (a, c) => {
+                  const keyed = a?.shortcut ? `${a.label} (${a.shortcut})` : undefined;
+                  return keyed ?? (c ? a?.label : a?.hint);
+                })}
                 onClick={() => {
                   const a = item.value;
                   if (a && !a.disabled) a.run();
                 }}
               >
-                {derive(item, (a) => a?.label ?? '')}
+                <span class={classes.label}>{label}</span>
               </Button>
-            );
+            ) as HTMLElement;
+            // only an action with an icon drops its words
+            watch([item], () => setAttr(el, 'data-has-icon', item.value?.icon ? '' : false));
+            return el;
           }}
         </For>
       ) : null}
@@ -201,6 +215,31 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
       ) : null}
     </div>
   ) as HTMLElement;
+  // One line (status §2): the actions keep their words while everything fits whole, else drop them (icon only); the
+  // words and a Narrow to then cut by their flex. Measured, not estimated: the words are the app's, the font the theme's.
+  const cut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
+  const fit = () => {
+    if (!bar.isConnected) return;
+    setAttr(bar, 'data-compact', false);
+    const whole = !cut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(cut);
+    setAttr(bar, 'data-compact', whole ? false : '');
+    compact.set(!whole);
+  };
+  let fitting = false;
+  const refit = () => {
+    if (fitting) return;
+    fitting = true;
+    DomHost.queueMicrotask(() => {
+      fitting = false;
+      fit();
+    });
+  };
+  // again when what it shows changes and when its slot's width does (the bar sizes to its content, its slot does not)
+  watch([words, ...(kinds ? [kinds] : []), ...(actions ? [actions] : [])], refit);
+  const resize = observeResize(undefined, refit);
+  DomHost.queueMicrotask(() => {
+    if (bar.parentElement) resize?.observe(bar.parentElement);
+  });
   // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping; a press that removes
   // its own button (a Narrow to that leaves one kind, an action gone) gives the focus to the next, else the previous
   let last: HTMLElement | undefined;

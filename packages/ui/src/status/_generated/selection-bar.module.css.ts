@@ -9,9 +9,11 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'action': 'msui-status-selection-bar-action',
   'bar': 'msui-status-selection-bar-bar',
   'count': 'msui-status-selection-bar-count',
   'fixed': 'msui-status-selection-bar-fixed',
+  'label': 'msui-status-selection-bar-label',
   'more': 'msui-status-selection-bar-more',
   'narrow': 'msui-status-selection-bar-narrow',
   'text': 'msui-status-selection-bar-text',
@@ -85,6 +87,23 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
 
 .msui-status-selection-bar-fixed {
   flex: none;
+}
+
+.msui-status-selection-bar-action {
+  justify-content: center;
+}
+
+.msui-status-selection-bar-label {
+  display: contents;
+}
+
+.msui-status-selection-bar-bar[data-compact] .msui-status-selection-bar-action[data-has-icon] {
+  width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
+  padding: 0;
+
+  & .msui-status-selection-bar-label {
+    display: none;
+  }
 }
 
 .msui-status-selection-bar-text {

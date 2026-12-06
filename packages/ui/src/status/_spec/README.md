@@ -104,10 +104,13 @@ right); the views are standalone.
   the stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action
   gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to
   the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and
-  the status keeps its line. **One line**: a raised surface a header high that never wraps; its words cut first (an
-  ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the ✕, the actions and
-  ⋯ never shrink. Why: the shell's slots yield by cutting, never by wrapping or overlapping, and the count and the
-  actions are what the person acts on.
+  the status keeps its line. **One line**: a raised surface a header high that never wraps; short of room, its actions
+  drop their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without
+  an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never
+  over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's
+  width, with the actions' words), again when what it shows or its slot's width changes. Why: the shell's slots yield by
+  cutting, never by wrapping or overlapping; the words carry the count ("49 residues" was cut to "49 re…" while Color,
+  Show as and Hide kept their labels), and an action's icon and tip still say what it does.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'
