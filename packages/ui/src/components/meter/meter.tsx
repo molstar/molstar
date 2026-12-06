@@ -14,18 +14,31 @@ import { classes } from './_generated/meter.module.css.js';
 export interface MeterProps {
   /** What it measures ("Memory", "Coverage"): shown muted at its start, and its accessible name. */
   label: string;
-  /** Where it is, between `min` and `max`; a state is followed in place. A value outside them fills to the end. */
+  /**
+   * Where it is, between `min` and `max`; a state is followed in place. A value outside them fills to that end and is
+   * read at it (`aria-valuenow` within the bounds), its words (`format`) saying the real value.
+   */
   value: MaybeReactive<number>;
-  /** Default 0. */
+  /** Default 0. With `max` the wrong way round, the two are taken in order. */
   min?: number;
-  /** Default 1. */
+  /** Default 1. Equal to `min`: an empty range, full from `min` on. */
   max?: number;
   /** The value in words, shown at its end and read (`aria-valuetext`); default the share in percent ("42%"). */
   format?: (value: number, min: number, max: number) => string;
   class?: string;
 }
 
-const percent = (value: number, min: number, max: number) => `${Math.round((100 * (value - min)) / (max - min || 1))}%`;
+/**
+ * Where `value` is between `min` and `max`, 0 to 1, clamped. An empty range (`min` equal to `max`) is full from `min` on;
+ * a value that is not a number is at `min`.
+ */
+export function meterShare(value: number, min: number, max: number): number {
+  if (Number.isNaN(value)) return 0;
+  if (max <= min) return value >= min ? 1 : 0;
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+const percent = (value: number, min: number, max: number) => `${Math.round(100 * meterShare(value, min, max))}%`;
 
 /**
  * A small meter (styles §10, small parts): its label muted, a bar 4px high (its track the sunken surface, its fill the
@@ -33,12 +46,14 @@ const percent = (value: number, min: number, max: number) => `${Math.round((100 
  * `aria-valuemax` and `aria-valuetext`, named by its label. Not a control: it takes no focus and no press.
  */
 export function Meter(props: MeterProps) {
-  const min = props.min ?? 0;
-  const max = props.max ?? 1;
+  // bounds given the wrong way round are taken in order (ARIA's min is never over its max)
+  const [min, max] = (props.min ?? 0) <= (props.max ?? 1) ? [props.min ?? 0, props.max ?? 1] : [props.max!, props.min!];
   const format = props.format ?? percent;
   const value = held(props.value, min);
   const id = uniqueId('msui-meter');
-  const share = derive(value, (v) => Math.min(1, Math.max(0, (v - min) / (max - min || 1))));
+  const share = derive(value, (v) => meterShare(v, min, max));
+  // ARIA's value stays within its bounds; the real value, past them, is in the words (`aria-valuetext`)
+  const now = derive(value, (v) => String(Number.isNaN(v) ? min : Math.min(max, Math.max(min, v))));
   const text = derive(value, (v) => format(v, min, max));
   return (
     <div
@@ -47,7 +62,7 @@ export function Meter(props: MeterProps) {
       aria-labelledby={id}
       aria-valuemin={String(min)}
       aria-valuemax={String(max)}
-      aria-valuenow={derive(value, String)}
+      aria-valuenow={now}
       aria-valuetext={text}
     >
       <span class={classes.label} id={id}>

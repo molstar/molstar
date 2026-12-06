@@ -62,12 +62,33 @@ describe('Meter', () => {
     ));
     expect(meter.getAttribute('aria-valuetext')).toBe('3 of 12');
     expect(fill.style.inlineSize).toBe('25%');
+    // past its bounds: read at the bound (ARIA's value never past its max), its words the real value
     value.set(15);
-    expect(meter.getAttribute('aria-valuenow')).toBe('15');
+    expect(meter.getAttribute('aria-valuenow')).toBe('12');
     expect(meter.getAttribute('aria-valuetext')).toBe('15 of 12');
     expect(fill.style.inlineSize).toBe('100%');
     value.set(-1);
+    expect(meter.getAttribute('aria-valuenow')).toBe('0');
     expect(fill.style.inlineSize).toBe('0%');
+    value.set(Number.NaN);
+    expect(meter.getAttribute('aria-valuenow')).toBe('0');
+    expect(fill.style.inlineSize).toBe('0%');
+  });
+
+  it('an empty range is full from its min on; bounds the wrong way round are taken in order', () => {
+    const value = new State(5);
+    const empty = mount(() => <Meter label="Done" value={value} min={5} max={5} />);
+    expect(empty.meter.getAttribute('aria-valuenow')).toBe('5');
+    expect(empty.meter.getAttribute('aria-valuetext')).toBe('100%');
+    expect(empty.fill.style.inlineSize).toBe('100%');
+    value.set(4);
+    expect(empty.meter.getAttribute('aria-valuenow')).toBe('5');
+    expect(empty.fill.style.inlineSize).toBe('0%');
+    const flipped = mount(() => <Meter label="Flipped" value={3} min={10} max={0} />);
+    expect(flipped.meter.getAttribute('aria-valuemin')).toBe('0');
+    expect(flipped.meter.getAttribute('aria-valuemax')).toBe('10');
+    expect(flipped.meter.getAttribute('aria-valuenow')).toBe('3');
+    expect(flipped.fill.style.inlineSize).toBe('30%');
   });
 
   it('draws a 4px bar: the track the sunken surface, the fill the accent', () => {
