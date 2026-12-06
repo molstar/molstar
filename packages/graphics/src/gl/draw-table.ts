@@ -321,6 +321,8 @@ export interface DrawTable {
    * (`Renderable.update`) after changes of a few of many (a hover); some may be free by now
    */
   takeChanged(): number[];
+  /** whether `takeChanged` has slots to give (dropped ones may be among them) */
+  readonly hasChanged: boolean;
   /**
    * the slot's object is updated outside `takeChanged` (`Scene.update` of given objects): not taken until its values
    * change again
@@ -589,6 +591,9 @@ export function createDrawTable(renderables: ReadonlyArray<GraphicsRenderable>):
     },
     get valuesEpoch() {
       return valuesEpoch;
+    },
+    get hasChanged() {
+      return changed.length > 0;
     },
     takeChanged() {
       const taken = changed;

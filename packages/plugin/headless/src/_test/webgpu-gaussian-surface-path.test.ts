@@ -12,7 +12,7 @@ import {
 } from '@molstar/graphics/repr/structure/visual/gaussian-surface-mesh';
 import type { Structure, Unit } from '@molstar/model/model/structure';
 import type { StorageBuffer } from '@molstar/graphics/gl/compute';
-import { readChunkedVertices } from '@molstar/graphics/gl/compute/marching-cubes/chunks';
+import { readArenaVertices } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { WebGPU } from './webgpu-module.js';
@@ -155,10 +155,18 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
           uGroupCount: { ref: { value: number } };
         };
         const table = values.sIsoTable.ref.value;
-        const count = new Uint32Array(await table.readAsync(0, 16))[3];
-        const chunks = { table, vertices: () => values.sIsoVertices.ref.value };
-        const { groups, vertexCount } = await readChunkedVertices(canvas.graphics.compute!, chunks, count);
+        // the surface's range of the arena's table buffer
+        const tableBase = (values as unknown as { uIsoTableBase: { ref: { value: number } } }).uIsoTableBase.ref.value;
+        const count = new Uint32Array(await table.readAsync(tableBase * 4, 16))[3];
+        const chunks = {
+          table,
+          tableBase,
+          vertices: () => values.sIsoVertices.ref.value,
+          triangles: () => values.isoIndices.ref.value as StorageBuffer,
+        };
+        const { groups, vertexCount, foreignSlots } = await readArenaVertices(canvas.graphics.compute!, chunks, count);
         expect(vertexCount).toBeGreaterThan(0);
+        expect(foreignSlots).toBe(0);
         let missing = 0;
         for (let i = 0; i < vertexCount; ++i) {
           // packed as group + 1, 0 for none
@@ -200,8 +208,8 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
         type: 'gaussian-surface',
         typeParams: { quality: 'custom', resolution: 1, tryUseGpu: true },
       });
-      // the large chain on the GPU (its own object), the small ones on the CPU (merged)
-      expect(await types()).toEqual(['mesh merged', 'mesh merged', 'texture-mesh']);
+      // the large chain on the GPU, the small ones on the CPU: each kind merged (the GPU surfaces by their arena)
+      expect(await types()).toEqual(['mesh merged', 'mesh merged', 'texture-mesh merged']);
       // on a fine grid the small chains are not small: recreated on the GPU
       await plugin
         .build()
@@ -210,7 +218,70 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
           old.type.params = { ...old.type.params, resolution: 0.5 };
         })
         .commit();
-      expect(await types()).toEqual(['texture-mesh', 'texture-mesh', 'texture-mesh']);
+      expect(await types()).toEqual(['texture-mesh merged', 'texture-mesh merged', 'texture-mesh merged']);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('draws the GPU wireframe with about the lines of the CPU wireframe, the WebGL-only path not for lines', {
+    tags: ['medium'],
+  }, async () => {
+    const plugin = await HeadlessPluginContext.create(
+      { webgpu: WebGPU.module! },
+      DefaultPluginSpec(),
+      { width: 16, height: 16 },
+      { backend: 'webgpu' },
+    );
+    try {
+      await plugin.init();
+      const data = await plugin.builders.data.rawData({ data: globulePdb(6000), label: 'globule' });
+      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      const model = await plugin.builders.structure.createModel(trajectory);
+      const structure = await plugin.builders.structure.createStructure(model);
+      const canvas = plugin.canvas3d!;
+      const props = { ...PD.getDefaultValues(GaussianSurfaceMeshParams), resolution: 1 };
+      const s = structure.data as Structure;
+      expect(getGaussianSurfaceGpuFallbackReason(s, props, canvas.graphics, 'lines')).toBeUndefined();
+      expect(
+        getGaussianSurfaceGpuFallbackReason(s, { ...props, floodfill: 'inside' }, canvas.graphics, 'lines'),
+      ).toMatch(/floodfill/);
+
+      /** the drawn vertices of the wireframe, 6 a line, and whether in the vertex arena */
+      const drawn = async (tryUseGpu: boolean) => {
+        const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
+          type: 'gaussian-surface',
+          typeParams: { quality: 'custom', resolution: 1, tryUseGpu, visuals: ['gaussian-surface-wireframe'] },
+        });
+        canvas.commit(true);
+        await canvas.graphics.resources.pending.whenReady();
+        const objects = canvas.getRenderObjects().filter((o) => o.type === 'lines');
+        expect(objects.length).toBe(1);
+        const values = objects[0].values as (typeof objects)[0]['values'] & {
+          dIsoArena: { ref: { value: boolean } };
+          sIsoTable: { ref: { value: StorageBuffer } };
+          drawCount: { ref: { value: number } };
+        };
+        const arena = values.dIsoArena.ref.value;
+        const count = arena
+          ? new Uint32Array(
+              await values.sIsoTable.ref.value.readAsync(
+                (values as unknown as { uIsoTableBase: { ref: { value: number } } }).uIsoTableBase.ref.value * 4,
+                16,
+              ),
+            )[3]
+          : values.drawCount.ref.value;
+        await plugin.build().delete(repr!).commit();
+        return { arena, count };
+      };
+      const gpu = await drawn(true);
+      const cpu = await drawn(false);
+      expect(gpu.arena).toBe(true);
+      expect(cpu.arena).toBe(false);
+      expect(cpu.count).toBeGreaterThan(0);
+      // the GPU density (fp16) and the CPU's: about the same lines
+      expect(Math.abs(gpu.count - cpu.count) / cpu.count).toBeLessThan(0.02);
+      expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
     } finally {
       plugin.dispose();
     }

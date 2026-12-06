@@ -12,13 +12,14 @@ import {
   getUnitConformationAndRadius,
   getStructureConformationAndRadius,
   CommonSurfaceParams,
-  ensureReasonableResolution,
+  getReasonableResolution,
 } from './common.js';
 import { computeBlobSurface, type BlobSurfaceData } from '@molstar/core/math/geometry/blob-surface';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import type { SizeTheme } from '@molstar/graphics/theme/size';
 import type { PositionData } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
+import type { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 
 export const BlobSurfaceCoreParams = {
   blobSize: PD.Numeric(
@@ -171,8 +172,53 @@ const BlobRadiusPerSize = 0.5;
  * finer/more detail (and more expensive); `1` disables the bias (pure feature-size model).
  */
 const BlobResolutionScale = 0.5;
-/** Hard ceiling on the adjusted resolution (also re-guarded by box size in `ensureReasonableResolution`). */
+/** Hard ceiling on the adjusted resolution (also re-guarded by box size in `getReasonableResolution`). */
 const BlobMaxResolution = 20;
+
+/** The grid's resolution of a blob surface of `box`: `resolution` adjusted to the blobs' size (`adjustResolution`) */
+export function getBlobSurfaceResolution(box: Box3D, props: BlobDensityProps) {
+  const { blobSize, blobMethod, blobShape, adjustResolution } = props;
+  // the resolution alone, not a copy of the props per unit (the NPC: 94 k units, 0.35 s)
+  const baseResolution = getReasonableResolution(box, props.resolution);
+  if (!adjustResolution) return baseResolution;
+
+  // The incoming resolution is calibrated to resolve atomic-scale features (radius
+  // ~`BlobReferenceRadius`). Blobs are much larger and smoother, so `adjustResolution` coarsens
+  // the grid to keep a roughly constant number of cells per blob feature instead of a needlessly
+  // fine (and expensive) atomic-scale grid.
+
+  // Characteristic radius of a blob feature; `blobSize -> 0` recovers the atomic reference
+  // radius (no coarsening), larger bins grow the feature linearly.
+  const broadRadius = BlobRadiusPerSize * blobSize + BlobReferenceRadius;
+  // Spherical-harmonics of degree `d` express angular detail down to ~`radius / (d/2)`
+  // relative to the ellipsoid's fixed quadratic (degree-2) boundary, so higher degrees
+  // resolve finer features and want a finer grid (less coarsening). Ellipsoid == degree 2.
+  const degree = blobShape.name === 'sphericalHarmonics' ? Math.max(2, blobShape.params.degree) : 2;
+  const featureRadius = broadRadius * (2 / degree);
+  // Grid binning can split a coherent cluster across a bin boundary into smaller fragments
+  // (slightly finer features); clustering merges them into rounder, slightly larger blobs.
+  // Minor secondary effect.
+  const methodFactor = blobMethod.name === 'grid' ? 0.9 : 1;
+  // Scale the atomic-calibrated resolution by the feature-size ratio (biased finer by
+  // `BlobResolutionScale`), but never go finer than the base resolution and never coarser
+  // than the hard cap.
+  return Math.min(
+    Math.max(
+      baseResolution * (featureRadius / BlobReferenceRadius) * methodFactor * BlobResolutionScale,
+      baseResolution,
+    ),
+    BlobMaxResolution,
+  );
+}
+
+/** The passes of the blobs' grouping: `clustering`'s iterations, `emeans`' epochs, none for `grid` */
+export function getBlobClusterIterations({ blobMethod }: BlobDensityProps) {
+  return blobMethod.name === 'clustering'
+    ? blobMethod.params.iterations
+    : blobMethod.name === 'emeans'
+      ? blobMethod.params.epochs
+      : 0;
+}
 
 async function getBlobDensityData(
   ctx: RuntimeContext,
@@ -181,49 +227,15 @@ async function getBlobDensityData(
   radius: (index: number) => number,
   props: BlobDensityProps,
 ): Promise<BlobDensityData> {
-  const { blobSize, blobMethod, blobShape, radiusOffset, smoothness, adjustResolution } = props;
-  const p = ensureReasonableResolution(boundary.box, props);
-
-  // The incoming `p.resolution` is calibrated to resolve atomic-scale features (radius
-  // ~`BlobReferenceRadius`). Blobs are much larger and smoother, so `adjustResolution` coarsens
-  // the grid to keep a roughly constant number of cells per blob feature instead of a needlessly
-  // fine (and expensive) atomic-scale grid.
-  let resolution = p.resolution;
-  if (adjustResolution) {
-    // Characteristic radius of a blob feature; `blobSize -> 0` recovers the atomic reference
-    // radius (no coarsening), larger bins grow the feature linearly.
-    const broadRadius = BlobRadiusPerSize * blobSize + BlobReferenceRadius;
-    // Spherical-harmonics of degree `d` express angular detail down to ~`radius / (d/2)`
-    // relative to the ellipsoid's fixed quadratic (degree-2) boundary, so higher degrees
-    // resolve finer features and want a finer grid (less coarsening). Ellipsoid == degree 2.
-    const degree = blobShape.name === 'sphericalHarmonics' ? Math.max(2, blobShape.params.degree) : 2;
-    const featureRadius = broadRadius * (2 / degree);
-    // Grid binning can split a coherent cluster across a bin boundary into smaller fragments
-    // (slightly finer features); clustering merges them into rounder, slightly larger blobs.
-    // Minor secondary effect.
-    const methodFactor = blobMethod.name === 'grid' ? 0.9 : 1;
-    // Scale the atomic-calibrated resolution by the feature-size ratio (biased finer by
-    // `BlobResolutionScale`), but never go finer than the base resolution and never coarser
-    // than the hard cap.
-    resolution = Math.min(
-      Math.max(p.resolution * (featureRadius / BlobReferenceRadius) * methodFactor * BlobResolutionScale, p.resolution),
-      BlobMaxResolution,
-    );
-  }
-
+  const { blobSize, blobMethod, blobShape, radiusOffset, smoothness } = props;
   return computeBlobSurface(ctx, position, boundary, radius, {
     blobSize,
     method: blobMethod.name,
-    clusterIterations:
-      blobMethod.name === 'clustering'
-        ? blobMethod.params.iterations
-        : blobMethod.name === 'emeans'
-          ? blobMethod.params.epochs
-          : 0,
+    clusterIterations: getBlobClusterIterations(props),
     shape: blobShape.name === 'sphericalHarmonics' ? 'sh' : 'ellipsoid',
     shDegree: blobShape.name === 'sphericalHarmonics' ? blobShape.params.degree : 0,
     shRegularization: blobShape.name === 'sphericalHarmonics' ? blobShape.params.regularization : 0,
-    resolution,
+    resolution: getBlobSurfaceResolution(boundary.box, props),
     radiusOffset,
     smoothness,
   });

@@ -67,6 +67,7 @@ describe.skipIf(!WebGPU.module)('marking fully transparent parts on WebGPU', () 
       // the frame after the commit's hold (the first waits while the pipelines compile, the buffer not drawn)
       await frame();
       const empty = await frame();
+      expect(empty[0]).toBe(255);
       const objects = canvas.getRenderObjects();
       expect(objects.length).toBe(1);
       canvas.mark(canvas.getLoci({ objectId: objects[0].id, instanceId: 0, groupId: 0 }), MarkerAction.Select);

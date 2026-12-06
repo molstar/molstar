@@ -55,6 +55,7 @@ import {
 import { StorageBufferSpec } from '../compute.js';
 import { createSphereResolveValues, SpheresSchema } from './spheres.js';
 import { MeshSchema } from './mesh.js';
+import { TextureMeshSchema } from './texture-mesh.js';
 import { CylindersSchema } from './cylinders.js';
 import { LinesSchema } from './lines.js';
 import { PointsSchema } from './points.js';
@@ -143,6 +144,12 @@ export const MergeRecordOptionalKeys = [
   'uSiteScale',
   'markerInstanceCounts',
   'markedInstanceCount',
+  // a surface in the vertex arena: its page table's first word in the arena's table buffer (the segment data's), the
+  // vertices of its table (its data's by vertex, `getDataVertexCount`), its draw arguments (the count read back: what
+  // its segment draws, `Merged.drawnCounts`)
+  'uIsoTableBase',
+  'uIsoVertexCapacity',
+  'drawIndirect',
 ] as const;
 
 /**
@@ -182,7 +189,7 @@ export function getMergeSegmentKeys(type: MergedType, values: MergeableValues): 
   return keys;
 }
 
-export const MergedTypes = ['spheres', 'mesh', 'cylinders', 'lines', 'points'] as const;
+export const MergedTypes = ['spheres', 'mesh', 'cylinders', 'lines', 'points', 'texture-mesh'] as const;
 
 /**
  * Vec4s per instance of merged instance data read by index (the WebGL2 `dInstanceData` texture): the transform's rows,
@@ -402,6 +409,11 @@ type MergedTypeDescriptor = {
   /** kind-specific textures to merge */
   readonly extraTextures: MergedTexSpec[];
   readonly vertexAttributes: VertexAttribute[];
+  /**
+   * a segment drawn from its first vertex 0 (`segments.drawBases` 0): its vertices fetched by a vertex index of its own
+   * (surfaces in the vertex arena, through their page tables), not taken from merged vertex buffers
+   */
+  readonly localVertexIndex?: boolean;
 };
 
 /**
@@ -484,11 +496,45 @@ const MergedTypeDescriptors: { [k in MergedType]: MergedTypeDescriptor } = {
     extraTextures: [{ tex: 'tPositionGroup', itemSize: 4, float: true, granularity: () => 'item' }],
     vertexAttributes: getVertexAttributes(PointsSchema),
   },
+  // surfaces in the vertex arena (`dIsoArena`, WebGPU): of one arena, its vertices and table buffer bound once, each
+  // segment's page table at its base (the segment data's, `segmentIsoTableBase`), its vertices fetched from 0
+  'texture-mesh': {
+    drawMode: 'triangles',
+    shaderCode: MeshShaderCode,
+    schema: TextureMeshSchema,
+    hasElements: false,
+    itemTexels: () => 0,
+    extraTextures: [],
+    vertexAttributes: getVertexAttributes(TextureMeshSchema),
+    localVertexIndex: true,
+  },
 };
+
+/**
+ * Lines in the vertex arena (`dIsoArena`, WebGPU: an isosurface's wireframe), as its texture meshes: of one arena, each
+ * segment's page table at its base, its lines drawn from vertex 0 (6 a line, unindexed), their ends fetched through
+ * its table; no data of their own (`tLine` empty)
+ */
+const ArenaLinesDescriptor: MergedTypeDescriptor = {
+  ...MergedTypeDescriptors.lines,
+  itemTexels: () => 0,
+  extraTextures: [],
+  localVertexIndex: true,
+};
+
+/** The descriptor of a merged object of `type` whose members are like `values` (lines of the vertex arena apart) */
+function getMergedTypeDescriptor(type: MergedType, values: MergeableValues): MergedTypeDescriptor {
+  return type === 'lines' && isArenaValues(values) ? ArenaLinesDescriptor : MergedTypeDescriptors[type];
+}
+
+/** Whether `values` are of a geometry in the vertex arena (`dIsoArena`) */
+function isArenaValues(values: MergeableValues | MergeRecord) {
+  return !!(values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
+}
 
 /** The keys of the records of a merged object of `type` with the shared values `shared` (`MergeRecord`) */
 export function getMergeRecordKeys(type: MergedType, shared: MergeableValues): string[] {
-  const { vertexAttributes, hasElements, extraTextures } = MergedTypeDescriptors[type];
+  const { vertexAttributes, hasElements, extraTextures } = getMergedTypeDescriptor(type, shared);
   const keys: string[] = [...MergeRecordKeys];
   for (const k of MergeRecordOptionalKeys) if (shared[k] !== undefined) keys.push(k);
   for (const { key } of vertexAttributes) keys.push(key);
@@ -531,6 +577,10 @@ export function getMergeKey(values: MergeableValues): string {
     // the color type: types of one define read their layer by another granularity (`object` and `instance`)
     const cells = [...keys.map((k) => values[k]), values.uInstanceGranularity, values.colorType, values.uLod];
     if (values.lodLevels) cells.push(values.lodLevels);
+    // a surface in the vertex arena: its arena (`getArenaKey`) read again where its vertices' buffer changed (grown, or
+    // the surface moved)
+    const isoVertices = (values as { sIsoVertices?: ValueCell<unknown> }).sIsoVertices;
+    if (isoVertices) cells.push(isoVertices);
     // the index of `uLod` (compared by its components), not looked up per cell: values have too many keys for fast reads
     const lod = keys.length + 2;
     cached = { keys, cells, lod, versions: cells.map(() => -1), seen: cells.map(() => undefined), key: '' };
@@ -558,6 +608,61 @@ export function getMergeKey(values: MergeableValues): string {
   if (changed) cached.key = intern(internedMergeKeys, computeMergeKey(values, cached.keys));
   return cached.key;
 }
+
+/**
+ * Whether `values` has the merge key of `shared` (`getMergeKey`), compared cell by cell, not as a string: a member's
+ * part found without its key (a new member's values are new, its key computed in full: the NPC's 94 k members, about
+ * 1 s and 1 GB of strings). The same rules as `computeMergeKey`: the same define keys and values, instance granularity,
+ * color type, `uLod` by its components, level ranges and the arena drawn from
+ */
+export function sharesMergeKey(values: MergeableValues, shared: MergeableValues, inherited = false): boolean {
+  // its define keys counted below by `for...in`, which also lists inherited ones: values whose prototype's cells are
+  // theirs (`inherited`: a merged member's over its visual's template) by them, others with a prototype (a record, its
+  // shared values its prototype) by the keys' strings
+  if (!inherited && Object.getPrototypeOf(values) !== Object.prototype) {
+    return getMergeKey(values) === getMergeKey(shared);
+  }
+  getMergeKey(shared);
+  const { keys, seen, lod } = mergeKeys.get(shared)!;
+  const v = values as unknown as { [k: string]: ValueCell<unknown> | undefined };
+  // the same define keys: those of `shared` with their values, and no other
+  for (let i = 0, il = keys.length; i < il; ++i) {
+    const cell = v[keys[i]];
+    if (!cell || cell.ref.value !== seen[i]) return false;
+  }
+  if (countDefineKeys(values, inherited) !== keys.length) return false;
+  if (values.uInstanceGranularity.ref.value !== seen[keys.length]) return false;
+  if (values.colorType.ref.value !== seen[keys.length + 1]) return false;
+  if (!Vec4.exactEquals(values.uLod.ref.value as Vec4, seen[lod] as Vec4)) return false;
+  if (getMergeLodKey(values.lodLevels) !== getMergeLodKey(shared.lodLevels)) return false;
+  const arena = (values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value;
+  return !arena || getArenaKey(values) === getArenaKey(shared);
+}
+
+/**
+ * The define keys of `values`, with its prototype's where `inherited` (one level: a member's values over its visual's
+ * template): the template's counted once (`templateDefineKeys`), the member's own by its own keys. A `for...in` over
+ * them was 6.5 µs a member against 0.2 µs over plain values (no cached key list with a prototype of properties)
+ */
+function countDefineKeys(values: object, inherited: boolean) {
+  let count = 0;
+  if (!inherited) {
+    for (const k in values) if (isDefineKey(k)) ++count;
+    return count;
+  }
+  const proto = Object.getPrototypeOf(values) as object;
+  let inProto = templateDefineKeys.get(proto);
+  if (!inProto) {
+    inProto = new Set(Object.keys(proto).filter(isDefineKey));
+    templateDefineKeys.set(proto, inProto);
+  }
+  count = inProto.size;
+  for (const k of Object.keys(values)) if (isDefineKey(k) && !inProto.has(k)) ++count;
+  return count;
+}
+
+/** A template's define keys (`countDefineKeys`): its cells are replaced, never its keys */
+const templateDefineKeys = new WeakMap<object, Set<string>>();
 
 /**
  * Equal merge keys as one string and equal define key lists as one array: kept per member (100k members, several
@@ -591,7 +696,23 @@ function computeMergeKey(values: MergeableValues, defineKeys: readonly string[])
   parts.push(`ct:${values.colorType.ref.value}`);
   parts.push(`uLod:${(values.uLod.ref.value as Vec4).join(',')}`);
   parts.push(getMergeLodKey(values.lodLevels));
+  if ((values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) parts.push(`arena:${getArenaKey(values)}`);
   return parts.join('|');
+}
+
+const arenaKeys = new WeakMap<object, number>();
+let nextArenaKey = 0;
+/**
+ * The vertex arena of a surface drawn from one (its geometry's `ArenaSurface`, held by `meta` as `arena`: read by its
+ * shape, `gl/` does not import the geometry layer), as a number: members of one arena merge (one buffer bound)
+ */
+function getArenaKey(values: MergeableValues | MergeRecord) {
+  const meta = (values as { meta?: ValueCell<unknown> }).meta?.ref.value as { arena?: { vertexArena?: object } };
+  const arena = meta?.arena?.vertexArena;
+  if (!arena) return -1;
+  let key = arenaKeys.get(arena);
+  if (key === undefined) arenaKeys.set(arena, (key = nextArenaKey++));
+  return key;
 }
 
 /**
@@ -639,6 +760,10 @@ export function canMergeValues(
 
   // a palette the theme's (its texture, domain and default shared values), looked up after `tColor`, read by segment
   const first = members[0];
+  // surfaces in the vertex arena merge as texture meshes, their wireframes as lines (of one arena: the merge key);
+  // texture meshes only so (WebGL's in textures don't)
+  const arena = isArenaValues(first);
+  if (arena ? type !== 'texture-mesh' && type !== 'lines' : type === 'texture-mesh') return false;
   const colorType = first.colorType.ref.value;
   const smoothed = gridColors && (colorType === 'volume' || colorType === 'volumeInstance');
   if (!smoothed && !SupportedColorTypes.includes(colorType)) return false;
@@ -729,6 +854,12 @@ export type Merged = {
    */
   readonly memberChanges: Uint32Array;
   /**
+   * per member the count its segment draws: its `drawCount` (the layout's), but a surface in the vertex arena's the
+   * count read back (`drawIndirect`, the upper bound until then: no new layout), none while in another arena than the
+   * object's (drawn from the object's buffers, until an update regroups it); a change advances `cullVersion`
+   */
+  readonly drawnCounts: readonly ValueCell<number>[];
+  /**
    * With a source: member `i`'s geometry is another (its cells filled from another target's): allocated again at the
    * arrays' ends at the next `sync`, the others' kept and not written again (not a new layout)
    */
@@ -776,6 +907,12 @@ interface MemberCells {
   /** spheres' quantized centers' origin and scale (`dSites`), in the segment data */
   readonly uSiteOrigin: Cell | undefined;
   readonly uSiteScale: Cell | undefined;
+  /** a surface's page table's base in its arena's table buffer (`dIsoArena`), in the segment data */
+  readonly uIsoTableBase: Cell | undefined;
+  /** the vertices a surface's table has pages for (`dIsoArena`): its data's vertices, see `getDataVertexCount` */
+  readonly uIsoVertexCapacity: Cell | undefined;
+  /** a surface's draw arguments (`dIsoArena`): its count read back, what its segment draws (`Merged.drawnCounts`) */
+  readonly drawIndirect: Cell | undefined;
   readonly elements: Cell | undefined;
 }
 
@@ -800,8 +937,26 @@ function getMemberCells(v: MergeRecord, hasElements: boolean): MemberCells {
     lodLevels: v.lodLevels,
     uSiteOrigin: (v as { uSiteOrigin?: Cell }).uSiteOrigin,
     uSiteScale: (v as { uSiteScale?: Cell }).uSiteScale,
+    uIsoTableBase: (v as { uIsoTableBase?: Cell }).uIsoTableBase,
+    uIsoVertexCapacity: (v as { uIsoVertexCapacity?: Cell }).uIsoVertexCapacity,
+    drawIndirect: (v as { drawIndirect?: Cell }).drawIndirect,
     elements: hasElements ? v.elements : undefined,
   };
+}
+
+/**
+ * The vertices of a member's data by vertex (`vertex`, `vertexInstance`): a surface in the arena's its table's capacity
+ * (`uIsoVertexCapacity`, its count on the GPU; `uVertexCount` its drawn indices), indexed by its index in the surface
+ * (`isoLocalIndex`); the vertex count otherwise
+ */
+function getDataVertexCount(v: MergeRecord): number {
+  const capacity = (v as { uIsoVertexCapacity?: ValueCell<number> }).uIsoVertexCapacity;
+  return capacity && isArenaValues(v) ? capacity.ref.value : v.uVertexCount.ref.value;
+}
+
+/** A member's page table's base in the arena's table buffer (`uIsoTableBase`), 0 without */
+function getIsoTableBase(v: MergeRecord) {
+  return ((v as { uIsoTableBase?: ValueCell<number> }).uIsoTableBase?.ref.value as number | undefined) ?? 0;
 }
 
 /** The versions of a member's sites' origin and scale (`MemberCells`), one number: -1 without */
@@ -825,6 +980,8 @@ function createMemberVersions() {
     hasReflection: -1,
     lodLevels: -1,
     sites: -1,
+    isoTableBase: -1,
+    drawIndirect: -1,
     elements: -1,
   };
 }
@@ -907,7 +1064,7 @@ export interface MergedSourceCounts {
  * (`pickMergeRecord` of them: a member not filled yet, a segment that draws nothing)
  */
 export function createEmptyMergeMember(type: MergedType, like: MergeableValues): MergeableValues {
-  const { vertexAttributes, hasElements } = MergedTypeDescriptors[type];
+  const { vertexAttributes, hasElements } = getMergedTypeDescriptor(type, like);
   const values: { [k: string]: ValueCell<any> } = {};
   for (const [k, cell] of Object.entries(like as unknown as { [k: string]: ValueCell<any> })) {
     values[k] = ValueCell.create(cell.ref.value);
@@ -950,7 +1107,7 @@ export function getSourceRecordFillKeys(
   shared: MergeableValues,
   sourceLayers: ReadonlySet<string>,
 ): string[] {
-  const { extraTextures } = MergedTypeDescriptors[type];
+  const { extraTextures } = getMergedTypeDescriptor(type, shared);
   const layers = new Map<string, MergedTexSpec>();
   for (const spec of [...extraTextures, ...BaseTexSpecs]) layers.set(spec.tex, spec);
   return getMergeRecordKeys(type, shared).filter((k) => {
@@ -990,7 +1147,7 @@ export function createMergedValues(
   source?: MergedInstanceSource,
   recordsVersion?: ValueCell<number>,
 ): Merged {
-  const descriptor = MergedTypeDescriptors[type];
+  const descriptor = getMergedTypeDescriptor(type, shared);
   const { hasElements, vertexAttributes } = descriptor;
   const n = members.length;
 
@@ -1064,6 +1221,8 @@ export function createMergedValues(
   if (hasElements) {
     own.elements = ValueCell.create(SegmentedArray.create(Uint32Array, []));
   }
+  // surfaces in the vertex arena: drawn per segment from the counts (`drawCount`), not with a member's draw arguments
+  if ('drawIndirect' in shared) own.drawIndirect = ValueCell.create(undefined);
   /** the layers the source holds (`MergedInstanceSource.layers`): its cells, not merged from the members */
   const sourced = new Set<string>();
   for (const spec of texSpecs) {
@@ -1117,9 +1276,9 @@ export function createMergedValues(
         return memberInstanceCount(i) * v.uGroupCount.ref.value * factor;
       case 'vertex':
         // the data vertices (`Geometry.getVertexCount`)
-        return v.uVertexCount.ref.value * factor;
+        return getDataVertexCount(v) * factor;
       case 'vertexInstance':
-        return memberInstanceCount(i) * v.uVertexCount.ref.value * factor;
+        return memberInstanceCount(i) * getDataVertexCount(v) * factor;
       case 'item':
         return descriptor.itemTexels(v) * factor;
       case 'table':
@@ -1198,6 +1357,43 @@ export function createMergedValues(
   const attributeVersions = new Int32Array(n * attrCount).fill(-1);
   const textureVersions = new Int32Array(n * texCount).fill(-1);
 
+  // surfaces in the vertex arena: each segment draws its count read back (`Merged.drawnCounts`), cells of their own;
+  // the others' their `drawCount`
+  const arenaDrawn = 'drawIndirect' in shared;
+  const drawnCounts: ValueCell<number>[] = arenaDrawn
+    ? members.map((v) => ValueCell.create(v.drawCount.ref.value as number))
+    : members.map((v) => v.drawCount as ValueCell<number>);
+  /** the arena the object draws from (its shared values' buffers) as the drawn counts were read for */
+  let drawnArena = -1;
+  /**
+   * the element offset of member i's range of its arena's triangles (`DrawIndirect.firstIndex`, in bytes); undefined
+   * for any other member (its draw arguments of none, or of lines)
+   */
+  function getArenaElementOffset(i: number) {
+    const args = memberCells[i].drawIndirect?.ref.value as { readonly firstIndex?: number } | undefined;
+    return args?.firstIndex !== undefined ? args.firstIndex * 4 : undefined;
+  }
+  /** member i's drawn count and the first index of its triangles read again (`drawnCounts`); whether either changed */
+  function updateDrawn(i: number) {
+    const c = memberCells[i];
+    const args = c.drawIndirect?.ref.value as { readonly count?: number } | undefined;
+    const count = getArenaKey(members[i]) === drawnArena ? (args?.count ?? c.drawCount.ref.value) : 0;
+    // drawn indexed by the arena's triangles from its range
+    const offset = getArenaElementOffset(i);
+    const offsetChanged = offset !== undefined && segments.elementOffsets[i] !== offset;
+    if (offset !== undefined) segments.elementOffsets[i] = offset;
+    if (drawnCounts[i].ref.value === count) return offsetChanged;
+    ValueCell.update(drawnCounts[i], count);
+    return true;
+  }
+  /** whether the object's arena is another (its shared values' surface moved): every member's drawn count read again */
+  function updateDrawnArena() {
+    const arena = getArenaKey(shared);
+    if (arena === drawnArena) return false;
+    drawnArena = arena;
+    return true;
+  }
+
   /** per member its instance, group, group span, vertex and draw counts: a change is a new layout */
   const layout = new Float64Array(n * 5).fill(-1);
   let layoutMergeKey = '';
@@ -1234,9 +1430,12 @@ export function createMergedValues(
     observedChanged.length = 0;
     const t = markerTexture >= 0 && texSpecs[markerTexture].granularity(shared) !== 'none' ? markerTexture : -1;
     for (let i = 0; i < n; ++i) {
+      const { uIsoTableBase: isoTableBase, drawIndirect } = memberCells[i];
       if (
         memberVersions[i].markerStatus !== memberCells[i].markerStatus.ref.version ||
-        (t >= 0 && textureVersions[i * texCount + t] !== textureCells[i * texCount + t].ref.version)
+        (t >= 0 && textureVersions[i * texCount + t] !== textureCells[i * texCount + t].ref.version) ||
+        (isoTableBase && memberVersions[i].isoTableBase !== isoTableBase.ref.version) ||
+        (arenaDrawn && drawIndirect && memberVersions[i].drawIndirect !== drawIndirect.ref.version)
       ) {
         observedChanged.push(i);
       }
@@ -1272,7 +1471,7 @@ export function createMergedValues(
       if (replaced.has(i) && layout[o] !== -1) {
         layout[o + 1] = c.uGroupCount.ref.value;
         layout[o + 2] = span;
-        layout[o + 3] = c.uVertexCount.ref.value;
+        layout[o + 3] = getDataVertexCount(members[i]);
         layout[o + 4] = c.drawCount.ref.value;
         continue;
       }
@@ -1280,13 +1479,13 @@ export function createMergedValues(
         layout[o] !== instanceCount ||
         layout[o + 1] !== c.uGroupCount.ref.value ||
         layout[o + 2] !== span ||
-        layout[o + 3] !== c.uVertexCount.ref.value ||
+        layout[o + 3] !== getDataVertexCount(members[i]) ||
         layout[o + 4] !== c.drawCount.ref.value
       ) {
         layout[o] = instanceCount;
         layout[o + 1] = c.uGroupCount.ref.value;
         layout[o + 2] = span;
-        layout[o + 3] = c.uVertexCount.ref.value;
+        layout[o + 3] = getDataVertexCount(members[i]);
         layout[o + 4] = c.drawCount.ref.value;
         changed = true;
       }
@@ -1688,11 +1887,21 @@ export function createMergedValues(
     array[o + 15] = (member as { uSiteScale?: ValueCell<number> }).uSiteScale?.ref.value ?? 1;
     // high and low 16 bits each, exact as floats (the offset may be negative: its high part floored)
     const offset = vertexInstanceOffsets[i];
-    const vertexCount = source ? 0 : member.uVertexCount.ref.value;
+    const vertexCount = source ? 0 : getDataVertexCount(member);
     array[o + 16] = Math.floor(offset / 65536);
     array[o + 17] = offset - Math.floor(offset / 65536) * 65536;
     array[o + 18] = Math.floor(vertexCount / 65536);
     array[o + 19] = vertexCount % 65536;
+    // a surface in the vertex arena: its page table's base in place of the strides (spheres' and points'), high and
+    // low 16 bits (`segmentIsoTableBase`), and its first vertex of the merged data by vertex (`segmentIsoVertexBase`)
+    if ((member as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) {
+      const base = getIsoTableBase(member);
+      array[o + 4] = Math.floor(base / 65536);
+      array[o + 5] = base % 65536;
+      const vertexBase = isoVertexBases[i];
+      array[o + 6] = Math.floor(vertexBase / 65536);
+      array[o + 7] = vertexBase % 65536;
+    }
   }
 
   /** per member its first entry of the merged size table (`siteType` sizes, `table` granularity), 0 otherwise */
@@ -1703,6 +1912,8 @@ export function createMergedValues(
    * the vertex count plus the vertex, of the merged instances and vertices)
    */
   const vertexInstanceOffsets = new Array<number>(n).fill(0);
+  /** per member its first vertex of the merged data by vertex (`vertex`: the members' data vertices in turn) */
+  const isoVertexBases = new Array<number>(n).fill(0);
   /** per member its first entry of the merged second color table (`dSiteColor` 'siteType'), 0 otherwise */
   const siteColorTableBases = new Array<number>(n).fill(0);
 
@@ -2019,18 +2230,24 @@ export function createMergedValues(
     let groupInstanceBase = 0;
     let groupBase = 0;
     let vertexInstanceBase = 0;
+    let vertexDataTotal = 0;
     for (let i = 0; i < n; ++i) {
       const v = members[i];
       const instanceCount = memberInstanceCount(i);
       const groupCount = v.uGroupCount.ref.value;
-      const vertexCount = v.uVertexCount.ref.value;
-      vertexInstanceOffsets[i] = vertexInstanceBase - instanceTotal * vertexCount - vertexTotal;
+      const vertexCount = getDataVertexCount(v);
+      // the vertex index the shader reads data by: the merged vertex, an arena surface's its index in the surface
+      const vertexBase = isArenaValues(v) ? 0 : vertexTotal;
+      vertexInstanceOffsets[i] = vertexInstanceBase - instanceTotal * vertexCount - vertexBase;
+      isoVertexBases[i] = vertexDataTotal;
+      vertexDataTotal += vertexCount;
       vertexInstanceBase += instanceCount * vertexCount;
       segments.instanceBases[i] = instanceTotal;
       segments.instanceCounts[i] = instanceCount;
       segments.vertexBases[i] = vertexTotal;
-      segments.drawBases[i] = drawTotal;
-      segments.elementOffsets[i] = drawTotal * 4;
+      segments.drawBases[i] = descriptor.localVertexIndex ? 0 : drawTotal;
+      // an arena surface's triangles: its range of its arena's, drawn indexed
+      segments.elementOffsets[i] = (arenaDrawn ? getArenaElementOffset(i) : undefined) ?? drawTotal * 4;
       segments.groupCounts[i] = groupCount;
       segments.groupInstanceOffsets[i] = groupInstanceBase - instanceTotal * groupCount;
       segments.groupBases[i] = groupBase;
@@ -2246,6 +2463,7 @@ export function createMergedValues(
 
   /** the versions of the members read (`readList`) as seen, their changes counted (`memberChanges`) */
   function snapshotAll() {
+    if (arenaDrawn) updateDrawnArena();
     for (let k = 0; k < readList.length; ++k) {
       const i = readList[k];
       memberChanges[i] += 1;
@@ -2264,6 +2482,11 @@ export function createMergedValues(
       mv.hasReflection = c.hasReflection.ref.version;
       mv.lodLevels = c.lodLevels ? c.lodLevels.ref.version : -1;
       mv.sites = getSitesVersion(c);
+      mv.isoTableBase = c.uIsoTableBase ? c.uIsoTableBase.ref.version : -1;
+      if (arenaDrawn) {
+        mv.drawIndirect = c.drawIndirect ? c.drawIndirect.ref.version : -1;
+        updateDrawn(i);
+      }
       for (let a = 0, o = i * attrCount; a < attrCount; ++a)
         attributeVersions[o + a] = attributeCells[o + a].ref.version;
       mv.elements = c.elements ? c.elements.ref.version : -1;
@@ -2328,6 +2551,16 @@ export function createMergedValues(
     let elementsChanged = false;
     let lodChanged = false;
     const attributesChanged = new Set<string>();
+    // the object's arena another: every member's drawn count read again, else those whose arguments changed
+    let drawnChanged = false;
+    if (arenaDrawn && updateDrawnArena()) {
+      for (let i = 0; i < n; ++i) {
+        if (updateDrawn(i)) {
+          memberChanges[i] += 1;
+          drawnChanged = true;
+        }
+      }
+    }
 
     for (let k = 0; k < readList.length; ++k) {
       const i = readList[k];
@@ -2379,9 +2612,22 @@ export function createMergedValues(
 
       const lodVersion = c.lodLevels ? c.lodLevels.ref.version : -1;
       const sitesVersion = getSitesVersion(c);
-      if (mv.lodLevels !== lodVersion || mv.sites !== sitesVersion) {
+      // a surface in the vertex arena extracted again (its table moved), without an update of the object
+      const isoTableBaseVersion = c.uIsoTableBase ? c.uIsoTableBase.ref.version : -1;
+      if (mv.lodLevels !== lodVersion || mv.sites !== sitesVersion || mv.isoTableBase !== isoTableBaseVersion) {
         writeSegmentLod(i, (own.tSegment.ref.value as DataArray<Float32Array>).array);
         lodChanged = true;
+      }
+      // a surface's count read back (or extracted again: the upper bound), or moved: its drawn count, no new layout
+      if (arenaDrawn) {
+        const drawIndirectVersion = c.drawIndirect ? c.drawIndirect.ref.version : -1;
+        if (mv.drawIndirect !== drawIndirectVersion || mv.isoTableBase !== isoTableBaseVersion) {
+          mv.drawIndirect = drawIndirectVersion;
+          if (updateDrawn(i)) {
+            memberChanges[i] += 1;
+            drawnChanged = true;
+          }
+        }
       }
       // what the culler reads of it (`Merged.memberChanges`)
       if (
@@ -2408,6 +2654,7 @@ export function createMergedValues(
       mv.hasReflection = hasReflection;
       mv.lodLevels = lodVersion;
       mv.sites = sitesVersion;
+      mv.isoTableBase = isoTableBaseVersion;
     }
 
     for (let t = 0; t < texSpecs.length; ++t) {
@@ -2463,7 +2710,9 @@ export function createMergedValues(
       ValueCell.update(markerVersion, markerVersion.ref.value + 1);
     }
     if (aggregatesChanged) updateAggregates();
-    if (instancesChanged || boundsChanged || lodChanged) ValueCell.update(cullVersion, cullVersion.ref.value + 1);
+    if (instancesChanged || boundsChanged || lodChanged || drawnChanged) {
+      ValueCell.update(cullVersion, cullVersion.ref.value + 1);
+    }
 
     for (let k = 0; k < readList.length; ++k) {
       const i = readList[k];
@@ -2482,6 +2731,14 @@ export function createMergedValues(
   for (let i = 0; i < n; ++i) {
     observed.push(memberCells[i].markerStatus);
     if (markerTexture >= 0) observed.push(textureCells[i * texCount + markerTexture]);
+    // a surface's table moved by an extraction after the commit (`ArenaSurface.rebind`): no update of the object
+    const isoTableBase = memberCells[i].uIsoTableBase;
+    if (isoTableBase && (members[i] as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) {
+      observed.push(isoTableBase);
+    }
+    // its count read back after the commit (`ArenaSurface.setDrawnCount`), or extracted again: its drawn count
+    const drawIndirect = memberCells[i].drawIndirect;
+    if (arenaDrawn && drawIndirect) observed.push(drawIndirect);
   }
 
   /** a source's member of another geometry: allocated again at the next sync */
@@ -2503,6 +2760,7 @@ export function createMergedValues(
     markerVersion,
     source,
     memberChanges,
+    drawnCounts,
     replaceGeometry,
   };
 }
@@ -2585,11 +2843,12 @@ export function MergedRenderable(
   transparency: Transparency,
   globals: GlobalDefines,
 ): Renderable<MergeableValues & SegmentValues> {
-  const descriptor = MergedTypeDescriptors[merged.type];
+  const descriptor = getMergedTypeDescriptor(merged.type, merged.values);
   const schema = getMergedRenderableSchema(merged.type);
   // the records written since the last sync (a layer set before a scene adds the object): synced first, the program's
-  // defines and the shared data then theirs
-  if (merged.recordsUnchanged && !merged.recordsUnchanged()) merged.sync();
+  // defines and the shared data then theirs; without an owner's version to tell (`recordsUnchanged`: the particle
+  // targets' merged objects) synced whatever
+  if (!merged.recordsUnchanged?.()) merged.sync();
   const members = merged.records;
   const renderValues: MergeableValues & SegmentValues & InternalValues & GlobalDefineValues = {
     ...merged.values,
@@ -2605,13 +2864,18 @@ export function MergedRenderable(
   const items = descriptor.shaderCode.itemIndices;
   // the largest segment's items: draws of items address theirs by their first vertex (`ItemIndexPattern`), the shared
   // indices then cover one segment's, not the merged geometry's
+  // surfaces in the vertex arena: drawn indexed by their arena's triangles (`isoIndices`); their lines unindexed (6 a
+  // line, not their pattern's shared indices)
+  const isoArena = isArenaValues(merged.values);
   const indexed =
     descriptor.hasElements ||
-    (isItemIndexing(items) &&
+    (isoArena && 'isoIndices' in merged.values) ||
+    (!isoArena &&
+      isItemIndexing(items) &&
       merged.values.drawCountMax.ref.value / items.pattern.length <= getMaxItemCount(ctx.resources.limits, items));
   // culled on the GPU where asked for and available (`merged-culler.ts`)
   const gpuCulling = !!(merged.values as { gpuCulling?: ValueCell<boolean> }).gpuCulling?.ref.value;
-  const itemPattern = !descriptor.hasElements && isItemIndexing(items) ? items : undefined;
+  const itemPattern = !descriptor.hasElements && !isoArena && isItemIndexing(items) ? items : undefined;
   const culler =
     gpuCulling && canCullOnGpu(ctx)
       ? merged.source?.paged
@@ -2848,7 +3112,8 @@ export function MergedRenderable(
   // The level of detail and the clip the object's (its shared values', of the merge key), not a member's
   const { uLod, dClipObjects, dClipping, clipObjects, dClipVariant } = merged.values;
   const memberCull: CullValues[] = members.map((v, i) => ({
-    drawCount: v.drawCount,
+    // what the segment draws: an arena surface's count read back (`Merged.drawnCounts`)
+    drawCount: merged.drawnCounts[i],
     instanceCount: pagedCountCells ? pagedCountCells[i] : v.instanceCount,
     uLod,
     instanceGrid: indexGrids[i],
@@ -3274,6 +3539,7 @@ export function MergedRenderable(
       // the records unwritten but observed cells (`Merged.recordsUnchanged`: a clip moved): synced as a mark, but the
       // CPU culling's lists culled again (their clip objects are the object's)
       const membersObserved = !!observedOnly || !!merged.recordsUnchanged?.();
+      const cullVersion = merged.cullVersion.ref.value;
       // none pending where only observed cells changed: a grid's change comes with a full update, which applied it
       if (!culler && !membersObserved) applyPendingGrids();
       const layoutChanged = merged.sync(membersObserved);
@@ -3284,7 +3550,11 @@ export function MergedRenderable(
       // the frame's GPU culling stands where what it culled is the same (e.g. markers changed: marking redrawn over the
       // frame with its camera); the CPU culling's lists where only observed cells changed (a mark: what they read moves
       // `cullVersion`, which their view's key holds)
-      if (culler ? layoutChanged || culler.dataVersion !== dataVersion : layoutChanged || !observedOnly) {
+      // the whole lists (`buildFullList`) again where what culling reads changed, observed too (a count read back)
+      const cullChanged = merged.cullVersion.ref.value !== cullVersion;
+      if (
+        culler ? layoutChanged || culler.dataVersion !== dataVersion : layoutChanged || !observedOnly || cullChanged
+      ) {
         gpuFrame = undefined;
         visibleSet.mode = ghostSet.mode = 'none';
       }

@@ -88,8 +88,8 @@
   (GPU surfaces: textures or arena chunks of the lost context) are dropped. Their visuals compute the geometry again:
   `Visual.foreignResourcesCheck` in `prepareUpdate` forces `createGeometry`. That is the one path today for geometry
   that has no CPU copy.
-- **Readback on demand exists for texture meshes only**: `GeometryUtils.prepare` and `GeometryRequest`
-  (`geometry-preparation.md`) for position iterators, and geo-export's own `readTextureData`.
+- **Readback on demand exists for texture meshes and arena lines only**: `GeometryUtils.prepare` and
+  `GeometryRequest` (`geometry-preparation.md`) for position iterators, and geo-export's own `readTextureData`.
 - **CPU readers after upload**:
   - bounding spheres (cached by a version hash, `mesh.ts`, `center-group.ts`) and shape group bounds;
   - the spheres' LOD and size-factor changes (`setPositionGroup` from `centerBuffer` and `groupBuffer`);
@@ -276,7 +276,7 @@
    on-demand default per kind and backend.
 4. Context loss and switches with released geometry (item 6). Tests: `renderer/context/release-restore` and
    `webgpu-recreate` with everything released, `pnpm test:viewer-smoke --switch` and `--fallback`. Item 11: geo-export's
-   `prism-viewer.test.ts` (1cbs from the headless plugin's render objects, no WebGL, written as GLB, STL, OBJ and USDZ)
+   `struct.test.ts` (1cbs from the Struct* plugin's render objects, no WebGL, written as GLB, STL, OBJ and USDZ)
    keeps passing through every step; a case with `geometryResidency: 'release'` set and no context added to it (two
    exports, the second recomputing).
 5. The setting (item 8) in the visual context, Canvas3D's prop and the plugin's and Prism's settings; Prism's canvas

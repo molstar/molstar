@@ -93,6 +93,11 @@ interface Scene extends Object3D {
    * a few of many objects, e.g. markers on hover), `keepBoundingSphere` as for `update`
    */
   updateChanged: (keepBoundingSphere: boolean) => void;
+  /**
+   * whether values of renderables changed since the last `update` of all or of the changed ones (`updateChanged`): e.g.
+   * a merged object's observed member cells, written after the commit (an arena surface's count read back)
+   */
+  readonly hasChanged: boolean;
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -495,6 +500,9 @@ namespace Scene {
         // only observed cells changed: a merged object's members read where theirs did
         for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
         updated(keepBoundingSphere);
+      },
+      get hasChanged() {
+        return renderablesTable.hasChanged;
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),

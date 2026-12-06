@@ -15,10 +15,28 @@ import { createWebGPUBackend } from '@molstar/graphics/gl/contexts/webgpu';
 import { isWebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { matchesAny } from '../visual/framework/test-case.js';
 import { ColorSmoothingCases } from './color-smoothing.js';
-import { type BenchmarkCase, BenchmarkEnv, type BenchmarkPath, type PathResult, runPath } from './framework.js';
+import {
+  type BenchmarkCase,
+  BenchmarkEnv,
+  type BenchmarkPath,
+  type PathResult,
+  releaseCaseResources,
+  runPath,
+} from './framework.js';
 import { GaussianSurfaceCases, GaussianSurfaceCutoffCases } from './gaussian-surface.js';
+import {
+  MolecularSurfaceCases,
+  MolecularSurfaceChainFrameCases,
+  MolecularSurfaceCutoffCases,
+  MolecularSurfaceFrameCases,
+  MolecularSurfaceWireframeCases,
+} from './molecular-surface.js';
 import { MarchingCubesCases } from './marching-cubes.js';
 import {
+  ArenaDrawCases,
+  ArenaSmoothColorCases,
+  NpcSurfaceCases,
+  BlobSurfaceCases,
   DrawTableCases,
   MergingCases,
   MergingMeshCases,
@@ -81,6 +99,7 @@ import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes'
 const AllCases: BenchmarkCase<any>[] = [
   ...MarchingCubesCases,
   ...GaussianSurfaceCases,
+  ...MolecularSurfaceCases,
   ...RepresentationCases,
   ...ColorSmoothingCases,
   ...RenderCases,
@@ -96,6 +115,14 @@ const OnDemandCases: BenchmarkCase<any>[] = [
   ...ParticleFrameCases,
   ...SphereRasterCases,
   ...GaussianSurfaceCutoffCases,
+  ...MolecularSurfaceCutoffCases,
+  ...MolecularSurfaceWireframeCases,
+  ...MolecularSurfaceChainFrameCases,
+  ...MolecularSurfaceFrameCases,
+  ...ArenaDrawCases,
+  ...ArenaSmoothColorCases,
+  ...NpcSurfaceCases,
+  ...BlobSurfaceCases,
   ...RenderBundleCases,
   ...PassCases,
   ...DrawTableCases,
@@ -157,6 +184,8 @@ const Backends = {
 type BenchmarkState = {
   done: boolean;
   info: { [k: string]: string };
+  /** the case and step running, for the script's progress (`setup`, or a path) */
+  current?: string;
   results: PathResult[];
   images?: { [id: string]: string };
   error?: string;
@@ -232,10 +261,15 @@ async function run() {
     if (casePaths.length === 0) continue;
     // yield between cases (CPU paths await nothing asynchronous)
     await new Promise((r) => setTimeout(r, 0));
+    state.current = `${c.id} setup`;
     const input = await c.setup();
     for (const path of casePaths) {
+      state.current = `${c.id} ${path}`;
       const result = await runPath(c, path, graphics, input, options);
-      if (path === casePaths[casePaths.length - 1]) disposeScene();
+      if (path === casePaths[casePaths.length - 1]) {
+        disposeScene();
+        releaseCaseResources();
+      }
       state.results.push(result);
       log(
         `${c.id} ${path}: ${result.status === 'ok' ? `median ${result.median!.toFixed(1)} ms` : `${result.status} ${result.reason}`}`,

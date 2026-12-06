@@ -22,9 +22,11 @@ import {
   type GlobalDefines,
   GlobalDefineSchema,
   AnimationSchema,
+  ValueSpec,
 } from './schema.js';
 import { ValueCell } from '@molstar/core/util';
 import { LinesShaderCode } from '../shader-code.js';
+import { StorageBufferSpec } from '../compute.js';
 
 export const LinesSchema = {
   ...BaseSchema,
@@ -38,6 +40,18 @@ export const LinesSchema = {
   dLineSizeAttenuation: DefineSpec('boolean'),
   uDoubleSided: UniformSpec('b', 'material'),
   dFlipSided: DefineSpec('boolean'),
+  /**
+   * the lines of an isosurface in pages of the vertex arena instead of `tLine` (WebGPU, `extractArenaIsosurface`
+   * `primitive` `lines`), drawn unindexed and indirectly (`drawIndirect`)
+   */
+  dIsoArena: DefineSpec('boolean'),
+  sIsoTable: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  /** the surface's table's first word in `sIsoTable` (the arena's table buffer) */
+  uIsoTableBase: UniformSpec('i'),
+  sIsoVertices: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  /** the arena's triangles: a line's ends in a triangle's slot, the surface's range from the table */
+  sIsoTriangles: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  meta: ValueSpec('unknown'),
 
   ...AnimationSchema,
 };
@@ -80,5 +94,14 @@ export function LinesRenderable(
     transparency,
   );
 
-  return createRenderable(renderItem, renderValues, state);
+  const renderable = createRenderable(renderItem, renderValues, state);
+  const getItemByteCount = renderable.getByteCount;
+  // with its pages of the shared vertex arena (see `extractArenaIsosurface`), known once read back
+  return Object.assign(renderable, {
+    getByteCount: () => {
+      // the geometry's arena surface (`ArenaSurface`, of the geometry layer: read by its shape)
+      const arena = (values.meta.ref.value as { arena?: { readonly byteCount?: number } } | undefined)?.arena;
+      return getItemByteCount() + (values.dIsoArena.ref.value ? (arena?.byteCount ?? 0) : 0);
+    },
+  });
 }

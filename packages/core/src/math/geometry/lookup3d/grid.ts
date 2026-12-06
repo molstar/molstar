@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Result, type Lookup3D } from './common.js';
@@ -240,15 +241,31 @@ function _build(state: BuildState): Grid3D {
 
 const MaxVolume = 2 ** 24;
 
-function build(data: PositionData, boundary: Boundary, cellSizeOrCount?: Vec3 | number) {
+/** The cells of a `GridLookup3D` (see `getGridLookup3DLayout`) */
+export interface GridLookup3DLayout {
+  /** the box the cells cover, from its min: the bounding box expanded by half an ångström */
+  readonly expandedBox: Box3D;
+  /** cells per axis; a cell's index is `(x * size[1] + y) * size[2] + z` */
+  readonly size: number[];
+  /** a cell's size per axis */
+  readonly delta: number[];
+}
+
+/**
+ * The cells `GridLookup3D` lays over `box` for `cellSizeOrCount` (a cell size, or the elements a cell is to hold on
+ * average of `elementCount`, 32 by default), their count capped at 2^24 (the cells then coarser): what bins elements
+ * as its buckets do without building one (a GPU binning, `GridLookup3D.buckets` its reference)
+ */
+export function getGridLookup3DLayout(
+  box: Box3D,
+  cellSizeOrCount: Vec3 | number | undefined,
+  elementCount: number,
+): GridLookup3DLayout {
   // need to expand the grid bounds to avoid rounding errors
-  const expandedBox = Box3D.expand(Box3D(), boundary.box, Vec3.create(0.5, 0.5, 0.5));
-  const { indices } = data;
+  const expandedBox = Box3D.expand(Box3D(), box, Vec3.create(0.5, 0.5, 0.5));
 
   const S = Box3D.size(Vec3(), expandedBox);
   let delta, size;
-
-  const elementCount = OrderedSet.size(indices);
 
   const cellCount = typeof cellSizeOrCount === 'number' ? cellSizeOrCount : 32;
   const cellSize = Array.isArray(cellSizeOrCount) && cellSizeOrCount;
@@ -275,6 +292,13 @@ function build(data: PositionData, boundary: Boundary, cellSizeOrCount?: Vec3 | 
     size = [Math.ceil(size[0] / f), Math.ceil(size[1] / f), Math.ceil(size[2] / f)];
     delta = [S[0] / size[0], S[1] / size[1], S[2] / size[2]];
   }
+  return { expandedBox, size, delta };
+}
+
+function build(data: PositionData, boundary: Boundary, cellSizeOrCount?: Vec3 | number) {
+  const { indices } = data;
+  const elementCount = OrderedSet.size(indices);
+  const { expandedBox, size, delta } = getGridLookup3DLayout(boundary.box, cellSizeOrCount, elementCount);
 
   const inputData: InputData = {
     x: data.x,

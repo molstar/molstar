@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { getTrilinearlyInterpolated } from '@molstar/graphics/geo/geometry/mesh/color-smoothing';
 import { computeLayerSampling, isComputeLayerSamplingSupported } from '@molstar/graphics/gl/compute/layer-sampling';
+import { extractArenaIsosurface } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { IsosurfaceTableHeader } from '@molstar/graphics/gl/compute/marching-cubes/page-size';
+import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
@@ -38,7 +41,7 @@ function createGrid() {
   return grid;
 }
 
-/** the texture's linear filter on texel `(x, y)` of the atlas (texel centers at `.5`, clamped to the edge) */
+/** the linear filter on texel `(x, y)` of the atlas (texel centers at `.5`, clamped to the edge) */
 function filter(grid: Uint8Array, x: number, y: number, c: number) {
   const fx = x - 0.5;
   const fy = y - 0.5;
@@ -78,6 +81,18 @@ function sampleReference(grid: Uint8Array, p: Vec3, c: number) {
   return (c0 * (1 - t) + c1 * t) * 255;
 }
 
+/** where the grid starts in its buffer, in words: a range of a larger buffer, as the smoothing's scratch gives */
+const GridOffset = 5;
+
+/** the grid in a storage buffer from word `GridOffset` (a word a texel, rgba8) */
+function createGridBuffer(compute: ComputeContext, grid: Uint8Array) {
+  const words = new Uint32Array(GridOffset + grid.length / 4).fill(0xffffffff);
+  words.set(new Uint32Array(grid.buffer, grid.byteOffset, grid.length / 4), GridOffset);
+  const buffer = compute.createBuffer(words.byteLength, 'test grid');
+  buffer.write(words);
+  return buffer;
+}
+
 const VertexCount = 37;
 const InstanceCount = 3;
 const Translations = [Vec3.create(0, 0, 0), Vec3.create(0.6, -0.4, 0.3), Vec3.create(-0.3, 0.5, 0.9)];
@@ -96,8 +111,7 @@ function createPositions() {
 function setup(graphics: GraphicsContext & { compute: NonNullable<GraphicsContext['compute']> }) {
   const { compute } = graphics;
   const grid = createGrid();
-  const texture = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'linear');
-  texture.load({ array: grid, width: TexWidth, height: TexHeight, filter: 'linear' });
+  const gridBuffer = createGridBuffer(compute, grid);
   const local = createPositions();
   // two vertices of another mesh before this one's, a matrix of another before its
   const positionData = new Float32Array((VertexCount + 2) * 3);
@@ -121,7 +135,7 @@ function setup(graphics: GraphicsContext & { compute: NonNullable<GraphicsContex
     transforms,
     instanceOffset: 1,
     reached,
-    grid: texture,
+    grid: { buffer: gridBuffer, offset: GridOffset },
     gridDim: GridDim,
     gridTexDim: Vec2.create(TexWidth, TexHeight),
     gridTransform: GridTransform,
@@ -171,8 +185,52 @@ function setup(graphics: GraphicsContext & { compute: NonNullable<GraphicsContex
     cpu,
     inTile,
     inGrid,
-    destroy: () => [positions, transforms, reached].forEach((b) => b.destroy()),
+    destroy: () => [positions, transforms, reached, gridBuffer].forEach((b) => b.destroy()),
   };
+}
+
+/** whether the trilinear cells of model position `p` are all in the grid: 0 read outside it */
+function inGridAt(p: Vec3) {
+  return [0, 1, 2].every((k) => {
+    const cell = (p[k] - GridMin[k]) * GridTransform[3];
+    return cell >= 0 && cell <= GridDim[k] - 1;
+  });
+}
+
+/** A density falling off from the grid center, `n` minus the distance: a sphere of radius `r` at iso value `n - r` */
+function sphereValues(n: number) {
+  const values = new Float32Array(n * n * n);
+  const c = (n - 1) / 2;
+  for (let z = 0; z < n; ++z) {
+    for (let y = 0; y < n; ++y) {
+      for (let x = 0; x < n; ++x) values[x + y * n + z * n * n] = n - Math.hypot(x - c, y - c, z - c);
+    }
+  }
+  return values;
+}
+
+/**
+ * The positions of an arena surface's vertices by their index in the surface (its pages in its table's order), decoded
+ * on the CPU as `iso_vertex_wgsl` decodes them; its table's header
+ */
+async function readLocalPositions(
+  table: StorageBuffer,
+  tableBase: number,
+  vertices: StorageBuffer,
+): Promise<{ positions: Float32Array; header: Uint32Array }> {
+  const header = new Uint32Array(await table.readAsync(tableBase * 4, IsosurfaceTableHeader * 4));
+  const [count, pages] = [header[0], header[1]];
+  const shift = header[13];
+  const box = new Float32Array(header.buffer, 16, 6);
+  const ids = new Uint32Array(await table.readAsync((tableBase + IsosurfaceTableHeader) * 4, pages * 4));
+  const words = new Uint32Array(await vertices.readAsync());
+  const positions = new Float32Array(count * 3);
+  for (let v = 0; v < count; ++v) {
+    const slot = (ids[v >>> shift] << shift) | (v & ((1 << shift) - 1));
+    const q = [words[slot * 3] & 0xffff, words[slot * 3] >>> 16, words[slot * 3 + 1] & 0xffff];
+    for (let k = 0; k < 3; ++k) positions[v * 3 + k] = box[k] + q[k] * box[3 + k];
+  }
+  return { positions, header };
 }
 
 /** the largest difference to the reference: the filter's weights of the hardware's precision, the bytes rounded */
@@ -250,8 +308,7 @@ describe.skipIf(!WebGPU.module)('layer sampling per vertex and instance (WebGPU 
       if (!isComputeLayerSamplingSupported(graphics)) throw new Error('expected layer sampling support');
       const { compute } = graphics;
       const grid = createGrid();
-      const texture = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'linear');
-      texture.load({ array: grid, width: TexWidth, height: TexHeight, filter: 'linear' });
+      const gridBuffer = createGridBuffer(compute, grid);
       const local = createPositions();
       const positions = compute.createBuffer(local.byteLength, 'test positions');
       positions.write(local);
@@ -270,7 +327,7 @@ describe.skipIf(!WebGPU.module)('layer sampling per vertex and instance (WebGPU 
           transforms,
           instanceOffset: 0,
           reached,
-          grid: texture,
+          grid: { buffer: gridBuffer, offset: GridOffset },
           gridDim: GridDim,
           gridTexDim: Vec2.create(TexWidth, TexHeight),
           gridTransform: GridTransform,
@@ -307,8 +364,102 @@ describe.skipIf(!WebGPU.module)('layer sampling per vertex and instance (WebGPU 
       expect(refMax).toBeLessThanOrEqual(Tolerance);
       expect(cpuMax).toBeLessThanOrEqual(Tolerance);
       expect(bytes.some((b) => b > 0)).toBe(true);
-      for (const b of [positions, transforms, reached, out]) b.destroy();
-      texture.destroy();
+      for (const b of [positions, transforms, reached, out, gridBuffer]) b.destroy();
+    } finally {
+      plugin.dispose();
+    }
+  }, 60_000);
+
+  it("samples an arena surface's vertices by their index in the surface, those past its count zero", async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 }, { own: true });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics;
+      if (!isComputeLayerSamplingSupported(graphics)) throw new Error('expected layer sampling support');
+      const { compute } = graphics;
+      // a sphere over several pages
+      const n = 48;
+      const values = sphereValues(n);
+      const volume = compute.createBuffer(values.byteLength, 'test volume');
+      volume.write(values);
+      const input = { kind: 'buffer', volume, strides: Vec3.create(1, n, n * n) } as const;
+      const dim = Vec3.create(n, n, n);
+      const { surface, count } = await extractArenaIsosurface(compute, input, dim, n - 20, Mat4.identity(), false);
+      const state = await count;
+      expect(state.missingPages).toBe(0);
+      const vertices = surface.arena.vertices.ref.value;
+      const { positions: local, header } = await readLocalPositions(surface.table, surface.tableBase, vertices);
+      expect(header[0]).toBe(state.vertices);
+      expect(header[1]).toBeGreaterThanOrEqual(2);
+      // an upper bound: the vertices of its pages and one page more
+      const vertexCount = (header[1] + 1) << header[13];
+
+      const grid = createGrid();
+      const gridBuffer = createGridBuffer(compute, grid);
+      // two instances, the sphere scaled into the grid (its center at the grid's), the second shifted
+      const center = (n - 1) / 2;
+      const instances = [Vec3.create(1.25, -0.5, 2.4), Vec3.create(1.45, -0.4, 2.3)].map((at) =>
+        Mat4.mul(
+          Mat4(),
+          Mat4.fromTranslation(Mat4(), at),
+          Mat4.mul(
+            Mat4(),
+            Mat4.fromScaling(Mat4(), Vec3.create(0.07, 0.07, 0.07)),
+            Mat4.fromTranslation(Mat4(), Vec3.create(-center, -center, -center)),
+          ),
+        ),
+      );
+      const matrices = new Float32Array(32);
+      instances.forEach((m, i) => Mat4.toArray(m, matrices, i * 16));
+      const transforms = compute.createBuffer(matrices.byteLength, 'test transforms');
+      transforms.write(matrices);
+      const reached = compute.createBuffer(8, 'test reached');
+      reached.write(new Uint32Array([1, 1]));
+      const elements = vertexCount * 2;
+      const out = compute.createBuffer(elements * 4, 'test rgba8');
+      // what the kernel must overwrite: the elements past the count zero
+      out.write(new Uint32Array(elements).fill(0xffffffff));
+      computeLayerSampling(
+        compute,
+        {
+          arena: { table: surface.table, tableBase: surface.tableBase, vertices },
+          vertexCount,
+          instanceCount: 2,
+          transforms,
+          instanceOffset: 0,
+          reached,
+          grid: { buffer: gridBuffer, offset: GridOffset },
+          gridDim: GridDim,
+          gridTexDim: Vec2.create(TexWidth, TexHeight),
+          gridTransform: GridTransform,
+          itemSize: 4,
+        },
+        out,
+        0,
+      );
+      const bytes = new Uint8Array(await out.readAsync());
+      let max = 0;
+      let sampled = 0;
+      let pastCount = 0;
+      const p = Vec3();
+      for (let e = 0; e < elements; ++e) {
+        const v = e % vertexCount;
+        if (v >= state.vertices) {
+          if (bytes[e * 4] | bytes[e * 4 + 1] | bytes[e * 4 + 2] | bytes[e * 4 + 3]) pastCount++;
+          continue;
+        }
+        Vec3.transformMat4(p, Vec3.fromArray(p, local, v * 3), instances[Math.floor(e / vertexCount)]);
+        const inside = inGridAt(p);
+        if (inside) sampled++;
+        for (let c = 0; c < 4; ++c) {
+          const expected = inside ? sampleReference(grid, p, c) : 0;
+          max = Math.max(max, Math.abs(bytes[e * 4 + c] - expected));
+        }
+      }
+      expect(pastCount).toBe(0);
+      expect(sampled).toBeGreaterThan(state.vertices);
+      expect(max).toBeLessThanOrEqual(Tolerance);
+      for (const b of [volume, transforms, reached, out, gridBuffer]) b.destroy();
     } finally {
       plugin.dispose();
     }

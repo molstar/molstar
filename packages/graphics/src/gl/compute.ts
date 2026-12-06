@@ -120,9 +120,14 @@ export interface DrawIndirect {
   readonly byteOffset: number;
   /**
    * The vertex count in the buffer once read back: drawn directly with it then, an indirect draw costs far more GPU
-   * time than a direct one in Chrome (`TextureMesh.setDrawnVertexCount`)
+   * time than a direct one in Chrome (`ArenaSurface.setDrawnCount`)
    */
   readonly count?: number;
+  /**
+   * Drawn indexed from this first index of the geometry's index buffer (the arena's triangles of an arena surface,
+   * `isoIndices`): the buffer holds indexed draw arguments (5 words)
+   */
+  readonly firstIndex?: number;
 }
 
 export interface ComputeKernel {
@@ -175,6 +180,10 @@ export interface ComputeContext {
    * error scope): a buffer that failed would invalidate the commands using it, those recorded with them too
    */
   tryCreateBuffer: (byteLength: number, label?: string) => Promise<StorageBuffer | undefined>;
+  /** As `tryCreateBuffer` for several buffers, checked at once: all, or none (the others destroyed) */
+  tryCreateBuffers: (
+    buffers: readonly { readonly byteLength: number; readonly label?: string }[],
+  ) => Promise<StorageBuffer[] | undefined>;
   /** Whether `buffer` was created by this context (not by one it replaced, e.g. before a restore or backend switch) */
   ownsBuffer: (buffer: StorageBuffer) => boolean;
   /**
@@ -188,4 +197,18 @@ export interface ComputeContext {
    * (`StorageBuffer.write` goes ahead of commands not yet submitted)
    */
   submit: () => void;
+  /**
+   * Writes `data` into a range of a storage buffer shared by the writes of the current submission, for the commands
+   * recorded until the next submit to read (a kernel's inputs of one dispatch, by an offset of its own): a write goes
+   * ahead of the commands recorded, so a buffer written for each of several dispatches of one submission would hold the
+   * last one's data for all. The range is valid until the next submit; its offset a multiple of `alignment` (256 by
+   * default; a power of two and a multiple of 4), `data` a multiple of 4 bytes
+   */
+  writeTransient: (data: ArrayBufferView, alignment?: number) => TransientRange;
+}
+
+/** A range of a buffer written for the current submission (`ComputeContext.writeTransient`) */
+export interface TransientRange {
+  readonly buffer: StorageBuffer;
+  readonly byteOffset: number;
 }

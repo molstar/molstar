@@ -5,7 +5,8 @@
  */
 
 import { Text } from '@molstar/graphics/geo/geometry/text/text';
-import { Volume } from '@molstar/model/model/volume';
+import { Grid, Volume } from '@molstar/model/model/volume';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { DirectVolumeRepresentationProvider } from '@molstar/graphics/repr/volume/direct-volume';
 import { IsosurfaceRepresentationProvider } from '@molstar/graphics/repr/volume/isosurface';
 import { DotRepresentationProvider } from '@molstar/graphics/repr/volume/dot';
@@ -42,6 +43,8 @@ import {
 import { SegmentRepresentationProvider } from '@molstar/graphics/repr/volume/segment';
 import { exampleStructure, globuleStructure, helixStructure, structureRepr } from '../scenes/structure.js';
 import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-surface';
+import { BlobSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/blob-surface';
+import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
 import { GaussianVolumeRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-volume';
 import { EveryLoci } from '@molstar/model/model/loci';
 import { ShapeGroup } from '@molstar/model/model/shape/shape';
@@ -51,7 +54,8 @@ import { Transparency } from '@molstar/graphics/theme/transparency';
 import { OrderedSet } from '@molstar/core/data/int';
 import { ValueCell } from '@molstar/core/util';
 import type { SpheresValues } from '@molstar/graphics/gl/renderable/spheres';
-import { createDataArray } from '@molstar/graphics/gl/renderable/util';
+import { createDataArray, type DataArray } from '@molstar/graphics/gl/renderable/util';
+import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { setColorType } from '@molstar/graphics/geo/geometry/color-data';
 import { setSizeType } from '@molstar/graphics/geo/geometry/size-data';
 import { Material } from '@molstar/core/util/material';
@@ -148,6 +152,12 @@ function discGroupIdsCase(kind: keyof typeof DiscGroupIdsKinds): VisualTestCase 
 }
 
 export const ObliqueView: TestView = { direction: [-0.4, -0.5, -1] };
+
+/** The atoms' sphere of the helices grown by a van der Waals radius and the probe: about their surfaces' */
+export async function helixSurfaceBounds() {
+  const structure = await helixStructure(24);
+  return Sphere3D.expand(Sphere3D(), structure.boundary.sphere, 3);
+}
 
 /** Sphere and cylinder impostor shaders require frag depth; there is no fallback at the geometry level */
 export const Impostor: CapabilityKey[] = ['fragDepth'];
@@ -254,7 +264,9 @@ const LayerGrid = {
 /**
  * GPU layer smoothing on an instanced gaussian surface (1cbs over three unit cells, 12 instances) with the layer on one
  * chain: the grids read back with the instances left out (`getTextureMeshSplatInstances`) and with every instance drawn
- * (`meta.vertexBox` cleared) must be the same in the channels the shaders read (rgba, or red of single-channel layers)
+ * (`meta.vertexBox` cleared) must be the same in the channels the shaders read (rgba, or red of single-channel layers).
+ * Where sampled per vertex (WebGPU: the surfaces merged, no grid), the members' data per vertex and instance instead,
+ * sampled from the grids of each write (the instances left out the same way)
  */
 async function checkSmoothingInstances(graphics: GraphicsContext): Promise<string[]> {
   const model = await exampleStructure('1cbs_updated.cif');
@@ -263,13 +275,16 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
     tryUseGpu: true,
     smoothColors: { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } },
   });
-  const metas = repr.renderObjects.map((o) => (o.values as any).meta?.ref.value as TextureMesh['meta'] | undefined);
-  for (const m of metas) await m?.extracted;
+  // a merged object's members (smoothed per vertex), else the render objects themselves (a grid each)
+  const objects = repr.renderObjects.flatMap((o) => (isMergedRenderObject(o) ? getMergedMembers(o) : [o]));
+  const metas = objects.map((o) => (o.values as any).meta?.ref.value as TextureMesh['meta'] | undefined);
+  // the counts read back and any extractions again settled: layers written before are sampled again after them
+  for (const m of metas) await m?.arena?.extracted;
   // the point sprite path leaves out instances only once the probe has passed
   const leavesOut = graphics.compute ? true : await probeZeroWeightNormalization(graphics);
 
   const errors: string[] = [];
-  if (repr.renderObjects.some((o) => o.type !== 'texture-mesh')) errors.push('expected texture meshes');
+  if (objects.some((o) => o.type !== 'texture-mesh')) errors.push('expected texture meshes');
   const boxes = metas.map((m) => m?.vertexBox);
   if (boxes.some((b) => !b)) errors.push('expected a vertex box on every surface');
 
@@ -283,10 +298,17 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
 
   const readGrids = async (layer: SmoothedLayer) => {
     const { prefix, channels } = LayerGrid[layer];
-    const grids: { id: number; drawn: number; instances: number; read: Uint8Array }[] = [];
-    for (const o of repr.renderObjects) {
-      const v = o.values as any;
-      if (!v[`${layer}Type`].ref.value.startsWith('volume')) continue;
+    const grids: { id: number; drawn?: number; instances: number; read: Uint8Array }[] = [];
+    for (let id = 0; id < objects.length; ++id) {
+      const v = objects[id].values as any;
+      const type = v[`${layer}Type`].ref.value as string;
+      if (type === 'vertexInstance') {
+        // sampled per vertex: its data read (splatted and sampled for the read), `itemSize` bytes an element
+        const read = await (v[`t${prefix}`].ref.value as DataArray<Uint8Array>).gpu!.read();
+        grids.push({ id, instances: v.uInstanceCount.ref.value, read: new Uint8Array(read) });
+        continue;
+      }
+      if (!type.startsWith('volume')) continue;
       const data = await graphics.readTextureData(v[`t${prefix}Grid`].ref.value);
       const bytes = new Uint8Array(data.array.buffer, data.array.byteOffset, data.array.byteLength);
       const read = new Uint8Array((bytes.length / 4) * channels);
@@ -306,7 +328,7 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
         Vec3.create(transform[0], transform[1], transform[2]),
         transform[3],
       );
-      grids.push({ id: o.id, drawn: splatCount, instances: v.uInstanceCount.ref.value, read });
+      grids.push({ id, drawn: splatCount, instances: v.uInstanceCount.ref.value, read });
     }
     return grids;
   };
@@ -327,9 +349,12 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
     });
 
     if (left.length === 0) errors.push(`${layer}: no smoothed grid`);
-    if (leavesOut && !left.some((g) => g.drawn < g.instances)) {
+    // the grids' instances drawn counted (`getTextureMeshSplatInstances`); per vertex, their data not all zero
+    const perVertex = left.length > 0 && left.every((g) => g.drawn === undefined);
+    if (!perVertex && leavesOut && !left.some((g) => g.drawn !== undefined && g.drawn < g.instances)) {
       errors.push(`${layer}: every instance drawn, the case does not leave any out`);
     }
+    if (perVertex && !left.some((g) => g.read.some((b) => b !== 0))) errors.push(`${layer}: no data sampled`);
     for (let i = 0; i < left.length; ++i) {
       const a = left[i].read;
       const b = all[i]?.read;
@@ -793,6 +818,8 @@ export const GeometryCases: VisualTestCase[] = [
       description: `GPU gaussian surface with ${layer} on chain A, smoothed on the GPU (compute kernels on WebGPU).`,
       requires: ['gaussianSurfaceGpu'],
       view: ObliqueView,
+      // one merged object on WebGPU, two on WebGL (as `gaussian-surface-gpu`)
+      bounds: helixSurfaceBounds,
       scene: async ({ graphics }) => [await smoothedLayersRepr(graphics, [layer], true)],
     }),
   ),
@@ -848,6 +875,8 @@ export const GeometryCases: VisualTestCase[] = [
       'Gaussian density computed on the GPU (`tMinDistanceTex`, 2d or 3d by `dGridTexType`), its isosurface too (compute kernels on WebGPU).',
     requires: ['gaussianSurfaceGpu'],
     view: ObliqueView,
+    // the helices' surfaces one merged object on WebGPU (its sphere of the members' spheres), two on WebGL
+    bounds: helixSurfaceBounds,
     scene: async ({ graphics }) => [
       await structureRepr(graphics, GaussianSurfaceRepresentationProvider, await helixStructure(24), {
         resolution: 0.5,
@@ -871,12 +900,48 @@ export const GeometryCases: VisualTestCase[] = [
       ],
     }),
   ),
+  ...[false, true].map(
+    (whole): VisualTestCase => ({
+      id: `geometry/texture-mesh/blob-surface-gpu${whole ? '-structure' : ''}`,
+      description: `A blob surface (ellipsoids, blobSize 8) of a ball of ${whole ? '6k atoms, the structure visual' : '12k atoms, a unit (6k atoms) each'}: on the GPU with compute kernels (WebGPU), on the CPU with WebGL: the GPU surface against the CPU's.`,
+      view: ObliqueView,
+      // the GPU surface's sphere its grid box's, the CPU mesh's its vertices': both framed by the atoms' grown by the
+      // blobs' reach beyond them
+      bounds: async () =>
+        Sphere3D.expand(Sphere3D(), (await globuleStructure(whole ? 6000 : 12000)).boundary.sphere, 6),
+      scene: async ({ graphics }) => [
+        await structureRepr(graphics, BlobSurfaceRepresentationProvider, await globuleStructure(whole ? 6000 : 12000), {
+          blobSize: 8,
+          tryUseGpu: true,
+          ...(whole ? { visuals: ['structure-blob-surface-mesh'] } : {}),
+        }),
+      ],
+    }),
+  ),
+  {
+    id: 'geometry/texture-mesh/blob-surface-gpu-sh6',
+    description:
+      'A blob surface (spherical harmonics of degree 6, blobSize 8) of a ball of 6k atoms, the structure visual: on the GPU with compute kernels (WebGPU), on the CPU with WebGL: the GPU surface (the radius from the coefficients) against the one on the CPU (a table of them).',
+    view: ObliqueView,
+    // as `blob-surface-gpu-structure`, the blobs' reach a quarter more (their largest radius the samples' by 1.25)
+    bounds: async () => Sphere3D.expand(Sphere3D(), (await globuleStructure(6000)).boundary.sphere, 8),
+    scene: async ({ graphics }) => [
+      await structureRepr(graphics, BlobSurfaceRepresentationProvider, await globuleStructure(6000), {
+        blobSize: 8,
+        tryUseGpu: true,
+        visuals: ['structure-blob-surface-mesh'],
+        blobShape: { name: 'sphericalHarmonics', params: { degree: 6, regularization: 0.05 } },
+      }),
+    ],
+  },
   {
     id: 'geometry/texture-mesh/gaussian-surface-gpu-smooth-colors',
     description:
       'GPU gaussian surface with GPU color smoothing (`color-accumulate`, `color-normalize`; compute kernels on WebGPU).',
     requires: ['gaussianSurfaceGpu'],
     view: ObliqueView,
+    // one merged object on WebGPU, two on WebGL (as `gaussian-surface-gpu`)
+    bounds: helixSurfaceBounds,
     scene: async ({ graphics }) => [
       await structureRepr(
         graphics,
@@ -889,6 +954,105 @@ export const GeometryCases: VisualTestCase[] = [
         },
         { name: 'element-index' },
       ),
+    ],
+  },
+  {
+    id: 'geometry/mesh/molecular-surface-cpu',
+    description: 'The exact molecular surface field (SES) and its marching cubes on the CPU.',
+    view: ObliqueView,
+    scene: async ({ graphics }) => [
+      await structureRepr(graphics, MolecularSurfaceRepresentationProvider, await helixStructure(24), {
+        quality: 'custom',
+        resolution: 0.5,
+        tryUseGpu: false,
+      }),
+    ],
+  },
+  {
+    id: 'geometry/texture-mesh/molecular-surface-gpu',
+    description:
+      'The exact molecular surface field with compute kernels (`ses-*`) and its isosurface by the compute marching cubes on WebGPU; on the CPU with WebGL: the GPU surface against the CPU one.',
+    view: ObliqueView,
+    // the GPU surface's bounding sphere is the atoms' grown by the largest radius, the CPU mesh's the tight one of its
+    // vertices: the camera fitted to each frames them a third of a pixel apart (the fields and triangles are the same,
+    // checked on Dawn: webgpu-molecular-surface*.test.ts)
+    tolerance: { maxDiffRatio: 0.01 },
+    scene: async ({ graphics }) => [
+      await structureRepr(graphics, MolecularSurfaceRepresentationProvider, await helixStructure(24), {
+        quality: 'custom',
+        resolution: 0.5,
+        tryUseGpu: true,
+      }),
+    ],
+  },
+  {
+    id: 'geometry/texture-mesh/molecular-surface-gpu-smooth-colors',
+    description: 'As `molecular-surface-gpu`, the colors smoothed (on the GPU with WebGPU).',
+    view: ObliqueView,
+    // as `molecular-surface-gpu`
+    tolerance: { maxDiffRatio: 0.01 },
+    scene: async ({ graphics }) => [
+      await structureRepr(
+        graphics,
+        MolecularSurfaceRepresentationProvider,
+        await helixStructure(24),
+        {
+          quality: 'custom',
+          resolution: 0.5,
+          tryUseGpu: true,
+          smoothColors: { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } },
+        },
+        { name: 'element-index' },
+      ),
+    ],
+  },
+  {
+    id: 'geometry/lines/molecular-surface-wireframe-gpu',
+    description:
+      'The molecular surface wireframe: the lines of the compute marching cubes on the GPU field (WebGPU, drawn from the vertex arena); the CPU lines with WebGL.',
+    view: ObliqueView,
+    // the GPU lines' sphere the atoms' grown, the CPU lines' that of their vertices: one sphere fitted for both (the
+    // lines the same, checked on Dawn: webgpu-molecular-surface-path.test.ts)
+    bounds: helixSurfaceBounds,
+    scene: async ({ graphics }) => [
+      await structureRepr(graphics, MolecularSurfaceRepresentationProvider, await helixStructure(24), {
+        quality: 'custom',
+        resolution: 0.5,
+        tryUseGpu: true,
+        visuals: ['molecular-surface-wireframe'],
+      }),
+    ],
+  },
+  {
+    id: 'geometry/lines/gaussian-surface-wireframe-gpu',
+    description:
+      'The Gaussian surface wireframe: the lines of the compute marching cubes on the GPU density (WebGPU, drawn from the vertex arena); the CPU lines with WebGL.',
+    view: ObliqueView,
+    // as `molecular-surface-wireframe-gpu`; the GPU density in fp16: the lines' ends a fraction of a pixel apart (the
+    // same lines, checked on Dawn: webgpu-gaussian-surface-path.test.ts)
+    bounds: helixSurfaceBounds,
+    tolerance: { maxDiffRatio: 0.005 },
+    scene: async ({ graphics }) => [
+      await structureRepr(graphics, GaussianSurfaceRepresentationProvider, await helixStructure(24), {
+        resolution: 0.5,
+        tryUseGpu: true,
+        visuals: ['gaussian-surface-wireframe'],
+      }),
+    ],
+  },
+  {
+    id: 'geometry/lines/isosurface-wireframe-gpu',
+    description:
+      'A volume isosurface wireframe: the lines of the compute marching cubes on the volume values (WebGPU, drawn from the vertex arena); the CPU lines with WebGL.',
+    view: ObliqueView,
+    // the GPU lines' sphere the grid's, the CPU lines' that of their vertices: the grid's fitted for both
+    bounds: () => Grid.getBoundingSphere(blobVolume(32).grid),
+    scene: async ({ graphics }) => [
+      await volumeRepr(graphics, IsosurfaceRepresentationProvider, blobVolume(32), {
+        isoValue: Volume.IsoValue.absolute(0.5),
+        tryUseGpu: true,
+        visuals: ['wireframe'],
+      }),
     ],
   },
   {

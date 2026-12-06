@@ -15,6 +15,7 @@ import type {
   KernelValues,
   StorageBuffer,
   StorageTextureAccess,
+  TransientRange,
   KernelRequest,
 } from '../compute.js';
 import { ValueCell } from '@molstar/core/util';
@@ -52,6 +53,8 @@ export interface WebGPUComputeEnv {
   flush: () => void;
   /** Runs `work` once the commands recorded so far are submitted (after a caller's submit, `FrameScopeOptions`) */
   afterSubmit: (work: () => void) => void;
+  /** The submissions so far: the transient ranges (`writeTransient`) reused from the next one on */
+  getSubmitCount: () => number;
   /** The encoder of the open compute pass, begun on first use */
   getComputePassEncoder: () => GPUComputePassEncoder;
   beginComputePass: (options: { label: string }) => void;
@@ -71,7 +74,12 @@ const getNextKernelPipelineId = idFactory();
  * buffers (instanced attributes written by kernels, GPU culling)
  */
 const StorageBufferUsage =
-  BufferUsage.STORAGE | BufferUsage.COPY_SRC | BufferUsage.COPY_DST | BufferUsage.INDIRECT | BufferUsage.VERTEX;
+  BufferUsage.STORAGE |
+  BufferUsage.COPY_SRC |
+  BufferUsage.COPY_DST |
+  BufferUsage.INDIRECT |
+  BufferUsage.VERTEX |
+  BufferUsage.INDEX;
 
 export interface WebGPUStorageBuffer extends StorageBuffer {
   getGPUBuffer: () => GPUBuffer;
@@ -414,10 +422,20 @@ function createKernelPipeline(
   return { id: getNextKernelPipelineId(), pipeline, layout, bindings, uniforms };
 }
 
-function getKernelRequestKey({ code, schema, defines: values }: KernelRequest) {
-  const defines: DefineValues = {};
-  for (const k of Object.keys(values ?? {})) defines[k] = ValueCell.create(values![k] as DefineType);
-  return { key: getKernelKey(code, schema, defines), defines };
+/** The keys of requests (a request's code, schema and defines not changed once made) */
+const requestKeys = new WeakMap<KernelRequest, { readonly key: string; readonly defines: DefineValues }>();
+
+/** Its pipeline's key and its define values, kept by the request: asked for again by every unit's work */
+function getKernelRequestKey(request: KernelRequest) {
+  let entry = requestKeys.get(request);
+  if (!entry) {
+    const { code, schema, defines: values } = request;
+    const defines: DefineValues = {};
+    for (const k of Object.keys(values ?? {})) defines[k] = ValueCell.create(values![k] as DefineType);
+    entry = { key: getKernelKey(code, schema, defines), defines };
+    requestKeys.set(request, entry);
+  }
+  return entry;
 }
 
 /** In the background, see `ComputeContext.prepareKernels` */
@@ -612,9 +630,15 @@ const uniformBuffers = new WeakMap<GPUBuffer, number>();
 let nextUniformBufferId = 0;
 
 /** The storage buffers a kernel of `schema` binds (one under a condition counted: it may bind it) */
+const storageBufferCounts = new WeakMap<KernelSchema, number>();
+
 function getStorageBufferCount(schema: KernelSchema) {
-  let count = 0;
-  for (const k in schema) if (schema[k].type === 'storage-buffer') count += 1;
+  let count = storageBufferCounts.get(schema);
+  if (count === undefined) {
+    count = 0;
+    for (const k in schema) if (schema[k].type === 'storage-buffer') count += 1;
+    storageBufferCounts.set(schema, count);
+  }
   return count;
 }
 
@@ -625,6 +649,7 @@ export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContex
   const compiling = new Map<string, Promise<void>>();
   const { limits } = env.device;
   const ownBuffers = new WeakSet<StorageBuffer>();
+  const transient = createTransientRing(env);
   return {
     maxStorageBufferSize: Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize),
     getStorageBufferByteCount: () => env.storageBufferBytes,
@@ -653,9 +678,67 @@ export function createWebGPUComputeContext(env: WebGPUComputeEnv): ComputeContex
       ownBuffers.add(buffer);
       return buffer;
     },
+    tryCreateBuffers: async (specs) => {
+      env.device.pushErrorScope('out-of-memory');
+      const buffers = specs.map(({ byteLength, label }) => createStorageBuffer(env, byteLength, label));
+      const error = await env.device.popErrorScope();
+      if (error) {
+        for (const buffer of buffers) buffer.destroy();
+        return undefined;
+      }
+      for (const buffer of buffers) ownBuffers.add(buffer);
+      return buffers;
+    },
     ownsBuffer: (buffer) => ownBuffers.has(buffer),
     beginComputePass: (options) => env.beginComputePass(options),
     endComputePass: () => env.endComputePass(),
     submit: () => env.flush(),
+    writeTransient: (data, alignment) => transient.write(data, alignment),
+  };
+}
+
+/** The size of the transient ring's buffers: a write larger gets a buffer of its size */
+const TransientBufferSize = 1 << 20;
+
+/**
+ * The ranges of `writeTransient`: buffers of `TransientBufferSize` filled in order for one submission, from the first
+ * again from the next on (its commands run after those submitted before, its writes too); grown by a buffer where full,
+ * a buffer too small for a write replaced (the former released once the commands reading it are submitted). Kept: a
+ * few MB at most, by the largest submission's inputs
+ */
+function createTransientRing(env: WebGPUComputeEnv) {
+  const buffers: WebGPUStorageBuffer[] = [];
+  let index = 0;
+  let offset = 0;
+  let submission = -1;
+  return {
+    write(data: ArrayBufferView, alignment = 256): TransientRange {
+      if (alignment < 4 || alignment & (alignment - 1)) throw new Error(`invalid transient alignment ${alignment}`);
+      const size = data.byteLength;
+      if (size % 4 !== 0) throw new Error(`transient data must be a multiple of 4 bytes, got ${size}`);
+      const count = env.getSubmitCount();
+      if (count !== submission) {
+        submission = count;
+        index = 0;
+        offset = 0;
+      }
+      let start = Math.ceil(offset / alignment) * alignment;
+      if (index < buffers.length && start + size > buffers[index].byteLength) {
+        index += 1;
+        start = 0;
+      }
+      if (index < buffers.length && size > buffers[index].byteLength) {
+        // too small: replaced, its ranges of this submission (none: a new buffer is begun empty) kept until submitted
+        buffers[index].destroy();
+        buffers[index] = createStorageBuffer(env, Math.max(TransientBufferSize, size), 'transient');
+      }
+      if (index === buffers.length) {
+        buffers.push(createStorageBuffer(env, Math.max(TransientBufferSize, size), 'transient'));
+      }
+      const buffer = buffers[index];
+      if (size > 0) buffer.write(data, start);
+      offset = start + size;
+      return { buffer, byteOffset: start };
+    },
   };
 }

@@ -12,6 +12,8 @@ import { sortArray } from '@molstar/core/data/util/sort';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Vec3 } from '../../linear-algebra/3d/vec3.js';
 import { getBoundary } from '../boundary.js';
+import { getGridLookup3DLayout } from '../lookup3d/grid.js';
+import { Box3D } from '../primitives/box3d.js';
 
 const xs = [0, 0, 1];
 const ys = [0, 1, 0];
@@ -360,5 +362,48 @@ describe('GridLookup3d result order', () => {
     expect(fingerprint({ ...cases['f32 interval'], indices: sub })).toBe(
       fingerprint({ ...cases['f32 interval'], indices: OrderedSet.ofBounds(100, 1100) }),
     );
+  });
+});
+
+describe('getGridLookup3DLayout', () => {
+  it("lays out a grid's cells as its buckets bin the elements", () => {
+    // a fixed sequence of points in a 40 x 25 x 10 box
+    const n = 500;
+    const x = new Float32Array(n),
+      y = new Float32Array(n),
+      z = new Float32Array(n);
+    let s = 7;
+    const next = (extent: number) => {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+      return (s / 2 ** 32) * extent;
+    };
+    for (let i = 0; i < n; ++i) {
+      x[i] = next(40);
+      y[i] = next(25);
+      z[i] = next(10);
+    }
+    const position = { x, y, z, indices: OrderedSet.ofBounds(0, n) };
+    const boundary = getBoundary(position);
+    const cellSize = Vec3.create(6, 6, 6);
+    const { expandedBox, size, delta } = getGridLookup3DLayout(boundary.box, cellSize, n);
+    expect(Array.from(delta)).toEqual([6, 6, 6]);
+    expect(size).toEqual([0, 1, 2].map((d) => Math.ceil((expandedBox.max[d] - expandedBox.min[d]) / 6)));
+
+    // the elements' cells from the layout, in the buckets' order (ascending cell, then element)
+    const cellOf = (i: number) => {
+      const c = [x[i], y[i], z[i]].map((v, d) => Math.floor((v - expandedBox.min[d]) / delta[d]));
+      return (c[0] * size[1] + c[1]) * size[2] + c[2];
+    };
+    const expected = Array.from({ length: n }, (_, i) => i).sort((a, b) => cellOf(a) - cellOf(b) || a - b);
+    const { array } = GridLookup3D(position, boundary, cellSize).buckets;
+    expect(Array.from(array)).toEqual(expected);
+  });
+
+  it('caps the cell count at 2^24, the cells then coarser', () => {
+    const box = Box3D.create(Vec3.create(0, 0, 0), Vec3.create(1000, 1000, 1000));
+    const { size, delta } = getGridLookup3DLayout(box, Vec3.create(1, 1, 1), 0);
+    expect(size[0] * size[1] * size[2]).toBeLessThanOrEqual(2 ** 24 * 1.1);
+    expect(size[0]).toBeLessThan(1001);
+    expect(delta[0]).toBeCloseTo(1001 / size[0]);
   });
 });
