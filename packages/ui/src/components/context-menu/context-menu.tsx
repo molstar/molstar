@@ -554,7 +554,11 @@ function openMenu(
     const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
     const x = side.x;
     // no side holds it whole: as wide as the roomier side, never over its parent
-    if (side.width !== undefined) el.style.cssText += `min-width: 0; max-width: ${side.width}px`;
+    // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
+    if (side.width !== undefined) {
+      el.dataset.narrow = '';
+      el.style.cssText += `min-width: 0; max-width: ${side.width}px; overflow-x: hidden`;
+    }
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;

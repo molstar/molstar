@@ -7,6 +7,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { styleText } from '../../../styles/registry.js';
+import { classes } from '../_generated/context-menu.module.css.js';
 import { flyoutSide, openContextMenu } from '../context-menu.js';
 
 afterEach(() => {
@@ -59,6 +61,41 @@ describe('a submenu’s side', () => {
       expect(open(150)).toEqual({ transform: 'translate(4px, 4px)', maxWidth: '144px' });
       // at 10–170: room on the right
       expect(open(10)).toEqual({ transform: 'translate(172px, 4px)', maxWidth: '' });
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
+    }
+  });
+});
+
+describe('a narrowed flyout', () => {
+  it('clips: nothing drawn past its edge, its rows’ labels cut with an ellipsis', () => {
+    vi.stubGlobal('innerWidth', 400);
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 160 });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      openContextMenu(root, { x: 150, y: 10 }, [
+        { id: 'color', label: 'Color', run() {}, items: [{ id: 'long', label: 'A long label to cut', run() {} }] },
+      ]);
+      const parent = root.querySelector<HTMLElement>('[role="menu"]')!;
+      parent.getBoundingClientRect = () =>
+        ({ left: 150, right: 310, top: 10, bottom: 50, width: 160, height: 40 }) as DOMRect;
+      parent
+        .querySelector('[role="menuitem"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      const flyout = root.querySelectorAll<HTMLElement>('[role="menu"]')[1];
+      expect(flyout.style.maxWidth).toBe('144px');
+      expect(flyout.style.overflowX).toBe('hidden');
+      const label = flyout.querySelector<HTMLElement>(`.${classes.label}`)!;
+      // jsdom computes no layered styles: the registered rules that cut text, and whether one matches the label
+      const cutting = [...styleText().matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, , body]) => /text-overflow:\s*ellipsis/.test(body) && /overflow:\s*hidden/.test(body))
+        .map(([, selector]) => selector.trim());
+      expect(cutting.some((sel) => label.matches(sel))).toBe(true);
+      // not cut in a flyout with room
+      delete flyout.dataset.narrow;
+      expect(cutting.some((sel) => label.matches(sel))).toBe(false);
     } finally {
       if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
     }

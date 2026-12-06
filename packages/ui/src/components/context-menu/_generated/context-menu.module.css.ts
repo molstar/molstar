@@ -147,6 +147,19 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   white-space: nowrap;
 }
 
+.msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.msui-context-menu-menu[data-narrow][data-icons] > .msui-context-menu-row {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+}
+
+.msui-context-menu-menu[data-narrow] .msui-context-menu-label {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
 .msui-context-menu-keys {
   color: var(--msui-text-subtle);
   font-family: inherit;
