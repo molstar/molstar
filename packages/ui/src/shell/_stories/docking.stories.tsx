@@ -17,7 +17,8 @@ import { ShellView } from '../shell-view.js';
 
 // Docking (shell §2.1): the same layout `beside` (the main area ends where the parts begin) and `over` (the main area
 // fills the shell's box, the parts over its margins). The free rectangle drawn as a dashed outline, its centre marked:
-// fold a part and watch the content's box keep its size in `over` while the free rectangle slides.
+// fold a part and watch the content's box keep its size in `over` while the free rectangle slides. A pane split beside
+// the content takes its part of the free rectangle (the content's share, `contentRect`, outlined in a solid line).
 
 const meta: Meta = { title: 'Shell/Docking', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -52,6 +53,7 @@ function Scene(props: { shell: ShellModel }) {
   const { shell } = props;
   const box = derive(shell.area, (a) => `content ${a.width}×${a.height}`);
   const free = derive(shell.free, (f) => `free ${f.x},${f.y} ${f.width}×${f.height}`);
+  const content = derive(shell.contentRect, (c) => `content's share ${c.x},${c.y} ${c.width}×${c.height}`);
   const last = new State('none');
   const keys = derive(last, (k) => `last key: ${k}`);
   return (
@@ -73,9 +75,17 @@ function Scene(props: { shell: ShellModel }) {
         )}
       />
       <div
+        data-content-outline=""
+        style={derive(
+          shell.contentRect,
+          (c) =>
+            `position: absolute; ${px(c)} box-sizing: border-box; border: 1px solid #7fd1ff; transition: all 160ms; pointer-events: none;`,
+        )}
+      />
+      <div
         data-centre=""
         style={derive(
-          shell.free,
+          shell.contentRect,
           (f) =>
             `position: absolute; left: ${f.x + f.width / 2 - 6}px; top: ${f.y + f.height / 2 - 6}px; width: 12px; height: 12px; border-radius: 50%; background: #f3a712; transition: all 160ms; pointer-events: none;`,
         )}
@@ -88,14 +98,14 @@ function Scene(props: { shell: ShellModel }) {
             `position: absolute; left: ${f.x + 8}px; top: ${f.y + 8}px; color: #f3a712; white-space: nowrap; pointer-events: none;`,
         )}
       >
-        {box} · {free} · {keys}
+        {box} · {free} · {content} · {keys}
       </div>
     </div>
   );
 }
 
 /** One shell of the stand-in layout: Files at the left, Properties and Outline at the right, Notes below. */
-function DockingShell(props: { docking: Docking; folded?: boolean }) {
+function DockingShell(props: { docking: Docking; folded?: boolean; split?: boolean }) {
   const shell = new ShellModel({ docking: props.docking, moves: 'all', sizes: { left: 200, right: 240, bottom: 120 } });
   shell.registerViews([
     sideView('files', 'Files', 'folder-open', { home: 'left' }),
@@ -105,6 +115,7 @@ function DockingShell(props: { docking: Docking; folded?: boolean }) {
   ]);
   shell.show('properties');
   if (props.folded) for (const g of ['left', 'right', 'bottom']) shell.fold(g);
+  if (props.split) shell.split('outline', 'right', 'content', 220);
   const fold = (group: string, name: string) => (
     <Button size="sm" onClick={() => shell.toggleFold(group, { by: 'person' })}>
       {`Fold or unfold the ${name}`}
@@ -117,6 +128,12 @@ function DockingShell(props: { docking: Docking; folded?: boolean }) {
         {fold('left', 'left')}
         {fold('right', 'right')}
         {fold('bottom', 'bottom')}
+        <Button size="sm" onClick={() => shell.split('outline', 'right', 'content', 220, { by: 'person' })}>
+          Split Outline beside the content
+        </Button>
+        <Button size="sm" onClick={() => shell.toggleMaximize('outline')}>
+          Maximize Outline or show every pane
+        </Button>
       </div>
       <div style="position: relative; min-height: 0; border-top: 1px solid var(--msui-line);">
         <ShellView shell={shell} main={() => <Scene shell={shell} />} />
@@ -137,6 +154,20 @@ export const Docking: StoryObj = {
       <div style="display: grid; grid-template-rows: 1fr 1fr; gap: 8px; height: 100vh;">
         <DockingShell docking="beside" />
         <DockingShell docking="over" />
+      </div>
+    )),
+};
+
+/**
+ * `over` with Outline split beside the content: the pane lies in the free rectangle (never under the left column or
+ * the rail), the content's share (solid outline) is the free rectangle less it, and the centre follows the share; the
+ * content's box keeps its size. Maximize Outline: it fills the free rectangle, its header clear of the left column.
+ */
+export const SplitPane: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; height: 100vh;">
+        <DockingShell docking="over" split />
       </div>
     )),
 };

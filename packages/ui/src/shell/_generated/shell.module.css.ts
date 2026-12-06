@@ -48,6 +48,9 @@ export const classes = {
   'railSection': 'msui-shell-railSection',
   'railToggle': 'msui-shell-railToggle',
   'region': 'msui-shell-region',
+  'regionGround': 'msui-shell-regionGround',
+  'regionSlot': 'msui-shell-regionSlot',
+  'regionTree': 'msui-shell-regionTree',
   'scrim': 'msui-shell-scrim',
   'sheet': 'msui-shell-sheet',
   'sheetBar': 'msui-shell-sheetBar',
@@ -240,6 +243,34 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 .msui-shell-region {
   position: absolute;
   inset: 0;
+}
+
+.msui-shell-regionGround {
+  display: flex;
+  position: absolute;
+  inset: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-shell-regionTree {
+  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
+    var(--msui-shell-free-left, 0);
+  pointer-events: none;
+  position: absolute;
+
+  & .msui-shell-group, & .msui-shell-splitter {
+    pointer-events: auto;
+  }
+}
+
+.msui-shell-regionSlot {
+  pointer-events: none;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
 }
 
 .msui-shell-mainContent {

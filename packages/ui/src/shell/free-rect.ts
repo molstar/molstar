@@ -10,10 +10,12 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
+  containsLeaf,
   DefaultGroupSize,
   type GroupNode,
   type Home,
   type LayoutNode,
+  mainNode,
   RailWidth,
   type Rect,
   type ShellLayout,
@@ -144,6 +146,45 @@ export function freeRectOf(area: Area, insets: Insets): Rect {
   return { x, y, width: Math.max(0, width - x - insets.right), height: Math.max(0, height - y - insets.bottom) };
 }
 
+/**
+ * What the panes beside the app's content take of the free rectangle (shell §2.1): along the path from the region's
+ * root to the content, each sibling that shows at its size (a pane of only hidden or absent views takes none). None
+ * while nothing is beside the content: the same object, so the content's share stays `free` itself.
+ */
+export function regionInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean): Insets {
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let left = 0;
+  let n: LayoutNode | undefined = mainNode(l).root;
+  while (n?.kind === 'split') {
+    const at = n.children.findIndex((c) => containsLeaf(c, 'content'));
+    if (at < 0) break;
+    for (let i = 0; i < n.children.length; i++) {
+      const c = n.children[i];
+      if (i === at || !anyShown(c, groupShows)) continue;
+      const size = (c as GroupNode).size ?? DefaultGroupSize;
+      if (n.dir === 'row') {
+        if (i < at) left += size;
+        else right += size;
+      } else if (i < at) top += size;
+      else bottom += size;
+    }
+    n = n.children[at];
+  }
+  return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+}
+
+/** The content's share (`contentRect`): `free` less what the panes beside it take, never negative; `free` itself when none. */
+export function contentRectOf(free: Rect, insets: Insets): Rect {
+  if (insets === NoFreeInsets) return free;
+  const x = free.x + Math.min(insets.left, free.width);
+  const y = free.y + Math.min(insets.top, free.height);
+  const width = Math.max(0, free.width - (x - free.x) - insets.right);
+  const height = Math.max(0, free.height - (y - free.y) - insets.bottom);
+  return { x, y, width, height };
+}
+
 /** What the free rectangle reads of the model's chrome (`ShellChrome`) and registry (`ViewRegistry`). */
 export interface FreeSources {
   readonly areaState: ReadonlyState<Area>;
@@ -153,12 +194,14 @@ export interface FreeSources {
 
 /**
  * The free rectangle as states (shell §2.1), a collaborator of `ShellModel`: a new value only at a write that moves an
- * edge (an unrelated write, a drag's frame keep the same object). Expanded or compact, nothing is docked over the main
- * area. A group shows by `groupShows` (the model's), read again as the views registered and those flagged off change.
+ * edge (an unrelated write, a drag's frame keep the same object), the content's share likewise. Expanded or compact,
+ * nothing is docked over the main area. A group shows by `groupShows` (the model's), read again as the views registered and those flagged off change.
  */
 export class FreeRect {
   readonly insets: ReadonlyState<Insets>;
   readonly free: ReadonlyState<Rect>;
+  /** The content's share of `free` (shell §2.1): less the panes placed beside it in the region. */
+  readonly contentRect: ReadonlyState<Rect>;
 
   constructor(
     docking: Docking,
@@ -177,5 +220,7 @@ export class FreeRect {
           )
         : new State(NoFreeInsets).asReadonly;
     this.free = derive([chrome.areaState, this.insets], freeRectOf, sameRect);
+    const beside = derive([layout, registry.views, registry.absent], (l) => regionInsets(l, groupShows), sameInsets);
+    this.contentRect = derive([this.free, beside], contentRectOf, sameRect);
   }
 }

@@ -368,26 +368,32 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   document) loses nothing beside its panels; one whose content is a scene (a camera that recentres) keeps its size, so a
   part opening never resizes the canvas or drops a frame. Compact (§3.7) and Expand (§3.9) dock nothing over it.
 - **The free rectangle** (`ShellModel.free: ReadonlyState<Rect>`, `freeInsets: ReadonlyState<Insets>`, its distance from
-  each edge of the main area; `contentRect`, the content's share, `free` for now): the part of the main area no docked
-  part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it, the unmeasured
-  area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0. `over`: along the
-  path from the root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside
-  the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
-  folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
-  right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
-  Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
-  drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
-  only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
-  slides to its middle, a document pads by its insets); the shell does not know what the content is.
+  each edge of the main area; `contentRect`, the content's share: `free` less the panes beside the content, along the
+  path from the region's root to it each pane that shows at its size, `free` itself while none): the part of the main
+  area no docked part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it,
+  the unmeasured area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0.
+  `over`: along the path from the root to the main area, each sibling that shows at its size (a column, the bottom
+  group, a group beside the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px,
+  `--msui-shell-edge`); the bottom group folded as nothing (its button is the rail's, or a handle over the main area);
+  the rail at the right (`RailWidth`: the right column's fold); a lower group folded to its header moves no edge; a
+  column whose views are all hidden, nothing. Every part folded: the main area less the edges. A new value only at a
+  write that moves an edge (an unrelated write, a drag's frame keep the same object, 0 B a frame; a splitter's frame,
+  which writes the layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state:
+  what to do with it is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell
+  does not know what the content is.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
   inside the whole main area, as their rectangles are relative to it); its region is one (`z-index: 0`), so the
-  content's own layers stay under the parts. The main area's other layers (the `over` chrome, a page, a window's
-  maximized pane, the rail's toggle, the bottom handle) are laid out in the free rectangle, by its insets on the main
-  area (`--msui-shell-free-top|right|bottom|left`, the view's). A drag (§3.10) reads the content's box as its part in
-  the free rectangle (`DockBoxes.content`, `free`; from the model, never measured): its edge zones, previews, compass
-  and Window drop lie where no part covers it, a window's rectangle still relative to the whole main area. The busy card
+  content's own layers stay under the parts. **The region in the free rectangle**: the content lies on a ground filling
+  the main area (never resized by a pane beside it, away while another pane is maximized), the region's tree over it
+  inset by the free rectangle, the content's leaf an empty slot (its share, `contentRect`); the tree takes no pointer
+  but its groups and splitters. Why: a split pane lay under the right column and the rail, a maximized pane's header
+  under the left column. The main area's other layers (the `over` chrome, a page, a window's maximized pane, the rail's
+  toggle, the bottom handle) are laid out in the free rectangle, by its insets on the main area
+  (`--msui-shell-free-top|right|bottom|left`, the view's). A drag (§3.10) reads the content's box as its part in the
+  free rectangle (`DockBoxes.content`, `free`; from the model, never measured): its edge zones, previews, compass and
+  Window drop lie where no part covers it, a window's rectangle still relative to the whole main area. The busy card
   centres on the free rectangle.
 - **The ground**: the main area paints the stage's colour (stage › 2 Ink, `--msui-stage-color`) over the whole box under
   the parts, so no other colour shows past a part as it slides.

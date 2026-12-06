@@ -135,7 +135,7 @@ export class ShellModel {
   readonly free: ReadonlyState<Rect>;
   /** What the docked parts cover of each edge of the main area: `free`'s distance from them. */
   readonly freeInsets: ReadonlyState<Insets>;
-  /** The content's share of the free rectangle (shell §2.1): `free`. */
+  /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
 
   constructor(options: ShellOptions = {}) {
@@ -168,8 +168,7 @@ export class ShellModel {
     );
     this.#railShown = derive(this.#layout, (l) => l.rail);
     const free = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows);
-    this.free = this.contentRect = free.free;
-    this.freeInsets = free.insets;
+    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = free);
     this.#sizing = new RegionSizing({
       layout: this.#layout,
       area: this.#chrome.areaState,

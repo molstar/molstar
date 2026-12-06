@@ -210,6 +210,39 @@
   inset: 0;
 }
 
+/* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
+   region's tree in the free rectangle over it (`--msui-shell-free-*`), so a pane beside the content never lies under a
+   column or the rail, a maximized pane's header never under the left column. The content's leaf in the tree is an
+   empty slot (its share, `contentRect`); the tree takes no pointer but its panes' groups and splitters. */
+.regionGround {
+  position: absolute;
+  inset: 0;
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.regionTree {
+  position: absolute;
+  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
+    var(--msui-shell-free-left, 0);
+  pointer-events: none;
+
+  & .group,
+  & .splitter {
+    pointer-events: auto;
+  }
+}
+
+.regionSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
 /* The app's content: its pane of the region (the whole main area while nothing is docked beside it). */
 .mainContent {
   position: relative;

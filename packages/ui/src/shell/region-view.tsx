@@ -54,11 +54,16 @@ export function Region(props: {
     for (const el of els)
       setAttr(el, 'data-active', on && peers.includes(el) && el.getAttribute('data-pane') === marked.value);
   };
+  // Docking `over` (shell §2.1): the content on a ground filling the main area, never resized; the region's tree in the
+  // free rectangle over it, the content's leaf an empty slot (its share, `contentRect`), so a pane beside the content
+  // never lies under a column or the rail. `beside`: the content is the tree's leaf, the tree the whole main area.
+  const over = shell.docking === 'over';
+  const slot = over ? ((<div class={classes.regionSlot} data-msui-content-slot="" />) as HTMLElement) : undefined;
   const tree = DockTree({
     shell,
     bodies,
     leaf: 'content',
-    leafEl: props.content,
+    leafEl: slot ?? props.content,
     rootOf: (l) => mainNode(l).root ?? { kind: 'content', id: 'content' },
     // Maximized (shell §2.1): only that pane and what holds it.
     away: (l, n) => {
@@ -69,12 +74,22 @@ export function Region(props: {
     motion: false,
     onBuild: mark,
   });
-  tree.classList.add(classes.region);
-  watch([several], () => setAttr(tree, 'data-panes', several.value));
+  const ground = over ? ((<div class={classes.regionGround} data-msui-content-ground="" />) as HTMLElement) : undefined;
+  if (ground) ground.append(props.content);
+  const host = ground ? ((<div class={classes.region} />) as HTMLElement) : tree;
+  if (ground) {
+    tree.classList.add(classes.regionTree);
+    host.append(ground, tree);
+    // Another pane maximized: the content away under it, as its node is in `beside`.
+    watch([shell.maximized, shell.layout], () => setAttr(ground, 'hidden', (alone() ?? 'content') !== 'content'));
+  } else tree.classList.add(classes.region);
+  watch([several], () => setAttr(host, 'data-panes', several.value));
   // The pane under a press or the focus is the active one.
   const paneOf = (target: EventTarget | null): string | undefined => {
     // A splitter is the layout's, not the pane's it sits in: pressing, focusing or hovering it changes no pane.
     if ((target as Element | null)?.closest?.('[role="separator"]')) return undefined;
+    // The content on its ground (`over`): its pane, as its slot in the tree would be.
+    if (ground?.contains(target as Node | null)) return 'content';
     const node = (target as Element | null)?.closest?.('[data-pane]');
     if (!node || !tree.contains(node)) return undefined;
     const id = node.getAttribute('data-pane')!;
@@ -85,19 +100,19 @@ export function Region(props: {
     const pane = paneOf(e.target);
     if (pane) shell.setActivePane(pane);
   };
-  on(tree, 'pointerdown', activate, { capture: true });
+  on(host, 'pointerdown', activate, { capture: true });
   // The pane's status (shell §2.1): the view feeds the model where the pointer and the focus are.
-  on(tree, 'focusin', (e: Event) => {
+  on(host, 'focusin', (e: Event) => {
     activate(e);
     shell.setPaneFocused(paneOf(e.target));
   });
-  on(tree, 'focusout', (e: FocusEvent) => {
+  on(host, 'focusout', (e: FocusEvent) => {
     if (!paneOf(e.relatedTarget)) shell.setPaneFocused(undefined);
   });
-  on(tree, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
-  on(tree, 'pointerleave', () => shell.setPaneHovered(undefined));
+  on(host, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
+  on(host, 'pointerleave', () => shell.setPaneHovered(undefined));
   watch([marked, several], () => mark(tree));
-  return tree;
+  return host;
 }
 
 /**
