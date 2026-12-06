@@ -242,7 +242,9 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
       expect(buttons.indexOf(dismiss)).toBe(buttons.indexOf(button(restore()!, 'Restore')!) + 1);
       expect(dismiss.tabIndex).not.toBe(-1);
       // a press on its words: nothing
-      restore()!.querySelector<HTMLElement>('[data-tip-part]')?.click();
+      const words = restore()!.querySelector<HTMLElement>('[data-tip-part]');
+      expect(words).not.toBeNull();
+      words!.click();
       restore()!.click();
       await settle();
       expect(restore()).not.toBeNull();
