@@ -74,6 +74,8 @@ export const PostprocessingSchema = {
   dGlowLightEnable: DefineSpec('boolean'),
   /** the glow light target's size (half the canvas's, or the full), see `getGlowLight` */
   uGlowLightTexSize: UniformSpec('v2'),
+  /** the canvas's size in the glow light's pixels (`GlowLightPass.gridSize`): its target's, rounded up, may hold more */
+  uGlowLightGridSize: UniformSpec('v2'),
   /** the glow light on the transparent front surface, added to the transparent colour before its blend */
   tGlowLightTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   dGlowLightTransparent: DefineSpec('boolean'),
@@ -142,6 +144,7 @@ function getPostprocessingRenderable(
     tGlowLight: ValueCell.create(bloomTexture),
     dGlowLightEnable: ValueCell.create(false),
     uGlowLightTexSize: ValueCell.create(Vec2.create(1, 1)),
+    uGlowLightGridSize: ValueCell.create(Vec2.create(1, 1)),
     tGlowLightTransparent: ValueCell.create(bloomTexture),
     dGlowLightTransparent: ValueCell.create(false),
     uTexSize: ValueCell.create(Vec2.create(colorTexture.getWidth(), colorTexture.getHeight())),

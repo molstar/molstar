@@ -40,9 +40,8 @@ function getTextures(d: DefineLookup) {
 const glow_light_upsample_wgsl = /* wgsl */ `
 // within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
 fn glowLightTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilinear: f32, z: f32) -> vec4<f32> {
-    let fs = vec2<f32>(size);
-    let lo = max(vec2<i32>(floor(uObject.uBounds.xy * fs)), vec2<i32>(0));
-    let hi = min(vec2<i32>(ceil(uObject.uBounds.zw * fs)) - 1, size - 1);
+    let lo = max(vec2<i32>(floor(uObject.uBounds.xy * uObject.uGlowLightGridSize)), vec2<i32>(0));
+    let hi = min(vec2<i32>(ceil(uObject.uBounds.zw * uObject.uGlowLightGridSize)) - 1, size - 1);
     let v = textureLoad(tex, clamp(texel, lo, hi), 0);
     let weight = bilinear / (0.001 + abs(uObject.uNear + v.a * (uObject.uFar - uObject.uNear) - z));
     return vec4<f32>(v.rgb * weight, weight);
@@ -50,7 +49,10 @@ fn glowLightTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilin
 
 fn getGlowLight(tex: texture_2d<f32>, coords: vec2<f32>, z: f32) -> vec3<f32> {
     let size = vec2<i32>(textureDimensions(tex));
-    let p = coords * vec2<f32>(size) - 0.5;
+    // by the canvas's size in its pixels (\`uGlowLightGridSize\`, the target's rounded up): two pixels exactly, each
+    // at the first full-size pixel it covers (the gather's \`uSampleShift\`, \`(scale - 1) / 2\`)
+    let shift = (uObject.uGlowLightGridSize / uObject.uTexSize - 1.0) * 0.5;
+    let p = coords * uObject.uGlowLightGridSize - 0.5 - shift;
     let i = vec2<i32>(floor(p));
     let f = p - floor(p);
     var s = glowLightTexel(tex, size, i, (1.0 - f.x) * (1.0 - f.y), z);

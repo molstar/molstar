@@ -11,12 +11,14 @@ import {
   CasParams,
   DofParams,
   FxaaParams,
+  GlowLightParams,
   OutlineParams,
   ShadowParams,
   SmaaParams,
   SsaoMultiScaleParams,
   SsaoParams,
 } from '@molstar/graphics/canvas3d/passes/params';
+import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
 import { CartoonRepresentationProvider } from '@molstar/graphics/repr/structure/representation/cartoon';
 import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
 import type { PartialCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
@@ -43,6 +45,15 @@ async function proteinScene({ graphics }: SceneContext) {
       { alpha: 0.6 },
       { name: 'uniform', params: { value: Color(0x88aaff) } },
     ),
+  ];
+}
+
+/** 1cbs as a cartoon lit by its atoms, thin emissive balls and sticks */
+async function glowScene({ graphics }: SceneContext) {
+  const structure = await exampleStructure('1cbs_updated.cif');
+  return [
+    await structureRepr(graphics, CartoonRepresentationProvider, structure, {}),
+    await structureRepr(graphics, BallAndStickRepresentationProvider, structure, { emissive: 1, sizeFactor: 0.1 }),
   ];
 }
 
@@ -100,6 +111,19 @@ export const TileCases: VisualTestCase[] = [
   tiles(
     'bloom/largest-reach',
     pp({ bloom: { name: 'on', params: { ...bloom, mode: 'luminosity', threshold: 0, reach: 0.25 } } }),
+  ),
+  // the glow light's cells the frame's in every tile (32 pixels at this radius: halved from the frame's grid), its reach
+  // within the overlap of tiles of 384
+  tiles(
+    'glow-light',
+    {
+      renderer: { backgroundColor: Color(0x000000) },
+      postprocessing: {
+        glowLight: { name: 'on', params: { ...PD.getDefaultValues(GlowLightParams), intensity: 2, radius: 2 } },
+        bloom: { name: 'off', params: {} },
+      },
+    },
+    { scene: glowScene, size: { width: 512, height: 512 }, tiled: { maxTargetSize: 384 } },
   ),
   // the dither of a gradient, and the output step's in linear light, at the frame's pixel
   tiles('gradient', pp({ background: { variant: { name: 'horizontalGradient', params: {} } } as never })),

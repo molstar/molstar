@@ -103,8 +103,8 @@ float getSsaoTransparent(vec2 coords, float viewZ) {
     // one texel of the glow light for \`getGlowLight\`: its light times its weight, the weight added to \`weightSum\`;
     // within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
     vec3 glowLightTexel(const in sampler2D tex, vec2 texel, const in float bilinear, const in float z, inout float weightSum) {
-        vec2 lo = max(floor(uBounds.xy * uGlowLightTexSize), vec2(0.0));
-        vec2 hi = min(ceil(uBounds.zw * uGlowLightTexSize) - 1.0, uGlowLightTexSize - 1.0);
+        vec2 lo = max(floor(uBounds.xy * uGlowLightGridSize), vec2(0.0));
+        vec2 hi = min(ceil(uBounds.zw * uGlowLightGridSize) - 1.0, uGlowLightTexSize - 1.0);
         texel = clamp(texel, lo, hi);
         vec4 v = texture2D(tex, (texel + 0.5) / uGlowLightTexSize);
         float weight = bilinear / (0.001 + abs(uNear + v.a * (uFar - uNear) - z));
@@ -115,7 +115,10 @@ float getSsaoTransparent(vec2 coords, float viewZ) {
     // the glow light at \`coords\` of a pixel at view distance \`z\`: the four nearest texels of its target (half the
     // size, or the full: then the one) weighted bilinearly and by their distance, so it does not bleed across depth edges
     vec3 getGlowLight(const in sampler2D tex, const in vec2 coords, const in float z) {
-        vec2 p = coords * uGlowLightTexSize - 0.5;
+        // by the canvas's size in its pixels (\`uGlowLightGridSize\`, the target's rounded up): two pixels exactly, each
+        // at the first full-size pixel it covers (the gather's \`uSampleShift\`, \`(scale - 1) / 2\`)
+        vec2 shift = (uGlowLightGridSize / uTexSize - 1.0) * 0.5;
+        vec2 p = coords * uGlowLightGridSize - 0.5 - shift;
         vec2 i = floor(p);
         vec2 f = p - i;
         float weightSum = 0.0;

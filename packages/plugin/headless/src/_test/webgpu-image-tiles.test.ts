@@ -208,6 +208,15 @@ const Cases: Case[] = [
     repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
     postprocessing: on('bloom', { mode: 'emissive', strength: 2, reach: 0.25 }),
   },
+  {
+    // emitters on black, their cells (32 pixels at this radius) the frame's in every tile, halved from the frame's
+    // grid: targets of 512, its reach within the overlap
+    name: 'glow light',
+    size: [720, 384],
+    background: 0x000000,
+    repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
+    postprocessing: on('glowLight', { intensity: 2, radius: 2 }),
+  },
   // the guard band: the tiles on the frame's edges render past it as the whole image does
   {
     name: 'occlusion, guard band',

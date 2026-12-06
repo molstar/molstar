@@ -55,6 +55,8 @@ export const GlowLightProducer: ComposeProducer<GlowLightEffectProps> = {
         if (active) {
           const size = values.uGlowLightTexSize;
           ValueCell.update(size, Vec2.set(size.ref.value, pass.target.getWidth(), pass.target.getHeight()));
+          const grid = values.uGlowLightGridSize;
+          ValueCell.update(grid, Vec2.set(grid.ref.value, ...pass.gridSize));
         }
         if (values.tGlowLight.ref.value !== texture) {
           ValueCell.update(values.tGlowLight, texture);

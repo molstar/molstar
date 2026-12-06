@@ -566,7 +566,8 @@ export class ImagePass {
   /**
    * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
    * `align`): occlusion at its scale (its depth's half and quarter levels), direct volumes when
-   * `scene` has any, the clip ghost, bloom's mip chain; 1 when none
+   * `scene` has any, the clip ghost, bloom's mip chain, the glow light gathered at half the resolution (its cells are
+   * the frame's at any offset: `GlowLightPass`); 1 when none
    */
   static tileAlign(
     props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost'>,
@@ -588,6 +589,7 @@ export class ImagePass {
       align = Math.max(align, 1 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
     if (bloom) align = Math.max(align, BloomPeriod);
+    if (pp.enabled && pp.glowLight.name === 'on' && pp.glowLight.params.halfResolution) align = Math.max(align, 2);
     return align;
   }
 

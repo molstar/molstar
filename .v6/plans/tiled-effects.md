@@ -36,7 +36,7 @@ of the tiled one. Three things break it today, each with its fix:
 | Lines, points (attenuated) | 0                                                                                      | sized by the renderer's `uViewport.w`: the tile's height                                         |
 | LOD fade                 | 0                                                                                        | 4×4 Bayer on `gl_FragCoord`                                                                      |
 | Output dither            | 0                                                                                        | interleaved gradient noise on `gl_FragCoord` (fixed: the frame's pixel); the backends' origins differ |
-| Glow light               | 4 cells of `8·2^level` px (its radius on screen) + 2                                     | its cells' grid starts at the tile's origin                                                      |
+| Glow light               | 4 cells of `8·2^level` px (its radius on screen) + 2                                     | its cells' grid starts at the tile's origin (fixed: the frame's)                                 |
 
 No pass reduces over the whole frame (no exposure or histogram); `emissiveAverage`, `opacityAverage` and the DOF focus
 are scene values, the same in every tile.
@@ -155,8 +155,12 @@ count from the bottom-left in both backends: they stay as they are on the canvas
   known: occlusion at the defaults and multi-scale, their reach past the cap (step 5).
 - Not done here: **the budget stays three eighths** until the context frame (step 5) reads what reaches past it: an
   eighth before that turns every reach between the two into a seam.
-- Left: the glow light's cells (`8·2^level` pixels, up to 2048) start at the tile's origin; the tiles keep its grid
-  only where `tileAlign` does by chance. Its level is a view's, not a param's: `tileAlign` needs the view.
+- The glow light's cells are the frame's (`8·2^level` pixels): each pass keys them by the tile's offset in the frame
+  (the reduce's `uCellOffset`, a halving's `uInShift` where the level below starts at an odd cell, the gather's
+  `uCellOffset`), a tile's cells one more than it covers; no `tileAlign` (its level is a view's). At half resolution
+  the tiles align to 2 and the light's pixels map by the frame's grid (`gridSize`), read at their first pixel's
+  centre (`uSampleShift`); the reduce reads depth at a pixel's centre (nearest, not at the filtered read's corner:
+  which pixel it took was rounding, changed by the target's size). Dawn, 720×384 on targets of 512: exact.
 
 ### 5. The context frame
 
