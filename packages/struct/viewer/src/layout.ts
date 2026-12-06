@@ -9,7 +9,14 @@
 // stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
-import { type AreaCorner, type Rect, cornerRect, findView, freeCorner } from '@molstar/ui/shell/layout';
+import {
+  type AreaCorner,
+  type Rect,
+  type ShellLayout,
+  cornerRect,
+  findView,
+  freeCorner,
+} from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -60,7 +67,10 @@ export class LayoutKeeper {
       shell.restore(kept.shell);
       this.#restoring = false;
     }
-    const sub = shell.layout.subscribe(() => this.#changed());
+    const sub = shell.layout.subscribe((l) => {
+      this.#afterReset(l);
+      this.#changed();
+    });
     this.#stop = () => sub.unsubscribe();
   }
 
@@ -123,10 +133,27 @@ export class LayoutKeeper {
     else this.#shell.show(id);
   }
 
-  /** Every pane's kept place forgotten (each opens at the spec's place again): a reset of the layout (`view.reset-layout`). */
-  forget(): void {
+  /**
+   * Every pane's kept place forgotten (each opens at the spec's place again): a reset of the layout (`view.reset-layout`)
+   * that ran. Kept aside until the next layout change: the layout back at `before` (the reset undone) brings them back,
+   * any other change drops them.
+   */
+  forget(before: ShellLayout): void {
+    this.#forgotten = { panes: new Map(this.#panes), before, reset: this.#shell.layout.value };
     this.#panes.clear();
     this.#changed();
+  }
+
+  /** The places a reset forgot, while it may still be undone. */
+  #forgotten: { panes: Map<string, PanePlace>; before: ShellLayout; reset: ShellLayout } | undefined;
+
+  /** A layout change after a reset: its undo brings the forgotten places back; another change drops them. */
+  #afterReset(l: ShellLayout): void {
+    const f = this.#forgotten;
+    if (!f || l === f.reset) return;
+    this.#forgotten = undefined;
+    if (l === f.before || JSON.stringify(l) === JSON.stringify(f.before))
+      for (const [id, p] of f.panes) this.#panes.set(id, p);
   }
 
   /** Whether a pane is open now: docked and not hidden (on the rail, shown or under another panel), or in a window. */

@@ -511,6 +511,47 @@ describe('the stage and its chrome', () => {
     expect(f.viewer.shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'))).toBe(true);
   });
 
+  it("F-SHELL-17: a reset the shell refuses keeps the panes' boxes; a reset undone brings them back", async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = {
+      place: 'stage-pane',
+      id: 'ext.pane.pae',
+      label: 'PAE',
+      icon: 'layout-grid',
+      view: domView(() => null),
+    };
+    const m = await mountViewer(plugin, { ...d, places: [...d.places, pane] } as StructViewerSpec, {
+      timers: manualTimers(),
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    shell.setArea(1000, 700);
+    const person = (id: string) =>
+      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<{ ok: boolean }> }).run(
+        id,
+        {},
+        { origin: 'person' },
+      );
+    const win = () => shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
+    const box = { x: 100, y: 40, width: 400, height: 400 };
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    shell.setWindowRect(win()!.group.id, box);
+    await run('view.dock', { pane: 'pae' });
+    // locked: the person's reset refused, the box kept
+    shell.locked.set(true);
+    await person('view.reset-layout');
+    shell.locked.set(false);
+    await run('view.pop-out', { pane: 'pae' });
+    expect(win()?.rect).toEqual(box);
+    await run('view.dock', { pane: 'pae' });
+    // reset, then undone: the box comes back with the layout
+    expect((await person('view.reset-layout')).ok).toBe(true);
+    expect(shell.undoLayout()).toBe(true);
+    await run('view.pop-out', { pane: 'pae' });
+    expect(win()?.rect).toEqual(box);
+  });
+
   it("F-SHELL-17: the title bar's Pop out, Dock when floating; one pane its title only, tabs from two", async () => {
     const d = DefaultStructViewerSpec();
     const pane = (id: string, label: string) =>
