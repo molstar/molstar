@@ -806,6 +806,9 @@ export class ImagePass {
       pixelRatio: this.graphics.pixelRatio,
       frameWidth: width,
       frameHeight: height,
+      // the canvas the frame's CSS pixels are counted by (`getRenderContext`'s screen scale)
+      canvasHeight: this.camera.viewport.height,
+      fov: s.mode === 'perspective' ? s.fov : 0,
     };
     const most = ImageTiles.maxOverlap(maxSide);
     // the effects reaching past the overlap's budget read the frame's context where its one render covers them

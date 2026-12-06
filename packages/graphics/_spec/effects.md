@@ -42,9 +42,13 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   rasterizing pass draws by a `ReducedCamera` (its projection onto that grid). Why: `W / floor(W·s)`-wide texels put a
   tile's a fraction of a texel off the whole frame's at the far edge.
 - **Its reach stated**: `reach(value, view)` on the descriptor (`ScreenEffect`, `ComposeProducer`), how far it reads
-  past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size), an
-  upper bound; none for an effect reading its own pixel only. The overlap is `chainReach`: the compose producers'
-  largest (they read the scene side by side) plus the output chain's effects' sum (each reads the last's output).
+  past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size, the
+  canvas's height and the field of view), an upper bound; none for an effect reading its own pixel only. Multi-scale
+  occlusion's (`getMultiScaleReach`): its level window's far end in the canvas's CSS pixels (at least `2^(spacing + 2)`
+  times the near end, not only `reach` frame heights), and under a perspective a sample nearer the camera farther on
+  screen (`r·√(1 + a²) / (z − r)`, the whole frame where its radius reaches the camera). Why: a reach stated short stays
+  in a tile whose overlap fits it and seams. The overlap is `chainReach`: the compose producers' largest (they read the
+  scene side by side) plus the output chain's effects' sum (each reads the last's output).
 - **The overlap's budget an eighth of the target** (`ImageTiles.overlapBudget`), raised to what the tiles overlap anyway
   (`tileBudget`: an effect reading no context, the floor), the overlap at most three eighths (`maxOverlap`: a quarter of
   a tile its own). Past the budget an effect reads the context's one render where it can; one reading no context

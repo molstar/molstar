@@ -118,6 +118,35 @@ export function getLevelWindow(reach: number, spacing: number, texelsPerCssPixel
 }
 
 /**
+ * How far multi-scale occlusion's samples land from their pixel, in frame pixels, for a frame of `frameWidth` ×
+ * `frameHeight` with `devicePerCssPixel` of its pixels a CSS pixel of the canvas (`getCssPixels`), its SSAO at `scale`
+ * and a perspective of `fov` (radians, vertical; 0: orthographic). A level runs while its radius on screen is within
+ * the window's far end (`getLevelWindow`: at least `spacing + 2` octaves past the near end, not only `reach` frame
+ * heights), at the pixel's depth `z`; a sample within that radius `r` but nearer the camera lands farther on screen:
+ * at most `r·√(1 + a²) / (z − r)` (`a` the frame's widest tangent off its axis), past the whole frame where `r ≥ z`
+ */
+export function getMultiScaleReach(
+  props: Partial<MultiScaleOnProps> | undefined,
+  scale: number,
+  frameWidth: number,
+  frameHeight: number,
+  devicePerCssPixel: number,
+  fov = 0,
+) {
+  const mp = getMultiScaleProps(props);
+  const css = devicePerCssPixel > 0 ? devicePerCssPixel : 1;
+  const { far } = getLevelWindow(mp.reach, mp.spacing, scale * css, frameHeight / css);
+  const px = far * css;
+  if (!(fov > 0)) return px;
+  const t = Math.tan(fov / 2);
+  // the radius over the depth: the window's far end over the frame's height at any depth
+  const k = (px * 2 * t) / frameHeight;
+  if (k >= 1) return Number.POSITIVE_INFINITY;
+  const a = t * Math.max(1, frameWidth / frameHeight);
+  return (px * Math.sqrt(1 + a * a)) / (1 - k);
+}
+
+/**
  * The canvas's CSS pixels as the multi-scale levels count them: SSAO texels per CSS pixel and the frame's height in CSS
  * pixels, from the SSAO target's height (`texHeight`) over the drawing buffer's (`height`), the frame's height
  * (`frameHeight`, a crop's whole frame), the device's pixel ratio and the screen scale (`SsaoPass.screenScale`: how many

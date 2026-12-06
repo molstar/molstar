@@ -20,6 +20,14 @@ export interface ReachView {
   readonly frameWidth: number;
   readonly frameHeight: number;
   /**
+   * The canvas's height in its drawing buffer's pixels: what effects sized in CSS pixels of the canvas count an image's
+   * pixels by (multi-scale occlusion's levels: `SsaoPass.screenScale`, the frame's height over it); the frame's where
+   * absent
+   */
+  readonly canvasHeight?: number;
+  /** The camera's vertical field of view (radians) under a perspective; 0 or absent: orthographic */
+  readonly fov?: number;
+  /**
    * What of its reach an effect reading the context may keep in the tile (`contextReach`): `chainReach`'s budget, less
    * the output chain's reach for a compose producer; unbounded where unknown
    */

@@ -23,7 +23,7 @@ of the tiled one. Three things break it today, each with its fix:
 | Effect                   | Reach in frame pixels                                                                    | Tile-local today                                                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | SSAO, single scale       | `2^radius·ppu` + blur `(k/2)/s` + normals 2/s + upsample 1/s (`s` with the pixel ratio)  | bayer4 rotation on `gl_FragCoord`; `floor(W·s)` grid; `uPixelScale` per tile; clamp to the tile  |
-| SSAO, multi-scale        | up to `reach` frame heights (bounded, but a share of the frame); blur ≤ 10 CSS px        | as above, plus the half and quarter depth copies' grids                                          |
+| SSAO, multi-scale        | its level window's far end, farther under a perspective; blur ≤ 10 CSS px                | as above, plus the half and quarter depth copies' grids                                          |
 | Shadows                  | `maxDistance·ppu`                                                                        | `screenFade` over 1/12 of the tile; a ray leaving the tile counts as lit                         |
 | Outlines                 | `round(scale·pixelRatio)` + 2 (`reach` assumes `4·ceil(scale)`)                          | none                                                                                             |
 | Marking                  | `edgeScale·pixelRatio` (≤ 3·pr) + 1 + its mask AA                                        | none                                                                                             |
@@ -142,14 +142,15 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 
 - Done:
   - **Each effect states its reach**: `reach(value, view)` on `ScreenEffect` and `ComposeProducer` (an antialiasing
-    mode's own), in frame pixels at `ReachView` (pixels per Å at the nearest depth, the pixel ratio, the frame's size),
+    mode's own), in frame pixels at `ReachView` (pixels per Å at the nearest depth, the pixel ratio, the frame's size,
+    the canvas's height and the field of view),
     an upper bound; none where it reads its own pixel only (tone mapping). `chainReach` (`effects/reach.ts`) sums
     them as the frame runs them: the compose producers' largest (side by side on the scene, with the passes before the
     chain: marking's edges, the clip ghost's, the volumes' upsampling), plus the output chain's effects' sum. With a
     scene only what draws in it (bloom's emissive mode). `ImagePass.tileReach`/`tileOverlap` over the canvas's effect
     list; Struct\*'s plan over the default list, from its look. `ImageTiles.reach`, `TileEffects` and
     `ImagePass.tileEffects` removed.
-  - The reaches, from the shaders: SSAO `2^radius·ppu` (multi-scale: `reach` frame heights) + `((k−1)/2 + 1)/s`;
+  - The reaches, from the shaders: SSAO `2^radius·ppu` (multi-scale: `getMultiScaleReach`) + `((k−1)/2 + 1)/s`;
     shadows `maxDistance·ppu + 1`; outlines `round(scale·pr)`; glow light 4 cells of its level + 2; bloom
     `(spread + 3)·2^(levels+1)`; DOF `(round(blurSize·pr)−1)/2·blurSpread + 1`; FXAA its search (26.5 at 12 steps) + 1;
     SMAA `2·maxSearchSteps + 6`; CAS 1.
@@ -346,16 +347,25 @@ resolution, step 5 Left) keeps it at 48 on targets of 128. Tile counts by `Image
 Unchanged: what fits the eighth (occlusion far away, shadows within it), what already read the context (occlusion close
 in on small targets, illumination), what reads none.
 
+Done (multi-scale's reach bounded):
+
+- Its reach was `reach` frame heights; its levels' far end is at least `2^(spacing + 2)` times the near end
+  (`getLevelWindow`: 512 CSS px at the defaults), and under a perspective a sample nearer the camera lands farther on
+  screen. `getMultiScaleReach` counts both: the window's far end in the canvas's CSS pixels (`ReachView.canvasHeight`,
+  the image's screen scale), times `√(1 + a²) / (1 − k)` under a perspective (`ReachView.fov`; `k` the radius over the
+  depth, the far end over the frame's height at any depth; `a` the frame's widest tangent off its axis), the whole frame
+  where `k ≥ 1`. Struct\*'s plan the same (the view's size by the pixel ratio).
+- Measured on Dawn: 512² on targets of 384, `reach` 0.25, full resolution, perspective (90°), the overlap asked for 144
+  (what a tile can overlap): 2049 pixels off, a line of 73, with the stated reach in the tile (132); exact with it past
+  (the context). The bound against offsets sampled in the frustum (1600×900, 60°): 10% past the farthest of 200 000.
+  Since the budget an eighth, a reach past it reads the context anyway: the bound matters where the overlap is raised
+  (asked for, or by another effect).
+
 Left:
 
 - The gathering pass with illumination traces every tile whole (`IlluminationPass` plans its own frame): only the
   draw pass's frames (`DrawPass.planEye`, multi-sampling's samples) draw the lighter pass. In emissive mode the scene's
   colour is drawn for its depth alone: a depth-only scene pass would cost less again.
-- Multi-scale's reach underestimates: its levels' far end is at least `2^(spacing + 2)` times the near end
-  (`getLevelWindow`: 512 CSS px at the defaults, past `reach` frame heights at a small `reach`), and under a perspective
-  a sample nearer the camera projects past its level's size on screen. A frame whose multi-scale reach fits the overlap
-  (no context) then seams: 512² on targets of 384, `reach` 0.25, full resolution, 5385 pixels, a line of 155 (exact
-  with 30% more overlap). Bounding both needs the canvas's height and the field of view in `ReachView`.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
   radius and multi-scale cases past the cap, 64 tiles (within the bar); the budget an eighth is raised to it there.
 

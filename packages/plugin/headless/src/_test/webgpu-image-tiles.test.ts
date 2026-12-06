@@ -118,6 +118,8 @@ interface Case {
   readonly known?: string;
   /** off at all in at most 0.1% of the pixels: a pattern within a level (a dither) keyed to the frame, not the tile */
   readonly exact?: boolean;
+  /** the overlap asked for (`ImagePixelsOptions.overlap`): the budget an effect past it reads the context by */
+  readonly overlap?: number;
   /** the frame and the target side, where the case's overlap needs larger tiles (default `Size`, `TileTarget`) */
   readonly size?: readonly [frame: number, target: number];
   /** the levels a pixel may be off by (default 1), with why */
@@ -188,16 +190,26 @@ const Cases: Case[] = [
     postprocessing: on('occlusion', { multiScale: multiScaleOn() }),
   },
   {
-    // its reach within the overlap (no context), at full resolution its far samples up to the eighth (cells of 8 pixels
-    // past the tiles' grid of 1): every level the tile's own, its cells the frame's at any offset. Its levels' far end
-    // `reach` frame heights (spacing 1, pixel ratio 0.5: not the window's least, 2^(spacing + 2) times the near end);
-    // orthographic: under a perspective a sample nearer the camera projects past its level's size on screen
+    // its reach within the overlap asked for (what a tile can overlap: no context), at full resolution its far samples
+    // up to the eighth (cells of 8 pixels past the tiles' grid of 1): every level the tile's own, its cells the frame's
+    // at any offset. Its levels' far end `reach` frame heights (spacing 1, pixel ratio 0.5: not the window's least,
+    // 2^(spacing + 2) times the near end); orthographic (a perspective's samples nearer the camera reach farther)
     name: 'occlusion, multi-scale, within the overlap',
     postprocessing: on('occlusion', { resolutionScale: 1, multiScale: multiScaleOn({ spacing: 1, reach: 0.3 }) }),
     pixelRatio: 0.5,
     orthographic: true,
     size: [512, 448],
+    overlap: 168,
     exact: true,
+  },
+  {
+    // its levels' far end past `reach` frame heights (the window's least, 2^(spacing + 2) times the near end) and a
+    // sample nearer the camera farther on screen: its reach counted by both (`getMultiScaleReach`), past the overlap
+    // asked for (what a tile can overlap, past `reach` frame heights) the frame's context (cut there: seams)
+    name: 'occlusion, multi-scale, perspective, an overlap past its stated reach',
+    postprocessing: on('occlusion', { resolutionScale: 1, multiScale: multiScaleOn({ reach: 0.25 }) }),
+    size: [512, 384],
+    overlap: 144,
   },
   { name: 'shadow', postprocessing: on('shadow') },
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)
@@ -374,7 +386,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     await pass.updateBackground();
     const [size, target] = c.size ?? [Size, TileTarget];
     const whole = await pass.getPixels(SyncRuntimeContext, size, size);
-    const tiled = await pass.getPixels(SyncRuntimeContext, size, size, { maxTargetSize: target });
+    const tiled = await pass.getPixels(SyncRuntimeContext, size, size, { maxTargetSize: target, overlap: c.overlap });
     return { whole, tiled, d: compare(whole.data, tiled.data, size, c.levels?.[0]) };
   }
 

@@ -170,6 +170,10 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
     pixelRatio: env.pixelRatio ?? 1,
     frameWidth: w,
     frameHeight: h,
+    // multi-scale occlusion's levels count the canvas's CSS pixels (the view's size), its drawing buffer the device's;
+    // its samples nearer the camera reach farther
+    canvasHeight: (env.viewSize ?? env.config.camera.headlessSize)[1] * (env.pixelRatio ?? 1),
+    fov: c?.mode === 'perspective' ? c.fov : 0,
   };
   const most = ImageTiles.maxOverlap(maxSide);
   const values = postprocessingOf(env.look);

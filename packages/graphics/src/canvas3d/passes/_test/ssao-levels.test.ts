@@ -5,7 +5,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { getCssPixels, getLevelCount, getLevelWindow, getMultiScaleProps, SsaoParams } from '../ssao.js';
+import {
+  getCssPixels,
+  getLevelCount,
+  getLevelWindow,
+  getMultiScaleProps,
+  getMultiScaleReach,
+  SsaoParams,
+} from '../ssao.js';
 
 const Defaults = SsaoParams.multiScale.map('on').defaultValue;
 
@@ -122,5 +129,55 @@ describe('getCssPixels', () => {
 
   it('takes 1 for a screen scale that is not positive', () => {
     expect(getCssPixels(300, 600, 600, 1, 0)).toEqual(getCssPixels(300, 600, 600, 1, 1));
+  });
+});
+
+describe('getMultiScaleReach', () => {
+  it('is the window’s far end in frame pixels, orthographic', () => {
+    // the window's least (2^(spacing + 2) times the near end: 512 CSS px) past `reach` frame heights (128)
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 3 }, 1, 512, 512, 1)).toBe(512);
+    // two frame pixels a CSS pixel: the same CSS pixels, twice the frame's
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 3 }, 1, 512, 512, 2)).toBe(1024);
+    // `reach` frame heights past the least (128 CSS px at a spacing of 1)
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 1 }, 1, 2048, 2048, 1)).toBe(512);
+  });
+
+  it('counts a sample nearer the camera under a perspective, the whole frame where it can pass the camera', () => {
+    // a radius half the depth (512 px of a 2048 px frame at 90°), off the axis up to 45°
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 1 }, 1, 2048, 2048, 1, Math.PI / 2)).toBeCloseTo(
+      (512 * Math.SQRT2) / 0.5,
+      6,
+    );
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 3 }, 1, 512, 512, 1, Math.PI / 2)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+
+  it('bounds where a level’s samples land on screen', () => {
+    // pixels within its window's radius at their depth, offsets within it: their projections' distance per axis
+    const [w, h, fov] = [1600, 900, Math.PI / 3];
+    const bound = getMultiScaleReach({ reach: 0.25, spacing: 1 }, 1, w, h, 1, fov);
+    const t = Math.tan(fov / 2);
+    const far = getLevelWindow(0.25, 1, 1, h).far;
+    let seed = 1;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    let most = 0;
+    for (let i = 0; i < 20000; ++i) {
+      const z = 1 + rand() * 9;
+      const [x, y] = [(rand() * 2 - 1) * t * (w / h) * z, (rand() * 2 - 1) * t * z];
+      const r = (far * z * 2 * t) / h;
+      // an offset within the radius, towards the camera at most by it
+      const d = [rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1];
+      const n = Math.hypot(...d) || 1;
+      const k = (rand() < 0.5 ? 1 : rand()) * r;
+      const [ox, oy, oz] = d.map((v) => (v / n) * k);
+      const toPx = h / (2 * t);
+      const dx = ((x + ox) / (z - oz) - x / z) * toPx;
+      const dy = ((y + oy) / (z - oz) - y / z) * toPx;
+      most = Math.max(most, Math.abs(dx), Math.abs(dy));
+    }
+    expect(most).toBeLessThanOrEqual(bound);
+    // and the bound within a few times of it (its worst offset and its worst place on screen at once)
+    expect(most).toBeGreaterThan(bound * 0.4);
   });
 });
