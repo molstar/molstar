@@ -120,6 +120,38 @@ const selectRange = async () => {
   await settle();
 };
 
+describe('the bar’s summary menu, uncut', () => {
+  it('its ten rows all show, More in Selection last (the canvas’s selection menu cuts at nine)', async () => {
+    await selectRange();
+    const button = m.el.querySelector<HTMLButtonElement>('[data-selection-bar] button[aria-haspopup="menu"]')!;
+    button.click();
+    await settle();
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].map((r) =>
+      r.textContent?.trim(),
+    );
+    expect(rows).toEqual([
+      'Focus',
+      'Make a component…',
+      'Measure…',
+      'Clip…',
+      'Ext 1',
+      'Ext 2',
+      'Ext 3',
+      'Ext 4',
+      'Ext 5',
+      'More in Selection',
+    ]);
+    closeMenus();
+    await settle();
+    overResidue();
+    rightClick(5, 5);
+    await settle();
+    const canvasRows = labelsOf(menus()[0]);
+    expect(canvasRows).toHaveLength(10);
+    expect(canvasRows.at(-1)).toBe('More…');
+  });
+});
+
 describe('in the selection: the atom under the pointer', () => {
   const model = () => new SelectionBarModel({ plugin, run: async () => ({ ok: true }) as never });
   const thing = (ref: string) => ({

@@ -36,7 +36,7 @@ import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
 import { SelectionBarModel } from './selection-bar.js';
 
-/** A context menu's rows as a toolbar menu's (the bar's summary menu). */
+/** A context menu's rows as a toolbar menu's (the bar's summary menu: uncut, its rows as many as it has). */
 const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
   items.map((i) => ({
     id: i.id,
@@ -50,8 +50,8 @@ const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
  * The bar: the summary as a menu, then Color, Show as, Hide, Clear (the focus is the toolbar's Clear focus). Made once:
  * its items keyed by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
  */
-function SelectionBar(props: { model: SelectionBarModel; menus: ContextMenus<StageMenuTarget> }) {
-  const { model, menus } = props;
+function SelectionBar(props: { model: SelectionBarModel }) {
+  const { model } = props;
   const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
   // what reads atoms: greyed with why over other kinds only, its title saying what it acts on beside them
   const atomsItem = (id: string, icon: IconName, title: string, run: () => void): ToolbarItem => ({
@@ -73,7 +73,8 @@ function SelectionBar(props: { model: SelectionBarModel; menus: ContextMenus<Sta
           title: 'The selection',
           face: derive(label, (l) => ({ icon: 'mouse-pointer-click' as const, title: `${l} selected` })),
           caption: label,
-          menu: derive(label, () => rowsOf(menus.rows('selection', SelectionTarget))),
+          // the bar's own rows, never cut under More… (the canvas's menus are: `stageMenus`)
+          menu: derive(label, () => rowsOf(model.menu())),
         },
       ],
     },
@@ -121,14 +122,12 @@ export type StageMenuTarget =
   | { readonly kind: 'selection' };
 
 const CanvasTarget: StageMenuTarget = { kind: 'canvas' };
-const SelectionTarget: StageMenuTarget = { kind: 'selection' };
 
 /**
  * The stage's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's menu.
  * A right-click where the atom picked is selected (`inSelection`: `holds` of `atom`) opens the selection's menu, titled
- * in the bar's words, its rows on the set (`selectionMenu`); the bar's summary menu is the same route on the selection
- * itself (`menu`: its Color, Show as and Hide are the bar's buttons). At most nine rows show, the rest under More… (the
- * default cut: GATE 2, question 4).
+ * in the bar's words, its rows on the set (`selectionMenu`). At most nine rows show, the rest under More… (the default
+ * cut: GATE 2, question 4). The bar's summary menu is not one of these (uncut: `SelectionBar`, `menu`).
  */
 export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
   const menus = new ContextMenus<StageMenuTarget>({
@@ -145,7 +144,7 @@ export function stageMenus(model: SelectionBarModel, copy?: (text: string) => vo
   });
   menus.route('canvas', { rows: () => model.canvasMenu() });
   menus.route('selection', {
-    rows: (t) => (t.kind === 'selection' ? model.menu() : model.selectionMenu()),
+    rows: () => model.selectionMenu(),
     title: (t) => (t.kind === 'atom' ? model.label : undefined),
   });
   return menus;
@@ -224,7 +223,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
   const menus = stageMenus(model, copy);
   return {
     menus,
-    row: { selection: () => <SelectionBar model={model} menus={menus} /> },
+    row: { selection: () => <SelectionBar model={model} /> },
     overlay: () => (
       <>
         {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}
