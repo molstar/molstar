@@ -122,14 +122,24 @@ describe('edges (the twin’s edges)', () => {
   });
 });
 
-/** The view's rules (generated), flattened enough to read a top-level rule's selector back. */
-const viewCss = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/view.module.css.ts'), 'utf8');
+/** The view's and the shell's rules (generated): the CSS text the modules register. */
+const cssOf = (file: string) => {
+  const text = readFileSync(path.resolve(import.meta.dirname, '..', `_generated/${file}`), 'utf8');
+  return text.slice(text.indexOf('`') + 1, text.lastIndexOf('`'));
+};
 
 describe('an upright band draws its content (shell §2.1, Bands: the whole band along it)', () => {
-  // the rule that gives an upright band's view the band's height, definite: a content of `height: 100%` draws it
-  const upright = [...viewCss.matchAll(/\n([^{}\n][^{}]*)\{\s*height: 100%;?\s*\}/g)]
-    .map((m) => m[1].trim())
-    .find((sel) => sel.includes('data-band'));
+  // jsdom lays nothing out, but it cascades a stylesheet's flat rules: the body's content resolves to the band's height
+  // (100 % of a definite box: the band's own px, its body and frame filling it) and grows with taller content
+  let sheet: HTMLStyleElement | undefined;
+  beforeEach(() => {
+    sheet = document.createElement('style');
+    // the flat rules only (jsdom's parser drops a sheet's nested ones and what follows them)
+    const flat = (css: string) => css.match(/(^|\n)[^\s{}][^{}]*\{[^{}]*\}/g)?.join('\n') ?? '';
+    sheet.textContent = flat(cssOf('view.module.css.ts'));
+    document.head.append(sheet);
+  });
+  afterEach(() => sheet?.remove());
 
   for (const edge of ['left', 'right'] as const) {
     for (const mode of ['over', 'push'] as const) {
@@ -143,12 +153,16 @@ describe('an upright band draws its content (shell §2.1, Bands: the whole band 
         const bar = band(m, 'colourBar');
         expect(bar.dataset.edge).toBe(edge);
         expect(bar.dataset.mode).toBe(mode);
-        expect(upright, 'a rule for an upright band’s body').toBeDefined();
-        const content = bar.querySelector<HTMLElement>('[data-colour-bar]')!.closest('.msui-shell-view-bodyContent')!;
-        expect(content.matches(upright!)).toBe(true);
+        expect(px(bar, 'height')).toBeGreaterThan(0);
+        const content = bar
+          .querySelector<HTMLElement>('[data-colour-bar]')!
+          .closest<HTMLElement>('.msui-shell-view-bodyContent')!;
+        const cs = getComputedStyle(content);
+        expect(cs.height).toBe('100%');
+        expect(cs.minHeight).toBe('max-content');
         // never a band across the content: its size is its content's (the fit)
-        const track = band(m, 'track').querySelector('.msui-shell-view-bodyContent')!;
-        expect(track.matches(upright!)).toBe(false);
+        const track = band(m, 'track').querySelector<HTMLElement>('.msui-shell-view-bodyContent')!;
+        expect(getComputedStyle(track).height).not.toBe('100%');
       });
     }
   }

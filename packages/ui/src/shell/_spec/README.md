@@ -518,8 +518,8 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   line, `MinBandSize`, up to the cap; written once a frame, the gesture one undo step); a double-click fits it again
   (`bands.fit`: a view that fits itself does, `setFitter`, else the kept size is forgotten). `resize(band's id, px)`
   keeps a size too. Along its edge the view takes the whole band: upright (left, right), its body's content is the
-  band's height, a definite one (over or pushing alike). Why: a content of `height: 100%` (a bar standing upright) drew
-  at no height.
+  band's height, a definite one (over or pushing alike), growing with a taller content (it scrolls with its padding).
+  Why: a content of `height: 100%` (a bar standing upright) drew at no height.
 - **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
   the bottom end upright, offset by the view's `band.end` px so it lines up with the view's content) its fold
   (`foldBand`) and, while its menu has rows, its menu (⋯, `layoutMenu`): no title (the tips name the band), no box (each
