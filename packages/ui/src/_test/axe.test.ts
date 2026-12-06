@@ -40,6 +40,20 @@ describe('axeViolations: a name holds the visible words', () => {
     expect(await axeViolations(host)).toBe('');
   });
 
+  it('passes a button showing only the key it lists as its shortcut (the listed exception), never other words', async () => {
+    const keyed = (shown: string, keys?: string) => {
+      const host = button('Search', shown);
+      if (keys) host.firstElementChild!.setAttribute('aria-keyshortcuts', keys);
+      return host;
+    };
+    expect(await axeViolations(keyed('Ctrl+K', 'Control+K'))).toBe('');
+    expect(await axeViolations(keyed('⌘K', 'Meta+K'))).toBe('');
+    expect(await axeViolations(keyed('⌘K'))).toMatch(/^label-content-name-mismatch: /);
+    expect(await axeViolations(keyed('Ctrl+K'))).toMatch(/^label-content-name-mismatch: /);
+    expect(await axeViolations(keyed('Ctrl+J', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
+    expect(await axeViolations(keyed('Find Ctrl+K', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
+  });
+
   it('never turns the rule off for a caller', async () => {
     await expect(axeViolations(button('Speed', '2×'), ['label-content-name-mismatch'])).rejects.toThrow(
       /label-content-name-mismatch/,

@@ -613,6 +613,14 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   itself (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a
   control's visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button
   showing "12 picked").
+  - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
+    every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
+    a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
+    the helper reports a throw). An icon-only control (an SVG, a name of its own) shows no words: not checked. Why:
+    names without their words passed reviews and were found only by use.
+  - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a key it lists
+    in `aria-keyshortcuts` (a caption `⌘K` or `Ctrl+K`: `keyShortcutOf`), named by its title alone. Why: a key is
+    pressed, not read; the shortcut says it, and a voice user says it as the key press it is.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

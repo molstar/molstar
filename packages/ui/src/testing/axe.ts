@@ -5,6 +5,7 @@
  */
 
 import axe from 'axe-core';
+import { keyShortcutOf } from '../commands/keys.js';
 
 // axe for the views' tests: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no painted
 // colors) and the page-level rules (a view is mounted in a bare container); plus a name holds the visible words (styles
@@ -27,8 +28,16 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
   for (const id of [...Off, ...off]) rules[id] = { enabled: false };
   for (const id of On) rules[id] = { enabled: true };
   const r = await withTextCanvas(() =>
-    axe.run(root, { runOnly: { type: 'tag', values: Tags }, rules, resultTypes: ['violations', 'incomplete'] }),
+    axe.run(root, {
+      runOnly: { type: 'tag', values: Tags },
+      rules,
+      resultTypes: ['violations', 'incomplete'],
+      elementRef: true,
+    }),
   );
+  const violations = r.violations
+    .map((v) => (v.id === On[0] ? { ...v, nodes: v.nodes.filter((n) => !showsItsShortcut(n.element)) } : v))
+    .filter((v) => v.nodes.length);
   // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
   const failed = r.incomplete
     .map((v) => ({
@@ -37,9 +46,18 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
     }))
     .filter((v) => v.nodes.length)
     .map((v) => ({ ...v, help: `axe failed to check it: ${v.help}` }));
-  return [...r.violations, ...failed]
+  return [...violations, ...failed]
     .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`)
     .join('\n');
+}
+
+/**
+ * The listed exception to a name holding the visible words (styles §10): a control that shows only a key (`⌘K`,
+ * `Ctrl+K`) it lists in `aria-keyshortcuts`. Why: a key is pressed, not read; its shortcut says it, out of the name.
+ */
+function showsItsShortcut(el: Element | undefined): boolean {
+  const keys = el ? keyShortcutOf(el.textContent ?? '') : undefined;
+  return !!keys && !!el?.getAttribute('aria-keyshortcuts')?.split(' ').includes(keys);
 }
 
 /**
