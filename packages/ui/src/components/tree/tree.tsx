@@ -23,15 +23,15 @@ import {
   type ViewScope,
 } from '../../dom/index.js';
 import { ListSelection } from '../../selection/list-selection.js';
-import { ViewRow } from '../../shell/view-frame.js';
-import { held, state } from '../../state.js';
+import { state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
-import { Icon, type IconRef } from '../icon/icon.js';
+import type { IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
 import { RowHover } from './hover.js';
+import { type FocusAt, focusIn, RowControls, type RowContext, refocus, rowView } from './row.js';
 
 export { type CascadePress, type CascadeShown, cascadeShown } from './cascade.js';
 export { type Fold, foldOf } from './fold.js';
@@ -134,32 +134,6 @@ interface Motion {
   readonly wrap: HTMLElement;
   readonly block: HTMLElement[];
   readonly anims: Animation[];
-}
-
-/** A row's focused control, by what names it (its accessible name), else its place among the row's controls. */
-interface FocusAt {
-  readonly label: string | null;
-  readonly index: number;
-}
-
-const RowControls = 'button, [tabindex], input, select, textarea, a[href]';
-
-/** The focused control in a row (the row itself: index -1), if the focus is in it. */
-function focusIn(row: HTMLElement): FocusAt | undefined {
-  const active = deepActiveElement(row.ownerDocument);
-  if (!active || !row.contains(active)) return undefined;
-  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
-  return { label: active.getAttribute('aria-label'), index: controls.indexOf(active as HTMLElement) };
-}
-
-/** The focus back on the same control of a row made again: by its name, else its place, else the row. */
-function refocus(row: HTMLElement, at: FocusAt) {
-  const controls = [...row.querySelectorAll<HTMLElement>(RowControls)];
-  const to =
-    (at.label !== null ? controls.find((c) => c.getAttribute('aria-label') === at.label) : undefined) ??
-    controls[at.index] ??
-    controls[0];
-  to?.focus({ preventScroll: true });
 }
 
 /** How long a toggle waits for its rows (a host that sets them a little later): past this, a change is not its fold. */
@@ -277,91 +251,16 @@ export function Tree<R>(props: TreeProps<R>) {
     pending = { key: keyOf(item), open, at: performance.now() };
     props.onToggle?.(item, open);
   };
-  const rowView = (item: R) => {
-    const key = keyOf(item);
-    const level = levelOf(item);
-    const v = props.render(item);
-    const opens = !!props.expanded && !!props.expandable?.(item);
-    const open = opens ? derive(props.expanded!, (s) => s.has(key)) : undefined;
-    const place = props.place?.(item);
-    const menu = (e: Event, at?: { x: number; y: number }) => {
-      if (!props.onMenu) return;
-      e.preventDefault();
-      const el = e.currentTarget as HTMLElement;
-      const r = el.getBoundingClientRect();
-      props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
-    };
-    return (
-      <ViewRow
-        role="treeitem"
-        class={classes.item}
-        level={level}
-        aria-level={String(level + 1)}
-        aria-expanded={open ? derive(open, String) : undefined}
-        aria-selected={props.selection ? derive(props.selection.value, (s) => String(s.has(key))) : undefined}
-        aria-posinset={place ? String(place[0]) : undefined}
-        aria-setsize={place ? String(place[1]) : undefined}
-        aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
-        data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
-        data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
-        icon={
-          open ? (
-            // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
-            // clicks it for Right and Left); a press on it opens or closes without picking the row.
-            <span
-              class={classes.toggle}
-              data-tree-toggle=""
-              aria-hidden="true"
-              onClick={(e: MouseEvent) => {
-                e.stopPropagation();
-                toggle(item, !open.value);
-              }}
-            >
-              <Icon name="chevron-down" class={classes.chevron} />
-            </span>
-          ) : (
-            v.icon
-          )
-        }
-        label={v.label}
-        description={v.description}
-        trailing={v.trailing}
-        content={v.content}
-        onClick={(e: MouseEvent) => {
-          // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1); a press on a
-          // control in it (a trailing button that lets its click through) leaves the focus to that control
-          const row = e.currentTarget as HTMLElement;
-          const on = e.target instanceof Element ? e.target.closest(RowControls) : row;
-          if (on === row && !row.contains(deepActiveElement(row.ownerDocument) ?? null)) {
-            press();
-            row.focus({ preventScroll: true });
-            pressing = false;
-          }
-          if (!v.busy) pick(item, e);
-          keepScroll();
-        }}
-        onDblClick={() => props.onActivate?.(item)}
-        onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
-        onKeyDown={(e: KeyboardEvent) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row,
-            // Shift+Enter adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter
-            // opens, else picks (tree §1)
-            if (props.onShowHide) {
-              if (!v.busy) pick(item, e);
-            } else if (props.onActivate) props.onActivate(item);
-            else pick(item, e);
-          } else if (e.key === ' ') {
-            e.preventDefault();
-            if (v.busy) return;
-            if (props.onShowHide && props.onShowHide(item) !== false) return;
-            pick(item, e);
-          } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
-        }}
-      />
-    );
+  const row: RowContext<R> = {
+    props,
+    toggle,
+    pick,
+    pressRow: (el) => {
+      press();
+      el.focus({ preventScroll: true });
+      pressing = false;
+    },
+    keepScroll: () => keepScroll(),
   };
 
   // --- The rows in the DOM ---
@@ -375,7 +274,7 @@ export function Tree<R>(props: TreeProps<R>) {
     const el = document.createElement('div');
     el.className = classes.row;
     runInScope(scope, () => {
-      insert(el, rowView(item), null);
+      insert(el, rowView(item, row), null);
       nav.row(key)(el);
     });
     parent.append(el);

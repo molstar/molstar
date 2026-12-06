@@ -6,6 +6,7 @@ comments cite its sections (`tree §3`).
 | File              | What                                                                         |
 | ----------------- | ---------------------------------------------------------------------------- |
 | `tree.tsx`        | `Tree`, `TreeRowView`, `TreeProps`: the rows, the window, the fold           |
+| `row.tsx`         | `rowView`: a row's `ViewRow`, toggle, press and keys; its focus kept         |
 | `fold.ts`         | `foldOf`: whether a change of the rows is one node's fold (pure)             |
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
 | `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
