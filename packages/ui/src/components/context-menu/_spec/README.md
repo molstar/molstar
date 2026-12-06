@@ -2,8 +2,9 @@
 
 `openContextMenu`, `openMenuBeside`, `openMenuBelow` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point,
 beside a button (a rail's) or under one inside its panel (a toolbar's: its start edge on the button's, mirrored in RTL),
-with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). Only the rules
-about checked rows are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu
+by its kind: `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.tsx`), §3.
+Only the rules below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
 ## 1. Checked rows
 
@@ -25,6 +26,9 @@ about checked rows are here; the rest is in the code's comments and the styles s
   flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
   it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
   window alone switched or closed it under the pointer.
+- **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
+  to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
+  the room there. Why: clamped into the window, it covered the rows it came from.
 
 ## 3. Menus open on the press
 
@@ -35,6 +39,30 @@ about checked rows are here; the rest is in the code's comments and the styles s
   clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
   the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
   blur) is forgotten at once. Why: the author's pick of Linear's menus.
+- **One menu by the kind of the thing** (`ContextMenus<T>`): the app gives `kindOf(target)` and a route per kind
+  (`route(kind, { rows, more?, title?, steps? })`, one a kind); other parts add rows to a kind by name
+  (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is
+  a command row (`commandItem`, commands §7) or a choice (`items`). At most `MenuMostRows` (9) rows show; the rest, and
+  the route's `more` always, go under More… (a submenu, a hairline above it). Where the target is in the selection the
+  app reports (`inSelection`) and `selectionKind` has a route, the menu is the selection's, so a row acts on the set.
+  `packages/ui` names no kind, level or word of an app; its own words are `ContextMenuLabels`. Why: each surface built
+  its own menu, and the same thing got two; past nine rows a menu is searched, and the command menu is for that.
+- **The routes** (`installMenuRoutes(el, menus, find, { hold, holdMs })`, one delegated listener a container): `find`
+  maps an event's target to `{ target, anchor }`; `contextmenu` opens at the pointer; the menu key and Shift+F10 under
+  the anchor (the `contextmenu` the browser sends after the key opens nothing more); a press held `holdMs`
+  (`HoldMs`, 500) within `DragSlopPx` opens at the press, on touch always and with `hold` on a mouse, the click that
+  ends it swallowed (it picks nothing); a right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens
+  the same menu under its button. One route menu is open at a time (`openRouteMenu`): a menu closing after another
+  opened leaves the other (a token), and a target with no menu leaves the open one.
+- **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
+  `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
+  goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or
+  down, at the same point, along the same path (narrowing goes back down it). Alt+↑ ↓ are taken in the capture phase,
+  before the menu's arrows, only while a menu with a path is open. The buttons are menu items above the rows (the arrows
+  reach them from the first row), never the row a menu opens on. Why: depth is a choice made after the click.
+- **Its first focus**: opened by the pointer, the menu itself takes the focus and no row is ringed (↓ goes to the first
+  row); from the keyboard (the menu key, Shift+F10, a key's click on ⋯, Alt+↑ ↓), its first row. Why: a ring where the
+  pointer opened it reads as a choice already made.
 - **Not a button with a press of its own** (`data-own-press`): a `Toolbar`'s, whose press is held for its menu and whose
   click runs its action (a split button: Reset the camera, Orient). Why: a synthetic click on the press ran its action
   and its held state was never cleared.
