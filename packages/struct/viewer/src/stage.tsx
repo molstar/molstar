@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import { ariaKeyShortcut, isMac } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/commands/keys';
 import { type Child, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
@@ -232,17 +232,9 @@ export function canvasKeys(plugin: StructPlugin): ReadonlyState<string> | string
   return derive(plugin.models.keys.keymap, (k) =>
     k.bindings
       .filter((b) => b.scope === 'canvas')
-      .flatMap((b) => b.keys.map((id) => ariaKeyShortcut(chordOfId(id), mac)))
+      .flatMap((b) => b.keys.map((id) => ariaKeyShortcut(parseChord(id), mac)))
       .join(' '),
   );
-}
-
-/** A canonical chord id (`alt+arrowleft`, `mod+a`) as a chord. */
-function chordOfId(id: string) {
-  const parts = id.split('+');
-  // a chord on `+` itself ends in an empty part
-  const key = parts.at(-1) === '' ? '+' : parts.pop()!;
-  return { key, mod: parts.includes('mod'), alt: parts.includes('alt'), shift: parts.includes('shift') };
 }
 
 /** The stage over the plugin, with its chrome. */

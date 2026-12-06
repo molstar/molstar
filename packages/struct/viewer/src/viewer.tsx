@@ -14,7 +14,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { escapeLadder } from '@molstar/ui/commands/escape';
-import { chordMatches, isMac } from '@molstar/ui/commands/keys';
+import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys';
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
@@ -716,21 +716,6 @@ export async function createStructViewer(
     throw e;
   }
 }
-
-/** The chords a text field acts on itself: undo, redo, select all, the clipboard. */
-const FieldChords = new Set(['z', 'y', 'a', 'c', 'v', 'x']);
-
-/** A ⌘/Ctrl chord a text field handles itself, in a text field: left to the field, never run on the scene. */
-function fieldKeepsChord(e: KeyboardEvent): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || !FieldChords.has(e.key.toLowerCase())) return false;
-  const t = (e.composedPath()[0] ?? e.target) as Element | null;
-  if (!t || typeof (t as HTMLElement).tagName !== 'string') return false;
-  const el = t as HTMLElement;
-  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
-  return el.tagName === 'INPUT' && !NotTextInputs.has((el as HTMLInputElement).type);
-}
-
-const NotTextInputs = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']);
 
 /** The menu's own key (`view.open-commands`' chord after the keymap). */
 function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
