@@ -10,7 +10,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Icon } from '../components/icon/icon.js';
 import { rovingFocus, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { Badge, type BadgeValue, badgeCount, badgedLabel, ChangedMark, markedLabel } from './badge.js';
+import { Badge, type BadgeValue, badgeCount, badgedLabel, changedProps } from './badge.js';
 import { containerFolded } from './folds.js';
 import { edgeNodes, type GroupNode, type Home, type LayoutNode, railGroup, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
@@ -105,7 +105,6 @@ export function LeftEdge(props: { shell: ShellModel; expanded: ReadonlyState<boo
 function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => void }) {
   const def = props.shell.view(props.ref);
   if (!def) return null;
-  const marked = props.shell.changedViews.marked(props.ref);
   return (
     <button
       type="button"
@@ -113,12 +112,11 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
       data-edge-button=""
       data-ref={props.ref}
       data-tip-side="right"
-      aria-label={markedLabel(props.shell.labels, badgedLabel(props.shell.labels, def.title, def.badge), marked)}
+      {...changedProps(props.shell, props.ref, badgedLabel(props.shell.labels, def.title, def.badge))}
       data-tip={def.title}
       onClick={props.onPress}
     >
       <Icon name={def.icon} />
-      <ChangedMark marked={marked} />
       <Badge value={def.badge} />
     </button>
   );
@@ -146,12 +144,11 @@ export function BottomFoldButton(props: { shell: ShellModel; part: FoldedPart; c
       class={props.class ? `${classes.railButton} ${props.class}` : classes.railButton}
       data-bottom-fold=""
       data-tip-side="left"
-      aria-label={markedLabel(shell.labels, name, marked)}
+      {...changedProps(shell, marked, name)}
       data-tip={name}
       onClick={() => shell.unfold(part.head.id, undefined, P)}
     >
       <Icon name={defs.length === 1 ? defs[0].icon : 'panel-bottom'} />
-      <ChangedMark marked={marked} />
       <Badge value={sum} />
     </button>
   );

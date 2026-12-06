@@ -56,7 +56,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `region-view.tsx`                     | `Region`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                   |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                    |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                    |
-| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `ChangedMark`, `markedLabel` (§3.2)                              |
+| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `changedProps`, `changedName` (§3.2)                             |
 | `changed-views.ts`                    | `ChangedViews`: the views changed out of sight, `markChanged`'s (§3.2)                                                                       |
 | `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                          |
 | `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                              |
@@ -734,11 +734,11 @@ keeps its state (a canvas is not rebuilt).
   column on that view). Never a strip beside the rail: the rail is the column's edge already. The open view's button is
   its background only (`aria-selected`). A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
-  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`--msui-shell-mark`) at the top
-  right of wherever the view's button or header stands: its rail button and its tab, the left edge's folded button, the
-  compact bar's button, the fold button of its group folded to its header (a single view has no tab), and a button that
-  stands for several views when any of them is marked (the folded bottom's, the rail's and the compact bar's More, whose
-  menu rows read it too); until the view shows; a view showing is never marked. Read in the button's name
+  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the style)
+  at the top right of wherever the view's button or header stands: its rail button and its tab, the left edge's folded
+  button, the compact bar's button, the fold button of its group folded to its header (a single view has no tab), and a
+  button that stands for several views when any of them is marked (the folded bottom's, the rail's and the compact bar's
+  More, whose menu rows read it too); until the view shows; a view showing is never marked. Read in the button's name
   (`labels.changed`: "Notes, changed"); a badge drawn over it. Whether a view shows is its body's activity
   (`ViewBodies`: in a frame that is shown and not paused), so a shell with no views drawn marks and never clears. A mark
   goes with its view: unregistered, or out of the layout and every layer (an instance closed), it is forgotten, so the

@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { ChangedMark, markedLabel } from './badge.js';
+import { changedProps } from './badge.js';
 import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
 import { openRouteMenu } from '../components/context-menu/menu-routes.js';
 import type { ContextMenus } from '../components/context-menu/routes.js';
@@ -210,20 +210,17 @@ export function ViewFrame(props: ViewFrameProps) {
   const foldTitle = derive(title, (t) =>
     props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t),
   );
-  const marked = shell.changedViews.marked(ref);
   const foldButton = props.fold ? (
-    <span class={classes.headerButton}>
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={<Icon name={props.fold.icon} />}
-        title={foldTitle}
-        aria-label={markedLabel(shell.labels, foldTitle, marked)}
-        data-fold=""
-        onClick={() => props.fold?.run()}
-      />
-      <ChangedMark marked={marked} />
-    </span>
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name={props.fold.icon} />}
+      title={foldTitle}
+      class={classes.headerButton}
+      data-fold=""
+      {...changedProps(shell, ref, foldTitle)}
+      onClick={() => props.fold?.run()}
+    />
   ) : null;
   let menuButton!: HTMLElement;
   const openMenu = (at?: { x: number; y: number }, from?: Element) => {

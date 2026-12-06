@@ -25,7 +25,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const marked = (el: Element | null) => !!el?.querySelector('[data-changed]');
+/** The mark is the button's `data-changed` (its dot drawn by the style). */
+const marked = (el: Element | null) => !!el?.hasAttribute('data-changed');
 
 describe('a changed view’s mark, wherever its button stands (shell §3.2)', () => {
   it('a single view’s group folded to its header: on its fold button, read in its name', () => {
@@ -42,7 +43,7 @@ describe('a changed view’s mark, wherever its button stands (shell §3.2)', ()
     m.shell.markChanged('notes');
     flush();
     const fold = m.frame('notes')!.querySelector<HTMLElement>('header [data-fold]')!;
-    expect(marked(fold.parentElement)).toBe(true);
+    expect(marked(fold)).toBe(true);
     expect(fold.getAttribute('aria-label')).toBe('Unfold Notes, changed');
   });
 

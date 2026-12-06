@@ -18,7 +18,7 @@ import { type RailItem, type ShellModel } from './shell-model.js';
 import { putBackRows, railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
 import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-view.js';
-import { Badge, badgedLabel, ChangedMark, markedLabel } from './badge.js';
+import { Badge, badgedLabel, changedName, changedProps } from './badge.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
 import { columnFolded, containerFolded, isFolded } from './folds.js';
 
@@ -98,7 +98,6 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   const button = (e: RailEntry) => {
     if (e.view) {
       const { ref, def } = e.view;
-      const marked = shell.changedViews.marked(ref);
       const el = (
         <button
           type="button"
@@ -107,7 +106,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           data-rail-button=""
           data-ref={ref}
           data-tip-side="left"
-          aria-label={markedLabel(t, badgedLabel(t, def.title, def.badge), marked)}
+          {...changedProps(shell, ref, badgedLabel(t, def.title, def.badge))}
           data-tip={def.title}
           onClick={() => pressView(e.view!)}
           onContextMenu={(ev: MouseEvent) => {
@@ -123,7 +122,6 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           }}
         >
           <Icon name={def.icon} />
-          <ChangedMark marked={marked} />
           <Badge value={def.badge} />
         </button>
       ) as HTMLElement;
@@ -185,8 +183,6 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   const moreMarked = shell.changedViews.anyMarked(
     derive(overflow, (o) => o.flatMap((e) => (e.view ? [e.view.ref] : []))),
   );
-  const viewLabel = (ref: string, title: string) =>
-    shell.changedViews.changed.value.has(ref) ? t.changed(title) : title;
   rail.append(
     (
       <>
@@ -234,7 +230,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   data-rail-button=""
                   data-tip-side="left"
                   // a view under it changed out of sight (shell §3.2): its mark on More, read in its name
-                  aria-label={markedLabel(t, t.more, moreMarked)}
+                  {...changedProps(shell, moreMarked, t.more)}
                   data-tip={t.more}
                   aria-haspopup="menu"
                   ref={(el: HTMLElement) => (moreButton = el)}
@@ -244,7 +240,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                       moreButton,
                       overflow.value.map((e) => ({
                         id: e.id,
-                        label: e.view ? viewLabel(e.view.ref, e.view.def.title) : e.item!.title,
+                        label: e.view ? changedName(shell, e.view.ref, e.view.def.title) : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
                         run: () => (e.view ? pressView(e.view) : press(e.item!, moreButton)),
                       })),
@@ -252,7 +248,6 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   }}
                 >
                   <Icon name="ellipsis" />
-                  <ChangedMark marked={moreMarked} />
                 </button>
               </div>
             )}

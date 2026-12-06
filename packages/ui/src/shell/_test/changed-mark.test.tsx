@@ -32,7 +32,8 @@ const railViews = () => [
   probeView('layers', { order: 1 }),
   probeView('inspect', { order: 2 }),
 ];
-const railMark = (ref: string) => m!.q(`nav [data-ref="${ref}"] [data-changed]`);
+/** The mark is the button's `data-changed`: its dot is the style's, no element of its own (nothing to announce). */
+const railMark = (ref: string) => m!.q(`nav [data-ref="${ref}"][data-changed]`);
 const tab = (ref: string) => m!.q<HTMLElement>(`[data-group] [role="tab"][data-ref="${ref}"]`)!;
 
 describe('a changed view’s mark (shell §3.2)', () => {
@@ -43,7 +44,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
     m.shell.markChanged('inspect');
     flush();
     expect(railMark('inspect')).not.toBeNull();
-    expect(railMark('inspect')!.getAttribute('aria-hidden')).toBe('true');
+    expect(railMark('inspect')!.children.length).toBe(m.q('nav [data-ref="layers"]')!.children.length);
     expect(m.q('nav [data-ref="inspect"]')!.getAttribute('aria-label')).toBe('Inspect, changed');
     expect(m.shell.changedViews.changed.value.has('inspect')).toBe(true);
     m.railButton('Inspect, changed')!.click();
@@ -69,7 +70,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
     flush();
     m.shell.markChanged('outline');
     flush();
-    expect(tab('outline').querySelector('[data-changed]')).not.toBeNull();
+    expect(tab('outline').hasAttribute('data-changed')).toBe(true);
     expect(tab('outline').getAttribute('aria-label')).toBe('Outline, changed');
     expect(tab('files').hasAttribute('aria-label')).toBe(false);
     tab('files').focus();
@@ -79,7 +80,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
     tab('outline').click();
     flush();
     expect(m.frame('outline')).not.toBeNull();
-    expect(tab('outline').querySelector('[data-changed]')).toBeNull();
+    expect(tab('outline').hasAttribute('data-changed')).toBe(false);
     expect(tab('outline').hasAttribute('aria-label')).toBe(false);
   });
 
@@ -94,7 +95,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
     m.shell.markChanged('notes');
     flush();
     expect(m.shell.changedViews.changed.value.has('notes')).toBe(true);
-    expect(tab('notes')?.querySelector('[data-changed]') ?? null).toBeNull(); // one view: no tabs, its header
+    expect(tab('notes')).toBeNull(); // one view: no tabs, its fold button carries it
     m.shell.toggleFold(lower);
     flush();
     expect(m.shell.changedViews.changed.value.has('notes')).toBe(false);

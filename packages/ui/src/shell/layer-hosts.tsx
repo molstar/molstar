@@ -14,11 +14,11 @@ import {
   deepActiveElement,
   focusables,
   focusedByKeyboard,
+  getScope,
   Kept,
   onActive,
   onCleanup,
   rememberFocus,
-  requireScope,
   Show,
   trapTab,
 } from '../dom/index.js';
@@ -78,12 +78,12 @@ export function KeptFrame(props: {
       when={props.open ?? true}
       returnFocus={
         props.returnFocus ??
-        (() => header?.querySelector<HTMLElement>('[data-fold]') ?? (header && focusables(header)[0]))
+        (() => header && (header.querySelector<HTMLElement>('[data-fold]') ?? focusables(header)[0]))
       }
     >
       {() => {
         // The body's activity is the kept part's: paused while hidden and with the frame (dom §1).
-        const scope = requireScope('KeptFrame');
+        const scope = getScope()!;
         const sync = () => props.bodies.setActive(props.ref, token, scope.active);
         const el = props.bodies.take(props.ref, token, props.placement, sync);
         onActive(sync);

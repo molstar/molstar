@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
-import { Badge, badgedLabel, ChangedMark, markedLabel } from './badge.js';
+import { Badge, badgedLabel, changedProps } from './badge.js';
 import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   deepActiveElement,
@@ -511,6 +511,9 @@ export function Splitter(props: {
   return el;
 }
 
+const Fold = 'header [data-fold]';
+const TabOrFold = `header [role="tab"][aria-selected="true"], ${Fold}`;
+
 /** A docked group: its view's frame, with the group's tabs in its header when it is not the rail's. */
 export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies }) {
   const { shell, id, bodies } = props;
@@ -535,7 +538,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
   // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
   // else to its selected tab, else its fold button.
-  let refocus: 'fold' | 'tab' | undefined;
+  let refocus: string | undefined;
   const group =
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
     (
@@ -543,8 +546,10 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
         <Show when={key}>
           {() => {
             onCleanup(() => {
-              const active = deepActiveElement(group.ownerDocument);
-              refocus = !active || !group.contains(active) ? undefined : active.closest('[data-fold]') ? 'fold' : 'tab';
+              const active = deepActiveElement();
+              // the header's tabs come before its fold button: the first match is the selected tab, else the fold
+              refocus =
+                !active || !group.contains(active) ? undefined : active.closest('[data-fold]') ? Fold : TabOrFold;
             });
             const s = state.value;
             if (!s.active) return null;
@@ -592,11 +597,9 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
       </div>
     ) as HTMLElement;
   watch([key], () => {
-    if (!refocus) return;
-    const tab =
-      refocus === 'tab' ? group.querySelector<HTMLElement>('header [role="tab"][aria-selected="true"]') : null;
+    const to = refocus;
     refocus = undefined;
-    (tab ?? group.querySelector<HTMLElement>('header [data-fold]'))?.focus({ preventScroll: true });
+    if (to) group.querySelector<HTMLElement>(to)?.focus({ preventScroll: true });
   });
   return group;
 }
@@ -685,18 +688,15 @@ export function Tabs(props: {
       {props.views.map((ref) => {
         const def = shell.view(ref)!;
         const label = def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref);
-        const marked = shell.changedViews.marked(ref);
         // its badge and its changed mark read with its name (shell §2, badges; §3.2); its text alone without either
         const named = def.badge ? badgedLabel(shell.labels, label, def.badge) : label;
-        const name = markedLabel(shell.labels, named, marked);
-        const ariaLabel = def.badge ? name : derive([name, marked], (n, m) => (m ? n : undefined));
         return (
           <button
             type="button"
             role="tab"
             class={classes.tab}
             data-ref={ref}
-            aria-label={ariaLabel}
+            {...changedProps(shell, ref, named, !def.badge)}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
             onClick={() => shell.select(ref, { by: 'person' })}
@@ -716,7 +716,6 @@ export function Tabs(props: {
             <span class={classes.tabLabel} data-tip-overflow="">
               {label}
             </span>
-            <ChangedMark marked={marked} />
             <Badge value={def.badge} />
           </button>
         );

@@ -195,10 +195,6 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const shown = new State(false);
   // The focus that was in its body as it folded: given to its folded button when the corner stack has drawn it.
   let toFolded = false;
-  const foldedButton = () =>
-    el
-      .closest('[data-msui-shell]')
-      ?.querySelector<HTMLElement>(`[data-band-fold="unfold"][data-band-ref="${CSS.escape(ref)}"] button`);
   // where its fold and menu sit: the view's offset from the band's end corner (shell §2.1, Bands)
   const endAt = shell.view(ref)?.band?.end;
   const el = (
@@ -215,10 +211,11 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
           placement="band"
           head="none"
           open={derive(box, (b) => !!b)}
-          // folded with the focus in it: to its folded button (dom §7), once the corner stack draws it (below)
+          // folded with the focus in it: to its folded button (dom §7), once the corner stack draws it (below; it is
+          // drawn after the body hides, the focus on the nearest focusable ancestor meanwhile)
           returnFocus={() => {
             toFolded = true;
-            return foldedButton();
+            return undefined;
           }}
         />
       </div>
@@ -232,7 +229,10 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   watch([box], () => {
     if (!toFolded) return;
     toFolded = false;
-    if (!box.value) foldedButton()?.focus({ preventScroll: true });
+    if (!box.value)
+      el.closest('[data-msui-shell]')
+        ?.querySelector<HTMLElement>(`[data-band-ref="${CSS.escape(ref)}"] button`)
+        ?.focus({ preventScroll: true });
   });
   // Hover from a band (shell §2.1, Bands; stage §2, the relay): the pointer over it drives the content's stage's hover
   // label, as the content's own hover does; the stage found as the pointer comes (it is the app's, made after the shell)

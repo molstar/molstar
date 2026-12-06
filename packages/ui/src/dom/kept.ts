@@ -9,8 +9,11 @@ import { deepActiveElement } from './focus.js';
 import { insert, renderIn } from './render.js';
 import { type MaybeReactive, requireScope, toStream } from './scope.js';
 
-/** What a focusable ancestor is (the focus's place when a kept part hides with no `returnFocus` of its own). */
-const FocusableAncestor = 'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]';
+/**
+ * What a focusable ancestor is (the focus's place when a kept part hides with no `returnFocus` of its own): what can hold
+ * content; a button or a field never holds a focusable part.
+ */
+const FocusableAncestor = 'a[href], [tabindex], [contenteditable="true"]';
 
 /**
  * A part kept once built (dom §1): `children` is built the first time `when` holds, in a scope of its own, then only
@@ -32,29 +35,17 @@ export function Kept(props: {
 }): HTMLElement {
   const owner = requireScope('Kept');
   const el = document.createElement('div');
-  el.setAttribute('data-msui-kept', '');
+  el.dataset.msuiKept = '';
   el.style.display = 'none';
   const scope = owner.child();
-  // Before building: a part built while `when` is false at once (a set in its own build) starts paused.
-  scope.follow(props.when);
   let built = false;
   let building = false;
   let shown = false;
   let latest = false;
-  const show = (on: boolean) => {
-    if (on === shown) return;
-    shown = on;
-    if (!on) {
-      const active = deepActiveElement(el.ownerDocument);
-      if (active && el.contains(active)) {
-        const to = props.returnFocus?.() ?? el.parentElement?.closest<HTMLElement>(FocusableAncestor);
-        to?.focus({ preventScroll: true });
-      }
-    }
-    el.style.display = on ? 'contents' : 'none';
-  };
   const apply = (v: boolean) => {
     latest = v;
+    // The scope first: a part hidden during its own build (a set in it) is made paused.
+    scope.setActive(v);
     if (building) return;
     if (v && !built) {
       building = true;
@@ -66,7 +57,13 @@ export function Kept(props: {
       }
     }
     // What `when` is now (it may have turned false during the build).
-    show(latest);
+    if (latest === shown) return;
+    shown = latest;
+    if (!shown && el.contains(deepActiveElement() ?? null))
+      (props.returnFocus?.() ?? el.parentElement?.closest<HTMLElement>(FocusableAncestor))?.focus({
+        preventScroll: true,
+      });
+    el.style.display = shown ? 'contents' : 'none';
   };
   const stream = toStream(props.when);
   // Not `bind`: the part keeps following `when` while an outer scope is paused (as `activity`'s flag does), so it is
