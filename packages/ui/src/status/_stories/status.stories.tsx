@@ -161,7 +161,7 @@ export const StatusPill: StoryObj = {
                   {() => (
                     <Pill
                       icon={<Icon name="circle-alert" />}
-                      text="The structure could not load"
+                      text="The file could not load"
                       kind="error"
                       onDismiss={() => error.set(false)}
                     />

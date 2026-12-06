@@ -454,7 +454,7 @@ describe('SelectionBar', () => {
     expect(css).toMatch(/\.more \{[^}]*flex: none;/);
   });
 
-  // B6: a story's hint promises only what it binds
+  // a story's hint promises only what it binds
   describe('the stories bind what their hints say', () => {
     /** A story drawn into the page (its root renders once connected). */
     const draw = async (name: keyof typeof Stories) => {

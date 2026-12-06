@@ -454,7 +454,7 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
   it("without returnFocus a ✕ gives the focus to the line's next part (a task's Cancel)", async () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);
-    status.putTask({ id: 't', label: 'Loading 1tqn', abort: () => {} });
+    status.putTask({ id: 't', label: 'Loading the file', abort: () => {} });
     status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
     flush();
     const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
@@ -462,7 +462,7 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     x.click();
     flush();
     await Promise.resolve();
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel Loading 1tqn');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel Loading the file');
     status.retire();
   });
 
