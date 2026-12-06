@@ -511,6 +511,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "preact": "catalog:",
-    "axe-core": "catalog:"
+    "axe-core": "catalog:",
+    "playwright": "catalog:"
   }
 }

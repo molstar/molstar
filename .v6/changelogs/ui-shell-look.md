@@ -136,3 +136,7 @@
 - `GroupedList` (`components/list/grouped-list`): groups that fold under their heads (a label, a count), rows that open
   a body in place (one at a time, or `openMany`), the selection grammar, virtualized with sticky heads and the tree's
   keys; `listWindow` takes row offsets for rows of different heights.
+- Timeline rows: a lane's name shows whole on hover while cut; positions, shown and said, go through an app `format`
+  (default the number with its unit: "0.4 s / 2.0 s"); with no clock a row shows one line instead of dead controls, and
+  its clock may be a state; the position and status shrink instead of overflowing, and a counted row's speed becomes
+  its chevron at the narrowest width.
