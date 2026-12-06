@@ -142,16 +142,149 @@ describe('SelectionBar', () => {
     expect(first.querySelector('svg')).toBeNull();
   });
 
-  it('⋯ asks the app for the selection’s menu under itself; none without `onMore`', () => {
+  it('⋯ asks the app for the selection’s menu by itself, on its side, told a key’s press; none without `onMore`', () => {
     const count = new State(1);
     const more = vi.fn();
     const { host } = mount(() => <SelectionBar count={count} clear={() => {}} onMore={more} />);
     const button = bar(host)!.querySelector<HTMLElement>('[data-part="more"]')!;
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
-    press(button);
-    expect(more).toHaveBeenCalledWith(button);
+    // a pointer's click (one press): below, no row ringed
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(more).toHaveBeenLastCalledWith(button, { side: 'below', keyboard: false });
+    // a key's click (Enter, Space: no press count): the menu rings its first row
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(more).toHaveBeenLastCalledWith(button, { side: 'below', keyboard: true });
     const other = mount(() => <SelectionBar count={count} clear={() => {}} />);
     expect(bar(other.host)!.querySelector('[data-part="more"]')).toBeNull();
+  });
+
+  it('⋯’s menu opens above in a stage’s bottom row by default; `menuSide` decides over the slot', () => {
+    const count = new State(1);
+    const more = vi.fn();
+    const row = document.createElement('div');
+    row.setAttribute('data-msui-stage-row', '');
+    document.body.append(row);
+    render(() => <SelectionBar count={count} clear={() => {}} onMore={more} />, row);
+    const inRow = row.querySelector<HTMLElement>('[data-part="more"]')!;
+    inRow.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(more).toHaveBeenLastCalledWith(inRow, { side: 'above', keyboard: false });
+    const { host } = mount(() => <SelectionBar count={count} clear={() => {}} onMore={more} menuSide="above" />);
+    const own = bar(host)!.querySelector<HTMLElement>('[data-part="more"]')!;
+    own.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(more).toHaveBeenLastCalledWith(own, { side: 'above', keyboard: false });
+  });
+
+  it('a toolbar: one Tab stop, ← → between its buttons (wrapping), Home and End', () => {
+    const actions = new State<readonly CommandItem[]>([{ id: 'compare', label: 'Compare', run: () => {} }]);
+    const { host } = mount(() => (
+      <SelectionBar count={new State(2)} clear={() => {}} focus={() => {}} actions={actions} onMore={() => {}} />
+    ));
+    flush();
+    const buttons = [...bar(host)!.querySelectorAll<HTMLElement>(':scope > button')];
+    expect(buttons).toHaveLength(4);
+    // one Tab stop: the first
+    expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+    const key = (k: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      flush();
+    };
+    buttons[0].focus();
+    key('ArrowRight');
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '0', '-1', '-1']);
+    key('End');
+    expect(document.activeElement).toBe(buttons[3]);
+    key('ArrowRight');
+    expect(document.activeElement).toBe(buttons[0]);
+    key('ArrowLeft');
+    expect(document.activeElement).toBe(buttons[3]);
+    key('Home');
+    expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it('a press that removes its own button gives the focus to the next, else the previous, never the body', async () => {
+    const settle = async () => {
+      flush();
+      await Promise.resolve();
+      await Promise.resolve();
+      flush();
+    };
+    const kinds = new State<readonly SelectionKindCount[]>([
+      { id: 'file', label: 'files', count: 2 },
+      { id: 'folder', label: 'folders', count: 1 },
+    ]);
+    const act = (id: string): CommandItem => ({ id, label: id, run: () => {} });
+    const actions = new State<readonly CommandItem[]>([act('Color'), act('Hide')]);
+    const { host } = mount(() => (
+      <SelectionBar
+        count={new State(3)}
+        clear={() => {}}
+        kinds={kinds}
+        narrow={() => kinds.set([{ id: 'folder', label: 'folders', count: 1 }])}
+        actions={actions}
+      />
+    ));
+    flush();
+    const named = (t: string) =>
+      [...bar(host)!.querySelectorAll<HTMLElement>(':scope > button')].find((b) => b.textContent === t);
+    // Narrow to folders leaves one kind: both Narrow to buttons go, the focus to the next button (Color)
+    const folders = bar(host)!.querySelector<HTMLElement>('[data-narrow="folder"]')!;
+    folders.focus();
+    folders.click();
+    await settle();
+    expect(bar(host)!.querySelector('[data-narrow]')).toBeNull();
+    expect(document.activeElement).toBe(named('Color'));
+    // the last action goes: the previous takes the focus
+    named('Hide')!.focus();
+    actions.set([act('Color')]);
+    await settle();
+    expect(document.activeElement).toBe(named('Color'));
+  });
+
+  it('the bar gone with the focus (its ✕): the app’s place takes it; its Tab stop kept for when it shows again', async () => {
+    const count = new State(2);
+    const list = document.createElement('button');
+    document.body.append(list);
+    const { host } = mount(() => (
+      <SelectionBar count={count} clear={() => count.set(0)} onMore={() => {}} returnFocus={() => list} />
+    ));
+    flush();
+    const buttons = () => [...bar(host)!.querySelectorAll<HTMLElement>(':scope > button')];
+    // the Tab stop on ⋯, then hidden and shown: still on ⋯
+    buttons()[2].focus();
+    list.focus();
+    count.set(0);
+    flush();
+    count.set(1);
+    flush();
+    expect(buttons().map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0']);
+    // ✕ pressed with the focus on it: the bar goes, the focus to the app's place
+    const x = buttons()[1];
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(bar(host)).toBeNull();
+    expect(document.activeElement).toBe(list);
+  });
+
+  it('an action’s sentence is its accessible description (its reason while blocked, else its hint), the tip kept', () => {
+    const item = (disabled?: string): CommandItem => ({
+      id: 'color',
+      label: 'Color',
+      hint: 'Color the 2 items; leaves the rest',
+      ...(disabled ? { disabled } : {}),
+      run: () => {},
+    });
+    const actions = new State<readonly CommandItem[]>([item()]);
+    const { host } = mount(() => <SelectionBar count={new State(2)} clear={() => {}} actions={actions} />);
+    const button = [...bar(host)!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Color')!;
+    expect(button.getAttribute('aria-description')).toBe('Color the 2 items; leaves the rest');
+    expect(button.getAttribute('data-tip')).toBe('Color the 2 items; leaves the rest');
+    actions.set([item('Nothing to color')]);
+    flush();
+    expect(button.getAttribute('aria-description')).toBe('Nothing to color');
+    expect(button.getAttribute('data-tip')).toBe('Nothing to color');
   });
 
   it('one line: the bar never wraps; its words shrink first, then a Narrow to, which clips its count', () => {

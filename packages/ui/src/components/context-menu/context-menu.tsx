@@ -86,6 +86,12 @@ export interface ContextMenuOptions {
    * the menu: closing it on the press, then reopening on the click, kept it open).
    */
   readonly anchor?: Element;
+  /**
+   * The element it opens from (a row, a canvas, a bar's button): its theme (`closest('[data-msui-theme]')`) is the
+   * menu's and its flyouts', so a menu opened from a dark part of a light page draws dark. Default: `anchor`; neither:
+   * the theme of where it is put.
+   */
+  readonly from?: Element;
 }
 
 /** The default rest, ms. */
@@ -156,6 +162,8 @@ interface MenuPlace {
   readonly alignEnd?: boolean;
   /** Its bottom here instead of its top at `y` where it would leave the window's bottom (default: `y`). */
   readonly bottom?: number;
+  /** Its bottom at `bottom` first (it opens upward), its top at `y` only where it would leave the window's top. */
+  readonly above?: boolean;
 }
 
 /**
@@ -215,19 +223,39 @@ export function openMenuBelow(
   onClose?: () => void,
   options?: ContextMenuOptions,
 ): () => void {
+  return openAtAnchor(root, anchor, items, onClose, options, false);
+}
+
+/**
+ * Opens a menu over a button inside its panel (a bar at the bottom of its stage: context-menu §3): as `openMenuBelow`,
+ * but its bottom a unit above the button's top, below the button only where it would leave the window's top.
+ */
+export function openMenuAbove(
+  root: HTMLElement,
+  anchor: Element,
+  items: readonly ContextMenuItem[],
+  onClose?: () => void,
+  options?: ContextMenuOptions,
+): () => void {
+  return openAtAnchor(root, anchor, items, onClose, options, true);
+}
+
+function openAtAnchor(
+  root: HTMLElement,
+  anchor: Element,
+  items: readonly ContextMenuItem[],
+  onClose: (() => void) | undefined,
+  options: ContextMenuOptions | undefined,
+  above: boolean,
+): () => void {
   const r = anchor.getBoundingClientRect();
   const rtl = getComputedStyle(anchor).direction === 'rtl';
   // A unit (styles §3) clear of the button.
   const gap = 4;
-  return openMenu(
-    root,
-    rtl
-      ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap }
-      : { x: r.left, y: r.bottom + gap, bottom: r.top - gap },
-    items,
-    onClose,
-    { ...options, anchor },
-  );
+  const at = rtl
+    ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap, above }
+    : { x: r.left, y: r.bottom + gap, bottom: r.top - gap, above };
+  return openMenu(root, at, items, onClose, { ...options, anchor });
 }
 
 /** An open flyout: its element, the row it opened from, the menu level that row is in. */
@@ -270,6 +298,12 @@ function openMenu(
   const restore = rememberFocus();
   // where its levels go: `root`, or a wrapper outside the ancestor that would make its `fixed` offset (`mountFor`)
   const { mount, unmount } = mountFor(root);
+  // the theme of what it opens from, on each level (context-menu §5), as the dock's preview takes the canvas's
+  // only where it differs from the theme where the menu is put: an attribute re-declares the theme's tokens, which
+  // would drop a host's overrides on the UI root (its accent, its font) that the menu inherits
+  const themeOf = (el: Element | undefined) => el?.closest('[data-msui-theme]')?.getAttribute('data-msui-theme');
+  const opener = themeOf(options.from ?? options.anchor);
+  const theme = opener != null && opener !== themeOf(mount) ? opener : undefined;
   // The open flyouts: `flyouts[d]` hangs from a row of level `d` (the menu is level 0).
   const flyouts: Flyout[] = [];
   let timer: unknown;
@@ -368,6 +402,7 @@ function openMenu(
       <div
         class={classes.menu}
         role="menu"
+        data-msui-theme={theme}
         data-icons={icons ? '' : undefined}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented) return;
@@ -630,7 +665,13 @@ function openMenu(
     : left + w > window.innerWidth - 4
       ? Math.max(4, at.x - w)
       : left;
-  const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
+  const y = at.above
+    ? (at.bottom ?? at.y) - h < 4
+      ? Math.max(4, Math.min(at.y, window.innerHeight - 4 - h))
+      : (at.bottom ?? at.y) - h
+    : at.y + h > window.innerHeight - 4
+      ? Math.max(4, (at.bottom ?? at.y) - h)
+      : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   // The chosen one of a choice first, else the first usable; opened by the pointer, the menu itself (no row ringed).
   if (options.pointer) {

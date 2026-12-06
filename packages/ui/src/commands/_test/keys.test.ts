@@ -259,7 +259,7 @@ describe('the chord rules (commands §6.1, §6.5)', () => {
     expect(fieldKeepsChord(at(div, { key: 'z', metaKey: true }), true)).toBe(false);
   });
 
-  it('keeps exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V; a select keeps none', () => {
+  it('keeps exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, Mod+Shift+V; a select keeps none', () => {
     const input = field('input');
     const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
     // redo: ⌘Y is not macOS's (⇧⌘Z is); Ctrl+Y elsewhere
@@ -269,6 +269,11 @@ describe('the chord rules (commands §6.1, §6.5)', () => {
     for (const key of ['a', 'c', 'x', 'y'])
       expect(fieldKeepsChord(at(input, { key, metaKey: true, shiftKey: true }), true), key).toBe(false);
     expect(fieldKeepsChord(at(input, { key: 'Z', metaKey: true, shiftKey: true }), true)).toBe(true);
+    // paste as plain text stays the field's (⇧⌘V, Ctrl+Shift+V), on a non-Latin layout by its code
+    expect(fieldKeepsChord(at(input, { key: 'V', metaKey: true, shiftKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'V', ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'м', code: 'KeyV', metaKey: true, shiftKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'V', metaKey: true, shiftKey: true, altKey: true }), true)).toBe(false);
     const select = document.createElement('select');
     document.body.append(select);
     for (const key of ['z', 'a', 'c', 'x', 'v'])

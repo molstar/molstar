@@ -15,6 +15,7 @@ import {
   type ContextMenuItem,
   installMenuPress,
   openContextMenu,
+  openMenuAbove,
   openMenuBelow,
   openMenuBeside,
 } from '../context-menu.js';
@@ -250,6 +251,87 @@ describe('openMenuBeside', () => {
       if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
       if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
     }
+  });
+
+  it('over a button (a bar at the stage’s bottom): its bottom a unit above it; high on the window, below it', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const place = (top: number) => {
+      root.innerHTML = '';
+      const close = openMenuAbove(root, button({ left: 300, top, width: 24, height: 24 }), choice('light'));
+      const transform = root.querySelector<HTMLElement>('[role="menu"]')!.style.transform;
+      close();
+      return transform;
+    };
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 160 });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 100 });
+    try {
+      // its start edge on the button's; room above: its bottom 4 px over the button's top
+      expect(place(600)).toBe(`translate(300px, ${600 - 4 - 100}px)`);
+      // no room above: below the button, a unit clear
+      expect(place(50)).toBe(`translate(300px, ${50 + 24 + 4}px)`);
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
+});
+
+describe('the theme of where a menu opens from (context-menu §5)', () => {
+  it('a menu and its flyout take the anchor’s theme, else `from`’s; neither: none of their own', () => {
+    const root = document.createElement('div');
+    root.setAttribute('data-msui-theme', 'light');
+    document.body.append(root);
+    const part = document.createElement('div');
+    part.setAttribute('data-msui-theme', 'dark');
+    const tool = document.createElement('button');
+    part.append(tool);
+    root.append(part);
+    const items: ContextMenuItem[] = [
+      { id: 'sub', label: 'More', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
+    ];
+    let close = openMenuBelow(root, tool, items);
+    const level = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    // its flyout too (→ on its row)
+    level()[0]
+      .querySelector('[role="menuitem"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(level()).toHaveLength(2);
+    expect(level()[1].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items, undefined, { from: tool });
+    expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    close = openContextMenu(root, { x: 0, y: 0 }, items);
+    expect(level()[0].hasAttribute('data-msui-theme')).toBe(false);
+    close();
+  });
+
+  it('a menu from a part in the root’s own theme writes none: it keeps the host’s token overrides', () => {
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    root.setAttribute('data-msui-theme', 'light');
+    root.style.setProperty('--msui-accent', 'rgb(1, 2, 3)');
+    document.body.append(root);
+    const tool = document.createElement('button');
+    root.append(tool);
+    const items: ContextMenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+    let close = openMenuBelow(root, tool, items);
+    const menu = () => root.ownerDocument.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    // the host's accent reaches it (inherited, not re-declared by a theme on the menu)
+    expect(menu().closest('[data-msui-theme]')).toBe(root);
+    expect(getComputedStyle(menu()).getPropertyValue('--msui-accent').trim()).toBe('rgb(1, 2, 3)');
+    close();
+    // inside an ancestor that skews `fixed` (a wrapper in the body carries the root's theme and tokens): still none
+    root.style.transform = 'translate(1px, 1px)';
+    close = openMenuBelow(root, tool, items);
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    expect(menu().parentElement?.getAttribute('data-msui-theme')).toBe('light');
+    close();
   });
 });
 

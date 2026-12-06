@@ -10,7 +10,18 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { CommandItem } from '../commands/items.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
-import { For, Show, setAttr, setText, watch } from '../dom/index.js';
+import {
+  DomHost,
+  deepActiveElement,
+  For,
+  on,
+  onCleanup,
+  rovingFocus,
+  Show,
+  setAttr,
+  setText,
+  watch,
+} from '../dom/index.js';
 import { classes } from './_generated/selection-bar.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 
@@ -36,25 +47,49 @@ export interface SelectionBarProps {
   narrow?(id: string): void;
   /** The app's first actions on the selection (`commandItem`s: greyed with their reason while blocked). */
   actions?: ReadonlyState<readonly CommandItem[]>;
-  /** Its ⋯: the app opens the selection's menu under `anchor`. None: no ⋯. */
-  onMore?(anchor: HTMLElement): void;
+  /**
+   * Its ⋯: the app opens the selection's menu by `anchor`, on `options.side`, its first row ringed when
+   * `options.keyboard` (context-menu §3, Its first focus). None: no ⋯.
+   */
+  onMore?(anchor: HTMLElement, options: SelectionMoreOptions): void;
+  /** The side ⋯'s menu opens on; default by the slot: `above` in a stage's bottom row, else `below`. */
+  menuSide?: 'above' | 'below';
+  /**
+   * Where the focus goes when the bar goes while it held it (its ✕ cleared the selection): the app's (the list the
+   * selection is in). None: left where the browser puts it.
+   */
+  returnFocus?(): HTMLElement | null | undefined;
   labels?: Partial<StatusLabels>;
   class?: string;
 }
 
+/** How the app opens the selection's menu from ⋯ (`SelectionBar`'s `onMore`). */
+export interface SelectionMoreOptions {
+  /** Above or below ⋯ (`menuSide`, else by the slot). */
+  readonly side: 'above' | 'below';
+  /** Pressed from the keyboard (a key's click): the menu rings its first row. */
+  readonly keyboard: boolean;
+}
+
 const NoKinds: readonly SelectionKindCount[] = [];
+
+/** The bar's buttons, one Tab stop (status §2): its own children, not a button inside one. */
+const BarItems = ':scope > button';
 
 /**
  * The selection bar (status §2), for a stage's `row` slot: the selection's words with its count (a press: `focus`), its
  * ✕, Narrow to per kind for a mixed set, the app's first actions, ⋯ for the selection's menu. One line: its words cut
- * first. Nothing is drawn while nothing is selected (the stage's row then holds no bar).
+ * first. A toolbar: one Tab stop, ← → (Home, End) between its buttons. Nothing is drawn while nothing is selected (the
+ * stage's row then holds no bar).
  */
 export function SelectionBar(props: SelectionBarProps) {
   const labels = { ...DefaultStatusLabels, ...props.labels };
-  return <Show when={derive(props.count, (n) => n > 0)}>{() => <Bar {...props} labels={labels} />}</Show>;
+  // the Tab stop's place, kept while the bar is hidden: it comes back where the person left it
+  const stop = { at: 0 };
+  return <Show when={derive(props.count, (n) => n > 0)}>{() => <Bar {...props} labels={labels} stop={stop} />}</Show>;
 }
 
-function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
+function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: number } }) {
   const { labels } = props;
   const label = props.label;
   const words = label
@@ -83,7 +118,7 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;
   const actions = props.actions;
   const actionIds = actions ? derive(actions, (a) => a.map((x) => x.id), sameIds) : undefined;
-  return (
+  const bar = (
     <div
       class={props.class ? `${classes.bar} ${props.class}` : classes.bar}
       role="toolbar"
@@ -132,6 +167,8 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
                 // its icon follows the item as its label does (made once per id)
                 icon={<Show when={derive(item, (a) => a?.icon)}>{(name) => <Icon name={name} />}</Show>}
                 reason={derive(item, (a) => a?.disabled)}
+                // its sentence read after its name (the reason while blocked, else the hint), the tip kept
+                aria-description={derive(item, (a) => a?.hint)}
                 title={derive(item, (a) => (a?.shortcut ? `${a.label} (${a.shortcut})` : a?.hint))}
                 onClick={() => {
                   const a = item.value;
@@ -152,13 +189,56 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
           aria-haspopup="menu"
           aria-label={labels.moreSelection}
           data-tip={labels.moreSelection}
-          onClick={(e) => props.onMore?.(e.currentTarget as HTMLElement)}
+          onClick={(e) => {
+            const anchor = e.currentTarget as HTMLElement;
+            const side = props.menuSide ?? (anchor.closest('[data-msui-stage-row]') ? 'above' : 'below');
+            // a key's click (Enter, Space) has no press count (context-menu §3)
+            props.onMore?.(anchor, { side, keyboard: e.detail === 0 });
+          }}
         >
           <Icon name="ellipsis" />
         </button>
       ) : null}
     </div>
-  );
+  ) as HTMLElement;
+  // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping; a press that removes
+  // its own button (a Narrow to that leaves one kind, an action gone) gives the focus to the next, else the previous
+  let last: HTMLElement | undefined;
+  rovingFocus(bar, {
+    items: BarItems,
+    axis: 'horizontal',
+    keepFocus: true,
+    preferred: (all) => (last && all.includes(last) ? last : all[Math.min(props.stop.at, all.length - 1)]),
+  });
+  // the bar held the focus (status §2): kept until it moves out of the bar, not when it goes with a removed button
+  let held = false;
+  on<FocusEvent>(bar, 'focusin', (e) => {
+    held = true;
+    last = e.target as HTMLElement;
+    const at = [...bar.querySelectorAll(BarItems)].indexOf(last);
+    if (at >= 0) props.stop.at = at;
+  });
+  on<FocusEvent>(bar, 'focusout', (e) => {
+    const from = e.target as HTMLElement;
+    if (e.relatedTarget instanceof Node) {
+      if (!bar.contains(e.relatedTarget)) held = false;
+      return;
+    }
+    // to nothing: a press outside (its button still there) lets it go; a button removed under it does not
+    DomHost.queueMicrotask(() => {
+      if (from.isConnected && !bar.contains(deepActiveElement(bar.ownerDocument) ?? null)) held = false;
+    });
+  });
+  // gone (✕: nothing selected) while it held the focus, lost on the body: the app's place for it
+  onCleanup(() => {
+    const had = held || bar.contains(deepActiveElement(bar.ownerDocument) ?? null);
+    if (!had || !props.returnFocus) return;
+    DomHost.queueMicrotask(() => {
+      if (deepActiveElement(bar.ownerDocument) && !bar.contains(deepActiveElement(bar.ownerDocument) ?? null)) return;
+      props.returnFocus?.()?.focus({ preventScroll: true });
+    });
+  });
+  return bar;
 }
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);

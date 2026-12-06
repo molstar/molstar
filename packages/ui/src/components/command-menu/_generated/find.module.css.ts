@@ -25,6 +25,7 @@ defineStyles('components/command-menu/find.module.css', `@layer msui.components 
 }
 
 .msui-command-menu-find-note {
+  min-height: calc(var(--msui-leading-xs) + var(--msui-space-1) + 1px);
   padding: 0 var(--msui-inset) var(--msui-space-1);
   border-bottom: 1px solid var(--msui-line);
   color: var(--msui-text-muted);

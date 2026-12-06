@@ -10,6 +10,7 @@ import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
+  DomHost,
   deepActiveElement,
   insert,
   type MaybeReactive,
@@ -201,9 +202,43 @@ export function Tree<R>(props: TreeProps<R>) {
 
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
   let pressing = false;
+  let viewport: HTMLElement | undefined;
+  // The scroll where the press began, until its click is handled: the focus it moves keeps it (tree §1).
+  let pressTop: number | undefined;
   const press = () => {
     pressing = true;
     content?.setAttribute('data-pressed', '');
+  };
+  /**
+   * The press keeps the scroll where it was (tree §1): a focus the press moved (the browser's own on the press, ours on
+   * the click) or its pick a frame later scrolled the list (a row cut at an edge brought whole, the first row scrolled
+   * out of view), so it goes back while the focused row still shows at the old place (its element's own box: a fold
+   * that plays moves it); a row out of view there keeps the new scroll.
+   */
+  const keepScroll = () => {
+    const top = pressTop;
+    if (top === undefined || !viewport || viewport.scrollTop === top) return;
+    const row = deepActiveElement(viewport.ownerDocument)?.closest<HTMLElement>('[data-tree-key]');
+    if (!row || !viewport.contains(row)) return;
+    const box = row.getBoundingClientRect();
+    const y = box.top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+    const h = box.height || rowHeight.value;
+    if (y + h > top && y < top + viewport.clientHeight) viewport.scrollTop = top;
+  };
+  /** The press ended: its click is handled now, its pick's frame next; then the scroll is the person's again. */
+  let ending = false;
+  const endPress = () => {
+    if (pressTop === undefined || ending) return;
+    ending = true;
+    DomHost.setTimeout(
+      () =>
+        DomHost.requestAnimationFrame(() => {
+          keepScroll();
+          pressTop = undefined;
+          ending = false;
+        }),
+      0,
+    );
   };
   /**
    * Tab into the tree (not a press, not a move inside it) rings the last member, when one is shown; else the
@@ -302,6 +337,7 @@ export function Tree<R>(props: TreeProps<R>) {
             pressing = false;
           }
           if (!v.busy) pick(item, e);
+          keepScroll();
         }}
         onDblClick={() => props.onActivate?.(item)}
         onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
@@ -673,7 +709,10 @@ export function Tree<R>(props: TreeProps<R>) {
       contentClass={classes.content}
       edge={props.edge}
       fade={false}
-      viewportRef={(el) => list.attach(el)}
+      viewportRef={(el) => {
+        viewport = el;
+        list.attach(el);
+      }}
       role="tree"
       aria-label={props['aria-label']}
       aria-multiselectable={props.selection && !(props.selection instanceof SingleSelection) ? 'true' : undefined}
@@ -687,14 +726,31 @@ export function Tree<R>(props: TreeProps<R>) {
           e.preventDefault();
           e.stopPropagation();
         });
-        on(el, 'pointerdown', press);
+        on<PointerEvent>(el, 'pointerdown', (e) => {
+          press();
+          // a press on a row only: one on the scrollbar or between rows drags or does nothing to the focus
+          const onRow = e.target instanceof Element && !!e.target.closest('[data-tree-key]');
+          pressTop = onRow && !ending ? viewport?.scrollTop : undefined;
+        });
+        // the browser's focus on the press may scroll its row into view (tree §1, `keepScroll`)
+        on(el, 'focusin', () => keepScroll());
         // a press ends wherever it is released (outside the tree too), or when the focus leaves the tree: a later Tab
         // is a Tab again
         const released = () => {
           pressing = false;
+          // forgotten once the release's click and its pick's frame are handled (`endPress`)
+          endPress();
         };
         on(el.ownerDocument, 'pointerup', released, { capture: true });
-        on(el.ownerDocument, 'pointercancel', released, { capture: true });
+        on(
+          el.ownerDocument,
+          'pointercancel',
+          () => {
+            pressing = false;
+            if (!ending) pressTop = undefined;
+          },
+          { capture: true },
+        );
         on<FocusEvent>(el, 'focusout', (e) => {
           if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
         });

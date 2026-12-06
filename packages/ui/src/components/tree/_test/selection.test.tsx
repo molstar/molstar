@@ -7,8 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DomHost, flush, render } from '../../../dom/index.js';
 import { KeyPlatform } from '../../../commands/keys.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
@@ -100,6 +100,69 @@ describe('Tree selection', () => {
     expect(t.lit()).toEqual(['b', 'e']);
     t.click('c');
     expect(t.lit()).toEqual(['c']);
+    t.dispose();
+  });
+
+  it('a press keeps the scroll where it began unless the focused row is out of view there (tree §1)', () => {
+    const t = mount({ rowHeight: 24 });
+    const box =
+      t.tree.querySelector<HTMLElement>('[class*="viewport"]') ?? t.tree.closest<HTMLElement>('[class*="viewport"]');
+    expect(box).not.toBeNull();
+    const viewport = box as HTMLElement;
+    // jsdom lays nothing out: a viewport two rows high, its scroll a plain value; a row's box by its place (`moved`:
+    // a fold playing puts it elsewhere than its index says)
+    let top = 0;
+    const moved = new Map<string, number>();
+    Object.defineProperty(viewport, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, get: () => 48 });
+    for (const id of ids) {
+      const row = t.item(id).closest<HTMLElement>('[data-tree-key]')!;
+      row.getBoundingClientRect = () => {
+        const y = (moved.get(id) ?? ids.indexOf(id) * 24) - top;
+        return { top: y, bottom: y + 24, height: 24, left: 0, right: 100, width: 100, x: 0, y } as DOMRect;
+      };
+    }
+    // the press's end: its click now, its pick's frame next (the timers and the frame run by hand)
+    const later: (() => void)[] = [];
+    vi.spyOn(DomHost, 'setTimeout').mockImplementation((fn) => later.push(fn));
+    vi.spyOn(DomHost, 'requestAnimationFrame').mockImplementation((fn) => later.push(() => fn(0)));
+    const run = () => {
+      while (later.length) later.shift()!();
+    };
+    // the browser's focus on the press scrolls its row (`scrollTo`) into view
+    const press = (id: string, scrollTo: number, init: MouseEventInit = {}, on: Element = t.item(id)) => {
+      on.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      top = scrollTo;
+      t.item(id).focus();
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      t.click(id, init);
+    };
+    press('a', 0);
+    run();
+    press('b', 30, { shiftKey: true });
+    expect(top).toBe(0);
+    expect(t.lit()).toEqual(['a', 'b']);
+    // the pick scrolls a frame later: undone at the frame
+    top = 30;
+    run();
+    expect(top).toBe(0);
+    // a row out of view at the old scroll (e at 96..120, the view 0..48): the new scroll stays
+    press('e', 80, { shiftKey: true });
+    run();
+    expect(top).toBe(80);
+    // a fold playing: c's index says 48..72 (out of a 0..48 view at 0) but it is at 24..48 (in view): kept
+    top = 0;
+    moved.set('c', 24);
+    press('c', 40);
+    run();
+    expect(top).toBe(0);
+    // a press on the scrollbar (the viewport, no row) restores nothing: the keyboard's focus later keeps its scroll
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    top = 60;
+    t.item('d').focus();
+    expect(top).toBe(60);
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    run();
     t.dispose();
   });
 

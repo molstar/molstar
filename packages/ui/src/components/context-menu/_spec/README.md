@@ -1,10 +1,11 @@
 # Context menu: the specification
 
-`openContextMenu`, `openMenuBeside`, `openMenuBelow` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point,
-beside a button (a rail's) or under one inside its panel (a toolbar's: its start edge on the button's, mirrored in RTL),
-with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu
-by its kind: `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3.
-Only the rules below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+`openContextMenu`, `openMenuBeside`, `openMenuBelow`, `openMenuAbove` (`context-menu.tsx`): a menu of `ContextMenuItem`s
+at a point, beside a button (a rail's), under one inside its panel (a toolbar's: its start edge on the button's,
+mirrored in RTL) or over one (a bar at its stage's bottom: below it only where there is no room above), with flyouts. A
+key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind:
+`ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
+below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
 ## 1. Checked rows
 
@@ -55,9 +56,10 @@ Only the rules below are here; the rest is in the code's comments and the styles
   mouse, the click that ends it swallowed (it picks nothing). A hold is its first pointer's: another pointer's press
   cancels it (a pinch), its moves do not count. A `contextmenu` while a hold waits (Android's long press, a Mac's
   ⌃-click) cancels the hold and opens the one menu; a Mac's ⌃-press and a press on a menu button (a row's ⋯) arm none. A
-  right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens the same menu under its button. One route
-  menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the other (a token), and a target
-  with no menu leaves the open one.
+  right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens the same menu under its button.
+  `openRouteMenu` opens at a point, under an element (`{ below }`) or over it (`{ above }`: the selection bar's ⋯ in a
+  bottom row). One route menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the other
+  (a token), and a target with no menu leaves the open one.
 - **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or
@@ -83,3 +85,12 @@ Only the rules below are here; the rest is in the code's comments and the styles
   the menu goes (docking L5). A row's preview starts once while the row stays active (a pointer over its parts, a focus
   after the pointer, do not restart it), and ends with the level that holds the row: a flyout closed alone (Escape, ←)
   ends its row's.
+
+## 5. The theme of where it opens from
+
+- A menu and its flyouts take the theme of the element they open from (`from`, else `anchor`:
+  `closest('[data-msui-theme]')`, set on each level only where it differs from the theme where the menu is put: the
+  attribute re-declares the theme's tokens, which would drop a host's overrides on the UI root); the routes pass the
+  thing's anchor (`find`'s) and `{ below }`'s or `{ above }`'s element. Neither: the theme of where it is put (`root`).
+  Why: a menu is put in the UI root, and one opened from a dark part of a light page (a stage's chrome in the canvas's
+  ink, a dark pane) drew light; the dock's preview takes the canvas's theme the same way.

@@ -59,7 +59,7 @@ export interface FindLabels {
   placeholder: string;
   /** The box's placeholder, one source. */
   placeholderIn: (source: string) => string;
-  /** Under the box with nothing typed and no source hint. */
+  /** Under the box with nothing typed and no source hint (with a query typed, the line is empty). */
   hint: string;
   /** Said while a search runs (the polite status). */
   searching: string;

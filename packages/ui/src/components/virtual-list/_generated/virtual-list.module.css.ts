@@ -61,8 +61,8 @@ defineStyles('components/virtual-list/virtual-list.module.css', `@layer msui.com
   border-start-end-radius: 0;
 }
 
-.msui-virtual-list-window > [data-lit]:not([aria-selected="true"]) {
-  background: var(--msui-control-hover);
+.msui-virtual-list-window > :where([data-lit]:not([aria-selected="true"])) {
+  background: var(--msui-control-lit);
 }
 
 .msui-virtual-list-row {

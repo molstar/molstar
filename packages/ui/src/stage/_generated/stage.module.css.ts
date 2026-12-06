@@ -161,6 +161,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
   bottom: calc(var(--msui-stage-edge) +
     var(--msui-stage-inset-bottom) +
+    var(--msui-stage-clear-lift, 0px) +
     var(--msui-stage-bottom-height) +
     var(--msui-stage-edge));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
@@ -191,7 +192,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-bottom {
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
-  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
+  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom) + var(--msui-stage-clear-lift, 0px));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   align-items: end;
   gap: var(--msui-space-2);

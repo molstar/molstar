@@ -548,8 +548,9 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
   the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
   still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
-  source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`) in the
-  danger ink, the box's `aria-describedby`; a parse error runs no search.
+  source's); under it one line: the source's `hint` while the query is empty or fine (its language), `labels.hint`
+  ("Type to find.") only while it is empty, or the query's parse error (`check`) in the danger ink, the box's
+  `aria-describedby`; empty, the line keeps its height; a parse error runs no search.
 - **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
   included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
   the other could never be reached.
@@ -576,11 +577,11 @@ The keys for what is active (the list's, or the sentence's), as caps.
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
 - Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run, and the field
-  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, no other modifier; a `<select>`
-  keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control
-  that steps with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter
-  or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not
-  taken. Why public: two apps had copies of the field rule.
+  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, Mod+Shift+V: paste as plain
+  text, no other modifier; a `<select>` keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host
+  that forwards keys itself); a control that steps with arrows keeps plain keys. The key is matched first, then its
+  `code` when the key is not a plain letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome,
+  except on a plain key, which is then not taken. Why public: two apps had copies of the field rule.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on

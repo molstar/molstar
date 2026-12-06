@@ -143,8 +143,9 @@ export function StatusLine(props: StatusLineProps) {
             onHold={(on) => status.hold(m.id, on)}
             tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
             onClick={openLog ? () => openLog(m.kind) : undefined}
-            // An error stays until its ✕ (the others fade, the model's timer).
-            onDismiss={m.kind === 'error' ? () => status.dismiss(m.id) : undefined}
+            // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
+            // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
+            onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
             labels={labels}
           />
         )}

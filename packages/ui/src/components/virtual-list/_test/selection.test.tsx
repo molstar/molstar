@@ -130,9 +130,9 @@ describe('VirtualList selection', () => {
     const last = block('.msui-virtual-list-window > [data-block="last"]');
     expect(last).toContain('border-start-start-radius: 0');
     expect(last).toContain('border-start-end-radius: 0');
-    // a row lit from elsewhere: the hover step, a member keeping its fill
-    expect(block('.msui-virtual-list-window > [data-lit]:not([aria-selected="true"])')).toContain(
-      'background: var(--msui-control-hover)',
+    // a row lit from elsewhere: the lit step, a member keeping its fill; as light as a class, so a row's hover wins
+    expect(block('.msui-virtual-list-window > :where([data-lit]:not([aria-selected="true"]))')).toContain(
+      'background: var(--msui-control-lit)',
     );
   });
 });

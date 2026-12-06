@@ -9,7 +9,7 @@ right); the views are standalone.
 | `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
 | `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
-| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount` (§2)                               |
+| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
 
 ## 1. The model
 
@@ -28,9 +28,11 @@ right); the views are standalone.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
-  stays until dismissed. The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is
-  posted here, never inline in the form it came from (the form keeps its height), so what to do about it must be here
-  too.
+  stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
+  actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
+  message with no action has none and fades. Why: an offer the person read and does not want goes at once. The detail
+  (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is posted here, never inline in the
+  form it came from (the form keeps its height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -90,12 +92,19 @@ right); the views are standalone.
   its count (`count`), whole on hover; a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
   shows), its ✕ `clear`; past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind with its count
   (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed with their
-  reason while blocked, made once per id so a reason that clears keeps the button and its focus); ⋯ (`onMore(anchor)`)
-  for the selection's menu, which the app opens through its menu routes (context-menu §3; the bar imports none). Nothing
-  is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a raised
-  surface a header high that never wraps; its words cut first (an ellipsis), then a Narrow to (its words before its
-  count, clipped: never over the next button); the ✕, the actions and ⋯ never shrink. Why: the shell's slots yield by
-  cutting, never by wrapping or overlapping, and the count and the actions are what the person acts on.
+  reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's sentence,
+  its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
+  (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
+  (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
+  `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row ringed when `keyboard` (a key's
+  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7),
+  the stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action
+  gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to
+  the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and
+  the status keeps its line. **One line**: a raised surface a header high that never wraps; its words cut first (an
+  ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the ✕, the actions and
+  ⋯ never shrink. Why: the shell's slots yield by cutting, never by wrapping or overlapping, and the count and the
+  actions are what the person acts on.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'
