@@ -2371,6 +2371,13 @@ namespace Canvas3D {
       requestDraw();
     });
 
+    // a point drawn or no longer (e.g. the image offscreen for `afterChain`): frames wait for the plan's pipelines
+    const layersChangedSub = helper.layers.changed.subscribe(() => {
+      holdFramesUntilPrepared();
+      preparer.scheduleTargetRelease();
+      requestDraw();
+    });
+
     const ctxChangedSub = ctx.changed?.subscribe(() => {
       scene.setTransparency(passes.draw.transparency);
       // e.g. the pipelines of another transparency mode: frames wait for them as for a props change
@@ -2855,6 +2862,9 @@ namespace Canvas3D {
         output = value;
         // marking's base was presented to the last output: not redrawn into this one
         passes.draw.marking.invalidate();
+        // e.g. the image offscreen for an output from outside: frames wait for the plan's pipelines
+        holdFramesUntilPrepared();
+        preparer.scheduleTargetRelease();
         requestDraw();
       },
       getImagePass: (props: Partial<ImageProps> = {}) => {
@@ -2917,6 +2927,7 @@ namespace Canvas3D {
         ctxChangedSub?.unsubscribe();
         ctxContextChangedSub?.unsubscribe();
         effectsChangedSub.unsubscribe();
+        layersChangedSub.unsubscribe();
         for (const s of contextSubs) s.unsubscribe();
 
         for (const s of xrSubs) s.unsubscribe();
