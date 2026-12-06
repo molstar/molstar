@@ -37,6 +37,12 @@ describe('the unknown-hosts prompt', () => {
     await microtasks();
     flush();
     expect(press('Allow once')?.textContent).toContain('rcsb.org: 2 structures');
+    // its title holds its caption (label in name): read as caption then title, the hosts said once
+    const allow = press('Allow once')!;
+    const caption = 'Allow once: rcsb.org: 2 structures';
+    const name = allow.getAttribute('aria-label') ?? allow.title;
+    expect(name).toBe(`${caption} (these hosts, for this file)`);
+    expect(name.split('rcsb.org').length - 1).toBe(1);
     press('Allow once')!.click();
     expect(await answer).toEqual({ allowed: new Set(['rcsb.org']) });
     await microtasks();
